@@ -10,7 +10,6 @@ import {
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
-  useOptionalHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 
@@ -399,7 +398,7 @@ export function ProfileContent({
   me: MeResponse;
   profile?: ProfileResponse | null;
 }) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   const primaryPosition = profile?.player?.preferredPositions[0] ?? null;
   const openTeam = me.teams[0]?.name ?? null;
   const canEnterPlatformControlRoom =
@@ -424,10 +423,8 @@ export function ProfileContent({
           <div className="hooma-passport-card__photo">
             <img
               src={
-                resolveCanonicalUserPhotoUrl(
-                  me.presentation.photoUrl,
-                  frontend?.transport.baseUrl ?? "",
-                ) ?? undefined
+                resolveCanonicalUserPhotoUrl(me.presentation.photoUrl, transport.baseUrl) ??
+                undefined
               }
               alt=""
             />

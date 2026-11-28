@@ -73,50 +73,45 @@ test("WhistleRoom follows latest by default but never yanks a user out of histor
     configurable: true,
   });
   const { fireEvent, render, cleanup } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { WhistleRoom } = await import("../packages/frontend/src/whistle/WhistleRoom");
 
   const first = whistle("1", "2026-09-12T10:00:00.000Z");
   const second = whistle("2", "2026-09-12T10:01:00.000Z");
   const third = whistle("3", "2026-09-12T10:02:00.000Z");
+  const room = (items: WhistleListItem[]) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(WhistleRoom, {
+        items,
+        emptyText: "No Whistles",
+      }),
+    );
 
-  const view = render(
-    React.createElement(WhistleRoom, {
-      items: [first],
-      emptyText: "No Whistles",
-    }),
-  );
+  const view = render(room([first]));
 
-  const room = view.getByRole("log") as HTMLDivElement;
-  assert.equal(room.scrollTop, 300);
+  const roomElement = view.getByRole("log") as HTMLDivElement;
+  assert.equal(roomElement.scrollTop, 300);
   assert.deepEqual(scrollCalls.at(-1), { top: 600, behavior: "auto" });
 
-  room.scrollTop = 100;
-  fireEvent.scroll(room);
+  roomElement.scrollTop = 100;
+  fireEvent.scroll(roomElement);
   const scrollCallsBeforeHistoryUpdate = scrollCalls.length;
 
-  view.rerender(
-    React.createElement(WhistleRoom, {
-      items: [first, second],
-      emptyText: "No Whistles",
-    }),
-  );
+  view.rerender(room([first, second]));
 
-  assert.equal(room.scrollTop, 100);
+  assert.equal(roomElement.scrollTop, 100);
   assert.equal(scrollCalls.length, scrollCallsBeforeHistoryUpdate);
   assert.ok(view.getByRole("button", { name: "↓ Latest" }));
 
-  room.scrollTop = 300;
-  fireEvent.scroll(room);
+  roomElement.scrollTop = 300;
+  fireEvent.scroll(roomElement);
   assert.equal(view.queryByRole("button", { name: "↓ Latest" }), null);
 
-  view.rerender(
-    React.createElement(WhistleRoom, {
-      items: [first, second, third],
-      emptyText: "No Whistles",
-    }),
-  );
+  view.rerender(room([first, second, third]));
 
-  assert.equal(room.scrollTop, 300);
+  assert.equal(roomElement.scrollTop, 300);
   assert.deepEqual(scrollCalls.at(-1), { top: 600, behavior: "smooth" });
   assert.equal(view.queryByRole("button", { name: "↓ Latest" }), null);
 

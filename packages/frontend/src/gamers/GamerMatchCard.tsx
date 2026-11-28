@@ -1,4 +1,4 @@
-import { useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { ReactNode } from "react";
 import type {
@@ -15,7 +15,7 @@ function GamerMatchParticipant({
   readonly label: string;
   readonly participant: GamerChallengeParticipant;
 }) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   const fallback = participant.presentation.displayName.slice(0, 1).toUpperCase();
   return (
     <div className="gamer-match-participant">
@@ -23,10 +23,8 @@ function GamerMatchParticipant({
         {participant.presentation.photoUrl ? (
           <img
             src={
-              resolveCanonicalUserPhotoUrl(
-                participant.presentation.photoUrl,
-                frontend?.transport.baseUrl ?? "",
-              ) ?? undefined
+              resolveCanonicalUserPhotoUrl(participant.presentation.photoUrl, transport.baseUrl) ??
+              undefined
             }
             alt={`${participant.presentation.displayName} profile`}
           />

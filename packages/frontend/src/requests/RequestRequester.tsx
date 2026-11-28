@@ -1,4 +1,4 @@
-import { useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { HelpRequest } from "@hooma/contracts/requests";
 
@@ -9,7 +9,7 @@ export function RequestProfileLink({
 }: {
   readonly presentation: RequesterPresentation | null | undefined;
 }) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   if (!presentation) return null;
 
   const initial = presentation.displayName.trim().charAt(0).toUpperCase() || "H";
@@ -20,10 +20,7 @@ export function RequestProfileLink({
         {presentation.photoUrl ? (
           <img
             src={
-              resolveCanonicalUserPhotoUrl(
-                presentation.photoUrl,
-                frontend?.transport.baseUrl ?? "",
-              ) ?? undefined
+              resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ?? undefined
             }
             alt=""
             loading="lazy"

@@ -1,5 +1,5 @@
 import type { TeamLineupView, TeamRosterPlayer } from "../api";
-import { useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import "./TeamLineupPitch.css";
 
@@ -10,7 +10,7 @@ type TeamLineupPitchProps = {
 };
 
 export function TeamLineupPitch({ teamName, lineup, roster = [] }: TeamLineupPitchProps) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   const rosterByTeamPlayerId = new Map(roster.map((player) => [player.id, player]));
   const slots = lineup?.slots ?? [];
   const starterCount = slots.filter((slot) => slot.teamPlayerId && slot.isStarter).length;
@@ -70,10 +70,7 @@ export function TeamLineupPitch({ teamName, lineup, roster = [] }: TeamLineupPit
                   <b aria-hidden="true">!</b>
                 ) : photoUrl ? (
                   <img
-                    src={
-                      resolveCanonicalUserPhotoUrl(photoUrl, frontend?.transport.baseUrl ?? "") ??
-                      undefined
-                    }
+                    src={resolveCanonicalUserPhotoUrl(photoUrl, transport.baseUrl) ?? undefined}
                     alt=""
                   />
                 ) : (

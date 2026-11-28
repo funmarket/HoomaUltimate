@@ -897,6 +897,7 @@ test("Profile exposes Platform Control Room entry for Platform Admins and delega
     configurable: true,
   });
   const { cleanup, render } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { ProfileContent } = await import("../apps/web/src/profile/ProfilePage");
 
   const me: MeResponse = {
@@ -908,27 +909,23 @@ test("Profile exposes Platform Control Room entry for Platform Admins and delega
     communities: [],
     teams: [],
   };
+  const profile = (value: MeResponse) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(ProfileContent, { me: value, profile: null }),
+    );
 
   try {
-    const view = render(React.createElement(ProfileContent, { me, profile: null }));
+    const view = render(profile(me));
     const managerLink = view.getByRole("link", { name: "Open Platform Control Room" });
     assert.equal(managerLink.getAttribute("href"), "/admin");
     assert.equal(view.queryByText("Open App Admin"), null);
 
-    view.rerender(
-      React.createElement(ProfileContent, {
-        me: { ...me, managerCapabilities: [], platformRoles: [] },
-        profile: null,
-      }),
-    );
+    view.rerender(profile({ ...me, managerCapabilities: [], platformRoles: [] }));
     assert.equal(view.queryByRole("link", { name: "Open Platform Control Room" }), null);
 
-    view.rerender(
-      React.createElement(ProfileContent, {
-        me: { ...me, managerCapabilities: [], platformRoles: ["PLATFORM_ADMIN"] },
-        profile: null,
-      }),
-    );
+    view.rerender(profile({ ...me, managerCapabilities: [], platformRoles: ["PLATFORM_ADMIN"] }));
     assert.ok(view.getByRole("link", { name: "Open Platform Control Room" }));
   } finally {
     cleanup();

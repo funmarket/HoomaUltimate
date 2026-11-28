@@ -1,4 +1,4 @@
-import { useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { AthletesMember } from "@hooma/contracts/athletes";
 
@@ -28,7 +28,7 @@ export function ActiveAthletesList({
   readonly onToggleRole: (member: AthletesMember) => void;
   readonly onRemove: (member: AthletesMember) => void;
 }) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   return (
     <div className="active-athletes-list">
       {members.map((member) => {
@@ -40,10 +40,8 @@ export function ActiveAthletesList({
                 {presentation?.photoUrl ? (
                   <img
                     src={
-                      resolveCanonicalUserPhotoUrl(
-                        presentation.photoUrl,
-                        frontend?.transport.baseUrl ?? "",
-                      ) ?? undefined
+                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
+                      undefined
                     }
                     alt=""
                     loading="lazy"

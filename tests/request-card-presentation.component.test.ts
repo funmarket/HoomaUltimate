@@ -60,16 +60,21 @@ test("Request card expands inline without exposing private address or hijacking 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { cleanup, fireEvent, render } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { RequestCard } = await import("../packages/frontend/src/requests/RequestCard");
   const loaded: string[] = [];
   const view = render(
-    React.createElement(RequestCard, {
-      item: request,
-      loadImage: async (requestId: string) => {
-        loaded.push(requestId);
-        return "https://cdn.example.test/request.webp";
-      },
-    }),
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(RequestCard, {
+        item: request,
+        loadImage: async (requestId: string) => {
+          loaded.push(requestId);
+          return "https://cdn.example.test/request.webp";
+        },
+      }),
+    ),
   );
 
   try {

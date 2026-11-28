@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useHoomaFrontend, useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
@@ -289,13 +289,13 @@ function PlayerPortrait({
   readonly player: FormationRosterPlayer | undefined;
   readonly fallback: string;
 }) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const photoUrl = player?.presentation?.photoUrl || null;
   if (photoUrl && failedUrl !== photoUrl) {
     return (
       <img
-        src={resolveCanonicalUserPhotoUrl(photoUrl, frontend?.transport.baseUrl ?? "") ?? undefined}
+        src={resolveCanonicalUserPhotoUrl(photoUrl, transport.baseUrl) ?? undefined}
         alt=""
         onError={() => setFailedUrl(photoUrl)}
       />

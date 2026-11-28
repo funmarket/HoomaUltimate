@@ -1,4 +1,4 @@
-import { useOptionalHoomaFrontend } from "../context";
+import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WhistleListItem } from "../api";
@@ -48,7 +48,7 @@ export function WhistleRoom({
   loadingOlder = false,
   onLoadOlder,
 }: WhistleRoomProps) {
-  const frontend = useOptionalHoomaFrontend();
+  const { transport } = useHoomaFrontend();
   const roomRef = useRef<HTMLDivElement>(null);
   const wasPinnedRef = useRef(true);
   const previousLastIdRef = useRef<string | null>(null);
@@ -150,10 +150,8 @@ export function WhistleRoom({
                 {presentation?.photoUrl ? (
                   <img
                     src={
-                      resolveCanonicalUserPhotoUrl(
-                        presentation.photoUrl,
-                        frontend?.transport.baseUrl ?? "",
-                      ) ?? undefined
+                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
+                      undefined
                     }
                     alt=""
                   />

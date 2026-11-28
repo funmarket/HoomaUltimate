@@ -34,10 +34,7 @@ test("Team lineup distinguishes resolved players from unresolved assigned slots"
   const source = await read("packages/frontend/src/teams/TeamLineupPitch.tsx");
 
   assert.match(source, /const isUnresolvedSlot = Boolean\(slot\.teamPlayerId\) && !rosterPlayer;/);
-  assert.match(
-    source,
-    /resolveCanonicalUserPhotoUrl\(photoUrl, frontend\?\.transport\.baseUrl \?\? ""\)/,
-  );
+  assert.match(source, /resolveCanonicalUserPhotoUrl\(photoUrl, transport\.baseUrl\)/);
   assert.match(source, /Unavailable player/);
   assert.match(source, /team-lineup-player--unresolved/);
 });
