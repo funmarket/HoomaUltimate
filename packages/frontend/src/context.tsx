@@ -51,3 +51,7 @@ export function useHoomaFrontend(): FrontendContextValue {
   if (!value) throw new Error("useHoomaFrontend must be used inside HoomaFrontendProvider");
   return value;
 }
+
+export function useOptionalHoomaFrontend(): FrontendContextValue | null {
+  return useContext(FrontendContext);
+}

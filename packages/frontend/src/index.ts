@@ -81,3 +81,5 @@ export * from "./athletes/AthletesPhotoBoard";
 export * from "./whistle/history";
 export * from "./whistle/WhistleAction";
 export * from "./whistle/WhistleRoom";
+
+export * from "./user-photo";

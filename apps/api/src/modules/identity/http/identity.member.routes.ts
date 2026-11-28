@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Buffer } from "node:buffer";
+import { Router, raw } from "express";
 import type { ApiConfig } from "@hooma/config";
 import { profilePresentationUpdateSchema } from "@hooma/contracts";
 import { webCredentialAttachSchema } from "@hooma/contracts/auth-linking";
@@ -7,6 +8,7 @@ import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import type { PasswordRecoveryService } from "../application/password-recovery.service.js";
 import type { IdentityService } from "../application/identity.service.js";
+import type { AvatarService } from "../application/avatar.service.js";
 import { getAuth } from "./auth-request.js";
 import { clearSessionCookie, readCookie } from "./cookies.js";
 
@@ -14,8 +16,26 @@ export function createIdentityMemberRouter(
   service: IdentityService,
   config: ApiConfig,
   passwordRecoveryService: PasswordRecoveryService,
+  avatarService: AvatarService,
 ): Router {
   const router = Router();
+
+  router.post(
+    "/me/avatar/upload",
+    raw({ type: "*/*", limit: "5mb" }),
+    asyncHandler(async (request, response) => {
+      const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      response
+        .status(201)
+        .json(
+          await avatarService.upload(
+            getAuth(request).userId,
+            body,
+            request.get("content-type") ?? "",
+          ),
+        );
+    }),
+  );
 
   router.get(
     "/me",

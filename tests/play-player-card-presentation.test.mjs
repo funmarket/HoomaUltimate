@@ -41,5 +41,8 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(api, /\/event-invite`/);
   assert.match(css, /@media \(max-width: 520px\)/);
   assert.match(router, /path="\/profile\/:username"/);
-  assert.match(identityRoutes, /router\.use\("\/profiles", createIdentityProfilePublicRouter/);
+  assert.match(
+    identityRoutes,
+    /router\.use\(\s*"\/profiles",\s*createIdentityProfilePublicRouter\(container\.identityService,\s*container\.avatarService\)/,
+  );
 });

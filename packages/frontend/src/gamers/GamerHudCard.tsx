@@ -1,3 +1,5 @@
+import { useOptionalHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { GamerGame } from "@hooma/contracts/gamers";
 import { GamerWhistlePanel } from "./GamerWhistlePanel";
 
@@ -35,6 +37,7 @@ export function GamerHudCard({
   readonly onToggleWhistle: () => void;
   readonly onCloseWhistle: () => void;
 }) {
+  const frontend = useOptionalHoomaFrontend();
   return (
     <article className="gamer-challenger-card">
       <div className="gamer-card-hud-rail" aria-hidden="true">
@@ -46,7 +49,15 @@ export function GamerHudCard({
         <div className="gamer-card-portrait-panel">
           <div className="gamer-avatar" aria-hidden="true">
             {player.presentation.photoUrl ? (
-              <img src={player.presentation.photoUrl} alt="" />
+              <img
+                src={
+                  resolveCanonicalUserPhotoUrl(
+                    player.presentation.photoUrl,
+                    frontend?.transport.baseUrl ?? "",
+                  ) ?? undefined
+                }
+                alt=""
+              />
             ) : (
               player.presentation.displayName.slice(0, 1).toUpperCase()
             )}

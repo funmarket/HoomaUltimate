@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
-import { createProfileApi, useHoomaFrontend, type CanonicalPublicProfile } from "@hooma/frontend";
+import {
+  createProfileApi,
+  resolveCanonicalUserPhotoUrl,
+  useHoomaFrontend,
+  type CanonicalPublicProfile,
+} from "@hooma/frontend";
 import { UserWhistlePanel } from "./UserWhistlePanel";
 
 export function PublicProfilePage({ username }: { username: string }) {
@@ -74,7 +79,13 @@ export function PublicProfilePage({ username }: { username: string }) {
           </div>
           <div className="hooma-passport-card__photo" aria-hidden={!presentation.photoUrl}>
             {presentation.photoUrl ? (
-              <img src={presentation.photoUrl} alt="" />
+              <img
+                src={
+                  resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
+                  undefined
+                }
+                alt=""
+              />
             ) : (
               <span>{presentation.displayName.slice(0, 1).toUpperCase()}</span>
             )}

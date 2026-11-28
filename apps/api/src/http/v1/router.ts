@@ -34,6 +34,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.identityService,
       config,
       container.passwordRecoveryService,
+      container.avatarService,
     ),
   );
   router.use(

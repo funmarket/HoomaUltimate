@@ -5,7 +5,13 @@ import {
   type ProfileIdentity,
   type ProfileResponse,
 } from "@hooma/contracts/profile";
-import { TeamOffersPanel, createProfileApi, useHoomaFrontend } from "@hooma/frontend";
+import {
+  TeamOffersPanel,
+  createProfileApi,
+  resolveCanonicalUserPhotoUrl,
+  useHoomaFrontend,
+  useOptionalHoomaFrontend,
+} from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 
 const SKILL_LEVELS = skillLevelSchema.options;
@@ -22,6 +28,8 @@ export function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [bio, setBio] = useState("");
   const [identities, setIdentities] = useState<ProfileIdentity[]>([]);
   const [skillLevel, setSkillLevel] = useState<SkillLevel | "">("");
@@ -86,9 +94,29 @@ export function ProfilePage() {
     });
   }
 
+  async function uploadAvatar() {
+    if (!avatarFile || uploadingAvatar || saving) return;
+    setUploadingAvatar(true);
+    setError("");
+    setStatus("");
+    try {
+      await profileApi.uploadAvatar(avatarFile);
+      const updated = await profileApi.mine();
+      setProfile(updated);
+      setPhotoUrl(updated.presentation.photoUrl ?? "");
+      setAvatarFile(null);
+      await refresh();
+      setStatus("Profile photo uploaded.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to upload profile photo");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile) return;
+    if (!profile || uploadingAvatar) return;
     const isPlayer = identities.includes("PLAYER");
     if (isPlayer && !skillLevel) {
       setError("Choose a football skill level before saving the Player identity.");
@@ -309,15 +337,39 @@ export function ProfilePage() {
                   autoCapitalize="none"
                 />
               </label>
+              {photoUrl.startsWith("/") ? (
+                <div>
+                  <p>Uploaded profile photo</p>
+                  <button type="button" onClick={() => setPhotoUrl("")}>
+                    Remove photo
+                  </button>
+                </div>
+              ) : (
+                <label>
+                  Profile photo URL
+                  <input
+                    type="url"
+                    value={photoUrl}
+                    onChange={(event) => setPhotoUrl(event.target.value)}
+                    placeholder="https://…"
+                  />
+                </label>
+              )}
               <label>
-                Profile photo URL
+                Upload profile photo (JPEG, PNG or WebP; max 5 MiB)
                 <input
-                  type="url"
-                  value={photoUrl}
-                  onChange={(event) => setPhotoUrl(event.target.value)}
-                  placeholder="https://…"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
                 />
               </label>
+              <button
+                type="button"
+                disabled={!avatarFile || uploadingAvatar || saving}
+                onClick={() => void uploadAvatar()}
+              >
+                {uploadingAvatar ? "Uploading…" : "Upload photo"}
+              </button>
               <label>
                 Bio
                 <textarea
@@ -327,7 +379,7 @@ export function ProfilePage() {
                   maxLength={280}
                 />
               </label>
-              <button type="submit" disabled={saving}>
+              <button type="submit" disabled={saving || uploadingAvatar}>
                 {saving ? "Saving…" : "Save Passport"}
               </button>
             </>
@@ -347,6 +399,7 @@ export function ProfileContent({
   me: MeResponse;
   profile?: ProfileResponse | null;
 }) {
+  const frontend = useOptionalHoomaFrontend();
   const primaryPosition = profile?.player?.preferredPositions[0] ?? null;
   const openTeam = me.teams[0]?.name ?? null;
   const canEnterPlatformControlRoom =
@@ -369,7 +422,15 @@ export function ProfileContent({
         </div>
         {me.presentation.photoUrl ? (
           <div className="hooma-passport-card__photo">
-            <img src={me.presentation.photoUrl} alt="" />
+            <img
+              src={
+                resolveCanonicalUserPhotoUrl(
+                  me.presentation.photoUrl,
+                  frontend?.transport.baseUrl ?? "",
+                ) ?? undefined
+              }
+              alt=""
+            />
           </div>
         ) : (
           <div className="hooma-passport-card__photo" aria-hidden="true">

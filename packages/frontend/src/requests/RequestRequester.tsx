@@ -1,3 +1,5 @@
+import { useOptionalHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { HelpRequest } from "@hooma/contracts/requests";
 
 type RequesterPresentation = NonNullable<HelpRequest["requester"]>;
@@ -7,6 +9,7 @@ export function RequestProfileLink({
 }: {
   readonly presentation: RequesterPresentation | null | undefined;
 }) {
+  const frontend = useOptionalHoomaFrontend();
   if (!presentation) return null;
 
   const initial = presentation.displayName.trim().charAt(0).toUpperCase() || "H";
@@ -15,7 +18,16 @@ export function RequestProfileLink({
     <a className="request-requester" href={`/profile/${encodeURIComponent(presentation.username)}`}>
       <span className="request-requester__avatar" aria-hidden="true">
         {presentation.photoUrl ? (
-          <img src={presentation.photoUrl} alt="" loading="lazy" />
+          <img
+            src={
+              resolveCanonicalUserPhotoUrl(
+                presentation.photoUrl,
+                frontend?.transport.baseUrl ?? "",
+              ) ?? undefined
+            }
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <span>{initial}</span>
         )}

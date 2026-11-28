@@ -1,3 +1,4 @@
+import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 
 export const gamerGameStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
@@ -35,7 +36,7 @@ export const gamerProfileSchema = z.object({
 export const gamerPublicPresentationSchema = z.object({
   username: z.string().min(1),
   displayName: z.string().min(1),
-  photoUrl: z.string().url().nullable(),
+  photoUrl: canonicalUserPhotoUrlSchema,
 });
 
 export const gamerChallengerSchema = z.object({

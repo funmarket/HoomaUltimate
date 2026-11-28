@@ -4,6 +4,7 @@ import type { RideRequestCommunityFeedItem } from "@hooma/contracts/rides";
 import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
 import { HoomaNowFeed, type HoomaNowFeedItem } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
 import { destinationLabel } from "../rides/ride-view-model";
@@ -115,7 +116,10 @@ function CommunityRideRequestExpansion({
     <div className="hooma-now-ride-detail">
       <div className="hooma-now-ride-detail__requester">
         {requester?.photoUrl ? (
-          <img src={requester.photoUrl} alt="" />
+          <img
+            src={resolveCanonicalUserPhotoUrl(requester.photoUrl, transport.baseUrl) ?? undefined}
+            alt=""
+          />
         ) : (
           <span className="hooma-now-ride-detail__avatar" aria-hidden="true">
             {interaction ? requesterInitials(interaction) : "R"}

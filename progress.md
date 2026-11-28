@@ -27,6 +27,7 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 - WebSession activity remains Identity-owned and is not generic online/offline presence.
 - Telegram-backed Web password recovery remains Identity-owned and does not create a second user/account authority.
 - Server-side authorization is authoritative; UI visibility is never the security boundary.
+- Identity owns managed profile avatars and existing external photo URLs. Managed avatar uploads use shared master-only WebP processing, scoped object keys, pre-PUT Outbox reconciliation, and reference-checked Worker cleanup on replacement or removal.
 
 ### Communities, Teams and Play
 

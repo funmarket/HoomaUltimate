@@ -31,6 +31,7 @@ import { PageBannerError } from "../../modules/page-banner/domain/page-banner-er
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
+import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
 
 const EVENT_STATUS: Record<EventErrorCode, number> = {
@@ -278,6 +279,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   if (
     error instanceof CommunityIdentityMediaError ||
     error instanceof TeamIdentityMediaError ||
+    error instanceof AvatarError ||
     error instanceof AthletesIdentityMediaError
   ) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } });
