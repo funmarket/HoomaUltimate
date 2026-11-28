@@ -1,3 +1,4 @@
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useEffect, useState, type FormEvent } from "react";
 import type { CommunityJoinRequestForFounder } from "../api";
 import { useHoomaFrontend } from "../context";
@@ -13,7 +14,7 @@ export function HoomaMembershipRequests({
   readonly communityId: string;
   readonly onChanged: () => Promise<void>;
 }) {
-  const { api, protectedError } = useHoomaFrontend();
+  const { api, protectedError, transport } = useHoomaFrontend();
   const [requests, setRequests] = useState<CommunityJoinRequestForFounder[]>([]);
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState("");
@@ -117,7 +118,15 @@ export function HoomaMembershipRequests({
               <article className="hooma-request-row" key={request.id}>
                 <div className="hooma-member-identity">
                   {request.presentation?.photoUrl ? (
-                    <img src={request.presentation.photoUrl} alt="" />
+                    <img
+                      src={
+                        resolveCanonicalUserPhotoUrl(
+                          request.presentation.photoUrl,
+                          transport.baseUrl,
+                        ) ?? undefined
+                      }
+                      alt=""
+                    />
                   ) : (
                     <span className="hooma-member-avatar">
                       {name

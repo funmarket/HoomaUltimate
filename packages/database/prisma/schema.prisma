@@ -379,6 +379,10 @@ model UserPresentation {
   username    String   @unique
   displayName String
   photoUrl    String?
+  avatarMediaId String? @unique
+  avatarObjectKey String?
+  avatarContentType String?
+  avatarSizeBytes Int?
   bio         String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

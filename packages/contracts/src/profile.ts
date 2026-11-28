@@ -1,3 +1,4 @@
+import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import {
   TEAM_POSITION_ROLES,
@@ -7,6 +8,12 @@ import {
 } from "./index.js";
 
 export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER"] as const;
+export const PROFILE_AVATAR_RECONCILE_TOPIC = "profile.avatar.reconcile";
+export const profileAvatarCleanupPayloadSchema = z.object({
+  userId: z.string().min(1),
+  mediaId: z.string().uuid(),
+  objectKey: z.string().min(1),
+});
 export const profileIdentitySchema = z.enum(PROFILE_IDENTITIES);
 
 export const playerProfileInputSchema = z.object({
@@ -18,7 +25,7 @@ export const profileUpdateSchema = z
   .object({
     username: usernameSchema,
     displayName: displayNameSchema,
-    photoUrl: z.string().trim().url().max(2000).nullable(),
+    photoUrl: canonicalUserPhotoUrlSchema,
     bio: z.string().trim().max(280).nullable(),
     identities: z.array(profileIdentitySchema).max(PROFILE_IDENTITIES.length),
     player: playerProfileInputSchema.nullable(),
@@ -46,7 +53,7 @@ export const profileResponseSchema = z.object({
   presentation: z.object({
     username: z.string(),
     displayName: z.string(),
-    photoUrl: z.string().url().nullable(),
+    photoUrl: canonicalUserPhotoUrlSchema,
     bio: z.string().nullable(),
   }),
   identities: z.array(profileIdentitySchema),

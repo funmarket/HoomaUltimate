@@ -1,3 +1,5 @@
+import { useHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { PublicPlayPlayerListing } from "./play-api";
 
 type PlayPlayerCardProps = {
@@ -13,6 +15,7 @@ export function PlayPlayerCard({
   onHire,
   actionDisabled = false,
 }: PlayPlayerCardProps) {
+  const { transport } = useHoomaFrontend();
   const presentation = listing.presentation;
   if (!presentation) return null;
 
@@ -34,7 +37,12 @@ export function PlayPlayerCard({
       >
         <div className="play-player-card__portrait" aria-hidden="true">
           {presentation.photoUrl ? (
-            <img src={presentation.photoUrl} alt="" />
+            <img
+              src={
+                resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ?? undefined
+              }
+              alt=""
+            />
           ) : (
             <span>{presentation.displayName.slice(0, 1).toUpperCase()}</span>
           )}

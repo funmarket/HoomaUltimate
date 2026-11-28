@@ -11,6 +11,8 @@ import { RedisClient } from "../infrastructure/redis/redis-client.js";
 import { RedisApiRateLimiter } from "../http/rate-limit/redis-api-rate-limiter.js";
 import { IdentityAdminService } from "../modules/identity/application/identity-admin.service.js";
 import { IdentityService } from "../modules/identity/application/identity.service.js";
+import { AvatarService } from "../modules/identity/application/avatar.service.js";
+import { PrismaAvatarRepository } from "../modules/identity/infrastructure/prisma-avatar.repository.js";
 import { PasswordRecoveryService } from "../modules/identity/application/password-recovery.service.js";
 import { PrismaIdentityAdminRepository } from "../modules/identity/infrastructure/prisma-identity-admin.repository.js";
 import { PrismaIdentityRepository } from "../modules/identity/infrastructure/prisma-identity.repository.js";
@@ -177,6 +179,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     config,
     platformAdminService,
     webSessionActivity,
+  );
+  const avatarService = new AvatarService(
+    new PrismaAvatarRepository(database),
+    storage,
+    mediaStorageScope ?? null,
   );
   const canonicalUserReader = new PrismaCanonicalUserReader(database);
   const userPresentationReader = new PrismaUserPresentationReader(database);
@@ -411,6 +418,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     apiRateLimiter,
     readinessService,
     identityService,
+    avatarService,
     passwordRecoveryService,
     identityAdminService,
     platformAdminService,

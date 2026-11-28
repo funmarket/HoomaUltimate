@@ -1,6 +1,7 @@
 import type { TelegramIdentityInput } from "@hooma/auth";
 import type { UserModerationStatus } from "@hooma/contracts";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { replaceProfilePhoto } from "./prisma-avatar.repository.js";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import type {
   IdentityRepository,
@@ -288,12 +289,12 @@ export class PrismaIdentityRepository implements IdentityRepository {
 
   async updateProfile(userId: string, input: ProfileWriteInput): Promise<void> {
     await this.db.$transaction(async (tx) => {
+      await replaceProfilePhoto(tx, userId, input.photoUrl);
       await tx.userPresentation.update({
         where: { userId },
         data: {
           username: input.username,
           displayName: input.displayName,
-          photoUrl: input.photoUrl,
           bio: input.bio,
         },
       });
@@ -327,14 +328,12 @@ export class PrismaIdentityRepository implements IdentityRepository {
       bio: string | null;
     },
   ): Promise<void> {
-    await this.db.userPresentation.update({
-      where: { userId },
-      data: {
-        username: input.username,
-        displayName: input.displayName,
-        photoUrl: input.photoUrl,
-        bio: input.bio,
-      },
+    await this.db.$transaction(async (tx) => {
+      await replaceProfilePhoto(tx, userId, input.photoUrl);
+      await tx.userPresentation.update({
+        where: { userId },
+        data: { username: input.username, displayName: input.displayName, bio: input.bio },
+      });
     });
   }
 

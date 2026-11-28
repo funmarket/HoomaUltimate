@@ -53,12 +53,18 @@ UserPresentation
   username            public/display username
   displayName
   photoUrl?
+  avatarMediaId?       managed avatar identity, absent for external URLs
+  avatarObjectKey?     scoped PROFILE_AVATAR master object key
+  avatarContentType?   image/webp for managed avatars
+  avatarSizeBytes?     managed object descriptor
   bio?
   createdAt
   updatedAt
 ```
 
 Login username and presentation username are conceptually separate.
+
+Identity owns avatar authorization, the public photo reference, and its lifecycle. Existing external `photoUrl` values remain valid. A managed avatar uses one `PHOTO_STANDARD` WebP master and a public content route; Identity prepares Outbox reconciliation before storage PUT and queues exact-key cleanup on replacement or removal. Worker deletes only unreferenced objects in the configured storage scope.
 
 ## WebCredential
 

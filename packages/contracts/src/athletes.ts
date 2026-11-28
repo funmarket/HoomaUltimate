@@ -1,3 +1,4 @@
+import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 
 export const ATHLETES_IDENTITY_MEDIA_RECONCILE_TOPIC = "athletes.identity-media.reconcile-object";
@@ -153,7 +154,7 @@ export const athletesMemberSchema = z.object({
     .object({
       displayName: z.string().min(1),
       username: z.string().min(1),
-      photoUrl: z.string().url().nullable(),
+      photoUrl: canonicalUserPhotoUrlSchema,
     })
     .nullable(),
 });

@@ -261,6 +261,7 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Login identity/session                                  | Identity/Auth                               |
 | Web-session activity (`WebSession.lastSeenAt`)          | Identity                                    |
 | User presentation/profile                               | Identity                                    |
+| Profile avatar reference, upload and cleanup intent     | Identity                                    |
 | Global App Admin authority                              | Platform Admin                              |
 | Sensitive-operation history                             | Audit                                       |
 | HOOMA neighborhood community + membership               | Communities                                 |

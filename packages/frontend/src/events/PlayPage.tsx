@@ -1,3 +1,4 @@
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayLookingFor } from "@hooma/contracts/play";
@@ -542,7 +543,15 @@ export function PlayPage() {
                 <div className="play-sheet__person">
                   <div className="play-sheet__avatar" aria-hidden="true">
                     {offerListing.presentation?.photoUrl ? (
-                      <img src={offerListing.presentation.photoUrl} alt="" />
+                      <img
+                        src={
+                          resolveCanonicalUserPhotoUrl(
+                            offerListing.presentation.photoUrl,
+                            transport.baseUrl,
+                          ) ?? undefined
+                        }
+                        alt=""
+                      />
                     ) : (
                       <span>{(offerListing.presentation?.displayName ?? "P").slice(0, 1)}</span>
                     )}
@@ -621,7 +630,15 @@ export function PlayPage() {
                 <div className="play-sheet__person">
                   <div className="play-sheet__avatar" aria-hidden="true">
                     {inviteListing.presentation?.photoUrl ? (
-                      <img src={inviteListing.presentation.photoUrl} alt="" />
+                      <img
+                        src={
+                          resolveCanonicalUserPhotoUrl(
+                            inviteListing.presentation.photoUrl,
+                            transport.baseUrl,
+                          ) ?? undefined
+                        }
+                        alt=""
+                      />
                     ) : (
                       <span>{(inviteListing.presentation?.displayName ?? "P").slice(0, 1)}</span>
                     )}

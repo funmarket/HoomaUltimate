@@ -308,6 +308,7 @@ Optional/progressive presentation data may include:
 - email;
 - display name;
 - photo;
+- one profile avatar may be an existing external photo URL or a managed JPEG, PNG, or WebP upload (maximum 5 MiB). Managed uploads are optimized to one WebP master. Replacing or removing an uploaded avatar retires the previous object through the existing Outbox and Worker path;
 - bio;
 - location/Houma;
 - favorite club;

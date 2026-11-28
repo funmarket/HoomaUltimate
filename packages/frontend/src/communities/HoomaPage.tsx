@@ -1,3 +1,4 @@
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { MeResponse } from "@hooma/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -519,7 +520,7 @@ export function CreateHoomaPage() {
 }
 
 export function HoomaDetailPage({ communityId }: { readonly communityId: string }) {
-  const { api, authenticationHref, protectedError } = useHoomaFrontend();
+  const { api, authenticationHref, protectedError, transport } = useHoomaFrontend();
   const [community, setCommunity] = useState<PublicCommunityDetail | null>(null);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [members, setMembers] = useState<CommunityMember[]>([]);
@@ -806,7 +807,15 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                   <article className="hooma-member-row" key={member.userId}>
                     <div className="hooma-member-identity">
                       {member.presentation?.photoUrl ? (
-                        <img src={member.presentation.photoUrl} alt="" />
+                        <img
+                          src={
+                            resolveCanonicalUserPhotoUrl(
+                              member.presentation.photoUrl,
+                              transport.baseUrl,
+                            ) ?? undefined
+                          }
+                          alt=""
+                        />
                       ) : (
                         <span className="hooma-member-avatar">{initials(name)}</span>
                       )}

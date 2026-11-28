@@ -1,3 +1,5 @@
+import { useHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WhistleListItem } from "../api";
 
@@ -46,6 +48,7 @@ export function WhistleRoom({
   loadingOlder = false,
   onLoadOlder,
 }: WhistleRoomProps) {
+  const { transport } = useHoomaFrontend();
   const roomRef = useRef<HTMLDivElement>(null);
   const wasPinnedRef = useRef(true);
   const previousLastIdRef = useRef<string | null>(null);
@@ -145,7 +148,13 @@ export function WhistleRoom({
             <article className="whistle-message" key={whistle.id}>
               <div className="whistle-message__avatar" aria-hidden="true">
                 {presentation?.photoUrl ? (
-                  <img src={presentation.photoUrl} alt="" />
+                  <img
+                    src={
+                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
+                      undefined
+                    }
+                    alt=""
+                  />
                 ) : (
                   <span>{authorInitials(whistle)}</span>
                 )}

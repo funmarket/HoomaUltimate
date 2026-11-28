@@ -3,6 +3,7 @@ import { HoomaAccountHeader, HoomaBottomNav, PRIMARY_NAV_ITEMS } from "@hooma/ui
 import {
   clearInteractionNoticeState,
   readInteractionNotice,
+  resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -26,7 +27,7 @@ export function HoomaShell({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { api } = useHoomaFrontend();
+  const { api, transport } = useHoomaFrontend();
   const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh } = useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   useTelegramBackButton(runtime);
@@ -66,7 +67,7 @@ export function HoomaShell({
     ? {
         displayName: me.presentation.displayName,
         username: me.presentation.username,
-        photoUrl: me.presentation.photoUrl,
+        photoUrl: resolveCanonicalUserPhotoUrl(me.presentation.photoUrl, transport.baseUrl),
       }
     : null;
   const hasTelegramIdentity = Boolean(runtime.initData);

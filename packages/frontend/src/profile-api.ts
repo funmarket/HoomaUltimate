@@ -4,7 +4,7 @@ import type {
   ProfileUpdateInput,
 } from "@hooma/contracts/profile";
 import type { WhistleList, WhistleListItem } from "./api";
-import { request, type HoomaTransport } from "./http";
+import { request, requestBinary, type HoomaTransport } from "./http";
 import { whistleListPath } from "./whistle/history";
 
 export type CanonicalPublicProfile = {
@@ -35,6 +35,10 @@ export function createProfileApi(transport: HoomaTransport) {
       request<ProfileResponse>(transport, "/api/v1/me/profile", {
         method: "PATCH",
         body: JSON.stringify(input),
+      }),
+    uploadAvatar: (file: File) =>
+      requestBinary<{ mediaId: string }>(transport, "/api/v1/me/avatar/upload", file, file.type, {
+        method: "POST",
       }),
     publicByUsername: (username: string) =>
       request<CanonicalPublicProfile>(

@@ -1,3 +1,5 @@
+import { useHoomaFrontend } from "../context";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { AthletesMember } from "@hooma/contracts/athletes";
 
 function lastSeenLabel(value: string | null): string {
@@ -26,6 +28,7 @@ export function ActiveAthletesList({
   readonly onToggleRole: (member: AthletesMember) => void;
   readonly onRemove: (member: AthletesMember) => void;
 }) {
+  const { transport } = useHoomaFrontend();
   return (
     <div className="active-athletes-list">
       {members.map((member) => {
@@ -35,7 +38,14 @@ export function ActiveAthletesList({
             <div className="active-athlete-identity">
               <span className="active-athlete-avatar" aria-hidden="true">
                 {presentation?.photoUrl ? (
-                  <img src={presentation.photoUrl} alt="" loading="lazy" />
+                  <img
+                    src={
+                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
+                      undefined
+                    }
+                    alt=""
+                    loading="lazy"
+                  />
                 ) : (
                   <span>{presentation?.displayName?.trim().charAt(0).toUpperCase() || "A"}</span>
                 )}
