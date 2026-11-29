@@ -30,10 +30,11 @@
   width: 100%;
   min-height: 44px;
   padding: 0.6rem;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 0.55rem;
-  background: var(--surface, #fff);
-  color: inherit;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: #090a08;
+  color: var(--hooma-ui-text);
+  font: inherit;
 }
 .donation-card {
   display: grid;
@@ -83,14 +84,37 @@
   width: 100%;
   min-height: 44px;
   padding: 0.65rem;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 0.6rem;
-  background: var(--surface, #fff);
-  color: inherit;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: #090a08;
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+.donations-filters input::placeholder,
+.donations-form input::placeholder,
+.donations-form textarea::placeholder,
+.donation-claim-form input::placeholder,
+.donation-claim-form textarea::placeholder {
+  color: var(--hooma-ui-text-secondary);
 }
 .donations-form textarea {
   min-height: 100px;
   resize: vertical;
+}
+.donation-claim-form input,
+.donation-claim-form textarea,
+.donation-photo-add input {
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: #090a08;
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+.donation-claim-form input,
+.donation-claim-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem;
 }
 .donation-detail-layout {
   display: grid;
