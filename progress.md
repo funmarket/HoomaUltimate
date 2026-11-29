@@ -62,6 +62,7 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 - Optional precise `fullAddress` is persisted but not exposed through current public/member Request read DTOs.
 - Donations now owns independent `DonationOffer`, `DonationClaim` and ordered `DonationImage` persistence, public/member APIs, taxonomy-backed free-item creation/discovery, private claim transitions, concurrent stock reservation, protected pickup access and four-photo storage/delivery/cleanup. Its responsive frontend provides offer creation, search/filter, detail, claim and photo management.
 - FundMe is implemented as an independent Fundraising domain with campaign discovery/detail, publisher and audience authorization, Cash/Crypto intents, manager confirmation/void audit events, confirmed-only derived totals, organizer updates, one managed cover and deadline expiry. It does not process or hold funds; budget-item planning remains future scope.
+- Fundraising has a real PostgreSQL repository integration test for concurrent same-key idempotency, serialized duplicate confirmation and confirmation/void races, immutable event history/reasons, and totals/supporter counts that include confirmed contributions only.
 
 ### Watch
 
