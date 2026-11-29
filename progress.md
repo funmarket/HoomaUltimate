@@ -61,7 +61,7 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 - Request uploads use shared `PHOTO_STANDARD` master-only processing and typed `REQUEST_PHOTO` keys. The existing one-image metadata record, validated external URL option, private delivery, owner authorization, and preparation/replacement Outbox lifecycle remain Requests-owned; the Worker supports legacy keys and checks typed-key scope, identity, and current references before cleanup.
 - Optional precise `fullAddress` is persisted but not exposed through current public/member Request read DTOs.
 - Donations now owns independent `DonationOffer`, `DonationClaim` and ordered `DonationImage` persistence, public/member APIs, taxonomy-backed free-item creation/discovery, private claim transitions, concurrent stock reservation, protected pickup access and four-photo storage/delivery/cleanup. Its responsive frontend provides offer creation, search/filter, detail, claim and photo management.
-- FundMe remains a placeholder. Its presence does not prove durable Fundraising, contributions, payments, or provider integration.
+- FundMe is implemented as an independent Fundraising domain with campaign discovery/detail, publisher and audience authorization, Cash/Crypto intents, manager confirmation/void audit events, confirmed-only derived totals, organizer updates, one managed cover and deadline expiry. It does not process or hold funds; budget-item planning remains future scope.
 
 ### Watch
 

@@ -22,6 +22,7 @@ export const MEDIA_NAMESPACES = {
   PROFILE_AVATAR: "profile-avatar",
   WATCH_MEDIA: "watch-media",
   DONATION_PHOTO: "donation-photo",
+  FUNDRAISER_COVER: "fundraiser-cover",
   PAGE_BANNER: "page-banner",
 } as const;
 

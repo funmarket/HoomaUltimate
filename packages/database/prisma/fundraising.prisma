@@ -1,0 +1,158 @@
+enum FundraiserCategory {
+  EQUIPMENT_GEAR
+  INFRASTRUCTURE
+  EVENTS
+  TRAVEL
+  OTHER
+}
+
+enum FundraiserStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum FundraiserCurrency {
+  TND
+  EUR
+  USD
+}
+
+enum FundraiserContributionMethod {
+  CASH
+  CRYPTO
+}
+
+enum FundraiserContributionStatus {
+  PENDING
+  CONFIRMED
+  VOIDED
+}
+
+enum FundraiserContributionEventType {
+  CREATED
+  CONFIRMED
+  VOIDED
+}
+
+enum FundraiserSupporterVisibility {
+  PUBLIC
+  ANONYMOUS
+}
+
+model Fundraiser {
+  id                           String              @id @default(cuid())
+  createdByUserId              String
+  publisherCommunityId         String?
+  publisherTeamId              String?
+  publisherAthletesCommunityId String?
+  audienceScope                HelpAudienceScope
+  audienceCommunityId          String?
+  audienceAthletesCommunityId  String?
+  category                     FundraiserCategory
+  title                        String
+  summary                      String
+  description                  String
+  goalAmountMinor              Int
+  currency                     FundraiserCurrency
+  status                       FundraiserStatus    @default(ACTIVE)
+  deadline                     DateTime?
+  createdAt                    DateTime            @default(now())
+  updatedAt                    DateTime            @updatedAt
+  creator                      User                @relation("FundraiserCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  publisherCommunity           Community?          @relation("FundraiserPublisherCommunity", fields: [publisherCommunityId], references: [id], onDelete: Restrict)
+  publisherTeam                Team?               @relation("FundraiserPublisherTeam", fields: [publisherTeamId], references: [id], onDelete: Restrict)
+  publisherAthletesCommunity   AthletesCommunity?  @relation("FundraiserPublisherAthletesCommunity", fields: [publisherAthletesCommunityId], references: [id], onDelete: Restrict)
+  audienceCommunity            Community?          @relation("FundraiserAudienceCommunity", fields: [audienceCommunityId], references: [id], onDelete: Cascade)
+  audienceAthletesCommunity    AthletesCommunity?  @relation("FundraiserAudienceAthletesCommunity", fields: [audienceAthletesCommunityId], references: [id], onDelete: Cascade)
+  cryptoDestination            FundraiserCryptoDestination?
+  contributions                FundraiserContribution[]
+  updates                      FundraiserUpdate[]
+  media                        FundraiserMedia?
+
+  @@index([status, createdAt, id])
+  @@index([audienceScope, status, createdAt])
+  @@index([audienceCommunityId, status, createdAt])
+  @@index([audienceAthletesCommunityId, status, createdAt])
+  @@index([createdByUserId, status, createdAt])
+  @@index([category, status, createdAt])
+  @@index([deadline, status])
+}
+
+model FundraiserCryptoDestination {
+  id           String     @id @default(cuid())
+  fundraiserId String     @unique
+  network      String
+  tokenCode    String
+  address      String
+  memo         String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  fundraiser   Fundraiser @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+}
+
+model FundraiserContribution {
+  id              String                           @id @default(cuid())
+  fundraiserId    String
+  supporterUserId String
+  amountMinor     Int
+  currency        FundraiserCurrency
+  method          FundraiserContributionMethod
+  status          FundraiserContributionStatus     @default(PENDING)
+  visibility      FundraiserSupporterVisibility    @default(ANONYMOUS)
+  idempotencyKey  String
+  cryptoReference String?
+  createdAt       DateTime                         @default(now())
+  updatedAt       DateTime                         @updatedAt
+  confirmedAt     DateTime?
+  voidedAt        DateTime?
+  fundraiser      Fundraiser                       @relation(fields: [fundraiserId], references: [id], onDelete: Restrict)
+  supporter       User                              @relation("FundraiserContributor", fields: [supporterUserId], references: [id], onDelete: Restrict)
+  events          FundraiserContributionEvent[]
+
+  @@unique([fundraiserId, supporterUserId, idempotencyKey])
+  @@index([fundraiserId, status, createdAt])
+  @@index([supporterUserId, status, createdAt])
+}
+
+model FundraiserContributionEvent {
+  id              String                             @id @default(cuid())
+  contributionId  String
+  actorUserId     String
+  eventType       FundraiserContributionEventType
+  fromStatus      FundraiserContributionStatus?
+  toStatus        FundraiserContributionStatus
+  reason          String?
+  createdAt       DateTime                           @default(now())
+  contribution    FundraiserContribution            @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+  actor           User                               @relation("FundraiserContributionEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([contributionId, createdAt, id])
+  @@index([actorUserId, createdAt])
+}
+
+model FundraiserUpdate {
+  id           String     @id @default(cuid())
+  fundraiserId String
+  authorUserId String
+  title        String
+  body         String
+  createdAt    DateTime   @default(now())
+  fundraiser   Fundraiser @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+  author       User       @relation("FundraiserUpdateAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([fundraiserId, createdAt, id])
+}
+
+model FundraiserMedia {
+  id           String     @id @default(cuid())
+  fundraiserId String     @unique
+  objectKey    String     @unique
+  contentType  String
+  sizeBytes    Int
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  fundraiser   Fundraiser @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+}

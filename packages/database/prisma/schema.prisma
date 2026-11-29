@@ -374,6 +374,10 @@ model User {
   placeCapabilityApplications   PlaceCapabilityApplication[]   @relation("PlaceCapabilityApplicant")
   donationsCreated             DonationOffer[]                 @relation("DonationCreator")
   donationClaims                DonationClaim[]                 @relation("DonationClaimant")
+  fundraisersCreated            Fundraiser[]                    @relation("FundraiserCreator")
+  fundraiserContributions       FundraiserContribution[]        @relation("FundraiserContributor")
+  fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
+  fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
 }
 
 model UserPresentation {
@@ -684,6 +688,8 @@ model Community {
   rideRequestAudiences RideRequestCommunityAudience[]
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherCommunity")
   donationAudienceOffers DonationOffer[] @relation("DonationAudienceCommunity")
+  fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherCommunity")
+  fundraiserAudienceCampaigns Fundraiser[] @relation("FundraiserAudienceCommunity")
 
   @@index([status, visibility, createdAt])
   @@index([city, houma])
@@ -752,6 +758,8 @@ model AthletesCommunity {
   photos          AthletesPhoto[]
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherAthletesCommunity")
   donationAudienceOffers DonationOffer[] @relation("DonationAudienceAthletesCommunity")
+  fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherAthletesCommunity")
+  fundraiserAudienceCampaigns Fundraiser[] @relation("FundraiserAudienceAthletesCommunity")
 
   @@index([status, sport, createdAt, id])
   @@index([city, houma])
@@ -840,6 +848,7 @@ model Team {
   homeGames            TeamGame[]                     @relation("GameHomeTeam")
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
+  fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherTeam")
 
   @@index([status, createdAt])
   @@index([communityId, status])
