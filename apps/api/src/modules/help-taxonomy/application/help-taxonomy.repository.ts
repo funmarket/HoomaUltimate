@@ -48,6 +48,7 @@ export interface HelpTaxonomySelectionReader {
     readonly sport?: AthletesSport | null;
     readonly subcategoryId: string;
     readonly needId: string;
+    readonly surface?: HelpTaxonomySurface;
   }): Promise<HelpTaxonomySelection | null>;
 }
 

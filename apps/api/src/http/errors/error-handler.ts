@@ -28,6 +28,7 @@ import {
   type PlaceMediaErrorCode,
 } from "../../modules/places/domain/place-media-error.js";
 import { PageBannerError } from "../../modules/page-banner/domain/page-banner-error.js";
+import { DonationError } from "../../modules/donations/domain/donation-error.js";
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
@@ -254,6 +255,26 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     response
       .status(REQUEST_STATUS[error.code])
       .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof DonationError) {
+    const status =
+      error.code === "DONATION_NOT_FOUND" || error.code === "DONATION_IMAGE_NOT_FOUND"
+        ? 404
+        : error.code.includes("FORBIDDEN")
+          ? 403
+          : error.code.includes("TYPE_INVALID")
+            ? 415
+            : error.code.includes("SIZE_INVALID")
+              ? 413
+              : error.code.includes("STORAGE_UNAVAILABLE") ||
+                  error.code.includes("UPLOAD_FAILED") ||
+                  error.code.includes("IMAGE_UNAVAILABLE")
+                ? 503
+                : error.code.includes("INVALID")
+                  ? 400
+                  : 409;
+    response.status(status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof GearUpError) {

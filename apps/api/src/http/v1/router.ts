@@ -19,6 +19,7 @@ import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js"
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
 import { createGearUpMemberRouter } from "../../modules/gear-up/http/gear-up.routes.js";
+import { createDonationMemberRouter } from "../../modules/donations/http/donation.routes.js";
 
 export function createMemberV1Router(container: AppContainer, config: ApiConfig): Router {
   const router = Router();
@@ -103,6 +104,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   router.use(
     "/requests",
     createRequestMemberRouter(container.requestService, container.requestMediaService),
+  );
+  router.use(
+    "/donations",
+    createDonationMemberRouter(container.donationService, container.donationMediaService),
   );
   router.use("/rides", createRideMemberRouter(container.rideService));
   router.use(

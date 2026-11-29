@@ -161,6 +161,7 @@ export class RequestService {
         sport: input.sport ?? null,
         subcategoryId: input.subcategoryId,
         needId: input.needId,
+        surface: "REQUESTS",
       });
       if (!selection) {
         throw new RequestError("REQUEST_TAXONOMY_INVALID", "Request taxonomy selection is invalid");

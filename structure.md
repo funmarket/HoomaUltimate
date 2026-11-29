@@ -443,13 +443,13 @@ Current source-backed routes and ownership:
 - Ride -> `/rides` with Ride-owned child routes for Matchday, Anywhere, requests, offers, editing and My Rides
 - Requests -> `/requests`, with Help child routes `/requests/fundme` and `/requests/donations`; `/fundme` remains a compatibility redirect to the FundMe tab
 
-Requests currently owns canonical server-backed search, REQUESTS/PLAY/ATHLETES projections, mobile discovery/card presentation, projection-aware creation, detail/lifecycle behavior, responses and Request media. FundMe and Donations remain separate future owning domains; their current Help tabs are placeholders and do not imply durable Fundraising or Donations backend completion.
+Requests owns its canonical server-backed search, projections, detail/lifecycle behavior, responses and Request media. Donations separately owns free-item offers, private claims, quantity reservation, protected pickup data and ordered item photos through its own tables, service, routes and media cleanup. FundMe remains a future independent owning domain; its Help tab does not imply durable Fundraising behavior.
 
 Gamers remains an independent implemented route family at `/gamers`, but it is not listed from the Home gateway. Athletes is an independent implemented route family at `/athletes` and is reached from permanent navigation. ULTRAS remains an independent future domain and is not routed from Home.
 
 HOOMA creation is Communities-owned and creates only canonical HOOMA neighborhood/local Communities. Teams and future supporter-community domains keep their own creation surfaces and select any required HOOMA context inside their own flows. The current bounded Team continuation is `/hooma/new?after=team-create` back to `/teams/new?communityId=<created-id>` after successful HOOMA creation.
 
-Ride remains Ride-owned. Requests remains Requests-owned; FundMe is Fundraising-owned when implemented; Donations is Donations-owned when implemented; Payments remains separately governed and is not pulled in merely because FundMe targets Cash/Crypto contribution coordination.
+Ride remains Ride-owned. Requests and Donations remain separately owned; FundMe is Fundraising-owned when implemented; Payments remains separately governed and is not pulled in merely because FundMe targets Cash/Crypto contribution coordination.
 
 The current HOOMA creation action is:
 

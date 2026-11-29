@@ -448,7 +448,7 @@ ADR-059 supersedes only ADR-058's original exclusive RSVP lifecycle-lock rule an
 
 ## ADR-060 — HOOMA Help domain ownership: Requests, FundMe and Donations
 
-**Decision:** HOOMA Help is one product family with three independent owning domains presented through `Requests | FundMe | Donations`. Requests is implemented; FundMe/Fundraising and Donations remain separate future domains. A Help overview may compose visibility-aware read models but never becomes a second business owner.
+**Decision:** HOOMA Help is one product family with three independent owning domains presented through `Requests | FundMe | Donations`. Requests and Donations have separate implemented vertical slices; FundMe/Fundraising remains a future domain. A Help overview may compose visibility-aware read models but never becomes a second business owner.
 
 Requests remains the only owner of `HelpRequest`, private `HelpRequestResponse` coordination and Request media. The Requests UI target uses `Sport | Community`, real server-side search, taxonomy-driven quick/advanced filters, readable `#F7F7F7` descriptive copy, accessible expandable feed cards, canonical detail/response/lifecycle states, and later Play/Athletes projections over the same HelpRequest records. No `PlayRequest` or `AthletesRequest` persistence is created.
 
@@ -458,7 +458,7 @@ Donations is Donations-owned and means free physical-item giving. It mirrors Req
 
 Shared Help concerns may be extracted only as narrow reusable boundaries: live publisher/audience authority, canonical taxonomy where semantically shared, Identity presentation, object-storage transport, image-processing primitives, outbox/Worker and visibility-aware overview read ports. Shared infrastructure must never collapse the three business domains.
 
-Canonical Requests is current implemented behavior. FundMe and Donations remain future independent-domain work and must not be represented as implemented before their source exists and is verified.
+Canonical Requests and Donations behavior is owned by their respective modules, contracts, persistence and routes. FundMe remains future independent-domain work and must not be represented as implemented before its source exists and is verified.
 
 **Reason:** The product owner explicitly authorized the full Help program while requiring clean domain ownership, no duplicate schemas/services, no fake payment or donation mechanics, readable mobile-first UI and strict current-source/no-drift execution.
 

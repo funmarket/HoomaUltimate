@@ -1,0 +1,170 @@
+.donations-page__intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+.donations-page__intro h1 {
+  margin: 0.35rem 0;
+}
+.donations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+.donations-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+.donations-filters label {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 0.25rem;
+}
+.donations-filters input,
+.donations-filters select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 0.55rem;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+.donation-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  padding: 1.1rem;
+}
+.donation-card h2,
+.donation-card p {
+  margin: 0;
+}
+.donation-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.donation-card dl div {
+  min-width: 0;
+}
+.donation-card dt {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.donation-card dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+.donations-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  padding: 1rem;
+}
+.donations-form h2,
+.donations-form button {
+  grid-column: 1 / -1;
+}
+.donations-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.donations-form input,
+.donations-form textarea,
+.donations-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 0.6rem;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+.donations-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.donation-detail-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  align-items: start;
+}
+.donations-claims {
+  padding: 1rem;
+}
+.donation-claim {
+  border-top: 1px solid var(--border, #ddd);
+  padding-block: 0.8rem;
+}
+.donation-claim p {
+  margin: 0.4rem 0;
+}
+.donation-claim div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.donation-claim button {
+  min-height: 40px;
+  padding-inline: 0.8rem;
+}
+.donation-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.6rem;
+}
+.donation-photo {
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.donation-photo img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.65rem;
+}
+.donation-photo > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.donation-photo button,
+.donation-photo-add input {
+  max-width: 100%;
+  font-size: 0.8rem;
+}
+.donation-photo-add {
+  display: grid;
+  gap: 0.5rem;
+}
+@media (max-width: 600px) {
+  .donations-page__intro {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .donations-page__intro .help-action {
+    align-self: stretch;
+    justify-content: center;
+  }
+  .donations-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .donations-form h2,
+  .donations-form button {
+    grid-column: 1;
+  }
+  .donation-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

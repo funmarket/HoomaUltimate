@@ -14,6 +14,7 @@ export class PrismaHelpTaxonomyRepository implements HelpTaxonomyRepository {
     readonly sport?: AthletesSport | null;
     readonly subcategoryId: string;
     readonly needId: string;
+    readonly surface?: HelpTaxonomySurface;
   }) {
     const subcategory = await this.db.helpTaxonomySubcategory.findFirst({
       where: {
@@ -25,6 +26,7 @@ export class PrismaHelpTaxonomyRepository implements HelpTaxonomyRepository {
           some: {
             id: input.needId,
             active: true,
+            ...(input.surface ? { surfaces: { some: { surface: input.surface } } } : {}),
           },
         },
       },
@@ -38,6 +40,7 @@ export class PrismaHelpTaxonomyRepository implements HelpTaxonomyRepository {
           where: {
             id: input.needId,
             active: true,
+            ...(input.surface ? { surfaces: { some: { surface: input.surface } } } : {}),
           },
           take: 1,
           select: {

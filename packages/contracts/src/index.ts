@@ -485,3 +485,5 @@ export * from "./rides.js";
 export * from "./athletes.js";
 
 export * from "./gear-up.js";
+
+export * from "./donations.js";

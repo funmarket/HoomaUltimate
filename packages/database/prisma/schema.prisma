@@ -372,6 +372,8 @@ model User {
   placeOwnershipClaims          PlaceOwnershipClaim[]          @relation("PlaceClaimant")
   placeOwnerships               PlaceOwnership[]               @relation("PlaceOwner")
   placeCapabilityApplications   PlaceCapabilityApplication[]   @relation("PlaceCapabilityApplicant")
+  donationsCreated             DonationOffer[]                 @relation("DonationCreator")
+  donationClaims                DonationClaim[]                 @relation("DonationClaimant")
 }
 
 model UserPresentation {
@@ -680,6 +682,8 @@ model Community {
   teams           Team[]
   events          Event[]
   rideRequestAudiences RideRequestCommunityAudience[]
+  donationPublisherOffers DonationOffer[] @relation("DonationPublisherCommunity")
+  donationAudienceOffers DonationOffer[] @relation("DonationAudienceCommunity")
 
   @@index([status, visibility, createdAt])
   @@index([city, houma])
@@ -746,6 +750,8 @@ model AthletesCommunity {
   memberships     AthletesMembership[]
   joinRequests    AthletesJoinRequest[]
   photos          AthletesPhoto[]
+  donationPublisherOffers DonationOffer[] @relation("DonationPublisherAthletesCommunity")
+  donationAudienceOffers DonationOffer[] @relation("DonationAudienceAthletesCommunity")
 
   @@index([status, sport, createdAt, id])
   @@index([city, houma])
@@ -833,6 +839,7 @@ model Team {
   challengesReceived   TeamChallenge[]                @relation("ChallengeChallenged")
   homeGames            TeamGame[]                     @relation("GameHomeTeam")
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
+  donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
 
   @@index([status, createdAt])
   @@index([communityId, status])

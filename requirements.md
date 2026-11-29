@@ -960,7 +960,7 @@ Approved requirements include:
 - Play and Athletes projections must read the same canonical HelpRequest records through `surface=PLAY` and `surface=ATHLETES`; never create `PlayRequest` or `AthletesRequest` persistence;
 - server-side authorization and audience visibility remain authoritative for every Request read/write.
 
-Requests is implemented current behavior. FundMe and Donations remain separately owned future domains and their current Help tabs are placeholders; neither may be reported as durable backend completion until its own domain is implemented and verified.
+Requests remains Requests-owned. Donations is now implemented in its own API, persistence, media, claim lifecycle, Worker expiry/cleanup and frontend modules as specified in §19A. FundMe remains a separate future Fundraising domain and its tab is still a placeholder. Release claims require the Donations migration, application checks and integration suite to pass.
 
 ---
 
@@ -1052,7 +1052,7 @@ Approved target requirements include:
 - Donation detail may show other visible active offers from the same donor without creating another domain/table;
 - Donations does not use HOOMA tokens. `houma` continues to mean the neighborhood/location field.
 
-Donations currently exists in the repository as a Help route/tab placeholder plus a canonical `DONATIONS` Help-taxonomy surface. Durable Donations state must not be reported as implemented until the Donations domain exists and is verified.
+Donations owns a separate `DonationOffer`, `DonationClaim` and `DonationImage` model set, API routes, media lifecycle and application service; it does not reuse Requests persistence. Its active frontend supports taxonomy-backed free-item offers, search and type/sport/city filters, detail, private claims and claim management. Exact pickup address stays out of offer DTOs and is returned only through the authorized pickup endpoint. Claim acceptance reserves quantity under a transaction-held offer-row lock. Photo storage uses master-only `PHOTO_STANDARD` processing, `DONATION_PHOTO` keys and the Donations cleanup outbox handler. FundMe remains a placeholder and Payments is not part of Donations.
 
 ---
 

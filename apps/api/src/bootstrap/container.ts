@@ -108,6 +108,10 @@ import { PrismaGearUpRepository } from "../modules/gear-up/infrastructure/prisma
 import { PrismaGearUpProductRepository } from "../modules/gear-up/infrastructure/prisma-gear-up-product.repository.js";
 import { PrismaGearUpProductMediaRepository } from "../modules/gear-up/infrastructure/prisma-gear-up-product-media.repository.js";
 import { MediaProcessingGearUpProductImageProcessor } from "../modules/gear-up/infrastructure/media-processing-gear-up-product-image-processor.js";
+import { DonationService } from "../modules/donations/application/donation.service.js";
+import { PrismaDonationRepository } from "../modules/donations/infrastructure/prisma-donation.repository.js";
+import { DonationMediaService } from "../modules/donations/application/donation-media.service.js";
+import { MediaProcessingDonationImageProcessor } from "../modules/donations/infrastructure/media-processing-donation-image-processor.js";
 
 interface ContainerOverrides {
   readonly objectStorage?: ObjectStorage | null;
@@ -363,8 +367,23 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(playRepository, teamService, eventService);
   const requestRepository = new PrismaRequestRepository(database);
+  const donationRepository = new PrismaDonationRepository(database);
   const requestImageRepository = new PrismaRequestImageRepository(database);
   const helpTaxonomyRepository = new PrismaHelpTaxonomyRepository(database);
+  const donationService = new DonationService(
+    donationRepository,
+    donationRepository,
+    helpTaxonomyRepository,
+    userPresentationReader,
+  );
+  const donationMediaService = new DonationMediaService(
+    donationRepository,
+    donationRepository,
+    donationRepository,
+    storage,
+    new MediaProcessingDonationImageProcessor(),
+    mediaStorageScope ?? null,
+  );
   const requestService = new RequestService(
     requestRepository,
     requestRepository,
@@ -466,6 +485,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     playService,
     requestService,
     requestMediaService,
+    donationService,
+    donationMediaService,
     helpTaxonomyService,
     rideService,
     rideCommunityInteractionService,
