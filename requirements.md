@@ -735,6 +735,17 @@ Approved future/current product requirements include:
 
 Presence in this requirements file does not imply every Watch backend slice is already implemented.
 
+Current Watch Events support distinct Match and Cultural details over the canonical Event lifecycle.
+Cultural publication and management require the Event creator to remain a verified owner of the
+approved canonical Place. A Cultural Event owns one optional poster independently from the Place
+gallery and the `WATCH_TOP` PageBanner. The poster may remain an existing external HTTP(S) URL or
+be a JPEG, PNG or WebP upload of at most 5 MiB. New uploads use shared `PHOTO_STANDARD`
+master-only processing and a configured-scope `WATCH_MEDIA` key owned by the Cultural Event.
+Replacement or removal queues exact reference-safe cleanup through the existing Outbox and Worker.
+Public poster delivery rechecks current public Cultural Event visibility and exposes no storage key.
+Match team-logo URLs are a separate `WatchEventDetails` owner packet and are not implicitly migrated
+with the Cultural poster.
+
 ---
 
 # 11. Canonical Places

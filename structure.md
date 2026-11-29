@@ -277,6 +277,7 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Place ownership/claim lifecycle                         | Places                                      |
 | Pitch capability/application/pricing                    | Pitch over canonical Place                  |
 | Watch activity/event use of venue                       | Watch/Events using canonical Place directly |
+| Watch Cultural Event poster metadata and cleanup        | Events / `WatchCulturalEventDetails`        |
 | FanHub discovery classification                         | Places/Watch projection, never a role       |
 | ULTRAS supporter community                              | ULTRAS                                      |
 | Gamer profile/squad/challenge                           | Gamers                                      |

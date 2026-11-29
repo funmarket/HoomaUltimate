@@ -521,3 +521,29 @@ Places remains the sole business owner of media authorization, gallery limits an
 The existing Ride cleanup Worker and Outbox retry engine remain the only cleanup path. The shared Ride contract owns the existing topic and payload validation. The Worker accepts only an exact legacy Ride key whose parsed offer/photo identity matches the current payload, supports already-pending historical payloads, and checks `RideOfferVehiclePhoto.objectKey` before physical deletion. No schema, endpoint, queue, timer, storage namespace, generic Media owner, image transform, variant or frontend behavior is introduced.
 
 **Reason:** Close the crash windows around object writes and metadata transitions while preserving current Ride media semantics and ownership without expanding the approved slice.
+
+## ADR-066 — Watch Cultural poster stays with its proven Event subtype owner
+
+**Decision:** The first bounded Watch/Event media packet migrates only the single optional poster
+owned by `WatchCulturalEventDetails`. Existing external HTTP(S) poster URLs remain supported. New
+JPEG, PNG and WebP uploads up to 5 MiB use shared `PHOTO_STANDARD` master-only processing and the
+configured-scope `WATCH_MEDIA` namespace with `eventId` as owner identity. The Cultural details row
+stores the canonical public poster path plus nullable internal media ID, object key, WebP content
+type and size descriptor.
+
+The existing Event creator and verified canonical Place-owner rule authorizes poster mutation.
+Public byte delivery reuses current public Cultural Event eligibility. A delayed exact Outbox intent
+is committed before PUT; adoption locks the Cultural details owner, consumes only an exact
+unclaimed/unexpired intent and queues any retired managed object transactionally. External
+replacement and removal clear the managed descriptor and queue the same exact cleanup. The Worker
+validates topic, configured scope, Event/media identity and master variant, then preserves any
+current media-ID or object-key reference before removal.
+
+Canonical Place venue photos remain Places-owned, `WATCH_TOP` remains PageBanner-owned, the Watch
+stub remains a static UI asset, and Match team-logo URLs remain a separate
+`WatchEventDetails` packet. No generic Event-media persistence, service or cleanup owner is created.
+Therefore this decision closes only the Cultural poster packet and does not claim all Watch/Event
+assets are migrated.
+
+**Reason:** Adopt the proven single-image owner safely while preventing Place, PageBanner, static
+brand and Match-logo assets from being collapsed into an invented generic Event media model.

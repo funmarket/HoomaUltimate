@@ -10,6 +10,7 @@ import { PROFILE_AVATAR_RECONCILE_TOPIC } from "@hooma/contracts/profile";
 import { GEAR_UP_PRODUCT_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/gear-up";
 import { PLACE_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/places";
 import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
+import { WATCH_CULTURAL_POSTER_RECONCILE_TOPIC } from "@hooma/contracts/events";
 import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
 import {
@@ -24,6 +25,7 @@ import { createAthletesCalendarMediaCleanupHandler } from "./athletes/athletes-c
 import { createAthletesIdentityMediaCleanupHandler } from "./athletes/athletes-identity-media-cleanup.js";
 import { createAthletesPhotoCleanupHandler } from "./athletes/athletes-photo-cleanup.js";
 import { cleanupExpiredEventChat } from "./events/event-chat-cleanup.js";
+import { createWatchCulturalPosterCleanupHandler } from "./events/watch-cultural-poster-cleanup.js";
 import { createGearUpProductImageCleanupHandler } from "./gear-up/gear-up-product-image-cleanup.js";
 import { reconcileGamerMatches } from "./gamers/match-reconciliation.js";
 import { createWorkerHealthServer } from "./health/worker-health.js";
@@ -96,6 +98,10 @@ if (storage) {
   outboxHandlers.set(
     REQUEST_IMAGE_RECONCILE_TOPIC,
     createRequestImageCleanupHandler(database, storage, mediaStorageScope),
+  );
+  outboxHandlers.set(
+    WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
+    createWatchCulturalPosterCleanupHandler(database, storage, mediaStorageScope),
   );
   outboxHandlers.set(
     GEAR_UP_PRODUCT_IMAGE_RECONCILE_TOPIC,

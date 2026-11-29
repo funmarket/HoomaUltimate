@@ -204,6 +204,67 @@ test("EventService rejects CULTURAL create after Place validation when ownership
   assert.equal(createCalled, false);
 });
 
+test("EventService authorizes cultural poster management only for an active cultural owner", async () => {
+  const repository = repositoryStub(() => {});
+  repository.access = async () => ({
+    communityId: null,
+    placeId: "place-1",
+    type: "WATCH",
+    playVisibility: null,
+    playFormat: null,
+    watchKind: "CULTURAL",
+    createdByUserId: "creator-1",
+    status: "PUBLISHED",
+    startsAt: new Date("2026-12-01T18:00:00.000Z"),
+    entryFeeMinor: 0n,
+  });
+  let verified = true;
+  const service = new EventService(repository, {} as CommunityCoachAuthorizer, {
+    getPublic: async (placeId) => publicPlace(placeId),
+    isVerifiedOwner: async (placeId, userId) => {
+      assert.equal(placeId, "place-1");
+      assert.equal(userId, "creator-1");
+      return verified;
+    },
+  });
+
+  await service.requireCulturalManage("creator-1", "event-1");
+  verified = false;
+  await assert.rejects(service.requireCulturalManage("creator-1", "event-1"), {
+    code: "WATCH_CULTURAL_OWNER_REQUIRED",
+  });
+  await assert.rejects(service.requireCulturalManage("other-user", "event-1"), {
+    code: "EVENT_MANAGE_FORBIDDEN",
+  });
+});
+
+test("EventService exposes cultural poster bytes only for a public cultural Watch event", async () => {
+  const repository = repositoryStub(() => {});
+  repository.getPublic = async () =>
+    ({
+      id: "event-1",
+      type: "WATCH",
+      watchDetails: { kind: "CULTURAL", culturalCategory: "MUSIC", imageUrl: null },
+    }) as never;
+  const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+
+  await service.requirePublicCultural("event-1");
+  repository.getPublic = async () =>
+    ({
+      id: "event-1",
+      type: "WATCH",
+      watchDetails: {
+        kind: "MATCH",
+        eventId: "event-1",
+        teamOneName: "One",
+        teamOneLogoUrl: null,
+        teamTwoName: "Two",
+        teamTwoLogoUrl: null,
+      },
+    }) as never;
+  await assert.rejects(service.requirePublicCultural("event-1"), { code: "EVENT_NOT_FOUND" });
+});
+
 test("EventService still creates free PLAY events through community coach authority", async () => {
   let createCalled = false;
   let coachCheckCalled = false;

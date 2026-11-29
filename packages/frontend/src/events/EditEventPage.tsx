@@ -35,7 +35,15 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
         capacity: value.capacity,
         watch: value.watch,
       });
-      setEvent(updated);
+      if (value.posterFile) {
+        await api.uploadCulturalPoster(event.id, value.posterFile, value.posterFile.type);
+        setEvent(await api.manage(event.id));
+      } else if (value.removePoster) {
+        await api.deleteCulturalPoster(event.id);
+        setEvent(await api.manage(event.id));
+      } else {
+        setEvent(updated);
+      }
       setNotice("Watch event saved.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Watch event"));

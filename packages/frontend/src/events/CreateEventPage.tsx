@@ -28,6 +28,8 @@ export function CreateEventPage() {
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [createdWatchId, setCreatedWatchId] = useState("");
+  const [pendingPoster, setPendingPoster] = useState<File | null>(null);
 
   useEffect(() => {
     setError("");
@@ -58,6 +60,15 @@ export function CreateEventPage() {
     setPending(true);
     setError("");
     try {
+      if (createdWatchId) {
+        if (pendingPoster) {
+          await eventApi.uploadCulturalPoster(createdWatchId, pendingPoster, pendingPoster.type);
+        }
+        navigate(`/events/${createdWatchId}`, {
+          state: successNavigationState("Watch event created."),
+        });
+        return;
+      }
       const created = await eventApi.create({
         communityId: null,
         placeId: value.placeId,
@@ -76,11 +87,37 @@ export function CreateEventPage() {
         play: null,
         watch: value.watch,
       });
+      setCreatedWatchId(created.id);
+      setPendingPoster(value.posterFile);
+      if (value.posterFile) {
+        try {
+          await eventApi.uploadCulturalPoster(created.id, value.posterFile, value.posterFile.type);
+        } catch {
+          setError("The event was created, but its poster could not be uploaded.");
+          return;
+        }
+      }
       navigate(`/events/${created.id}`, {
         state: successNavigationState("Watch event created."),
       });
     } catch (reason) {
       setError(protectedError(reason, "Unable to create Watch event"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function retryPoster() {
+    if (!createdWatchId || !pendingPoster || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await eventApi.uploadCulturalPoster(createdWatchId, pendingPoster, pendingPoster.type);
+      navigate(`/events/${createdWatchId}`, {
+        state: successNavigationState("Watch event created."),
+      });
+    } catch {
+      setError("The event was created, but its poster could not be uploaded.");
     } finally {
       setPending(false);
     }
@@ -167,6 +204,11 @@ export function CreateEventPage() {
             />
           )}
           {error ? <p className="error">{error}</p> : null}
+          {createdWatchId && pendingPoster && error ? (
+            <button type="button" disabled={pending} onClick={() => void retryPoster()}>
+              {pending ? "Retrying…" : "Retry poster"}
+            </button>
+          ) : null}
         </section>
       </div>
     );

@@ -1,6 +1,6 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
 import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
-import { request, type HoomaTransport } from "../http";
+import { request, requestBinary, type HoomaTransport } from "../http";
 
 export type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 export type PublicWatchQuery = {
@@ -111,6 +111,18 @@ export function createEventApi(transport: HoomaTransport) {
       request<PublicEvent>(transport, `/api/v1/events/${encodeURIComponent(id)}`, {
         method: "PATCH",
         body: JSON.stringify(input),
+      }),
+    uploadCulturalPoster: (id: string, file: Blob, contentType: string) =>
+      requestBinary<{ mediaId: string; imageUrl: string }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/cultural-poster`,
+        file,
+        contentType,
+        { method: "PUT" },
+      ),
+    deleteCulturalPoster: (id: string) =>
+      request<{ ok: true }>(transport, `/api/v1/events/${encodeURIComponent(id)}/cultural-poster`, {
+        method: "DELETE",
       }),
     join: (id: string) =>
       request<{ status: "CONFIRMED" | "WAITLISTED" }>(
