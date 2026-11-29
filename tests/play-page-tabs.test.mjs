@@ -45,7 +45,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.doesNotMatch(router, /path="\/play\/(?:games|players|requests|mine|open-matches)"/);
 });
 
-test("Play's tab column ownership is responsive and not overridden by player styling", async () => {
+test("Play keeps four section tabs aligned in one row on phones", async () => {
   const [playCss, playerListingCss] = await Promise.all([
     read("packages/frontend/src/events/play.css"),
     read("packages/frontend/src/events/play-player-listing.css"),
@@ -57,7 +57,7 @@ test("Play's tab column ownership is responsive and not overridden by player sty
   );
   assert.match(
     playCss,
-    /@media \(max-width:\s*620px\)\s*\{\s*\.play-view-tabs--four\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/,
+    /@media \(max-width:\s*620px\)\s*\{\s*\.play-view-tabs--four\s*\{\s*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);\s*\}\s*\.play-page \.play-view-tabs--four \.play-view-tab\s*\{[^}]*min-height:\s*48px;[^}]*padding-inline:\s*2px;/,
   );
   assert.match(
     playCss,
