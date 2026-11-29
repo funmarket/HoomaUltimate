@@ -60,7 +60,8 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 - A PostgreSQL integration test exercises Requests media preparation, canonical replacement and deletion with the real Prisma repository and Outbox Worker, including referenced-object protection, abandoned-upload recovery, and legacy-key rejection using controlled object storage.
 - Request uploads use shared `PHOTO_STANDARD` master-only processing and typed `REQUEST_PHOTO` keys. The existing one-image metadata record, validated external URL option, private delivery, owner authorization, and preparation/replacement Outbox lifecycle remain Requests-owned; the Worker supports legacy keys and checks typed-key scope, identity, and current references before cleanup.
 - Optional precise `fullAddress` is persisted but not exposed through current public/member Request read DTOs.
-- FundMe and Donations tabs exist as placeholders only. Their presence does not prove durable Fundraising, Donations, claims, contributions, payments, or provider integration.
+- Donations now owns independent `DonationOffer`, `DonationClaim` and ordered `DonationImage` persistence, public/member APIs, taxonomy-backed free-item creation/discovery, private claim transitions, concurrent stock reservation, protected pickup access and four-photo storage/delivery/cleanup. Its responsive frontend provides offer creation, search/filter, detail, claim and photo management.
+- FundMe remains a placeholder. Its presence does not prove durable Fundraising, contributions, payments, or provider integration.
 
 ### Watch
 

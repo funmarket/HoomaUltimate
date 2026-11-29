@@ -1266,7 +1266,7 @@ Pitch suggestion, provenance, pricing, and ownership-claim rules are consolidate
 
 # 21. Authorized Ride and Requests concepts
 
-Ride and Requests are implemented as separate domain-owned vertical slices. The canonical models below describe current source-backed ownership. Fundraising, Donations and Payments remain separate owners and are not implied by Ride or Requests persistence.
+Ride, Requests and Donations are separate domain-owned vertical slices. The canonical models below describe current source-backed ownership. Fundraising and Payments remain separate owners and are not implied by Ride, Requests or Donations persistence.
 
 RIDE-002 establishes the core Ride-owned canonical persistence:
 
@@ -1380,13 +1380,51 @@ Request coordination is private `HelpRequestResponse` state, not a public commen
 
 Current Request media is one optional Request-owned metadata record. Uploaded bytes live in shared object storage; external URLs remain explicitly validated Request media input. Media delivery remains authorization-aware and cleanup uses the existing Worker/outbox pattern.
 
-Requests does not own Ride, Fundraising, Donations, Payments or generic action state. FundMe and Donations remain Help navigation siblings but their durable state is owned independently.
+Requests does not own Ride, Fundraising, Donations, Payments or generic action state. FundMe and Donations remain Help navigation siblings with independently owned state.
+
+## Donations
+
+Donations persists free physical-item offers, claims and ordered images in its own domain tables. It shares only the canonical Help taxonomy, Identity presentation, object storage/media processing and Outbox/Worker infrastructure.
+
+```text
+DonationOffer
+  createdByUserId
+  publisherCommunityId? / publisherTeamId? / publisherAthletesCommunityId?  at most one
+  audienceScope                 PUBLIC | HOOMA_COMMUNITY | ATHLETES_COMMUNITY
+  audienceCommunityId? / audienceAthletesCommunityId?
+  donationType                  SPORT | COMMUNITY
+  sport?                        canonical AthletesSport for SPORT
+  subcategoryId + needId        active DONATIONS taxonomy; PRODUCT only
+  title / description
+  quantityOffered
+  sizeLabel? / condition         NEW | LIKE_NEW | GOOD | FAIR
+  city? / houma? / fullAddress? / locationNote?
+  status                        OPEN | FULFILLED | CANCELLED | EXPIRED
+  expiresAt?
+
+DonationClaim
+  donationOfferId
+  claimantUserId
+  quantity / private message
+  status                        PENDING | ACCEPTED | DECLINED | WITHDRAWN | FULFILLED
+  acceptedAt? / declinedAt? / withdrawnAt? / fulfilledAt?
+  UNIQUE(donationOfferId, claimantUserId)
+
+DonationImage
+  donationOfferId
+  sortOrder                     0..3, unique per offer
+  source                        UPLOAD | EXTERNAL_URL
+  objectKey? / externalUrl?
+  contentType? / sizeBytes?
+```
+
+Only ACCEPTED and FULFILLED claim quantities reserve stock. Acceptance locks the owning offer row and checks the aggregate reserved quantity before changing claim state. Exact `fullAddress` is excluded from public/member offer DTOs and is exposed only through the Donations-owned pickup authorization endpoint to an offer manager or accepted/fulfilled claimant. Uploaded photo bytes use master-only `PHOTO_STANDARD` processing and typed `DONATION_PHOTO` keys; a Donations Worker validates cleanup identity and current references before removing storage objects.
 
 ---
 
 # 22. Future Help ownership boundaries
 
-FundMe/Fundraising and Donations are not current persistence in this model. If implemented, Fundraising owns fundraiser/contribution state and Donations owns physical-item offer/claim state; neither reuses `HelpRequest` persistence. FundMe's target Cash/Crypto contribution coordination is Fundraising-owned accounting state and does not create a Payments rail. Donations remains physical-item giving, with exact pickup data protected by backend authorization.
+FundMe/Fundraising is not current persistence in this model. Fundraising owns future fundraiser/contribution state; Donations already owns physical-item offer/claim state and neither reuses `HelpRequest` persistence. FundMe's target Cash/Crypto contribution coordination is Fundraising-owned accounting state and does not create a Payments rail. Donations remains physical-item giving, with exact pickup data protected by backend authorization.
 
 Future domains or capabilities must be added only when their owning source, contracts, persistence and authorization are explicitly implemented. Do not pre-create speculative canonical models here.
 

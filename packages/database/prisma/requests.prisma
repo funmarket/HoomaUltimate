@@ -54,7 +54,7 @@ enum HelpRequestImageSource {
 }
 
 model HelpRequest {
-  id                           String                     @id @default(cuid())
+  id                           String                      @id @default(cuid())
   createdByUserId              String
   publisherCommunityId         String?
   publisherTeamId              String?
@@ -69,8 +69,8 @@ model HelpRequest {
   subcategoryId                String?
   needId                       String?
   customNeed                   String?
-  taxonomySubcategory          HelpTaxonomySubcategory? @relation("HelpRequestTaxonomySubcategory", fields: [subcategoryId, requestType], references: [id, requestType], onDelete: Restrict)
-  taxonomyNeed                 HelpTaxonomyNeed?        @relation("HelpRequestTaxonomyNeed", fields: [needId, subcategoryId], references: [id, subcategoryId], onDelete: Restrict)
+  taxonomySubcategory          HelpTaxonomySubcategory?    @relation("HelpRequestTaxonomySubcategory", fields: [subcategoryId, requestType], references: [id, requestType], onDelete: Restrict)
+  taxonomyNeed                 HelpTaxonomyNeed?           @relation("HelpRequestTaxonomyNeed", fields: [needId, subcategoryId], references: [id, subcategoryId], onDelete: Restrict)
   title                        String
   description                  String
   quantityNeeded               Int?
@@ -83,12 +83,12 @@ model HelpRequest {
   locationNote                 String?
   neededByAt                   DateTime?
   expiresAt                    DateTime?
-  status                       HelpRequestStatus          @default(OPEN)
+  status                       HelpRequestStatus           @default(OPEN)
   fulfilledAt                  DateTime?
   cancelledAt                  DateTime?
   image                        HelpRequestImage?
-  createdAt                    DateTime                   @default(now())
-  updatedAt                    DateTime                   @updatedAt
+  createdAt                    DateTime                    @default(now())
+  updatedAt                    DateTime                    @updatedAt
 
   @@index([status, createdAt, id])
   @@index([audienceScope, status, createdAt])
@@ -123,7 +123,6 @@ model HelpRequestResponse {
   @@index([responderUserId, status, createdAt])
 }
 
-
 model HelpRequestImage {
   id          String                 @id @default(cuid())
   requestId   String                 @unique
@@ -136,5 +135,121 @@ model HelpRequestImage {
   updatedAt   DateTime               @updatedAt
   request     HelpRequest            @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
+  @@index([createdAt])
+}
+
+enum DonationItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum DonationOfferStatus {
+  OPEN
+  FULFILLED
+  CANCELLED
+  EXPIRED
+}
+
+enum DonationClaimStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  FULFILLED
+}
+
+enum DonationImageSource {
+  UPLOAD
+  EXTERNAL_URL
+}
+
+model DonationOffer {
+  id                           String                  @id @default(cuid())
+  createdByUserId              String
+  publisherCommunityId         String?
+  publisherTeamId              String?
+  publisherAthletesCommunityId String?
+  audienceScope                HelpAudienceScope
+  audienceCommunityId          String?
+  audienceAthletesCommunityId  String?
+  donationType                 HelpRequestType
+  sport                        AthletesSport?
+  subcategoryId                String
+  needId                       String
+  taxonomySubcategory          HelpTaxonomySubcategory @relation("DonationTaxonomySubcategory", fields: [subcategoryId, donationType], references: [id, requestType], onDelete: Restrict)
+  taxonomyNeed                 HelpTaxonomyNeed        @relation("DonationTaxonomyNeed", fields: [needId, subcategoryId], references: [id, subcategoryId], onDelete: Restrict)
+  title                        String
+  description                  String
+  quantityOffered              Int
+  sizeLabel                    String?
+  condition                    DonationItemCondition
+  placeId                      String?
+  city                         String?
+  houma                        String?
+  fullAddress                  String?
+  locationNote                 String?
+  expiresAt                    DateTime?
+  status                       DonationOfferStatus     @default(OPEN)
+  createdAt                    DateTime                @default(now())
+  updatedAt                    DateTime                @updatedAt
+  creator                      User                    @relation("DonationCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  publisherCommunity           Community?              @relation("DonationPublisherCommunity", fields: [publisherCommunityId], references: [id], onDelete: SetNull)
+  publisherTeam                Team?                   @relation("DonationPublisherTeam", fields: [publisherTeamId], references: [id], onDelete: SetNull)
+  publisherAthletesCommunity   AthletesCommunity?      @relation("DonationPublisherAthletesCommunity", fields: [publisherAthletesCommunityId], references: [id], onDelete: SetNull)
+  audienceCommunity            Community?              @relation("DonationAudienceCommunity", fields: [audienceCommunityId], references: [id], onDelete: Cascade)
+  audienceAthletesCommunity    AthletesCommunity?      @relation("DonationAudienceAthletesCommunity", fields: [audienceAthletesCommunityId], references: [id], onDelete: Cascade)
+  claims                       DonationClaim[]
+  images                       DonationImage[]
+
+  @@index([status, createdAt, id])
+  @@index([audienceScope, status, createdAt])
+  @@index([audienceCommunityId, status, createdAt])
+  @@index([audienceAthletesCommunityId, status, createdAt])
+  @@index([createdByUserId, status, createdAt])
+  @@index([expiresAt, status])
+  @@index([donationType, sport, status, createdAt])
+  @@index([subcategoryId, status, createdAt])
+  @@index([needId, status, createdAt])
+  @@index([city, houma, status])
+}
+
+model DonationClaim {
+  id              String              @id @default(cuid())
+  donationOfferId String
+  claimantUserId  String
+  quantity        Int
+  message         String
+  status          DonationClaimStatus @default(PENDING)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  withdrawnAt     DateTime?
+  fulfilledAt     DateTime?
+  offer           DonationOffer       @relation(fields: [donationOfferId], references: [id], onDelete: Cascade)
+  claimant        User                @relation("DonationClaimant", fields: [claimantUserId], references: [id], onDelete: Cascade)
+
+  @@unique([donationOfferId, claimantUserId])
+  @@index([donationOfferId, status, createdAt])
+  @@index([claimantUserId, status, createdAt])
+}
+
+model DonationImage {
+  id              String              @id @default(cuid())
+  donationOfferId String
+  sortOrder       Int
+  source          DonationImageSource
+  objectKey       String?             @unique
+  externalUrl     String?
+  contentType     String?
+  sizeBytes       Int?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  offer           DonationOffer       @relation(fields: [donationOfferId], references: [id], onDelete: Cascade)
+
+  @@unique([donationOfferId, sortOrder])
+  @@index([donationOfferId, sortOrder])
   @@index([createdAt])
 }

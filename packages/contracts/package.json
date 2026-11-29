@@ -84,6 +84,10 @@
       "types": "./src/requests.ts",
       "default": "./dist/requests.js"
     },
+    "./donations": {
+      "types": "./src/donations.ts",
+      "default": "./dist/donations.js"
+    },
     "./ride-community-interaction": {
       "types": "./src/ride-community-interaction.ts",
       "default": "./dist/ride-community-interaction.js"

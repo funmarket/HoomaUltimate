@@ -28,6 +28,7 @@ model HelpTaxonomySubcategory {
   updatedAt   DateTime        @updatedAt
   needs        HelpTaxonomyNeed[]
   helpRequests HelpRequest[] @relation("HelpRequestTaxonomySubcategory")
+  donationOffers DonationOffer[] @relation("DonationTaxonomySubcategory")
 
   @@unique([sport, slug])
   @@unique([id, sport])
@@ -50,6 +51,7 @@ model HelpTaxonomyNeed {
   subcategory      HelpTaxonomySubcategory   @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
   surfaces         HelpTaxonomyNeedSurface[]
   helpRequests     HelpRequest[] @relation("HelpRequestTaxonomyNeed")
+  donationOffers   DonationOffer[] @relation("DonationTaxonomyNeed")
 
   @@unique([subcategoryId, slug])
   @@unique([id, subcategoryId])

@@ -33,6 +33,8 @@ import {
   PlayPage,
   RequestCreatePage,
   RequestDetailPage,
+  DonationsPage,
+  DonationDetailPage,
   RequestsPage,
   RideMinePage,
   RideOfferCreatePage,
@@ -138,6 +140,11 @@ function AthletesDetailRoute() {
 function RequestDetailRoute() {
   const { requestId } = useParams();
   return <RequestDetailPage requestId={requiredParam("requestId", requestId)} />;
+}
+
+function DonationDetailRoute() {
+  const { donationId } = useParams();
+  return <DonationDetailPage donationId={requiredParam("donationId", donationId)} />;
 }
 
 function TeamDetailRoute() {
@@ -310,7 +317,8 @@ function HoomaRoutes() {
               <Route path="/requests/new" element={<RequestCreatePage />} />
               <Route path="/requests" element={<RequestsPage tab="requests" />} />
               <Route path="/requests/fundme" element={<RequestsPage tab="fundme" />} />
-              <Route path="/requests/donations" element={<RequestsPage tab="donations" />} />
+              <Route path="/requests/donations" element={<DonationsPage />} />
+              <Route path="/requests/donations/:donationId" element={<DonationDetailRoute />} />
               <Route path="/requests/:requestId" element={<RequestDetailRoute />} />
               <Route path="/fundme" element={<Navigate to="/requests/fundme" replace />} />
               <Route path="/rides" element={<RidesPage />} />
