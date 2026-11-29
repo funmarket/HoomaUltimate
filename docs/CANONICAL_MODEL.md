@@ -1380,7 +1380,7 @@ Request coordination is private `HelpRequestResponse` state, not a public commen
 
 Current Request media is one optional Request-owned metadata record. Uploaded bytes live in shared object storage; external URLs remain explicitly validated Request media input. Media delivery remains authorization-aware and cleanup uses the existing Worker/outbox pattern.
 
-Requests does not own Ride, Fundraising, Donations, Payments or generic action state. FundMe and Donations remain Help navigation siblings with independently owned state.
+Requests does not own Ride, Fundraising, Donations, Payments or generic action state. FundMe and Donations are Help navigation siblings with independently owned state.
 
 ## Donations
 
@@ -1422,11 +1422,53 @@ Only ACCEPTED and FULFILLED claim quantities reserve stock. Acceptance locks the
 
 ---
 
-# 22. Future Help ownership boundaries
+# 22. Fundraising
 
-FundMe/Fundraising is not current persistence in this model. Fundraising owns future fundraiser/contribution state; Donations already owns physical-item offer/claim state and neither reuses `HelpRequest` persistence. FundMe's target Cash/Crypto contribution coordination is Fundraising-owned accounting state and does not create a Payments rail. Donations remains physical-item giving, with exact pickup data protected by backend authorization.
+Fundraising stores campaigns, network-aware public crypto destinations, contribution records, immutable contribution transition events, organizer updates and one managed campaign cover. Campaign and contribution amounts use integer minor units and the campaign currency. Raised totals and supporter counts are derived from `CONFIRMED` contributions; there is no editable raised-total column. Idempotency is scoped by campaign, supporter and idempotency key. Only an authorized campaign manager confirms or voids a contribution, with a reason recorded in the event history. `FundraiserBudgetItem` is not implemented in this slice.
 
-Future domains or capabilities must be added only when their owning source, contracts, persistence and authorization are explicitly implemented. Do not pre-create speculative canonical models here.
+```text
+Fundraiser
+  createdByUserId
+  publisherCommunityId? / publisherTeamId? / publisherAthletesCommunityId?  at most one
+  audienceScope                 PUBLIC | HOOMA_COMMUNITY | ATHLETES_COMMUNITY
+  audienceCommunityId? / audienceAthletesCommunityId?
+  category                      EQUIPMENT_GEAR | INFRASTRUCTURE | EVENTS | TRAVEL | OTHER
+  title / summary / description
+  goalAmountMinor / currency    TND | EUR | USD
+  status                        ACTIVE | PAUSED | COMPLETED | CANCELLED | EXPIRED
+  deadline?
+
+FundraiserCryptoDestination
+  fundraiserId                  unique
+  network / tokenCode / address
+  memo?
+
+FundraiserContribution
+  fundraiserId / supporterUserId
+  amountMinor / currency
+  method                        CASH | CRYPTO
+  status                        PENDING | CONFIRMED | VOIDED
+  visibility                    PUBLIC | ANONYMOUS
+  idempotencyKey / cryptoReference?
+  UNIQUE(fundraiserId, supporterUserId, idempotencyKey)
+
+FundraiserContributionEvent
+  contributionId / actorUserId
+  eventType                     CREATED | CONFIRMED | VOIDED
+  fromStatus? / toStatus / reason?
+
+FundraiserUpdate
+  fundraiserId / authorUserId
+  title / body
+
+FundraiserMedia
+  fundraiserId                  unique
+  objectKey / contentType / sizeBytes
+```
+
+Fundraising never holds or processes the contribution itself and has no card/provider checkout. Crypto records expose only public network, token and destination data; secrets are rejected. Campaign manager authority follows current publisher roles. Managed cover bytes use master-only `PHOTO_STANDARD` processing, a Fundraising-owned key namespace and reference-checked Worker cleanup. Fundraising does not reuse `HelpRequest` or Donations persistence.
+
+Other future domains or capabilities must be added only when their owning source, contracts, persistence and authorization are explicitly implemented. Do not pre-create speculative canonical models here.
 
 ---
 

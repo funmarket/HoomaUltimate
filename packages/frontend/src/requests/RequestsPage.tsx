@@ -3,13 +3,13 @@ import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
-import { DonationIcon, FundMeIcon, PlusIcon } from "../help/HelpIcons";
+import { DonationIcon, PlusIcon } from "../help/HelpIcons";
 import { createRequestsApi, type RequestsListQuery } from "./api";
 import { HelpTabs } from "./HelpTabs";
 import { RequestFeed } from "./RequestFeed";
 import { RequestTaxonomyFilters } from "./RequestTaxonomyFilters";
 
-export type RequestsPageTab = "requests" | "fundme" | "donations";
+export type RequestsPageTab = "requests" | "donations";
 
 /**
  * Orchestrates the Help Requests surface: identity, list loading, filters and
@@ -160,7 +160,6 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
     [memberViewer, requestsApi],
   );
 
-  const fundmeActive = tab === "fundme";
   const donationsActive = tab === "donations";
   const hasActiveDiscoveryFilters = Boolean(
     filters.q ||
@@ -191,19 +190,7 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
         <HelpTabs tab={tab} />
       </div>
 
-      {fundmeActive ? (
-        <div className="hooma-lane--content">
-          <section className="requests-empty panel">
-            <FundMeIcon className="requests-empty__icon" />
-            <span className="eyebrow">FUNDME</span>
-            <h2>FundMe is not taking contributions yet.</h2>
-            <p className="muted">
-              The surface is reserved. There is no campaign, donation form, payment intent or
-              provider integration until the later FundMe slices own that behavior.
-            </p>
-          </section>
-        </div>
-      ) : donationsActive ? (
+      {donationsActive ? (
         <div className="hooma-lane--content">
           <section className="requests-empty panel">
             <DonationIcon className="requests-empty__icon" />

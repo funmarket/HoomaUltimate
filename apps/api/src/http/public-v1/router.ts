@@ -22,6 +22,7 @@ import { createTeamPublicRouter } from "../../modules/teams/http/team.routes.js"
 import { createGearUpPublicRouter } from "../../modules/gear-up/http/gear-up.routes.js";
 import { createPageBannerPublicRouter } from "../../modules/page-banner/http/page-banner.routes.js";
 import { createDonationPublicRouter } from "../../modules/donations/http/donation.routes.js";
+import { createFundraisingPublicRouter } from "../../modules/fundraising/http/fundraising.routes.js";
 
 export function createPublicV1Router(container: AppContainer, config: ApiConfig): Router {
   const router = Router();
@@ -102,6 +103,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   router.use(
     "/donations",
     createDonationPublicRouter(container.donationService, container.donationMediaService),
+  );
+  router.use(
+    "/fundraising",
+    createFundraisingPublicRouter(container.fundraisingService, container.fundraisingMediaService),
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
   router.use("/rides", createRidePublicRouter(container.rideService));

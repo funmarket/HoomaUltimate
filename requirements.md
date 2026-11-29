@@ -163,7 +163,7 @@ After successful creation, the canonical entity is discoverable in its own produ
 
 No flow may duplicate one created entity into another domain merely to make it appear in a feed.
 
-Gamers remains an existing independent product and route family, but it is not offered from the current Home gateway or HOOMA creation surface. FundMe is presented under Requests as a page tab until Fundraising/Payments are separately authorized.
+Gamers remains an existing independent product and route family, but it is not offered from the current Home gateway or HOOMA creation surface. FundMe is presented under Requests navigation and served by its independent Fundraising domain; Payments remains separately governed.
 
 ## 2.4 Athletes foundation
 
@@ -960,7 +960,7 @@ Approved requirements include:
 - Play and Athletes projections must read the same canonical HelpRequest records through `surface=PLAY` and `surface=ATHLETES`; never create `PlayRequest` or `AthletesRequest` persistence;
 - server-side authorization and audience visibility remain authoritative for every Request read/write.
 
-Requests remains Requests-owned. Donations is now implemented in its own API, persistence, media, claim lifecycle, Worker expiry/cleanup and frontend modules as specified in §19A. FundMe remains a separate future Fundraising domain and its tab is still a placeholder. Release claims require the Donations migration, application checks and integration suite to pass.
+Requests remains Requests-owned. Donations is implemented in its own API, persistence, media, claim lifecycle, Worker expiry/cleanup and frontend modules as specified in §19A. FundMe is implemented as an independent Fundraising domain with its own contracts, persistence, API, media lifecycle and frontend routes. Neither domain reuses Requests persistence. Release claims require each domain's migrations, application checks and integration suite to pass.
 
 ---
 
@@ -1029,7 +1029,7 @@ Approved target requirements include:
 - campaign updates are organizer-authored records, not public threaded comments;
 - manager authority follows the same live publisher/community/team/Athletes facts used by the shared Help access boundary; no generic ownerType/ownerId persistence.
 
-FundMe currently exists in the repository as a Help route/tab placeholder. Durable Fundraising state must not be reported as implemented until the Fundraising domain exists and is verified.
+FundMe is implemented as the independent Fundraising-owned domain at `/requests/fundme` with campaign detail routes beneath it. The current vertical slice includes campaign discovery and creation, publisher/audience authorization, Cash/Crypto contribution intents, organizer confirmation/void audit history, confirmed-only derived totals, campaign updates, one managed cover image, and deadline expiry. It does not execute or hold payments. Budget-item planning remains future scope; no `FundraiserBudgetItem` model is implemented.
 
 ## 19A. Donations
 
@@ -1052,7 +1052,7 @@ Approved target requirements include:
 - Donation detail may show other visible active offers from the same donor without creating another domain/table;
 - Donations does not use HOOMA tokens. `houma` continues to mean the neighborhood/location field.
 
-Donations owns a separate `DonationOffer`, `DonationClaim` and `DonationImage` model set, API routes, media lifecycle and application service; it does not reuse Requests persistence. Its active frontend supports taxonomy-backed free-item offers, search and type/sport/city filters, detail, private claims and claim management. Exact pickup address stays out of offer DTOs and is returned only through the authorized pickup endpoint. Claim acceptance reserves quantity under a transaction-held offer-row lock. Photo storage uses master-only `PHOTO_STANDARD` processing, `DONATION_PHOTO` keys and the Donations cleanup outbox handler. FundMe remains a placeholder and Payments is not part of Donations.
+Donations owns a separate `DonationOffer`, `DonationClaim` and `DonationImage` model set, API routes, media lifecycle and application service; it does not reuse Requests persistence. Its active frontend supports taxonomy-backed free-item offers, search and type/sport/city filters, detail, private claims and claim management. Exact pickup address stays out of offer DTOs and is returned only through the authorized pickup endpoint. Claim acceptance reserves quantity under a transaction-held offer-row lock. Photo storage uses master-only `PHOTO_STANDARD` processing, `DONATION_PHOTO` keys and the Donations cleanup outbox handler. FundMe is a separate Fundraising domain; Payments is not part of Donations.
 
 ---
 

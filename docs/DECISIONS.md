@@ -374,7 +374,7 @@ Requests owns help/resource requests and quantity-based partial claims. Active/a
 
 The product owner's later Requests correction fixes the taxonomy root as exactly `SPORT | COMMUNITY`. SPORT reuses canonical `AthletesSport`; COMMUNITY is a parallel root and never requires a fake Sport. Standalone Requests defaults to All Requests, meaning no `requestType` filter; All Requests is a presentation/query state, not a third taxonomy root. Corrected taxonomy preserves root/subcategory/Need integrity, and SPORT additionally preserves sport/subcategory integrity. Every SPORT branch exposed to Requests has a governed Other/manual Need using per-Request `customNeed`, never a new global taxonomy row. Football Community Roles include Player, Goalkeeper, Coach, Assistant Coach, Referee, Training Session, Training Group and Training Partner. New sport-specific Needs stay Requests-only unless another surface is explicitly granted eligibility. Request create/filter UX follows the same progressive root, optional precise `fullAddress` is persisted without exposure in current Request read DTOs, and current Requests behavior includes server search, REQUESTS/PLAY/ATHLETES projections, mobile discovery/card presentation, projection-aware creation and detail/lifecycle presentation without transferring Requests ownership.
 
-This decision does not merge FundMe or Donations into Requests. FundMe/Fundraising and Donations remain separately owned future domains. Payments remains separately governed.
+This decision does not merge FundMe or Donations into Requests. FundMe/Fundraising and Donations are separately owned domains. Payments remains separately governed.
 
 **Reason:** The product is ready to replace honest Ride/Requests shells with real bounded functionality, but adjacent UI placement must not collapse Ride, Requests, Fundraising, Payments and Media into one generic implementation.
 
@@ -448,7 +448,7 @@ ADR-059 supersedes only ADR-058's original exclusive RSVP lifecycle-lock rule an
 
 ## ADR-060 — HOOMA Help domain ownership: Requests, FundMe and Donations
 
-**Decision:** HOOMA Help is one product family with three independent owning domains presented through `Requests | FundMe | Donations`. Requests and Donations have separate implemented vertical slices; FundMe/Fundraising remains a future domain. A Help overview may compose visibility-aware read models but never becomes a second business owner.
+**Decision:** HOOMA Help is one product family with three independent owning domains presented through `Requests | FundMe | Donations`. Requests, Fundraising and Donations each own their implemented vertical slices. A Help overview may compose visibility-aware read models but never becomes a second business owner.
 
 Requests remains the only owner of `HelpRequest`, private `HelpRequestResponse` coordination and Request media. The Requests UI target uses `Sport | Community`, real server-side search, taxonomy-driven quick/advanced filters, readable `#F7F7F7` descriptive copy, accessible expandable feed cards, canonical detail/response/lifecycle states, and later Play/Athletes projections over the same HelpRequest records. No `PlayRequest` or `AthletesRequest` persistence is created.
 
@@ -458,7 +458,7 @@ Donations is Donations-owned and means free physical-item giving. It mirrors Req
 
 Shared Help concerns may be extracted only as narrow reusable boundaries: live publisher/audience authority, canonical taxonomy where semantically shared, Identity presentation, object-storage transport, image-processing primitives, outbox/Worker and visibility-aware overview read ports. Shared infrastructure must never collapse the three business domains.
 
-Canonical Requests and Donations behavior is owned by their respective modules, contracts, persistence and routes. FundMe remains future independent-domain work and must not be represented as implemented before its source exists and is verified.
+Canonical Requests, Fundraising and Donations behavior is owned by their respective modules, contracts, persistence and routes. Fundraising stores integer minor-unit goals and contribution amounts, derives raised totals only from confirmed contributions, and writes contribution transitions to immutable audit events. The current schema has no budget-item model. Its managed campaign cover uses master-only `PHOTO_STANDARD` processing, Fundraising-scoped keys and reference-checked Worker cleanup.
 
 **Reason:** The product owner explicitly authorized the full Help program while requiring clean domain ownership, no duplicate schemas/services, no fake payment or donation mechanics, readable mobile-first UI and strict current-source/no-drift execution.
 

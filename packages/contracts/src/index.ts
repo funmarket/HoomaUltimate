@@ -487,3 +487,4 @@ export * from "./athletes.js";
 export * from "./gear-up.js";
 
 export * from "./donations.js";
+export * from "./fundraising.js";

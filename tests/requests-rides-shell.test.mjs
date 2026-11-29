@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const requestsPage = await readFile("packages/frontend/src/requests/RequestsPage.tsx", "utf8");
+const fundraisingPage = await readFile(
+  "packages/frontend/src/fundraising/FundraisingPage.tsx",
+  "utf8",
+);
+const fundraisingCss = await readFile("packages/frontend/src/fundraising/fundraising.css", "utf8");
 const helpTabs = await readFile("packages/frontend/src/requests/HelpTabs.tsx", "utf8");
 const requestsApi = await readFile("packages/frontend/src/requests/api.ts", "utf8");
 const requestCard = await readFile("packages/frontend/src/requests/RequestCard.tsx", "utf8");
@@ -21,15 +26,23 @@ const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
 const rideCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
 
 test("Requests shell composes the current Help surface without payment pretence", () => {
-  assert.match(requestsPage, /export type RequestsPageTab = "requests" \| "fundme" \| "donations"/);
+  assert.match(requestsPage, /export type RequestsPageTab = "requests" \| "donations"/);
   assert.match(requestsPage, /<HelpTabs tab=\{tab\}/);
-  assert.match(requestsPage, /FundMe is not taking contributions yet/i);
+  assert.doesNotMatch(requestsPage, /FundMe is not taking contributions yet/i);
 
   assert.match(helpTabs, /href:\s*"\/requests"/);
   assert.match(helpTabs, /href:\s*"\/requests\/fundme"/);
   assert.match(helpTabs, /href:\s*"\/requests\/donations"/);
   assert.match(helpTabs, /Donations/);
   assert.match(hoomaRouter, /path="\/requests\/donations"/);
+  assert.match(hoomaRouter, /path="\/requests\/fundme" element=\{<FundraisingPage \/>\}/);
+  assert.match(
+    hoomaRouter,
+    /path="\/requests\/fundme\/:fundraiserId" element=\{<FundraiserDetailPage \/>\}/,
+  );
+  assert.match(fundraisingPage, /className="page requests-page fundraising-page"/);
+  assert.doesNotMatch(fundraisingCss, /(?:#[\da-f]{3,8}\b|\brgba?\s*\()/i);
+  assert.match(fundraisingCss, /var\(--hooma-ui-accent\)/);
   assert.match(requestsPage, /Donations are not live yet/i);
 
   assert.doesNotMatch(requestsPage + helpTabs + requestCard, /fetch\(/);

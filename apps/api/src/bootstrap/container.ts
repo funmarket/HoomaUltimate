@@ -112,6 +112,10 @@ import { DonationService } from "../modules/donations/application/donation.servi
 import { PrismaDonationRepository } from "../modules/donations/infrastructure/prisma-donation.repository.js";
 import { DonationMediaService } from "../modules/donations/application/donation-media.service.js";
 import { MediaProcessingDonationImageProcessor } from "../modules/donations/infrastructure/media-processing-donation-image-processor.js";
+import { FundraisingService } from "../modules/fundraising/application/fundraising.service.js";
+import { FundraisingMediaService } from "../modules/fundraising/application/fundraising-media.service.js";
+import { PrismaFundraiserRepository } from "../modules/fundraising/infrastructure/prisma-fundraising.repository.js";
+import { MediaProcessingFundraiserCoverProcessor } from "../modules/fundraising/infrastructure/media-processing-fundraiser-cover-processor.js";
 
 interface ContainerOverrides {
   readonly objectStorage?: ObjectStorage | null;
@@ -384,6 +388,19 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new MediaProcessingDonationImageProcessor(),
     mediaStorageScope ?? null,
   );
+  const fundraisingRepository = new PrismaFundraiserRepository(database);
+  const fundraisingService = new FundraisingService(
+    fundraisingRepository,
+    fundraisingRepository,
+    userPresentationReader,
+  );
+  const fundraisingMediaService = new FundraisingMediaService(
+    fundraisingRepository,
+    fundraisingRepository,
+    storage,
+    new MediaProcessingFundraiserCoverProcessor(),
+    mediaStorageScope ?? null,
+  );
   const requestService = new RequestService(
     requestRepository,
     requestRepository,
@@ -487,6 +504,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     requestMediaService,
     donationService,
     donationMediaService,
+    fundraisingService,
+    fundraisingMediaService,
     helpTaxonomyService,
     rideService,
     rideCommunityInteractionService,

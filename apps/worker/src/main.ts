@@ -11,6 +11,7 @@ import { GEAR_UP_PRODUCT_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/gear-up"
 import { PLACE_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/places";
 import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
 import { DONATION_IMAGE_CLEANUP_TOPIC } from "@hooma/contracts/donations";
+import { FUNDRAISER_COVER_RECONCILE_TOPIC } from "@hooma/contracts/fundraising";
 import {
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
@@ -38,6 +39,8 @@ import { createPlaceImageCleanupHandler } from "./places/place-image-cleanup.js"
 import { OutboxRepository } from "./outbox/outbox.repository.js";
 import { createRequestImageCleanupHandler } from "./requests/request-image-cleanup.js";
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
+import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
+import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
 import { createRideVehiclePhotoCleanupHandler } from "./rides/ride-vehicle-photo-cleanup.js";
@@ -108,6 +111,10 @@ if (storage) {
   outboxHandlers.set(
     DONATION_IMAGE_CLEANUP_TOPIC,
     createDonationImageCleanupHandler(database, storage, mediaStorageScope),
+  );
+  outboxHandlers.set(
+    FUNDRAISER_COVER_RECONCILE_TOPIC,
+    createFundraiserCoverCleanupHandler(database, storage, mediaStorageScope),
   );
   outboxHandlers.set(
     WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
@@ -247,6 +254,16 @@ async function runDonationExpiry(): Promise<void> {
   }
 }
 
+async function runFundraiserExpiry(): Promise<void> {
+  if (shuttingDown) return;
+  try {
+    const result = await expireDueFundraisers(database);
+    if (result > 0) console.log("Fundraiser expiry completed", { expiredFundraisers: result });
+  } catch (error) {
+    console.error("Fundraiser expiry failed", error);
+  }
+}
+
 async function runWhistleCleanup(): Promise<void> {
   if (whistleCleanupRunning || shuttingDown) return;
   whistleCleanupRunning = true;
@@ -274,12 +291,17 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 void runEventChatCleanup();
 void runRequestExpiry();
 void runDonationExpiry();
+void runFundraiserExpiry();
 void runWhistleCleanup();
 void runGamerMatchReconciliation();
 void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
+const fundraiserExpiryTimer = setInterval(
+  () => void runFundraiserExpiry(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
 const whistleCleanupTimer = setInterval(
   () => void runWhistleCleanup(),
   WHISTLE_CLEANUP_INTERVAL_MS,
@@ -297,6 +319,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
   clearInterval(donationExpiryTimer);
+  clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
   clearInterval(gamerMatchesTimer);
   clearInterval(outboxTimer);

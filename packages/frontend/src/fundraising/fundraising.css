@@ -1,0 +1,269 @@
+/* FundMe composition only. Shared Requests controls and HOOMA theme tokens own color. */
+.fundraising-page__intro,
+.fundraising-page__heading,
+.fundraiser-detail-page__back,
+.fundraiser-detail__meta,
+.fundraiser-detail__totals,
+.fundraiser-card__meta,
+.fundraiser-card__totals,
+.fundraiser-manager__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fundraising-page__intro {
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-block: 1rem;
+}
+
+.fundraising-page__heading {
+  align-items: flex-start;
+}
+
+.fundraising-page__heading > svg,
+.fundraising-empty > svg {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  color: var(--hooma-ui-accent);
+}
+
+.fundraising-page__heading h1,
+.fundraising-page__heading p,
+.fundraiser-card h2,
+.fundraiser-card p,
+.fundraising-empty h2,
+.fundraising-empty p {
+  margin-block: 0.35rem;
+}
+
+.fundraising-form,
+.fundraising-contribution-form,
+.fundraiser-update-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.fundraising-form__grid,
+.fundraising-filters,
+.fundraiser-list,
+.fundraiser-supporter-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.fundraising-form__grid > *,
+.fundraising-filters > *,
+.fundraiser-list > * {
+  min-width: 0;
+}
+
+.fundraising-form__crypto {
+  min-width: 0;
+  margin: 0;
+}
+
+.fundraising-form__crypto legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+
+.fundraising-discovery {
+  display: grid;
+  gap: 1rem;
+}
+
+.fundraiser-list {
+  align-items: stretch;
+}
+
+.fundraiser-card,
+.fundraiser-detail,
+.fundraiser-update-card,
+.fundraiser-empty {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.fundraiser-card h2,
+.fundraiser-card p,
+.fundraiser-detail h1,
+.fundraiser-detail p {
+  margin-block: 0;
+}
+
+.fundraiser-card h2,
+.fundraiser-detail h1,
+.fundraiser-detail__description,
+.fundraiser-crypto__address,
+.fundraiser-contribution-review code {
+  overflow-wrap: anywhere;
+}
+
+.fundraiser-card__cover,
+.fundraiser-detail__cover {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  border-radius: var(--hooma-ui-radius-control);
+  object-fit: cover;
+}
+
+.fundraiser-card__cover {
+  max-height: 260px;
+}
+
+.fundraiser-chip,
+.fundraiser-status,
+.fundraiser-audience {
+  max-width: 100%;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: 999px;
+  color: var(--hooma-ui-text-secondary);
+  font-size: var(--hooma-ui-meta);
+  overflow-wrap: anywhere;
+}
+
+.fundraiser-status--active {
+  border-color: var(--app-positive);
+  color: var(--app-positive);
+}
+
+.fundraiser-status--paused,
+.fundraiser-status--expired {
+  border-color: var(--app-warning);
+  color: var(--app-warning);
+}
+
+.fundraiser-status--cancelled {
+  border-color: var(--app-danger);
+  color: var(--app-danger);
+}
+
+.fundraiser-progress {
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: 999px;
+  background: var(--hooma-ui-surface-raised);
+}
+
+.fundraiser-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hooma-ui-accent);
+}
+
+.fundraiser-card__totals,
+.fundraiser-detail__totals {
+  justify-content: space-between;
+  color: var(--hooma-ui-text-secondary);
+}
+
+.fundraiser-card__totals strong,
+.fundraiser-detail__totals strong {
+  color: var(--hooma-ui-text);
+}
+
+.fundraiser-card__open,
+.fundraiser-detail-page__back a {
+  display: inline-flex;
+  min-height: var(--hooma-ui-touch-target);
+  align-items: center;
+  color: var(--hooma-ui-accent);
+  font-weight: 700;
+}
+
+.fundraiser-detail-page__back a {
+  text-decoration: none;
+}
+
+.fundraiser-crypto dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.fundraiser-crypto dl div {
+  min-width: 0;
+}
+
+.fundraiser-crypto dt,
+.fundraiser-update-card__meta {
+  color: var(--hooma-ui-text-secondary);
+}
+
+.fundraiser-crypto dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.fundraiser-manager,
+.fundraiser-updates {
+  display: grid;
+  gap: 1rem;
+}
+
+.fundraiser-cover-manager,
+.fundraiser-contribution-list,
+.fundraiser-contribution-review__actions,
+.fundraiser-audit-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fundraiser-contribution-review {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.85rem;
+  border-bottom: 1px solid var(--hooma-ui-outline);
+}
+
+.fundraiser-contribution-review__summary {
+  display: grid;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.fundraiser-audit-list {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+  color: var(--hooma-ui-text-secondary);
+  font-size: var(--hooma-ui-meta);
+}
+
+.fundraiser-supporter {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 700px) {
+  .fundraising-form__grid,
+  .fundraising-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fundraiser-list,
+  .fundraiser-supporter-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fundraiser-crypto dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .fundraiser-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

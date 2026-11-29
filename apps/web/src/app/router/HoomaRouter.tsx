@@ -14,6 +14,8 @@ import {
   EditEventPage,
   EventChatPage,
   EventDetailPage,
+  FundraiserDetailPage,
+  FundraisingPage,
   FormationBuilderPage,
   GamerGamePage,
   GamersPage,
@@ -316,7 +318,8 @@ function HoomaRoutes() {
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
               <Route path="/requests/new" element={<RequestCreatePage />} />
               <Route path="/requests" element={<RequestsPage tab="requests" />} />
-              <Route path="/requests/fundme" element={<RequestsPage tab="fundme" />} />
+              <Route path="/requests/fundme" element={<FundraisingPage />} />
+              <Route path="/requests/fundme/:fundraiserId" element={<FundraiserDetailPage />} />
               <Route path="/requests/donations" element={<DonationsPage />} />
               <Route path="/requests/donations/:donationId" element={<DonationDetailRoute />} />
               <Route path="/requests/:requestId" element={<RequestDetailRoute />} />
