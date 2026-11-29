@@ -232,6 +232,7 @@ export class PrismaDonationRepository
   }): Promise<DonationClaimMutationResult> {
     try {
       const created = await this.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "DonationOffer" WHERE "id" = ${input.donationOfferId} FOR UPDATE`;
         const row = await tx.donationOffer.findUnique({
           where: { id: input.donationOfferId },
           select: { status: true, expiresAt: true },

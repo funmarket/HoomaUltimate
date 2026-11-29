@@ -111,3 +111,77 @@ test("Donation claim acceptance serializes stock reservation and caps ordered ph
     await db.helpTaxonomySubcategory.deleteMany({ where: { id: subcategoryId } });
   }
 });
+
+test("Donation claim creation cannot succeed after cancellation commits", async () => {
+  const repository = new PrismaDonationRepository(db);
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 16);
+  const [donor, claimant] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const subcategoryId = `donation-race-${suffix}`;
+  const needId = `donation-race-need-${suffix}`;
+  let offerId: string | null = null;
+  try {
+    await db.helpTaxonomySubcategory.create({
+      data: {
+        id: subcategoryId,
+        requestType: "SPORT",
+        sport: "OTHER",
+        slug: `donation-race-${suffix}`,
+        label: "Physical items",
+        sortOrder: 901,
+      },
+    });
+    await db.helpTaxonomyNeed.create({
+      data: {
+        id: needId,
+        subcategoryId,
+        slug: `product-race-${suffix}`,
+        label: "Physical item",
+        kind: "PRODUCT",
+        sortOrder: 901,
+        surfaces: { create: [{ surface: "DONATIONS" }] },
+      },
+    });
+    const offer = await repository.create(donor.id, {
+      publisher: {},
+      audience: { scope: "PUBLIC" },
+      donationType: "SPORT",
+      sport: "OTHER",
+      subcategoryId,
+      needId,
+      title: "One item",
+      description: "One free physical item for a neighbor.",
+      quantityOffered: 1,
+      condition: "GOOD",
+      fullAddress: "Private pickup address",
+    });
+    offerId = offer.id;
+
+    let pendingClaim!: ReturnType<PrismaDonationRepository["createClaim"]>;
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "DonationOffer" WHERE "id" = ${offer.id} FOR UPDATE`;
+      pendingClaim = repository.createClaim({
+        donationOfferId: offer.id,
+        claimantUserId: claimant.id,
+        quantity: 1,
+        message: "I can collect it.",
+        now: new Date(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await tx.donationOffer.update({
+        where: { id: offer.id },
+        data: { status: "CANCELLED" },
+      });
+    });
+
+    assert.equal((await pendingClaim).kind, "OFFER_NOT_CLAIMABLE");
+    assert.equal(await db.donationClaim.count({ where: { donationOfferId: offer.id } }), 0);
+  } finally {
+    if (offerId) await db.donationOffer.deleteMany({ where: { id: offerId } });
+    await db.user.deleteMany({ where: { id: { in: [donor.id, claimant.id] } } });
+    await db.helpTaxonomyNeed.deleteMany({ where: { id: needId } });
+    await db.helpTaxonomySubcategory.deleteMany({ where: { id: subcategoryId } });
+  }
+});
