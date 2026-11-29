@@ -744,7 +744,10 @@ master-only processing and a configured-scope `WATCH_MEDIA` key owned by the Cul
 Replacement or removal queues exact reference-safe cleanup through the existing Outbox and Worker.
 Public poster delivery rechecks current public Cultural Event visibility and exposes no storage key.
 Match team-logo URLs are a separate `WatchEventDetails` owner packet and are not implicitly migrated
-with the Cultural poster.
+with the Cultural poster. Match creators may keep external logo URLs or upload separate team-one and
+team-two logos. Managed logos use the shared `PHOTO_STANDARD` master WebP variant, configured-scope
+`WATCH_MEDIA` keys, exact pre-write intent, transactional adoption and reference-safe cleanup. The
+two slots remain independent; public logo delivery is allowed only for the current public Match.
 
 ---
 

@@ -111,6 +111,19 @@ export class EventService {
     }
   }
 
+  async requireMatchManage(userId: string, eventId: string): Promise<void> {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "WATCH" || access.watchKind !== "MATCH" || access.status !== "PUBLISHED") {
+      throw new EventError("EVENT_NOT_FOUND", "Active Match event not found");
+    }
+  }
+
+  async requirePublicMatch(eventId: string): Promise<void> {
+    const event = await this.getPublicEvent(eventId);
+    if (event.watchDetails?.kind !== "MATCH")
+      throw new EventError("EVENT_NOT_FOUND", "Match event not found");
+  }
+
   listManagedPlayEvents(userId: string) {
     return this.repository.listManagedPlayEvents(userId);
   }

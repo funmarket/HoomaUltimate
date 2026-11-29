@@ -89,7 +89,11 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/events",
-    createEventMemberRouter(container.eventService, container.watchCulturalPosterService),
+    createEventMemberRouter(
+      container.eventService,
+      container.watchCulturalPosterService,
+      container.watchMatchLogoService,
+    ),
   );
   router.use(
     "/gamers",

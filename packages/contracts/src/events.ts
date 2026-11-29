@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
+export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";
+
+export const watchMatchLogoCleanupPayloadSchema = z
+  .object({
+    eventId: z.string().trim().min(1),
+    slot: z.enum(["teamOne", "teamTwo"]),
+    mediaId: z.string().trim().min(1),
+    objectKey: z.string().trim().min(1),
+  })
+  .strict();
 
 export const watchCulturalPosterCleanupPayloadSchema = z
   .object({

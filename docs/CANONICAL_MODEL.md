@@ -724,7 +724,8 @@ The current creation path supports:
 PLAY | WATCH
 ```
 
-WATCH uses one approved canonical Place. Match details remain in `WatchEventDetails`; Cultural
+WATCH uses one approved canonical Place. Match details remain in `WatchEventDetails`; its optional
+team logos retain independent side-specific media descriptors and cleanup references. Cultural
 details remain in `WatchCulturalEventDetails`. The Cultural details row owns its optional poster,
 including nullable managed-media identity and descriptor fields. Place gallery media and the
 `WATCH_TOP` PageBanner remain separate owners.

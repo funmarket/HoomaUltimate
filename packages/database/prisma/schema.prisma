@@ -1056,8 +1056,16 @@ model WatchEventDetails {
   eventId        String @id
   teamOneName    String
   teamOneLogoUrl String?
+  teamOneLogoMediaId String?
+  teamOneLogoObjectKey String?
+  teamOneLogoContentType String?
+  teamOneLogoSizeBytes Int?
   teamTwoName    String
   teamTwoLogoUrl String?
+  teamTwoLogoMediaId String?
+  teamTwoLogoObjectKey String?
+  teamTwoLogoContentType String?
+  teamTwoLogoSizeBytes Int?
   event          Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 

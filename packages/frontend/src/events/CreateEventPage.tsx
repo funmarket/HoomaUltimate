@@ -30,6 +30,8 @@ export function CreateEventPage() {
   const [error, setError] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
+  const [pendingTeamOneLogo, setPendingTeamOneLogo] = useState<File | null>(null);
+  const [pendingTeamTwoLogo, setPendingTeamTwoLogo] = useState<File | null>(null);
 
   useEffect(() => {
     setError("");
@@ -59,10 +61,30 @@ export function CreateEventPage() {
     if (!value.placeId || pending) return;
     setPending(true);
     setError("");
+    let createdEventId = "";
     try {
       if (createdWatchId) {
         if (pendingPoster) {
           await eventApi.uploadCulturalPoster(createdWatchId, pendingPoster, pendingPoster.type);
+          setPendingPoster(null);
+        }
+        if (pendingTeamOneLogo) {
+          await eventApi.uploadMatchLogo(
+            createdWatchId,
+            "teamOne",
+            pendingTeamOneLogo,
+            pendingTeamOneLogo.type,
+          );
+          setPendingTeamOneLogo(null);
+        }
+        if (pendingTeamTwoLogo) {
+          await eventApi.uploadMatchLogo(
+            createdWatchId,
+            "teamTwo",
+            pendingTeamTwoLogo,
+            pendingTeamTwoLogo.type,
+          );
+          setPendingTeamTwoLogo(null);
         }
         navigate(`/events/${createdWatchId}`, {
           state: successNavigationState("Watch event created."),
@@ -87,37 +109,89 @@ export function CreateEventPage() {
         play: null,
         watch: value.watch,
       });
+      createdEventId = created.id;
       setCreatedWatchId(created.id);
       setPendingPoster(value.posterFile);
+      setPendingTeamOneLogo(value.teamOneLogoFile);
+      setPendingTeamTwoLogo(value.teamTwoLogoFile);
       if (value.posterFile) {
         try {
           await eventApi.uploadCulturalPoster(created.id, value.posterFile, value.posterFile.type);
         } catch {
-          setError("The event was created, but its poster could not be uploaded.");
+          setError("The event was created, but its selected media could not be uploaded.");
           return;
         }
+        setPendingPoster(null);
+      }
+      if (value.teamOneLogoFile) {
+        await eventApi.uploadMatchLogo(
+          created.id,
+          "teamOne",
+          value.teamOneLogoFile,
+          value.teamOneLogoFile.type,
+        );
+        setPendingTeamOneLogo(null);
+      }
+      if (value.teamTwoLogoFile) {
+        await eventApi.uploadMatchLogo(
+          created.id,
+          "teamTwo",
+          value.teamTwoLogoFile,
+          value.teamTwoLogoFile.type,
+        );
+        setPendingTeamTwoLogo(null);
       }
       navigate(`/events/${created.id}`, {
         state: successNavigationState("Watch event created."),
       });
     } catch (reason) {
-      setError(protectedError(reason, "Unable to create Watch event"));
+      setError(
+        createdEventId
+          ? "The event was created, but its selected media could not be uploaded."
+          : protectedError(reason, "Unable to create Watch event"),
+      );
     } finally {
       setPending(false);
     }
   }
 
   async function retryPoster() {
-    if (!createdWatchId || !pendingPoster || pending) return;
+    if (
+      !createdWatchId ||
+      (!pendingPoster && !pendingTeamOneLogo && !pendingTeamTwoLogo) ||
+      pending
+    )
+      return;
     setPending(true);
     setError("");
     try {
-      await eventApi.uploadCulturalPoster(createdWatchId, pendingPoster, pendingPoster.type);
+      if (pendingPoster) {
+        await eventApi.uploadCulturalPoster(createdWatchId, pendingPoster, pendingPoster.type);
+        setPendingPoster(null);
+      }
+      if (pendingTeamOneLogo) {
+        await eventApi.uploadMatchLogo(
+          createdWatchId,
+          "teamOne",
+          pendingTeamOneLogo,
+          pendingTeamOneLogo.type,
+        );
+        setPendingTeamOneLogo(null);
+      }
+      if (pendingTeamTwoLogo) {
+        await eventApi.uploadMatchLogo(
+          createdWatchId,
+          "teamTwo",
+          pendingTeamTwoLogo,
+          pendingTeamTwoLogo.type,
+        );
+        setPendingTeamTwoLogo(null);
+      }
       navigate(`/events/${createdWatchId}`, {
         state: successNavigationState("Watch event created."),
       });
     } catch {
-      setError("The event was created, but its poster could not be uploaded.");
+      setError("The event was created, but its selected media could not be uploaded.");
     } finally {
       setPending(false);
     }
@@ -204,9 +278,11 @@ export function CreateEventPage() {
             />
           )}
           {error ? <p className="error">{error}</p> : null}
-          {createdWatchId && pendingPoster && error ? (
+          {createdWatchId &&
+          (pendingPoster || pendingTeamOneLogo || pendingTeamTwoLogo) &&
+          error ? (
             <button type="button" disabled={pending} onClick={() => void retryPoster()}>
-              {pending ? "Retrying…" : "Retry poster"}
+              {pending ? "Retrying…" : "Retry media"}
             </button>
           ) : null}
         </section>

@@ -1,5 +1,8 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
-import { WATCH_CULTURAL_POSTER_RECONCILE_TOPIC } from "@hooma/contracts/events";
+import {
+  WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
+  WATCH_MATCH_LOGO_RECONCILE_TOPIC,
+} from "@hooma/contracts/events";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
@@ -356,6 +359,8 @@ export class PrismaEventRepository implements EventRepository {
         });
       }
       if (current.type === "WATCH" && input.watch?.kind === "MATCH") {
+        await tx.$queryRaw`SELECT "eventId" FROM "WatchEventDetails" WHERE "eventId" = ${eventId} FOR UPDATE`;
+        const existingMatch = await tx.watchEventDetails.findUnique({ where: { eventId } });
         await tx.watchEventDetails.upsert({
           where: { eventId },
           create: {
@@ -367,11 +372,51 @@ export class PrismaEventRepository implements EventRepository {
           },
           update: {
             teamOneName: input.watch.teamOneName,
-            teamOneLogoUrl: input.watch.teamOneLogoUrl ?? null,
             teamTwoName: input.watch.teamTwoName,
-            teamTwoLogoUrl: input.watch.teamTwoLogoUrl ?? null,
+            ...(input.watch.teamOneLogoUrl !== undefined
+              ? {
+                  teamOneLogoUrl: input.watch.teamOneLogoUrl,
+                  teamOneLogoMediaId: null,
+                  teamOneLogoObjectKey: null,
+                  teamOneLogoContentType: null,
+                  teamOneLogoSizeBytes: null,
+                }
+              : {}),
+            ...(input.watch.teamTwoLogoUrl !== undefined
+              ? {
+                  teamTwoLogoUrl: input.watch.teamTwoLogoUrl,
+                  teamTwoLogoMediaId: null,
+                  teamTwoLogoObjectKey: null,
+                  teamTwoLogoContentType: null,
+                  teamTwoLogoSizeBytes: null,
+                }
+              : {}),
           },
         });
+        if (
+          input.watch.teamOneLogoUrl !== undefined &&
+          existingMatch?.teamOneLogoMediaId &&
+          existingMatch.teamOneLogoObjectKey
+        )
+          await enqueueMatchLogoCleanup(
+            tx,
+            eventId,
+            "teamOne",
+            existingMatch.teamOneLogoMediaId,
+            existingMatch.teamOneLogoObjectKey,
+          );
+        if (
+          input.watch.teamTwoLogoUrl !== undefined &&
+          existingMatch?.teamTwoLogoMediaId &&
+          existingMatch.teamTwoLogoObjectKey
+        )
+          await enqueueMatchLogoCleanup(
+            tx,
+            eventId,
+            "teamTwo",
+            existingMatch.teamTwoLogoMediaId,
+            existingMatch.teamTwoLogoObjectKey,
+          );
       }
       if (current.type === "WATCH" && input.watch?.kind === "CULTURAL") {
         const replacesPoster = Object.prototype.hasOwnProperty.call(input.watch, "imageUrl");
@@ -895,6 +940,25 @@ async function lockEvent(tx: Prisma.TransactionClient, eventId: string): Promise
   if (rows.length === 0) throw new Error("EVENT_NOT_FOUND");
 }
 
+async function enqueueMatchLogoCleanup(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  slot: "teamOne" | "teamTwo",
+  mediaId: string,
+  objectKey: string,
+): Promise<void> {
+  await tx.outboxEvent.create({
+    data: {
+      id: mediaId,
+      topic: WATCH_MATCH_LOGO_RECONCILE_TOPIC,
+      aggregateType: "WatchEventDetails",
+      aggregateId: eventId,
+      payload: { eventId, slot, mediaId, objectKey },
+      availableAt: new Date(),
+    },
+  });
+}
+
 function serializePublicEvent(
   event: PublicEventRow,
   cultural?: CulturalDetails,
@@ -920,7 +984,14 @@ function serializePublicEvent(
         imageUrl: cultural.imageUrl,
       }
     : event.watchDetails
-      ? { kind: "MATCH" as const, ...event.watchDetails }
+      ? {
+          eventId: event.watchDetails.eventId,
+          kind: "MATCH" as const,
+          teamOneName: event.watchDetails.teamOneName,
+          teamOneLogoUrl: event.watchDetails.teamOneLogoUrl,
+          teamTwoName: event.watchDetails.teamTwoName,
+          teamTwoLogoUrl: event.watchDetails.teamTwoLogoUrl,
+        }
       : null;
   const output = {
     ...event,

@@ -124,6 +124,22 @@ export function createEventApi(transport: HoomaTransport) {
       request<{ ok: true }>(transport, `/api/v1/events/${encodeURIComponent(id)}/cultural-poster`, {
         method: "DELETE",
       }),
+    uploadMatchLogo: (id: string, slot: "teamOne" | "teamTwo", file: Blob, contentType: string) =>
+      requestBinary<{ mediaId: string; imageUrl: string }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/match-logo/${slot}`,
+        file,
+        contentType,
+        { method: "PUT" },
+      ),
+    deleteMatchLogo: (id: string, slot: "teamOne" | "teamTwo") =>
+      request<{ ok: true }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/match-logo/${slot}`,
+        { method: "DELETE" },
+      ),
+    matchLogoMediaUrl: (id: string, slot: "teamOne" | "teamTwo", mediaId: string) =>
+      `/api/public/v1/events/${encodeURIComponent(id)}/match-logo/${slot}/${encodeURIComponent(mediaId)}`,
     join: (id: string) =>
       request<{ status: "CONFIRMED" | "WAITLISTED" }>(
         transport,
