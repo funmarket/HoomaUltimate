@@ -1875,3 +1875,18 @@
   border-color: #2f6f3e;
   color: #245c33;
 }
+
+:root[data-theme="light"]
+  :is(
+    .donations-filters input,
+    .donations-filters select,
+    .donations-form input,
+    .donations-form textarea,
+    .donations-form select,
+    .donation-claim-form input,
+    .donation-claim-form textarea,
+    .donation-photo-add input
+  ) {
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+}
