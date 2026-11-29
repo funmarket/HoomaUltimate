@@ -547,3 +547,18 @@ assets are migrated.
 
 **Reason:** Adopt the proven single-image owner safely while preventing Place, PageBanner, static
 brand and Match-logo assets from being collapsed into an invented generic Event media model.
+
+## ADR-067 — Watch Match logos remain side-owned by WatchEventDetails
+
+**Decision:** Match team-one and team-two logos remain independent optional media slots on the
+existing `WatchEventDetails` owner. External HTTP(S) URLs remain supported. New JPEG, PNG and WebP
+uploads up to 5 MiB use `PHOTO_STANDARD` master-only WebP processing and configured-scope
+`WATCH_MEDIA` keys owned by the Match Event. Each side stores its own media ID, exact object key,
+content type and size. Creator-only mutation prepares exact delayed Outbox intent before PUT,
+adopts the selected side transactionally and schedules replaced/removed managed bytes through the
+existing Worker. Public byte delivery verifies current public Match eligibility and the exact
+side/media identity. Public projections omit internal storage descriptors. No generic Event-media
+owner is introduced, and Cultural poster policy remains independent.
+
+**Reason:** Add managed Match-logo lifecycle to its proven canonical owner while preserving external
+URL compatibility, separate team slots, current Event authorization, and safe cleanup.

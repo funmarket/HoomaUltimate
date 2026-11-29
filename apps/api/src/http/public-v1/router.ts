@@ -87,6 +87,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     createEventPublicRouter(
       container.eventService,
       container.watchCulturalPosterService,
+      container.watchMatchLogoService,
       container.identityService,
       config,
     ),

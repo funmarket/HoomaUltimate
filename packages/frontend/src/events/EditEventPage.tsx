@@ -35,7 +35,34 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
         capacity: value.capacity,
         watch: value.watch,
       });
-      if (value.posterFile) {
+      const matchFiles = event.watchDetails?.kind === "MATCH";
+      if (matchFiles && value.teamOneLogoFile)
+        await api.uploadMatchLogo(
+          event.id,
+          "teamOne",
+          value.teamOneLogoFile,
+          value.teamOneLogoFile.type,
+        );
+      else if (matchFiles && value.removeTeamOneLogo)
+        await api.deleteMatchLogo(event.id, "teamOne");
+      if (matchFiles && value.teamTwoLogoFile)
+        await api.uploadMatchLogo(
+          event.id,
+          "teamTwo",
+          value.teamTwoLogoFile,
+          value.teamTwoLogoFile.type,
+        );
+      else if (matchFiles && value.removeTeamTwoLogo)
+        await api.deleteMatchLogo(event.id, "teamTwo");
+      if (
+        matchFiles &&
+        (value.teamOneLogoFile ||
+          value.removeTeamOneLogo ||
+          value.teamTwoLogoFile ||
+          value.removeTeamTwoLogo)
+      ) {
+        setEvent(await api.manage(event.id));
+      } else if (value.posterFile) {
         await api.uploadCulturalPoster(event.id, value.posterFile, value.posterFile.type);
         setEvent(await api.manage(event.id));
       } else if (value.removePoster) {

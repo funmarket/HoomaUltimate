@@ -14,6 +14,8 @@ import { getAuth } from "../../identity/http/auth-request.js";
 import { resolveAuthentication } from "../../identity/http/auth.middleware.js";
 import type { EventService } from "../application/event.service.js";
 import type { WatchCulturalPosterService } from "../application/watch-cultural-poster.service.js";
+import type { WatchMatchLogoService } from "../application/watch-match-logo.service.js";
+import type { WatchMatchLogoSlot } from "../application/watch-match-logo.repository.js";
 
 function numberQuery(value: unknown, fallback: number) {
   const parsed = Number(value ?? fallback);
@@ -23,10 +25,25 @@ function numberQuery(value: unknown, fallback: number) {
 export function createEventPublicRouter(
   service: EventService,
   culturalPoster: WatchCulturalPosterService,
+  matchLogo: WatchMatchLogoService,
   identity: IdentityService,
   config: ApiConfig,
 ): Router {
   const router = Router();
+  router.get(
+    "/:eventId/match-logo/:slot/:mediaId",
+    asyncHandler(async (request, response) => {
+      const slot = String(request.params.slot) as WatchMatchLogoSlot;
+      if (slot !== "teamOne" && slot !== "teamTwo") return response.sendStatus(404);
+      const body = await matchLogo.content(
+        String(request.params.eventId),
+        slot,
+        String(request.params.mediaId),
+      );
+      response.setHeader("cache-control", "private, no-store");
+      response.type("image/webp").send(Buffer.from(body));
+    }),
+  );
   router.get(
     "/:eventId/cultural-poster/:mediaId",
     asyncHandler(async (request, response) => {
@@ -77,8 +94,36 @@ export function createEventPublicRouter(
 export function createEventMemberRouter(
   service: EventService,
   culturalPoster: WatchCulturalPosterService,
+  matchLogo: WatchMatchLogoService,
 ): Router {
   const router = Router();
+  router.put(
+    "/:eventId/match-logo/:slot",
+    raw({ type: "*/*", limit: "5mb" }),
+    asyncHandler(async (request, response) => {
+      const slot = String(request.params.slot) as WatchMatchLogoSlot;
+      if (slot !== "teamOne" && slot !== "teamTwo") return response.sendStatus(404);
+      const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      response.json(
+        await matchLogo.upload(
+          getAuth(request).userId,
+          String(request.params.eventId),
+          slot,
+          body,
+          request.get("content-type") ?? "",
+        ),
+      );
+    }),
+  );
+  router.delete(
+    "/:eventId/match-logo/:slot",
+    asyncHandler(async (request, response) => {
+      const slot = String(request.params.slot) as WatchMatchLogoSlot;
+      if (slot !== "teamOne" && slot !== "teamTwo") return response.sendStatus(404);
+      await matchLogo.delete(getAuth(request).userId, String(request.params.eventId), slot);
+      response.json({ ok: true });
+    }),
+  );
   router.post(
     "/",
     asyncHandler(async (request, response) =>

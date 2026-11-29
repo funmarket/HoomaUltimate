@@ -145,9 +145,9 @@ test("a failed cultural poster upload retries against the created Event without 
     fireEvent.submit(view.getByRole("button", { name: "Publish Watch Event" }));
 
     await waitFor(() =>
-      assert.ok(view.getByText(/event was created, but its poster could not be uploaded/i)),
+      assert.ok(view.getByText(/event was created, but its selected media could not be uploaded/i)),
     );
-    fireEvent.click(view.getByRole("button", { name: "Retry poster" }));
+    fireEvent.click(view.getByRole("button", { name: "Retry media" }));
     await waitFor(() => assert.equal(uploadAttempts, 2));
     assert.equal(
       calls.filter((call) => call.method === "POST" && call.path === "/api/v1/events").length,

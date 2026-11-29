@@ -265,6 +265,42 @@ test("EventService exposes cultural poster bytes only for a public cultural Watc
   await assert.rejects(service.requirePublicCultural("event-1"), { code: "EVENT_NOT_FOUND" });
 });
 
+test("EventService restricts Match logo mutation to the creator of an active Watch Match", async () => {
+  const repository = repositoryStub(() => {});
+  repository.access = async () => ({
+    communityId: null,
+    placeId: "place-1",
+    type: "WATCH",
+    playVisibility: null,
+    playFormat: null,
+    watchKind: "MATCH",
+    createdByUserId: "creator-1",
+    status: "PUBLISHED",
+    startsAt: new Date(),
+    entryFeeMinor: 0n,
+  });
+  const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+  await service.requireMatchManage("creator-1", "event-1");
+  await assert.rejects(service.requireMatchManage("other-user", "event-1"), {
+    code: "EVENT_MANAGE_FORBIDDEN",
+  });
+  repository.access = async () => ({
+    communityId: null,
+    placeId: "place-1",
+    type: "WATCH",
+    playVisibility: null,
+    playFormat: null,
+    watchKind: "CULTURAL",
+    createdByUserId: "creator-1",
+    status: "PUBLISHED",
+    startsAt: new Date(),
+    entryFeeMinor: 0n,
+  });
+  await assert.rejects(service.requireMatchManage("creator-1", "event-1"), {
+    code: "EVENT_NOT_FOUND",
+  });
+});
+
 test("EventService still creates free PLAY events through community coach authority", async () => {
   let createCalled = false;
   let coachCheckCalled = false;

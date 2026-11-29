@@ -14,6 +14,10 @@ export type WatchEventFormValue = {
   capacity: number | null;
   posterFile: File | null;
   removePoster: boolean;
+  teamOneLogoFile: File | null;
+  removeTeamOneLogo: boolean;
+  teamTwoLogoFile: File | null;
+  removeTeamTwoLogo: boolean;
 };
 
 function localDateTime(value: string | null | undefined): string {
@@ -52,6 +56,18 @@ export function WatchEventForm({
   const [posterUrl, setPosterUrl] = useState(initialExternalPoster);
   const [posterUrlChanged, setPosterUrlChanged] = useState(false);
   const [removePoster, setRemovePoster] = useState(false);
+  const [teamOneLogoFile, setTeamOneLogoFile] = useState<File | null>(null);
+  const [teamOneLogoUrl, setTeamOneLogoUrl] = useState(
+    match?.teamOneLogoUrl?.startsWith("http") ? match.teamOneLogoUrl : "",
+  );
+  const [teamOneLogoChanged, setTeamOneLogoChanged] = useState(false);
+  const [removeTeamOneLogo, setRemoveTeamOneLogo] = useState(false);
+  const [teamTwoLogoFile, setTeamTwoLogoFile] = useState<File | null>(null);
+  const [teamTwoLogoUrl, setTeamTwoLogoUrl] = useState(
+    match?.teamTwoLogoUrl?.startsWith("http") ? match.teamTwoLogoUrl : "",
+  );
+  const [teamTwoLogoChanged, setTeamTwoLogoChanged] = useState(false);
+  const [removeTeamTwoLogo, setRemoveTeamTwoLogo] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,9 +79,15 @@ export function WatchEventForm({
         ? {
             kind: "MATCH",
             teamOneName: String(data.get("teamOneName") ?? "").trim(),
-            teamOneLogoUrl: optionalText("teamOneLogoUrl"),
+            ...((teamOneLogoChanged && !teamOneLogoFile && !removeTeamOneLogo) ||
+            (!initialEvent && !teamOneLogoFile)
+              ? { teamOneLogoUrl: teamOneLogoUrl.trim() || null }
+              : {}),
             teamTwoName: String(data.get("teamTwoName") ?? "").trim(),
-            teamTwoLogoUrl: optionalText("teamTwoLogoUrl"),
+            ...((teamTwoLogoChanged && !teamTwoLogoFile && !removeTeamTwoLogo) ||
+            (!initialEvent && !teamTwoLogoFile)
+              ? { teamTwoLogoUrl: teamTwoLogoUrl.trim() || null }
+              : {}),
           }
         : {
             kind: "CULTURAL",
@@ -93,6 +115,10 @@ export function WatchEventForm({
       capacity: capacityValue ? Number(capacityValue) : null,
       posterFile: kind === "CULTURAL" ? posterFile : null,
       removePoster: kind === "CULTURAL" && removePoster,
+      teamOneLogoFile: kind === "MATCH" ? teamOneLogoFile : null,
+      removeTeamOneLogo: kind === "MATCH" && removeTeamOneLogo,
+      teamTwoLogoFile: kind === "MATCH" ? teamTwoLogoFile : null,
+      removeTeamTwoLogo: kind === "MATCH" && removeTeamTwoLogo,
     });
   }
 
@@ -184,16 +210,47 @@ export function WatchEventForm({
                 <span>Team 1 *</span>
                 <input name="teamOneName" defaultValue={match?.teamOneName ?? ""} required />
               </label>
-              <label className="hooma-field">
-                <span>Team 1 logo URL</span>
-                <input
-                  name="teamOneLogoUrl"
-                  type="url"
-                  maxLength={4000}
-                  defaultValue={match?.teamOneLogoUrl ?? ""}
-                  placeholder="https://…"
-                />
-              </label>
+              <MediaUploadField
+                label="Team 1 logo"
+                helpText="Upload a logo or use an external image URL. Maximum 5 MiB."
+                uploadLabel="Upload Team 1 logo"
+                replaceLabel="Replace Team 1 logo"
+                deleteLabel="Remove Team 1 logo"
+                allowExternalUrl
+                externalUrlLabel="Team 1 logo URL"
+                externalUrlValue={teamOneLogoUrl}
+                preview={
+                  match?.teamOneLogoUrl && !removeTeamOneLogo && !teamOneLogoFile
+                    ? { src: match.teamOneLogoUrl, alt: `${match.teamOneName} logo` }
+                    : null
+                }
+                busy={pending}
+                disabled={pending}
+                onFileSelect={(file) => {
+                  setTeamOneLogoFile(file);
+                  setTeamOneLogoChanged(true);
+                  setTeamOneLogoUrl("");
+                  setRemoveTeamOneLogo(false);
+                }}
+                onReplaceFile={(file) => {
+                  setTeamOneLogoFile(file);
+                  setTeamOneLogoChanged(true);
+                  setTeamOneLogoUrl("");
+                  setRemoveTeamOneLogo(false);
+                }}
+                onExternalUrlChange={(url) => {
+                  setTeamOneLogoUrl(url);
+                  setTeamOneLogoChanged(true);
+                  setTeamOneLogoFile(null);
+                  setRemoveTeamOneLogo(false);
+                }}
+                onDelete={() => {
+                  setTeamOneLogoUrl("");
+                  setTeamOneLogoFile(null);
+                  setTeamOneLogoChanged(true);
+                  setRemoveTeamOneLogo(true);
+                }}
+              />
             </div>
             <div className="watch-match-form__versus">VS</div>
             <div className="watch-team-form">
@@ -201,16 +258,47 @@ export function WatchEventForm({
                 <span>Team 2 *</span>
                 <input name="teamTwoName" defaultValue={match?.teamTwoName ?? ""} required />
               </label>
-              <label className="hooma-field">
-                <span>Team 2 logo URL</span>
-                <input
-                  name="teamTwoLogoUrl"
-                  type="url"
-                  maxLength={4000}
-                  defaultValue={match?.teamTwoLogoUrl ?? ""}
-                  placeholder="https://…"
-                />
-              </label>
+              <MediaUploadField
+                label="Team 2 logo"
+                helpText="Upload a logo or use an external image URL. Maximum 5 MiB."
+                uploadLabel="Upload Team 2 logo"
+                replaceLabel="Replace Team 2 logo"
+                deleteLabel="Remove Team 2 logo"
+                allowExternalUrl
+                externalUrlLabel="Team 2 logo URL"
+                externalUrlValue={teamTwoLogoUrl}
+                preview={
+                  match?.teamTwoLogoUrl && !removeTeamTwoLogo && !teamTwoLogoFile
+                    ? { src: match.teamTwoLogoUrl, alt: `${match.teamTwoName} logo` }
+                    : null
+                }
+                busy={pending}
+                disabled={pending}
+                onFileSelect={(file) => {
+                  setTeamTwoLogoFile(file);
+                  setTeamTwoLogoChanged(true);
+                  setTeamTwoLogoUrl("");
+                  setRemoveTeamTwoLogo(false);
+                }}
+                onReplaceFile={(file) => {
+                  setTeamTwoLogoFile(file);
+                  setTeamTwoLogoChanged(true);
+                  setTeamTwoLogoUrl("");
+                  setRemoveTeamTwoLogo(false);
+                }}
+                onExternalUrlChange={(url) => {
+                  setTeamTwoLogoUrl(url);
+                  setTeamTwoLogoChanged(true);
+                  setTeamTwoLogoFile(null);
+                  setRemoveTeamTwoLogo(false);
+                }}
+                onDelete={() => {
+                  setTeamTwoLogoUrl("");
+                  setTeamTwoLogoFile(null);
+                  setTeamTwoLogoChanged(true);
+                  setRemoveTeamTwoLogo(true);
+                }}
+              />
             </div>
           </div>
         ) : (
