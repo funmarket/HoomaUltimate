@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { WatchEventDetailsInput, WatchEventKind } from "@hooma/contracts";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
+import { MediaUploadField } from "@hooma/ui";
 import type { PublicEvent } from "./api";
 
 export type WatchEventFormValue = {
@@ -11,6 +12,8 @@ export type WatchEventFormValue = {
   startsAt: string;
   endsAt: string | null;
   capacity: number | null;
+  posterFile: File | null;
+  removePoster: boolean;
 };
 
 function localDateTime(value: string | null | undefined): string {
@@ -44,6 +47,11 @@ export function WatchEventForm({
   const kindLocked = Boolean(initialEvent);
   const match = initialWatch?.kind === "MATCH" ? initialWatch : null;
   const cultural = initialWatch?.kind === "CULTURAL" ? initialWatch : null;
+  const initialExternalPoster = cultural?.imageUrl?.startsWith("http") ? cultural.imageUrl : "";
+  const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterUrl, setPosterUrl] = useState(initialExternalPoster);
+  const [posterUrlChanged, setPosterUrlChanged] = useState(false);
+  const [removePoster, setRemovePoster] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,7 +71,11 @@ export function WatchEventForm({
             kind: "CULTURAL",
             culturalCategory: String(data.get("culturalCategory")) as
               "MUSIC" | "CONCERT" | "COMEDY" | "ART" | "SCREENING" | "FOOD" | "COMMUNITY" | "OTHER",
-            imageUrl: optionalText("culturalImageUrl"),
+            ...(posterFile || removePoster
+              ? {}
+              : posterUrlChanged || !initialEvent
+                ? { imageUrl: posterUrl.trim() || null }
+                : {}),
           };
     const title =
       kind === "MATCH"
@@ -79,6 +91,8 @@ export function WatchEventForm({
         ? new Date(String(data.get("endsAt") ?? "")).toISOString()
         : null,
       capacity: capacityValue ? Number(capacityValue) : null,
+      posterFile: kind === "CULTURAL" ? posterFile : null,
+      removePoster: kind === "CULTURAL" && removePoster,
     });
   }
 
@@ -159,7 +173,7 @@ export function WatchEventForm({
             <p>
               {kind === "MATCH"
                 ? "Team names anchor the collector ticket. Logos stay clear on each side."
-                : "Give the event a clear title, category and optional external poster image."}
+                : "Give the event a clear title, category and optional poster image."}
             </p>
           </div>
         </div>
@@ -228,17 +242,56 @@ export function WatchEventForm({
                   <option value="OTHER">Other</option>
                 </select>
               </label>
-              <label className="hooma-field">
-                <span>Poster image URL</span>
-                <input
-                  name="culturalImageUrl"
-                  type="url"
-                  maxLength={4000}
-                  defaultValue={cultural?.imageUrl ?? ""}
-                  placeholder="https://…"
-                />
-              </label>
             </div>
+            <MediaUploadField
+              label="Event poster"
+              helpText="Upload a poster or keep using an external image URL. Maximum 5 MiB."
+              uploadLabel="Upload poster"
+              replaceLabel="Replace poster"
+              deleteLabel="Remove poster"
+              allowExternalUrl
+              externalUrlLabel="Poster image URL"
+              externalUrlValue={posterUrl}
+              preview={
+                cultural?.imageUrl && !posterFile && !removePoster
+                  ? {
+                      src: cultural.imageUrl,
+                      alt: `${initialEvent?.title ?? "Cultural event"} poster`,
+                    }
+                  : null
+              }
+              message={posterFile ? `Selected ${posterFile.name}` : undefined}
+              disabled={pending}
+              busy={pending}
+              onFileSelect={(file) => {
+                setPosterFile(file);
+                if (file) {
+                  setPosterUrl("");
+                  setPosterUrlChanged(true);
+                  setRemovePoster(false);
+                }
+              }}
+              onReplaceFile={(file) => {
+                setPosterFile(file);
+                if (file) {
+                  setPosterUrl("");
+                  setPosterUrlChanged(true);
+                  setRemovePoster(false);
+                }
+              }}
+              onExternalUrlChange={(value) => {
+                setPosterUrl(value);
+                setPosterUrlChanged(true);
+                setPosterFile(null);
+                setRemovePoster(false);
+              }}
+              onDelete={() => {
+                setPosterFile(null);
+                setPosterUrl("");
+                setPosterUrlChanged(true);
+                setRemovePoster(true);
+              }}
+            />
           </div>
         )}
         <label className="hooma-field">

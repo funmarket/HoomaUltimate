@@ -56,7 +56,9 @@ import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructu
 import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
+import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
+import { PrismaWatchCulturalPosterRepository } from "../modules/events/infrastructure/prisma-watch-cultural-poster.repository.js";
 import { PrismaAuditWriter } from "../modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-reader.js";
 import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
@@ -323,6 +325,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     placeService,
     approvedPitchReader,
   );
+  const watchCulturalPosterService = new WatchCulturalPosterService(
+    eventService,
+    new PrismaWatchCulturalPosterRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+  );
   const gamerGameRepository = new PrismaGamerGameRepository(database);
   const gamerProfileRepository = new PrismaGamerProfileRepository(database);
   const gamerChallengeRepository = new PrismaGamerChallengeRepository(database);
@@ -443,6 +451,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamService,
     teamIdentityMediaService,
     eventService,
+    watchCulturalPosterService,
     gamerService,
     gamerMatchService,
     playService,

@@ -65,6 +65,7 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 ### Watch
 
 - Watch location filters retain accessible names when phone captions are hidden and give the native select controls the shared minimum touch height. Existing filtering, category selection and navigation remain Watch-owned.
+- Watch Cultural Events own one optional poster separately from canonical Place photos and the `WATCH_TOP` PageBanner. Existing external URLs remain compatible; new managed uploads use `PHOTO_STANDARD` master-only WebP processing, typed scoped `WATCH_MEDIA` keys, exact pre-PUT Outbox intent, transactional adoption and reference-safe Worker cleanup. Match team-logo URLs remain a separate uncompleted media packet.
 
 ### Ride
 

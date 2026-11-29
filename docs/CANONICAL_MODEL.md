@@ -718,15 +718,16 @@ A future game-specific lineup association may be added deliberately; it is not c
 
 ## Event
 
-During normalization, the creation path supports:
+The current creation path supports:
 
 ```text
-PLAY
+PLAY | WATCH
 ```
 
-only.
-
-WATCH is not creatable until the canonical Places + Watch vertical slice is implemented.
+WATCH uses one approved canonical Place. Match details remain in `WatchEventDetails`; Cultural
+details remain in `WatchCulturalEventDetails`. The Cultural details row owns its optional poster,
+including nullable managed-media identity and descriptor fields. Place gallery media and the
+`WATCH_TOP` PageBanner remain separate owners.
 
 Canonical Event lifecycle:
 
@@ -734,7 +735,10 @@ Canonical Event lifecycle:
 PUBLISHED | CANCELLED | COMPLETED
 ```
 
-A later Watch slice may expand/adjust event presentation/lifecycle deliberately through a migration and decision.
+Managed Cultural posters use one `PHOTO_STANDARD` WebP master under the configured-scope
+`WATCH_MEDIA` namespace with Event authorization, pre-PUT reconciliation intent, transactional
+adoption and reference-safe Worker cleanup. Existing external poster URLs remain compatible.
+Match team-logo media remains a separate future packet rather than a generic Event-media owner.
 
 Core Event properties:
 
@@ -742,7 +746,7 @@ Core Event properties:
 id
 communityId
 createdByUserId
-type               PLAY in current creation flow
+type               PLAY | WATCH
 status
 title
 description?

@@ -1,3 +1,15 @@
+import { z } from "zod";
+
+export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
+
+export const watchCulturalPosterCleanupPayloadSchema = z
+  .object({
+    eventId: z.string().trim().min(1),
+    mediaId: z.string().trim().min(1),
+    objectKey: z.string().trim().min(1),
+  })
+  .strict();
+
 export type PublicEventStatus = "PUBLISHED" | "CANCELLED" | "COMPLETED";
 
 export type PublicEventPublisherAuthority = "VERIFIED_PLACE_OWNER" | "COMMUNITY_PUBLISHER" | null;

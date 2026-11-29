@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Buffer } from "node:buffer";
+import { Router, raw } from "express";
 import type { ApiConfig } from "@hooma/config";
 import {
   eventChatMessageSchema,
@@ -12,6 +13,7 @@ import type { IdentityService } from "../../identity/application/identity.servic
 import { getAuth } from "../../identity/http/auth-request.js";
 import { resolveAuthentication } from "../../identity/http/auth.middleware.js";
 import type { EventService } from "../application/event.service.js";
+import type { WatchCulturalPosterService } from "../application/watch-cultural-poster.service.js";
 
 function numberQuery(value: unknown, fallback: number) {
   const parsed = Number(value ?? fallback);
@@ -20,10 +22,22 @@ function numberQuery(value: unknown, fallback: number) {
 
 export function createEventPublicRouter(
   service: EventService,
+  culturalPoster: WatchCulturalPosterService,
   identity: IdentityService,
   config: ApiConfig,
 ): Router {
   const router = Router();
+  router.get(
+    "/:eventId/cultural-poster/:mediaId",
+    asyncHandler(async (request, response) => {
+      const body = await culturalPoster.content(
+        String(request.params.eventId),
+        String(request.params.mediaId),
+      );
+      response.setHeader("cache-control", "private, no-store");
+      response.type("image/webp").send(Buffer.from(body));
+    }),
+  );
   router.get(
     "/",
     asyncHandler(async (request, response) => {
@@ -60,7 +74,10 @@ export function createEventPublicRouter(
   return router;
 }
 
-export function createEventMemberRouter(service: EventService): Router {
+export function createEventMemberRouter(
+  service: EventService,
+  culturalPoster: WatchCulturalPosterService,
+): Router {
   const router = Router();
   router.post(
     "/",
@@ -111,6 +128,28 @@ export function createEventMemberRouter(service: EventService): Router {
         ),
       ),
     ),
+  );
+  router.put(
+    "/:eventId/cultural-poster",
+    raw({ type: "*/*", limit: "5mb" }),
+    asyncHandler(async (request, response) => {
+      const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      response.json(
+        await culturalPoster.upload(
+          getAuth(request).userId,
+          String(request.params.eventId),
+          body,
+          request.get("content-type") ?? "",
+        ),
+      );
+    }),
+  );
+  router.delete(
+    "/:eventId/cultural-poster",
+    asyncHandler(async (request, response) => {
+      await culturalPoster.delete(getAuth(request).userId, String(request.params.eventId));
+      response.json({ ok: true });
+    }),
   );
   router.get(
     "/:eventId/rsvp",

@@ -84,7 +84,12 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/events",
-    createEventPublicRouter(container.eventService, container.identityService, config),
+    createEventPublicRouter(
+      container.eventService,
+      container.watchCulturalPosterService,
+      container.identityService,
+      config,
+    ),
   );
   router.use("/gamers", createGamerPublicRouter(container.gamerService));
   router.use("/play", createPlayPublicRouter(container.playService));

@@ -1,4 +1,5 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
+import { WATCH_CULTURAL_POSTER_RECONCILE_TOPIC } from "@hooma/contracts/events";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
@@ -373,13 +374,38 @@ export class PrismaEventRepository implements EventRepository {
         });
       }
       if (current.type === "WATCH" && input.watch?.kind === "CULTURAL") {
+        const replacesPoster = Object.prototype.hasOwnProperty.call(input.watch, "imageUrl");
         await tx.watchCulturalEventDetails.update({
           where: { eventId },
           data: {
             culturalCategory: input.watch.culturalCategory,
-            imageUrl: input.watch.imageUrl ?? null,
+            ...(replacesPoster
+              ? {
+                  imageUrl: input.watch.imageUrl ?? null,
+                  posterMediaId: null,
+                  posterObjectKey: null,
+                  posterContentType: null,
+                  posterSizeBytes: null,
+                }
+              : {}),
           },
         });
+        if (replacesPoster && currentCultural?.posterMediaId && currentCultural.posterObjectKey) {
+          await tx.outboxEvent.create({
+            data: {
+              id: currentCultural.posterMediaId,
+              topic: WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
+              aggregateType: "WatchCulturalEventDetails",
+              aggregateId: eventId,
+              payload: {
+                eventId,
+                mediaId: currentCultural.posterMediaId,
+                objectKey: currentCultural.posterObjectKey,
+              },
+              availableAt: new Date(),
+            },
+          });
+        }
       }
       await tx.eventChatRoom.update({
         where: { eventId },

@@ -86,6 +86,31 @@ export class EventService {
     return this.getPublic(eventId);
   }
 
+  async requireCulturalManage(userId: string, eventId: string): Promise<void> {
+    const access = await this.requireManage(userId, eventId);
+    if (
+      access.type !== "WATCH" ||
+      access.watchKind !== "CULTURAL" ||
+      access.status !== "PUBLISHED" ||
+      !access.placeId
+    ) {
+      throw new EventError("EVENT_NOT_FOUND", "Active Cultural event not found");
+    }
+    if (!(await this.places.isVerifiedOwner(access.placeId, userId))) {
+      throw new EventError(
+        "WATCH_CULTURAL_OWNER_REQUIRED",
+        "Only a verified owner of this Place can manage Cultural events",
+      );
+    }
+  }
+
+  async requirePublicCultural(eventId: string): Promise<void> {
+    const event = await this.getPublicEvent(eventId);
+    if (event.watchDetails?.kind !== "CULTURAL") {
+      throw new EventError("EVENT_NOT_FOUND", "Cultural event not found");
+    }
+  }
+
   listManagedPlayEvents(userId: string) {
     return this.repository.listManagedPlayEvents(userId);
   }
