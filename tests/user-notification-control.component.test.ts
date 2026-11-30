@@ -370,6 +370,57 @@ test("bell reports the server unread total and the panel is a viewport-placed to
 const bellPopover = () => document.querySelector(".hooma-notification-popover");
 
 // prettier-ignore
+test("booking notification marks read before following its server supplied deep link", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  const sequence: string[] = [];
+  const navigations: string[] = [];
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        return json({ unreadCount: 1, items: [{
+          id: "booking-notification-1", type: "PITCH_BOOKING_CREATED", actorUserId: "owner-1",
+          strikeNumber: null, expiresAt: null, createdAt: "2026-11-30T10:00:00.000Z",
+          readAt: null, actionHref: "/pitch/bookings/booking_1",
+        }] });
+      }
+      if (init?.method === "POST" && url.pathname === "/api/v1/notifications/booking-notification-1/read") {
+        sequence.push("read");
+        return json({ ok: true });
+      }
+      return json({ error: { message: "unexpected" } }, 500);
+    };
+
+    const view = render(React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(UserNotificationControl, { enabled: true, onNavigate: (href: string) => {
+        sequence.push("navigate");
+        navigations.push(href);
+      } }),
+    ));
+
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    const notice = view.getByRole("button", { name: /New Pitch booking/i });
+    fireEvent.click(notice);
+    await waitFor(() => assert.deepEqual(sequence, ["read", "navigate"]));
+    assert.deepEqual(navigations, ["/pitch/bookings/booking_1"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
 test("a pointer-opened notification panel closes after the pointer leaves the bell and the panel", async () => {
   const dom = installDom();
   enableFinePointerHover(dom);

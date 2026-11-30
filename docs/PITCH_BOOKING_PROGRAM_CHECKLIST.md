@@ -14,7 +14,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |   8 | Bounded public availability search backend                | Draft PR #496 open on `feat/pitch-availability-search`, stacked on #495.                                                |
 |   9 | Rental quotes and atomic payment-independent booking      | Draft PR #497 open on `feat/pitch-atomic-bookings`, stacked on #496.                                                    |
 |  10 | Cash deadline policy seam                                 | Draft PR #498 open on `feat/pitch-cash-deadline`, stacked on #497.                                                      |
-|  11 | Booking notifications and deep links                      | Not started; use Notifications ownership.                                                                               |
+|  11 | Booking notifications and deep links                      | Draft PR #499 open on `feat/pitch-booking-notifications`, stacked on #498.                                              |
 |  12 | Pitch payment configuration against canonical Payments    | Not started; PITCH-B gate requires canonical Payments source and explicit reconciliation.                               |
 |  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
 |  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                    |
@@ -73,3 +73,11 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Postcheck:** new policy tests 4/4 passed; full unit suite 1,125/1,125 passed; API typecheck/build, architecture check, changed-file ESLint/Prettier passed. No database change was needed.
 - **Deferred dependency:** Crypto and Card-by-phone policy behavior remains with Task 12/PITCH-B because the canonical payment-method selector does not exist in PITCH-A. No Pitch-local payment enum or UI activation was introduced.
 - **Release boundary:** draft PR #498 stacked on #497; no merge or deployment.
+
+## Task 11 execution ledger
+
+- **Preflight:** Task 10 is published as open draft PR #498; Task 11 is isolated on a branch stacked on #498. The existing notification context used `WhistleContextType`; its prior values are preserved in a new Notifications-owned enum, with `PITCH_BOOKING` added only there.
+- **Allowed scope:** notification context/type persistence, API projection, safe notification action links, notification bell behavior, and focused migration/API/UI regression coverage. Whistle context ownership and password recovery behavior remain unchanged; no payment notification types were added.
+- **Postcheck:** the migration applied to the disposable local PostgreSQL verification DB; a populated isolated-schema migration test preserved legacy `TEAM` and `RIDE` context rows. PostgreSQL notification list/unread integration passed 1/1; notification bell, unread count, moderation service, and auth recovery tests passed; full unit suite passed 1,126/1,126. Workspace typecheck, package build, app build, Prisma validation/generation, and changed application-file ESLint/Prettier passed. Auth recovery integration passed with local Redis configured; without Redis the fixture returns the expected environment error `API_RATE_LIMIT_REDIS_UNAVAILABLE` before reaching recovery behavior.
+- **Behavior:** booking notifications are listable/countable and receive `/pitch/bookings/:id` only when the server recognizes a booking notification type/context and the context id is path-safe. Bell clicks mark read before following that derived action. Password recovery retains its Telegram-only reveal flow.
+- **Release boundary:** draft PR #499 is stacked directly on #498; only the disposable local PostgreSQL database was migrated. No merge or deployment.

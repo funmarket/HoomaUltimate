@@ -60,6 +60,17 @@ function strikeNumber(type: UserNotificationRecord["type"]): number | null {
   return null;
 }
 
+function actionHref(record: UserNotificationRecord): string | null {
+  if (
+    (record.type === "PITCH_BOOKING_CREATED" || record.type === "PITCH_BOOKING_CANCELLED") &&
+    record.contextType === "PITCH_BOOKING" &&
+    /^[A-Za-z0-9_-]+$/.test(record.contextId)
+  ) {
+    return `/pitch/bookings/${encodeURIComponent(record.contextId)}`;
+  }
+  return null;
+}
+
 function serialize(record: UserNotificationRecord) {
   return {
     id: record.id,
@@ -68,6 +79,7 @@ function serialize(record: UserNotificationRecord) {
     type: record.type,
     contextType: record.contextType,
     contextId: record.contextId,
+    actionHref: actionHref(record),
     whistleId: record.whistleId,
     sanctionId: record.sanctionId,
     strikeNumber: strikeNumber(record.type),
@@ -121,6 +133,16 @@ export class UserNotificationService {
     expiresAt: Date;
   }): Promise<void> {
     await this.repository.createPasswordRecoveryNotification(input);
+  }
+
+  async notifyPitchBooking(input: {
+    recipientUserId: string;
+    actorUserId: string;
+    bookingId: string;
+    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED";
+    createdAt: Date;
+  }): Promise<void> {
+    await this.repository.createPitchBookingNotification(input);
   }
 
   async requireActivePasswordRecoveryNotification(

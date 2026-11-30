@@ -251,7 +251,10 @@ export type UserNotificationItem = {
     | "MODERATION_READ_ONLY"
     | "MODERATION_ACCOUNT_DISABLED"
     | "MODERATION_SANCTION_CLEARED"
-    | "PASSWORD_RECOVERY";
+    | "PASSWORD_RECOVERY"
+    | "PITCH_BOOKING_CREATED"
+    | "PITCH_BOOKING_CANCELLED";
+  readonly actionHref: string | null;
   readonly actorUserId: string | null;
   readonly strikeNumber: number | null;
   readonly expiresAt: string | null;
