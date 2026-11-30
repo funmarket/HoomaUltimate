@@ -562,3 +562,18 @@ owner is introduced, and Cultural poster policy remains independent.
 
 **Reason:** Add managed Match-logo lifecycle to its proven canonical owner while preserving external
 URL compatibility, separate team slots, current Event authorization, and safe cleanup.
+
+## ADR-068 — Canonical Place detail maps use deferred OpenStreetMap raster tiles
+
+**Decision:** Places detail may render a read-only MapLibre map from the canonical Place latitude
+and longitude using OpenStreetMap's standard raster tile endpoint. The generic renderer is shared
+under the frontend `maps/` package; Places owns the `PublicPlaceSummary` adapter, and Pitch reuses it
+through `PublicPitch.place`. Keep Google “View on map” links as directions and failure fallback.
+Load MapLibre near the viewport, keep OSM attribution visible, disable wheel zoom unless explicit
+controls are used, and support accessible zoom controls. Missing coordinates show a clear message;
+zero coordinates remain valid. Place detail inserts the map after upcoming Watch events and before
+Place management; Pitch inserts it below Contact venue actions. No geocoding, location permission,
+provider key, tile proxy, API/database change, new domain owner, or Ride change is included.
+
+**Reason:** Add useful in-page venue context while retaining canonical Places ownership, existing
+directions, shared Web/Telegram presentation and current Ride privacy boundaries.

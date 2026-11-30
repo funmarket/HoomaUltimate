@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("Places-owned OSM map renders after Watch events and before management", () => {
+  const page = source("packages/frontend/src/places/PlaceDetailPage.tsx");
+  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
+  assert.ok(
+    page.indexOf('<section className="place-events-section"') < page.indexOf("<PlaceLocationMap"),
+  );
+  assert.ok(
+    page.indexOf("<PlaceLocationMap") < page.indexOf('<details className="place-owner-tools">'),
+  );
+  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
+});
+
+test("Pitch uses the canonical Place map below Contact venue and before claim workflow", () => {
+  const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
+  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
+  assert.ok(page.indexOf("Contact venue") < page.indexOf("<PlaceLocationMap"));
+  assert.ok(page.indexOf("<PlaceLocationMap") < page.indexOf("{claimOpen && !verifiedOwner"));
+  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
+});
+
+test("OSM map integration stays out of Ride and keeps its map implementation shared", () => {
+  const index = source("packages/frontend/src/index.ts");
+  assert.match(index, /maps\/osm-raster-map\.css/);
+  assert.ok(!source("packages/frontend/src/rides/RidesPage.tsx").includes("PlaceLocationMap"));
+  assert.ok(!source("packages/frontend/src/rides/rides.css").includes("maplibre"));
+  const style = source("packages/frontend/src/maps/osm-raster-style.ts");
+  const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
+  const deferred = source("packages/frontend/src/maps/DeferredOsmRasterMap.tsx");
+  assert.match(style, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/);
+  assert.match(style, /attribution:/);
+  assert.match(renderer, /setWorkerUrl\(workerUrl\)/);
+  assert.match(renderer, /scrollZoom:\s*false/);
+  assert.match(renderer, /if \("tile" in event\) return/);
+  assert.match(renderer, /keyboard\.disableRotation\(\)/);
+  assert.match(renderer, /touchZoomRotate\.disableRotation\(\)/);
+  assert.match(renderer, /map\.remove\(\)/);
+  assert.match(deferred, /rootMargin:\s*"300px"/);
+  assert.match(deferred, /Interactive map unavailable\. Use View on map for directions\./);
+});

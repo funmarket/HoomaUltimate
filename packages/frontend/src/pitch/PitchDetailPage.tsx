@@ -4,6 +4,7 @@ import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
@@ -229,6 +230,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             </button>
           ) : null}
         </div>
+      </div>
+
+      <div className="hooma-lane--content">
+        <PlaceLocationMap place={place} />
       </div>
 
       {claimOpen && !verifiedOwner ? (
