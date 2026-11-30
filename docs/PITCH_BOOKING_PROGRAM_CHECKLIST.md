@@ -10,8 +10,8 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |   4 | Canonical venue country and timezone readiness            | Draft PR #492 open, stacked on #491.                                                                                 |
 |   5 | Pitch resource foundation                                 | Draft PR #493 open, stacked on #492.                                                                                 |
 |   6 | Recurring schedules and owner blocks                      | Draft PR #494 open, stacked on #493; clean migration order verified and fixed.                                       |
-|   7 | Owner-controlled resource rates                           | Verified on `feat/pitch-resource-rates`; draft PR publication is in progress, stacked on #494.                       |
-|   8 | Bounded public availability search backend                | Next independent packet after Task 7 publication.                                                                    |
+|   7 | Owner-controlled resource rates                           | Draft PR #495 open on `feat/pitch-resource-rates`, stacked on #494.                                                  |
+|   8 | Bounded public availability search backend                | In progress on `feat/pitch-availability-search`, stacked on #495.                                                    |
 |   9 | Rental quotes and atomic payment-independent booking      | Not started; depends on resources, schedules, rates, and availability.                                               |
 |  10 | Cash deadline policy seam                                 | Not started; keep payment facts out until canonical Payments integration is available.                               |
 |  11 | Booking notifications and deep links                      | Not started; use Notifications ownership.                                                                            |
