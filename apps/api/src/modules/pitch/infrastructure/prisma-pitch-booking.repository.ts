@@ -1,15 +1,21 @@
 import type {
   PitchBookingCreateInput,
+  PitchBookingHistoryQuery,
+  PitchBookingReadItem,
+  PitchBookingReadPage,
+  PitchRentalCurrency,
   PitchBookingSummary,
   PitchRateRule,
   PitchResourceScheduleEntry,
 } from "@hooma/contracts/pitch";
+import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
   PitchBookingCreateOutcome,
   PitchBookingEvaluation,
   PitchBookingRepository,
+  PitchBookingReadPageOutcome,
 } from "../application/pitch-booking.repository.js";
 import type {
   PitchRentalConflict,
@@ -28,6 +34,133 @@ const bookingSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   createdAt: true,
   resource: { select: { pitchCapability: { select: { placeId: true } } } },
 });
+
+const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
+  id: true,
+  bookedByUserId: true,
+  startsAt: true,
+  endsAt: true,
+  durationMinutes: true,
+  quotedPriceMinor: true,
+  quotedCurrency: true,
+  status: true,
+  createdAt: true,
+  bookedByUser: {
+    select: {
+      presentation: { select: { username: true, displayName: true, photoUrl: true } },
+    },
+  },
+  resource: {
+    select: {
+      id: true,
+      name: true,
+      format: true,
+      surfaceType: true,
+      environment: true,
+      floodlit: true,
+      pitchCapability: {
+        select: {
+          place: {
+            select: {
+              id: true,
+              slug: true,
+              name: true,
+              address: true,
+              city: true,
+              houma: true,
+              countryCode: true,
+              timezone: true,
+              latitude: true,
+              longitude: true,
+              phone: true,
+              websiteUrl: true,
+              email: true,
+              ownerships: { where: { revokedAt: null }, select: { userId: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+});
+
+type PitchBookingReadRow = Prisma.PitchBookingGetPayload<{ select: typeof bookingReadSelect }>;
+
+function toReadItem(
+  row: PitchBookingReadRow,
+  viewerRole: "CUSTOMER" | "OWNER",
+): PitchBookingReadItem {
+  const place = row.resource.pitchCapability.place;
+  const presentation = row.bookedByUser.presentation;
+  const common = {
+    id: row.id,
+    status: row.status,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    durationMinutes: row.durationMinutes,
+    quotedPriceMinor: row.quotedPriceMinor,
+    quotedCurrency: pitchRentalCurrencySchema.parse(row.quotedCurrency) as PitchRentalCurrency,
+    createdAt: row.createdAt.toISOString(),
+    resource: {
+      id: row.resource.id,
+      name: row.resource.name,
+      format: row.resource.format,
+      surfaceType: row.resource.surfaceType,
+      environment: row.resource.environment,
+      floodlit: row.resource.floodlit,
+    },
+    place: {
+      id: place.id,
+      slug: place.slug,
+      name: place.name,
+      address: place.address,
+      city: place.city,
+      houma: place.houma,
+      countryCode: place.countryCode,
+      timeZone: place.timezone,
+      latitude: place.latitude === null ? null : Number(place.latitude),
+      longitude: place.longitude === null ? null : Number(place.longitude),
+      phone: place.phone,
+      websiteUrl: place.websiteUrl,
+      email: place.email,
+    },
+    allowedActions: [] as ("CANCEL_BOOKING" | "MARK_PAID")[],
+  };
+  return viewerRole === "OWNER"
+    ? { ...common, viewerRole, customer: presentation }
+    : { ...common, viewerRole, customer: null };
+}
+
+function ownerWhere(placeId: string, userId: string): Prisma.PitchBookingWhereInput {
+  return {
+    resource: {
+      pitchCapability: {
+        placeId,
+        place: { ownerships: { some: { userId, revokedAt: null } } },
+      },
+    },
+  };
+}
+
+function ownerWhereForViewer(userId: string): Prisma.PitchBookingWhereInput {
+  return {
+    resource: {
+      pitchCapability: {
+        place: { ownerships: { some: { userId, revokedAt: null } } },
+      },
+    },
+  };
+}
+
+function pageResult(
+  rows: readonly PitchBookingReadRow[],
+  limit: number,
+  viewerRole: "CUSTOMER" | "OWNER",
+): PitchBookingReadPage {
+  const hasMore = rows.length > limit;
+  const items = rows.slice(0, limit).map((row) => toReadItem(row, viewerRole));
+  return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+}
 
 export class PrismaPitchBookingRepository implements PitchBookingRepository {
   constructor(
@@ -207,6 +340,91 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
       }
       throw error;
     }
+  }
+
+  async findReadableBooking(
+    userId: string,
+    bookingId: string,
+  ): Promise<PitchBookingReadItem | null> {
+    const row = await this.db.pitchBooking.findFirst({
+      where: {
+        id: bookingId,
+        OR: [{ bookedByUserId: userId }, ownerWhereForViewer(userId)],
+      },
+      select: bookingReadSelect,
+    });
+    if (!row) return null;
+    const isOwner = row.resource.pitchCapability.place.ownerships.some(
+      (ownership) => ownership.userId === userId,
+    );
+    return toReadItem(row, isOwner ? "OWNER" : "CUSTOMER");
+  }
+
+  async listForCustomer(
+    userId: string,
+    query: PitchBookingHistoryQuery,
+  ): Promise<PitchBookingReadPageOutcome> {
+    const where: Prisma.PitchBookingWhereInput = { bookedByUserId: userId };
+    if (query.cursor) {
+      const cursor = await this.db.pitchBooking.findFirst({
+        where: { id: query.cursor, bookedByUserId: userId },
+        select: { id: true, startsAt: true },
+      });
+      if (!cursor) return { kind: "INVALID_CURSOR" };
+      where.AND = [
+        { bookedByUserId: userId },
+        {
+          OR: [
+            { startsAt: { lt: cursor.startsAt } },
+            { startsAt: cursor.startsAt, id: { lt: cursor.id } },
+          ],
+        },
+      ];
+    }
+    const rows = await this.db.pitchBooking.findMany({
+      where,
+      select: bookingReadSelect,
+      orderBy: [{ startsAt: "desc" }, { id: "desc" }],
+      take: query.limit + 1,
+    });
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "CUSTOMER") };
+  }
+
+  async listForPlaceOwner(
+    userId: string,
+    placeId: string,
+    query: PitchBookingHistoryQuery,
+  ): Promise<PitchBookingReadPageOutcome> {
+    const ownership = await this.db.placeOwnership.findFirst({
+      where: { placeId, userId, revokedAt: null },
+      select: { id: true },
+    });
+    if (!ownership) return { kind: "ACCESS_DENIED" };
+    const ownerScope = ownerWhere(placeId, userId);
+    const where: Prisma.PitchBookingWhereInput = ownerScope;
+    if (query.cursor) {
+      const cursor = await this.db.pitchBooking.findFirst({
+        where: { AND: [{ id: query.cursor }, ownerScope] },
+        select: { id: true, startsAt: true },
+      });
+      if (!cursor) return { kind: "INVALID_CURSOR" };
+      where.AND = [
+        ownerScope,
+        {
+          OR: [
+            { startsAt: { lt: cursor.startsAt } },
+            { startsAt: cursor.startsAt, id: { lt: cursor.id } },
+          ],
+        },
+      ];
+    }
+    const rows = await this.db.pitchBooking.findMany({
+      where,
+      select: bookingReadSelect,
+      orderBy: [{ startsAt: "desc" }, { id: "desc" }],
+      take: query.limit + 1,
+    });
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER") };
   }
 }
 

@@ -1,5 +1,8 @@
 import type {
   PitchApplicationInput,
+  PitchBookingHistoryQuery,
+  PitchBookingReadItem,
+  PitchBookingReadPage,
   PitchManagementState,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
@@ -14,6 +17,14 @@ import type {
 } from "@hooma/contracts/pitch";
 import { request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
+
+function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string {
+  const params = new URLSearchParams();
+  if (query.cursor) params.set("cursor", query.cursor);
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const suffix = params.toString();
+  return suffix ? `?${suffix}` : "";
+}
 
 export function createPitchApi(transport: HoomaTransport) {
   return {
@@ -93,6 +104,21 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/rates`,
         { method: "PUT", body: JSON.stringify(input) },
+      ),
+    listMyBookings: (query: Partial<PitchBookingHistoryQuery> = {}) =>
+      request<PitchBookingReadPage>(
+        transport,
+        `/api/v1/pitch/bookings/mine${bookingHistorySearch(query)}`,
+      ),
+    listPlaceBookings: (placeId: string, query: Partial<PitchBookingHistoryQuery> = {}) =>
+      request<PitchBookingReadPage>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings${bookingHistorySearch(query)}`,
+      ),
+    getBooking: (bookingId: string) =>
+      request<PitchBookingReadItem>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
       ),
   };
 }

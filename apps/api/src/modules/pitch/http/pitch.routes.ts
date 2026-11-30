@@ -3,6 +3,7 @@ import {
   pitchApplicationSchema,
   pitchAvailabilitySearchQuerySchema,
   pitchBookingCreateSchema,
+  pitchBookingHistoryQuerySchema,
   pitchRentalQuoteRequestSchema,
   pitchOperationalProfileUpdateSchema,
   pitchPlaceSuggestionSchema,
@@ -96,6 +97,43 @@ export function createPitchMemberRouter(
   bookings: PitchBookingService,
 ): Router {
   const router = Router();
+  router.get(
+    "/bookings/mine",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.listMyBookings(
+            getAuth(request).userId,
+            pitchBookingHistoryQuerySchema.parse(request.query as Record<string, unknown>),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/bookings/:bookingId",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.getBookingForViewer(getAuth(request).userId, String(request.params.bookingId)),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/places/:placeId/bookings",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.listPlaceBookings(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            pitchBookingHistoryQuerySchema.parse(request.query as Record<string, unknown>),
+          ),
+        ),
+      ),
+    ),
+  );
   router.post(
     "/:placeId/resources/:resourceId/bookings",
     asyncHandler(async (request, response) => {
