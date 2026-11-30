@@ -8,6 +8,8 @@ import type {
   PitchResourceCreateInput,
   PitchResourceSummary,
   PitchResourceUpdateInput,
+  PitchResourcePricingSummary,
+  PitchResourcePricingUpdateInput,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import { request, type HoomaTransport } from "../http";
@@ -76,6 +78,21 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}`,
         { method: "DELETE" },
+      ),
+    getResourcePricing: (placeId: string, resourceId: string) =>
+      request<PitchResourcePricingSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/rates`,
+      ),
+    updateResourcePricing: (
+      placeId: string,
+      resourceId: string,
+      input: PitchResourcePricingUpdateInput,
+    ) =>
+      request<PitchResourcePricingSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/rates`,
+        { method: "PUT", body: JSON.stringify(input) },
       ),
   };
 }

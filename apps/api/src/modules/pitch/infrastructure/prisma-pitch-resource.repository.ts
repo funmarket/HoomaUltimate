@@ -1,5 +1,6 @@
 import type {
   PitchResourceCreateInput,
+  PitchRentalCurrency,
   PitchResourceSummary,
   PitchResourceUpdateInput,
 } from "@hooma/contracts/pitch";
@@ -22,6 +23,8 @@ const pitchResourceSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
   environment: true,
   floodlit: true,
   slotDurationMinutes: true,
+  baseRateMinor: true,
+  currency: true,
   sortOrder: true,
   archivedAt: true,
   createdAt: true,
@@ -33,6 +36,10 @@ type PitchResourceRow = Prisma.PitchResourceGetPayload<{ select: typeof pitchRes
 function toSummary(resource: PitchResourceRow): PitchResourceSummary {
   return {
     ...resource,
+    currency:
+      resource.currency === "TND" || resource.currency === "EUR" || resource.currency === "USD"
+        ? (resource.currency as PitchRentalCurrency)
+        : null,
     archivedAt: resource.archivedAt?.toISOString() ?? null,
     createdAt: resource.createdAt.toISOString(),
     updatedAt: resource.updatedAt.toISOString(),

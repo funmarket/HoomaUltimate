@@ -39,14 +39,31 @@ model PitchResource {
   floodlit             Boolean          @default(false)
   slotDurationMinutes  Int              @default(60)
   sortOrder            Int              @default(0)
+  baseRateMinor        Int?
+  currency             String?          @db.VarChar(3)
   archivedAt           DateTime?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
   pitchCapability      PlaceCapability  @relation(fields: [pitchCapabilityId], references: [id], onDelete: Restrict)
   schedules            PitchResourceSchedule[]
   scheduleBlocks       PitchScheduleBlock[]
+  rateRules            PitchRateRule[]
 
   @@index([pitchCapabilityId, archivedAt, sortOrder, createdAt])
+}
+
+model PitchRateRule {
+  id          String        @id @default(cuid())
+  resourceId  String
+  weekday     PitchWeekday
+  startMinute Int
+  endMinute   Int
+  priceMinor  Int
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  resource    PitchResource @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@index([resourceId, weekday, startMinute])
 }
 
 model PitchResourceSchedule {

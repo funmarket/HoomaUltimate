@@ -29,6 +29,17 @@ const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
   summary: true,
   hourlyRateMinor: true,
   currency: true,
+  pitchResources: {
+    where: { archivedAt: null },
+    select: {
+      id: true,
+      name: true,
+      baseRateMinor: true,
+      currency: true,
+      rateRules: { select: { priceMinor: true } },
+    },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  },
   place: { select: canonicalPlaceSelect },
 });
 
@@ -42,11 +53,40 @@ function pitchRentalCurrency(value: string | null): PitchRentalCurrency | null {
 function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch | null {
   const currency = pitchRentalCurrency(row.currency);
   if (row.hourlyRateMinor === null || currency === null) return null;
+  const resourceRates = row.pitchResources.flatMap((resource) => {
+    const resourceCurrency = pitchRentalCurrency(resource.currency);
+    return resource.baseRateMinor === null || resourceCurrency === null
+      ? []
+      : [
+          {
+            resourceId: resource.id,
+            name: resource.name,
+            amountMinor: Math.min(
+              resource.baseRateMinor,
+              ...resource.rateRules.map((rule) => rule.priceMinor),
+            ),
+            currency: resourceCurrency,
+          },
+        ];
+  });
+  const resourceCurrencies = new Set(resourceRates.map((rate) => rate.currency));
+  const startingRate =
+    resourceRates.length && resourceCurrencies.size === 1
+      ? {
+          amountMinor: Math.min(...resourceRates.map((rate) => rate.amountMinor)),
+          currency: resourceRates[0]!.currency,
+        }
+      : null;
   return {
     id: row.id,
     summary: row.summary,
     hourlyRateMinor: row.hourlyRateMinor,
     currency,
+    resourcePricing: {
+      activeResourceCount: row.pitchResources.length,
+      rates: resourceRates,
+      startingRate,
+    },
     place: canonicalPlaceSummary(row.place, images),
   };
 }

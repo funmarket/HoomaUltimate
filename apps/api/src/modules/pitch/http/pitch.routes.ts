@@ -5,6 +5,7 @@ import {
   pitchPlaceSuggestionSchema,
   pitchResourceCreateSchema,
   pitchResourceScheduleReplaceSchema,
+  pitchResourcePricingUpdateSchema,
   pitchResourceUpdateSchema,
   pitchScheduleBlockCreateSchema,
 } from "@hooma/contracts/pitch";
@@ -16,6 +17,8 @@ import type { PitchResourceService } from "../application/pitch-resource.service
 import { PitchResourceError } from "../application/pitch-resource.error.js";
 import type { PitchScheduleService } from "../application/pitch-schedule.service.js";
 import { PitchScheduleError } from "../application/pitch-schedule.error.js";
+import type { PitchRateService } from "../application/pitch-rate.service.js";
+import { PitchRateError } from "../application/pitch-rate.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
 
@@ -23,7 +26,11 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof PitchResourceError || error instanceof PitchScheduleError) {
+    if (
+      error instanceof PitchResourceError ||
+      error instanceof PitchScheduleError ||
+      error instanceof PitchRateError
+    ) {
       throw new AppError(error.statusCode, error.code, error.message);
     }
     throw error;
@@ -50,6 +57,7 @@ export function createPitchMemberRouter(
   owner: PitchOwnerService,
   resources: PitchResourceService,
   schedules: PitchScheduleService,
+  rates: PitchRateService,
 ): Router {
   const router = Router();
   router.post(
@@ -135,6 +143,35 @@ export function createPitchMemberRouter(
             getAuth(request).userId,
             String(request.params.placeId),
             String(request.params.resourceId),
+          ),
+        ),
+      );
+    }),
+  );
+  router.get(
+    "/:placeId/resources/:resourceId/rates",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          rates.getPricing(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+          ),
+        ),
+      );
+    }),
+  );
+  router.put(
+    "/:placeId/resources/:resourceId/rates",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          rates.updatePricing(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchResourcePricingUpdateSchema.parse(request.body),
           ),
         ),
       );
