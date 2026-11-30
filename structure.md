@@ -449,7 +449,7 @@ Requests owns its canonical server-backed search, projections, detail/lifecycle 
 
 Gamers remains an independent implemented route family at `/gamers`, but it is not listed from the Home gateway. Athletes is an independent implemented route family at `/athletes` and is reached from permanent navigation. ULTRAS remains an independent future domain and is not routed from Home.
 
-HOOMA creation is Communities-owned and creates only canonical HOOMA neighborhood/local Communities. Teams and future supporter-community domains keep their own creation surfaces and select any required HOOMA context inside their own flows. The current bounded Team continuation is `/hooma/new?after=team-create` back to `/teams/new?communityId=<created-id>` after successful HOOMA creation.
+HOOMA creation is Communities-owned and creates only canonical HOOMA neighborhood/local Communities. Team creation is Teams-owned and available to any authenticated user as an independent Team; the creator may optionally select a canonical HOOMA Community they actively Found or Coach. Standalone Team authority comes from direct Team responsibilities. The optional Communities-owned continuation is `/hooma/new?after=team-create` back to `/teams/new?communityId=<created-id>` after successful HOOMA creation. Team roster membership remains independent of Community membership.
 
 Ride remains Ride-owned. Requests, Fundraising and Donations remain separately owned; Payments remains separately governed and is not pulled in merely because FundMe targets Cash/Crypto contribution coordination.
 

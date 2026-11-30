@@ -100,11 +100,13 @@ Current authority is one HOOMA product frontend and one backend/domain behavior:
 
 **Reason:** Matches product language and least privilege.
 
-## ADR-014 — Community-to-Team V1 rule
+## ADR-014 — Optional Community association for Teams
 
-**Decision:** Every current Team belongs to one Community. V1 allows a maximum of one ACTIVE Team per Community, while persistence may retain inactive/historical Team rows so future squads do not require redesigning Team identity.
+**Decision:** A Team is an independently owned Teams-domain entity and may exist without a HOOMA Community. An authenticated user may optionally link a Team to one canonical HOOMA Community only when they are an active Founder or Coach there. An independent Team is governed by its direct Team responsibilities; a linked Team retains the existing Community Founder/Coach fallback authority. V1 allows at most one ACTIVE Team per linked Community, while any number of independent Teams may have a null `communityId`. Inactive/historical Team rows remain possible.
 
-**Reason:** Matches current product scope while remaining future-compatible.
+Team creation remains at `/teams/new`; Community creation remains Communities-owned. TeamPlayer continues to reference a canonical User, and Team roster participation does not require shared Community membership. Community association cannot be attached, detached or transferred after creation under this decision.
+
+**Reason:** Team identity and lifecycle belong to Teams. An optional Community association preserves existing linked-Team behavior without making Community membership a prerequisite to forming a Team.
 
 ## ADR-015 — TeamPlayer requires a canonical HOOMA User
 
@@ -346,7 +348,7 @@ Gamers remains independent and is not a Home gateway. ULTRAS remains unavailable
 
 **Decision:** `/hooma` is the Communities-owned HOOMA surface and creates only canonical HOOMA neighborhood/local Communities through `/hooma/new`. It must not present Team or ULTRAS as “Community type” choices, and it must not act as a generic create-anything gateway.
 
-Team creation remains owned by Teams at `/teams/new`. A Team creation flow selects one eligible HOOMA community context inside Teams before calling the Teams create API. When a Team creator lacks an eligible HOOMA, the only bounded continuation is `/hooma/new?after=team-create`; a successful HOOMA creation returns to `/teams/new?communityId=<created-id>`. Future ULTRAS creation remains unavailable until its independent domain ships and must not be implemented through Communities or a generic `CommunityType`.
+Team creation remains owned by Teams at `/teams/new`. A Team may be created independently, or optionally linked to one eligible HOOMA Community where its creator is an active Founder or Coach. If the user chooses to create a Community first, the optional bounded continuation is `/hooma/new?after=team-create`; successful Community creation returns to `/teams/new?communityId=<created-id>`. Future ULTRAS creation remains unavailable until its independent domain ships and must not be implemented through Communities or a generic `CommunityType`.
 
 Home may continue to link to independent product gateways such as Teams, but those links are navigation, not HOOMA-owned creation.
 
