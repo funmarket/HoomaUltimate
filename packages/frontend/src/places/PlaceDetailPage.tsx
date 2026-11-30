@@ -26,6 +26,7 @@ import { CulturalEventCard } from "../watch/CulturalEventCard";
 import { WatchTicket } from "../watch/WatchTicket";
 import { createPlacesApi } from "./api";
 import { PlaceGallery } from "./PlaceGallery";
+import { PlaceLocationMap } from "./PlaceLocationMap";
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 
@@ -599,6 +600,10 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
             {eventsError ? <p className="error">{eventsError}</p> : null}
           </div>
         </section>
+      </div>
+
+      <div className="hooma-lane--content">
+        <PlaceLocationMap place={place} />
       </div>
 
       {canManage ? (
