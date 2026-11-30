@@ -1,6 +1,9 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
+import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
+export { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
+export type { FootballFormatInput } from "./football-format.js";
 export * from "./page-banner.js";
 
 export const healthResponseSchema = z.object({
@@ -141,28 +144,6 @@ export const teamAssistantSchema = z.object({
   userId: z.string().min(1),
   capabilities: z.array(teamCapabilitySchema).min(1).max(6),
 });
-
-export const footballFormatSchema = z.enum([
-  "FIVE_V_FIVE",
-  "SIX_V_SIX",
-  "SEVEN_V_SEVEN",
-  "EIGHT_V_EIGHT",
-  "NINE_V_NINE",
-  "TEN_V_TEN",
-  "ELEVEN_V_ELEVEN",
-]);
-
-export type FootballFormatInput = z.infer<typeof footballFormatSchema>;
-
-export const FOOTBALL_FORMAT_PLAYER_COUNTS: Readonly<Record<FootballFormatInput, number>> = {
-  FIVE_V_FIVE: 5,
-  SIX_V_SIX: 6,
-  SEVEN_V_SEVEN: 7,
-  EIGHT_V_EIGHT: 8,
-  NINE_V_NINE: 9,
-  TEN_V_TEN: 10,
-  ELEVEN_V_ELEVEN: 11,
-};
 
 export const TEAM_STANDARD_FORMATIONS = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3"] as const;
 

@@ -3,6 +3,7 @@ import test from "node:test";
 import express from "express";
 import type { PitchOwnerService } from "../apps/api/src/modules/pitch/application/pitch-owner.service.js";
 import type { PitchSuggestionService } from "../apps/api/src/modules/pitch/application/pitch-suggestion.service.js";
+import type { PitchResourceService } from "../apps/api/src/modules/pitch/application/pitch-resource.service.js";
 import { createPitchMemberRouter } from "../apps/api/src/modules/pitch/http/pitch.routes.js";
 import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
 
@@ -33,7 +34,8 @@ test("Pitch operational profile route validates and delegates the authenticated 
       };
     },
   } as unknown as PitchOwnerService;
-  app.use(createPitchMemberRouter(suggestions, owner));
+  const resources = {} as PitchResourceService;
+  app.use(createPitchMemberRouter(suggestions, owner, resources));
   app.use(
     (
       error: unknown,
@@ -41,6 +43,7 @@ test("Pitch operational profile route validates and delegates the authenticated 
       response: express.Response,
       _next: express.NextFunction,
     ) => {
+      void _next;
       response.status(400).json({ error: error instanceof Error ? error.message : "unknown" });
     },
   );

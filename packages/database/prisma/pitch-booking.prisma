@@ -1,0 +1,30 @@
+enum PitchSurfaceType {
+  ARTIFICIAL_TURF
+  NATURAL_GRASS
+  HARD_SURFACE
+  OTHER
+}
+
+enum PitchEnvironment {
+  OUTDOOR
+  INDOOR
+  COVERED
+}
+
+model PitchResource {
+  id                   String           @id @default(cuid())
+  pitchCapabilityId    String
+  name                 String           @db.VarChar(120)
+  format               FootballFormat
+  surfaceType          PitchSurfaceType
+  environment          PitchEnvironment
+  floodlit             Boolean          @default(false)
+  slotDurationMinutes  Int              @default(60)
+  sortOrder            Int              @default(0)
+  archivedAt           DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  pitchCapability      PlaceCapability  @relation(fields: [pitchCapabilityId], references: [id], onDelete: Restrict)
+
+  @@index([pitchCapabilityId, archivedAt, sortOrder, createdAt])
+}
