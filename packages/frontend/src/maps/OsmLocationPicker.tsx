@@ -52,7 +52,11 @@ export function OsmLocationPicker({
     map.on("load", () => setReady(true));
     const select = (longitude: number, latitude: number) => {
       requestRef.current += 1;
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90) {
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90
+      ) {
         setError("Choose a valid map location.");
         return;
       }
