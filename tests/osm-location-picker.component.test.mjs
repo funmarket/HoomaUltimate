@@ -172,6 +172,8 @@ test("picker remains cancellable without GPS or a working map", () => {
   try {
     view = render(React.createElement(OsmLocationPicker, props));
     assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    fireEvent.click(view.getByText("Use current location"));
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {

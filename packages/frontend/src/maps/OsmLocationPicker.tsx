@@ -74,6 +74,10 @@ export function OsmLocationPicker({
   }, []);
 
   function useCurrentLocation() {
+    if (!mapRef.current) {
+      setError("Map unavailable. Cancel and try again.");
+      return;
+    }
     setError("");
     const requestedVersion = ++selectionVersion.current;
     if (!navigator.geolocation) {
