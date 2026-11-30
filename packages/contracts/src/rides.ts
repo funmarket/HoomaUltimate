@@ -77,20 +77,36 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
-export const rideDestinationSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("EVENT"),
-    eventId: idSchema,
-  }),
-  z.object({
-    type: z.literal("PLACE"),
-    placeId: idSchema,
-  }),
-  z.object({
-    type: z.literal("CUSTOM"),
-    customDestinationLabel: areaLabelSchema,
-  }),
-]);
+export const rideDestinationSchema = z
+  .discriminatedUnion("type", [
+    z
+      .object({
+        type: z.literal("EVENT"),
+        eventId: idSchema,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("PLACE"),
+        placeId: idSchema,
+      })
+      .strict(),
+    z.object({
+      type: z.literal("CUSTOM"),
+      customDestinationLabel: areaLabelSchema,
+      latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+      longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+    }),
+  ])
+  .superRefine((destination, context) => {
+    if (destination.type !== "CUSTOM") return;
+    if ((destination.latitude == null) !== (destination.longitude == null)) {
+      context.addIssue({
+        code: "custom",
+        message: "Both destination coordinates are required together",
+      });
+    }
+  });
 
 export const rideDestinationColumnsSchema = z
   .object({
@@ -271,6 +287,10 @@ export const rideMeetingPointSchema = z.object({
 export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   driverUserId: idSchema,
   participations: z.array(rideParticipationForDriverSchema),
+  customDestinationLocation: publicRideMapLocationSchema
+    .pick({ latitude: true, longitude: true })
+    .nullable()
+    .optional(),
 });
 
 export const publicRideRequestSchema = z.object({
@@ -307,6 +327,10 @@ export const rideRequestOwnerAudienceSchema = z.discriminatedUnion("scope", [
 export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
   requesterUserId: idSchema,
   audience: rideRequestOwnerAudienceSchema,
+  customDestinationLocation: publicRideMapLocationSchema
+    .pick({ latitude: true, longitude: true })
+    .nullable()
+    .optional(),
 });
 
 export const publicRideOfferListSchema = z.object({

@@ -3,6 +3,39 @@
   width: 100%;
 }
 
+.osm-location-picker {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.osm-location-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.osm-location-picker__button {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 14px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  font: inherit;
+  cursor: pointer;
+}
+.osm-location-picker__button--primary {
+  border-color: var(--app-lime);
+  color: var(--app-lime);
+}
+.osm-location-picker__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.osm-location-picker__button:focus-visible {
+  outline: 2px solid var(--app-lime);
+  outline-offset: 2px;
+}
+
 .osm-map-frame,
 .osm-map-canvas-wrap {
   position: relative;

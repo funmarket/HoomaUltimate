@@ -46,8 +46,20 @@ function futureDate(minutesFromNow: number) {
   return new Date(Date.now() + minutesFromNow * 60_000).toISOString();
 }
 
-test("Ride HTTP APIs expose public/member flows without leaking private Ride state", async () => {
+function createRideTestContainer() {
   const container = createContainer(config);
+  // These tests exercise Ride auth and persistence, not Redis rate limiting.
+  container.apiRateLimiter.consume = async () => ({
+    allowed: true,
+    limit: 6000,
+    remaining: 5999,
+    retryAfterSeconds: 60,
+  });
+  return container;
+}
+
+test("Ride HTTP APIs expose public/member flows without leaking private Ride state", async () => {
+  const container = createRideTestContainer();
   const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -78,7 +90,12 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       headers: headers(driver.cookie),
       body: JSON.stringify({
         context: "GENERAL",
-        destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+        destination: {
+          type: "CUSTOM",
+          customDestinationLabel: "Stade Olympique de Rades",
+          latitude: 36.8,
+          longitude: 10.2,
+        },
         originAreaLabel: "Lac 2",
         departureAt: futureDate(90),
         totalSeats: 1,
@@ -102,10 +119,12 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       participations: unknown[];
       context: string;
       compensationTerms: unknown;
+      customDestinationLocation: unknown;
     };
     rideOfferId = offer.id;
     assert.equal(offer.driverUserId, driver.userId);
     assert.equal(offer.context, "GENERAL");
+    assert.deepEqual(offer.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
     assert.deepEqual(offer.compensationTerms, {
       type: "CASH",
       amountMinor: 10000,
@@ -133,6 +152,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     assert.equal("driverUserId" in publicOffer, false);
     assert.equal("participations" in publicOffer, false);
     assert.equal("meetingPoint" in publicOffer, false);
+    assert.equal("customDestinationLocation" in publicOffer, false);
 
     const publicOfferDetail = await fetch(`${base}/api/public/v1/rides/offers/${offer.id}`);
     assert.equal(publicOfferDetail.status, 200);
@@ -145,7 +165,11 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       `${base}/api/public/v1/rides/offers/${offer.id}/map-location`,
     );
     assert.equal(publicMapLocation.status, 200);
-    assert.equal(await publicMapLocation.json(), null);
+    assert.deepEqual(await publicMapLocation.json(), {
+      label: "Stade Olympique de Rades",
+      latitude: 36.8,
+      longitude: 10.2,
+    });
 
     const matchdayOfferList = await fetch(`${base}/api/public/v1/rides/offers?context=MATCHDAY`);
     assert.equal(matchdayOfferList.status, 200);
@@ -403,7 +427,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
 });
 
 test("Ride My Rides reconstructs authenticated actor activity without leaking private meeting points", async () => {
-  const container = createContainer(config);
+  const container = createRideTestContainer();
   const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));

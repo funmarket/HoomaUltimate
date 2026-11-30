@@ -13,6 +13,75 @@ const db = getDatabaseClient();
 const offerRepository = new PrismaRideOfferRepository(db);
 const requestRepository = new PrismaRideRequestRepository(db);
 
+test("Ride owner can save and reload a confirmed custom destination without exposing it in the public DTO", async () => {
+  const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
+  try {
+    const saved = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
+      destination: {
+        type: "CUSTOM",
+        customDestinationLabel: "Tunis",
+        latitude: 36.8,
+        longitude: 10.2,
+      },
+    });
+    assert.deepEqual(saved?.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+    const reloaded = await offerRepository.getForOwner(fixture.offer.id, fixture.driver.id);
+    assert.deepEqual(reloaded?.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+    const publicOffer = await offerRepository.getPublic(fixture.offer.id);
+    assert.equal("customDestinationLocation" in (publicOffer as object), false);
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("Ride request owner retains destination coordinates while public projection omits them", async () => {
+  const requester = await db.user.create({ data: {} });
+  const request = await requestRepository.create(requester.id, {
+    destination: {
+      type: "CUSTOM",
+      customDestinationLabel: "Tunis",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(60).toISOString(),
+  });
+  try {
+    assert.deepEqual(request.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+    const owner = await requestRepository.getForRequester(request.id, requester.id);
+    assert.deepEqual(owner?.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+    const publicRequest = await requestRepository.getPublic(request.id);
+    assert.ok(publicRequest);
+    assert.equal("customDestinationLocation" in publicRequest, false);
+    assert.equal("latitude" in publicRequest.destination, false);
+  } finally {
+    await db.rideRequest.deleteMany({ where: { id: request.id } });
+    await db.user.deleteMany({ where: { id: requester.id } });
+  }
+});
+
+test("PostgreSQL rejects incomplete or out-of-range custom destination coordinates", async () => {
+  const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
+  try {
+    await assert.rejects(() =>
+      db.rideOffer.update({
+        where: { id: fixture.offer.id },
+        data: { customDestinationLatitude: 36.8, customDestinationLongitude: null },
+      }),
+    );
+    await assert.rejects(() =>
+      db.rideOffer.update({
+        where: { id: fixture.offer.id },
+        data: { customDestinationLatitude: 91, customDestinationLongitude: 10 },
+      }),
+    );
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
 test("Ride participation acceptance serializes final-seat capacity and cannot overbook", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 2 });
 

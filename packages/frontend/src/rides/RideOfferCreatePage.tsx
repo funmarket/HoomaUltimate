@@ -58,7 +58,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         if (!active) return;
         setExistingOffer(offer);
         setRideContext(offer.context);
-        setDestination(destinationFormState(offer.destination));
+        setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
         setOriginAreaLabel(offer.originAreaLabel);
         setDepartureAt(dateTimeInputValueFromIso(offer.departureAt));
         setTotalSeats(String(offer.totalSeats));

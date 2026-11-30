@@ -118,6 +118,8 @@ const mineRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
 
 const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   ...publicRideOfferSelect,
+  customDestinationLatitude: true,
+  customDestinationLongitude: true,
   driverUserId: true,
   participations: {
     orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
@@ -160,6 +162,8 @@ const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
 
 const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   ...publicRideRequestSelect,
+  customDestinationLatitude: true,
+  customDestinationLongitude: true,
   requesterUserId: true,
   communityAudiences: {
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
@@ -810,12 +814,18 @@ function rideDestinationData(
   readonly eventId: string | null;
   readonly destinationPlaceId: string | null;
   readonly customDestinationLabel: string | null;
+  readonly customDestinationLatitude: number | null;
+  readonly customDestinationLongitude: number | null;
 } {
   return {
     eventId: destination.type === "EVENT" ? destination.eventId : null,
     destinationPlaceId: destination.type === "PLACE" ? destination.placeId : null,
     customDestinationLabel:
       destination.type === "CUSTOM" ? destination.customDestinationLabel : null,
+    customDestinationLatitude:
+      destination.type === "CUSTOM" ? (destination.latitude ?? null) : null,
+    customDestinationLongitude:
+      destination.type === "CUSTOM" ? (destination.longitude ?? null) : null,
   };
 }
 
@@ -923,6 +933,7 @@ function serializeMineRideOffer(row: MineRideOfferRow, acceptedSeats: number): R
 function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecord {
   return {
     ...serializePublicRideOffer(row),
+    customDestinationLocation: ownerDestinationLocation(row),
     driverUserId: row.driverUserId,
     participations: row.participations.map(serializeRideParticipation),
   };
@@ -948,6 +959,7 @@ function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideReques
 function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwner {
   return {
     ...serializePublicRideRequest(row),
+    customDestinationLocation: ownerDestinationLocation(row),
     requesterUserId: row.requesterUserId,
     audience:
       row.audienceScope === "GLOBAL"
@@ -962,6 +974,18 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
                 slug: audience.community.slug,
               })),
           },
+  };
+}
+
+function ownerDestinationLocation(row: {
+  customDestinationLatitude: Prisma.Decimal | null;
+  customDestinationLongitude: Prisma.Decimal | null;
+}) {
+  if (row.customDestinationLatitude === null || row.customDestinationLongitude === null)
+    return null;
+  return {
+    latitude: row.customDestinationLatitude.toNumber(),
+    longitude: row.customDestinationLongitude.toNumber(),
   };
 }
 

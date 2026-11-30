@@ -7,6 +7,7 @@ import {
   rideOfferCompensationTermsSchema,
   rideContextSchema,
   rideDestinationColumnsSchema,
+  rideOfferForOwnerSchema,
   rideOfferCreateSchema,
   rideRequestAudienceCommandSchema,
   rideRequestCommunityFeedSchema,
@@ -26,6 +27,85 @@ import {
 } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
 const now = "2026-08-30T12:00:00.000Z";
+
+test("Ride owner contract preserves the custom destination location for editing", () => {
+  const owner = {
+    ...validPublicOffer(),
+    driverUserId: "driver-1",
+    participations: [],
+    customDestinationLocation: { latitude: 36.8, longitude: 10.2 },
+  };
+  assert.deepEqual(rideOfferForOwnerSchema.parse(owner).customDestinationLocation, {
+    latitude: 36.8,
+    longitude: 10.2,
+  });
+});
+
+test("custom Ride destination retains a complete confirmed coordinate pair", () => {
+  const parsed = rideOfferCreateSchema.parse({
+    context: "GENERAL",
+    destination: { type: "CUSTOM", customDestinationLabel: "Tunis", latitude: 0, longitude: 0 },
+    originAreaLabel: "Menzah",
+    departureAt: now,
+    totalSeats: 2,
+    compensationTerms: { type: "FREE" },
+  });
+  assert.deepEqual(parsed.destination, {
+    type: "CUSTOM",
+    customDestinationLabel: "Tunis",
+    latitude: 0,
+    longitude: 0,
+  });
+});
+
+test("custom Ride destination rejects incomplete or invalid coordinate pairs", () => {
+  const base = {
+    context: "GENERAL",
+    originAreaLabel: "Menzah",
+    departureAt: now,
+    totalSeats: 2,
+    compensationTerms: { type: "FREE" },
+  };
+  for (const coordinates of [
+    { latitude: 36.8 },
+    { longitude: 10.2 },
+    { latitude: 91, longitude: 10.2 },
+    { latitude: 36.8, longitude: -181 },
+    { latitude: Number.NaN, longitude: 10.2 },
+  ]) {
+    assert.equal(
+      rideOfferCreateSchema.safeParse({
+        ...base,
+        destination: { type: "CUSTOM", customDestinationLabel: "Tunis", ...coordinates },
+      }).success,
+      false,
+    );
+  }
+});
+
+test("canonical Ride destinations reject custom coordinate fields", () => {
+  const base = {
+    context: "GENERAL",
+    originAreaLabel: "Menzah",
+    departureAt: now,
+    totalSeats: 2,
+    compensationTerms: { type: "FREE" },
+  };
+  assert.equal(
+    rideOfferCreateSchema.safeParse({
+      ...base,
+      destination: { type: "PLACE", placeId: "place-1", latitude: 36.8, longitude: 10.2 },
+    }).success,
+    false,
+  );
+  assert.equal(
+    rideOfferCreateSchema.safeParse({
+      ...base,
+      destination: { type: "EVENT", eventId: "event-1", latitude: 36.8, longitude: 10.2 },
+    }).success,
+    false,
+  );
+});
 
 function validPublicOffer() {
   return {

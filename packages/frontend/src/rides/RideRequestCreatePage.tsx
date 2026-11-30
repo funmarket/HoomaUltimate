@@ -117,7 +117,9 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         if (!active) return;
         setExistingRequest(request);
         setRideContext(request.context);
-        setDestination(destinationFormState(request.destination));
+        setDestination(
+          destinationFormState(request.destination, request.customDestinationLocation),
+        );
         setPickupAreaLabel(request.pickupAreaLabel);
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
         setExpiresAt(dateTimeInputValueFromIso(request.expiresAt));
