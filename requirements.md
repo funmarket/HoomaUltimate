@@ -152,7 +152,7 @@ Ride exposes its Ride-owned gateway and real frontend routes through its current
 
 `/hooma` is the Communities-owned product surface. It creates only canonical HOOMA neighborhood/local Communities through `/hooma/new`.
 
-Teams and future supporter-community domains keep their own creation surfaces. A Team is created from `/teams/new`, where the user selects one eligible HOOMA community context before the Teams-owned create request is submitted. If the user must create that HOOMA first, Teams may send only the bounded `/hooma/new?after=team-create` continuation; successful HOOMA creation returns to `/teams/new?communityId=<created-id>`. Future supporter-community work must ship through its own domain route when authorized.
+Teams and future supporter-community domains keep their own creation surfaces. Any authenticated user may create an independent Team from `/teams/new`; linking one canonical HOOMA Community is optional. When selected, the creator must be an active Founder or Coach of that Community. A valid `communityId` query parameter may preselect an eligible Community; otherwise the form defaults to an independent Team. The optional Communities-owned `/hooma/new?after=team-create` continuation returns successful Community creation to `/teams/new?communityId=<created-id>`. Team players are canonical Users and do not need to share Community membership. Future supporter-community work must ship through its own domain route when authorized.
 
 Do not implement this as one generic database `CommunityType`, one generic creator, or a selector that calls Team or future supporter domains “Community type” options inside the HOOMA page.
 

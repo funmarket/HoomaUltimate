@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import sharp from "sharp";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
+import type { ObjectStorage, StoredObject, StoredObjectDescriptor } from "@hooma/storage";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
@@ -15,8 +17,29 @@ const config = loadApiConfig({
   WEB_ORIGIN: "http://localhost:5173",
   TELEGRAM_ORIGIN: "http://localhost:5174",
   TELEGRAM_BOT_TOKEN: "integration-test-token",
+  MEDIA_STORAGE_SCOPE: "development",
 });
 const db = getDatabaseClient();
+
+class MemoryObjectStorage implements ObjectStorage {
+  readonly objects = new Map<string, StoredObject>();
+
+  async put(key: string, body: Uint8Array, contentType: string): Promise<StoredObjectDescriptor> {
+    const stored = { key, body: new Uint8Array(body), contentType, sizeBytes: body.byteLength };
+    this.objects.set(key, stored);
+    return { key, contentType, sizeBytes: body.byteLength };
+  }
+
+  async get(key: string): Promise<StoredObject> {
+    const object = this.objects.get(key);
+    if (!object) throw new Error("object not found");
+    return object;
+  }
+
+  async remove(key: string): Promise<void> {
+    this.objects.delete(key);
+  }
+}
 
 async function resetDatabase() {
   await db.teamGame.deleteMany();
@@ -39,15 +62,15 @@ async function resetDatabase() {
   await db.user.deleteMany();
 }
 
-async function register(base: string) {
+async function register(base: string, username = "team_media_owner") {
   const response = await fetch(`${base}/api/public/v1/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
     body: JSON.stringify({
-      loginUsername: "team_media_owner",
+      loginUsername: username,
       password: "correct horse battery staple",
-      displayUsername: "team_media_owner",
-      displayName: "Team Media Owner",
+      displayUsername: username,
+      displayName: username,
     }),
   });
   assert.equal(response.status, 201);
@@ -125,6 +148,83 @@ test("Team logo and banner URLs persist through creation, editing, and public re
     };
     assert.equal(publicUpdated.badgeUrl, "https://images.example.com/media-fc-logo-v2.png");
     assert.equal(publicUpdated.bannerUrl, "https://images.example.com/media-fc-banner-v2.jpg");
+  } finally {
+    server.close();
+    await new Promise<void>((resolve) => server.once("close", resolve));
+  }
+});
+
+test("standalone Team keeps URL media and managed uploads on the existing Team media routes", async () => {
+  await resetDatabase();
+  const storage = new MemoryObjectStorage();
+  const container = createContainer(config, { objectStorage: storage });
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+
+  try {
+    const cookie = await register(base, `team_media_${suffix}`);
+    const createResponse = await fetch(`${base}/api/v1/teams`, {
+      method: "POST",
+      headers: memberHeaders(cookie),
+      body: JSON.stringify({
+        name: `Independent Media ${suffix}`,
+        badgeUrl: "https://images.example.com/independent-logo.png",
+        bannerUrl: "https://images.example.com/independent-banner.jpg",
+      }),
+    });
+    assert.equal(createResponse.status, 201);
+    const created = (await createResponse.json()) as {
+      id: string;
+      badgeUrl: string | null;
+      bannerUrl: string | null;
+    };
+    assert.equal(created.badgeUrl, "https://images.example.com/independent-logo.png");
+    assert.equal(created.bannerUrl, "https://images.example.com/independent-banner.jpg");
+    assert.equal(
+      (await db.team.findUniqueOrThrow({ where: { id: created.id } })).communityId,
+      null,
+    );
+
+    const image = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: { r: 20, g: 120, b: 40 } },
+    })
+      .png()
+      .toBuffer();
+    const upload = await fetch(`${base}/api/v1/teams/${created.id}/identity/badge/upload`, {
+      method: "POST",
+      headers: { cookie, origin: config.WEB_ORIGIN, "content-type": "image/png" },
+      body: image,
+    });
+    assert.equal(upload.status, 201);
+
+    const bannerUpload = await fetch(`${base}/api/v1/teams/${created.id}/identity/banner/upload`, {
+      method: "POST",
+      headers: { cookie, origin: config.WEB_ORIGIN, "content-type": "image/png" },
+      body: image,
+    });
+    assert.equal(bannerUpload.status, 201);
+
+    const publicReadback = await fetch(
+      `${base}/api/public/v1/teams/${created.id}/identity/badge/content`,
+    );
+    assert.equal(publicReadback.status, 200);
+    assert.equal(publicReadback.headers.get("content-type"), "image/webp");
+    assert.ok((await publicReadback.arrayBuffer()).byteLength > 0);
+
+    const publicBannerReadback = await fetch(
+      `${base}/api/public/v1/teams/${created.id}/identity/banner/content`,
+    );
+    assert.equal(publicBannerReadback.status, 200);
+    assert.equal(publicBannerReadback.headers.get("content-type"), "image/webp");
+    assert.ok((await publicBannerReadback.arrayBuffer()).byteLength > 0);
+
+    const publicTeam = await fetch(`${base}/api/public/v1/teams/${created.id}`);
+    assert.equal(publicTeam.status, 200);
   } finally {
     server.close();
     await new Promise<void>((resolve) => server.once("close", resolve));

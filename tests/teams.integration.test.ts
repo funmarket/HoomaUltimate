@@ -414,3 +414,196 @@ test("Team lifecycle includes resumable lineup drafts, publish privacy, and scop
     await resetDatabase();
   }
 });
+
+test("independent Teams are public, directly managed, and optionally linked under Community authorization", async () => {
+  await resetDatabase();
+  const app = createApp(config, createContainer(config));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+
+  try {
+    const creator = await register(base, `ind_creator_${suffix}`);
+    const teammate = await register(base, `ind_player_${suffix}`);
+    const coach = await register(base, `ind_coach_${suffix}`);
+    const member = await register(base, `ind_member_${suffix}`);
+
+    const createIndependent = async (name: string, communityId?: string | null) => {
+      const response = await fetch(`${base}/api/v1/teams`, {
+        method: "POST",
+        headers: memberHeaders(creator.cookie),
+        body: JSON.stringify({ name, ...(communityId !== undefined ? { communityId } : {}) }),
+      });
+      assert.equal(response.status, 201);
+      return (await response.json()) as { id: string };
+    };
+
+    const independent = await createIndependent(`Independent Null ${suffix}`, null);
+    const omitted = await createIndependent(`Independent Omitted ${suffix}`);
+    for (const team of [independent, omitted]) {
+      const row = await db.team.findUniqueOrThrow({ where: { id: team.id } });
+      assert.equal(row.communityId, null);
+      assert.equal(row.status, "ACTIVE");
+      assert.equal(
+        await db.teamPlayer.count({
+          where: { teamId: team.id, userId: creator.userId, active: true, leftAt: null },
+        }),
+        1,
+      );
+      assert.equal(
+        await db.teamResponsibilityAssignment.count({
+          where: {
+            teamId: team.id,
+            userId: creator.userId,
+            role: "COACH",
+            revokedAt: null,
+          },
+        }),
+        1,
+      );
+      assert.equal((await fetch(`${base}/api/public/v1/teams/${team.id}`)).status, 200);
+    }
+
+    const publicListResponse = await fetch(
+      `${base}/api/public/v1/teams?search=${encodeURIComponent(`Independent Null ${suffix}`)}`,
+    );
+    assert.equal(publicListResponse.status, 200);
+    const publicList = (await publicListResponse.json()) as { items: Array<{ id: string }> };
+    assert.ok(publicList.items.some((team) => team.id === independent.id));
+
+    const managedResponse = await fetch(`${base}/api/v1/teams/managed`, {
+      headers: memberHeaders(creator.cookie),
+    });
+    assert.equal(managedResponse.status, 200);
+    const managed = (await managedResponse.json()) as Array<{ id: string }>;
+    assert.ok(managed.some((team) => team.id === independent.id));
+
+    const edited = await fetch(`${base}/api/v1/teams/${independent.id}`, {
+      method: "PATCH",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ motto: "Managed by direct Team Coach" }),
+    });
+    assert.equal(edited.status, 200);
+    const addPlayer = await fetch(`${base}/api/v1/teams/${independent.id}/players`, {
+      method: "POST",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ userId: teammate.userId }),
+    });
+    assert.equal(addPlayer.status, 201);
+    assert.equal(
+      await db.teamPlayer.count({
+        where: { teamId: independent.id, userId: teammate.userId, active: true, leftAt: null },
+      }),
+      1,
+    );
+
+    const communityResponse = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ name: `Optional Association ${suffix}` }),
+    });
+    assert.equal(communityResponse.status, 201);
+    const community = (await communityResponse.json()) as { id: string };
+
+    const coachCommunityResponse = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ name: `Coach Association ${suffix}` }),
+    });
+    assert.equal(coachCommunityResponse.status, 201);
+    const coachCommunity = (await coachCommunityResponse.json()) as { id: string };
+
+    for (const person of [coach, member]) {
+      const join = await fetch(`${base}/api/v1/communities/${community.id}/join`, {
+        method: "POST",
+        headers: memberHeaders(person.cookie),
+      });
+      assert.equal(join.status, 201);
+    }
+    const coachJoin = await fetch(`${base}/api/v1/communities/${coachCommunity.id}/join`, {
+      method: "POST",
+      headers: memberHeaders(coach.cookie),
+    });
+    assert.equal(coachJoin.status, 201);
+    const appointCoach = await fetch(`${base}/api/v1/communities/${coachCommunity.id}/coaches`, {
+      method: "POST",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ userId: coach.userId }),
+    });
+    assert.equal(appointCoach.status, 201);
+
+    const createLinked = async (cookie: string, name: string, communityId = community.id) =>
+      fetch(`${base}/api/v1/teams`, {
+        method: "POST",
+        headers: memberHeaders(cookie),
+        body: JSON.stringify({ communityId, name }),
+      });
+    const founderLinked = await createLinked(creator.cookie, `Founder Linked ${suffix}`);
+    assert.equal(founderLinked.status, 201);
+    const coachLinked = await createLinked(
+      coach.cookie,
+      `Coach Linked ${suffix}`,
+      coachCommunity.id,
+    );
+    assert.equal(coachLinked.status, 201);
+
+    const memberLinked = await createLinked(member.cookie, `Member Linked ${suffix}`);
+    assert.equal(memberLinked.status, 403);
+    const forged = await fetch(`${base}/api/v1/teams`, {
+      method: "POST",
+      headers: memberHeaders(creator.cookie),
+      body: JSON.stringify({ communityId: `forged-${suffix}`, name: `Forged ${suffix}` }),
+    });
+    assert.notEqual(forged.status, 201);
+
+    await assert.rejects(
+      db.team.create({
+        data: {
+          communityId: community.id,
+          name: `Duplicate Linked ${suffix}`,
+          slug: `duplicate-linked-${suffix}`,
+          createdByUserId: creator.userId,
+        },
+      }),
+      { code: "P2002" },
+    );
+    assert.equal(
+      await db.team.count({ where: { communityId: community.id, status: "ACTIVE" } }),
+      1,
+    );
+
+    const communityCounts = await db.community.findUniqueOrThrow({
+      where: { id: community.id },
+      select: { _count: { select: { teams: true } } },
+    });
+    assert.equal(communityCounts._count.teams, 1);
+
+    const independentOnlyCommunity = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: memberHeaders(teammate.cookie),
+      body: JSON.stringify({ name: `Independent Only ${suffix}` }),
+    });
+    assert.equal(independentOnlyCommunity.status, 201);
+    const independentCommunity = (await independentOnlyCommunity.json()) as { id: string };
+    const independentCommunityCount = await db.community.findUniqueOrThrow({
+      where: { id: independentCommunity.id },
+      select: { _count: { select: { teams: true } } },
+    });
+    assert.equal(independentCommunityCount._count.teams, 0);
+    const unrelatedArchive = await fetch(`${base}/api/v1/communities/${independentCommunity.id}`, {
+      method: "DELETE",
+      headers: memberHeaders(teammate.cookie),
+    });
+    assert.equal(unrelatedArchive.status, 200);
+    assert.equal(
+      (await db.team.findUniqueOrThrow({ where: { id: independent.id } })).communityId,
+      null,
+    );
+  } finally {
+    server.close();
+    await new Promise<void>((resolve) => server.once("close", resolve));
+  }
+});

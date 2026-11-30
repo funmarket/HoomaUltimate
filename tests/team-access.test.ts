@@ -148,3 +148,23 @@ test("Team creation delegates Community coach authorization through the narrow b
   assert.deepEqual(await service.create("u1", input), input);
   assert.deepEqual(calls, [["c1", "u1"]]);
 });
+
+test("independent Team creation skips Community authorization", async () => {
+  const repo = new FakeTeamRepository();
+  const calls: Array<[communityId: string, userId: string]> = [];
+  const authorizer: CommunityCoachAuthorizer = {
+    requireCoach: async (communityId, userId) => {
+      calls.push([communityId, userId]);
+    },
+  };
+  const service = new TeamService(repo, authorizer);
+
+  assert.deepEqual(await service.create("u1", { communityId: null, name: "Independent FC" }), {
+    communityId: null,
+    name: "Independent FC",
+  });
+  assert.deepEqual(await service.create("u1", { name: "No Association FC" }), {
+    name: "No Association FC",
+  });
+  assert.deepEqual(calls, []);
+});

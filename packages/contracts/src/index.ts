@@ -126,7 +126,7 @@ export const teamCapabilitySchema = z.enum([
 ]);
 
 export const teamCreateSchema = z.object({
-  communityId: z.string().min(1),
+  communityId: z.string().min(1).optional().nullable(),
   name: z.string().trim().min(2).max(100),
   motto: z.string().trim().max(160).optional().nullable(),
   city: z.string().trim().max(100).optional().nullable(),

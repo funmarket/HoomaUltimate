@@ -28,16 +28,13 @@ export function CreateTeamPage() {
       .then((response) => {
         if (!active) return;
         setMe(response);
-        const firstEligible = response?.communities.find(
-          (community) => community.role === "FOUNDER" || community.role === "COACH",
-        );
         const requestedCommunityId = new URLSearchParams(window.location.search).get("communityId");
         const requestedEligible = response?.communities.find(
           (community) =>
             community.id === requestedCommunityId &&
             (community.role === "FOUNDER" || community.role === "COACH"),
         );
-        setCommunityId(requestedEligible?.id ?? firstEligible?.id ?? "");
+        setCommunityId(requestedEligible?.id ?? "");
       })
       .catch((reason) => {
         if (active)
@@ -53,12 +50,11 @@ export function CreateTeamPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!communityId) return;
     setCreating(true);
     setError("");
     try {
       const created = await api.teams.create({
-        communityId,
+        communityId: communityId || null,
         name,
         city: city.trim() || null,
         badgeUrl: badgeUrl.trim() || null,
@@ -125,105 +121,94 @@ export function CreateTeamPage() {
           <span className="eyebrow">CREATE TEAM</span>
           <h1>Create A Team</h1>
           <p className="muted">
-            Build your football side from Teams, then attach it to one eligible HOOMA community.
+            Build your football side independently, or connect it to a HOOMA community you manage.
           </p>
         </section>
 
-        {eligibleCommunities.length ? (
-          <form className="inline-form panel" onSubmit={submit}>
-            <label className="field">
-              <span>HOOMA community</span>
-              <select
-                value={communityId}
-                onChange={(event) => setCommunityId(event.target.value)}
-                required
-              >
-                {eligibleCommunities.map((community) => (
-                  <option key={community.id} value={community.id}>
-                    {community.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Team name</span>
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Team name"
-                required
-              />
-            </label>
-            <label className="field">
-              <span>City</span>
-              <input
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                placeholder="City"
-              />
-            </label>
-            <label className="field">
-              <span>Team logo / crest URL</span>
-              <input
-                type="url"
-                maxLength={2000}
-                value={badgeUrl}
-                onChange={(event) => setBadgeUrl(event.target.value)}
-                placeholder="https://…/team-logo.png"
-              />
-            </label>
-            <label className="field">
-              <span>Or upload Team logo / crest</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) => setBadgeFile(event.target.files?.[0] ?? null)}
-              />
-            </label>{" "}
-            <label className="field">
-              <span>Banner image URL</span>
-              <input
-                type="url"
-                maxLength={2000}
-                value={bannerUrl}
-                onChange={(event) => setBannerUrl(event.target.value)}
-                placeholder="https://…/team-banner.jpg"
-              />
-            </label>
-            <label className="field">
-              <span>Or upload banner image</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)}
-              />
-            </label>{" "}
-            {error ? <div className="error-box">{error}</div> : null}
-            <div>
-              <a className="button secondary" href="/teams">
-                Cancel
-              </a>{" "}
-              <button className="button" disabled={creating || !name.trim()} aria-busy={creating}>
-                {creating ? "Creating…" : "Create Team"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="state-card">
-            <strong>Team creation needs a HOOMA community.</strong>
-            <p className="muted">
-              You must be a HOOMA Community Founder or Coach before creating its Team.
-            </p>
-            <a className="button" href="/hooma/new?after=team-create">
-              Create a HOOMA community
+        <form className="inline-form panel" onSubmit={submit}>
+          <label className="field">
+            <span>HOOMA community (optional)</span>
+            <select value={communityId} onChange={(event) => setCommunityId(event.target.value)}>
+              <option value="">No HOOMA community — Independent Team</option>
+              {eligibleCommunities.map((community) => (
+                <option key={community.id} value={community.id}>
+                  {community.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted">
+            Linking is optional. Choose a HOOMA only when the Team officially belongs to that
+            community.
+          </p>
+          <label className="field">
+            <span>Team name</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Team name"
+              required
+            />
+          </label>
+          <label className="field">
+            <span>City</span>
+            <input
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              placeholder="City"
+            />
+          </label>
+          <label className="field">
+            <span>Team logo / crest URL</span>
+            <input
+              type="url"
+              maxLength={2000}
+              value={badgeUrl}
+              onChange={(event) => setBadgeUrl(event.target.value)}
+              placeholder="https://…/team-logo.png"
+            />
+          </label>
+          <label className="field">
+            <span>Or upload Team logo / crest</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setBadgeFile(event.target.files?.[0] ?? null)}
+            />
+          </label>{" "}
+          <label className="field">
+            <span>Banner image URL</span>
+            <input
+              type="url"
+              maxLength={2000}
+              value={bannerUrl}
+              onChange={(event) => setBannerUrl(event.target.value)}
+              placeholder="https://…/team-banner.jpg"
+            />
+          </label>
+          <label className="field">
+            <span>Or upload banner image</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)}
+            />
+          </label>{" "}
+          {error ? <div className="error-box">{error}</div> : null}
+          <div>
+            <a className="button secondary" href="/teams">
+              Cancel
             </a>{" "}
-            <a className="button secondary" href="/hooma">
-              Browse HOOMA
+            <button className="button" disabled={creating || !name.trim()} aria-busy={creating}>
+              {creating ? "Creating…" : "Create Team"}
+            </button>
+          </div>
+          <div>
+            <a className="button secondary" href="/hooma/new?after=team-create">
+              Create a HOOMA Community first
             </a>
           </div>
-        )}
-
-        {error && !eligibleCommunities.length ? <div className="error-box">{error}</div> : null}
+        </form>
       </div>
     </div>
   );

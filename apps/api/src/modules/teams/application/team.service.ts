@@ -97,7 +97,9 @@ export class TeamService {
   }
 
   async create(userId: string, input: TeamCreateInput) {
-    await this.communityCoachAuthorizer.requireCoach(input.communityId, userId);
+    if (input.communityId) {
+      await this.communityCoachAuthorizer.requireCoach(input.communityId, userId);
+    }
     return this.repository.create(userId, input);
   }
 

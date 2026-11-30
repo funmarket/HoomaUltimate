@@ -31,7 +31,7 @@ function teamCreateData(
   slug: string,
 ): Prisma.TeamUncheckedCreateInput {
   return {
-    communityId: input.communityId,
+    communityId: input.communityId ?? null,
     name: input.name,
     slug,
     createdByUserId: userId,

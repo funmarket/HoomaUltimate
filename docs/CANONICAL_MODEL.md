@@ -447,8 +447,9 @@ Rules:
 
 - Team is a separate entity from Community;
 - badge and banner each use exactly one source: an existing external HTTP(S) URL, one Team-owned managed image descriptor, or no image;
-- every current V1 Team belongs to one Community;
-- a Community may have a maximum of one ACTIVE Team in V1;
+- `communityId` is optional; a standalone Team is represented by `communityId == null` and remains a Teams-owned entity;
+- an active linked Team requires its creator to be an active Founder or Coach of that Community at creation time;
+- a Community may have a maximum of one ACTIVE linked Team in V1, while multiple standalone Teams may have null `communityId`;
 - persistence must not make historical/inactive Team rows impossible;
 - public discovery requires `status == ACTIVE && isPublic == true`;
 - Team names are presentation, never identity;
@@ -555,6 +556,8 @@ Direct Team ASSISTANT + active capability X
 otherwise
   => denied
 ```
+
+Community fallback authority applies only while the Team has a Community association. A standalone Team is managed through its direct Team responsibility assignments. TeamPlayers reference canonical Users and do not need Community membership in common with the Team creator or other players.
 
 This resolution must live in one Team authorization policy/service path.
 

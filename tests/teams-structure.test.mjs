@@ -63,11 +63,35 @@ test("Team creation uses a dedicated page instead of an inline discovery form", 
   assert.ok(!teamsPage.includes("team-create-panel"));
   assert.ok(!teamsPage.includes("async function createTeam"));
   assert.ok(createTeamPage.includes("api.teams.create"));
-  assert.ok(createTeamPage.includes("HOOMA community"));
+  assert.ok(createTeamPage.includes("HOOMA community (optional)"));
+  assert.ok(createTeamPage.includes("No HOOMA community — Independent Team"));
+  assert.doesNotMatch(createTeamPage, /eligibleCommunities\.length\s*\?/);
+  assert.doesNotMatch(createTeamPage, /required\s*\n\s*>/);
+  assert.match(createTeamPage, /communityId:\s*communityId\s*\|\|\s*null/);
+  assert.doesNotMatch(createTeamPage, /firstEligible/);
   assert.ok(createTeamPage.includes('href="/hooma/new?after=team-create"'));
   assert.ok(createTeamPage.includes('get("communityId")'));
   assert.ok(createTeamPage.includes("Team logo / crest URL"));
   assert.ok(createTeamPage.includes("Banner image URL"));
   assert.ok(router.includes('path="/teams/new" element={<CreateTeamPage />}'));
   assert.ok(frontendIndex.includes("./teams/CreateTeamPage"));
+});
+
+test("Team creation remains optional-Community and Teams-owned in the API boundary", async () => {
+  const [contracts, service, repository] = await Promise.all([
+    readFile("packages/contracts/src/index.ts", "utf8"),
+    readFile("apps/api/src/modules/teams/application/team.service.ts", "utf8"),
+    readFile("apps/api/src/modules/teams/infrastructure/prisma-team.repository.ts", "utf8"),
+  ]);
+
+  assert.match(contracts, /communityId:\s*z\.string\(\)\.min\(1\)\.optional\(\)\.nullable\(\)/);
+  assert.match(
+    contracts,
+    /teamUpdateSchema\s*=\s*teamCreateSchema\.omit\(\{\s*communityId:\s*true\s*\}\)/,
+  );
+  assert.match(
+    service,
+    /if\s*\(input\.communityId\)\s*\{[\s\S]*?communityCoachAuthorizer\.requireCoach\(input\.communityId, userId\)/,
+  );
+  assert.match(repository, /communityId:\s*input\.communityId\s*\?\?\s*null/);
 });
