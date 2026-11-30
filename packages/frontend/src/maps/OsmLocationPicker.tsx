@@ -10,12 +10,10 @@ export type MapPoint = { readonly latitude: number; readonly longitude: number }
 
 export function OsmLocationPicker({
   initial,
-  label,
   onConfirm,
   onCancel,
 }: {
   readonly initial: MapPoint | null;
-  readonly label: string;
   readonly onConfirm: (point: MapPoint) => void;
   readonly onCancel: () => void;
 }) {
@@ -23,8 +21,7 @@ export function OsmLocationPicker({
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
   const selectRef = useRef<((longitude: number, latitude: number) => void) | null>(null);
-  const requestRef = useRef(0);
-  const [ready, setReady] = useState(false);
+  const activeRef = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(initial);
   const [error, setError] = useState("");
 
@@ -49,16 +46,8 @@ export function OsmLocationPicker({
     map.on("error", () =>
       setError("The map could not load completely. You can save without a map location."),
     );
-    map.on("load", () => setReady(true));
+    activeRef.current = true;
     const select = (longitude: number, latitude: number) => {
-      requestRef.current += 1;
-      const validLatitude = Number.isFinite(latitude) && Math.abs(latitude) <= 90;
-      if (!validLatitude || !Number.isFinite(longitude)) {
-        setError("Choose a valid map location.");
-        return;
-      }
-      const wrappedLongitude = ((longitude + 180) % 360 + 360) % 360 - 180;
-      longitude = longitude >= -180 && longitude <= 180 ? longitude : wrappedLongitude;
       setPoint({ latitude, longitude });
       if (!markerRef.current) {
         markerRef.current = new Marker({ draggable: true })
@@ -66,7 +55,7 @@ export function OsmLocationPicker({
           .addTo(map);
         markerRef.current.on("dragend", () => {
           const position = markerRef.current?.getLngLat();
-          if (position) select(position.lng, position.lat);
+          if (position) setPoint({ latitude: position.lat, longitude: position.lng });
         });
       } else markerRef.current.setLngLat([longitude, latitude]);
     };
@@ -74,7 +63,7 @@ export function OsmLocationPicker({
     if (initial) select(initial.longitude, initial.latitude);
     map.on("click", (event) => select(event.lngLat.lng, event.lngLat.lat));
     return () => {
-      requestRef.current += 1;
+      activeRef.current = false;
       selectRef.current = null;
       markerRef.current = null;
       mapRef.current = null;
@@ -84,14 +73,13 @@ export function OsmLocationPicker({
 
   function useCurrentLocation() {
     setError("");
-    const request = ++requestRef.current;
     if (!navigator.geolocation) {
       setError("Current location is not available on this device.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (request !== requestRef.current) return;
+        if (!activeRef.current) return;
         const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
         const map = mapRef.current;
         if (!map) return;
@@ -99,38 +87,30 @@ export function OsmLocationPicker({
         selectRef.current?.(next.longitude, next.latitude);
       },
       () => {
-        if (request === requestRef.current) {
+        if (activeRef.current)
           setError("Unable to read your current location. Choose a point on the map.");
-        }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }
 
   return (
-    <div className="osm-location-picker">
+    <div className="ride-location-picker">
       <p>Tap the map or move the pin, then confirm the destination.</p>
       <div
         className="osm-map-canvas"
         ref={container}
         role="region"
-        aria-label={`Choose location for ${label}`}
+        aria-label="Choose destination on map"
       />
-      {!ready && !error ? <p role="status">Loading map…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
-      <div className="osm-location-picker__actions">
-        <button
-          type="button"
-          className="osm-location-picker__button"
-          disabled={!ready}
-          onClick={useCurrentLocation}
-        >
+      <div className="ride-actions">
+        <button type="button" className="ride-button" onClick={useCurrentLocation}>
           Use current location
         </button>
         <button
           type="button"
-          className="osm-location-picker__button"
-          disabled={!ready}
+          className="ride-button"
           onClick={() => {
             const p = mapRef.current?.getCenter();
             if (p) selectRef.current?.(p.lng, p.lat);
@@ -140,15 +120,15 @@ export function OsmLocationPicker({
         </button>
         <button
           type="button"
-          className="osm-location-picker__confirm"
-          disabled={!point || !ready}
+          className="ride-button ride-button--primary"
+          disabled={!point}
           onClick={() => {
-            if (point && ready) onConfirm(point);
+            if (point) onConfirm(point);
           }}
         >
           Confirm location
         </button>
-        <button type="button" className="osm-location-picker__button" onClick={onCancel}>
+        <button type="button" className="ride-button" onClick={onCancel}>
           Cancel
         </button>
       </div>
