@@ -320,6 +320,46 @@ try {
       "apps/web/src/app/router/HoomaRouter.tsx: canonical route tree must expose the /telegram entry",
     );
   }
+  if (canonicalRouter.includes('path="/pitch/new"')) {
+    if (!canonicalRouter.includes('path="/pitch/new" element={<PitchAddPage />}')) {
+      violations.push(
+        "apps/web/src/app/router/HoomaRouter.tsx: Pitch Add must be registered as a Pitch-owned route",
+      );
+    }
+    if (!canonicalRouter.includes('path="/places/new" element={<LegacyAddPlaceRoute />}')) {
+      violations.push(
+        "apps/web/src/app/router/HoomaRouter.tsx: legacy Place Add routing must preserve Spot Add and Pitch compatibility",
+      );
+    }
+
+    const placesPagesPath = path.join(root, "packages/frontend/src/places/PlacesPages.tsx");
+    const pitchAddPagePath = path.join(root, "packages/frontend/src/pitch/PitchAddPage.tsx");
+    try {
+      const placesPages = await readFile(placesPagesPath, "utf8");
+      if (
+        /pitchApi\.suggestPlace|PitchRentalCurrency|pitchHourlyRate|isPitchSuggestion|pitchRateToMinor/.test(
+          placesPages,
+        )
+      ) {
+        violations.push(
+          "packages/frontend/src/places/PlacesPages.tsx: Pitch submission orchestration belongs to Pitch",
+        );
+      }
+      const pitchAddPage = await readFile(pitchAddPagePath, "utf8");
+      if (
+        !pitchAddPage.includes("createPitchApi(transport)") ||
+        !pitchAddPage.includes("<PlaceForm")
+      ) {
+        violations.push(
+          "packages/frontend/src/pitch/PitchAddPage.tsx: Pitch Add must own submission while reusing the canonical Place form",
+        );
+      }
+    } catch {
+      violations.push(
+        "packages/frontend/src/pitch/PitchAddPage.tsx: Pitch-owned Add page is missing",
+      );
+    }
+  }
 } catch {
   violations.push(
     "apps/web/src/app/router/HoomaRouter.tsx: canonical universal HOOMA router is missing",

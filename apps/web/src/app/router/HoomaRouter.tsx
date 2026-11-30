@@ -1,5 +1,13 @@
 import { lazy, Suspense, useMemo } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 import {
   AddGearUpShopPage,
   AddPlacePage,
@@ -27,6 +35,7 @@ import {
   HoomaFrontendProvider,
   HoomaPage,
   PitchDetailPage,
+  PitchAddPage,
   PitchManagePage,
   PitchPage,
   PlaceDetailPage,
@@ -206,6 +215,14 @@ function PlaceEditRoute() {
   return <PlaceEditPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function LegacyAddPlaceRoute() {
+  const location = useLocation();
+  if (new URLSearchParams(location.search).get("kind") === "PITCH") {
+    return <Navigate to="/pitch/new" replace />;
+  }
+  return <AddPlacePage />;
+}
+
 function PitchDetailRoute() {
   const { placeId } = useParams();
   return <PitchDetailPage placeId={requiredParam("placeId", placeId)} />;
@@ -314,6 +331,7 @@ function HoomaRoutes() {
               <Route path="/gear-up/products/:productId" element={<LegacyGearUpProductRoute />} />
               <Route path="/gear-up/shops/:placeId" element={<LegacyGearUpShopRoute />} />
               <Route path="/pitch" element={<PitchPage />} />
+              <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
               <Route path="/requests/new" element={<RequestCreatePage />} />
@@ -335,7 +353,7 @@ function HoomaRoutes() {
               <Route path="/rides/offers/:offerId" element={<RideOfferDetailRoute />} />
               <Route path="/rides/mine" element={<RideMinePage />} />
               <Route path="/places" element={<PlacesPage />} />
-              <Route path="/places/new" element={<AddPlacePage />} />
+              <Route path="/places/new" element={<LegacyAddPlaceRoute />} />
               <Route path="/places/:placeId/edit" element={<PlaceEditRoute />} />
               <Route path="/places/:placeId" element={<PlaceDetailRoute />} />
               <Route path="/events/new" element={<CreateEventPage />} />

@@ -826,6 +826,9 @@ Pitch submission provenance is explicit and immutable. A new Pitch submission ca
 Requirements include:
 
 - `/pitch` permanent route;
+- Pitch-owned Add-a-Pitch submission at `/pitch/new`; the historical `/places/new?kind=PITCH` URL redirects to that route, while `/places/new` remains the independent Spot flow;
+- Pitch owns its submission provenance, rental pricing and result orchestration while reusing the canonical Place form/media and Places-owned ownership-claim boundaries;
+- when a Pitch submission matches an existing approved Place, preserve that one Place and its provenance. An owner claim starts at the canonical Place route; after ownership is verified, the existing Pitch management/application flow can request Pitch capability review. Duplicate detection never grants ownership or creates an unreviewed Pitch capability;
 - Pitch discovery;
 - canonical Place relationship;
 - Pitch capability/profile;

@@ -38,9 +38,9 @@ test("Pitch discovery body uses the approved HOOMA body shell without fake futur
 });
 
 test("Pitch add flow exposes provenance choice and the required owner-review notice", () => {
-  const add = source("packages/frontend/src/places/PlacesPages.tsx");
+  const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
 
-  assert.match(add, /isPitchSuggestion \? "OWNER" : "FANHUB"/);
+  assert.match(add, /useState<PlaceSubmissionOrigin>\("OWNER"\)/);
   assert.match(add, /WHO IS ADDING THIS PITCH\?/);
   assert.match(add, />\s*By Owner\s*</);
   assert.match(add, />\s*FanHub\s*</);
@@ -48,9 +48,34 @@ test("Pitch add flow exposes provenance choice and the required owner-review not
     add,
     /Admin review required — A Pitch submitted By Owner and its ownership claim are reviewed separately\. Submitting as owner does not grant verified ownership or management access until approved\./,
   );
-  assert.match(add, /place: \{ \.\.\.placeInput, submissionOrigin \}/);
+  assert.match(add, /place: \{ \.\.\.place, submissionOrigin \}/);
   assert.match(add, /ADD A PITCH/);
   assert.match(add, /Add a football pitch/);
-  assert.match(add, /submitLabel=\{isPitchSuggestion \? "Add Pitch" : "Submit Place"\}/);
   assert.doesNotMatch(add, /Suggest a football pitch|Suggest Pitch|Pitch suggested/);
+});
+
+test("Pitch submission is owned by Pitch while Places keeps its independent Spot flow", () => {
+  const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
+  const places = source("packages/frontend/src/places/PlacesPages.tsx");
+  const router = source("apps/web/src/app/router/HoomaRouter.tsx");
+
+  assert.match(add, /createPitchApi\(transport\)/);
+  assert.match(add, /createPlacesApi\(transport\)/);
+  assert.match(add, /placesApi\.uploadImage\(result\.place\.id, file\)/);
+  assert.doesNotMatch(
+    places,
+    /PitchRentalCurrency|pitchHourlyRate|isPitchSuggestion|pitchApi\.suggestPlace/,
+  );
+  assert.match(router, /path="\/pitch\/new" element={<PitchAddPage \/>}/);
+  assert.match(router, /kind.*PITCH[\s\S]*Navigate[\s\S]*\/pitch\/new/);
+  assert.match(router, /path="\/places\/new" element={<LegacyAddPlaceRoute \/>}/);
+});
+
+test("Duplicate Pitch submissions keep Place ownership canonical and offer verified-owner setup", () => {
+  const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
+
+  assert.match(add, /\/places\/\$\{placeId\}\?claim=1/);
+  assert.match(add, /\/pitch\/manage\?placeId=\$\{encodeURIComponent\(placeId\)\}/);
+  assert.match(add, /Continue Pitch setup after ownership is verified/);
+  assert.doesNotMatch(add, /\/pitch\/\$\{placeId\}\?claim=1/);
 });

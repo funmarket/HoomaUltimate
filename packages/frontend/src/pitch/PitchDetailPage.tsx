@@ -110,7 +110,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <a className="pitch-action pitch-action--active" href="/pitch">
             Pitches
           </a>
-          <a className="pitch-action pitch-action--primary" href="/places/new?kind=PITCH">
+          <a className="pitch-action pitch-action--primary" href="/pitch/new">
             Add a Pitch
           </a>
         </nav>

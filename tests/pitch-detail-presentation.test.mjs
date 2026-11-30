@@ -9,7 +9,7 @@ function source(path) {
 test("Pitch discovery keeps navigation outside the page body and exposes only Add a Pitch", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
 
-  assert.match(page, /href="\/places\/new\?kind=PITCH"/);
+  assert.match(page, /href="\/pitch\/new"/);
   assert.match(page, /placementId="PITCH_TOP"/);
   assert.doesNotMatch(page, /<h1>PITCHES<\/h1>/);
   assert.match(page, /Add a Pitch/);
