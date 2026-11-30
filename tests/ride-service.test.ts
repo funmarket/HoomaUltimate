@@ -3,6 +3,7 @@ import test from "node:test";
 import sharp from "sharp";
 import type {
   PublicRideOffer,
+  PublicRideMapLocation,
   PublicRideRequest,
   RideDestinationInput,
   RideMeetingPoint,
@@ -29,6 +30,7 @@ import type {
   RideCommunitySummary,
 } from "../apps/api/src/modules/rides/application/ride-community-membership.reader.js";
 import type {
+  RideDestinationMapLocationReader,
   RideDestinationEventReference,
   RideDestinationPlaceReference,
   RideEventReferenceReader,
@@ -563,6 +565,27 @@ test("RideService uses configured static map provider and falls back only when i
   assert.deepEqual(provider.privateCoordinates, { latitude: 36.8, longitude: 10.18 });
 });
 
+test("RideService exposes public destination coordinates only through the map projection", async () => {
+  const fixture = createServiceFixture();
+  fixture.mapLocations.location = {
+    label: "Public stadium",
+    latitude: 36.8,
+    longitude: 10.18,
+  };
+
+  assert.deepEqual(await fixture.service.getPublicOfferMapLocation("offer-1"), {
+    label: "Public stadium",
+    latitude: 36.8,
+    longitude: 10.18,
+  });
+  assert.equal("latitude" in (await fixture.service.getPublicOffer("offer-1")), false);
+});
+
+test("RideService returns no public map location when a destination has no canonical coordinates", async () => {
+  const fixture = createServiceFixture();
+  assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
+});
+
 function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = null) {
   const offers = new FakeRideOfferRepository();
   const requests = new FakeRideRequestRepository();
@@ -574,6 +597,7 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
   const userPresentations = new FakeUserPresentationReader();
   const vehiclePhotos = new FakeRideVehiclePhotoRepository();
   const storage = new FakeObjectStorage();
+  const mapLocations = new FakeRideDestinationMapLocationReader();
   const service = new RideService(
     offers,
     requests,
@@ -586,6 +610,7 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
     vehiclePhotos,
     storage,
     staticMapProvider,
+    mapLocations,
   );
   return {
     service,
@@ -599,7 +624,16 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
     userPresentations,
     vehiclePhotos,
     storage,
+    mapLocations,
   };
+}
+
+class FakeRideDestinationMapLocationReader implements RideDestinationMapLocationReader {
+  public location: PublicRideMapLocation | null = null;
+
+  async resolvePublicRideDestinationMapLocation() {
+    return this.location;
+  }
 }
 
 class FakeRideStaticMapProvider implements RideStaticMapProvider {

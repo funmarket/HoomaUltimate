@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { rideMineQuerySchema } from "@hooma/contracts/rides";
 import type {
   PublicRideOffer,
+  PublicRideMapLocation,
   PublicRideRequest,
   RideMeetingPointInput,
   RideMine,
@@ -36,6 +37,7 @@ import type {
   RideParticipationRepository,
 } from "./ride-offer.repository.js";
 import type {
+  RideDestinationMapLocationReader,
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "./ride-reference.readers.js";
@@ -75,6 +77,7 @@ export class RideService {
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
     private readonly staticMapProvider: RideStaticMapProvider | null = null,
+    private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
 
   listPublicOffers(input: PublicRideOfferListInput = {}) {
@@ -153,6 +156,12 @@ export class RideService {
         privacyNote: "Approximate public Ride preview. Exact meeting points stay private.",
       })
     );
+  }
+
+  async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
+    if (!this.mapLocationReader) return null;
+    const offer = await this.getPublicOffer(rideOfferId);
+    return this.mapLocationReader.resolvePublicRideDestinationMapLocation(offer.destination);
   }
 
   async getMeetingPointMapPreview(

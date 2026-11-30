@@ -575,7 +575,14 @@ Load MapLibre near the viewport, keep OSM attribution visible, disable wheel zoo
 controls are used, and support accessible zoom controls. Missing coordinates show a clear message;
 zero coordinates remain valid. Place detail inserts the map after upcoming Watch events and before
 Place management; Pitch inserts it below Contact venue actions. No geocoding, location permission,
-provider key, tile proxy, API/database change, new domain owner, or Ride change is included.
+provider key, tile proxy, Place/Pitch API or database change, or new domain owner is included in
+that slice. Ride was outside this original decision; the later Ride extension is specified below.
 
 **Reason:** Add useful in-page venue context while retaining canonical Places ownership, existing
 directions, shared Web/Telegram presentation and current Ride privacy boundaries.
+
+**Product-owner-approved extension:** Ride offer detail may use the shared renderer through a
+Ride-owned public map-location projection. It resolves only approved canonical Place coordinates
+(direct Place destinations or an Event's linked Place), keeps coordinates out of the ordinary
+public offer projection, does not geocode custom labels, and leaves exact meeting-point access
+behind the existing Ride authorization. The existing public map-preview image remains the fallback.

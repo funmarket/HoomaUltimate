@@ -210,6 +210,12 @@ export const rideWaypointSchema = z.object({
   areaLabel: z.string().min(1),
 });
 
+export const publicRideMapLocationSchema = z.object({
+  label: z.string().min(1),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
 export const publicRideOfferSchema = z.object({
   id: idSchema,
   context: rideContextSchema,
@@ -386,6 +392,7 @@ export type RideParticipationRequestInput = z.infer<typeof rideParticipationRequ
 export type RideMeetingPointInput = z.infer<typeof rideMeetingPointInputSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;
+export type PublicRideMapLocation = z.infer<typeof publicRideMapLocationSchema>;
 export type PublicRideOffer = z.infer<typeof publicRideOfferSchema>;
 export type RideParticipation = z.infer<typeof rideParticipationSchema>;
 export type RidePassengerPresentation = z.infer<typeof ridePassengerPresentationSchema>;

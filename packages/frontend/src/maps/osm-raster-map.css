@@ -33,7 +33,6 @@
 
 .osm-map-canvas-wrap .maplibregl-map {
   width: 100%;
-  height: 100%;
 }
 
 .osm-map-controls {

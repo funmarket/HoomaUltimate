@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface OsmRasterMapProps {
   readonly latitude: number;
   readonly longitude: number;
   readonly label: string;
+  readonly failureFallback?: ReactNode;
 }
 
 export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
@@ -51,9 +52,11 @@ export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
     <section className="osm-map-section" aria-label={`Map of ${props.label}`}>
       <div className="osm-map-frame" ref={host}>
         {failed ? (
-          <p className="osm-map-message">
-            Interactive map unavailable. Use View on map for directions.
-          </p>
+          (props.failureFallback ?? (
+            <p className="osm-map-message">
+              Interactive map unavailable. Use View on map for directions.
+            </p>
+          ))
         ) : Map ? (
           <Map {...props} />
         ) : (
