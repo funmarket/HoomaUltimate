@@ -52,11 +52,8 @@ export function OsmLocationPicker({
     map.on("load", () => setReady(true));
     const select = (longitude: number, latitude: number) => {
       requestRef.current += 1;
-      if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        Math.abs(latitude) > 90
-      ) {
+      const validLatitude = Number.isFinite(latitude) && Math.abs(latitude) <= 90;
+      if (!validLatitude || !Number.isFinite(longitude)) {
         setError("Choose a valid map location.");
         return;
       }
@@ -102,8 +99,9 @@ export function OsmLocationPicker({
         selectRef.current?.(next.longitude, next.latitude);
       },
       () => {
-        if (request === requestRef.current)
+        if (request === requestRef.current) {
           setError("Unable to read your current location. Choose a point on the map.");
+        }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
