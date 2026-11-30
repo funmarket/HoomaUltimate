@@ -26,3 +26,12 @@ test("Place destinations never include a stale custom coordinate", () => {
   };
   assert.deepEqual(destinationInput(state), { type: "PLACE", placeId: "place-1" });
 });
+
+test("Event destinations never include a stale custom coordinate", () => {
+  const state = {
+    ...destinationFormState({ type: "CUSTOM", label: "Tunis" }, { latitude: 36, longitude: 10 }),
+    type: "EVENT" as const,
+    eventId: "event-1",
+  };
+  assert.deepEqual(destinationInput(state), { type: "EVENT", eventId: "event-1" });
+});

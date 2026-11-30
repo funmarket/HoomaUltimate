@@ -160,11 +160,7 @@ export class RideService {
 
   async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
     if (!this.mapLocationReader) return null;
-    const offer = await this.getPublicOffer(rideOfferId);
-    return this.mapLocationReader.resolvePublicRideDestinationMapLocation(
-      offer.destination,
-      rideOfferId,
-    );
+    return this.mapLocationReader.resolvePublicRideDestinationMapLocation(rideOfferId);
   }
 
   async getMeetingPointMapPreview(

@@ -82,6 +82,7 @@ export function RideDestinationFields({
   }, [destination.type, placesApi]);
 
   function setType(type: RideDestinationInput["type"]) {
+    setPickerOpen(false);
     onChange({ type, eventId: "", placeId: "", customDestinationLabel: "" });
   }
 
