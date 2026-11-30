@@ -1,8 +1,9 @@
-import { placeUpdateSchema } from "@hooma/contracts/places";
+import { placeUpdateSchema, placeVenueLocationUpdateSchema } from "@hooma/contracts/places";
 import type {
   PlaceOwnershipClaimInput,
   PlaceSuggestionInput,
   PlaceUpdateInput,
+  PlaceVenueLocationUpdateInput,
 } from "@hooma/contracts/places";
 import type { PlatformAdminAccessPort } from "../../../application/platform-admin-access.port.js";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -56,6 +57,26 @@ export class PlaceService {
       }
       throw error;
     }
+  }
+
+  async updateVenueLocation(userId: string, placeId: string, input: PlaceVenueLocationUpdateInput) {
+    const location = placeVenueLocationUpdateSchema.parse(input);
+    if (!(await this.repository.hasVerifiedOwnership(placeId, userId))) {
+      throw new AppError(
+        403,
+        "PLACE_VERIFIED_OWNER_REQUIRED",
+        "Verified Place ownership is required to update venue country and time zone",
+      );
+    }
+    const updated = await this.repository.updateVenueLocation(userId, placeId, location);
+    if (!updated) {
+      throw new AppError(
+        403,
+        "PLACE_VERIFIED_OWNER_REQUIRED",
+        "An active approved Place with verified ownership is required to update venue location",
+      );
+    }
+    return updated;
   }
 
   async archive(userId: string, placeId: string) {

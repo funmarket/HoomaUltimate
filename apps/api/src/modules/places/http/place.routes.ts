@@ -6,6 +6,7 @@ import {
   placeOwnershipClaimSchema,
   placeSuggestionSchema,
   placeUpdateSchema,
+  placeVenueLocationUpdateSchema,
 } from "@hooma/contracts/places";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -152,6 +153,18 @@ export function createPlacesMemberRouter(service: PlaceService, media: PlaceMedi
         ...place,
         mediaImageLimit: await media.managementImageLimit(userId, placeId),
       });
+    }),
+  );
+  router.patch(
+    "/:placeId/venue-location",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.updateVenueLocation(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          placeVenueLocationUpdateSchema.parse(request.body),
+        ),
+      );
     }),
   );
   router.patch(

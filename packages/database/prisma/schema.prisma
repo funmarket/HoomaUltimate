@@ -516,6 +516,8 @@ model Place {
   address             String
   city                String?
   houma                String?
+  countryCode         String?                      @db.VarChar(2)
+  timezone            String?                      @db.VarChar(100)
   latitude            Decimal?                     @db.Decimal(10, 7)
   longitude           Decimal?                     @db.Decimal(10, 7)
   phone               String?

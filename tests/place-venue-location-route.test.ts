@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import express from "express";
+import type { PlaceService } from "../apps/api/src/modules/places/application/place.service.js";
+import type { PlaceMediaService } from "../apps/api/src/modules/places/application/place-media.service.js";
+import { createPlacesMemberRouter } from "../apps/api/src/modules/places/http/place.routes.js";
+import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
+
+test("Places venue-location route validates and delegates to the Places service", async () => {
+  const calls: Array<{ userId: string; placeId: string; input: unknown }> = [];
+  const app = express();
+  app.use(express.json());
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = { userId: "verified-owner" } as never;
+    next();
+  });
+  const service = {
+    async updateVenueLocation(userId: string, placeId: string, input: unknown) {
+      calls.push({ userId, placeId, input });
+      return { countryCode: "TN", timezone: "Africa/Tunis" };
+    },
+  } as unknown as PlaceService;
+  app.use(createPlacesMemberRouter(service, {} as PlaceMediaService));
+  app.use(
+    (
+      error: unknown,
+      _request: express.Request,
+      response: express.Response,
+      _next: express.NextFunction,
+    ) => response.status(400).json({ error: error instanceof Error ? error.message : "unknown" }),
+  );
+
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const response = await fetch(`http://127.0.0.1:${address.port}/place-1/venue-location`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ countryCode: "TN", timezone: "Africa/Tunis" }),
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { countryCode: "TN", timezone: "Africa/Tunis" });
+    assert.deepEqual(calls, [
+      {
+        userId: "verified-owner",
+        placeId: "place-1",
+        input: { countryCode: "TN", timezone: "Africa/Tunis" },
+      },
+    ]);
+
+    const invalid = await fetch(`http://127.0.0.1:${address.port}/place-1/venue-location`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ countryCode: "ZZ", timezone: "Africa/Tunis" }),
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(calls.length, 1);
+  } finally {
+    if (server.listening) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }
+});

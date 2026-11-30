@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 
 export const placeSubmissionOriginSchema = z.enum(["OWNER", "FANHUB"]);
 
@@ -99,6 +100,31 @@ export const placeUpdateSchema = placeSuggestionBaseSchema
   })
   .strict();
 
+function isIanaTimeZone(value: string): boolean {
+  if (!/^[A-Za-z][A-Za-z0-9_+.-]*(?:\/[A-Za-z0-9_+.-]+)*$/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const placeVenueLocationUpdateSchema = z
+  .object({
+    countryCode: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .refine(isIso3166Alpha2, "Use an assigned ISO 3166-1 alpha-2 code")
+      .nullable(),
+    timezone: z.string().min(1).max(100).refine(isIanaTimeZone).nullable(),
+  })
+  .strict()
+  .refine(
+    ({ countryCode, timezone }) => (countryCode === null) === (timezone === null),
+    "Country and time zone must both be set or both be cleared",
+  );
+
 export const placeOwnershipClaimSchema = z.object({
   evidence: z.string().trim().min(10).max(4000),
 });
@@ -110,6 +136,7 @@ export type PlaceImageContentType = z.infer<typeof placeImageContentTypeSchema>;
 export type PlaceMenuItemInput = z.infer<typeof placeMenuItemSchema>;
 export type PlaceSuggestionInput = z.infer<typeof placeSuggestionSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
+export type PlaceVenueLocationUpdateInput = z.infer<typeof placeVenueLocationUpdateSchema>;
 export type PlaceOwnershipClaimInput = z.infer<typeof placeOwnershipClaimSchema>;
 export type PlaceDuplicateMatch = "NAME_ADDRESS" | "PHONE" | "WEBSITE" | "NAME_COORDINATES";
 export type PlaceModerationStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -134,6 +161,8 @@ export interface PublicPlaceSummary {
   readonly address: string;
   readonly city: string | null;
   readonly houma: string | null;
+  readonly countryCode: string | null;
+  readonly timezone: string | null;
   readonly latitude: number | null;
   readonly longitude: number | null;
   readonly phone: string | null;
