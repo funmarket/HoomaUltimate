@@ -3,6 +3,9 @@ import type {
   PitchBookingHistoryQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
+  PitchBookingSummary,
+  PitchAvailabilitySearchQuery,
+  PitchAvailabilitySearchResult,
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
   PitchManagementState,
@@ -15,6 +18,9 @@ import type {
   PitchResourceUpdateInput,
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
+  PitchBookingCreateInput,
+  PitchRentalQuoteRequest,
+  PitchRentalQuote,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import { request, type HoomaTransport } from "../http";
@@ -30,6 +36,16 @@ function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string 
 
 export function createPitchApi(transport: HoomaTransport) {
   return {
+    searchAvailability: (query: PitchAvailabilitySearchQuery) => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+      }
+      return request<PitchAvailabilitySearchResult>(
+        transport,
+        `/api/public/v1/pitch/search?${params.toString()}`,
+      );
+    },
     list: async () =>
       (await request<PublicPitch[]>(transport, "/api/public/v1/pitch")).map((pitch) => ({
         ...pitch,
@@ -42,6 +58,18 @@ export function createPitchApi(transport: HoomaTransport) {
       );
       return { ...pitch, place: normalizePlaceMedia(transport, pitch.place) };
     },
+    getRentalQuote: (placeId: string, resourceId: string, input: PitchRentalQuoteRequest) =>
+      request<PitchRentalQuote>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    createBooking: (placeId: string, resourceId: string, input: PitchBookingCreateInput) =>
+      request<PitchBookingSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/bookings`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
     suggestPlace: async (input: PitchPlaceSuggestionInput) => {
       const result = await request<PitchPlaceSuggestionResult>(
         transport,

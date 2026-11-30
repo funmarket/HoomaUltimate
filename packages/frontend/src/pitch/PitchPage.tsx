@@ -1,16 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PublicPitch } from "@hooma/contracts/pitch";
+import { useSearchParams } from "react-router-dom";
+import type {
+  PitchAvailabilitySearchResult,
+  PitchAvailableSlot,
+  PitchRentalQuote,
+  PublicPitch,
+} from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { PageBanner } from "../page-banner/PageBanner";
 import { createPitchApi } from "./api";
+import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
+import { PitchReservationConfirmation } from "./PitchReservationConfirmation";
+import { PitchSearchBar } from "./PitchSearchBar";
 import { PitchTicket } from "./PitchTicket";
+import { parsePitchSearchFilters, serializePitchSearchFilters } from "./pitch-search-state";
 
 type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
 
 export function PitchPage() {
-  const { transport } = useHoomaFrontend();
+  const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const today = localDateString();
+  const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
+  const filterQuery = serializePitchSearchFilters(filters);
+  const searchActive = searchParams.has("date");
   const [items, setItems] = useState<PublicPitch[]>([]);
+  const [availability, setAvailability] = useState<PitchAvailabilitySearchResult | null>(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
+  const [bookingError, setBookingError] = useState("");
+  const [bookingMessage, setBookingMessage] = useState("");
+  const [pendingSlot, setPendingSlot] = useState<string | null>(null);
+  const [quotedBooking, setQuotedBooking] = useState<{
+    readonly slot: PitchAvailableSlot;
+    readonly quote: PitchRentalQuote;
+  } | null>(null);
   const [activeSource, setActiveSource] = useState<PitchSource>("OWNER");
   const [error, setError] = useState("");
 
@@ -23,6 +50,96 @@ export function PitchPage() {
         setError(reason instanceof Error ? reason.message : "Unable to load Pitch"),
       );
   }, [api]);
+
+  useEffect(() => {
+    if (!searchActive) {
+      setAvailability(null);
+      setAvailabilityError("");
+      return;
+    }
+    let current = true;
+    setAvailabilityLoading(true);
+    setAvailabilityError("");
+    void api
+      .searchAvailability({ ...filters, limit: 50 })
+      .then((result) => {
+        if (current) setAvailability(result);
+      })
+      .catch((reason) => {
+        if (current)
+          setAvailabilityError(
+            reason instanceof Error ? reason.message : "Unable to search availability",
+          );
+      })
+      .finally(() => {
+        if (current) setAvailabilityLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, filterQuery, filters, searchActive]);
+
+  async function requestBookingQuote(slot: PitchAvailableSlot) {
+    const key = `${slot.resourceId}:${slot.startsAt}`;
+    setPendingSlot(key);
+    setBookingError("");
+    setBookingMessage("");
+    setQuotedBooking(null);
+    try {
+      const quote = await api.getRentalQuote(slot.place.id, slot.resourceId, {
+        startsAt: slot.startsAt,
+        durationMinutes: slot.slotDurationMinutes,
+      });
+      setQuotedBooking({ slot, quote });
+    } catch (reason) {
+      setBookingError(protectedError(reason, "Unable to confirm the current price"));
+    } finally {
+      setPendingSlot(null);
+    }
+  }
+
+  async function confirmBooking() {
+    if (!quotedBooking || quotedBooking.quote.amountMinor !== 0) return;
+    const { slot } = quotedBooking;
+    const key = `${slot.resourceId}:${slot.startsAt}`;
+    setPendingSlot(key);
+    setBookingError("");
+    setBookingMessage("");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("bookResource", slot.resourceId);
+      next.set("bookStartsAt", slot.startsAt);
+      return next;
+    });
+    try {
+      await api.createBooking(slot.place.id, slot.resourceId, {
+        startsAt: slot.startsAt,
+        durationMinutes: slot.slotDurationMinutes,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      setBookingMessage("Your reservation is confirmed.");
+      setAvailability((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.filter(
+                (item) => item.resourceId !== slot.resourceId || item.startsAt !== slot.startsAt,
+              ),
+            }
+          : current,
+      );
+      setQuotedBooking(null);
+      setSearchParams(serializePitchSearchFilters(filters), { replace: true });
+    } catch (reason) {
+      if (reason instanceof HoomaApiError && reason.code === "PITCH_PAYMENTS_NOT_ENABLED") {
+        setBookingError("Paid bookings are not available yet. Please contact the venue.");
+      } else {
+        setBookingError(protectedError(reason, "Unable to reserve this time"));
+      }
+    } finally {
+      setPendingSlot(null);
+    }
+  }
 
   const grouped = useMemo(
     () => ({
@@ -45,6 +162,72 @@ export function PitchPage() {
   return (
     <section className="pitch-page">
       <PageBanner placementId="PITCH_TOP" className="page-banner--pitch" />
+      <div className="hooma-lane--content">
+        <section className="pitch-availability-search" aria-labelledby="pitch-search-heading">
+          <div>
+            <p className="pitch-detail-hero__eyebrow">FIND A FIELD</p>
+            <h1 id="pitch-search-heading">Search available pitches</h1>
+            <p className="muted">
+              Availability and prices come from each venue’s current schedule.
+            </p>
+          </div>
+          <PitchSearchBar
+            key={filterQuery}
+            filters={filters}
+            onSearch={(nextFilters) => {
+              setBookingError("");
+              setBookingMessage("");
+              setSearchParams(serializePitchSearchFilters(nextFilters));
+            }}
+          />
+        </section>
+      </div>
+
+      {searchActive ? (
+        <div className="hooma-lane--content">
+          <section className="pitch-availability" aria-live="polite">
+            {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
+            {availabilityError ? <p className="error">{availabilityError}</p> : null}
+            {bookingError ? (
+              <p className="error" role="alert">
+                {bookingError}
+              </p>
+            ) : null}
+            {bookingMessage ? (
+              <p className="success" role="status">
+                {bookingMessage}
+              </p>
+            ) : null}
+            {availability && !availabilityLoading && !availabilityError ? (
+              <PitchAvailabilityResults
+                slots={availability.items}
+                bookingIntent={
+                  searchParams.has("bookResource") && searchParams.has("bookStartsAt")
+                    ? {
+                        resourceId: searchParams.get("bookResource")!,
+                        startsAt: searchParams.get("bookStartsAt")!,
+                      }
+                    : null
+                }
+                onBook={(slot) => void requestBookingQuote(slot)}
+                pending={pendingSlot}
+              />
+            ) : null}
+            {quotedBooking ? (
+              <PitchReservationConfirmation
+                slot={quotedBooking.slot}
+                quote={quotedBooking.quote}
+                onConfirm={() => void confirmBooking()}
+                onCancel={() => setQuotedBooking(null)}
+                confirming={
+                  pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`
+                }
+              />
+            ) : null}
+          </section>
+        </div>
+      ) : null}
+
       <div className="hooma-lane--content">
         <a className="pitch-add-action" href="/pitch/new">
           <span aria-hidden="true">+</span>
@@ -123,4 +306,9 @@ export function PitchPage() {
       </div>
     </section>
   );
+}
+
+function localDateString(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

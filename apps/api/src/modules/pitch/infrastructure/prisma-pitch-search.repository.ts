@@ -74,6 +74,7 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
 
   async listCandidates(query: PitchAvailabilitySearchQuery) {
     const placeWhere: Prisma.PlaceWhereInput = {
+      ...(query.placeId ? { id: query.placeId } : {}),
       moderationStatus: "APPROVED",
       archivedAt: null,
       timezone: { not: null },

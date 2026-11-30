@@ -114,6 +114,19 @@ test("public Pitch availability reads approved resources, schedules, blocks, and
       ],
     );
 
+    const exactPlace = await service.search(
+      pitchAvailabilitySearchQuerySchema.parse({ date: "2030-03-04", placeId: place.id }),
+    );
+    assert.deepEqual(
+      exactPlace.items.map(({ resourceId }) => resourceId),
+      [resource.id, resource.id],
+    );
+
+    const differentPlace = await service.search(
+      pitchAvailabilitySearchQuerySchema.parse({ date: "2030-03-04", placeId: "another-place" }),
+    );
+    assert.deepEqual(differentPlace.items, []);
+
     const outsideRadius = await service.search(
       pitchAvailabilitySearchQuerySchema.parse({
         date: "2030-03-04",

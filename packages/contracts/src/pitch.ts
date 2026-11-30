@@ -198,6 +198,7 @@ const optionalSearchNumber = (schema: z.ZodNumber) =>
 export const pitchAvailabilitySearchQuerySchema = z
   .object({
     source: placeSubmissionOriginSchema.optional(),
+    placeId: z.string().trim().min(1).max(120).optional(),
     q: z.string().trim().min(1).max(120).optional(),
     city: z.string().trim().min(1).max(100).optional(),
     houma: z.string().trim().min(1).max(100).optional(),
