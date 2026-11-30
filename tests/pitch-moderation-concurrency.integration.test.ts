@@ -52,17 +52,6 @@ test("Pitch moderation concurrency is database-enforced", async () => {
       suggestedByUserId: owner.id,
       reviewedByUserId: adminA.id,
       reviewedAt: new Date(),
-      capabilities: {
-        create: {
-          kind: "PITCH",
-          status: "APPROVED",
-          summary: "Existing approved Pitch rental profile.",
-          hourlyRateMinor: 65_000,
-          currency: "TND",
-          reviewedByUserId: adminA.id,
-          reviewedAt: new Date(),
-        },
-      },
       ownerships: {
         create: {
           userId: owner.id,
@@ -114,8 +103,11 @@ test("Pitch moderation concurrency is database-enforced", async () => {
     assert.equal(pendingRevisions.length, 1);
     assert.equal(pendingRevisions[0]!.id, applicationId);
 
-    const publicBeforeReview = await pitchReader.getApproved(place.id);
-    assert.equal(publicBeforeReview.hourlyRateMinor, 65_000);
+    assert.equal(
+      await db.placeCapability.count({ where: { placeId: place.id, kind: "PITCH" } }),
+      0,
+      "first-time Pitch capability remains unavailable until its pending application is approved",
+    );
 
     const reviews = await Promise.allSettled([
       pitchModeration.review(adminA.id, "OWNER_REVISION", applicationId, {

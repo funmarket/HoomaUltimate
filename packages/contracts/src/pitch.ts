@@ -42,6 +42,8 @@ export const pitchApplicationSchema = z.object({
   currency: pitchRentalCurrencySchema,
 });
 
+export const pitchOperationalProfileUpdateSchema = pitchApplicationSchema;
+
 export type PitchCapabilityKind = z.infer<typeof pitchCapabilityKindSchema>;
 export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
 export type PitchReviewTarget = z.infer<typeof pitchReviewTargetSchema>;
@@ -49,6 +51,9 @@ export type PitchSuggestionInput = z.infer<typeof pitchSuggestionSchema>;
 export type PitchPlaceSuggestionInput = z.infer<typeof pitchPlaceSuggestionSchema>;
 export type PitchPlaceSuggestionResult = PlaceSuggestionResult;
 export type PitchApplicationInput = z.infer<typeof pitchApplicationSchema>;
+export type PitchOperationalProfileUpdateInput = z.infer<
+  typeof pitchOperationalProfileUpdateSchema
+>;
 
 export interface PublicPitch {
   readonly id: string;

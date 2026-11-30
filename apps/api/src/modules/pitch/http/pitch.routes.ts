@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { pitchApplicationSchema, pitchPlaceSuggestionSchema } from "@hooma/contracts/pitch";
+import {
+  pitchApplicationSchema,
+  pitchOperationalProfileUpdateSchema,
+  pitchPlaceSuggestionSchema,
+} from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { ApprovedPitchReader } from "../application/approved-pitch.reader.js";
@@ -44,6 +48,18 @@ export function createPitchMemberRouter(
     asyncHandler(async (request, response) => {
       response.json(
         await owner.getManagementState(getAuth(request).userId, String(request.params.placeId)),
+      );
+    }),
+  );
+  router.patch(
+    "/:placeId/manage",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await owner.updateApprovedProfile(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          pitchOperationalProfileUpdateSchema.parse(request.body),
+        ),
       );
     }),
   );

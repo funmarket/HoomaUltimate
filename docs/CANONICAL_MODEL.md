@@ -1258,9 +1258,10 @@ Rules:
 - `PlaceCapability(kind=PITCH)` owns the current approved Pitch summary, hourly rate, and currency;
 - a Pitch suggestion creates pending Place + pending PITCH capability with submitted hourly rate/currency together;
 - approval of a community suggestion does not grant Place ownership to the suggester;
-- later Pitch application submission requires verified Place ownership;
-- `PlaceCapabilityApplication(kind=PITCH)` contains Pitch-owned summary/pricing proposal data only and must not duplicate Place contact;
-- pending/rejected owner applications never overwrite the last approved public Pitch profile;
+- first-time capability onboarding on an existing Place requires verified Place ownership and App Admin review through `PlaceCapabilityApplication(kind=PITCH)`;
+- once a Pitch capability is approved on an active Place, only an active verified Place owner may directly update the Pitch-owned summary/hourly price/currency; the operation is transactionally authorized and audited, and App Admin profile access stays read-only;
+- `PlaceCapabilityApplication(kind=PITCH)` contains Pitch-owned first-capability or historical review data only and must not duplicate Place contact; existing pending/approved/rejected rows and moderation metadata are immutable history;
+- a pending Pitch application blocks direct owner updates for that Place until review resolves; direct updates never create a parallel application or allow a stale pending review to overwrite a newer owner change;
 - public Pitch projection requires complete supported hourly pricing and never invents fallback pricing.
 
 Pitch suggestion, provenance, pricing, and ownership-claim rules are consolidated in `docs/DECISIONS.md`.

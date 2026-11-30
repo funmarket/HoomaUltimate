@@ -62,7 +62,8 @@ export function PitchCapabilityOnboarding({
         <p className="eyebrow">MANAGE PITCH</p>
         <h2>{management.place.name}</h2>
         <p className="muted">
-          Update the rental offer after App review. Contact details come from the Place.
+          The first Pitch capability is reviewed by App Admin before it can appear publicly. Contact
+          details come from the Place.
         </p>
       </div>
 
