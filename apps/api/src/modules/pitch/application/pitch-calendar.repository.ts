@@ -1,0 +1,45 @@
+import type { PitchResourceScheduleEntry, PitchRentalCurrency } from "@hooma/contracts/pitch";
+
+export type PitchCalendarBooking = {
+  readonly id: string;
+  readonly status: "ACTIVE" | "COMPLETED";
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly quotedPriceMinor: number;
+  readonly quotedCurrency: PitchRentalCurrency;
+};
+
+export type PitchCalendarBlock = {
+  readonly id: string;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly reason: string | null;
+};
+
+export type PitchCalendarSource = {
+  readonly resourceId: string;
+  readonly resourceName: string;
+  readonly slotDurationMinutes: number;
+  readonly baseRateMinor: number | null;
+  readonly currency: PitchRentalCurrency | null;
+  readonly resourceArchived: boolean;
+  readonly pitchApproved: boolean;
+  readonly timeZone: string | null;
+  readonly schedules: readonly PitchResourceScheduleEntry[];
+};
+
+export interface PitchCalendarRepository {
+  findOwnerCalendarSource(
+    userId: string,
+    placeId: string,
+    resourceId: string,
+  ): Promise<PitchCalendarSource | null>;
+  listCalendarEvents(
+    resourceId: string,
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<{
+    readonly bookings: readonly PitchCalendarBooking[];
+    readonly blocks: readonly PitchCalendarBlock[];
+  }>;
+}

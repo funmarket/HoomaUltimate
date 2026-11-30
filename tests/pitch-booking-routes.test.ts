@@ -8,6 +8,8 @@ import type { PitchSuggestionService } from "../apps/api/src/modules/pitch/appli
 import type { PitchOwnerService } from "../apps/api/src/modules/pitch/application/pitch-owner.service.js";
 import type { PitchResourceService } from "../apps/api/src/modules/pitch/application/pitch-resource.service.js";
 import type { PitchScheduleService } from "../apps/api/src/modules/pitch/application/pitch-schedule.service.js";
+import type { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
+import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 
 test("member booking route uses authenticated identity and never accepts client pricing", async () => {
   const calls: unknown[] = [];
@@ -31,6 +33,7 @@ test("member booking route uses authenticated identity and never accepts client 
       {} as PitchScheduleService,
       {} as never,
       bookings,
+      {} as never,
     ),
   );
   app.use(
@@ -130,6 +133,7 @@ test("booking read routes pass the authenticated reader and bounded cursor filte
       {} as PitchScheduleService,
       {} as never,
       bookings,
+      {} as never,
     ),
   );
   const server = app.listen(0, "127.0.0.1");
@@ -153,5 +157,56 @@ test("booking read routes pass the authenticated reader and bounded cursor filte
         server.close((error) => (error ? reject(error) : resolve()));
       });
     }
+  }
+});
+
+test("Pitch owner calendar routes use authenticated identity and validate venue date queries", async () => {
+  const calls: unknown[] = [];
+  const calendar = {
+    async getMonth(userId: string, placeId: string, resourceId: string, query: unknown) {
+      calls.push(["month", userId, placeId, resourceId, query]);
+      return { month: "2026-11", days: [] };
+    },
+    async getDay(userId: string, placeId: string, resourceId: string, query: unknown) {
+      calls.push(["day", userId, placeId, resourceId, query]);
+      return { date: "2026-11-30", slots: [] };
+    },
+  } as unknown as PitchCalendarService;
+  const app = express();
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = { userId: "owner-1" } as never;
+    next();
+  });
+  app.use(
+    createPitchMemberRouter(
+      {} as PitchSuggestionService,
+      {} as PitchOwnerService,
+      {} as PitchResourceService,
+      {} as PitchScheduleService,
+      {} as never,
+      {} as never,
+      calendar,
+    ),
+  );
+  app.use(errorHandler);
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}`;
+    assert.equal(
+      (await fetch(`${base}/places/place-1/resources/field-1/calendar/month?month=2026-11`)).status,
+      200,
+    );
+    assert.equal(
+      (await fetch(`${base}/places/place-1/resources/field-1/calendar/day?date=2026-02-30`)).status,
+      400,
+    );
+    assert.deepEqual(calls, [["month", "owner-1", "place-1", "field-1", { month: "2026-11" }]]);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
   }
 });

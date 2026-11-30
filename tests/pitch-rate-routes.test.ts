@@ -51,6 +51,7 @@ test("Pitch resource pricing routes enforce contracts and use the authenticated 
       {} as PitchScheduleService,
       rates,
       {} as never,
+      {} as never,
     ),
   );
   app.use(
