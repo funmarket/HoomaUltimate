@@ -29,6 +29,12 @@ enum PitchScheduleBlockReason {
   CLOSED
 }
 
+enum PitchBookingStatus {
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
 model PitchResource {
   id                   String           @id @default(cuid())
   pitchCapabilityId    String
@@ -48,6 +54,7 @@ model PitchResource {
   schedules            PitchResourceSchedule[]
   scheduleBlocks       PitchScheduleBlock[]
   rateRules            PitchRateRule[]
+  bookings             PitchBooking[]
 
   @@index([pitchCapabilityId, archivedAt, sortOrder, createdAt])
 }
@@ -92,4 +99,28 @@ model PitchScheduleBlock {
   resource    PitchResource            @relation(fields: [resourceId], references: [id], onDelete: Restrict)
 
   @@index([resourceId, cancelledAt, startsAt, endsAt])
+}
+
+model PitchBooking {
+  id                String             @id @default(cuid())
+  resourceId        String
+  bookedByUserId    String
+  startsAt          DateTime
+  endsAt             DateTime
+  durationMinutes   Int
+  quotedPriceMinor  Int
+  quotedCurrency    String             @db.VarChar(3)
+  idempotencyKey    String             @db.VarChar(36)
+  status             PitchBookingStatus @default(ACTIVE)
+  cancelReason       String?            @db.VarChar(100)
+  cancelledAt        DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  resource           PitchResource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
+  @@index([resourceId, status, startsAt, endsAt])
+  @@index([bookedByUserId, createdAt, id])
 }

@@ -1,0 +1,42 @@
+import type {
+  PitchBookingCreateInput,
+  PitchBookingSummary,
+  PitchRentalQuote,
+} from "@hooma/contracts/pitch";
+import type {
+  PitchRentalConflict,
+  PitchRentalQuoteFacts,
+  PitchRentalQuoteOutcome,
+} from "./pitch-rental-quote.policy.js";
+
+export type PitchBookingEvaluation = (
+  facts: PitchRentalQuoteFacts,
+  conflicts: readonly PitchRentalConflict[],
+) => PitchRentalQuoteOutcome;
+
+export type PitchBookingCreateOutcome =
+  | { readonly kind: "CREATED"; readonly booking: PitchBookingSummary }
+  | { readonly kind: "IDEMPOTENT"; readonly booking: PitchBookingSummary }
+  | { readonly kind: "PAYMENTS_UNAVAILABLE"; readonly quote: PitchRentalQuote }
+  | {
+      readonly kind: "REJECTED";
+      readonly outcome: Exclude<PitchRentalQuoteOutcome, { kind: "QUOTED" }>;
+    }
+  | { readonly kind: "RESOURCE_NOT_FOUND" }
+  | { readonly kind: "IDEMPOTENCY_KEY_REUSED" };
+
+export interface PitchBookingRepository {
+  getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null>;
+  listConflicts(
+    resourceId: string,
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<readonly PitchRentalConflict[]>;
+  createBooking(
+    userId: string,
+    placeId: string,
+    resourceId: string,
+    input: PitchBookingCreateInput,
+    evaluate: PitchBookingEvaluation,
+  ): Promise<PitchBookingCreateOutcome>;
+}

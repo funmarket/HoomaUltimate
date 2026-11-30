@@ -378,6 +378,7 @@ model User {
   fundraiserContributions       FundraiserContribution[]        @relation("FundraiserContributor")
   fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
+  pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
 }
 
 model UserPresentation {

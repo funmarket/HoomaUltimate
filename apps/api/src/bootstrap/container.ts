@@ -41,7 +41,9 @@ import { PitchScheduleService } from "../modules/pitch/application/pitch-schedul
 import { PrismaPitchScheduleRepository } from "../modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { PitchRateService } from "../modules/pitch/application/pitch-rate.service.js";
 import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prisma-pitch-rate.repository.js";
+import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
+import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
 import { PrismaPitchSearchRepository } from "../modules/pitch/infrastructure/prisma-pitch-search.repository.js";
 import { CommunityIdentityMediaService } from "../modules/communities/application/community-identity-media.service.js";
 import { CommunityIdentityImageProcessor } from "../modules/communities/infrastructure/community-identity-image-processor.js";
@@ -269,6 +271,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
+  const pitchBookingService = new PitchBookingService(
+    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database)),
+  );
   const pitchModerationService = new PitchModerationService(pitchRepository, platformAdminService);
 
   const gearUpRepository = new PrismaGearUpRepository(database, new PrismaAuditWriter(database));
@@ -509,6 +514,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchScheduleService,
     pitchRateService,
     pitchSearchService,
+    pitchBookingService,
     pitchModerationService,
     gearUpService,
     gearUpProductService,

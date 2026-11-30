@@ -1,0 +1,123 @@
+import {
+  pitchBookingCreateSchema,
+  type PitchBookingCreateInput,
+  type PitchBookingSummary,
+  type PitchRentalQuote,
+  type PitchRentalQuoteRequest,
+} from "@hooma/contracts/pitch";
+import { calculatePitchRentalQuote } from "./pitch-rental-quote.policy.js";
+import { PitchBookingError } from "./pitch-booking.error.js";
+import type { PitchBookingRepository } from "./pitch-booking.repository.js";
+
+export type PitchBookingCreateResult =
+  | { readonly kind: "CREATED" | "IDEMPOTENT"; readonly booking: PitchBookingSummary }
+  | { readonly kind: "PAYMENTS_UNAVAILABLE"; readonly quote: PitchRentalQuote };
+
+export class PitchBookingService {
+  constructor(
+    private readonly repository: PitchBookingRepository,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async getQuote(
+    placeId: string,
+    resourceId: string,
+    request: PitchRentalQuoteRequest,
+  ): Promise<PitchRentalQuote> {
+    const facts = await this.repository.getQuoteFacts(placeId, resourceId);
+    if (!facts) {
+      throw new PitchBookingError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
+    }
+    const firstPass = calculatePitchRentalQuote(facts, request, [], this.now());
+    if (firstPass.kind !== "QUOTED") this.throwQuoteError(firstPass.kind);
+    const conflicts = await this.repository.listConflicts(
+      resourceId,
+      new Date(firstPass.quote.startsAt),
+      new Date(firstPass.quote.endsAt),
+    );
+    const outcome = calculatePitchRentalQuote(facts, request, conflicts, this.now());
+    if (outcome.kind !== "QUOTED") this.throwQuoteError(outcome.kind);
+    return outcome.quote;
+  }
+
+  async createBooking(
+    userId: string,
+    placeId: string,
+    resourceId: string,
+    input: PitchBookingCreateInput,
+  ): Promise<PitchBookingCreateResult> {
+    const parsed = pitchBookingCreateSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new PitchBookingError(
+        400,
+        "INVALID_PITCH_BOOKING",
+        parsed.error.issues[0]?.message ?? "Invalid Pitch booking request",
+      );
+    }
+    const outcome = await this.repository.createBooking(
+      userId,
+      placeId,
+      resourceId,
+      parsed.data,
+      (facts, conflicts) => calculatePitchRentalQuote(facts, parsed.data, conflicts, this.now()),
+    );
+    switch (outcome.kind) {
+      case "CREATED":
+      case "IDEMPOTENT":
+        return outcome;
+      case "PAYMENTS_UNAVAILABLE":
+        return outcome;
+      case "RESOURCE_NOT_FOUND":
+        throw new PitchBookingError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
+      case "IDEMPOTENCY_KEY_REUSED":
+        throw new PitchBookingError(
+          409,
+          "PITCH_IDEMPOTENCY_KEY_REUSED",
+          "This idempotency key was already used for a different booking request",
+        );
+      case "REJECTED":
+        this.throwQuoteError(outcome.outcome.kind);
+    }
+  }
+
+  private throwQuoteError(
+    kind: Exclude<ReturnType<typeof calculatePitchRentalQuote>["kind"], "QUOTED">,
+  ): never {
+    switch (kind) {
+      case "VENUE_SETUP_REQUIRED":
+        throw new PitchBookingError(
+          409,
+          "PITCH_VENUE_SETUP_REQUIRED",
+          "Pitch venue country and timezone must be configured before booking",
+        );
+      case "INVALID_START_TIME":
+        throw new PitchBookingError(
+          400,
+          "INVALID_PITCH_START_TIME",
+          "Invalid Pitch rental start time",
+        );
+      case "INVALID_DURATION":
+        throw new PitchBookingError(400, "INVALID_PITCH_DURATION", "Invalid Pitch rental duration");
+      case "OUTSIDE_SCHEDULE":
+        throw new PitchBookingError(
+          409,
+          "PITCH_SLOT_OUTSIDE_SCHEDULE",
+          "The requested rental is outside the resource schedule",
+        );
+      case "TIME_PASSED":
+        throw new PitchBookingError(
+          409,
+          "PITCH_SLOT_IN_PAST",
+          "The requested rental time has passed",
+        );
+      case "PRICE_NOT_CONFIGURED":
+        throw new PitchBookingError(
+          409,
+          "PITCH_PRICE_NOT_CONFIGURED",
+          "The Pitch resource has no complete operational price for this time",
+        );
+      case "SLOT_BLOCKED":
+        throw new PitchBookingError(409, "PITCH_SLOT_UNAVAILABLE", "The Pitch slot is unavailable");
+    }
+  }
+}

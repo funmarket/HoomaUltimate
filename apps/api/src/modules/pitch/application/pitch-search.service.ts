@@ -62,15 +62,19 @@ export class PitchSearchService {
     const rangeEndsAt = dayRanges.length
       ? new Date(Math.max(...dayRanges.map(({ endsAt }) => endsAt.getTime())))
       : null;
-    const [schedules, blocks, rateRules] = await Promise.all([
+    const [schedules, blocks, bookings, rateRules] = await Promise.all([
       this.repository.listSchedules(resourceIds, weekday),
       rangeStartsAt && rangeEndsAt
         ? this.repository.listActiveBlocks(resourceIds, rangeStartsAt, rangeEndsAt)
+        : Promise.resolve([]),
+      rangeStartsAt && rangeEndsAt
+        ? this.repository.listActiveBookings(resourceIds, rangeStartsAt, rangeEndsAt)
         : Promise.resolve([]),
       this.repository.listRateRules(resourceIds),
     ]);
     const scheduleByResource = groupByResource(schedules);
     const blocksByResource = groupByResource(blocks);
+    const bookingsByResource = groupByResource(bookings);
     const ratesByResource = groupByResource(rateRules);
     const requestedWindowByTimeZone = new Map<
       string,
@@ -120,6 +124,18 @@ export class PitchSearchService {
             requestedWindow &&
             (interval.startsAt < requestedWindow.startsAt ||
               interval.endsAt > requestedWindow.endsAt)
+          ) {
+            continue;
+          }
+          if (
+            (bookingsByResource.get(candidate.resourceId) ?? []).some((booking) =>
+              pitchIntervalsOverlap(
+                interval.startsAt,
+                interval.endsAt,
+                booking.startsAt,
+                booking.endsAt,
+              ),
+            )
           ) {
             continue;
           }

@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   pitchApplicationSchema,
   pitchAvailabilitySearchQuerySchema,
+  pitchBookingCreateSchema,
+  pitchRentalQuoteRequestSchema,
   pitchOperationalProfileUpdateSchema,
   pitchPlaceSuggestionSchema,
   pitchResourceCreateSchema,
@@ -21,6 +23,8 @@ import { PitchScheduleError } from "../application/pitch-schedule.error.js";
 import type { PitchRateService } from "../application/pitch-rate.service.js";
 import type { PitchSearchService } from "../application/pitch-search.service.js";
 import { PitchRateError } from "../application/pitch-rate.error.js";
+import type { PitchBookingService } from "../application/pitch-booking.service.js";
+import { PitchBookingError } from "../application/pitch-booking.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
 
@@ -31,7 +35,8 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
     if (
       error instanceof PitchResourceError ||
       error instanceof PitchScheduleError ||
-      error instanceof PitchRateError
+      error instanceof PitchRateError ||
+      error instanceof PitchBookingError
     ) {
       throw new AppError(error.statusCode, error.code, error.message);
     }
@@ -42,8 +47,23 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
 export function createPitchPublicRouter(
   reader: ApprovedPitchReader,
   search: PitchSearchService,
+  bookings: PitchBookingService,
 ): Router {
   const router = Router();
+  router.post(
+    "/:placeId/resources/:resourceId/quote",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.getQuote(
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchRentalQuoteRequestSchema.parse(request.body),
+          ),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/search",
     asyncHandler(async (request, response) =>
@@ -73,8 +93,33 @@ export function createPitchMemberRouter(
   resources: PitchResourceService,
   schedules: PitchScheduleService,
   rates: PitchRateService,
+  bookings: PitchBookingService,
 ): Router {
   const router = Router();
+  router.post(
+    "/:placeId/resources/:resourceId/bookings",
+    asyncHandler(async (request, response) => {
+      const result = await mapPitchResourceError(() =>
+        bookings.createBooking(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          String(request.params.resourceId),
+          pitchBookingCreateSchema.parse(request.body),
+        ),
+      );
+      if (result.kind === "PAYMENTS_UNAVAILABLE") {
+        response.status(409).json({
+          error: {
+            code: "PITCH_PAYMENTS_NOT_ENABLED",
+            message: "Paid Pitch bookings are not enabled yet",
+          },
+          quote: result.quote,
+        });
+        return;
+      }
+      response.status(result.kind === "CREATED" ? 201 : 200).json(result.booking);
+    }),
+  );
   router.post(
     "/suggestions",
     asyncHandler(async (request, response) => {

@@ -57,6 +57,7 @@ test("Pitch resource routes validate input and use the authenticated owner", asy
       resources,
       {} as never,
       {} as never,
+      {} as never,
     ),
   );
   app.use(

@@ -7,6 +7,7 @@ import type {
 import { pitchResourceScheduleReplaceSchema } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
+import { pitchBookingFitsSchedule } from "../application/pitch-rental-quote.policy.js";
 import {
   lockApprovedPitchForVerifiedOwner,
   lockPitchResourceForMutation,
@@ -106,6 +107,35 @@ export class PrismaPitchScheduleRepository implements PitchScheduleRepository {
       );
       if (resourceLock.kind !== "LOCKED") return resourceLock;
 
+      const activeBookings = await tx.pitchBooking.findMany({
+        where: { resourceId, status: "ACTIVE" },
+        select: {
+          startsAt: true,
+          endsAt: true,
+          durationMinutes: true,
+          resource: {
+            select: {
+              slotDurationMinutes: true,
+              pitchCapability: { select: { place: { select: { timezone: true } } } },
+            },
+          },
+        },
+      });
+      if (
+        activeBookings.some(
+          (booking) =>
+            !booking.resource.pitchCapability.place.timezone ||
+            !pitchBookingFitsSchedule(
+              validation.data,
+              booking,
+              booking.resource.pitchCapability.place.timezone,
+              booking.resource.slotDurationMinutes,
+            ),
+        )
+      ) {
+        return { kind: "ACTIVE_BOOKING_CONFLICT" };
+      }
+
       const before = await tx.pitchResourceSchedule.findMany({
         where: { resourceId },
         select: scheduleSelect,
@@ -198,8 +228,18 @@ export class PrismaPitchScheduleRepository implements PitchScheduleRepository {
         resourceId,
       );
       if (resourceLock.kind !== "LOCKED") return resourceLock;
+      const bookingConflict = await tx.pitchBooking.findFirst({
+        where: {
+          resourceId,
+          status: "ACTIVE",
+          startsAt: { lt: new Date(input.endsAt) },
+          endsAt: { gt: new Date(input.startsAt) },
+        },
+        select: { id: true },
+      });
+      if (bookingConflict) return { kind: "ACTIVE_BOOKING_CONFLICT" };
 
-      // Booking writes will use this same locked resource row and test active blocks before commit.
+      // Owner blocks and booking writes share this resource lock and reject the other's active interval.
       const block = await tx.pitchScheduleBlock.create({
         data: {
           resourceId,

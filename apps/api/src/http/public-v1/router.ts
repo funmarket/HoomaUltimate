@@ -57,7 +57,11 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/pitch",
-    createPitchPublicRouter(container.approvedPitchReader, container.pitchSearchService),
+    createPitchPublicRouter(
+      container.approvedPitchReader,
+      container.pitchSearchService,
+      container.pitchBookingService,
+    ),
   );
   router.use(createPageBannerPublicRouter(container.pageBannerService));
   router.use(

@@ -8,6 +8,7 @@ import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   PitchSearchBlock,
   PitchSearchCandidate,
+  PitchSearchBooking,
   PitchSearchRepository,
   PitchSearchSchedule,
 } from "../application/pitch-search.repository.js";
@@ -163,6 +164,24 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
       where: {
         resourceId: { in: [...resourceIds] },
         cancelledAt: null,
+        startsAt: { lt: endsAt },
+        endsAt: { gt: startsAt },
+      },
+      select: { resourceId: true, startsAt: true, endsAt: true },
+      orderBy: [{ resourceId: "asc" }, { startsAt: "asc" }, { id: "asc" }],
+    });
+  }
+
+  async listActiveBookings(
+    resourceIds: readonly string[],
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<readonly PitchSearchBooking[]> {
+    if (!resourceIds.length || endsAt <= startsAt) return [];
+    return this.db.pitchBooking.findMany({
+      where: {
+        resourceId: { in: [...resourceIds] },
+        status: "ACTIVE",
         startsAt: { lt: endsAt },
         endsAt: { gt: startsAt },
       },
