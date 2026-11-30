@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   PublicRideOffer,
+  PublicRideMapLocation,
   RideMeetingPoint,
   RideOfferForOwner,
   RideParticipation,
@@ -10,11 +11,13 @@ import { createRideApi } from "./api";
 import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
+import { RideOfferLocationMap } from "./RideOfferLocationMap";
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [offer, setOffer] = useState<PublicRideOffer | null>(null);
+  const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
   const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [myParticipation, setMyParticipation] = useState<RideParticipation | null>(null);
   const [meetingPoint, setMeetingPoint] = useState<RideMeetingPoint | null>(null);
@@ -35,6 +38,15 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     setLoading(true);
     setError("");
     setMeetingPoint(null);
+    setMapLocation(null);
+    void api
+      .getOfferMapLocation(offerId)
+      .then((location) => {
+        if (active) setMapLocation(location);
+      })
+      .catch(() => {
+        if (active) setMapLocation(null);
+      });
     void Promise.all([
       api.getOffer(offerId),
       api.manageOffer(offerId).catch((reason) => {
@@ -203,10 +215,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         </article>
 
         <figure className="ride-map-preview panel">
-          <img
-            className="ride-map-preview__image"
-            src={api.offerMapPreviewUrl(offer.id)}
-            alt={`Public Ride map preview for ${destinationLabel(offer.destination)}`}
+          <RideOfferLocationMap
+            label={destinationLabel(offer.destination)}
+            location={mapLocation}
+            fallbackUrl={api.offerMapPreviewUrl(offer.id)}
           />
           <figcaption>
             <p className="eyebrow">PUBLIC MAP PREVIEW</p>

@@ -141,6 +141,12 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       false,
     );
 
+    const publicMapLocation = await fetch(
+      `${base}/api/public/v1/rides/offers/${offer.id}/map-location`,
+    );
+    assert.equal(publicMapLocation.status, 200);
+    assert.equal(await publicMapLocation.json(), null);
+
     const matchdayOfferList = await fetch(`${base}/api/public/v1/rides/offers?context=MATCHDAY`);
     assert.equal(matchdayOfferList.status, 200);
     assert.equal(

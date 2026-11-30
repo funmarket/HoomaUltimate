@@ -83,6 +83,15 @@ export function createRidePublicRouter(service: RideService): Router {
   );
 
   router.get(
+    "/offers/:offerId/map-location",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "public, max-age=300, stale-while-revalidate=300")
+        .json(await service.getPublicOfferMapLocation(String(request.params.offerId)));
+    }),
+  );
+
+  router.get(
     "/offers/:offerId/map",
     asyncHandler(async (request, response) => {
       const preview = await service.getPublicOfferMapPreview(String(request.params.offerId));

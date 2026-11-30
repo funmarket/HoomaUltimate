@@ -7,13 +7,15 @@ import { osmRasterStyle } from "./osm-raster-style";
 
 setWorkerUrl(workerUrl);
 
-export function OsmRasterMap({ latitude, longitude, label }: OsmRasterMapProps) {
+export function OsmRasterMap(props: OsmRasterMapProps) {
+  const { latitude, longitude, label } = props;
   const container = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<MapLibreMap | null>(null);
   const [mapError, setMapError] = useState(false);
 
   useEffect(() => {
     if (!container.current) return;
+    setMapError(false);
     let map: MapLibreMap;
     try {
       map = new MapLibreMap({
@@ -37,13 +39,30 @@ export function OsmRasterMap({ latitude, longitude, label }: OsmRasterMapProps) 
     mapInstance.current = map;
     map.keyboard.disableRotation();
     map.touchZoomRotate.disableRotation();
+    let failedTileCount = 0;
+    let loadedRasterTile = false;
+
+    function failMap() {
+      if (mapInstance.current !== map) return;
+      mapInstance.current = null;
+      map.remove();
+      setMapError(true);
+    }
+
     map.on("error", (event) => {
-      if ("tile" in event) return;
-      if (mapInstance.current === map) {
-        mapInstance.current = null;
-        map.remove();
-        setMapError(true);
+      if ("tile" in event) {
+        failedTileCount += 1;
+        return;
       }
+      failMap();
+    });
+    map.on("sourcedata", (event) => {
+      if (event.sourceId === "openstreetmap" && event.sourceDataType === "content") {
+        loadedRasterTile = true;
+      }
+    });
+    map.on("idle", () => {
+      if (failedTileCount > 0 && !loadedRasterTile) failMap();
     });
 
     const marker = document.createElement("button");
@@ -61,9 +80,11 @@ export function OsmRasterMap({ latitude, longitude, label }: OsmRasterMapProps) 
 
   if (mapError) {
     return (
-      <p className="osm-map-message">
-        Interactive map unavailable. Use View on map for directions.
-      </p>
+      props.failureFallback ?? (
+        <p className="osm-map-message">
+          Interactive map unavailable. Use View on map for directions.
+        </p>
+      )
     );
   }
 

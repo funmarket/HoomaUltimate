@@ -1,5 +1,6 @@
 import type {
   PublicRideOffer,
+  PublicRideMapLocation,
   PublicRideOfferList,
   PublicRideRequest,
   PublicRideRequestList,
@@ -91,6 +92,11 @@ export function createRideApi(transport: HoomaTransport) {
       request<PublicRideOfferList>(transport, listPath("offers", query)),
     getOffer: (offerId: string) =>
       request<PublicRideOffer>(transport, publicRidePath(`/offers/${encodeURIComponent(offerId)}`)),
+    getOfferMapLocation: (offerId: string) =>
+      request<PublicRideMapLocation | null>(
+        transport,
+        publicRidePath(`/offers/${encodeURIComponent(offerId)}/map-location`),
+      ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
     manageOffer: (offerId: string) =>
       request<RideOfferForOwner>(

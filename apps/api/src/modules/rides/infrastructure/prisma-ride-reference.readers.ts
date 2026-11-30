@@ -4,14 +4,20 @@ import type {
   RideCommunitySummary,
 } from "../application/ride-community-membership.reader.js";
 import type {
+  RideDestinationMapLocationReader,
   RideDestinationEventReference,
   RideDestinationPlaceReference,
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
+import type { PublicRideMapLocation, RideDestinationSummary } from "@hooma/contracts/rides";
 
 export class PrismaRideReferenceReader
-  implements RideEventReferenceReader, RidePlaceReferenceReader, RideCommunityMembershipReader
+  implements
+    RideEventReferenceReader,
+    RidePlaceReferenceReader,
+    RideDestinationMapLocationReader,
+    RideCommunityMembershipReader
 {
   constructor(private readonly db: PrismaClient) {}
 
@@ -38,6 +44,40 @@ export class PrismaRideReferenceReader
     return { ...place, status: "APPROVED" };
   }
 
+  async resolvePublicRideDestinationMapLocation(
+    destination: RideDestinationSummary,
+  ): Promise<PublicRideMapLocation | null> {
+    if (destination.type === "CUSTOM") return null;
+
+    if (destination.type === "PLACE") {
+      const place = await this.db.place.findFirst({
+        where: { id: destination.placeId, moderationStatus: "APPROVED", archivedAt: null },
+        select: { latitude: true, longitude: true },
+      });
+      return publicMapLocation(destination.name, place);
+    }
+
+    const event = await this.db.event.findFirst({
+      where: { id: destination.eventId, status: { in: ["PUBLISHED", "COMPLETED"] } },
+      select: {
+        status: true,
+        place: {
+          select: {
+            latitude: true,
+            longitude: true,
+            moderationStatus: true,
+            archivedAt: true,
+          },
+        },
+      },
+    });
+    const place =
+      event?.place?.moderationStatus === "APPROVED" && event.place.archivedAt === null
+        ? event.place
+        : null;
+    return publicMapLocation(destination.title, place);
+  }
+
   async listActiveMembershipCommunities(userId: string): Promise<RideCommunitySummary[]> {
     return activeMembershipCommunities(this.db, userId);
   }
@@ -49,6 +89,30 @@ export class PrismaRideReferenceReader
     });
     return membership !== null;
   }
+}
+
+function publicMapLocation(
+  label: string,
+  place: {
+    readonly latitude: { toNumber(): number } | number | null;
+    readonly longitude: { toNumber(): number } | number | null;
+  } | null,
+): PublicRideMapLocation | null {
+  if (!place || place.latitude === null || place.longitude === null) return null;
+  const latitude = typeof place.latitude === "number" ? place.latitude : place.latitude.toNumber();
+  const longitude =
+    typeof place.longitude === "number" ? place.longitude : place.longitude.toNumber();
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+  return { label, latitude, longitude };
 }
 
 export async function activeMembershipCommunities(

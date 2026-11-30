@@ -24,19 +24,31 @@ test("Pitch uses the canonical Place map below Contact venue and before claim wo
   assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
 });
 
-test("OSM map integration stays out of Ride and keeps its map implementation shared", () => {
+test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   const index = source("packages/frontend/src/index.ts");
   assert.match(index, /maps\/osm-raster-map\.css/);
   assert.ok(!source("packages/frontend/src/rides/RidesPage.tsx").includes("PlaceLocationMap"));
   assert.ok(!source("packages/frontend/src/rides/rides.css").includes("maplibre"));
+  assert.match(
+    source("packages/frontend/src/rides/RideOfferDetailPage.tsx"),
+    /RideOfferLocationMap/,
+  );
+  assert.match(
+    source("packages/frontend/src/rides/RideOfferLocationMap.tsx"),
+    /DeferredOsmRasterMap/,
+  );
   const style = source("packages/frontend/src/maps/osm-raster-style.ts");
   const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
   const deferred = source("packages/frontend/src/maps/DeferredOsmRasterMap.tsx");
+  const mapCss = source("packages/frontend/src/maps/osm-raster-map.css");
   assert.match(style, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/);
   assert.match(style, /attribution:/);
+  assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
+  assert.doesNotMatch(mapCss, /\.osm-map-canvas-wrap \.maplibregl-map\s*\{[^}]*height:\s*100%/s);
   assert.match(renderer, /setWorkerUrl\(workerUrl\)/);
   assert.match(renderer, /scrollZoom:\s*false/);
-  assert.match(renderer, /if \("tile" in event\) return/);
+  assert.match(renderer, /if \("tile" in event\)/);
+  assert.match(renderer, /failedTileCount > 0 && !loadedRasterTile/);
   assert.match(renderer, /keyboard\.disableRotation\(\)/);
   assert.match(renderer, /touchZoomRotate\.disableRotation\(\)/);
   assert.match(renderer, /map\.remove\(\)/);

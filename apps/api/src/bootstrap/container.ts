@@ -442,6 +442,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideVehiclePhotoRepository,
     storage,
     rideStaticMapProvider,
+    rideReferenceReader,
   );
   const rideCommunityInteractionService = new RideCommunityInteractionService(
     rideCommunityInteractionRepository,
