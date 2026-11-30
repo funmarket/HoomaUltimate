@@ -27,6 +27,42 @@ import {
 
 const now = "2026-08-30T12:00:00.000Z";
 
+test("custom Ride destination retains a complete confirmed coordinate pair", () => {
+  const parsed = rideOfferCreateSchema.parse({
+    context: "GENERAL",
+    destination: { type: "CUSTOM", customDestinationLabel: "Tunis", latitude: 0, longitude: 0 },
+    originAreaLabel: "Menzah",
+    departureAt: now,
+    totalSeats: 2,
+    compensationTerms: { type: "FREE" },
+  });
+  assert.deepEqual(parsed.destination, {
+    type: "CUSTOM", customDestinationLabel: "Tunis", latitude: 0, longitude: 0,
+  });
+});
+
+test("custom Ride destination rejects incomplete or invalid coordinate pairs", () => {
+  const base = {
+    context: "GENERAL",
+    originAreaLabel: "Menzah",
+    departureAt: now,
+    totalSeats: 2,
+    compensationTerms: { type: "FREE" },
+  };
+  for (const coordinates of [
+    { latitude: 36.8 },
+    { longitude: 10.2 },
+    { latitude: 91, longitude: 10.2 },
+    { latitude: 36.8, longitude: -181 },
+    { latitude: Number.NaN, longitude: 10.2 },
+  ]) {
+    assert.equal(rideOfferCreateSchema.safeParse({
+      ...base,
+      destination: { type: "CUSTOM", customDestinationLabel: "Tunis", ...coordinates },
+    }).success, false);
+  }
+});
+
 function validPublicOffer() {
   return {
     id: "ride-offer-1",

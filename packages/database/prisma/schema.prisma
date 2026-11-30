@@ -1200,6 +1200,8 @@ model RideOffer {
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
+  customDestinationLatitude Decimal? @db.Decimal(10, 7)
+  customDestinationLongitude Decimal? @db.Decimal(10, 7)
   originAreaLabel        String
   departureAt            DateTime
   totalSeats             Int
@@ -1248,6 +1250,8 @@ model RideRequest {
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
+  customDestinationLatitude Decimal? @db.Decimal(10, 7)
+  customDestinationLongitude Decimal? @db.Decimal(10, 7)
   pickupAreaLabel        String
   desiredDepartureAt     DateTime
   passengerCount         Int

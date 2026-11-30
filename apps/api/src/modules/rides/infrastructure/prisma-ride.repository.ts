@@ -810,12 +810,16 @@ function rideDestinationData(
   readonly eventId: string | null;
   readonly destinationPlaceId: string | null;
   readonly customDestinationLabel: string | null;
+  readonly customDestinationLatitude: number | null;
+  readonly customDestinationLongitude: number | null;
 } {
   return {
     eventId: destination.type === "EVENT" ? destination.eventId : null,
     destinationPlaceId: destination.type === "PLACE" ? destination.placeId : null,
     customDestinationLabel:
       destination.type === "CUSTOM" ? destination.customDestinationLabel : null,
+    customDestinationLatitude: destination.type === "CUSTOM" ? (destination.latitude ?? null) : null,
+    customDestinationLongitude: destination.type === "CUSTOM" ? (destination.longitude ?? null) : null,
   };
 }
 

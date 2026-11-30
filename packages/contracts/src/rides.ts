@@ -89,8 +89,15 @@ export const rideDestinationSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("CUSTOM"),
     customDestinationLabel: areaLabelSchema,
+    latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+    longitude: z.number().finite().min(-180).max(180).optional().nullable(),
   }),
-]);
+]).superRefine((destination, context) => {
+  if (destination.type !== "CUSTOM") return;
+  if ((destination.latitude == null) !== (destination.longitude == null)) {
+    context.addIssue({ code: "custom", message: "Both destination coordinates are required together" });
+  }
+});
 
 export const rideDestinationColumnsSchema = z
   .object({
