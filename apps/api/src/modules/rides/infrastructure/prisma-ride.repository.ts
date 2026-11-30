@@ -118,6 +118,8 @@ const mineRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
 
 const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   ...publicRideOfferSelect,
+  customDestinationLatitude: true,
+  customDestinationLongitude: true,
   driverUserId: true,
   participations: {
     orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
@@ -160,6 +162,8 @@ const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
 
 const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   ...publicRideRequestSelect,
+  customDestinationLatitude: true,
+  customDestinationLongitude: true,
   requesterUserId: true,
   communityAudiences: {
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
@@ -927,6 +931,7 @@ function serializeMineRideOffer(row: MineRideOfferRow, acceptedSeats: number): R
 function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecord {
   return {
     ...serializePublicRideOffer(row),
+    customDestinationLocation: ownerDestinationLocation(row),
     driverUserId: row.driverUserId,
     participations: row.participations.map(serializeRideParticipation),
   };
@@ -952,6 +957,7 @@ function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideReques
 function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwner {
   return {
     ...serializePublicRideRequest(row),
+    customDestinationLocation: ownerDestinationLocation(row),
     requesterUserId: row.requesterUserId,
     audience:
       row.audienceScope === "GLOBAL"
@@ -967,6 +973,11 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
               })),
           },
   };
+}
+
+function ownerDestinationLocation(row: { customDestinationLatitude: Prisma.Decimal | null; customDestinationLongitude: Prisma.Decimal | null }) {
+  if (row.customDestinationLatitude === null || row.customDestinationLongitude === null) return null;
+  return { latitude: row.customDestinationLatitude.toNumber(), longitude: row.customDestinationLongitude.toNumber() };
 }
 
 function serializeCommunityRideRequest(row: PublicRideRequestRow): RideRequestCommunityFeedItem {

@@ -278,6 +278,7 @@ export const rideMeetingPointSchema = z.object({
 export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   driverUserId: idSchema,
   participations: z.array(rideParticipationForDriverSchema),
+  customDestinationLocation: publicRideMapLocationSchema.pick({ latitude: true, longitude: true }).nullable().optional(),
 });
 
 export const publicRideRequestSchema = z.object({
@@ -314,6 +315,7 @@ export const rideRequestOwnerAudienceSchema = z.discriminatedUnion("scope", [
 export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
   requesterUserId: idSchema,
   audience: rideRequestOwnerAudienceSchema,
+  customDestinationLocation: publicRideMapLocationSchema.pick({ latitude: true, longitude: true }).nullable().optional(),
 });
 
 export const publicRideOfferListSchema = z.object({

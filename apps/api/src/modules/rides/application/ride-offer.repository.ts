@@ -27,6 +27,7 @@ export interface RideOfferListInput {
 export type RideOfferForOwnerRecord = PublicRideOffer & {
   readonly driverUserId: string;
   readonly participations: readonly RideParticipation[];
+  readonly customDestinationLocation?: { readonly latitude: number; readonly longitude: number } | null;
 };
 
 export interface RideOfferRepository {

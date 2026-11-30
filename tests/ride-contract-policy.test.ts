@@ -7,6 +7,7 @@ import {
   rideOfferCompensationTermsSchema,
   rideContextSchema,
   rideDestinationColumnsSchema,
+  rideOfferForOwnerSchema,
   rideOfferCreateSchema,
   rideRequestAudienceCommandSchema,
   rideRequestCommunityFeedSchema,
@@ -26,6 +27,11 @@ import {
 } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
 const now = "2026-08-30T12:00:00.000Z";
+
+test("Ride owner contract preserves the custom destination location for editing", () => {
+  const owner = { ...validPublicOffer(), driverUserId: "driver-1", participations: [], customDestinationLocation: { latitude: 36.8, longitude: 10.2 } };
+  assert.deepEqual(rideOfferForOwnerSchema.parse(owner).customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+});
 
 test("custom Ride destination retains a complete confirmed coordinate pair", () => {
   const parsed = rideOfferCreateSchema.parse({
