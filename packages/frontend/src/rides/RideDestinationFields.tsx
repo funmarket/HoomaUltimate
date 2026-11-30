@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { PublicEvent } from "@hooma/contracts/events";
 import type { RideContext, RideDestinationInput } from "@hooma/contracts/rides";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
@@ -7,6 +7,10 @@ import { createEventApi } from "../events/api";
 import { createPlayApi } from "../events/play-api";
 import { createPlacesApi } from "../places/api";
 import type { DestinationFormState } from "./ride-view-model";
+
+const OsmLocationPicker = lazy(() =>
+  import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
+);
 
 export function RideDestinationFields({
   context,
@@ -25,6 +29,7 @@ export function RideDestinationFields({
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [placesLoading, setPlacesLoading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const eventDestinationEnabled = context !== "GENERAL";
 
   useEffect(() => {
@@ -141,17 +146,48 @@ export function RideDestinationFields({
       ) : null}
 
       {destination.type === "CUSTOM" ? (
-        <label className="ride-field">
-          <span>Destination label</span>
-          <input
-            value={destination.customDestinationLabel}
-            onChange={(event) =>
-              onChange({ ...destination, customDestinationLabel: event.target.value })
-            }
-            placeholder="Stade Olympique, Fan Zone, derby night..."
-            required
-          />
-        </label>
+        <div>
+          <label className="ride-field">
+            <span>Destination address or place</span>
+            <input
+              value={destination.customDestinationLabel}
+              onChange={(event) =>
+                onChange({
+                  ...destination,
+                  customDestinationLabel: event.target.value,
+                  customDestinationLocation: null,
+                })
+              }
+              placeholder="Stade Olympique, Fan Zone, derby night..."
+              required
+            />
+          </label>
+          <p>
+            {destination.customDestinationLocation
+              ? "Map location confirmed."
+              : "Map location is optional. Choose a point to show it on the map."}
+          </p>
+          <p>Changing the address clears the confirmed map location. Please choose it again.</p>
+          <p>
+            For Ride offers, the confirmed destination is visible on the public map. Pickup and
+            meeting points remain private.
+          </p>
+          <button type="button" className="ride-button" onClick={() => setPickerOpen(true)}>
+            Choose on map
+          </button>
+          {pickerOpen ? (
+            <Suspense fallback={<p>Loading map…</p>}>
+              <OsmLocationPicker
+                initial={destination.customDestinationLocation ?? null}
+                onCancel={() => setPickerOpen(false)}
+                onConfirm={(point) => {
+                  onChange({ ...destination, customDestinationLocation: point });
+                  setPickerOpen(false);
+                }}
+              />
+            </Suspense>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

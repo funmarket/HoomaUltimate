@@ -582,7 +582,8 @@ that slice. Ride was outside this original decision; the later Ride extension is
 directions, shared Web/Telegram presentation and current Ride privacy boundaries.
 
 **Product-owner-approved extension:** Ride offer detail may use the shared renderer through a
-Ride-owned public map-location projection. It resolves only approved canonical Place coordinates
-(direct Place destinations or an Event's linked Place), keeps coordinates out of the ordinary
-public offer projection, does not geocode custom labels, and leaves exact meeting-point access
-behind the existing Ride authorization. The existing public map-preview image remains the fallback.
+Ride-owned public map-location projection. It resolves approved canonical Place coordinates
+(direct Place destinations or an Event's linked Place) and confirmed Ride-owned custom offer
+destinations. It keeps coordinates out of the ordinary public offer projection, does not geocode
+custom labels, and leaves exact meeting-point access behind existing Ride authorization. Custom
+request coordinates are owner-only. The existing public map-preview image remains the fallback.

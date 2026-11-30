@@ -26,5 +26,6 @@ export interface RidePlaceReferenceReader {
 export interface RideDestinationMapLocationReader {
   resolvePublicRideDestinationMapLocation(
     destination: RideDestinationSummary,
+    offerId?: string,
   ): Promise<PublicRideMapLocation | null>;
 }

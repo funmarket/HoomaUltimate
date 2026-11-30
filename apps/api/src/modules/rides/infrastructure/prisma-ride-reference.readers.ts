@@ -46,8 +46,28 @@ export class PrismaRideReferenceReader
 
   async resolvePublicRideDestinationMapLocation(
     destination: RideDestinationSummary,
+    offerId?: string,
   ): Promise<PublicRideMapLocation | null> {
-    if (destination.type === "CUSTOM") return null;
+    if (destination.type === "CUSTOM") {
+      if (!offerId) return null;
+      const offer = await this.db.rideOffer.findFirst({
+        where: {
+          id: offerId,
+          status: { in: ["OPEN", "FULL", "DEPARTED"] },
+          customDestinationLabel: { not: null },
+        },
+        select: { customDestinationLatitude: true, customDestinationLongitude: true },
+      });
+      return publicMapLocation(
+        destination.label,
+        offer
+          ? {
+              latitude: offer.customDestinationLatitude,
+              longitude: offer.customDestinationLongitude,
+            }
+          : null,
+      );
+    }
 
     if (destination.type === "PLACE") {
       const place = await this.db.place.findFirst({

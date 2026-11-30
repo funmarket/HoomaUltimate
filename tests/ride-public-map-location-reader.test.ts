@@ -3,6 +3,24 @@ import test from "node:test";
 import type { PrismaClient } from "@hooma/database";
 import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-reference.readers.js";
 
+test("Ride map projection reads the public offer's confirmed custom destination", async () => {
+  const reader = new PrismaRideReferenceReader({
+    rideOffer: {
+      findFirst: async () => ({
+        customDestinationLatitude: 36.8,
+        customDestinationLongitude: 10.2,
+      }),
+    },
+  } as unknown as PrismaClient);
+  assert.deepEqual(
+    await reader.resolvePublicRideDestinationMapLocation(
+      { type: "CUSTOM", label: "Tunis" },
+      "offer-1",
+    ),
+    { label: "Tunis", latitude: 36.8, longitude: 10.2 },
+  );
+});
+
 test("Ride map projection reads coordinates only from an approved, public Place", async () => {
   let placeQuery: unknown;
   const reader = new PrismaRideReferenceReader({
