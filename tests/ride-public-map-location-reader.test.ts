@@ -7,6 +7,7 @@ test("Ride map projection reads the public offer's confirmed custom destination"
   const reader = new PrismaRideReferenceReader({
     rideOffer: {
       findFirst: async () => ({
+        customDestinationLabel: "Updated Tunis",
         customDestinationLatitude: 36.8,
         customDestinationLongitude: 10.2,
       }),
@@ -17,7 +18,7 @@ test("Ride map projection reads the public offer's confirmed custom destination"
       { type: "CUSTOM", label: "Tunis" },
       "offer-1",
     ),
-    { label: "Tunis", latitude: 36.8, longitude: 10.2 },
+    { label: "Updated Tunis", latitude: 36.8, longitude: 10.2 },
   );
 });
 

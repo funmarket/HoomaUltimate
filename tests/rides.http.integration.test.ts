@@ -46,20 +46,8 @@ function futureDate(minutesFromNow: number) {
   return new Date(Date.now() + minutesFromNow * 60_000).toISOString();
 }
 
-function createRideTestContainer() {
-  const container = createContainer(config);
-  // These tests exercise Ride auth and persistence, not Redis rate limiting.
-  container.apiRateLimiter.consume = async () => ({
-    allowed: true,
-    limit: 6000,
-    remaining: 5999,
-    retryAfterSeconds: 60,
-  });
-  return container;
-}
-
 test("Ride HTTP APIs expose public/member flows without leaking private Ride state", async () => {
-  const container = createRideTestContainer();
+  const container = createContainer(config);
   const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -427,7 +415,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
 });
 
 test("Ride My Rides reconstructs authenticated actor activity without leaking private meeting points", async () => {
-  const container = createRideTestContainer();
+  const container = createContainer(config);
   const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));

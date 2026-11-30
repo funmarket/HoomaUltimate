@@ -56,17 +56,17 @@ export class PrismaRideReferenceReader
           status: { in: ["OPEN", "FULL", "DEPARTED"] },
           customDestinationLabel: { not: null },
         },
-        select: { customDestinationLatitude: true, customDestinationLongitude: true },
+        select: {
+          customDestinationLabel: true,
+          customDestinationLatitude: true,
+          customDestinationLongitude: true,
+        },
       });
-      return publicMapLocation(
-        destination.label,
-        offer
-          ? {
-              latitude: offer.customDestinationLatitude,
-              longitude: offer.customDestinationLongitude,
-            }
-          : null,
-      );
+      if (!offer || offer.customDestinationLabel === null) return null;
+      return publicMapLocation(offer.customDestinationLabel, {
+        latitude: offer.customDestinationLatitude,
+        longitude: offer.customDestinationLongitude,
+      });
     }
 
     if (destination.type === "PLACE") {

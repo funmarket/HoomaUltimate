@@ -108,3 +108,33 @@
     animation: none;
   }
 }
+
+.osm-location-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.osm-location-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.osm-location-picker__button,
+.osm-location-picker__confirm {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.osm-location-picker__confirm {
+  font-weight: 600;
+}
+
+.osm-location-picker__actions button:disabled {
+  opacity: 0.5;
+}

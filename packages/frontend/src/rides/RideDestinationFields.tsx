@@ -82,6 +82,7 @@ export function RideDestinationFields({
   }, [destination.type, placesApi]);
 
   function setType(type: RideDestinationInput["type"]) {
+    setPickerOpen(false);
     onChange({ type, eventId: "", placeId: "", customDestinationLabel: "" });
   }
 
@@ -151,13 +152,14 @@ export function RideDestinationFields({
             <span>Destination address or place</span>
             <input
               value={destination.customDestinationLabel}
-              onChange={(event) =>
+              onChange={(event) => {
+                setPickerOpen(false);
                 onChange({
                   ...destination,
                   customDestinationLabel: event.target.value,
                   customDestinationLocation: null,
-                })
-              }
+                });
+              }}
               placeholder="Stade Olympique, Fan Zone, derby night..."
               required
             />
@@ -178,6 +180,7 @@ export function RideDestinationFields({
           {pickerOpen ? (
             <Suspense fallback={<p>Loading map…</p>}>
               <OsmLocationPicker
+                label={destination.customDestinationLabel || "Custom destination"}
                 initial={destination.customDestinationLocation ?? null}
                 onCancel={() => setPickerOpen(false)}
                 onConfirm={(point) => {
