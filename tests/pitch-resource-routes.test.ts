@@ -51,7 +51,12 @@ test("Pitch resource routes validate input and use the authenticated owner", asy
     next();
   });
   app.use(
-    createPitchMemberRouter({} as PitchSuggestionService, {} as PitchOwnerService, resources),
+    createPitchMemberRouter(
+      {} as PitchSuggestionService,
+      {} as PitchOwnerService,
+      resources,
+      {} as never,
+    ),
   );
   app.use(
     (

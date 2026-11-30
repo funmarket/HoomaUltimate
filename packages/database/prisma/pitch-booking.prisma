@@ -11,6 +11,24 @@ enum PitchEnvironment {
   COVERED
 }
 
+enum PitchWeekday {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum PitchScheduleBlockReason {
+  OWNER_BLOCK
+  PHONE_RESERVATION
+  MAINTENANCE
+  PRIVATE_EVENT
+  CLOSED
+}
+
 model PitchResource {
   id                   String           @id @default(cuid())
   pitchCapabilityId    String
@@ -25,6 +43,36 @@ model PitchResource {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
   pitchCapability      PlaceCapability  @relation(fields: [pitchCapabilityId], references: [id], onDelete: Restrict)
+  schedules            PitchResourceSchedule[]
+  scheduleBlocks       PitchScheduleBlock[]
 
   @@index([pitchCapabilityId, archivedAt, sortOrder, createdAt])
+}
+
+model PitchResourceSchedule {
+  id          String        @id @default(cuid())
+  resourceId  String
+  weekday     PitchWeekday
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  resource    PitchResource @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@index([resourceId, weekday, startMinute])
+}
+
+model PitchScheduleBlock {
+  id          String                   @id @default(cuid())
+  resourceId  String
+  startsAt    DateTime
+  endsAt      DateTime
+  reason      PitchScheduleBlockReason
+  note        String?                  @db.VarChar(1000)
+  cancelledAt DateTime?
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  resource    PitchResource            @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@index([resourceId, cancelledAt, startsAt, endsAt])
 }
