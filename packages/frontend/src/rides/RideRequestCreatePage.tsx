@@ -204,6 +204,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   }, [editing, hoomaApi]);
 
   const readOnly =
+    existingRequest?.status === "MATCHED" ||
     existingRequest?.status === "CANCELLED" ||
     existingRequest?.status === "EXPIRED" ||
     existingRequest?.status === "COMPLETED";
@@ -520,14 +521,18 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               <p className="muted">No public Ride requests yet.</p>
             ) : null}
             {publicRequests.map((requestItem) => (
-              <article className="ride-request-row" key={requestItem.id}>
+              <a
+                className="ride-request-row"
+                href={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
+                key={requestItem.id}
+              >
                 <strong>{destinationLabel(requestItem.destination)}</strong>
                 <span>
                   {requestItem.pickupAreaLabel} - {requestItem.passengerCount} passenger
                   {requestItem.passengerCount === 1 ? "" : "s"}
                 </span>
                 <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
-              </article>
+              </a>
             ))}
           </section>
         ) : null}

@@ -1,4 +1,35 @@
 const MAX_TIMEOUT_MS = 2_147_000_000;
+const RIDE_REFRESH_INTERVAL_MS = 30_000;
+
+export function startRideLifecycleRefresh(refresh: () => void | Promise<void>): () => void {
+  let active = true;
+  let inFlight = false;
+  let timer = 0;
+  const schedule = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void run(), RIDE_REFRESH_INTERVAL_MS);
+  };
+  const run = async () => {
+    if (!active || inFlight) return;
+    inFlight = true;
+    try {
+      await refresh();
+    } finally {
+      inFlight = false;
+      if (active) schedule();
+    }
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") run();
+  };
+  schedule();
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    active = false;
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
 
 export function nextRideDiscoveryRefreshDelay(
   timestamps: readonly string[],

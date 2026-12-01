@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideSectionHeader } from "./RideSectionHeader";
-import { rideContextFromQuery } from "./RideContextSelector";
+import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
-import { nextRideDiscoveryRefreshDelay } from "./ride-discovery-refresh";
+import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 export function RideRequestsPage() {
   const { transport } = useHoomaFrontend();
@@ -15,47 +15,77 @@ export function RideRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const pageGeneration = useRef(0);
   const context = rideContextFromQuery();
   useEffect(() => {
     let active = true;
+    const generation = ++pageGeneration.current;
     void api
       .listRequests({ limit: 30, ...(context ? { context } : {}) })
       .then((page) => {
-        if (active) {
+        if (active && generation === pageGeneration.current) {
           setItems(page.items);
           setCursor(page.nextCursor);
         }
       })
       .catch((reason) => {
-        if (active) setError(errorMessage(reason, "Ride requests could not be loaded"));
+        if (active && generation === pageGeneration.current)
+          setError(errorMessage(reason, "Ride requests could not be loaded"));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && generation === pageGeneration.current) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [api, context]);
+  useEffect(
+    () =>
+      startRideLifecycleRefresh(async () => {
+        const generation = ++pageGeneration.current;
+        try {
+          const page = await api.listRequests({ limit: 30, ...(context ? { context } : {}) });
+          if (generation !== pageGeneration.current) return;
+          setItems(page.items);
+          setCursor(page.nextCursor);
+          setError("");
+        } catch (reason) {
+          if (generation === pageGeneration.current)
+            setError(errorMessage(reason, "Ride requests could not be refreshed"));
+        }
+      }),
+    [api, context],
+  );
   useEffect(() => {
     const delay = nextRideDiscoveryRefreshDelay(items.map((item) => item.expiresAt));
     if (delay === null) return;
     const timer = window.setTimeout(() => {
+      const generation = ++pageGeneration.current;
       void api
         .listRequests({ limit: 30, ...(context ? { context } : {}) })
         .then((page) => {
+          if (generation !== pageGeneration.current) return;
           setItems(page.items);
           setCursor(page.nextCursor);
         })
-        .catch((reason) => setError(errorMessage(reason, "Ride requests could not be refreshed")));
+        .catch((reason) => {
+          if (generation === pageGeneration.current)
+            setError(errorMessage(reason, "Ride requests could not be refreshed"));
+        });
     }, delay);
     return () => window.clearTimeout(timer);
   }, [api, context, items]);
   async function more() {
     if (!cursor || busy) return;
     setBusy(true);
+    const generation = pageGeneration.current;
     try {
       const page = await api.listRequests({ limit: 30, cursor, ...(context ? { context } : {}) });
-      setItems((current) => [...current, ...page.items]);
+      if (generation !== pageGeneration.current) return;
+      setItems((current) => [
+        ...current,
+        ...page.items.filter((item) => !current.some((existing) => existing.id === item.id)),
+      ]);
       setCursor(page.nextCursor);
     } catch (reason) {
       setError(errorMessage(reason, "More Ride requests could not be loaded"));
@@ -70,7 +100,7 @@ export function RideRequestsPage() {
           eyebrow="RIDE REQUESTS"
           title="People looking for a Ride"
           body="Browse active public requests. Exact pickup locations remain private."
-          actionHref="/rides/request"
+          actionHref={`/rides/request${contextQuery(context)}`}
           actionLabel="Request a Ride"
         />
         {loading ? <p className="ride-state panel">Loading Ride requests…</p> : null}

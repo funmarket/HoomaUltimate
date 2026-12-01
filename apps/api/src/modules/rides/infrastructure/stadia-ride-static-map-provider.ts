@@ -47,7 +47,7 @@ export class StadiaRideStaticMapProvider implements RideStaticMapProvider {
     url.searchParams.set("text", text);
     url.searchParams.set("size", "5");
     const response = await this.request(url);
-    if (!response?.ok) return [];
+    if (!response?.ok) throw new Error("Stadia geocoding request failed");
     const payload = (await response.json()) as StadiaGeocodeResponse;
     return (payload.features ?? []).flatMap((feature) => {
       const coordinates = feature.geometry?.coordinates;
@@ -66,7 +66,7 @@ export class StadiaRideStaticMapProvider implements RideStaticMapProvider {
     url.searchParams.set("point.lon", String(coordinates.longitude));
     url.searchParams.set("size", "1");
     const response = await this.request(url);
-    if (!response?.ok) return null;
+    if (!response?.ok) throw new Error("Stadia reverse geocoding request failed");
     const payload = (await response.json()) as StadiaGeocodeResponse;
     const feature = payload.features?.[0];
     const label = feature?.properties?.label ?? feature?.properties?.name;

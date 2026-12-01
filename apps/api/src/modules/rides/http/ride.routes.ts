@@ -230,6 +230,21 @@ export function createRideMemberRouter(service: RideService): Router {
     }),
   );
 
+  router.get(
+    "/offers/:offerId/photo",
+    asyncHandler(async (request, response) => {
+      const photo = await service.getAuthorizedOfferVehiclePhoto(
+        getAuth(request).userId,
+        String(request.params.offerId),
+      );
+      response
+        .type(photo.contentType)
+        .set("cache-control", "private, no-store")
+        .set("content-length", String(photo.sizeBytes))
+        .send(Buffer.from(photo.body));
+    }),
+  );
+
   router.patch(
     "/offers/:offerId",
     asyncHandler(async (request, response) => {

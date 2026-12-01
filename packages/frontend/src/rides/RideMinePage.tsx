@@ -28,14 +28,12 @@ function requestAudienceLabel(request: RideRequestForOwner): string {
   return `${request.audience.communities.length} HOOMAs`;
 }
 
-function canEditOffer(status: string): boolean {
-  return status !== "CANCELLED" && status !== "EXPIRED" && status !== "COMPLETED";
+function canEditOffer(offer: RideMine["offers"]["items"][number]): boolean {
+  return ["OPEN", "FULL"].includes(offer.status) && Date.parse(offer.departureAt) > Date.now();
 }
 
-function canEditRequest(status: string): boolean {
-  return (
-    status !== "MATCHED" && status !== "CANCELLED" && status !== "EXPIRED" && status !== "COMPLETED"
-  );
+function canEditRequest(request: RideRequestForOwner): boolean {
+  return request.status === "OPEN" && Date.parse(request.expiresAt) > Date.now();
 }
 
 export function RideMinePage() {
@@ -164,7 +162,7 @@ export function RideMinePage() {
                         <a className="ride-link" href={`/rides/offers/${offer.id}`}>
                           Manage offer
                         </a>
-                        {canEditOffer(offer.status) ? (
+                        {canEditOffer(offer) ? (
                           <a className="ride-link" href={`/rides/offers/${offer.id}/edit`}>
                             Edit offer
                           </a>
@@ -214,7 +212,7 @@ export function RideMinePage() {
                         >
                           View request
                         </a>
-                        {canEditRequest(request.status) ? (
+                        {canEditRequest(request) ? (
                           <>
                             <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
                               Edit request

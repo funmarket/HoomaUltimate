@@ -287,10 +287,8 @@ export class PrismaRideOfferRepository
     const row = await this.db.rideOffer.findFirst({
       where: {
         id: rideOfferId,
-        OR: [
-          { status: { in: ["OPEN", "FULL"] }, departureAt: { gt: now } },
-          { status: "DEPARTED" },
-        ],
+        status: { in: ["OPEN", "FULL"] },
+        departureAt: { gt: now },
       },
       select: publicRideOfferSelect,
     });

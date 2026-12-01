@@ -34,6 +34,36 @@ test("Ride owner can save and reload a confirmed custom destination without expo
   }
 });
 
+test("departed and cutoff-past Offers remain history but leave public detail and discovery", async () => {
+  const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
+  try {
+    await db.rideOffer.update({ where: { id: fixture.offer.id }, data: { status: "DEPARTED" } });
+    assert.equal(await offerRepository.getPublic(fixture.offer.id), null);
+    assert.equal(
+      (await offerRepository.getAuthorizedHistory(fixture.offer.id, fixture.driver.id))?.status,
+      "DEPARTED",
+    );
+    assert.equal(
+      (await offerRepository.listPublic({ limit: 100 })).items.some(
+        (item) => item.id === fixture.offer.id,
+      ),
+      false,
+    );
+
+    await db.rideOffer.update({
+      where: { id: fixture.offer.id },
+      data: { status: "OPEN", departureAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal(await offerRepository.getPublic(fixture.offer.id), null);
+    assert.equal(
+      (await offerRepository.getAuthorizedHistory(fixture.offer.id, fixture.driver.id))?.status,
+      "OPEN",
+    );
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
 test("Ride request owner retains destination coordinates while public projection omits them", async () => {
   const requester = await db.user.create({ data: {} });
   const request = await requestRepository.create(requester.id, {

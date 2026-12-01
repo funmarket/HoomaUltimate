@@ -24,5 +24,14 @@ export interface RidePlaceReferenceReader {
 }
 
 export interface RideDestinationMapLocationReader {
-  resolvePublicRideDestinationMapLocation(offerId: string): Promise<PublicRideMapLocation | null>;
+  resolvePublicRideDestinationMapLocation(
+    offerId: string,
+  ): Promise<RidePublicDestinationMapData | null>;
+}
+
+export interface RidePublicDestinationMapData {
+  readonly destinationLabel: string | null;
+  readonly originAreaLabel: string;
+  readonly searchText: string | null;
+  readonly location: PublicRideMapLocation | null;
 }

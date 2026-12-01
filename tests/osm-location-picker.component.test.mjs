@@ -73,6 +73,8 @@ const { OsmLocationPicker } = await import("../packages/frontend/src/maps/OsmLoc
 const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
 const { RideDestinationFields } =
   await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
+const { RideRequestDetailPage } =
+  await import("../packages/frontend/src/rides/RideRequestDetailPage.tsx");
 
 test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
   const confirmed = [],
@@ -118,6 +120,156 @@ test("picker stages click/drag/center selections and only commits labeled locati
     cleanup();
   }
   assert.equal(maps.at(-1).removed, true);
+});
+
+test("search selection clears obsolete reverse lookup state and stale reverse results cannot replace it", async () => {
+  let resolveReverse;
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
+      reverseLocation: () =>
+        new Promise((resolve) => {
+          resolveReverse = resolve;
+        }),
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "New candidate" },
+    });
+    fireEvent.click(view.getByText("Search"));
+    fireEvent.click(await view.findByText("New candidate"));
+    assert.equal(view.getByText("Confirm location").disabled, false);
+    await act(async () => resolveReverse({ label: "Old point", latitude: 36, longitude: 10 }));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 41, longitude: 12, label: "New candidate" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("editing a newer search query prevents delayed candidates from the earlier query", async () => {
+  let resolveFirst;
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: (query) =>
+        query === "First"
+          ? new Promise((resolve) => (resolveFirst = resolve))
+          : Promise.resolve([]),
+      reverseLocation: async () => null,
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    const input = view.getByLabelText("Address or place");
+    fireEvent.change(input, { target: { value: "First" } });
+    fireEvent.click(view.getByText("Search"));
+    fireEvent.change(input, { target: { value: "Second" } });
+    await act(async () =>
+      resolveFirst([{ label: "Stale First result", latitude: 36, longitude: 10 }]),
+    );
+    assert.equal(view.queryByText("Stale First result"), null);
+  } finally {
+    cleanup();
+  }
+});
+
+test("picker search does not nest forms or submit its containing Ride form", async () => {
+  let parentSubmits = 0;
+  const searches = [];
+  const view = render(
+    React.createElement(
+      "form",
+      {
+        onSubmit: (event) => {
+          event.preventDefault();
+          parentSubmits++;
+        },
+      },
+      React.createElement(OsmLocationPicker, {
+        initial: null,
+        searchLocations: async (query) => {
+          searches.push(query);
+          return [{ label: query, latitude: 41, longitude: 12 }];
+        },
+        reverseLocation: async () => null,
+        onConfirm() {},
+        onCancel() {},
+      }),
+    ),
+  );
+  try {
+    assert.equal(view.container.querySelectorAll("form").length, 1);
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "Search result" },
+    });
+    fireEvent.click(view.getByText("Search"));
+    await view.findByText("Search result");
+    assert.equal(parentSubmits, 0);
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "Enter result" },
+    });
+    fireEvent.keyDown(view.getByLabelText("Address or place"), { key: "Enter", code: "Enter" });
+    await view.findByText("Enter result");
+    assert.deepEqual(searches, ["Search result", "Enter result"]);
+    assert.equal(parentSubmits, 0);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Request owner data and controls load independently of successful public detail", async () => {
+  const previousFetch = globalThis.fetch;
+  const publicRequest = {
+    id: "request-1",
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Tunis" },
+    pickupAreaLabel: "Central Tunis",
+    desiredDepartureAt: "2026-12-02T12:00:00.000Z",
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: "2026-12-03T12:00:00.000Z",
+    createdAt: "2026-12-01T12:00:00.000Z",
+    updatedAt: "2026-12-01T12:00:00.000Z",
+  };
+  const ownerRequest = {
+    ...publicRequest,
+    requesterUserId: "owner-1",
+    audience: { scope: "GLOBAL" },
+    pickupLocation: { label: "Private address", latitude: 36, longitude: 10 },
+  };
+  const requestedUrls = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    const body = url.includes("/manage") ? ownerRequest : publicRequest;
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
+    ),
+  );
+  try {
+    await view.findByText("Private pickup: Private address");
+    assert.ok(requestedUrls.some((url) => url.endsWith("/api/v1/rides/requests/request-1/manage")));
+    assert.ok(view.getByText("Edit request"));
+    assert.ok(view.getByText("Mark matched"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice", async () => {

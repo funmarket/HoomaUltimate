@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideOffer } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -6,7 +6,7 @@ import { RideOfferCard } from "./RideOfferCard";
 import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { errorMessage } from "./ride-view-model";
-import { nextRideDiscoveryRefreshDelay } from "./ride-discovery-refresh";
+import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 export function RideOffersPage() {
   const { transport } = useHoomaFrontend();
@@ -16,42 +16,71 @@ export function RideOffersPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const pageGeneration = useRef(0);
   const rideContext = rideContextFromQuery();
 
   useEffect(() => {
     let active = true;
+    const generation = ++pageGeneration.current;
     setLoading(true);
     setError("");
     void api
       .listOffers({ limit: 30, ...(rideContext ? { context: rideContext } : {}) })
       .then((page) => {
-        if (active) {
+        if (active && generation === pageGeneration.current) {
           setOffers(page.items);
           setNextCursor(page.nextCursor);
         }
       })
       .catch((reason) => {
-        if (active) setError(errorMessage(reason, "Ride offers could not be loaded"));
+        if (active && generation === pageGeneration.current)
+          setError(errorMessage(reason, "Ride offers could not be loaded"));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && generation === pageGeneration.current) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [api, rideContext]);
 
+  useEffect(
+    () =>
+      startRideLifecycleRefresh(async () => {
+        const generation = ++pageGeneration.current;
+        try {
+          const page = await api.listOffers({
+            limit: 30,
+            ...(rideContext ? { context: rideContext } : {}),
+          });
+          if (generation !== pageGeneration.current) return;
+          setOffers(page.items);
+          setNextCursor(page.nextCursor);
+          setError("");
+        } catch (reason) {
+          if (generation === pageGeneration.current)
+            setError(errorMessage(reason, "Ride offers could not be refreshed"));
+        }
+      }),
+    [api, rideContext],
+  );
+
   useEffect(() => {
     const delay = nextRideDiscoveryRefreshDelay(offers.map((offer) => offer.departureAt));
     if (delay === null) return;
     const timer = window.setTimeout(() => {
+      const generation = ++pageGeneration.current;
       void api
         .listOffers({ limit: 30, ...(rideContext ? { context: rideContext } : {}) })
         .then((page) => {
+          if (generation !== pageGeneration.current) return;
           setOffers(page.items);
           setNextCursor(page.nextCursor);
         })
-        .catch((reason) => setError(errorMessage(reason, "Ride offers could not be refreshed")));
+        .catch((reason) => {
+          if (generation === pageGeneration.current)
+            setError(errorMessage(reason, "Ride offers could not be refreshed"));
+        });
     }, delay);
     return () => window.clearTimeout(timer);
   }, [api, offers, rideContext]);
@@ -60,13 +89,18 @@ export function RideOffersPage() {
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
+    const generation = pageGeneration.current;
     try {
       const page = await api.listOffers({
         limit: 30,
         cursor: nextCursor,
         ...(rideContext ? { context: rideContext } : {}),
       });
-      setOffers((current) => [...current, ...page.items]);
+      if (generation !== pageGeneration.current) return;
+      setOffers((current) => [
+        ...current,
+        ...page.items.filter((item) => !current.some((existing) => existing.id === item.id)),
+      ]);
       setNextCursor(page.nextCursor);
     } catch (reason) {
       setError(errorMessage(reason, "More Ride offers could not be loaded"));

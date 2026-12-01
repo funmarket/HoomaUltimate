@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { osmRasterStyle } from "./osm-raster-style";
-import type { RideLocationSearchResult } from "@hooma/contracts/rides";
 
 setWorkerUrl(workerUrl);
 
 export type MapPoint = { readonly latitude: number; readonly longitude: number };
+export type LocationSearchResult = MapPoint & { readonly label: string };
 
 export function OsmLocationPicker({
   initial,
@@ -19,11 +19,11 @@ export function OsmLocationPicker({
 }: {
   readonly initial: MapPoint | null;
   readonly initialLabel?: string | null;
-  readonly searchLocations: (query: string) => Promise<readonly RideLocationSearchResult[]>;
+  readonly searchLocations: (query: string) => Promise<readonly LocationSearchResult[]>;
   readonly reverseLocation: (
     latitude: number,
     longitude: number,
-  ) => Promise<RideLocationSearchResult | null>;
+  ) => Promise<LocationSearchResult | null>;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
 }) {
@@ -38,7 +38,7 @@ export function OsmLocationPicker({
   const [point, setPoint] = useState<MapPoint | null>(initial);
   const [label, setLabel] = useState(initialLabel ?? "");
   const [search, setSearch] = useState(initialLabel ?? "");
-  const [results, setResults] = useState<readonly RideLocationSearchResult[]>([]);
+  const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState("");
 
@@ -85,7 +85,7 @@ export function OsmLocationPicker({
           })
           .catch(() => {
             if (activeRef.current && version === selectionVersion.current)
-              setError("Address lookup failed. Choose a search result or try again.");
+              setError("Address lookup is unavailable. Keep the last confirmed location or retry.");
           })
           .finally(() => {
             if (activeRef.current && version === selectionVersion.current) setResolving(false);
@@ -114,11 +114,11 @@ export function OsmLocationPicker({
     };
   }, []);
 
-  async function findLocations(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function findLocations() {
     setError("");
     setResults([]);
     const version = ++selectionVersion.current;
+    setResolving(false);
     try {
       const matches = await searchLocations(search.trim());
       if (!activeRef.current || version !== selectionVersion.current) return;
@@ -137,6 +137,7 @@ export function OsmLocationPicker({
     }
     setError("");
     const requestedVersion = ++selectionVersion.current;
+    setResolving(false);
     if (!navigator.geolocation) {
       setError("Current location is not available on this device.");
       return;
@@ -161,15 +162,29 @@ export function OsmLocationPicker({
   return (
     <div className="osm-location-picker">
       <p>Search an address or tap the map, then confirm the location.</p>
-      <form onSubmit={(event) => void findLocations(event)} className="osm-location-picker__search">
-        <label className="ride-field">
+      <div className="osm-location-picker__search">
+        <label className="osm-location-picker__field">
           <span>Address or place</span>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input
+            value={search}
+            onChange={(event) => {
+              selectionVersion.current++;
+              setSearch(event.target.value);
+              setResults([]);
+              setResolving(false);
+            }}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void findLocations();
+              }
+            }}
+          />
         </label>
-        <button type="submit" disabled={!search.trim()}>
+        <button type="button" disabled={!search.trim()} onClick={() => void findLocations()}>
           Search
         </button>
-      </form>
+      </div>
       {results.length ? (
         <ul className="osm-location-picker__results">
           {results.map((result, index) => (
@@ -179,6 +194,7 @@ export function OsmLocationPicker({
                 onClick={() => {
                   setError("");
                   setResults([]);
+                  setResolving(false);
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
                   selectRef.current?.(result.longitude, result.latitude, result.label);
                 }}

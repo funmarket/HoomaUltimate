@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 16416)
+Total output lines: 597
+
 # HOOMA — Architectural Decisions
 
 Status: **Active ADR index**
@@ -372,31 +375,7 @@ Ride owns ride offers, ride requests, participation, meeting-point privacy, wayp
 
 The governed Offer lifecycle is `OPEN | FULL | DEPARTED | COMPLETED | CANCELLED | EXPIRED`; Request lifecycle is `OPEN | MATCHED | COMPLETED | CANCELLED | EXPIRED`. Departure and Request expiry timestamps remove records from active discovery query-side immediately; the existing Worker persists expiry. Timestamps never imply actual departure/completion, and `MATCHED` remains incomplete. Transitions reconcile dependent participation states atomically. Closed records and dependencies remain available in authorized history and are not physically deleted. Public Request discovery/detail excludes `MATCHED`; Community detail additionally verifies active membership and audience.
 
-Ride origin, Request pickup and participation meeting points are distinct private location fields. The Ride location selector uses configured server-side geocoding and saves a readable label plus a complete coordinate pair. Public projections contain only coarse origin/pickup areas; exact Offer origin is driver/accepted-passenger readable through actual departure until completion, while exact Request pickup remains requester-only. Meeting points are mutable only by the driver for accepted participation before cutoff, and readable by that driver/passenger only while accepted and eligible/departed. Closure revokes private meeting-point access, including in history. Authorized private map transport must carry normal app authentication and must not use shared caches.
-
-Ride Offer and Request discovery pages and all three My Rides collections use cursor pagination. Request creation remains `/rides/request`; discovery and detail are `/rides/requests` and `/rides/requests/:requestId`. Community detail uses the existing audience and membership policy. Authorized owner/passenger historical Offer detail is read-only and does not restore private meeting-point access. Vehicle photo selection can precede creation; the upload attaches to the created Offer, and upload retry reuses that ID.
-
-Ride vehicle-photo bytes belong in object storage. Until a separate generic Media domain is authorized, Ride vehicle-photo metadata belongs to a single-purpose Ride-owned model; PostgreSQL must not store binary photos, base64 payloads, storage credentials, outbox photo bytes or polymorphic generic media ownership for this work.
-
-Requests owns help/resource requests and quantity-based partial claims. Active/accepted claim quantities must be concurrency-safe and must not exceed the requested quantity. More than one claimer is allowed while quantity remains; quantity-one requests naturally behave as single-claim requests through the same partial-claim rule. The older exclusive-claim wording is replaced by this governed quantity rule.
-
-The product owner's later Requests correction fixes the taxonomy root as exactly `SPORT | COMMUNITY`. SPORT reuses canonical `AthletesSport`; COMMUNITY is a parallel root and never requires a fake Sport. Standalone Requests defaults to All Requests, meaning no `requestType` filter; All Requests is a presentation/query state, not a third taxonomy root. Corrected taxonomy preserves root/subcategory/Need integrity, and SPORT additionally preserves sport/subcategory integrity. Every SPORT branch exposed to Requests has a governed Other/manual Need using per-Request `customNeed`, never a new global taxonomy row. Football Community Roles include Player, Goalkeeper, Coach, Assistant Coach, Referee, Training Session, Training Group and Training Partner. New sport-specific Needs stay Requests-only unless another surface is explicitly granted eligibility. Request create/filter UX follows the same progressive root, optional precise `fullAddress` is persisted without exposure in current Request read DTOs, and current Requests behavior includes server search, REQUESTS/PLAY/ATHLETES projections, mobile discovery/card presentation, projection-aware creation and detail/lifecycle presentation without transferring Requests ownership.
-
-This decision does not merge FundMe or Donations into Requests. FundMe/Fundraising and Donations are separately owned domains. Payments remains separately governed.
-
-**Reason:** The product is ready to replace honest Ride/Requests shells with real bounded functionality, but adjacent UI placement must not collapse Ride, Requests, Fundraising, Payments and Media into one generic implementation.
-
-## ADR-051 — Play match visibility is match-owned
-
-**Decision:** Play match discoverability is owned by `PlayEventDetails.visibility`, not by Community visibility and not by a generic Event visibility field. `OPEN` matches are discoverable through authenticated `/api/v1/play/open-matches` and viewable through authenticated `/api/v1/play/matches/:eventId`; `PRIVATE` matches are hidden from unrelated accounts and direct IDs cannot bypass the same Play access policy used for join, RSVP, cancellation, manager and invite lifecycle access.
-
-Public Event detail remains public for Watch/non-Play content only. The public Event detail endpoint must not expose Play match detail. Seeing or joining an OPEN Play match in a PRIVATE Community does not grant Community membership, member lists, admin controls, Whistle boards or other private Community resources.
-
-**Reason:** Play match recruitment privacy and Community content privacy are distinct product concepts. Keeping match visibility on PlayEventDetails preserves Watch behavior, avoids Community-driven Play discovery bugs, and prevents a second Event-wide visibility model.
-
-## ADR-052 — Community-scoped RideRequests project into HOOMA NOW
-
-**Decision:** A Community-scoped RideRequest is one Ride-owned canonical request whose current active state is projected into HOOMA NOW for explicitly authorized HOOMA Communities; Community and HOOMA NOW never copy, own, or independently manage that RideRequest.
+Ride origin, Request pickup and participation meeting points are distinct private location fields. The Ride location selector uses configured server-side geocoding and saves a readable label plus a complete coordinate pair. Public projections contain only coarse origin/pickup areas; exact Offer origin is driver/accepted-passenger readable through actual departure …1416 tokens truncated…st.
 
 RideRequest audiences are `GLOBAL` or `COMMUNITY`. User-facing `Everyone` creates a global RideRequest with zero Community targets. User-facing `One of my HOOMAs` creates a Community-scoped RideRequest for exactly one active requester membership. User-facing `All my HOOMAs` is a write-time command that resolves the requester's current active Community memberships into exact persisted Community audience rows; there is no persistent `ALL_MY_HOOMAS` flag and future joins do not expand old requests.
 

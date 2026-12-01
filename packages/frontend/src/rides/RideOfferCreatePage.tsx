@@ -45,6 +45,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [vehicleColor, setVehicleColor] = useState("");
   const [note, setNote] = useState("");
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
+  const vehiclePhotoInput = useRef<HTMLInputElement>(null);
   const vehiclePhotoPreview = useMemo(
     () => (vehiclePhotoFile ? URL.createObjectURL(vehiclePhotoFile) : null),
     [vehiclePhotoFile],
@@ -61,6 +62,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [savedPhotoRevision, setSavedPhotoRevision] = useState(0);
+  const [initialPhotoUpload, setInitialPhotoUpload] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -96,7 +98,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     };
   }, [api, offerId, protectedError]);
 
-  const readOnly = ["CANCELLED", "EXPIRED", "COMPLETED"].includes(existingOffer?.status ?? "");
+  const readOnly = Boolean(
+    existingOffer &&
+    (!["OPEN", "FULL"].includes(existingOffer.status) ||
+      Date.parse(existingOffer.departureAt) <= Date.now()),
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,6 +135,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
       const saved = offerId
         ? await api.updateOffer(offerId, updateInput)
         : await api.createOffer(baseInput);
+      if (!offerId && vehiclePhotoFile) setInitialPhotoUpload(true);
       setExistingOffer(saved);
       setSavedOffer(saved);
       if (!offerId && vehiclePhotoFile) {
@@ -140,6 +147,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           setError(
             `${protectedError(photoReason, "Vehicle photo upload failed")} The Ride offer was created; retry the photo below.`,
           );
+        } finally {
+          setInitialPhotoUpload(false);
         }
       }
     } catch (reason) {
@@ -208,7 +217,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           body={
             editing
               ? "Update the same canonical RideOffer. Existing passenger activity and accepted-seat safety rules remain authoritative."
-              : "Add an optional vehicle photo now. The Ride offer is saved first, then the photo is attached to that offer."
+              : "Choose an optional vehicle photo before publishing the Ride offer."
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
@@ -232,17 +241,22 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 ? "Your existing Ride offer was updated. Passenger activity stays attached to this same offer."
                 : "Your offer is live. You can add or replace the vehicle photo now."}
             </p>
-            <RideVehiclePhotoPanel
-              offerId={savedOffer.id}
-              hasVehiclePhoto={savedOffer.hasVehiclePhoto}
-              initialFile={vehiclePhotoFile}
-              onPhotoChange={(hasPhoto) => {
-                setSavedOffer((current) =>
-                  current ? { ...current, hasVehiclePhoto: hasPhoto } : current,
-                );
-                setSavedPhotoRevision((value) => value + 1);
-              }}
-            />
+            {initialPhotoUpload ? (
+              <p className="ride-state">Saving the selected vehicle photo…</p>
+            ) : (
+              <RideVehiclePhotoPanel
+                offerId={savedOffer.id}
+                hasVehiclePhoto={savedOffer.hasVehiclePhoto}
+                initialFile={vehiclePhotoFile}
+                onPhotoChange={(hasPhoto) => {
+                  setSavedOffer((current) =>
+                    current ? { ...current, hasVehiclePhoto: hasPhoto } : current,
+                  );
+                  setSavedPhotoRevision((value) => value + 1);
+                  setError("");
+                }}
+              />
+            )}
             <div className="ride-actions">
               <a
                 className="ride-button ride-button--primary"
@@ -340,6 +354,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 <label className="ride-field">
                   <span>Optional vehicle photo</span>
                   <input
+                    ref={vehiclePhotoInput}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     capture="environment"
@@ -352,6 +367,19 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                       src={vehiclePhotoPreview}
                       alt="Selected vehicle preview"
                     />
+                  ) : null}
+                  {vehiclePhotoFile ? (
+                    <button
+                      className="ride-button"
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setVehiclePhotoFile(null);
+                        if (vehiclePhotoInput.current) vehiclePhotoInput.current.value = "";
+                      }}
+                    >
+                      Remove selected photo
+                    </button>
                   ) : null}
                 </label>
               ) : null}

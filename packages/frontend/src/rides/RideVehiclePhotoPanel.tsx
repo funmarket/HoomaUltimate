@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 
@@ -6,11 +6,13 @@ export function RideVehiclePhotoPanel({
   offerId,
   hasVehiclePhoto,
   initialFile = null,
+  disabled = false,
   onPhotoChange,
 }: {
   readonly offerId: string;
   readonly hasVehiclePhoto: boolean;
   readonly initialFile?: File | null;
+  readonly disabled?: boolean;
   readonly onPhotoChange?: (hasPhoto: boolean) => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -19,6 +21,7 @@ export function RideVehiclePhotoPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
 
   useEffect(() => {
@@ -36,7 +39,9 @@ export function RideVehiclePhotoPanel({
     try {
       await api.replaceOfferVehiclePhoto(offerId, file);
       setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
       onPhotoChange?.(true);
+      setError("");
       setMessage("Vehicle photo saved.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to save vehicle photo"));
@@ -51,7 +56,10 @@ export function RideVehiclePhotoPanel({
     setError("");
     try {
       await api.deleteOfferVehiclePhoto(offerId);
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
       onPhotoChange?.(false);
+      setError("");
       setMessage("Vehicle photo removed.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to remove vehicle photo"));
@@ -69,9 +77,11 @@ export function RideVehiclePhotoPanel({
         <label className="ride-field">
           <span>{hasVehiclePhoto ? "Replace vehicle photo" : "Vehicle photo"}</span>
           <input
+            ref={fileInput}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             capture="environment"
+            disabled={disabled || busy}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
         </label>
@@ -79,7 +89,7 @@ export function RideVehiclePhotoPanel({
           <button
             className="ride-button ride-button--primary"
             type="submit"
-            disabled={!file || busy}
+            disabled={!file || busy || disabled}
           >
             {busy ? "Saving..." : "Upload photo"}
           </button>
@@ -87,7 +97,7 @@ export function RideVehiclePhotoPanel({
             <button
               className="ride-button"
               type="button"
-              disabled={busy}
+              disabled={busy || disabled}
               onClick={() => void removePhoto()}
             >
               Remove photo

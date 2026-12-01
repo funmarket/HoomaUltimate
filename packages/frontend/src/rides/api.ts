@@ -237,6 +237,10 @@ export function createRideApi(transport: HoomaTransport) {
       ),
     offerPhotoUrl: (offerId: string) =>
       `${transport.baseUrl}${publicRidePath(`/offers/${encodeURIComponent(offerId)}/photo`)}`,
+    authorizedOfferPhotoUrl: (offerId: string) =>
+      `${transport.baseUrl}${ridePath(`/offers/${encodeURIComponent(offerId)}/photo`)}`,
+    getAuthorizedOfferPhoto: (offerId: string) =>
+      requestBlob(transport, ridePath(`/offers/${encodeURIComponent(offerId)}/photo`)),
     offerMapPreviewUrl: (offerId: string) =>
       `${transport.baseUrl}${publicRidePath(`/offers/${encodeURIComponent(offerId)}/map`)}`,
     meetingPointMapPreviewUrl: (participationId: string) =>

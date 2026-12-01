@@ -582,6 +582,29 @@ test("RideService exposes public destination coordinates only through the map pr
   assert.equal("latitude" in (await fixture.service.getPublicOffer("offer-1")), false);
 });
 
+test("RideService reports unavailable geocoding instead of returning a successful empty search", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    fixture.service.searchRideLocations("Tunis"),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+  );
+  await assert.rejects(
+    fixture.service.reverseRideLocation(36, 10),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+  );
+});
+
+test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
+  const fixture = createServiceFixture();
+  fixture.mapLocations.missing = true;
+  await assert.rejects(
+    fixture.service.getPublicOfferMapLocation("offer-1"),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_OFFER_NOT_FOUND",
+  );
+});
+
 test("RideService returns no public map location when a destination has no canonical coordinates", async () => {
   const fixture = createServiceFixture();
   assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
@@ -631,9 +654,19 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
 
 class FakeRideDestinationMapLocationReader implements RideDestinationMapLocationReader {
   public location: PublicRideMapLocation | null = null;
+  public missing = false;
 
   async resolvePublicRideDestinationMapLocation() {
-    return this.location;
+    if (this.missing) return null;
+    const offer = publicOffer();
+    const destinationLabel =
+      offer.destination.type === "CUSTOM" ? offer.destination.label : "Public stadium";
+    return {
+      destinationLabel: this.location?.label ?? destinationLabel,
+      originAreaLabel: offer.originAreaLabel,
+      searchText: this.location?.label ?? destinationLabel,
+      location: this.location,
+    };
   }
 }
 

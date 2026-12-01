@@ -4,6 +4,7 @@ import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -14,24 +15,22 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [refreshToken, setRefreshToken] = useState(0);
+  useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
-    const load = communityId
-      ? api
-          .getCommunityRequest(communityId, requestId)
-          .then((request) => ({ request, owner: false }))
-      : api
-          .getRequest(requestId)
-          .then((request) => ({ request, owner: false }))
-          .catch(async (publicError) => {
-            try {
-              return { request: await api.manageRequest(requestId), owner: true };
-            } catch {
-              throw publicError;
-            }
-          });
+    setItem(null);
+    setIsOwner(false);
+    const load = Promise.allSettled([
+      communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
+      api.manageRequest(requestId),
+    ]).then(([publicResult, ownerResult]) => {
+      if (ownerResult.status === "fulfilled") return { request: ownerResult.value, owner: true };
+      if (publicResult.status === "fulfilled") return { request: publicResult.value, owner: false };
+      throw ownerResult.reason ?? publicResult.reason;
+    });
     void load
       .then((result) => {
         if (active) {
@@ -51,7 +50,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     return () => {
       active = false;
     };
-  }, [api, communityId, protectedError, requestId]);
+  }, [api, communityId, protectedError, requestId, refreshToken]);
   async function update(action: "match" | "complete" | "cancel") {
     setBusy(true);
     setError("");
@@ -83,6 +82,10 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       </div>
     );
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
+  const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
+  const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
+  const canUpdateLifecycle =
+    isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
@@ -103,7 +106,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           ) : null}
           {isOwner ? (
             <div className="ride-actions">
-              {item.status === "OPEN" ? (
+              {canEdit ? (
                 <>
                   <a
                     className="ride-button"
@@ -120,7 +123,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
                   </button>
                 </>
               ) : null}
-              {item.status === "OPEN" || item.status === "MATCHED" ? (
+              {canUpdateLifecycle ? (
                 <>
                   <button
                     className="ride-button"
@@ -137,6 +140,11 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
                     Cancel request
                   </button>
                 </>
+              ) : null}
+              {!requestUnexpired && item.status === "OPEN" ? (
+                <p className="muted">
+                  This Request has expired and is read-only while expiry processing completes.
+                </p>
               ) : null}
             </div>
           ) : null}

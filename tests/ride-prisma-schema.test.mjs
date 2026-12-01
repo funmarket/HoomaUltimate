@@ -62,6 +62,8 @@ test("Ride lifecycle and private coordinate-pair changes preserve records and en
   assert.match(privateLocationMigration, /RideMeetingPoint_coordinates_pair_check/);
   assert.match(privateLocationMigration, /RideOffer_origin_coordinates_pair_check/);
   assert.match(privateLocationMigration, /RideRequest_pickup_coordinates_pair_check/);
+  assert.match(privateLocationMigration, /coordinates_range_check/);
+  assert.equal((privateLocationMigration.match(/NOT VALID/g) ?? []).length, 6);
   assert.doesNotMatch(privateLocationMigration, /DELETE FROM|DROP TABLE|TRUNCATE/i);
 });
 

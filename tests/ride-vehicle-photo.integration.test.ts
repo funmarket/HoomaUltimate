@@ -463,6 +463,58 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
       ((await publicOfferAfterDelete.json()) as Record<string, unknown>).hasVehiclePhoto,
       false,
     );
+
+    const finalUpload = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/photo`, {
+      method: "PUT",
+      headers: imageHeaders(driver.cookie, "image/png"),
+      body: png,
+    });
+    assert.equal(finalUpload.status, 200);
+    const depart = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/depart`, {
+      method: "POST",
+      headers: jsonHeaders(driver.cookie),
+    });
+    assert.equal(depart.status, 200);
+    const complete = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/complete`, {
+      method: "POST",
+      headers: jsonHeaders(driver.cookie),
+    });
+    assert.equal(complete.status, 200);
+
+    assert.equal((await fetch(`${base}/api/public/v1/rides/offers/${rideOfferId}`)).status, 404);
+    assert.equal(
+      (await fetch(`${base}/api/public/v1/rides/offers/${rideOfferId}/photo`)).status,
+      404,
+    );
+    const ownerHistory = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/history`, {
+      headers: jsonHeaders(driver.cookie),
+    });
+    assert.equal(ownerHistory.status, 200);
+    const ownerPhoto = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/photo`, {
+      headers: jsonHeaders(driver.cookie),
+    });
+    assert.equal(ownerPhoto.status, 200);
+    assert.deepEqual(new Uint8Array(await ownerPhoto.arrayBuffer()), png);
+    assert.equal(
+      (
+        await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/history`, {
+          headers: jsonHeaders(outsider.cookie),
+        })
+      ).status,
+      404,
+    );
+    const closedReplacement = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/photo`, {
+      method: "PUT",
+      headers: imageHeaders(driver.cookie, "image/png"),
+      body: png,
+    });
+    assert.equal(closedReplacement.status, 409);
+    const closedRemoval = await fetch(`${base}/api/v1/rides/offers/${rideOfferId}/photo`, {
+      method: "DELETE",
+      headers: jsonHeaders(driver.cookie),
+    });
+    assert.equal(closedRemoval.status, 409);
+    assert.equal(await db.rideOfferVehiclePhoto.count({ where: { rideOfferId } }), 1);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

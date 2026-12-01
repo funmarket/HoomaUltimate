@@ -698,6 +698,11 @@
   padding-top: 12px;
 }
 
+.ride-request-row {
+  color: inherit;
+  text-decoration: none;
+}
+
 .ride-participation {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

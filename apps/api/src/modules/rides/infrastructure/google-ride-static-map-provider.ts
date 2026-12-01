@@ -32,8 +32,11 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
     url.searchParams.set("address", query.trim());
     url.searchParams.set("key", this.options.apiKey);
     const response = await this.request(url);
-    if (!response?.ok) return [];
+    if (!response?.ok) throw new Error("Google geocoding request failed");
     const payload = (await response.json()) as GoogleGeocodeResponse;
+    if (payload.status && payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
+      throw new Error("Google geocoding service rejected the request");
+    }
     return (payload.results ?? []).slice(0, 5).map((result) => ({
       label: result.formatted_address,
       latitude: result.geometry.location.lat,
@@ -46,8 +49,11 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
     url.searchParams.set("latlng", `${coordinates.latitude},${coordinates.longitude}`);
     url.searchParams.set("key", this.options.apiKey);
     const response = await this.request(url);
-    if (!response?.ok) return null;
+    if (!response?.ok) throw new Error("Google reverse geocoding request failed");
     const payload = (await response.json()) as GoogleGeocodeResponse;
+    if (payload.status && payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
+      throw new Error("Google geocoding service rejected the request");
+    }
     const label = payload.results?.[0]?.formatted_address;
     return label ? { label, ...coordinates } : null;
   }
@@ -121,6 +127,7 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
 }
 
 type GoogleGeocodeResponse = {
+  readonly status?: string;
   readonly results?: readonly {
     readonly formatted_address: string;
     readonly geometry: { readonly location: { readonly lat: number; readonly lng: number } };
