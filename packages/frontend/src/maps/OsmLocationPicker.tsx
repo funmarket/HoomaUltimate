@@ -43,6 +43,7 @@ export function OsmLocationPicker({
   const activeRef = useRef(false);
   const selectionVersion = useRef(0);
   const confirmedVersion = useRef<number | null>(null);
+  const labelEditedSinceSelection = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(
     initial && validPoint(initial) ? initial : null,
   );
@@ -70,13 +71,16 @@ export function OsmLocationPicker({
     setError("");
     const moved =
       point && (point.latitude !== normalized.latitude || point.longitude !== longitude);
+    const preserveEditedLabel = labelEditedSinceSelection.current;
     if (candidateLabel !== undefined) {
       if (!preserveLabelOnMove || !label.trim()) setLabel(candidateLabel);
-    } else if (!preserveLabelOnMove && moved) {
+    } else if (!preserveLabelOnMove && moved && !preserveEditedLabel) {
       // A description of a saved/search-selected private point cannot silently
-      // become the description of a different point.
+      // become the description of a different point unless the user entered a
+      // new description while an asynchronous selection was pending.
       setLabel("");
     }
+    labelEditedSinceSelection.current = false;
     const map = mapRef.current;
     if (!map) return;
     if (!markerRef.current) {
@@ -261,6 +265,7 @@ export function OsmLocationPicker({
           maxLength={labelMaxLength}
           onChange={(event) => {
             confirmedVersion.current = null;
+            labelEditedSinceSelection.current = true;
             setLabel(event.target.value);
           }}
         />

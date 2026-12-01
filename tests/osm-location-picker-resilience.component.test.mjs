@@ -440,3 +440,39 @@ test("entering a description while GPS is pending does not discard the requested
     cleanup();
   }
 });
+
+test("a new private-point description entered during GPS selection is preserved", async () => {
+  let finishGps;
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(done) {
+        finishGps = done;
+      },
+    },
+  });
+  const committed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 1, longitude: 2 },
+      initialLabel: "Old private point",
+      searchLocations: async () => [],
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    fireEvent.click(view.getByText("Use current location"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "New private point description" },
+    });
+    act(() => finishGps({ coords: { latitude: 36, longitude: 10 } }));
+    assert.equal(view.getByText("Confirm location").disabled, false);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(committed, [
+      { latitude: 36, longitude: 10, label: "New private point description" },
+    ]);
+  } finally {
+    cleanup();
+  }
+});
