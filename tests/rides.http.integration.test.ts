@@ -78,12 +78,38 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     });
     assert.equal(protectedOffer.status, 401);
 
+    const anonymousLocationSearch = await fetch(`${base}/api/v1/rides/locations/search`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
+      body: JSON.stringify({ query: "Private street address" }),
+    });
+    assert.equal(anonymousLocationSearch.status, 401);
+    const anonymousReverseLookup = await fetch(`${base}/api/v1/rides/locations/reverse`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
+      body: JSON.stringify({ latitude: 36.8, longitude: 10.2 }),
+    });
+    assert.equal(anonymousReverseLookup.status, 401);
+
     const suffix = Date.now().toString(36);
     const driver = await register(base, `ride_driver_${suffix}`);
     const passenger = await register(base, `ride_passenger_${suffix}`);
     const outsider = await register(base, `ride_outsider_${suffix}`);
     const requester = await register(base, `ride_requester_${suffix}`);
     createdUserIds.push(driver.userId, passenger.userId, outsider.userId, requester.userId);
+
+    const invalidLocationSearch = await fetch(`${base}/api/v1/rides/locations/search`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+      body: JSON.stringify({ query: "x".repeat(201) }),
+    });
+    assert.equal(invalidLocationSearch.status, 400);
+    const invalidReverseLookup = await fetch(`${base}/api/v1/rides/locations/reverse`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+      body: JSON.stringify({ latitude: 91, longitude: 10 }),
+    });
+    assert.equal(invalidReverseLookup.status, 400);
 
     const createOffer = await fetch(`${base}/api/v1/rides/offers`, {
       method: "POST",

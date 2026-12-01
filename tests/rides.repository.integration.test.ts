@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
@@ -291,6 +292,62 @@ test("Ride repository rejects terminal lifecycle rewrites", async () => {
       () => requestRepository.updateStatus(request.id, requester.id, "OPEN"),
       /Ride Request cannot transition from CANCELLED to OPEN/,
     );
+  } finally {
+    await cleanupRideFixture({ ...fixture, extraUserIds: [requester.id] });
+    await db.rideRequest.deleteMany({ where: { id: request.id } });
+  }
+});
+
+test("Ride expiry Worker and owner lifecycle transitions serialize on PostgreSQL", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 1 });
+  const requester = await db.user.create({ data: {} });
+  const request = await requestRepository.create(requester.id, {
+    destination: { type: "CUSTOM", customDestinationLabel: "Stade Chedly Zouiten" },
+    pickupAreaLabel: "Bab Saadoun",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+    note: null,
+  });
+
+  try {
+    const participation = await offerRepository.requestParticipation(
+      fixture.offer.id,
+      fixture.passengers[0]!.id,
+      { seatCount: 1 },
+    );
+    assert.ok(participation);
+    const cutoff = new Date(Date.now() - 1_000);
+    await db.rideOffer.update({
+      where: { id: fixture.offer.id },
+      data: { departureAt: cutoff },
+    });
+    await db.rideRequest.update({
+      where: { id: request.id },
+      data: { expiresAt: cutoff },
+    });
+
+    const [expiry, offerTransition, requestTransition] = await Promise.allSettled([
+      expireDueRides(db, new Date()),
+      offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "CANCELLED"),
+      requestRepository.updateStatus(request.id, requester.id, "CANCELLED"),
+    ]);
+    assert.equal(expiry.status, "fulfilled");
+    for (const transition of [offerTransition, requestTransition]) {
+      if (transition.status === "rejected") {
+        assert.match(String(transition.reason), /cannot transition from (EXPIRED|CANCELLED)/i);
+      }
+    }
+
+    const offer = await db.rideOffer.findUniqueOrThrow({ where: { id: fixture.offer.id } });
+    assert.ok(["EXPIRED", "CANCELLED"].includes(offer.status));
+    const finalParticipation = await db.rideParticipation.findUniqueOrThrow({
+      where: { id: participation.id },
+    });
+    assert.equal(finalParticipation.status, "CANCELLED");
+
+    const finalRequest = await db.rideRequest.findUniqueOrThrow({ where: { id: request.id } });
+    assert.ok(["EXPIRED", "CANCELLED"].includes(finalRequest.status));
   } finally {
     await cleanupRideFixture({ ...fixture, extraUserIds: [requester.id] });
     await db.rideRequest.deleteMany({ where: { id: request.id } });

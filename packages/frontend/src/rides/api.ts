@@ -91,15 +91,15 @@ function publicRidePath(path: string): string {
 export function createRideApi(transport: HoomaTransport) {
   return {
     searchLocations: (query: string) =>
-      request<RideLocationSearchResult[]>(
-        transport,
-        publicRidePath(`/locations/search?q=${encodeURIComponent(query)}`),
-      ),
+      request<RideLocationSearchResult[]>(transport, ridePath("/locations/search"), {
+        method: "POST",
+        body: JSON.stringify({ query }),
+      }),
     reverseLocation: (latitude: number, longitude: number) =>
-      request<RidePrivateLocation | null>(
-        transport,
-        publicRidePath(`/locations/reverse?latitude=${latitude}&longitude=${longitude}`),
-      ),
+      request<RidePrivateLocation | null>(transport, ridePath("/locations/reverse"), {
+        method: "POST",
+        body: JSON.stringify({ latitude, longitude }),
+      }),
     listOffers: (query?: RideListQuery) =>
       request<PublicRideOfferList>(transport, listPath("offers", query)),
     getOffer: (offerId: string) =>

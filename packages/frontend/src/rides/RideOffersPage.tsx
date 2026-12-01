@@ -6,7 +6,11 @@ import { RideOfferCard } from "./RideOfferCard";
 import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { errorMessage } from "./ride-view-model";
-import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import {
+  loadRideDiscoveryPages,
+  nextRideDiscoveryRefreshDelay,
+  startRideLifecycleRefresh,
+} from "./ride-discovery-refresh";
 
 export function RideOffersPage() {
   const { transport } = useHoomaFrontend();
@@ -14,14 +18,18 @@ export function RideOffersPage() {
   const [offers, setOffers] = useState<PublicRideOffer[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const pageGeneration = useRef(0);
+  const loadedPages = useRef(1);
+  const refreshCount = useRef(0);
   const rideContext = rideContextFromQuery();
 
   useEffect(() => {
     let active = true;
     const generation = ++pageGeneration.current;
+    loadedPages.current = 1;
     setLoading(true);
     setError("");
     void api
@@ -47,12 +55,19 @@ export function RideOffersPage() {
   useEffect(
     () =>
       startRideLifecycleRefresh(async () => {
+        refreshCount.current++;
+        setRefreshing(true);
         const generation = ++pageGeneration.current;
         try {
-          const page = await api.listOffers({
-            limit: 30,
-            ...(rideContext ? { context: rideContext } : {}),
-          });
+          const page = await loadRideDiscoveryPages(
+            (cursor) =>
+              api.listOffers({
+                limit: 30,
+                ...(cursor ? { cursor } : {}),
+                ...(rideContext ? { context: rideContext } : {}),
+              }),
+            loadedPages.current,
+          );
           if (generation !== pageGeneration.current) return;
           setOffers(page.items);
           setNextCursor(page.nextCursor);
@@ -60,6 +75,9 @@ export function RideOffersPage() {
         } catch (reason) {
           if (generation === pageGeneration.current)
             setError(errorMessage(reason, "Ride offers could not be refreshed"));
+        } finally {
+          refreshCount.current--;
+          if (refreshCount.current === 0) setRefreshing(false);
         }
       }),
     [api, rideContext],
@@ -69,9 +87,18 @@ export function RideOffersPage() {
     const delay = nextRideDiscoveryRefreshDelay(offers.map((offer) => offer.departureAt));
     if (delay === null) return;
     const timer = window.setTimeout(() => {
+      refreshCount.current++;
+      setRefreshing(true);
       const generation = ++pageGeneration.current;
-      void api
-        .listOffers({ limit: 30, ...(rideContext ? { context: rideContext } : {}) })
+      void loadRideDiscoveryPages(
+        (cursor) =>
+          api.listOffers({
+            limit: 30,
+            ...(cursor ? { cursor } : {}),
+            ...(rideContext ? { context: rideContext } : {}),
+          }),
+        loadedPages.current,
+      )
         .then((page) => {
           if (generation !== pageGeneration.current) return;
           setOffers(page.items);
@@ -80,6 +107,10 @@ export function RideOffersPage() {
         .catch((reason) => {
           if (generation === pageGeneration.current)
             setError(errorMessage(reason, "Ride offers could not be refreshed"));
+        })
+        .finally(() => {
+          refreshCount.current--;
+          if (refreshCount.current === 0) setRefreshing(false);
         });
     }, delay);
     return () => window.clearTimeout(timer);
@@ -87,9 +118,10 @@ export function RideOffersPage() {
 
   const scopedQuery = contextQuery(rideContext);
   async function loadMore() {
-    if (!nextCursor || loadingMore) return;
+    if (!nextCursor || loadingMore || refreshCount.current > 0) return;
     setLoadingMore(true);
     const generation = pageGeneration.current;
+    loadedPages.current += 1;
     try {
       const page = await api.listOffers({
         limit: 30,
@@ -103,6 +135,7 @@ export function RideOffersPage() {
       ]);
       setNextCursor(page.nextCursor);
     } catch (reason) {
+      if (generation === pageGeneration.current) loadedPages.current -= 1;
       setError(errorMessage(reason, "More Ride offers could not be loaded"));
     } finally {
       setLoadingMore(false);
@@ -130,7 +163,7 @@ export function RideOffersPage() {
           <button
             type="button"
             className="ride-button"
-            disabled={loadingMore}
+            disabled={loadingMore || refreshing}
             onClick={() => void loadMore()}
           >
             {loadingMore ? "Loading…" : "Load more offers"}

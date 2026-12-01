@@ -2,6 +2,8 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   rideMeetingPointInputSchema,
+  rideLocationReverseInputSchema,
+  rideLocationSearchInputSchema,
   rideContextSchema,
   rideMineQuerySchema,
   rideOfferCreateSchema,
@@ -63,45 +65,6 @@ function listQuery(query: {
 
 export function createRidePublicRouter(service: RideService): Router {
   const router = Router();
-
-  router.get(
-    "/locations/search",
-    asyncHandler(async (request, response) => {
-      const query = String(request.query.q ?? "").trim();
-      if (query.length > 200) {
-        response.status(400).json({
-          error: { code: "RIDE_LOCATION_INVALID", message: "Location search is too long" },
-        });
-        return;
-      }
-      response
-        .set("cache-control", "private, no-store")
-        .json(await service.searchRideLocations(query));
-    }),
-  );
-  router.get(
-    "/locations/reverse",
-    asyncHandler(async (request, response) => {
-      const latitude = Number(request.query.latitude);
-      const longitude = Number(request.query.longitude);
-      if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-      ) {
-        response.status(400).json({
-          error: { code: "RIDE_LOCATION_INVALID", message: "Valid coordinates are required" },
-        });
-        return;
-      }
-      response
-        .set("cache-control", "private, no-store")
-        .json(await service.reverseRideLocation(latitude, longitude));
-    }),
-  );
 
   router.get(
     "/offers",
@@ -167,6 +130,25 @@ export function createRidePublicRouter(service: RideService): Router {
 
 export function createRideMemberRouter(service: RideService): Router {
   const router = Router();
+
+  router.post(
+    "/locations/search",
+    asyncHandler(async (request, response) => {
+      const { query } = rideLocationSearchInputSchema.parse(request.body);
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.searchRideLocations(query));
+    }),
+  );
+  router.post(
+    "/locations/reverse",
+    asyncHandler(async (request, response) => {
+      const { latitude, longitude } = rideLocationReverseInputSchema.parse(request.body);
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.reverseRideLocation(latitude, longitude));
+    }),
+  );
 
   router.get(
     "/mine",

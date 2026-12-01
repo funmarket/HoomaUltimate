@@ -128,6 +128,8 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
   const base = `http://127.0.0.1:${address.port}`;
   const createdUserIds: string[] = [];
   let rideOfferId: string | null = null;
+  let raceOfferId: string | null = null;
+  let releaseConcurrentUpload: (() => void) | null = null;
 
   try {
     const suffix = Date.now().toString(36);
@@ -436,6 +438,52 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
     assert.equal(finalRow.contentType, "image/jpeg");
     assert.equal(finalRow.sizeBytes, jpeg.byteLength);
     assert.equal(await db.rideOfferVehiclePhoto.count({ where: { rideOfferId } }), 1);
+
+    raceOfferId = await createRideOffer(base, driver.cookie);
+    let markUploadWaiting!: () => void;
+    let releaseUpload!: () => void;
+    const uploadWaiting = new Promise<void>((resolve) => {
+      markUploadWaiting = resolve;
+    });
+    const uploadGate = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+      releaseConcurrentUpload = resolve;
+    });
+    storage.beforePut = async () => {
+      markUploadWaiting();
+      await uploadGate;
+    };
+    const pendingUpload = fetch(`${base}/api/v1/rides/offers/${raceOfferId}/photo`, {
+      method: "PUT",
+      headers: imageHeaders(driver.cookie, "image/png"),
+      body: png,
+    });
+    await uploadWaiting;
+    const [concurrentDeparture, racedUpload] = await Promise.all([
+      fetch(`${base}/api/v1/rides/offers/${raceOfferId}/depart`, {
+        method: "POST",
+        headers: jsonHeaders(driver.cookie),
+      }),
+      (async () => {
+        releaseUpload();
+        releaseConcurrentUpload = null;
+        return pendingUpload;
+      })(),
+    ]);
+    assert.equal(concurrentDeparture.status, 200);
+    storage.beforePut = null;
+    assert.ok([200, 409].includes(racedUpload.status));
+    const racedPhoto = await db.rideOfferVehiclePhoto.findUnique({ where: { rideOfferId: raceOfferId } });
+    const racedObjects = [...storage.objects.keys()].filter((key) =>
+      key.startsWith(`ride-offer-vehicles/${raceOfferId}/`),
+    );
+    if (racedUpload.status === 200) {
+      assert.ok(racedPhoto);
+      assert.equal(racedObjects.length, 1);
+    } else {
+      assert.equal(racedPhoto, null);
+      assert.equal(racedObjects.length, 0);
+    }
     const jpegRead = await fetch(`${base}/api/public/v1/rides/offers/${rideOfferId}/photo`);
     assert.equal(jpegRead.headers.get("content-type"), "image/jpeg");
     const jpegReadBytes = new Uint8Array(await jpegRead.arrayBuffer());
@@ -516,6 +564,7 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
     assert.equal(closedRemoval.status, 409);
     assert.equal(await db.rideOfferVehiclePhoto.count({ where: { rideOfferId } }), 1);
   } finally {
+    releaseConcurrentUpload?.();
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
@@ -529,6 +578,11 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
       await db.rideParticipation.deleteMany({ where: { rideOfferId } });
       await db.rideOfferWaypoint.deleteMany({ where: { rideOfferId } });
       await db.rideOffer.deleteMany({ where: { id: rideOfferId } });
+    }
+    if (raceOfferId) {
+      await db.rideOfferVehiclePhoto.deleteMany({ where: { rideOfferId: raceOfferId } });
+      await db.rideOfferWaypoint.deleteMany({ where: { rideOfferId: raceOfferId } });
+      await db.rideOffer.deleteMany({ where: { id: raceOfferId } });
     }
     if (createdUserIds.length > 0) {
       await db.webSession.deleteMany({ where: { userId: { in: createdUserIds } } });

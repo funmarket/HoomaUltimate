@@ -44,3 +44,27 @@ export function nextRideDiscoveryRefreshDelay(
   }
   return earliest === null ? null : Math.min(earliest, MAX_TIMEOUT_MS);
 }
+
+export async function loadRideDiscoveryPages<T extends { readonly id: string }>(
+  loadPage: (
+    cursor?: string,
+  ) => Promise<{ readonly items: readonly T[]; readonly nextCursor: string | null }>,
+  pageDepth: number,
+): Promise<{ readonly items: T[]; readonly nextCursor: string | null }> {
+  const items: T[] = [];
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  let nextCursor: string | null = null;
+  for (let pageIndex = 0; pageIndex < Math.max(1, pageDepth); pageIndex++) {
+    const page = await loadPage(cursor);
+    for (const item of page.items) {
+      if (ids.has(item.id)) continue;
+      ids.add(item.id);
+      items.push(item);
+    }
+    nextCursor = page.nextCursor;
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+  return { items, nextCursor };
+}

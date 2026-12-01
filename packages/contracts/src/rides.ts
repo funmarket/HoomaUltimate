@@ -16,6 +16,15 @@ const privateLocationSchema = z
 export const ridePrivateLocationInputSchema = privateLocationSchema;
 export const ridePrivateLocationSchema = privateLocationSchema;
 export const rideLocationSearchResultSchema = privateLocationSchema;
+export const rideLocationSearchInputSchema = z
+  .object({ query: z.string().trim().min(1).max(200) })
+  .strict();
+export const rideLocationReverseInputSchema = z
+  .object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+  })
+  .strict();
 
 export const RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC = "ride.vehicle-photo.delete-object";
 

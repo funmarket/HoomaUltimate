@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   RideMine,
   RideParticipationForPassenger,
@@ -9,6 +9,7 @@ import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 const EMPTY_MINE: RideMine = {
   offers: { items: [], nextCursor: null },
@@ -32,8 +33,31 @@ function canEditOffer(offer: RideMine["offers"]["items"][number]): boolean {
   return ["OPEN", "FULL"].includes(offer.status) && Date.parse(offer.departureAt) > Date.now();
 }
 
-function canEditRequest(request: RideRequestForOwner): boolean {
-  return request.status === "OPEN" && Date.parse(request.expiresAt) > Date.now();
+function canEditRequest(request: RideRequestForOwner, now = Date.now()): boolean {
+  return request.status === "OPEN" && Date.parse(request.expiresAt) > now;
+}
+
+async function fetchMineCollection<K extends keyof RideMine>(
+  collection: K,
+  pageDepth: number,
+  fetchPage: (cursor?: string) => Promise<RideMine>,
+): Promise<RideMine[K]> {
+  const items: Array<RideMine[K]["items"][number]> = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let nextCursor: string | null = null;
+  for (let index = 0; index < pageDepth; index++) {
+    const page = await fetchPage(cursor);
+    for (const item of page[collection].items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+    nextCursor = page[collection].nextCursor;
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+  return { items, nextCursor } as RideMine[K];
 }
 
 export function RideMinePage() {
@@ -43,42 +67,94 @@ export function RideMinePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadingCollection, setLoadingCollection] = useState<
     "offers" | "requests" | "participations" | null
   >(null);
+  const pageGeneration = useRef(0);
+  const loadedPages = useRef({ offers: 1, requests: 1, participations: 1 });
+  const refreshCount = useRef(0);
+  const [clock, setClock] = useState(Date.now());
 
   useEffect(() => {
     let active = true;
+    const generation = ++pageGeneration.current;
+    loadedPages.current = { offers: 1, requests: 1, participations: 1 };
     setLoading(true);
     setError("");
     void api
       .getMyRides({ limit: 20 })
       .then((payload) => {
-        if (active) setMine(payload);
+        if (active && generation === pageGeneration.current) setMine(payload);
       })
       .catch((reason) => {
-        if (active)
+        if (active && generation === pageGeneration.current)
           setError(protectedError(reason, errorMessage(reason, "My Rides could not be loaded")));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && generation === pageGeneration.current) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [api, protectedError]);
 
+  useEffect(
+    () =>
+      startRideLifecycleRefresh(async () => {
+        refreshCount.current++;
+        setRefreshing(true);
+        const generation = ++pageGeneration.current;
+        try {
+          const [offers, requests, participations] = await Promise.all([
+            fetchMineCollection("offers", loadedPages.current.offers, (cursor) =>
+              api.getMyRides({ limit: 20, ...(cursor ? { offerCursor: cursor } : {}) }),
+            ),
+            fetchMineCollection("requests", loadedPages.current.requests, (cursor) =>
+              api.getMyRides({ limit: 20, ...(cursor ? { requestCursor: cursor } : {}) }),
+            ),
+            fetchMineCollection("participations", loadedPages.current.participations, (cursor) =>
+              api.getMyRides({ limit: 20, ...(cursor ? { participationCursor: cursor } : {}) }),
+            ),
+          ]);
+          if (generation !== pageGeneration.current) return;
+          setMine({ offers, requests, participations });
+          setError("");
+        } catch (reason) {
+          if (generation === pageGeneration.current)
+            setError(protectedError(reason, "My Rides could not be refreshed"));
+        } finally {
+          refreshCount.current--;
+          if (refreshCount.current === 0) setRefreshing(false);
+        }
+      }),
+    [api, protectedError],
+  );
+
+  useEffect(() => {
+    const timestamps = mine.requests.items
+      .map((request) => request.expiresAt)
+      .filter((timestamp) => Date.parse(timestamp) > clock);
+    const delay = nextRideDiscoveryRefreshDelay(timestamps, clock);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [clock, mine.requests.items]);
+
   async function loadMore(collection: "offers" | "requests" | "participations") {
     const cursor = mine[collection].nextCursor;
-    if (!cursor || loadingCollection) return;
+    if (!cursor || loadingCollection || refreshCount.current > 0) return;
     setLoadingCollection(collection);
     setError("");
+    const generation = pageGeneration.current;
+    loadedPages.current[collection] += 1;
     try {
       const page = await api.getMyRides({
         limit: 20,
         [`${collection === "offers" ? "offer" : collection === "requests" ? "request" : "participation"}Cursor`]:
           cursor,
       });
+      if (generation !== pageGeneration.current) return;
       setMine((current) => ({
         ...current,
         [collection]: {
@@ -87,6 +163,7 @@ export function RideMinePage() {
         },
       }));
     } catch (reason) {
+      if (generation === pageGeneration.current) loadedPages.current[collection] -= 1;
       setError(protectedError(reason, "More Ride history could not be loaded"));
     } finally {
       setLoadingCollection(null);
@@ -106,6 +183,7 @@ export function RideMinePage() {
           : action === "complete"
             ? await api.completeRequest(requestId)
             : await api.cancelRequest(requestId);
+      pageGeneration.current += 1;
       setMine((current) => ({
         ...current,
         requests: {
@@ -178,7 +256,7 @@ export function RideMinePage() {
               <RideMineMore
                 collection="offers"
                 nextCursor={mine.offers.nextCursor}
-                loading={loadingCollection === "offers"}
+                loading={loadingCollection === "offers" || refreshing}
                 onLoad={() => void loadMore("offers")}
               />
             </section>
@@ -212,7 +290,7 @@ export function RideMinePage() {
                         >
                           View request
                         </a>
-                        {canEditRequest(request) ? (
+                        {canEditRequest(request, clock) ? (
                           <>
                             <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
                               Edit request
@@ -242,7 +320,8 @@ export function RideMinePage() {
                               Mark fulfilled
                             </button>
                           </>
-                        ) : request.status === "MATCHED" ? (
+                        ) : request.status === "MATCHED" &&
+                          Date.parse(request.expiresAt) > clock ? (
                           <>
                             <button
                               className="ride-link"
@@ -273,7 +352,7 @@ export function RideMinePage() {
               <RideMineMore
                 collection="requests"
                 nextCursor={mine.requests.nextCursor}
-                loading={loadingCollection === "requests"}
+                loading={loadingCollection === "requests" || refreshing}
                 onLoad={() => void loadMore("requests")}
               />
             </section>
@@ -295,7 +374,7 @@ export function RideMinePage() {
               <RideMineMore
                 collection="participations"
                 nextCursor={mine.participations.nextCursor}
-                loading={loadingCollection === "participations"}
+                loading={loadingCollection === "participations" || refreshing}
                 onLoad={() => void loadMore("participations")}
               />
             </section>

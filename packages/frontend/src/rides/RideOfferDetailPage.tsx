@@ -24,11 +24,19 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [hasAuthorizedHistory, setHasAuthorizedHistory] = useState(false);
   const [myParticipation, setMyParticipation] = useState<RideParticipation | null>(null);
-  const [meetingPoint, setMeetingPoint] = useState<RideMeetingPoint | null>(null);
+  const [passengerMeetingPoint, setPassengerMeetingPoint] = useState<RideMeetingPoint | null>(null);
+  const [driverMeetingPoint, setDriverMeetingPoint] = useState<RideMeetingPoint | null>(null);
   const [privateOrigin, setPrivateOrigin] = useState<RidePrivateLocation | null>(null);
   const [seatCount, setSeatCount] = useState("1");
   const [meetingParticipationId, setMeetingParticipationId] = useState("");
   const selectedMeetingParticipationId = useRef("");
+  const offerContextId = useRef(offerId);
+  const privateOperationGeneration = useRef(0);
+  const privateAuthorizationKey = useRef("");
+  const driverDraftDirty = useRef(false);
+  const passengerMeetingPointParticipationId = useRef("");
+  const driverReadAllowed = useRef(false);
+  const driverWriteAllowed = useRef(false);
   const [meetingLabel, setMeetingLabel] = useState("");
   const [meetingSelection, setMeetingSelection] = useState<RidePrivateLocation | null>(null);
   const meetingDraftVersion = useRef(0);
@@ -41,8 +49,17 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [photoRevision, setPhotoRevision] = useState(0);
   const [authorizedPhotoUrl, setAuthorizedPhotoUrl] = useState<string | null>(null);
   const [meetingPointMapUrl, setMeetingPointMapUrl] = useState<string | null>(null);
+  const [driverMeetingPointMapUrl, setDriverMeetingPointMapUrl] = useState<string | null>(null);
+  const [privateAccessVersion, setPrivateAccessVersion] = useState(0);
 
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
+
+  useEffect(() => {
+    if (!offer || !["OPEN", "FULL"].includes(offer.status)) return;
+    const delay = Math.max(1, Date.parse(offer.departureAt) - Date.now());
+    const timer = window.setTimeout(() => setRefreshToken((value) => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [offer?.departureAt, offer?.status]);
 
   useEffect(() => {
     if (!hasAuthorizedHistory || !offer?.hasVehiclePhoto) {
@@ -84,17 +101,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   }, [api, offerId, refreshToken]);
 
   useEffect(() => {
-    if (!meetingPoint) {
+    if (!passengerMeetingPoint) {
       setMeetingPointMapUrl(null);
       return;
     }
     let active = true;
     let objectUrl: string | null = null;
+    const generation = privateOperationGeneration.current;
     setMeetingPointMapUrl(null);
     void api
-      .getMeetingPointMapPreview(meetingPoint.participationId)
+      .getMeetingPointMapPreview(passengerMeetingPoint.participationId)
       .then((blob) => {
-        if (!active) return;
+        if (!active || generation !== privateOperationGeneration.current) return;
         objectUrl = URL.createObjectURL(blob);
         setMeetingPointMapUrl(objectUrl);
       })
@@ -105,14 +123,75 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [api, meetingPoint?.participationId, meetingPoint?.updatedAt]);
+  }, [
+    api,
+    privateAccessVersion,
+    passengerMeetingPoint?.participationId,
+    passengerMeetingPoint?.updatedAt,
+  ]);
+
+  useEffect(() => {
+    if (!driverMeetingPoint || !driverReadAllowed.current) {
+      setDriverMeetingPointMapUrl(null);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    const participationId = driverMeetingPoint.participationId;
+    const generation = privateOperationGeneration.current;
+    setDriverMeetingPointMapUrl(null);
+    void api
+      .getMeetingPointMapPreview(participationId)
+      .then((blob) => {
+        if (
+          !active ||
+          generation !== privateOperationGeneration.current ||
+          !driverReadAllowed.current ||
+          selectedMeetingParticipationId.current !== participationId
+        )
+          return;
+        objectUrl = URL.createObjectURL(blob);
+        setDriverMeetingPointMapUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setDriverMeetingPointMapUrl(null);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [
+    api,
+    driverMeetingPoint?.participationId,
+    driverMeetingPoint?.updatedAt,
+    privateAccessVersion,
+  ]);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const firstLoadForOffer = offerContextId.current !== offerId;
+    if (firstLoadForOffer) {
+      offerContextId.current = offerId;
+      privateOperationGeneration.current++;
+      privateAuthorizationKey.current = "";
+      driverReadAllowed.current = false;
+      driverWriteAllowed.current = false;
+      driverDraftDirty.current = false;
+      selectedMeetingParticipationId.current = "";
+      setOffer(null);
+      setOwnerOffer(null);
+      passengerMeetingPointParticipationId.current = "";
+      setPassengerMeetingPoint(null);
+      setDriverMeetingPoint(null);
+      setPrivateOrigin(null);
+      setMeetingParticipationId("");
+      setMeetingSelection(null);
+      setMeetingLabel("");
+      setLoading(true);
+    } else if (!offer) {
+      setLoading(true);
+    }
     setError("");
-    setMeetingPoint(null);
-    setPrivateOrigin(null);
     void Promise.all([
       api.getOffer(offerId).catch(() => null),
       api.manageOffer(offerId).catch((reason) => {
@@ -136,8 +215,66 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         ]) => {
           const visibleOffer = publicOffer ?? privateOffer ?? historicalOffer;
           if (!visibleOffer) throw new Error("Ride offer not found or unavailable");
+          const departureFuture = Date.parse(visibleOffer.departureAt) > Date.now();
+          const activeStatus = ["OPEN", "FULL"].includes(visibleOffer.status);
+          const meetingReadEligible =
+            (activeStatus && departureFuture) || visibleOffer.status === "DEPARTED";
+          const accepted =
+            privateOffer?.participations.filter(
+              (participation) => participation.status === "ACCEPTED",
+            ) ?? [];
+          const previousSelection = selectedMeetingParticipationId.current;
+          const selected = previousSelection
+            ? (accepted.find((participation) => participation.id === previousSelection) ?? null)
+            : (accepted[0] ?? null);
+          const canDriverRead = Boolean(privateOffer && meetingReadEligible && selected);
+          const canDriverWrite = Boolean(
+            privateOffer && activeStatus && departureFuture && selected,
+          );
+          const canPassengerRead = Boolean(
+            restoredParticipation?.status === "ACCEPTED" && meetingReadEligible,
+          );
+          const authKey = [
+            offerId,
+            privateOffer ? "driver" : "viewer",
+            canDriverRead ? (selected?.id ?? "") : "",
+            canDriverWrite ? "write" : "read-only",
+            canPassengerRead ? (restoredParticipation?.id ?? "") : "",
+          ].join(":");
+          if (authKey !== privateAuthorizationKey.current) {
+            privateAuthorizationKey.current = authKey;
+            privateOperationGeneration.current++;
+            setPrivateAccessVersion((value) => value + 1);
+          }
+          driverReadAllowed.current = canDriverRead;
+          driverWriteAllowed.current = canDriverWrite;
+          const selectionChanged = selectedMeetingParticipationId.current !== (selected?.id ?? "");
+          if (selectionChanged) {
+            selectedMeetingParticipationId.current = selected?.id ?? "";
+            driverDraftDirty.current = false;
+            setMeetingSelection(null);
+            setMeetingLabel("");
+            setDriverMeetingPoint(null);
+          }
+          if (!canDriverRead) {
+            selectedMeetingParticipationId.current = "";
+            driverDraftDirty.current = false;
+            setMeetingParticipationId("");
+            setDriverMeetingPoint(null);
+            setMeetingSelection(null);
+            setMeetingLabel("");
+          } else if (selected) {
+            setMeetingParticipationId(selected.id);
+          }
+          if (!canPassengerRead) {
+            passengerMeetingPointParticipationId.current = "";
+            setPassengerMeetingPoint(null);
+          } else if (restoredParticipation?.id !== passengerMeetingPointParticipationId.current) {
+            passengerMeetingPointParticipationId.current = "";
+            setPassengerMeetingPoint(null);
+          }
           let restoredMeetingPoint: RideMeetingPoint | null = null;
-          if (restoredParticipation?.status === "ACCEPTED") {
+          if (canPassengerRead && restoredParticipation) {
             restoredMeetingPoint = await api
               .getMeetingPoint(restoredParticipation.id)
               .catch((reason) => {
@@ -152,7 +289,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             Boolean(privateOffer || historicalOffer || restoredParticipation),
           );
           setMyParticipation(restoredParticipation);
-          setMeetingPoint(restoredMeetingPoint);
+          passengerMeetingPointParticipationId.current =
+            restoredMeetingPoint?.participationId ?? "";
+          setPassengerMeetingPoint(restoredMeetingPoint);
           setPrivateOrigin(restoredOrigin ?? privateOffer?.originLocation ?? null);
         },
       )
@@ -169,34 +308,40 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   useEffect(() => {
     if (!meetingParticipationId) {
-      setMeetingPoint(null);
-      setMeetingSelection(null);
       return;
     }
+    if (!driverReadAllowed.current) return;
     let active = true;
     const requestedParticipationId = meetingParticipationId;
-    const draftVersion = ++meetingDraftVersion.current;
-    setMeetingPoint(null);
-    setMeetingSelection(null);
-    setMeetingLabel("");
+    const generation = privateOperationGeneration.current;
+    const draftVersion = meetingDraftVersion.current;
     void api
       .getMeetingPoint(requestedParticipationId)
       .then((saved) => {
-        if (!active || draftVersion !== meetingDraftVersion.current) return;
-        setMeetingPoint(saved);
-        setMeetingLabel(saved.label);
-        if (saved.latitude !== null && saved.longitude !== null) {
-          setMeetingSelection({
-            label: saved.label,
-            latitude: saved.latitude,
-            longitude: saved.longitude,
-          });
+        if (
+          !active ||
+          generation !== privateOperationGeneration.current ||
+          !driverReadAllowed.current ||
+          selectedMeetingParticipationId.current !== requestedParticipationId
+        )
+          return;
+        setDriverMeetingPoint(saved);
+        if (!driverDraftDirty.current && draftVersion === meetingDraftVersion.current) {
+          setMeetingLabel(saved.label);
+          if (saved.latitude !== null && saved.longitude !== null) {
+            setMeetingSelection({
+              label: saved.label,
+              latitude: saved.latitude,
+              longitude: saved.longitude,
+            });
+          }
         }
       })
       .catch((reason) => {
         if (
           active &&
-          draftVersion === meetingDraftVersion.current &&
+          generation === privateOperationGeneration.current &&
+          selectedMeetingParticipationId.current === requestedParticipationId &&
           !isExpectedPrivateMiss(reason)
         )
           setMemberError(
@@ -206,10 +351,19 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     return () => {
       active = false;
     };
-  }, [api, meetingParticipationId, protectedError]);
+  }, [api, meetingParticipationId, protectedError, refreshToken]);
 
   async function requestSeat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      !offer ||
+      offer.status !== "OPEN" ||
+      Date.parse(offer.departureAt) <= Date.now() ||
+      !Number.isInteger(Number(seatCount)) ||
+      Number(seatCount) < 1 ||
+      Number(seatCount) > offer.availableSeats
+    )
+      return;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -232,6 +386,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     participation: RideParticipation,
     action: "accept" | "reject" | "cancel",
   ) {
+    if (
+      action === "accept" &&
+      (!offer ||
+        offer.status !== "OPEN" ||
+        Date.parse(offer.departureAt) <= Date.now() ||
+        participation.seatCount > offer.availableSeats)
+    )
+      return;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -252,9 +414,20 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   async function saveMeetingPoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!meetingParticipationId) return;
+    if (
+      !offer ||
+      !["OPEN", "FULL"].includes(offer.status) ||
+      Date.parse(offer.departureAt) <= Date.now() ||
+      !acceptedParticipations.some(
+        (participation) => participation.id === meetingParticipationId,
+      ) ||
+      !meetingParticipationId ||
+      !driverWriteAllowed.current ||
+      selectedMeetingParticipationId.current !== meetingParticipationId
+    )
+      return;
     const savedForParticipationId = meetingParticipationId;
-    meetingDraftVersion.current++;
+    const generation = privateOperationGeneration.current;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -264,8 +437,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         latitude: meetingSelection?.latitude ?? null,
         longitude: meetingSelection?.longitude ?? null,
       });
-      if (selectedMeetingParticipationId.current === savedForParticipationId) {
-        setMeetingPoint(saved);
+      if (
+        generation === privateOperationGeneration.current &&
+        driverWriteAllowed.current &&
+        selectedMeetingParticipationId.current === savedForParticipationId
+      ) {
+        driverDraftDirty.current = false;
+        meetingDraftVersion.current++;
+        setDriverMeetingPoint(saved);
         setNotice("Exact meeting point saved for authorized Ride parties.");
       }
     } catch (reason) {
@@ -276,6 +455,12 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   }
 
   async function cancelOffer() {
+    if (
+      !offer ||
+      !["OPEN", "FULL"].includes(offer.status) ||
+      Date.parse(offer.departureAt) <= Date.now()
+    )
+      return;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -291,6 +476,15 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   }
 
   async function changeOfferStatus(action: "depart" | "complete") {
+    if (
+      !offer ||
+      (action === "depart" &&
+        (!ownerOffer ||
+          !["OPEN", "FULL"].includes(offer.status) ||
+          Date.parse(offer.departureAt) <= Date.now())) ||
+      (action === "complete" && (!ownerOffer || offer.status !== "DEPARTED"))
+    )
+      return;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -327,6 +521,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   const acceptedParticipations =
     ownerOffer?.participations.filter((participation) => participation.status === "ACCEPTED") ?? [];
+  const activeBeforeCutoff =
+    ["OPEN", "FULL"].includes(offer.status) && Date.parse(offer.departureAt) > Date.now();
+  const canEditMeetingPoint = Boolean(
+    activeBeforeCutoff &&
+    driverWriteAllowed.current &&
+    meetingParticipationId &&
+    acceptedParticipations.some((participation) => participation.id === meetingParticipationId),
+  );
 
   return (
     <div className="hooma-lane--content">
@@ -410,7 +612,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 }}
               />
             ) : null}
-            {offer.status === "OPEN" || offer.status === "FULL" ? (
+            {activeBeforeCutoff ? (
               <div className="ride-actions">
                 <button
                   className="ride-button ride-button--primary"
@@ -453,14 +655,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   <div className="ride-actions">
                     {participation.status === "REQUESTED" ? (
                       <>
-                        <button
-                          className="ride-button ride-button--primary"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void setParticipationStatus(participation, "accept")}
-                        >
-                          Accept
-                        </button>
+                        {offer.status === "OPEN" &&
+                        Date.parse(offer.departureAt) > Date.now() &&
+                        participation.seatCount <= offer.availableSeats ? (
+                          <button
+                            className="ride-button ride-button--primary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void setParticipationStatus(participation, "accept")}
+                          >
+                            Accept
+                          </button>
+                        ) : null}
                         <button
                           className="ride-button"
                           type="button"
@@ -488,9 +694,11 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     disabled={busy}
                     onChange={(event) => {
                       meetingDraftVersion.current++;
+                      privateOperationGeneration.current++;
+                      driverDraftDirty.current = false;
                       selectedMeetingParticipationId.current = event.target.value;
                       setMeetingParticipationId(event.target.value);
-                      setMeetingPoint(null);
+                      setDriverMeetingPoint(null);
                       setMeetingSelection(null);
                       setMeetingLabel("");
                     }}
@@ -504,14 +712,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     ))}
                   </select>
                 </label>
-                {["OPEN", "FULL"].includes(offer.status) &&
-                Date.parse(offer.departureAt) > Date.now() ? (
+                {canEditMeetingPoint ? (
                   <RidePrivateLocationSelector
                     key={meetingParticipationId}
                     title="Private meeting point"
                     value={meetingSelection}
                     onChange={(location) => {
                       meetingDraftVersion.current++;
+                      driverDraftDirty.current = true;
                       setMeetingSelection(location);
                       setMeetingLabel(location?.label ?? "");
                     }}
@@ -521,21 +729,23 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     Meeting points are read-only after departure or offer closure.
                   </p>
                 )}
-                <button
-                  className="ride-button ride-button--primary"
-                  type="submit"
-                  disabled={busy || !meetingParticipationId || !meetingSelection}
-                >
-                  Save meeting point
-                </button>
-                {meetingPoint ? (
+                {canEditMeetingPoint ? (
+                  <button
+                    className="ride-button ride-button--primary"
+                    type="submit"
+                    disabled={busy || !meetingParticipationId || !meetingSelection}
+                  >
+                    Save meeting point
+                  </button>
+                ) : null}
+                {driverMeetingPoint ? (
                   <>
-                    <p className="success">Saved: {meetingPoint.label}</p>
+                    <p className="success">Saved: {driverMeetingPoint.label}</p>
                     <figure className="ride-map-preview ride-map-preview--private">
                       <img
                         className="ride-map-preview__image"
-                        src={meetingPointMapUrl ?? undefined}
-                        alt={`Private meeting point preview for ${meetingPoint.label}`}
+                        src={driverMeetingPointMapUrl ?? undefined}
+                        alt={`Private meeting point preview for ${driverMeetingPoint.label}`}
                       />
                       <figcaption>
                         <p className="eyebrow">PRIVATE EXACT PREVIEW</p>
@@ -550,12 +760,13 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         ) : (
           <PassengerParticipationPanel
             busy={busy}
-            meetingPoint={meetingPoint}
+            meetingPoint={passengerMeetingPoint}
             meetingPointMapUrl={meetingPointMapUrl}
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
             seatCount={seatCount}
             setSeatCount={setSeatCount}
+            availableSeats={offer.availableSeats}
             canRequestParticipation={
               offer.status === "OPEN" &&
               offer.availableSeats > 0 &&
@@ -576,6 +787,7 @@ function PassengerParticipationPanel({
   onRequestSeat,
   seatCount,
   setSeatCount,
+  availableSeats,
   canRequestParticipation,
 }: {
   readonly busy: boolean;
@@ -585,6 +797,7 @@ function PassengerParticipationPanel({
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
   readonly seatCount: string;
   readonly setSeatCount: (value: string) => void;
+  readonly availableSeats: number;
   readonly canRequestParticipation: boolean;
 }) {
   if (myParticipation) {
@@ -643,13 +856,23 @@ function PassengerParticipationPanel({
         <input
           type="number"
           min="1"
+          max={availableSeats}
           inputMode="numeric"
           value={seatCount}
           onChange={(event) => setSeatCount(event.target.value)}
           required
         />
       </label>
-      <button className="ride-button ride-button--primary" type="submit" disabled={busy}>
+      <button
+        className="ride-button ride-button--primary"
+        type="submit"
+        disabled={
+          busy ||
+          !Number.isInteger(Number(seatCount)) ||
+          Number(seatCount) < 1 ||
+          Number(seatCount) > availableSeats
+        }
+      >
         {busy ? "Requesting..." : "Request participation"}
       </button>
     </form>

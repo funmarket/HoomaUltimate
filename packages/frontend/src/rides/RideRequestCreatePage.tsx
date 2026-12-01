@@ -1,5 +1,5 @@
 import type { MeResponse } from "@hooma/contracts";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideRequest,
   RideRequestAudienceCommand,
@@ -21,6 +21,7 @@ import { RideContextSelector, contextQuery, initialRideContext } from "./RideCon
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
+import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
@@ -36,6 +37,12 @@ type WritableRideRequestAudienceChoice = Exclude<RideRequestAudienceChoice, "SAV
 type HoomaMembership = MeResponse["communities"][number];
 
 const communityAudienceCopy = "Join or create a HOOMA to share this Ride request with a community.";
+
+function requestIsEditable(request: RideRequestForOwner | null): boolean {
+  return Boolean(
+    request && request.status === "OPEN" && Date.parse(request.expiresAt) > Date.now(),
+  );
+}
 
 function buildRideRequestAudience(
   choice: WritableRideRequestAudienceChoice,
@@ -99,6 +106,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const requestPreviewGeneration = useRef(0);
+  const [expiryVersion, setExpiryVersion] = useState(0);
 
   const hasCommunityMemberships = memberships.length > 0;
   const communityAudienceInvalid =
@@ -154,22 +163,49 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       return;
     }
     let active = true;
+    const generation = ++requestPreviewGeneration.current;
     setLoadingRequests(true);
     void api
       .listRequests({ limit: 10, context: rideContext })
       .then((page) => {
-        if (active) setPublicRequests(page.items);
+        if (active && generation === requestPreviewGeneration.current)
+          setPublicRequests(page.items);
       })
       .catch(() => {
-        if (active) setPublicRequests([]);
+        if (active && generation === requestPreviewGeneration.current) setPublicRequests([]);
       })
       .finally(() => {
-        if (active) setLoadingRequests(false);
+        if (active && generation === requestPreviewGeneration.current) setLoadingRequests(false);
       });
     return () => {
       active = false;
     };
   }, [api, editing, rideContext]);
+
+  useEffect(
+    () =>
+      startRideLifecycleRefresh(async () => {
+        if (editing) return;
+        const generation = ++requestPreviewGeneration.current;
+        try {
+          const page = await api.listRequests({ limit: 10, context: rideContext });
+          if (generation === requestPreviewGeneration.current) setPublicRequests(page.items);
+        } catch {
+          if (generation === requestPreviewGeneration.current) setPublicRequests([]);
+        }
+      }),
+    [api, editing, rideContext],
+  );
+
+  useEffect(() => {
+    const expiresAt = existingRequest?.expiresAt;
+    if (!expiresAt || Date.parse(expiresAt) <= Date.now()) return;
+    const timer = window.setTimeout(
+      () => setExpiryVersion((value) => value + 1),
+      Math.min(Date.parse(expiresAt) - Date.now() + 1, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [existingRequest?.expiresAt, expiryVersion]);
 
   useEffect(() => {
     let active = true;
@@ -203,11 +239,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     };
   }, [editing, hoomaApi]);
 
-  const readOnly =
-    existingRequest?.status === "MATCHED" ||
-    existingRequest?.status === "CANCELLED" ||
-    existingRequest?.status === "EXPIRED" ||
-    existingRequest?.status === "COMPLETED";
+  const readOnly = editing && !requestIsEditable(existingRequest);
 
   function chooseAudience(choice: WritableRideRequestAudienceChoice) {
     setAudienceChoice(choice);
@@ -222,7 +254,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly) return;
+    if (editing && !requestIsEditable(existingRequest)) return;
     if (communityAudienceInvalid) {
       setError(communityAudienceCopy);
       return;
