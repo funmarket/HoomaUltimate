@@ -25,7 +25,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  19 | Owner phone reservation and block UI                      | Draft PR #507 updated with verified V6 range form, stacked on #506.                                                     |
 |  20 | Availability Watch                                        | Draft PR #509 open on `feat/pitch-owner-block-ui`, stacked on #507; local gates and GitHub CI pass.                     |
 |  21 | Rebook, Share, and Invite foundations                     | Draft PR #510 open on `feat/pitch-availability-watch`, stacked on #509; local verification and GitHub CI pass.          |
-|  22 | Explicit confirmed-booking handoff to Play                | Implementation verified locally; draft PR publication in progress, stacked on #510.                                     |
+|  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification passes, GitHub CI pending.         |
 |  23 | Verified-booking review eligibility and reliability facts | Not started; requires completed, real bookings.                                                                         |
 |  24 | Pitch visuals across current themes                       | Not started; follow the approved Athletes-style calendar status colors and global tokens.                               |
 |  25 | Market and locale expansion seam                          | Not started; preserve IANA venue time and supported currency boundaries.                                                |
@@ -67,8 +67,8 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 
 - **Eligibility:** the booking API projects `FIND_PLAYERS` only for the booking customer, an active future booking, and a confirmed state: zero-price `NOT_REQUIRED` or positive-price owner-confirmed `PAID`. Unpaid, cancelled, completed, past, unrelated-owner, and inconsistent states do not advertise the action.
 - **Handoff:** the customer action opens the existing Events-owned Play creation form with the canonical approved Place, booking interval, and venue IANA timezone prefilled. The user must submit that form; no event is created by the Pitch action. Existing Events role/community authorization remains authoritative. The handoff carries no booking id and creates no Pitch-to-Event lifecycle or payment authority.
-- **Postcheck:** focused Task 22 policy, handoff URL, prefill, picker, booking UI, and Events regression tests passed; full unit suite passed 1,159/1,159. The real PostgreSQL booking-read integration passed 1/1, including paid/free/unpaid/cancelled action projection. Workspace typecheck, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Full package/app build is being rerun before publication.
-- **Release boundary:** publish a draft PR stacked on #510 → #509 → #507 and the existing upstream chain. No database migration, production migration, merge, or deployment.
+- **Postcheck:** focused Task 22 policy, handoff URL, prefill, picker, booking UI, and Events regression tests passed; full unit suite passed 1,159/1,159. The real PostgreSQL booking-read integration passed 1/1, including paid/free/unpaid/cancelled action projection. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted the existing Zod annotation and large-chunk advisories.
+- **Release boundary:** draft PR #511 targets #510 → #509 → #507 and the existing upstream chain. No database migration, production migration, merge, or deployment. GitHub CI is pending.
 
 ## Task 8 execution ledger
 
