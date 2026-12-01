@@ -260,7 +260,7 @@ export function OsmLocationPicker({
           value={label}
           maxLength={labelMaxLength}
           onChange={(event) => {
-            selectionVersion.current++;
+            confirmedVersion.current = null;
             setLabel(event.target.value);
           }}
         />

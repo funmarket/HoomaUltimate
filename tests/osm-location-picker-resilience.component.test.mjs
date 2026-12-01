@@ -407,3 +407,36 @@ test("obsolete searches cannot replace a later GPS selection or survive unmount"
     cleanup();
   }
 });
+
+test("entering a description while GPS is pending does not discard the requested coordinates", async () => {
+  let finishGps;
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(done) {
+        finishGps = done;
+      },
+    },
+  });
+  const committed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [],
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    fireEvent.click(view.getByText("Use current location"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "By the gate" },
+    });
+    act(() => finishGps({ coords: { latitude: 36, longitude: 10 } }));
+    assert.equal(view.getByText("Confirm location").disabled, false);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "By the gate" }]);
+  } finally {
+    cleanup();
+  }
+});
