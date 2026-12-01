@@ -28,7 +28,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification and GitHub CI pass.                |
 |  23 | Verified-booking review eligibility and reliability facts | Blocked: no Pitch completion transition exists; real completed bookings are unavailable.                                |
 |  24 | Pitch visuals across current themes                       | Verified draft PR #512; Web responsive matrix, Telegram safe-area tests, and full CI pass.                              |
-|  25 | Market and locale expansion seam                          | Draft PR #513 open on `feat/pitch-market-locale-seam`, stacked on #512; local checks pass, GitHub CI pending.           |
+|  25 | Market and locale expansion seam                          | Draft PR #513 open on `feat/pitch-market-locale-seam`, stacked on #512; local verification and GitHub CI pass.          |
 |  26 | Final documentation, architecture, and verification gate  | In progress; requirements/ownership docs reconciled; final audit waits on Task 23 and Task 24 gates.                    |
 
 ## Task 7 execution ledger
@@ -82,13 +82,13 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Currency authority:** Pitch rental currency remains an alias of the shared Cash currency contract (`TND`, `EUR`, `USD`). Pitch application forms and Prisma projections now use that shared list/type guard instead of maintaining duplicate currency comparisons. Minor-unit exponent is the sole precision source for hourly-rate parsing, display, and input steps.
 - **Venue time authority:** canonical Place country/timezone remains the source for Pitch availability, quote, schedule, calendar, booking, rebook, and Play handoff. Existing IANA/DST resolution stays in the Pitch schedule-time boundary; this task adds no device-locale or country-derived timezone behavior and no market/currency expansion.
 - **Evidence:** currency/precision and cross-market Cash deadline tests passed 2/2; the full unit suite passed 1,160/1,160 before the supplemental market test was added. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted existing Zod annotation and large-chunk advisories.
-- **Release boundary:** draft PR #513 targets #512 → #511 → #510 → #509. GitHub CI is pending. No schema migration, production migration, merge, or deployment.
+- **Release boundary:** draft PR #513 targets #512 → #511 → #510 → #509. Its full GitHub CI passed on the market-seam changes and documentation reconciliation; the latest checklist-only commit is pending CI. No schema migration, production migration, merge, or deployment.
 
 ## Task 26 documentation and audit ledger
 
 - **Documentation reconciliation:** `requirements.md` now records Pitch-owned offline Cash/payment-by-phone booking receipt state, verified-owner-only paid confirmation, audit/notification behavior, and the Cash-only 24 elapsed-hour expiry. `structure.md` assigns reservation/payment-status authority to Pitch, leaves execution on the shared Outbox/Worker boundary, and explicitly keeps Payments optional for these offline arrangements. This matches ADR-069 and the canonical model without revising historical decision records.
 - **Source reconciliation:** the branch contains the Task 12–14 API, owner confirmation, audit and notification flow, plus the Cash expiry Worker. No gateway, payment transaction/provider, customer self-confirmation, or Crypto method exists in Pitch. The latest product-owner diagram agrees with this boundary.
-- **Remaining release gates:** Task 23 is blocked because no source transition records a real booking completion; no attendance/review eligibility is fabricated. Task 24's implementation checks and PR #512 CI pass; its PR remains draft in the stack. Task 25's local checks passed and its latest stacked PR CI result is pending.
+- **Remaining release gates:** Task 23 is blocked because no source transition records a real booking completion; no attendance/review eligibility is fabricated. Task 24's implementation checks and PR #512 CI pass; its PR remains draft in the stack. Task 25's implementation and its full CI pass; the latest checklist-only commit is pending CI.
 - **Release boundary:** this documentation reconciliation does not mark blocked/deferred tasks complete, alter schema, run production migrations, merge, or deploy. Task 26's final acceptance remains open until remaining release gates close and the exact current source/test/architecture audit can be recorded.
 
 ## Task 8 execution ledger
