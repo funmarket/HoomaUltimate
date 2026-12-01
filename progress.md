@@ -75,6 +75,8 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 - Ride vehicle-photo writes now persist exact-key reconciliation intent before PUT; adoption, replacement cleanup and deletion cleanup use the existing Ride repository and Outbox transaction boundary. The Worker validates the full legacy key identity and preserves current references before physical deletion.
 
 - Ride has domain-owned offers, requests, participation, compensation terms, destination/reference policy, private meeting-point handling and vehicle-photo metadata.
+- Ride lifecycle now distinguishes scheduled cutoff from explicit departure/completion, expires due Offers and Requests through the existing Worker with immediate query filtering, reconciles participations atomically, and retains closed records for authorized history. Public discovery refreshes at the earliest visible cutoff; private location coordinates are persisted as validated pairs and remain behind owner/participation authorization.
+- Ride discovery and My Rides support cursor pagination; Request detail/navigation is separate from Request creation; map previews prefer confirmed coordinates; vehicle photos can be selected before creation and retried against the same Offer after upload failure.
 - Ride supports Community-targeted Request projection without transferring RideRequest ownership to Communities or HOOMA NOW.
 - Ride uses the shared Whistle engine through Ride-owned authorization rather than a separate chat/message store.
 - Ride cash terms are advertised Ride terms; Ride does not become a payment processor merely because a record mentions cash.

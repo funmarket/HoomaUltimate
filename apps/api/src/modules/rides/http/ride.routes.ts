@@ -65,6 +65,45 @@ export function createRidePublicRouter(service: RideService): Router {
   const router = Router();
 
   router.get(
+    "/locations/search",
+    asyncHandler(async (request, response) => {
+      const query = String(request.query.q ?? "").trim();
+      if (query.length > 200) {
+        response.status(400).json({
+          error: { code: "RIDE_LOCATION_INVALID", message: "Location search is too long" },
+        });
+        return;
+      }
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.searchRideLocations(query));
+    }),
+  );
+  router.get(
+    "/locations/reverse",
+    asyncHandler(async (request, response) => {
+      const latitude = Number(request.query.latitude);
+      const longitude = Number(request.query.longitude);
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        response.status(400).json({
+          error: { code: "RIDE_LOCATION_INVALID", message: "Valid coordinates are required" },
+        });
+        return;
+      }
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.reverseRideLocation(latitude, longitude));
+    }),
+  );
+
+  router.get(
     "/offers",
     asyncHandler(async (request, response) => {
       response.json(await service.listPublicOffers(listQuery(request.query)));
@@ -86,7 +125,7 @@ export function createRidePublicRouter(service: RideService): Router {
     "/offers/:offerId/map-location",
     asyncHandler(async (request, response) => {
       response
-        .set("cache-control", "public, max-age=300, stale-while-revalidate=300")
+        .set("cache-control", "public, max-age=0, must-revalidate")
         .json(await service.getPublicOfferMapLocation(String(request.params.offerId)));
     }),
   );
@@ -96,7 +135,7 @@ export function createRidePublicRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       const preview = await service.getPublicOfferMapPreview(String(request.params.offerId));
       response
-        .set("cache-control", "public, max-age=300, stale-while-revalidate=300")
+        .set("cache-control", "public, max-age=0, must-revalidate")
         .type(preview.contentType)
         .send(Buffer.from(preview.body));
     }),
@@ -132,6 +171,7 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/mine",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getMyRides(getAuth(request).userId, rideMineQuerySchema.parse(request.query)),
       );
@@ -155,9 +195,38 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/offers/:offerId/manage",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getMyOffer(getAuth(request).userId, String(request.params.offerId)),
       );
+    }),
+  );
+
+  router.get(
+    "/offers/:offerId/origin",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(
+          await service.getPrivateOfferOrigin(
+            getAuth(request).userId,
+            String(request.params.offerId),
+          ),
+        );
+    }),
+  );
+
+  router.get(
+    "/offers/:offerId/history",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(
+          await service.getAuthorizedOfferHistory(
+            getAuth(request).userId,
+            String(request.params.offerId),
+          ),
+        );
     }),
   );
 
@@ -179,6 +248,24 @@ export function createRideMemberRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       response.json(
         await service.cancelOffer(getAuth(request).userId, String(request.params.offerId)),
+      );
+    }),
+  );
+
+  router.post(
+    "/offers/:offerId/depart",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.departOffer(getAuth(request).userId, String(request.params.offerId)),
+      );
+    }),
+  );
+
+  router.post(
+    "/offers/:offerId/complete",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.completeOffer(getAuth(request).userId, String(request.params.offerId)),
       );
     }),
   );
@@ -292,6 +379,7 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/participations/:participationId/meeting-point",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getMeetingPoint(
           getAuth(request).userId,
@@ -343,8 +431,22 @@ export function createRideMemberRouter(service: RideService): Router {
   );
 
   router.get(
+    "/communities/:communityId/requests/:requestId",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.getCommunityRequest(
+          getAuth(request).userId,
+          String(request.params.communityId),
+          String(request.params.requestId),
+        ),
+      );
+    }),
+  );
+
+  router.get(
     "/requests/:requestId/manage",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getMyRequest(getAuth(request).userId, String(request.params.requestId)),
       );
@@ -369,6 +471,24 @@ export function createRideMemberRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       response.json(
         await service.cancelRequest(getAuth(request).userId, String(request.params.requestId)),
+      );
+    }),
+  );
+
+  router.post(
+    "/requests/:requestId/match",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.matchRequest(getAuth(request).userId, String(request.params.requestId)),
+      );
+    }),
+  );
+
+  router.post(
+    "/requests/:requestId/complete",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.completeRequest(getAuth(request).userId, String(request.params.requestId)),
       );
     }),
   );

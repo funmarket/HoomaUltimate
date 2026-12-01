@@ -14,6 +14,7 @@ import {
   rideRequestCompensationTermsSchema,
   rideRequestCreateSchema,
   rideRequestForOwnerSchema,
+  rideMeetingPointInputSchema,
 } from "../packages/contracts/src/rides.js";
 import {
   RidePolicyError,
@@ -22,6 +23,7 @@ import {
   assertSingleRideDestinationStrategy,
   canTransitionRideOfferStatus,
   canTransitionRideParticipationStatus,
+  canTransitionRideRequestStatus,
   canViewRideMeetingPoint,
   toPublicRideOffer,
 } from "../apps/api/src/modules/rides/domain/ride-policy.js";
@@ -34,11 +36,50 @@ test("Ride owner contract preserves the custom destination location for editing"
     driverUserId: "driver-1",
     participations: [],
     customDestinationLocation: { latitude: 36.8, longitude: 10.2 },
+    originLocation: { label: "North entrance", latitude: 36.8, longitude: 10.2 },
   };
   assert.deepEqual(rideOfferForOwnerSchema.parse(owner).customDestinationLocation, {
     latitude: 36.8,
     longitude: 10.2,
   });
+  assert.deepEqual(rideOfferForOwnerSchema.parse(owner).originLocation, {
+    label: "North entrance",
+    latitude: 36.8,
+    longitude: 10.2,
+  });
+});
+
+test("Ride private location contracts require coordinates to be a valid pair", () => {
+  const base = {
+    context: "GENERAL",
+    destination: { type: "CUSTOM", customDestinationLabel: "Airport" },
+    originAreaLabel: "Public area",
+    departureAt: now,
+    totalSeats: 1,
+  };
+  assert.equal(
+    rideOfferCreateSchema.safeParse({
+      ...base,
+      originLocation: { label: "Door 4", latitude: 36.8, longitude: 10.2 },
+    }).success,
+    true,
+  );
+  assert.equal(
+    rideOfferCreateSchema.safeParse({
+      ...base,
+      originLocation: { label: "Door 4", latitude: 36.8 },
+    }).success,
+    false,
+  );
+  assert.equal(
+    rideMeetingPointInputSchema.safeParse({ label: "Gate", latitude: 36.8 }).success,
+    false,
+  );
+  assert.equal(
+    rideMeetingPointInputSchema.safeParse({ label: "Gate", latitude: 36.8, longitude: 10.2 })
+      .success,
+    true,
+  );
 });
 
 test("custom Ride destination retains a complete confirmed coordinate pair", () => {
@@ -518,7 +559,14 @@ test("Ride policy forbids driver self-participation", () => {
 
 test("Ride lifecycle policy keeps terminal states closed", () => {
   assert.equal(canTransitionRideOfferStatus("OPEN", "FULL"), true);
+  assert.equal(canTransitionRideOfferStatus("OPEN", "EXPIRED"), true);
+  assert.equal(canTransitionRideOfferStatus("EXPIRED", "OPEN"), false);
   assert.equal(canTransitionRideOfferStatus("CANCELLED", "OPEN"), false);
+  assert.equal(canTransitionRideOfferStatus("FULL", "EXPIRED"), true);
+  assert.equal(canTransitionRideOfferStatus("DEPARTED", "EXPIRED"), false);
+  assert.equal(canTransitionRideRequestStatus("OPEN", "MATCHED"), true);
+  assert.equal(canTransitionRideRequestStatus("MATCHED", "COMPLETED"), true);
+  assert.equal(canTransitionRideRequestStatus("MATCHED", "OPEN"), false);
   assert.equal(canTransitionRideParticipationStatus("REQUESTED", "ACCEPTED"), true);
   assert.equal(canTransitionRideParticipationStatus("COMPLETED", "ACCEPTED"), false);
 });
@@ -527,6 +575,7 @@ test("Ride public offer projection strips private owner and meeting-point data",
   const publicOffer = toPublicRideOffer({
     ...validPublicOffer(),
     driverUserId: "driver-1",
+    originLocation: { label: "Exact private driveway", latitude: 36.8, longitude: 10.2 },
     exactMeetingPoint: { label: "Private door" },
     participations: [{ passengerUserId: "passenger-1" }],
   });
@@ -535,6 +584,12 @@ test("Ride public offer projection strips private owner and meeting-point data",
   assert.equal("driverUserId" in publicOffer, false);
   assert.equal("exactMeetingPoint" in publicOffer, false);
   assert.equal("participations" in publicOffer, false);
+  assert.equal("originLocation" in publicOffer, false);
+  const publicRequest = publicRideRequestSchema.parse({
+    ...validPublicRequest(),
+    pickupLocation: { label: "Exact home", latitude: 36.8, longitude: 10.2 },
+  });
+  assert.equal("pickupLocation" in publicRequest, false);
 });
 
 test("Ride meeting point visibility is limited to driver and accepted passenger", () => {

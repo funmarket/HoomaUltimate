@@ -27,10 +27,16 @@ function reader(row: unknown) {
           rideOffer: {
             findFirst: async (query: { where: unknown }) => {
               reads++;
-              assert.deepEqual(query.where, {
-                id: "offer-1",
-                status: { in: ["OPEN", "FULL", "DEPARTED"] },
-              });
+              const where = query.where as {
+                id: string;
+                OR: Array<{ status: unknown; departureAt?: { gt: Date } }>;
+              };
+              assert.equal(where.id, "offer-1");
+              assert.deepEqual(
+                where.OR.map((condition) => condition.status),
+                [{ in: ["OPEN", "FULL"] }, "DEPARTED"],
+              );
+              assert.ok(where.OR[0]?.departureAt?.gt instanceof Date);
               return row;
             },
           },

@@ -29,11 +29,13 @@ function requestAudienceLabel(request: RideRequestForOwner): string {
 }
 
 function canEditOffer(status: string): boolean {
-  return status !== "CANCELLED" && status !== "COMPLETED";
+  return status !== "CANCELLED" && status !== "EXPIRED" && status !== "COMPLETED";
 }
 
 function canEditRequest(status: string): boolean {
-  return status !== "CANCELLED" && status !== "EXPIRED" && status !== "COMPLETED";
+  return (
+    status !== "MATCHED" && status !== "CANCELLED" && status !== "EXPIRED" && status !== "COMPLETED"
+  );
 }
 
 export function RideMinePage() {
@@ -42,6 +44,10 @@ export function RideMinePage() {
   const [mine, setMine] = useState<RideMine>(EMPTY_MINE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [loadingCollection, setLoadingCollection] = useState<
+    "offers" | "requests" | "participations" | null
+  >(null);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +69,60 @@ export function RideMinePage() {
       active = false;
     };
   }, [api, protectedError]);
+
+  async function loadMore(collection: "offers" | "requests" | "participations") {
+    const cursor = mine[collection].nextCursor;
+    if (!cursor || loadingCollection) return;
+    setLoadingCollection(collection);
+    setError("");
+    try {
+      const page = await api.getMyRides({
+        limit: 20,
+        [`${collection === "offers" ? "offer" : collection === "requests" ? "request" : "participation"}Cursor`]:
+          cursor,
+      });
+      setMine((current) => ({
+        ...current,
+        [collection]: {
+          items: [...current[collection].items, ...page[collection].items],
+          nextCursor: page[collection].nextCursor,
+        },
+      }));
+    } catch (reason) {
+      setError(protectedError(reason, "More Ride history could not be loaded"));
+    } finally {
+      setLoadingCollection(null);
+    }
+  }
+
+  async function updateRequestLifecycle(
+    requestId: string,
+    action: "match" | "complete" | "cancel",
+  ) {
+    setBusyRequestId(requestId);
+    setError("");
+    try {
+      const updated =
+        action === "match"
+          ? await api.matchRequest(requestId)
+          : action === "complete"
+            ? await api.completeRequest(requestId)
+            : await api.cancelRequest(requestId);
+      setMine((current) => ({
+        ...current,
+        requests: {
+          ...current.requests,
+          items: current.requests.items.map((request) =>
+            request.id === requestId ? updated : request,
+          ),
+        },
+      }));
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to update Ride request"));
+    } finally {
+      setBusyRequestId(null);
+    }
+  }
 
   return (
     <div className="hooma-lane--content">
@@ -117,7 +177,12 @@ export function RideMinePage() {
                 ))}
               </div>
               <RideMineEmpty show={!mine.offers.items.length} label="No Ride offers yet." />
-              <RideMineMore nextCursor={mine.offers.nextCursor} />
+              <RideMineMore
+                collection="offers"
+                nextCursor={mine.offers.nextCursor}
+                loading={loadingCollection === "offers"}
+                onLoad={() => void loadMore("offers")}
+              />
             </section>
 
             <section className="ride-home-panel panel">
@@ -143,10 +208,61 @@ export function RideMinePage() {
                         <RideCompensationBadge terms={request.compensationTerms} mode="request" />
                       </span>
                       <span className="ride-recent-card__actions">
+                        <a
+                          className="ride-link"
+                          href={`/rides/requests/${encodeURIComponent(request.id)}`}
+                        >
+                          View request
+                        </a>
                         {canEditRequest(request.status) ? (
-                          <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
-                            Edit request
-                          </a>
+                          <>
+                            <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
+                              Edit request
+                            </a>
+                            <button
+                              className="ride-link"
+                              type="button"
+                              disabled={busyRequestId === request.id}
+                              onClick={() => void updateRequestLifecycle(request.id, "match")}
+                            >
+                              Mark as matched
+                            </button>
+                            <button
+                              className="ride-link"
+                              type="button"
+                              disabled={busyRequestId === request.id}
+                              onClick={() => void updateRequestLifecycle(request.id, "cancel")}
+                            >
+                              Cancel request
+                            </button>
+                            <button
+                              className="ride-link"
+                              type="button"
+                              disabled={busyRequestId === request.id}
+                              onClick={() => void updateRequestLifecycle(request.id, "complete")}
+                            >
+                              Mark fulfilled
+                            </button>
+                          </>
+                        ) : request.status === "MATCHED" ? (
+                          <>
+                            <button
+                              className="ride-link"
+                              type="button"
+                              disabled={busyRequestId === request.id}
+                              onClick={() => void updateRequestLifecycle(request.id, "cancel")}
+                            >
+                              Cancel request
+                            </button>
+                            <button
+                              className="ride-link"
+                              type="button"
+                              disabled={busyRequestId === request.id}
+                              onClick={() => void updateRequestLifecycle(request.id, "complete")}
+                            >
+                              Mark fulfilled
+                            </button>
+                          </>
                         ) : (
                           <span className="muted">Read-only</span>
                         )}
@@ -156,7 +272,12 @@ export function RideMinePage() {
                 ))}
               </div>
               <RideMineEmpty show={!mine.requests.items.length} label="No Ride requests yet." />
-              <RideMineMore nextCursor={mine.requests.nextCursor} />
+              <RideMineMore
+                collection="requests"
+                nextCursor={mine.requests.nextCursor}
+                loading={loadingCollection === "requests"}
+                onLoad={() => void loadMore("requests")}
+              />
             </section>
 
             <section className="ride-home-panel panel">
@@ -173,7 +294,12 @@ export function RideMinePage() {
                 show={!mine.participations.items.length}
                 label="No passenger trips yet."
               />
-              <RideMineMore nextCursor={mine.participations.nextCursor} />
+              <RideMineMore
+                collection="participations"
+                nextCursor={mine.participations.nextCursor}
+                loading={loadingCollection === "participations"}
+                onLoad={() => void loadMore("participations")}
+              />
             </section>
           </>
         ) : null}
@@ -222,6 +348,19 @@ function RideMineEmpty({ show, label }: { readonly show: boolean; readonly label
   return show ? <p className="ride-empty-state">{label}</p> : null;
 }
 
-function RideMineMore({ nextCursor }: { readonly nextCursor: string | null }) {
-  return nextCursor ? <p className="ride-empty-state">More Ride history is available.</p> : null;
+function RideMineMore({
+  nextCursor,
+  loading,
+  onLoad,
+}: {
+  readonly collection: string;
+  readonly nextCursor: string | null;
+  readonly loading: boolean;
+  readonly onLoad: () => void;
+}) {
+  return nextCursor ? (
+    <button className="ride-button" type="button" disabled={loading} onClick={onLoad}>
+      {loading ? "Loading…" : "Load more Ride history"}
+    </button>
+  ) : null;
 }

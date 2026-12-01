@@ -27,13 +27,42 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
     this.fetcher = options.fetcher ?? fetch;
   }
 
+  async searchLocations(query: string) {
+    const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+    url.searchParams.set("address", query.trim());
+    url.searchParams.set("key", this.options.apiKey);
+    const response = await this.request(url);
+    if (!response?.ok) return [];
+    const payload = (await response.json()) as GoogleGeocodeResponse;
+    return (payload.results ?? []).slice(0, 5).map((result) => ({
+      label: result.formatted_address,
+      latitude: result.geometry.location.lat,
+      longitude: result.geometry.location.lng,
+    }));
+  }
+
+  async reverseLocation(coordinates: RideMapPreviewCoordinates) {
+    const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+    url.searchParams.set("latlng", `${coordinates.latitude},${coordinates.longitude}`);
+    url.searchParams.set("key", this.options.apiKey);
+    const response = await this.request(url);
+    if (!response?.ok) return null;
+    const payload = (await response.json()) as GoogleGeocodeResponse;
+    const label = payload.results?.[0]?.formatted_address;
+    return label ? { label, ...coordinates } : null;
+  }
+
   async renderPublicDestinationMap(input: {
     readonly searchText: string;
+    readonly coordinates?: RideMapPreviewCoordinates | null;
   }): Promise<RideMapPreviewImage | null> {
     const searchText = input.searchText.trim();
-    if (!searchText) return null;
+    const center = input.coordinates
+      ? `${input.coordinates.latitude},${input.coordinates.longitude}`
+      : searchText;
+    if (!center) return null;
 
-    return this.renderStaticMap(searchText, PUBLIC_DESTINATION_ZOOM, PUBLIC_MARKER_COLOR);
+    return this.renderStaticMap(center, PUBLIC_DESTINATION_ZOOM, PUBLIC_MARKER_COLOR);
   }
 
   async renderPrivateMeetingPointMap(input: {
@@ -90,3 +119,10 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
     }
   }
 }
+
+type GoogleGeocodeResponse = {
+  readonly results?: readonly {
+    readonly formatted_address: string;
+    readonly geometry: { readonly location: { readonly lat: number; readonly lng: number } };
+  }[];
+};

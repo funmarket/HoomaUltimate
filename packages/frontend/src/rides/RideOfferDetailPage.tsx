@@ -5,6 +5,7 @@ import type {
   RideMeetingPoint,
   RideOfferForOwner,
   RideParticipation,
+  RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -12,6 +13,7 @@ import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -21,23 +23,49 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [myParticipation, setMyParticipation] = useState<RideParticipation | null>(null);
   const [meetingPoint, setMeetingPoint] = useState<RideMeetingPoint | null>(null);
+  const [privateOrigin, setPrivateOrigin] = useState<RidePrivateLocation | null>(null);
   const [seatCount, setSeatCount] = useState("1");
   const [meetingParticipationId, setMeetingParticipationId] = useState("");
   const [meetingLabel, setMeetingLabel] = useState("");
-  const [meetingLatitude, setMeetingLatitude] = useState("");
-  const [meetingLongitude, setMeetingLongitude] = useState("");
+  const [meetingSelection, setMeetingSelection] = useState<RidePrivateLocation | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
+  const [photoRevision, setPhotoRevision] = useState(0);
+  const [meetingPointMapUrl, setMeetingPointMapUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!meetingPoint) {
+      setMeetingPointMapUrl(null);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    void api
+      .getMeetingPointMapPreview(meetingPoint.participationId)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setMeetingPointMapUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setMeetingPointMapUrl(null);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [api, meetingPoint?.participationId, meetingPoint?.updatedAt]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
     setMeetingPoint(null);
+    setPrivateOrigin(null);
     setMapLocation(null);
     void api
       .getOfferMapLocation(offerId)
@@ -48,32 +76,45 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         if (active) setMapLocation(null);
       });
     void Promise.all([
-      api.getOffer(offerId),
+      api.getOffer(offerId).catch(() => null),
       api.manageOffer(offerId).catch((reason) => {
         if (isExpectedPrivateMiss(reason)) return null;
         throw reason;
       }),
+      api.getAuthorizedOfferHistory(offerId).catch(() => null),
       api.getMyParticipation(offerId).catch((reason) => {
         if (isExpectedPrivateMiss(reason)) return null;
         throw reason;
       }),
+      api.getPrivateOfferOrigin(offerId).catch(() => null),
     ])
-      .then(async ([publicOffer, privateOffer, restoredParticipation]) => {
-        let restoredMeetingPoint: RideMeetingPoint | null = null;
-        if (restoredParticipation?.status === "ACCEPTED") {
-          restoredMeetingPoint = await api
-            .getMeetingPoint(restoredParticipation.id)
-            .catch((reason) => {
-              if (isExpectedPrivateMiss(reason)) return null;
-              throw reason;
-            });
-        }
-        if (!active) return;
-        setOffer(publicOffer);
-        setOwnerOffer(privateOffer);
-        setMyParticipation(restoredParticipation);
-        setMeetingPoint(restoredMeetingPoint);
-      })
+      .then(
+        async ([
+          publicOffer,
+          privateOffer,
+          historicalOffer,
+          restoredParticipation,
+          restoredOrigin,
+        ]) => {
+          const visibleOffer = publicOffer ?? privateOffer ?? historicalOffer;
+          if (!visibleOffer) throw new Error("Ride offer not found or unavailable");
+          let restoredMeetingPoint: RideMeetingPoint | null = null;
+          if (restoredParticipation?.status === "ACCEPTED") {
+            restoredMeetingPoint = await api
+              .getMeetingPoint(restoredParticipation.id)
+              .catch((reason) => {
+                if (isExpectedPrivateMiss(reason)) return null;
+                throw reason;
+              });
+          }
+          if (!active) return;
+          setOffer(visibleOffer);
+          setOwnerOffer(privateOffer);
+          setMyParticipation(restoredParticipation);
+          setMeetingPoint(restoredMeetingPoint);
+          setPrivateOrigin(restoredOrigin ?? privateOffer?.originLocation ?? null);
+        },
+      )
       .catch((reason) => {
         if (active) setError(errorMessage(reason, "Ride offer could not be loaded"));
       })
@@ -84,6 +125,41 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       active = false;
     };
   }, [api, offerId, refreshToken]);
+
+  useEffect(() => {
+    if (!meetingParticipationId) {
+      setMeetingPoint(null);
+      setMeetingSelection(null);
+      return;
+    }
+    let active = true;
+    setMeetingPoint(null);
+    setMeetingSelection(null);
+    setMeetingLabel("");
+    void api
+      .getMeetingPoint(meetingParticipationId)
+      .then((saved) => {
+        if (!active) return;
+        setMeetingPoint(saved);
+        setMeetingLabel(saved.label);
+        if (saved.latitude !== null && saved.longitude !== null) {
+          setMeetingSelection({
+            label: saved.label,
+            latitude: saved.latitude,
+            longitude: saved.longitude,
+          });
+        }
+      })
+      .catch((reason) => {
+        if (active && !isExpectedPrivateMiss(reason))
+          setMemberError(
+            protectedError(reason, "Unable to restore this passenger's meeting point"),
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, meetingParticipationId, protectedError]);
 
   async function requestSeat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,9 +211,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     setNotice("");
     try {
       const saved = await api.setMeetingPoint(offerId, meetingParticipationId, {
-        label: meetingLabel.trim(),
-        latitude: meetingLatitude ? Number(meetingLatitude) : null,
-        longitude: meetingLongitude ? Number(meetingLongitude) : null,
+        label: meetingSelection?.label ?? meetingLabel.trim(),
+        latitude: meetingSelection?.latitude ?? null,
+        longitude: meetingSelection?.longitude ?? null,
       });
       setMeetingPoint(saved);
       setNotice("Exact meeting point saved for authorized Ride parties.");
@@ -158,6 +234,22 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       setNotice("Ride offer cancelled.");
     } catch (reason) {
       setMemberError(protectedError(reason, "Unable to cancel Ride offer"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeOfferStatus(action: "depart" | "complete") {
+    setBusy(true);
+    setMemberError("");
+    setNotice("");
+    try {
+      if (action === "depart") await api.departOffer(offerId);
+      else await api.completeOffer(offerId);
+      setRefreshToken((value) => value + 1);
+      setNotice(action === "depart" ? "Departure confirmed." : "Ride marked completed.");
+    } catch (reason) {
+      setMemberError(protectedError(reason, "Unable to update Ride status"));
     } finally {
       setBusy(false);
     }
@@ -191,7 +283,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         <article className="ride-detail-card panel">
           <div className="ride-detail-card__photo">
             {offer.hasVehiclePhoto ? (
-              <img src={api.offerPhotoUrl(offer.id)} alt="" />
+              <img src={`${api.offerPhotoUrl(offer.id)}?v=${photoRevision}`} alt="" />
             ) : (
               <span>RIDE</span>
             )}
@@ -214,19 +306,29 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
           </div>
         </article>
 
-        <figure className="ride-map-preview panel">
-          <RideOfferLocationMap
-            label={destinationLabel(offer.destination)}
-            location={mapLocation}
-            fallbackUrl={api.offerMapPreviewUrl(offer.id)}
-          />
-          <figcaption>
-            <p className="eyebrow">PUBLIC MAP PREVIEW</p>
-            <p className="muted">
-              Approximate destination only. Exact meeting points stay private.
-            </p>
-          </figcaption>
-        </figure>
+        {privateOrigin ? (
+          <p className="ride-state panel">Private exact origin: {privateOrigin.label}</p>
+        ) : null}
+
+        {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
+          <figure className="ride-map-preview panel">
+            <RideOfferLocationMap
+              label={destinationLabel(offer.destination)}
+              location={mapLocation}
+              fallbackUrl={api.offerMapPreviewUrl(offer.id)}
+            />
+            <figcaption>
+              <p className="eyebrow">PUBLIC MAP PREVIEW</p>
+              <p className="muted">
+                Approximate destination only. Exact meeting points stay private.
+              </p>
+            </figcaption>
+          </figure>
+        ) : (
+          <p className="ride-state panel">
+            This Ride is closed. Authorized history remains available.
+          </p>
+        )}
 
         {notice ? <p className="ride-state panel success">{notice}</p> : null}
         {memberError ? <p className="ride-state panel error">{memberError}</p> : null}
@@ -237,15 +339,45 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               <p className="eyebrow">DRIVER CONTROLS</p>
               <h2>Manage this Ride</h2>
             </div>
-            <RideVehiclePhotoPanel offerId={offer.id} hasVehiclePhoto={offer.hasVehiclePhoto} />
-            <button
-              className="ride-button"
-              type="button"
-              disabled={busy}
-              onClick={() => void cancelOffer()}
-            >
-              Cancel Ride offer
-            </button>
+            <RideVehiclePhotoPanel
+              offerId={offer.id}
+              hasVehiclePhoto={offer.hasVehiclePhoto}
+              onPhotoChange={(hasPhoto) => {
+                setOffer((current) =>
+                  current ? { ...current, hasVehiclePhoto: hasPhoto } : current,
+                );
+                setPhotoRevision((value) => value + 1);
+              }}
+            />
+            {offer.status === "OPEN" || offer.status === "FULL" ? (
+              <div className="ride-actions">
+                <button
+                  className="ride-button ride-button--primary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void changeOfferStatus("depart")}
+                >
+                  Confirm departure
+                </button>
+                <button
+                  className="ride-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void cancelOffer()}
+                >
+                  Cancel Ride offer
+                </button>
+              </div>
+            ) : offer.status === "DEPARTED" ? (
+              <button
+                className="ride-button ride-button--primary"
+                type="button"
+                disabled={busy}
+                onClick={() => void changeOfferStatus("complete")}
+              >
+                Mark Ride completed
+              </button>
+            ) : null}
             <div className="ride-participations">
               <h3>Participation requests</h3>
               {ownerOffer.participations.map((participation) => (
@@ -292,7 +424,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   <span>Accepted passenger</span>
                   <select
                     value={meetingParticipationId}
-                    onChange={(event) => setMeetingParticipationId(event.target.value)}
+                    onChange={(event) => {
+                      setMeetingParticipationId(event.target.value);
+                      setMeetingPoint(null);
+                    }}
                     required
                   >
                     <option value="">Choose accepted passenger</option>
@@ -303,35 +438,19 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     ))}
                   </select>
                 </label>
-                <label className="ride-field">
-                  <span>Meeting label</span>
-                  <input
-                    value={meetingLabel}
-                    onChange={(event) => setMeetingLabel(event.target.value)}
-                    required
-                  />
-                </label>
-                <div className="ride-form__grid">
-                  <label className="ride-field">
-                    <span>Latitude optional</span>
-                    <input
-                      type="number"
-                      step="any"
-                      value={meetingLatitude}
-                      onChange={(event) => setMeetingLatitude(event.target.value)}
-                    />
-                  </label>
-                  <label className="ride-field">
-                    <span>Longitude optional</span>
-                    <input
-                      type="number"
-                      step="any"
-                      value={meetingLongitude}
-                      onChange={(event) => setMeetingLongitude(event.target.value)}
-                    />
-                  </label>
-                </div>
-                <button className="ride-button ride-button--primary" type="submit" disabled={busy}>
+                <RidePrivateLocationSelector
+                  title="Private meeting point"
+                  value={meetingSelection}
+                  onChange={(location) => {
+                    setMeetingSelection(location);
+                    setMeetingLabel(location?.label ?? "");
+                  }}
+                />
+                <button
+                  className="ride-button ride-button--primary"
+                  type="submit"
+                  disabled={busy || !meetingParticipationId || !meetingSelection}
+                >
                   Save meeting point
                 </button>
                 {meetingPoint ? (
@@ -340,7 +459,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     <figure className="ride-map-preview ride-map-preview--private">
                       <img
                         className="ride-map-preview__image"
-                        src={api.meetingPointMapPreviewUrl(meetingPoint.participationId)}
+                        src={meetingPointMapUrl ?? undefined}
                         alt={`Private meeting point preview for ${meetingPoint.label}`}
                       />
                       <figcaption>
@@ -357,6 +476,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
           <PassengerParticipationPanel
             busy={busy}
             meetingPoint={meetingPoint}
+            meetingPointMapUrl={meetingPointMapUrl}
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
             seatCount={seatCount}
@@ -371,6 +491,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 function PassengerParticipationPanel({
   busy,
   meetingPoint,
+  meetingPointMapUrl,
   myParticipation,
   onRequestSeat,
   seatCount,
@@ -378,6 +499,7 @@ function PassengerParticipationPanel({
 }: {
   readonly busy: boolean;
   readonly meetingPoint: RideMeetingPoint | null;
+  readonly meetingPointMapUrl: string | null;
   readonly myParticipation: RideParticipation | null;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
   readonly seatCount: string;
@@ -396,12 +518,16 @@ function PassengerParticipationPanel({
           <div className="ride-meeting-point">
             <strong>Private meeting point</strong>
             {meetingPoint ? (
-              <span>
-                {meetingPoint.label}
-                {meetingPoint.latitude !== null && meetingPoint.longitude !== null
-                  ? ` (${meetingPoint.latitude}, ${meetingPoint.longitude})`
-                  : ""}
-              </span>
+              <>
+                <span>{meetingPoint.label}</span>
+                {meetingPointMapUrl ? (
+                  <img
+                    className="ride-map-preview__image"
+                    src={meetingPointMapUrl}
+                    alt={`Private meeting point near ${meetingPoint.label}`}
+                  />
+                ) : null}
+              </>
             ) : (
               <span>The driver has not shared the exact meeting point yet.</span>
             )}

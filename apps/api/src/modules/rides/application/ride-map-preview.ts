@@ -18,8 +18,15 @@ export interface RideMapPreviewImage {
 }
 
 export interface RideStaticMapProvider {
+  searchLocations(
+    query: string,
+  ): Promise<readonly { label: string; latitude: number; longitude: number }[]>;
+  reverseLocation(
+    coordinates: RideMapPreviewCoordinates,
+  ): Promise<{ label: string; latitude: number; longitude: number } | null>;
   renderPublicDestinationMap(input: {
     readonly searchText: string;
+    readonly coordinates?: RideMapPreviewCoordinates | null;
   }): Promise<RideMapPreviewImage | null>;
   renderPrivateMeetingPointMap(input: {
     readonly coordinates: RideMapPreviewCoordinates | null;

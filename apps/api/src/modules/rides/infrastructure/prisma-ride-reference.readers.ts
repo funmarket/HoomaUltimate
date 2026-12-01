@@ -59,7 +59,13 @@ export class PrismaRideReferenceReader
           archivedAt: true,
         } as const;
         const offer = await tx.rideOffer.findFirst({
-          where: { id: offerId, status: { in: ["OPEN", "FULL", "DEPARTED"] } },
+          where: {
+            id: offerId,
+            OR: [
+              { status: { in: ["OPEN", "FULL"] }, departureAt: { gt: new Date() } },
+              { status: "DEPARTED" },
+            ],
+          },
           select: {
             customDestinationLabel: true,
             customDestinationLatitude: true,

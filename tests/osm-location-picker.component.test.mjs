@@ -74,13 +74,19 @@ const { HoomaFrontendProvider } = await import("../packages/frontend/src/context
 const { RideDestinationFields } =
   await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
 
-test("picker stages click/drag/center selections and only commits on Confirm", () => {
+test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
   const confirmed = [],
     cancelled = [];
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: null,
-      onConfirm: (p) => confirmed.push(p),
+      searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        label: `Point ${latitude}, ${longitude}`,
+        latitude,
+        longitude,
+      }),
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
       onCancel: () => cancelled.push(true),
     }),
   );
@@ -94,12 +100,18 @@ test("picker stages click/drag/center selections and only commits on Confirm", (
       markers.at(-1).position = { lng: 181, lat: -90 };
       markers.at(-1).handlers.dragend();
     });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(confirmed.pop(), { latitude: -90, longitude: -179 });
+    assert.deepEqual(confirmed.pop(), {
+      latitude: -90,
+      longitude: -179,
+      label: "Point -90, -179",
+    });
     map.center = { lng: 0, lat: 0 };
     fireEvent.click(view.getByText("Select map center"));
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0 });
+    assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled.length, 1);
   } finally {
@@ -108,7 +120,7 @@ test("picker stages click/drag/center selections and only commits on Confirm", (
   assert.equal(maps.at(-1).removed, true);
 });
 
-test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice", () => {
+test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice", async () => {
   let success, failure;
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
@@ -123,24 +135,34 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: { latitude: 0, longitude: 0 },
-      onConfirm: (p) => confirmed.push(p),
+      searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        label: `Point ${latitude}, ${longitude}`,
+        latitude,
+        longitude,
+      }),
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
       onCancel() {},
     }),
   );
   try {
-    assert.equal(view.getByText("Confirm location").disabled, false);
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
     act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10 });
+    assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => failure({ code: 1 }));
     assert.match(view.getByRole("alert").textContent, /Unable to read/);
     fireEvent.click(view.getByText("Use current location"));
     act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9 });
+    assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
     fireEvent.click(view.getByText("Use current location"));
     view.unmount();
     act(() => success({ coords: { latitude: 40, longitude: 12 } }));
@@ -184,10 +206,17 @@ test("picker remains cancellable without GPS or a working map", () => {
 
 test("Ride composition stages/cancels a point and closes picker on destination type change", async () => {
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify({ items: [] }), {
-      headers: { "content-type": "application/json" },
-    });
+  globalThis.fetch = async (input) =>
+    new Response(
+      JSON.stringify(
+        String(input).includes("locations/reverse")
+          ? { label: "Selected address", latitude: 36, longitude: 10 }
+          : [],
+      ),
+      {
+        headers: { "content-type": "application/json" },
+      },
+    );
   let destination;
   function Form() {
     const [state, setState] = React.useState({
@@ -219,6 +248,7 @@ test("Ride composition stages/cancels a point and closes picker on destination t
     fireEvent.click(view.getByText("Choose on map"));
     await waitFor(() => assert.ok(view.getByText("Confirm location")));
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
     fireEvent.click(view.getByText("Choose on map"));

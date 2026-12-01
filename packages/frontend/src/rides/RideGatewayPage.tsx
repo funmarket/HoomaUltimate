@@ -8,6 +8,7 @@ import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
 import { RideBrowseIcon, RideCarPlusIcon, RideHistoryIcon, RideMapPinIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import { nextRideDiscoveryRefreshDelay } from "./ride-discovery-refresh";
 
 export function RidesPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
   return context ? <RideGatewayPage context={context} /> : <RideGatewayPage />;
@@ -43,6 +44,24 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
       active = false;
     };
   }, [api, context]);
+
+  useEffect(() => {
+    const delay = nextRideDiscoveryRefreshDelay([
+      ...offers.map((offer) => offer.departureAt),
+      ...requests.map((request) => request.expiresAt),
+    ]);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => {
+      const query = { limit: 3, ...(context ? { context } : {}) };
+      void Promise.all([api.listOffers(query), api.listRequests(query)])
+        .then(([offerPage, requestPage]) => {
+          setOffers(offerPage.items);
+          setRequests(requestPage.items);
+        })
+        .catch((reason) => setError(errorMessage(reason, "Ride activity could not be refreshed")));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [api, context, offers, requests]);
 
   return (
     <section className="ride-page ride-gateway">
@@ -162,12 +181,16 @@ function RideRecentRequests({
     <section className="ride-home-panel panel">
       <RidePanelHeading
         eyebrow="RIDE REQUESTS"
-        actionHref={`/rides/request${scopedQuery}`}
+        actionHref={`/rides/requests${scopedQuery}`}
         actionLabel="View all"
       />
       <div className="ride-recent-list">
         {requests.map((requestItem) => (
-          <article className="ride-recent-card ride-recent-card--request" key={requestItem.id}>
+          <a
+            className="ride-recent-card ride-recent-card--request"
+            href={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
+            key={requestItem.id}
+          >
             <span className="ride-recent-card__avatar" aria-hidden="true">
               <RideHistoryIcon />
             </span>
@@ -183,7 +206,7 @@ function RideRecentRequests({
                 <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
               </span>
             </span>
-          </article>
+          </a>
         ))}
       </div>
       {!loading && !requests.length ? (

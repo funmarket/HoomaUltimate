@@ -6,6 +6,7 @@ import type {
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
+  RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -19,6 +20,7 @@ import {
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
+import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
@@ -79,6 +81,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
+  const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
@@ -121,6 +124,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           destinationFormState(request.destination, request.customDestinationLocation),
         );
         setPickupAreaLabel(request.pickupAreaLabel);
+        setPickupLocation(request.pickupLocation ?? null);
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
         setExpiresAt(dateTimeInputValueFromIso(request.expiresAt));
         setPassengerCount(String(request.passengerCount));
@@ -229,6 +233,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         context: rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
+        pickupLocation,
         desiredDepartureAt: toIsoDateTime(desiredDepartureAt),
         passengerCount: Number(passengerCount),
         compensationTerms: buildRideRequestCompensationTerms(compensation),
@@ -348,6 +353,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   required
                 />
               </label>
+              <small>
+                Only this coarse area is public. Exact pickup details stay requester-only.
+              </small>
+              <RidePrivateLocationSelector
+                title="Private pickup point"
+                value={pickupLocation}
+                onChange={setPickupLocation}
+              />
               <label className="ride-field">
                 <span>Desired departure</span>
                 <input

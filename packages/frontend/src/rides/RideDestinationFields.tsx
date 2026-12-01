@@ -6,6 +6,7 @@ import { useHoomaFrontend } from "../context";
 import { createEventApi } from "../events/api";
 import { createPlayApi } from "../events/play-api";
 import { createPlacesApi } from "../places/api";
+import { createRideApi } from "./api";
 import type { DestinationFormState } from "./ride-view-model";
 
 const OsmLocationPicker = lazy(() =>
@@ -25,6 +26,7 @@ export function RideDestinationFields({
   const eventApi = useMemo(() => createEventApi(transport), [transport]);
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
+  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -180,9 +182,16 @@ export function RideDestinationFields({
             <Suspense fallback={<p>Loading map…</p>}>
               <OsmLocationPicker
                 initial={destination.customDestinationLocation ?? null}
+                initialLabel={destination.customDestinationLabel}
+                searchLocations={rideApi.searchLocations}
+                reverseLocation={rideApi.reverseLocation}
                 onCancel={() => setPickerOpen(false)}
-                onConfirm={(point) => {
-                  onChange({ ...destination, customDestinationLocation: point });
+                onConfirm={(point, label) => {
+                  onChange({
+                    ...destination,
+                    customDestinationLabel: label,
+                    customDestinationLocation: point,
+                  });
                   setPickerOpen(false);
                 }}
               />

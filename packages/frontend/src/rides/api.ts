@@ -17,8 +17,10 @@ import type {
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
+  RidePrivateLocation,
+  RideLocationSearchResult,
 } from "@hooma/contracts/rides";
-import { request, type HoomaTransport } from "../http";
+import { request, requestBlob, type HoomaTransport } from "../http";
 
 export type {
   PublicRideOffer,
@@ -88,6 +90,16 @@ function publicRidePath(path: string): string {
 
 export function createRideApi(transport: HoomaTransport) {
   return {
+    searchLocations: (query: string) =>
+      request<RideLocationSearchResult[]>(
+        transport,
+        publicRidePath(`/locations/search?q=${encodeURIComponent(query)}`),
+      ),
+    reverseLocation: (latitude: number, longitude: number) =>
+      request<RidePrivateLocation | null>(
+        transport,
+        publicRidePath(`/locations/reverse?latitude=${latitude}&longitude=${longitude}`),
+      ),
     listOffers: (query?: RideListQuery) =>
       request<PublicRideOfferList>(transport, listPath("offers", query)),
     getOffer: (offerId: string) =>
@@ -102,6 +114,16 @@ export function createRideApi(transport: HoomaTransport) {
       request<RideOfferForOwner>(
         transport,
         ridePath(`/offers/${encodeURIComponent(offerId)}/manage`),
+      ),
+    getPrivateOfferOrigin: (offerId: string) =>
+      request<RidePrivateLocation>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/origin`),
+      ),
+    getAuthorizedOfferHistory: (offerId: string) =>
+      request<PublicRideOffer>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/history`),
       ),
     createOffer: (input: RideOfferCreateInput) =>
       request<RideOfferForOwner>(transport, ridePath("/offers"), {
@@ -118,6 +140,22 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         ridePath(`/offers/${encodeURIComponent(offerId)}/cancel`),
         { method: "POST" },
+      ),
+    departOffer: (offerId: string) =>
+      request<RideOfferForOwner>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/depart`),
+        {
+          method: "POST",
+        },
+      ),
+    completeOffer: (offerId: string) =>
+      request<RideOfferForOwner>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/complete`),
+        {
+          method: "POST",
+        },
       ),
     requestParticipation: (offerId: string, input: RideParticipationRequestInput) =>
       request<RideParticipation>(
@@ -203,6 +241,11 @@ export function createRideApi(transport: HoomaTransport) {
       `${transport.baseUrl}${publicRidePath(`/offers/${encodeURIComponent(offerId)}/map`)}`,
     meetingPointMapPreviewUrl: (participationId: string) =>
       `${transport.baseUrl}${ridePath(`/participations/${encodeURIComponent(participationId)}/meeting-point/map`)}`,
+    getMeetingPointMapPreview: (participationId: string) =>
+      requestBlob(
+        transport,
+        ridePath(`/participations/${encodeURIComponent(participationId)}/meeting-point/map`),
+      ),
     listRequests: (query?: RideListQuery) =>
       request<PublicRideRequestList>(transport, listPath("requests", query)),
     listCommunityRequests: (communityId: string, query?: RideListQuery) =>
@@ -213,6 +256,13 @@ export function createRideApi(transport: HoomaTransport) {
             limit: String(query?.limit ?? 20),
             ...(query?.cursor ? { cursor: query.cursor } : {}),
           }).toString()}`,
+        ),
+      ),
+    getCommunityRequest: (communityId: string, requestId: string) =>
+      request<PublicRideRequest>(
+        transport,
+        ridePath(
+          `/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(requestId)}`,
         ),
       ),
     getRequest: (requestId: string) =>
@@ -241,6 +291,22 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         ridePath(`/requests/${encodeURIComponent(requestId)}/cancel`),
         { method: "POST" },
+      ),
+    matchRequest: (requestId: string) =>
+      request<RideRequestForOwner>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/match`),
+        {
+          method: "POST",
+        },
+      ),
+    completeRequest: (requestId: string) =>
+      request<RideRequestForOwner>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/complete`),
+        {
+          method: "POST",
+        },
       ),
   };
 }

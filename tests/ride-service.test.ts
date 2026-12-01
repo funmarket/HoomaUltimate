@@ -54,6 +54,7 @@ import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/dom
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
 const now = new Date("2026-08-30T12:00:00.000Z").toISOString();
+const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const textDecoder = new TextDecoder();
 
 test("RideService derives driver identity and validates Event destination before creating an offer", async () => {
@@ -512,7 +513,7 @@ test("RideService renders public and exact static Ride map previews through the 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
   assert.equal(publicPreview.contentType, "image/svg+xml");
   const publicPreviewBody = textDecoder.decode(publicPreview.body);
-  assert.match(publicPreviewBody, /PUBLIC PREVIEW/);
+  assert.match(publicPreviewBody, /SCHEMATIC PREVIEW/);
   assert.match(publicPreviewBody, /Stade Olympique de Rades/);
   assert.doesNotMatch(publicPreviewBody, /36\.8/);
   assert.doesNotMatch(publicPreviewBody, /10\.18/);
@@ -1006,7 +1007,7 @@ function requestCreateInput(): RideRequestCreateInput {
     desiredDepartureAt: now,
     passengerCount: 1,
     note: null,
-    expiresAt: now,
+    expiresAt: futureExpiry,
   };
 }
 

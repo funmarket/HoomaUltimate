@@ -90,8 +90,21 @@ export class RideService {
     return offer;
   }
 
+  async getAuthorizedOfferHistory(viewerUserId: string, rideOfferId: string) {
+    const offer = await this.offers.getAuthorizedHistory(rideOfferId, viewerUserId);
+    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    return offer;
+  }
+
   async getMyOffer(driverUserId: string, rideOfferId: string) {
     return this.withRideOfferPresentations(await this.requireOfferOwner(driverUserId, rideOfferId));
+  }
+
+  async getPrivateOfferOrigin(viewerUserId: string, rideOfferId: string) {
+    const location = await this.offers.getPrivateOriginForViewer(rideOfferId, viewerUserId);
+    if (!location)
+      throw new RideError("RIDE_PRIVATE_LOCATION_FORBIDDEN", "Private Ride origin is unavailable");
+    return location;
   }
 
   async createOffer(driverUserId: string, input: RideOfferCreateInput) {
@@ -138,27 +151,49 @@ export class RideService {
     return request;
   }
 
+  async getCommunityRequest(viewerUserId: string, communityId: string, rideRequestId: string) {
+    const request = await this.requests.getForCommunity({
+      viewerUserId,
+      communityId,
+      rideRequestId,
+    });
+    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+    return request;
+  }
+
   async getPublicOfferMapPreview(rideOfferId: string): Promise<RideMapPreviewImage> {
     const offer = await this.getPublicOffer(rideOfferId);
     const title = destinationLabelForPreview(offer.destination);
+    const location = this.mapLocationReader
+      ? await this.mapLocationReader.resolvePublicRideDestinationMapLocation(rideOfferId)
+      : null;
     const preview = this.staticMapProvider
       ? await this.staticMapProvider.renderPublicDestinationMap({
           searchText: publicMapSearchText(offer.destination),
+          coordinates: location
+            ? { latitude: location.latitude, longitude: location.longitude }
+            : null,
         })
       : null;
     return (
       preview ??
       renderRideMapPreviewSvgImage({
-        badge: "PUBLIC PREVIEW",
+        badge: "SCHEMATIC PREVIEW",
         title,
         subtitle: `${offer.originAreaLabel} → ${title}`,
         callout: publicCalloutForDestination(offer.destination),
-        privacyNote: "Approximate public Ride preview. Exact meeting points stay private.",
+        privacyNote: location
+          ? "Schematic preview using the confirmed public destination coordinates."
+          : "Map unavailable; schematic preview is not a geographic map.",
+        coordinates: location
+          ? { latitude: location.latitude, longitude: location.longitude }
+          : null,
       })
     );
   }
 
   async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
+    await this.getPublicOffer(rideOfferId);
     if (!this.mapLocationReader) return null;
     return this.mapLocationReader.resolvePublicRideDestinationMapLocation(rideOfferId);
   }
@@ -191,11 +226,24 @@ export class RideService {
     );
   }
 
+  searchRideLocations(query: string) {
+    return this.staticMapProvider?.searchLocations(query) ?? Promise.resolve([]);
+  }
+
+  reverseRideLocation(latitude: number, longitude: number) {
+    return (
+      this.staticMapProvider?.reverseLocation({ latitude, longitude }) ?? Promise.resolve(null)
+    );
+  }
+
   async getMyRequest(requesterUserId: string, rideRequestId: string) {
     return this.requireRequestOwner(requesterUserId, rideRequestId);
   }
 
   async createRequest(requesterUserId: string, input: RideRequestCreateInput) {
+    if (new Date(input.expiresAt) <= new Date()) {
+      throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "Ride request expiry must be in the future");
+    }
     await this.validateDestination(input.destination);
     await this.validateAudienceCommand(requesterUserId, input.audience);
     return this.withRidePolicy(() => this.requests.create(requesterUserId, input));
@@ -224,6 +272,10 @@ export class RideService {
 
   cancelRequest(requesterUserId: string, rideRequestId: string) {
     return this.setRequestStatus(requesterUserId, rideRequestId, "CANCELLED");
+  }
+
+  matchRequest(requesterUserId: string, rideRequestId: string) {
+    return this.setRequestStatus(requesterUserId, rideRequestId, "MATCHED");
   }
 
   expireRequest(requesterUserId: string, rideRequestId: string) {
