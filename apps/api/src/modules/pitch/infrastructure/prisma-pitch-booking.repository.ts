@@ -10,6 +10,7 @@ import type {
 } from "@hooma/contracts/pitch";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { isPitchCashBookingExpired } from "@hooma/domain";
 import { canFindPlayersFromPitchBooking } from "../application/pitch-play-handoff.policy.js";
@@ -601,10 +602,7 @@ const quoteFactsSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
 function toQuoteFacts(
   row: Prisma.PitchResourceGetPayload<{ select: typeof quoteFactsSelect }>,
 ): PitchRentalQuoteFacts {
-  const currency =
-    row.currency === "TND" || row.currency === "EUR" || row.currency === "USD"
-      ? row.currency
-      : null;
+  const currency = isCashCurrency(row.currency) ? row.currency : null;
   return {
     place: {
       id: row.pitchCapability.place.id,

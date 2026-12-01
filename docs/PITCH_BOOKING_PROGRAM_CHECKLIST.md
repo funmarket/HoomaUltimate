@@ -27,8 +27,8 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  21 | Rebook, Share, and Invite foundations                     | Draft PR #510 open on `feat/pitch-availability-watch`, stacked on #509; local verification and GitHub CI pass.          |
 |  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification and GitHub CI pass.                |
 |  23 | Verified-booking review eligibility and reliability facts | Blocked: no Pitch completion transition exists; real completed bookings are unavailable.                                |
-|  24 | Pitch visuals across current themes                       | Draft PR #512 open on `feat/play-from-pitch-booking`, stacked on #511; local verification passes, GitHub CI running.    |
-|  25 | Market and locale expansion seam                          | Not started; preserve IANA venue time and supported currency boundaries.                                                |
+|  24 | Pitch visuals across current themes                       | Draft PR #512 open on `feat/play-from-pitch-booking`, stacked on #511; local verification and GitHub CI pass.           |
+|  25 | Market and locale expansion seam                          | Implementation verified; draft PR publication in progress, stacked on #512.                                             |
 |  26 | Final documentation, architecture, and verification gate  | Not started; final source/DB/test audit after all dependencies close.                                                   |
 
 ## Task 7 execution ledger
@@ -75,7 +75,14 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Task 23 source gate:** `PitchBookingStatus` includes `COMPLETED`, and the read/calendar projections can display it, but source inspection found no API or Worker transition that moves a Pitch booking to `COMPLETED`. The existing booking repository changes payment state to `PAID`; the expiry Worker changes an eligible unpaid booking to `CANCELLED`. With no real completion authority, verified-review eligibility and reliability facts cannot be safely implemented from current data. Task 23 remains blocked, not cancelled or complete; do not infer attendance or create synthetic completed bookings.
 - **Task 24 finding and change:** expandable owner calendar rows used only the generic booking class, so their existing paid/unpaid background rules were not applied. The row now receives the server-derived `reserved-paid` / `reserved-unpaid` class. Available, blocked, and closed rows retain their green/grey status treatment; payment/status colors use the shared semantic tokens, which resolve through the app's light and dark theme palettes.
 - **Task 24 evidence:** owner calendar component and theme/style checks passed 2/2, including runtime markup assertions for real paid/unpaid rows, mapping to red/orange status styles, grey blocked state, light/dark semantic token palettes, and mobile touch targets. Full unit suite passed 1,159/1,159; workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted the existing Zod annotation and large-chunk advisories.
-- **Release boundaries:** draft PR #512 targets Task 22 PR #511, which targets #510 → #509. Task 23 remains open behind the genuine completion-state source prerequisite. PR #511 CI passes; PR #512 CI is running. No migration, merge, production migration, or deployment.
+- **Release boundaries:** draft PR #512 targets Task 22 PR #511, which targets #510 → #509. Task 23 remains open behind the genuine completion-state source prerequisite. PRs #511 and #512 CI pass. No migration, merge, production migration, or deployment.
+
+## Task 25 implementation ledger
+
+- **Currency authority:** Pitch rental currency remains an alias of the shared Cash currency contract (`TND`, `EUR`, `USD`). Pitch application forms and Prisma projections now use that shared list/type guard instead of maintaining duplicate currency comparisons. Minor-unit exponent is the sole precision source for hourly-rate parsing, display, and input steps.
+- **Venue time authority:** canonical Place country/timezone remains the source for Pitch availability, quote, schedule, calendar, booking, rebook, and Play handoff. Existing IANA/DST resolution stays in the Pitch schedule-time boundary; this task adds no device-locale or country-derived timezone behavior and no market/currency expansion.
+- **Evidence:** currency support and precision test passed 1/1; full unit suite passed 1,160/1,160. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted existing Zod annotation and large-chunk advisories.
+- **Release boundary:** publish a focused draft PR stacked on #512 → #511 → #510 → #509. No schema migration, production migration, merge, or deployment.
 
 ## Task 8 execution ledger
 

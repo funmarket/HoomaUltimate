@@ -4,9 +4,10 @@ import type {
   PitchRentalCurrency,
   PitchResourcePricingSummary,
 } from "@hooma/contracts/pitch";
+import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { pitchRateToMinor } from "./pricing";
+import { pitchRateFromMinor, pitchRateInputStep, pitchRateToMinor } from "./pricing";
 
 type Props = {
   readonly placeId: string;
@@ -47,7 +48,7 @@ function minuteValue(value: string, allowEndOfDay: boolean): number | null {
 
 function amountFromMinor(amountMinor: number | null, currency: PitchRentalCurrency | null): string {
   if (amountMinor === null || currency === null) return "";
-  return String(amountMinor / 10 ** (currency === "TND" ? 3 : 2));
+  return String(pitchRateFromMinor(amountMinor, currency));
 }
 
 export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSaved }: Props) {
@@ -77,7 +78,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
             weekday,
             startTime: minuteLabel(startMinute),
             endTime: minuteLabel(endMinute),
-            price: String(priceMinor / 10 ** ((loaded.currency ?? "TND") === "TND" ? 3 : 2)),
+            price: String(pitchRateFromMinor(priceMinor, loaded.currency ?? "TND")),
           })),
         );
       })
@@ -156,7 +157,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
           <input
             type="number"
             min="0"
-            step={currency === "TND" ? "0.001" : "0.01"}
+            step={pitchRateInputStep(currency)}
             value={baseAmount}
             disabled={readOnly}
             onChange={(event) => setBaseAmount(event.target.value)}
@@ -169,7 +170,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
             disabled={readOnly}
             onChange={(event) => setCurrency(event.target.value as PitchRentalCurrency)}
           >
-            {(["TND", "EUR", "USD"] as const).map((value) => (
+            {SUPPORTED_CASH_CURRENCIES.map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
@@ -242,7 +243,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               <input
                 type="number"
                 min="0"
-                step={currency === "TND" ? "0.001" : "0.01"}
+                step={pitchRateInputStep(currency)}
                 value={rule.price}
                 disabled={readOnly}
                 onChange={(event) =>

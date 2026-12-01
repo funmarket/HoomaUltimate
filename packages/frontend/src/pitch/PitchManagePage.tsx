@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
@@ -12,10 +13,7 @@ import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
-  if (
-    hourlyRateMinor === null ||
-    (currency !== "TND" && currency !== "EUR" && currency !== "USD")
-  ) {
+  if (hourlyRateMinor === null || !isCashCurrency(currency)) {
     return "Pricing unavailable in this historical submission";
   }
   return `${formatPitchHourlyRate(hourlyRateMinor, currency)} ${currency} / hour`;

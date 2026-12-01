@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from "react";
 import type { ManagedPitchApprovedState, PitchRentalCurrency } from "@hooma/contracts/pitch";
+import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { pitchRateFromMinor, pitchRateToMinor } from "./pricing";
 
-const RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = ["TND", "EUR", "USD"];
+const RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
 export function PitchOperationalProfileEditor({
   placeId,

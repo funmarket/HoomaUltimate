@@ -2,6 +2,7 @@ import type {
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
 } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import {
@@ -51,10 +52,7 @@ export class PrismaPitchRateRepository implements PitchRateRepository {
       },
     });
     if (!resource) return null;
-    const currency =
-      resource.currency === "TND" || resource.currency === "EUR" || resource.currency === "USD"
-        ? resource.currency
-        : null;
+    const currency = isCashCurrency(resource.currency) ? resource.currency : null;
     return {
       baseRateMinor: resource.baseRateMinor,
       currency,

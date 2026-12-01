@@ -1,9 +1,9 @@
 import type {
   PitchResourceCreateInput,
-  PitchRentalCurrency,
   PitchResourceSummary,
   PitchResourceUpdateInput,
 } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { pitchBookingFitsSchedule } from "../application/pitch-rental-quote.policy.js";
@@ -37,10 +37,7 @@ type PitchResourceRow = Prisma.PitchResourceGetPayload<{ select: typeof pitchRes
 function toSummary(resource: PitchResourceRow): PitchResourceSummary {
   return {
     ...resource,
-    currency:
-      resource.currency === "TND" || resource.currency === "EUR" || resource.currency === "USD"
-        ? (resource.currency as PitchRentalCurrency)
-        : null,
+    currency: isCashCurrency(resource.currency) ? resource.currency : null,
     archivedAt: resource.archivedAt?.toISOString() ?? null,
     createdAt: resource.createdAt.toISOString(),
     updatedAt: resource.updatedAt.toISOString(),
