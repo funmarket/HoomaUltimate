@@ -1652,6 +1652,7 @@
 }
 
 .pitch-owner-calendar__slot {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(95px, 0.6fr) minmax(0, 1fr) auto;
   align-items: center;
