@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pitchCalendarToday } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
+import {
+  pitchCalendarToday,
+  pitchVenueLocalDateTimeToIso,
+} from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
 test("Pitch owner calendar loads field data, navigates months and expands one authorized booking card", async () => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
@@ -172,14 +175,39 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     fireEvent.click(view.getByRole("button", { name: "Confirm payment received" }));
     await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/payment-confirmation"))));
     fireEvent.click(view.getByRole("button", { name: "Block time" }));
-    assert.ok(view.getByText(/does not create a customer booking or payment record/i));
+    assert.ok(view.getByText(/does not create a customer, booking, or payment record/i));
+    fireEvent.change(view.getByLabelText("Field to block"), { target: { value: "field-2" } });
+    fireEvent.change(view.getByLabelText("Block date"), { target: { value: today } });
+    fireEvent.change(view.getByLabelText("Start time"), { target: { value: "14:00" } });
+    fireEvent.change(view.getByLabelText("End time"), { target: { value: "15:30" } });
+    fireEvent.change(view.getByLabelText("Internal note"), {
+      target: { value: "Confirmed by phone with venue" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Record phone reservation" }));
     await waitFor(() => assert.equal(blockBodies.length, 1));
+    const blockStart = pitchVenueLocalDateTimeToIso(`${today}T14:00`, "Africa/Tunis");
+    const blockEnd = pitchVenueLocalDateTimeToIso(`${today}T15:30`, "Africa/Tunis");
+    assert.equal(blockStart.kind, "OK");
+    assert.equal(blockEnd.kind, "OK");
     assert.deepEqual(blockBodies[0], {
-      startsAt: slotEnd,
-      endsAt: `${today}T12:00:00.000Z`,
+      startsAt: blockStart.kind === "OK" ? blockStart.iso : null,
+      endsAt: blockEnd.kind === "OK" ? blockEnd.iso : null,
       reason: "PHONE_RESERVATION",
+      note: "Confirmed by phone with venue",
     });
+    await waitFor(() =>
+      assert.ok(
+        requests.includes(
+          `/api/v1/pitch/places/place-1/resources/field-2/calendar/day?date=${today}`,
+        ),
+      ),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Add phone reservation or block" }));
+    fireEvent.change(view.getByLabelText("Start time"), { target: { value: "16:00" } });
+    fireEvent.change(view.getByLabelText("End time"), { target: { value: "15:00" } });
+    fireEvent.click(view.getByRole("button", { name: "Record phone reservation" }));
+    assert.match(view.getByRole("alert").textContent ?? "", /End time must be after start time/);
+    assert.equal(blockBodies.length, 1, "invalid ranges never reach the block API");
     assert.equal(
       requests.some((path) => path.endsWith("/bookings")),
       false,

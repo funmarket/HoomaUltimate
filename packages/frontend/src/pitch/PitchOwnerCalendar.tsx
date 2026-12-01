@@ -5,12 +5,15 @@ import type {
   PitchOwnerCalendarMonth,
   PitchOwnerCalendarSlot,
   PitchResourceSummary,
-  PitchScheduleBlockReason,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
 import { PitchDaySchedule } from "./PitchDaySchedule";
+import {
+  PitchScheduleBlockEditor,
+  type PitchScheduleBlockSubmission,
+} from "./PitchScheduleBlockEditor";
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
@@ -19,6 +22,7 @@ import {
 
 type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
+type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
 export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -31,7 +35,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
   const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
-  const [blockSlot, setBlockSlot] = useState<AvailableSlot | null>(null);
+  const [blockEditorPreset, setBlockEditorPreset] = useState<BlockEditorPreset | null>(null);
   const [blockSaving, setBlockSaving] = useState(false);
   const [mutatingBlockId, setMutatingBlockId] = useState<string | null>(null);
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
@@ -121,10 +125,6 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }, [api, placeId, protectedError, resourceId, selectedDate]);
 
   useEffect(() => {
-    setBlockSlot(null);
-  }, [resourceId, selectedDate]);
-
-  useEffect(() => {
     if (!expandedBookingId) return;
     let current = true;
     void api
@@ -160,32 +160,36 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setBooking(null);
   }
 
-  async function refreshBookingState() {
-    if (!resourceId) return;
+  async function refreshBookingState(resource = resourceId, date = selectedDate) {
+    if (!resource) return;
     const [monthResult, day, updatedBooking] = await Promise.all([
-      api.getOwnerCalendarMonth(placeId, resourceId, month),
-      api.getOwnerCalendarDay(placeId, resourceId, selectedDate),
+      api.getOwnerCalendarMonth(placeId, resource, date.slice(0, 7)),
+      api.getOwnerCalendarDay(placeId, resource, date),
       expandedBookingId ? api.getBooking(expandedBookingId) : Promise.resolve(null),
     ]);
+    setMonth(date.slice(0, 7));
+    setSelectedDate(date);
     setMonthData(monthResult);
     setDayData(day);
     setBooking(updatedBooking);
   }
 
-  async function createBlock(reason: PitchScheduleBlockReason) {
-    if (!resourceId || !blockSlot || blockSaving) return;
+  async function createBlock(submission: PitchScheduleBlockSubmission) {
+    if (!submission.resourceId || blockSaving) return;
     setBlockSaving(true);
     setError("");
     try {
-      await api.createScheduleBlock(placeId, resourceId, {
-        startsAt: blockSlot.startsAt,
-        endsAt: blockSlot.endsAt,
-        reason,
-      });
-      setBlockSlot(null);
-      await refreshBookingState();
+      const { resourceId: selectedResourceId, date, ...input } = submission;
+      await api.createScheduleBlock(placeId, selectedResourceId, input);
+      setBlockEditorPreset(null);
+      setExpandedBookingId(null);
+      setBooking(null);
+      setResourceId(selectedResourceId);
+      setSelectedDate(date);
+      setMonth(date.slice(0, 7));
+      await refreshBookingState(selectedResourceId, date);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to block this Pitch time"));
+      setError(protectedError(reason, "Unable to create this Pitch block"));
     } finally {
       setBlockSaving(false);
     }
@@ -203,6 +207,27 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     } finally {
       setMutatingBlockId(null);
     }
+  }
+
+  function openBlockEditor(slot?: AvailableSlot) {
+    setBlockEditorPreset(slot ? { startsAt: slot.startsAt, endsAt: slot.endsAt } : {});
+  }
+
+  function changeBlockDate(date: string) {
+    setSelectedDate(date);
+    setMonth(date.slice(0, 7));
+  }
+
+  function changeBlockResource(nextResourceId: string) {
+    setResourceId(nextResourceId);
+  }
+
+  function showRefreshError(reason: unknown) {
+    setError(protectedError(reason, "Unable to refresh this Pitch schedule"));
+  }
+
+  function onPaymentConfirmed() {
+    void refreshBookingState().catch(showRefreshError);
   }
 
   return (
@@ -266,6 +291,36 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               Venue time zone is not configured; event times are shown in UTC.
             </p>
           ) : null}
+          <div className="pitch-owner-calendar__block-toolbar">
+            <button
+              className="button button--secondary"
+              type="button"
+              onClick={() => openBlockEditor()}
+              disabled={
+                Boolean(selectedResource?.archivedAt) || Boolean(monthData?.unavailableReason)
+              }
+            >
+              Add phone reservation or block
+            </button>
+          </div>
+          {blockEditorPreset ? (
+            <PitchScheduleBlockEditor
+              key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
+              resources={resources}
+              resourceId={resourceId}
+              date={selectedDate}
+              timeZone={venueTimeZone}
+              {...(blockEditorPreset.startsAt
+                ? { initialStartsAt: blockEditorPreset.startsAt }
+                : {})}
+              {...(blockEditorPreset.endsAt ? { initialEndsAt: blockEditorPreset.endsAt } : {})}
+              saving={blockSaving}
+              onResourceChange={changeBlockResource}
+              onDateChange={changeBlockDate}
+              onSave={(submission) => void createBlock(submission)}
+              onCancel={() => setBlockEditorPreset(null)}
+            />
+          ) : null}
           <PitchDaySchedule
             date={selectedDate}
             data={dayData}
@@ -273,18 +328,10 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
             expandedBookingId={expandedBookingId}
             booking={booking}
             onToggleBooking={toggleBooking}
-            blockSlot={blockSlot}
-            blockSaving={blockSaving}
             mutatingBlockId={mutatingBlockId}
-            onBlockTime={(slot) => setBlockSlot(slot)}
-            onCreateBlock={(reason) => void createBlock(reason)}
-            onDismissBlock={() => setBlockSlot(null)}
+            onBlockTime={openBlockEditor}
             onCancelBlock={(blockId) => void cancelBlock(blockId)}
-            onPaymentConfirmed={() => {
-              void refreshBookingState().catch((reason: unknown) => {
-                setError(protectedError(reason, "Unable to refresh this reservation"));
-              });
-            }}
+            onPaymentConfirmed={onPaymentConfirmed}
           />
         </>
       ) : !loadingResources ? (
