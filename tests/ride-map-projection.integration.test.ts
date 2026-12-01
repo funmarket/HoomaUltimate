@@ -36,13 +36,13 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     totalSeats: 1,
   });
   try {
-    assert.deepEqual(await reader.resolvePublicRideDestinationMapLocation(offer.id), {
+    assert.deepEqual((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, {
       label: "Custom",
       latitude: 0,
       longitude: 0,
     });
     await offers.update(offer.id, user.id, { destination: { type: "PLACE", placeId: place.id } });
-    assert.deepEqual(await reader.resolvePublicRideDestinationMapLocation(offer.id), {
+    assert.deepEqual((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, {
       label: "Canonical venue",
       latitude: 36.8,
       longitude: 10.2,
@@ -54,7 +54,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
       destination: { type: "CUSTOM", customDestinationLabel: "Other", latitude: 1, longitude: 2 },
     });
     await offers.update(offer.id, user.id, { destination: { type: "EVENT", eventId: event.id } });
-    assert.deepEqual(await reader.resolvePublicRideDestinationMapLocation(offer.id), {
+    assert.deepEqual((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, {
       label: "Canonical event",
       latitude: 36.8,
       longitude: 10.2,
@@ -62,10 +62,10 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     row = await db.rideOffer.findUniqueOrThrow({ where: { id: offer.id } });
     assert.equal(row.customDestinationLatitude, null);
     await db.event.update({ where: { id: event.id }, data: { status: "CANCELLED" } });
-    assert.equal(await reader.resolvePublicRideDestinationMapLocation(offer.id), null);
+    assert.equal((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, null);
     await offers.update(offer.id, user.id, { destination: { type: "PLACE", placeId: place.id } });
     await db.place.update({ where: { id: place.id }, data: { archivedAt: new Date() } });
-    assert.equal(await reader.resolvePublicRideDestinationMapLocation(offer.id), null);
+    assert.equal((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, null);
   } finally {
     await db.rideOffer.delete({ where: { id: offer.id } });
     await db.event.delete({ where: { id: event.id } });

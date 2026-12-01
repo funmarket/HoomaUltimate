@@ -7,6 +7,7 @@ import type {
 type Fetcher = typeof fetch;
 
 type StadiaGeocodeFeature = {
+  readonly properties?: { readonly label?: string; readonly name?: string };
   readonly geometry?: {
     readonly coordinates?: readonly [number, number] | readonly number[];
   };
@@ -39,10 +40,44 @@ export class StadiaRideStaticMapProvider implements RideStaticMapProvider {
     this.fetcher = options.fetcher ?? fetch;
   }
 
+  async searchLocations(query: string) {
+    const text = query.trim();
+    if (!text) return [];
+    const url = new URL("/geocoding/v1/search", STADIA_API_BASE_URL);
+    url.searchParams.set("text", text);
+    url.searchParams.set("size", "5");
+    const response = await this.request(url);
+    if (!response?.ok) throw new Error("Stadia geocoding request failed");
+    const payload = (await response.json()) as StadiaGeocodeResponse;
+    return (payload.features ?? []).flatMap((feature) => {
+      const coordinates = feature.geometry?.coordinates;
+      const longitude = coordinates?.[0];
+      const latitude = coordinates?.[1];
+      const label = feature.properties?.label ?? feature.properties?.name;
+      return label && Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? [{ label, latitude: Number(latitude), longitude: Number(longitude) }]
+        : [];
+    });
+  }
+
+  async reverseLocation(coordinates: RideMapPreviewCoordinates) {
+    const url = new URL("/geocoding/v1/reverse", STADIA_API_BASE_URL);
+    url.searchParams.set("point.lat", String(coordinates.latitude));
+    url.searchParams.set("point.lon", String(coordinates.longitude));
+    url.searchParams.set("size", "1");
+    const response = await this.request(url);
+    if (!response?.ok) throw new Error("Stadia reverse geocoding request failed");
+    const payload = (await response.json()) as StadiaGeocodeResponse;
+    const feature = payload.features?.[0];
+    const label = feature?.properties?.label ?? feature?.properties?.name;
+    return label ? { label, ...coordinates } : null;
+  }
+
   async renderPublicDestinationMap(input: {
     readonly searchText: string;
+    readonly coordinates?: RideMapPreviewCoordinates | null;
   }): Promise<RideMapPreviewImage | null> {
-    const coordinates = await this.geocode(input.searchText);
+    const coordinates = input.coordinates ?? (await this.geocode(input.searchText));
     if (!coordinates) return null;
     return this.renderStaticMap(coordinates, PUBLIC_DESTINATION_ZOOM, "d9bf71");
   }

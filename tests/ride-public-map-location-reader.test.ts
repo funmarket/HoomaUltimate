@@ -11,6 +11,7 @@ const place = {
   archivedAt: null,
 };
 const base = {
+  originAreaLabel: "Public area",
   customDestinationLabel: null,
   customDestinationLatitude: null,
   customDestinationLongitude: null,
@@ -27,10 +28,14 @@ function reader(row: unknown) {
           rideOffer: {
             findFirst: async (query: { where: unknown }) => {
               reads++;
-              assert.deepEqual(query.where, {
-                id: "offer-1",
-                status: { in: ["OPEN", "FULL", "DEPARTED"] },
-              });
+              const where = query.where as {
+                id: string;
+                status: unknown;
+                departureAt?: { gt: Date };
+              };
+              assert.equal(where.id, "offer-1");
+              assert.deepEqual(where.status, { in: ["OPEN", "FULL"] });
+              assert.ok(where.departureAt?.gt instanceof Date);
               return row;
             },
           },
@@ -48,11 +53,14 @@ test("public map projects label and coordinates from one Ride snapshot", async (
     customDestinationLatitude: 0,
     customDestinationLongitude: 0,
   });
-  assert.deepEqual(await fixture.instance.resolvePublicRideDestinationMapLocation("offer-1"), {
-    label: "Carthage",
-    latitude: 0,
-    longitude: 0,
-  });
+  assert.deepEqual(
+    (await fixture.instance.resolvePublicRideDestinationMapLocation("offer-1"))?.location,
+    {
+      label: "Carthage",
+      latitude: 0,
+      longitude: 0,
+    },
+  );
   assert.equal(fixture.reads(), 1);
 });
 
@@ -70,7 +78,10 @@ test("public map rejects missing and invalid custom pairs", async () => {
       customDestinationLatitude: values[0],
       customDestinationLongitude: values[1],
     });
-    assert.equal(await fixture.instance.resolvePublicRideDestinationMapLocation("offer-1"), null);
+    assert.equal(
+      (await fixture.instance.resolvePublicRideDestinationMapLocation("offer-1"))?.location,
+      null,
+    );
   }
   assert.equal(
     await reader(null).instance.resolvePublicRideDestinationMapLocation("offer-1"),
@@ -84,45 +95,56 @@ test("public map uses canonical approved Place and allowed Event geography", asy
       ...base,
       destinationPlace: place,
     }).instance.resolvePublicRideDestinationMapLocation("offer-1"),
-    { label: "Canonical cafe", latitude: 36.8, longitude: 10.2 },
+    {
+      destinationLabel: "Canonical cafe",
+      originAreaLabel: "Public area",
+      searchText: "Canonical cafe",
+      location: { label: "Canonical cafe", latitude: 36.8, longitude: 10.2 },
+    },
   );
   for (const status of ["PUBLISHED", "COMPLETED"]) {
     assert.deepEqual(
-      await reader({
-        ...base,
-        destinationEvent: { title: "Event", status, place },
-      }).instance.resolvePublicRideDestinationMapLocation("offer-1"),
+      (
+        await reader({
+          ...base,
+          destinationEvent: { title: "Event", status, place },
+        }).instance.resolvePublicRideDestinationMapLocation("offer-1")
+      )?.location,
       { label: "Event", latitude: 36.8, longitude: 10.2 },
     );
   }
 });
 
-test("public map excludes archived/unapproved Places and cancelled Events", async () => {
+test("public map retains eligible Offers while withholding archived Places and ineligible Event geography", async () => {
   for (const invalid of [
     { ...place, archivedAt: new Date() },
     { ...place, moderationStatus: "PENDING" },
     null,
   ]) {
     assert.equal(
-      await reader({
-        ...base,
-        destinationPlace: invalid,
-      }).instance.resolvePublicRideDestinationMapLocation("offer-1"),
+      (
+        await reader({
+          ...base,
+          destinationPlace: invalid,
+        }).instance.resolvePublicRideDestinationMapLocation("offer-1")
+      )?.location,
       null,
     );
     assert.equal(
-      await reader({
-        ...base,
-        destinationEvent: { title: "Event", status: "PUBLISHED", place: invalid },
-      }).instance.resolvePublicRideDestinationMapLocation("offer-1"),
+      (
+        await reader({
+          ...base,
+          destinationEvent: { title: "Event", status: "PUBLISHED", place: invalid },
+        }).instance.resolvePublicRideDestinationMapLocation("offer-1")
+      )?.location,
       null,
     );
   }
-  assert.equal(
-    await reader({
-      ...base,
-      destinationEvent: { title: "Event", status: "CANCELLED", place },
-    }).instance.resolvePublicRideDestinationMapLocation("offer-1"),
-    null,
-  );
+  const ineligibleEvent = await reader({
+    ...base,
+    destinationEvent: { title: "Event", status: "CANCELLED", place },
+  }).instance.resolvePublicRideDestinationMapLocation("offer-1");
+  assert.equal(ineligibleEvent?.location, null);
+  assert.equal(ineligibleEvent?.destinationLabel, null);
+  assert.equal(ineligibleEvent?.searchText, null);
 });

@@ -44,23 +44,28 @@ export class PrismaRideReferenceReader
     return { ...place, status: "APPROVED" };
   }
 
-  async resolvePublicRideDestinationMapLocation(
-    offerId: string,
-  ): Promise<PublicRideMapLocation | null> {
+  async resolvePublicRideDestinationMapLocation(offerId: string) {
     // Prisma may load relations in separate statements. RepeatableRead keeps the
     // Ride, Event and Place facts in one snapshot even during destination edits.
     return this.db.$transaction(
       async (tx) => {
         const location = {
           name: true,
+          city: true,
+          houma: true,
           latitude: true,
           longitude: true,
           moderationStatus: true,
           archivedAt: true,
         } as const;
         const offer = await tx.rideOffer.findFirst({
-          where: { id: offerId, status: { in: ["OPEN", "FULL", "DEPARTED"] } },
+          where: {
+            id: offerId,
+            status: { in: ["OPEN", "FULL"] },
+            departureAt: { gt: new Date() },
+          },
           select: {
+            originAreaLabel: true,
             customDestinationLabel: true,
             customDestinationLatitude: true,
             customDestinationLongitude: true,
@@ -71,17 +76,44 @@ export class PrismaRideReferenceReader
           },
         });
         if (!offer) return null;
-        if (offer.customDestinationLabel !== null)
-          return publicMapLocation(offer.customDestinationLabel, {
-            latitude: offer.customDestinationLatitude,
-            longitude: offer.customDestinationLongitude,
-          });
+        if (offer.customDestinationLabel !== null) {
+          return {
+            destinationLabel: offer.customDestinationLabel,
+            originAreaLabel: offer.originAreaLabel,
+            searchText: offer.customDestinationLabel,
+            location: publicMapLocation(offer.customDestinationLabel, {
+              latitude: offer.customDestinationLatitude,
+              longitude: offer.customDestinationLongitude,
+            }),
+          };
+        }
         const event = offer.destinationEvent;
-        if (event && event.status !== "PUBLISHED" && event.status !== "COMPLETED") return null;
+        const eventEligible =
+          !event || event.status === "PUBLISHED" || event.status === "COMPLETED";
         const place = event ? event.place : offer.destinationPlace;
-        if (!place || place.moderationStatus !== "APPROVED" || place.archivedAt !== null)
-          return null;
-        return publicMapLocation(event?.title ?? place.name, place);
+        const placeEligible = Boolean(
+          place && place.moderationStatus === "APPROVED" && place.archivedAt === null,
+        );
+        const destinationLabel = event
+          ? eventEligible
+            ? event.title
+            : null
+          : placeEligible
+            ? place!.name
+            : null;
+        const resolvedLocation =
+          eventEligible && placeEligible && place
+            ? publicMapLocation(destinationLabel ?? place.name, place)
+            : null;
+        return {
+          destinationLabel,
+          originAreaLabel: offer.originAreaLabel,
+          searchText:
+            destinationLabel && placeEligible && place
+              ? `${destinationLabel} ${place.city ?? ""} ${place.houma ?? ""}`.trim()
+              : destinationLabel,
+          location: resolvedLocation,
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

@@ -78,12 +78,38 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     });
     assert.equal(protectedOffer.status, 401);
 
+    const anonymousLocationSearch = await fetch(`${base}/api/v1/rides/locations/search`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
+      body: JSON.stringify({ query: "Private street address" }),
+    });
+    assert.equal(anonymousLocationSearch.status, 401);
+    const anonymousReverseLookup = await fetch(`${base}/api/v1/rides/locations/reverse`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
+      body: JSON.stringify({ latitude: 36.8, longitude: 10.2 }),
+    });
+    assert.equal(anonymousReverseLookup.status, 401);
+
     const suffix = Date.now().toString(36);
     const driver = await register(base, `ride_driver_${suffix}`);
     const passenger = await register(base, `ride_passenger_${suffix}`);
     const outsider = await register(base, `ride_outsider_${suffix}`);
     const requester = await register(base, `ride_requester_${suffix}`);
     createdUserIds.push(driver.userId, passenger.userId, outsider.userId, requester.userId);
+
+    const invalidLocationSearch = await fetch(`${base}/api/v1/rides/locations/search`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+      body: JSON.stringify({ query: "x".repeat(201) }),
+    });
+    assert.equal(invalidLocationSearch.status, 400);
+    const invalidReverseLookup = await fetch(`${base}/api/v1/rides/locations/reverse`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+      body: JSON.stringify({ latitude: 91, longitude: 10 }),
+    });
+    assert.equal(invalidReverseLookup.status, 400);
 
     const createOffer = await fetch(`${base}/api/v1/rides/offers`, {
       method: "POST",
@@ -97,6 +123,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
           longitude: 10.2,
         },
         originAreaLabel: "Lac 2",
+        originLocation: { label: "Private driver driveway", latitude: 36.801, longitude: 10.211 },
         departureAt: futureDate(90),
         totalSeats: 1,
         compensationTerms: {
@@ -120,11 +147,17 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       context: string;
       compensationTerms: unknown;
       customDestinationLocation: unknown;
+      originLocation: unknown;
     };
     rideOfferId = offer.id;
     assert.equal(offer.driverUserId, driver.userId);
     assert.equal(offer.context, "GENERAL");
     assert.deepEqual(offer.customDestinationLocation, { latitude: 36.8, longitude: 10.2 });
+    assert.deepEqual(offer.originLocation, {
+      label: "Private driver driveway",
+      latitude: 36.801,
+      longitude: 10.211,
+    });
     assert.deepEqual(offer.compensationTerms, {
       type: "CASH",
       amountMinor: 10000,
@@ -153,6 +186,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     assert.equal("participations" in publicOffer, false);
     assert.equal("meetingPoint" in publicOffer, false);
     assert.equal("customDestinationLocation" in publicOffer, false);
+    assert.equal("originLocation" in publicOffer, false);
 
     const publicOfferDetail = await fetch(`${base}/api/public/v1/rides/offers/${offer.id}`);
     assert.equal(publicOfferDetail.status, 200);
@@ -295,7 +329,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     assert.equal(publicMapPreview.status, 200);
     assert.match(publicMapPreview.headers.get("content-type") ?? "", /image\/svg\+xml/);
     const publicMapPreviewBody = await publicMapPreview.text();
-    assert.match(publicMapPreviewBody, /PUBLIC PREVIEW/);
+    assert.match(publicMapPreviewBody, /SCHEMATIC PREVIEW/);
     assert.match(publicMapPreviewBody, /Stade Olympique de Rades/);
     assert.equal(publicMapPreviewBody.includes("Gate 3 beside the blue kiosk"), false);
     assert.equal(publicMapPreviewBody.includes("36.8065"), false);
@@ -318,12 +352,67 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
     );
     assert.equal(outsiderMeetingPoint.status, 403);
 
+    const passengerOrigin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/origin`, {
+      headers: headers(passenger.cookie),
+    });
+    assert.equal(passengerOrigin.status, 200);
+    assert.deepEqual(await passengerOrigin.json(), {
+      label: "Private driver driveway",
+      latitude: 36.801,
+      longitude: 10.211,
+    });
+    const outsiderOrigin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/origin`, {
+      headers: headers(outsider.cookie),
+    });
+    assert.equal(outsiderOrigin.status, 403);
+
     const publicAfterMeetingPoint = await fetch(`${base}/api/public/v1/rides/offers/${offer.id}`);
     assert.equal(publicAfterMeetingPoint.status, 200);
     assert.equal(
       JSON.stringify(await publicAfterMeetingPoint.json()).includes("Gate 3 beside the blue kiosk"),
       false,
     );
+
+    const departOffer = await fetch(`${base}/api/v1/rides/offers/${offer.id}/depart`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+    });
+    assert.equal(departOffer.status, 200);
+    assert.equal(((await departOffer.json()) as { status: string }).status, "DEPARTED");
+    const departedPassengerOrigin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/origin`, {
+      headers: headers(passenger.cookie),
+    });
+    assert.equal(departedPassengerOrigin.status, 200);
+    const departedMeetingPoint = await fetch(
+      `${base}/api/v1/rides/participations/${participation.id}/meeting-point`,
+      { headers: headers(passenger.cookie) },
+    );
+    assert.equal(departedMeetingPoint.status, 200);
+
+    const completeOffer = await fetch(`${base}/api/v1/rides/offers/${offer.id}/complete`, {
+      method: "POST",
+      headers: headers(driver.cookie),
+    });
+    assert.equal(completeOffer.status, 200);
+    assert.equal(((await completeOffer.json()) as { status: string }).status, "COMPLETED");
+    const closedPassengerOrigin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/origin`, {
+      headers: headers(passenger.cookie),
+    });
+    assert.equal(closedPassengerOrigin.status, 403);
+    const closedMeetingPoint = await fetch(
+      `${base}/api/v1/rides/participations/${participation.id}/meeting-point`,
+      { headers: headers(passenger.cookie) },
+    );
+    assert.equal(closedMeetingPoint.status, 403);
+    const publicCompletedOffer = await fetch(`${base}/api/public/v1/rides/offers/${offer.id}`);
+    assert.equal(publicCompletedOffer.status, 404);
+    const passengerHistory = await fetch(`${base}/api/v1/rides/offers/${offer.id}/history`, {
+      headers: headers(passenger.cookie),
+    });
+    assert.equal(passengerHistory.status, 200);
+    const passengerHistoryBody = (await passengerHistory.json()) as Record<string, unknown>;
+    assert.equal(passengerHistoryBody.status, "COMPLETED");
+    assert.equal("originLocation" in passengerHistoryBody, false);
 
     const createRequest = await fetch(`${base}/api/v1/rides/requests`, {
       method: "POST",
@@ -332,6 +421,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
         context: "MATCHDAY",
         destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
         pickupAreaLabel: "Ariana",
+        pickupLocation: { label: "Private pickup address", latitude: 36.852, longitude: 10.191 },
         desiredDepartureAt: futureDate(120),
         passengerCount: 2,
         compensationTerms: { type: "CASH", amountMinor: 8000, currency: "TND" },
@@ -345,10 +435,16 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       requesterUserId: string;
       context: string;
       compensationTerms: unknown;
+      pickupLocation: unknown;
     };
     rideRequestId = rideRequest.id;
     assert.equal(rideRequest.requesterUserId, requester.userId);
     assert.equal(rideRequest.context, "MATCHDAY");
+    assert.deepEqual(rideRequest.pickupLocation, {
+      label: "Private pickup address",
+      latitude: 36.852,
+      longitude: 10.191,
+    });
     assert.deepEqual(rideRequest.compensationTerms, {
       type: "CASH",
       amountMinor: 8000,
@@ -372,6 +468,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       currency: "TND",
     });
     assert.equal("requesterUserId" in requestItem, false);
+    assert.equal("pickupLocation" in requestItem, false);
 
     const generalRequests = await fetch(`${base}/api/public/v1/rides/requests?context=GENERAL`);
     assert.equal(generalRequests.status, 200);
@@ -388,6 +485,17 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       body: JSON.stringify({ pickupAreaLabel: "Not mine" }),
     });
     assert.equal(nonOwnerRequestPatch.status, 403);
+
+    const matchRequest = await fetch(`${base}/api/v1/rides/requests/${rideRequest.id}/match`, {
+      method: "POST",
+      headers: headers(requester.cookie),
+    });
+    assert.equal(matchRequest.status, 200);
+    assert.equal(((await matchRequest.json()) as { status: string }).status, "MATCHED");
+    const publicMatchedRequest = await fetch(
+      `${base}/api/public/v1/rides/requests/${rideRequest.id}`,
+    );
+    assert.equal(publicMatchedRequest.status, 404);
 
     const cancelRequest = await fetch(`${base}/api/v1/rides/requests/${rideRequest.id}/cancel`, {
       method: "POST",

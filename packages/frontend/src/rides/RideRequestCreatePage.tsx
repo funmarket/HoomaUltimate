@@ -1,11 +1,12 @@
 import type { MeResponse } from "@hooma/contracts";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideRequest,
   RideRequestAudienceCommand,
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
+  RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -19,12 +20,15 @@ import {
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
+import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
+import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
   destinationFormState,
   destinationInput,
   destinationLabel,
+  errorMessage,
   emptyDestination,
   toIsoDateTime,
 } from "./ride-view-model";
@@ -34,6 +38,12 @@ type WritableRideRequestAudienceChoice = Exclude<RideRequestAudienceChoice, "SAV
 type HoomaMembership = MeResponse["communities"][number];
 
 const communityAudienceCopy = "Join or create a HOOMA to share this Ride request with a community.";
+
+function requestIsEditable(request: RideRequestForOwner | null): boolean {
+  return Boolean(
+    request && request.status === "OPEN" && Date.parse(request.expiresAt) > Date.now(),
+  );
+}
 
 function buildRideRequestAudience(
   choice: WritableRideRequestAudienceChoice,
@@ -79,6 +89,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
+  const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
@@ -92,10 +103,13 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
   const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
+  const [previewError, setPreviewError] = useState("");
   const [loadingMemberships, setLoadingMemberships] = useState(true);
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const requestPreviewGeneration = useRef(0);
+  const [expiryVersion, setExpiryVersion] = useState(0);
 
   const hasCommunityMemberships = memberships.length > 0;
   const communityAudienceInvalid =
@@ -121,6 +135,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           destinationFormState(request.destination, request.customDestinationLocation),
         );
         setPickupAreaLabel(request.pickupAreaLabel);
+        setPickupLocation(request.pickupLocation ?? null);
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
         setExpiresAt(dateTimeInputValueFromIso(request.expiresAt));
         setPassengerCount(String(request.passengerCount));
@@ -150,22 +165,59 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       return;
     }
     let active = true;
+    const generation = ++requestPreviewGeneration.current;
     setLoadingRequests(true);
     void api
       .listRequests({ limit: 10, context: rideContext })
       .then((page) => {
-        if (active) setPublicRequests(page.items);
+        if (active && generation === requestPreviewGeneration.current) {
+          setPublicRequests(page.items);
+          setPreviewError("");
+        }
       })
-      .catch(() => {
-        if (active) setPublicRequests([]);
+      .catch((reason) => {
+        if (active && generation === requestPreviewGeneration.current)
+          setPreviewError(errorMessage(reason, "Recent Ride requests could not be loaded"));
       })
       .finally(() => {
-        if (active) setLoadingRequests(false);
+        if (active && generation === requestPreviewGeneration.current) setLoadingRequests(false);
       });
     return () => {
       active = false;
     };
   }, [api, editing, rideContext]);
+
+  useEffect(
+    () =>
+      startRideLifecycleRefresh(async () => {
+        if (editing) return;
+        const generation = ++requestPreviewGeneration.current;
+        try {
+          const page = await api.listRequests({ limit: 10, context: rideContext });
+          if (generation === requestPreviewGeneration.current) {
+            setPublicRequests(page.items);
+            setPreviewError("");
+            setLoadingRequests(false);
+          }
+        } catch (reason) {
+          if (generation === requestPreviewGeneration.current) {
+            setPreviewError(errorMessage(reason, "Recent Ride requests could not be refreshed"));
+            setLoadingRequests(false);
+          }
+        }
+      }),
+    [api, editing, rideContext],
+  );
+
+  useEffect(() => {
+    const expiresAt = existingRequest?.expiresAt;
+    if (!expiresAt || Date.parse(expiresAt) <= Date.now()) return;
+    const timer = window.setTimeout(
+      () => setExpiryVersion((value) => value + 1),
+      Math.min(Date.parse(expiresAt) - Date.now() + 1, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [existingRequest?.expiresAt, expiryVersion]);
 
   useEffect(() => {
     let active = true;
@@ -199,10 +251,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     };
   }, [editing, hoomaApi]);
 
-  const readOnly =
-    existingRequest?.status === "CANCELLED" ||
-    existingRequest?.status === "EXPIRED" ||
-    existingRequest?.status === "COMPLETED";
+  const readOnly = editing && !requestIsEditable(existingRequest);
 
   function chooseAudience(choice: WritableRideRequestAudienceChoice) {
     setAudienceChoice(choice);
@@ -217,7 +266,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly) return;
+    if (editing && !requestIsEditable(existingRequest)) return;
     if (communityAudienceInvalid) {
       setError(communityAudienceCopy);
       return;
@@ -229,6 +278,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         context: rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
+        pickupLocation,
         desiredDepartureAt: toIsoDateTime(desiredDepartureAt),
         passengerCount: Number(passengerCount),
         compensationTerms: buildRideRequestCompensationTerms(compensation),
@@ -348,6 +398,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   required
                 />
               </label>
+              <small>
+                Only this coarse area is public. Exact pickup details stay requester-only.
+              </small>
+              <RidePrivateLocationSelector
+                title="Private pickup point"
+                value={pickupLocation}
+                onChange={setPickupLocation}
+              />
               <label className="ride-field">
                 <span>Desired departure</span>
                 <input
@@ -503,18 +561,23 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           <section className="ride-request-preview panel">
             <p className="eyebrow">PUBLIC RIDE REQUESTS</p>
             {loadingRequests ? <p className="muted">Loading recent Ride requests...</p> : null}
+            {previewError ? <p className="error">{previewError}</p> : null}
             {!loadingRequests && !publicRequests.length ? (
               <p className="muted">No public Ride requests yet.</p>
             ) : null}
             {publicRequests.map((requestItem) => (
-              <article className="ride-request-row" key={requestItem.id}>
+              <a
+                className="ride-request-row"
+                href={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
+                key={requestItem.id}
+              >
                 <strong>{destinationLabel(requestItem.destination)}</strong>
                 <span>
                   {requestItem.pickupAreaLabel} - {requestItem.passengerCount} passenger
                   {requestItem.passengerCount === 1 ? "" : "s"}
                 </span>
                 <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
-              </article>
+              </a>
             ))}
           </section>
         ) : null}
