@@ -3,10 +3,10 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 
 test("Pitch owner calendar uses shared light/dark colors and phone-size touch targets", async () => {
-  const css = await readFile(
-    new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
-    "utf8",
-  );
+  const [css, theme] = await Promise.all([
+    readFile(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url), "utf8"),
+    readFile(new URL("../apps/web/src/theme.css", import.meta.url), "utf8"),
+  ]);
   const calendarStyles = css.slice(css.indexOf(".pitch-owner-calendar {"));
   assert.match(calendarStyles, /--app-surface/);
   assert.match(calendarStyles, /--app-text-secondary/);
@@ -20,4 +20,19 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
   assert.match(calendarStyles, /status-unpaid/);
   assert.match(calendarStyles, /var\(--app-danger/);
   assert.match(calendarStyles, /var\(--app-warning/);
+  assert.match(calendarStyles, /\.pitch-owner-calendar__slot--reserved-paid[\s\S]*?--app-danger/);
+  assert.match(
+    calendarStyles,
+    /\.pitch-owner-calendar__slot--reserved-unpaid[\s\S]*?--app-warning/,
+  );
+  assert.match(calendarStyles, /\.pitch-owner-calendar__slot--blocked[\s\S]*?--app-text-secondary/);
+  assert.match(theme, /:root\[data-theme="light"\][\s\S]*?--app-positive:\s*#15803d/);
+  assert.match(
+    theme,
+    /:root\[data-appearance="system"\]\[data-theme="dark"\][\s\S]*?--app-positive:\s*#a3e635/,
+  );
+  assert.match(theme, /--app-warning:\s*#c2410c/);
+  assert.match(theme, /--app-danger:\s*#dc2626/);
+  assert.match(theme, /--app-warning:\s*#ff913d/);
+  assert.match(theme, /--app-danger:\s*#ff6b61/);
 });
