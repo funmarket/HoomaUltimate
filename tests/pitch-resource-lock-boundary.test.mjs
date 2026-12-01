@@ -23,7 +23,9 @@ test("API and Worker use the single Pitch-owned resource row-lock persistence he
     databaseIndex,
     /export \{ lockPitchResourceRow \} from "\.\/pitch-resource-lock\.js"/,
   );
-  assert.match(apiLock, /lockPitchResourceRow\(tx, resourceId\)/);
+  assert.match(apiLock, /lockPitchResourceRow\(tx, resourceId, pitchCapabilityId\)/);
+  assert.match(lock, /WHERE "id" = \$\{resourceId\}[\s\S]*\$\{capabilityFilter\}[\s\S]*FOR UPDATE/);
+  assert.match(lock, /AND "pitchCapabilityId" = \$\{expectedPitchCapabilityId\}/);
   for (const consumer of [bookingCreate, bookingReceipt, watch, expiry, released]) {
     assert.match(consumer, /lockPitchResourceRow\(tx,/);
     assert.doesNotMatch(consumer, /FROM "PitchResource"[\s\S]{0,120}FOR UPDATE/);
