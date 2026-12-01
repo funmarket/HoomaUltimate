@@ -4,7 +4,10 @@ import type {
   PitchScheduleBlockCreateInput,
   PitchScheduleBlockSummary,
 } from "@hooma/contracts/pitch";
-import { pitchResourceScheduleReplaceSchema } from "@hooma/contracts/pitch";
+import {
+  PITCH_SLOT_RELEASED_TOPIC,
+  pitchResourceScheduleReplaceSchema,
+} from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { pitchBookingFitsSchedule } from "../application/pitch-rental-quote.policy.js";
@@ -306,6 +309,20 @@ export class PrismaPitchScheduleRepository implements PitchScheduleRepository {
         },
         tx,
       );
+      await tx.outboxEvent.create({
+        data: {
+          topic: PITCH_SLOT_RELEASED_TOPIC,
+          aggregateType: "PitchResource",
+          aggregateId: resourceId,
+          payload: {
+            resourceId,
+            placeId,
+            startsAt: current.startsAt.toISOString(),
+            endsAt: current.endsAt.toISOString(),
+            availableAt: block.cancelledAt!.toISOString(),
+          },
+        },
+      });
       return { kind: "SAVED" };
     });
   }

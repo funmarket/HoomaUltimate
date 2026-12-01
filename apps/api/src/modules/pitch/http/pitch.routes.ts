@@ -14,6 +14,7 @@ import {
   pitchResourcePricingUpdateSchema,
   pitchResourceUpdateSchema,
   pitchScheduleBlockCreateSchema,
+  pitchAvailabilityWatchCreateSchema,
 } from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -29,6 +30,8 @@ import { PitchRateError } from "../application/pitch-rate.error.js";
 import type { PitchBookingService } from "../application/pitch-booking.service.js";
 import { PitchBookingError } from "../application/pitch-booking.error.js";
 import type { PitchCalendarService } from "../application/pitch-calendar.service.js";
+import type { PitchAvailabilityWatchService } from "../application/pitch-availability-watch.service.js";
+import { PitchAvailabilityWatchError } from "../application/pitch-availability-watch.error.js";
 import { PitchCalendarError } from "../application/pitch-calendar.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -42,7 +45,8 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
       error instanceof PitchScheduleError ||
       error instanceof PitchRateError ||
       error instanceof PitchBookingError ||
-      error instanceof PitchCalendarError
+      error instanceof PitchCalendarError ||
+      error instanceof PitchAvailabilityWatchError
     ) {
       throw new AppError(error.statusCode, error.code, error.message);
     }
@@ -101,8 +105,33 @@ export function createPitchMemberRouter(
   rates: PitchRateService,
   bookings: PitchBookingService,
   calendar: PitchCalendarService,
+  availabilityWatches: PitchAvailabilityWatchService,
 ): Router {
   const router = Router();
+  router.post(
+    "/places/:placeId/resources/:resourceId/availability-watches",
+    asyncHandler(async (request, response) => {
+      const result = await mapPitchResourceError(() =>
+        availabilityWatches.subscribe(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          String(request.params.resourceId),
+          pitchAvailabilityWatchCreateSchema.parse(request.body),
+        ),
+      );
+      response.status(result.kind === "CREATED" ? 201 : 200).json(result);
+    }),
+  );
+  router.delete(
+    "/availability-watches/:watchId",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          availabilityWatches.cancel(getAuth(request).userId, String(request.params.watchId)),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/places/:placeId/resources/:resourceId/calendar/month",
     asyncHandler(async (request, response) =>

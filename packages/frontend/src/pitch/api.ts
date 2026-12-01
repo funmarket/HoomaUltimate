@@ -6,6 +6,8 @@ import type {
   PitchBookingSummary,
   PitchAvailabilitySearchQuery,
   PitchAvailabilitySearchResult,
+  PitchAvailabilityWatchCreateInput,
+  PitchAvailabilityWatchSummary,
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
   PitchManagementState,
@@ -194,6 +196,25 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchOwnerCalendarDay>(
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/day?date=${encodeURIComponent(date)}`,
+      ),
+    createAvailabilityWatch: (
+      placeId: string,
+      resourceId: string,
+      input: PitchAvailabilityWatchCreateInput,
+    ) =>
+      request<{
+        readonly kind: "CREATED" | "IDEMPOTENT";
+        readonly watch: PitchAvailabilityWatchSummary;
+      }>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/availability-watches`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    cancelAvailabilityWatch: (watchId: string) =>
+      request<{ readonly kind: "CANCELLED" | "ALREADY_CLOSED" }>(
+        transport,
+        `/api/v1/pitch/availability-watches/${encodeURIComponent(watchId)}`,
+        { method: "DELETE" },
       ),
     createScheduleBlock: (
       placeId: string,

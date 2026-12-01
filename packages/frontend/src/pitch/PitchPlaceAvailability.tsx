@@ -3,8 +3,17 @@ import type { PitchAvailabilitySearchResult } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
+import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 
-export function PitchPlaceAvailability({ placeId }: { readonly placeId: string }) {
+export function PitchPlaceAvailability({
+  placeId,
+  resources = [],
+  timeZone = null,
+}: {
+  readonly placeId: string;
+  readonly resources?: readonly { readonly resourceId: string; readonly name: string }[];
+  readonly timeZone?: string | null;
+}) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [date, setDate] = useState(todayLocalDate);
@@ -56,6 +65,7 @@ export function PitchPlaceAvailability({ placeId }: { readonly placeId: string }
       {loading ? <p className="status">Checking venue schedules…</p> : null}
       {error ? <p className="error">{error}</p> : null}
       {result && !loading && !error ? <PitchAvailabilityResults slots={result.items} /> : null}
+      <PitchAvailabilityWatchForm placeId={placeId} resources={resources} timeZone={timeZone} />
     </section>
   );
 }

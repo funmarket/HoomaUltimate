@@ -15,7 +15,8 @@ export type UserNotificationType =
   | "PASSWORD_RECOVERY"
   | "PITCH_BOOKING_CREATED"
   | "PITCH_BOOKING_CANCELLED"
-  | "PITCH_BOOKING_PAYMENT_CONFIRMED";
+  | "PITCH_BOOKING_PAYMENT_CONFIRMED"
+  | "PITCH_SLOT_AVAILABLE";
 export type UserNotificationContextType =
   | "COMMUNITY"
   | "EVENT"
@@ -26,7 +27,8 @@ export type UserNotificationContextType =
   | "GAMER_SQUAD"
   | "GAMER_DIRECT"
   | "USER_DIRECT"
-  | "PITCH_BOOKING";
+  | "PITCH_BOOKING"
+  | "PITCH_AVAILABILITY";
 export type UserNotificationReadOutcome = "marked_read" | "already_read" | "not_found";
 
 export type UserNotificationRecord = {

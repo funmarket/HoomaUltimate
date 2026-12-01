@@ -329,6 +329,39 @@ export const pitchBookingCashExpiredEventSchema = z
   .strict();
 export const PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC = "pitch.booking.payment-confirmed";
 export const PITCH_BOOKING_CASH_EXPIRED_TOPIC = "pitch.booking.cash-expired";
+export const PITCH_SLOT_RELEASED_TOPIC = "pitch.slot.released";
+export const pitchSlotReleasedEventSchema = z
+  .object({
+    resourceId: z.string().min(1),
+    placeId: z.string().min(1),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    availableAt: z.string().datetime({ offset: true }),
+    afterWatchId: z.string().min(1).optional(),
+  })
+  .strict();
+export const pitchAvailabilityWatchCreateSchema = z
+  .object({
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+  })
+  .strict()
+  .refine((watch) => Date.parse(watch.endsAt) > Date.parse(watch.startsAt), {
+    message: "Watch end must follow its start",
+    path: ["endsAt"],
+  });
+export const pitchAvailabilityWatchSummarySchema = z
+  .object({
+    id: z.string().min(1),
+    resourceId: z.string().min(1),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    expiresAt: z.string().datetime({ offset: true }),
+    notifiedAt: z.string().datetime({ offset: true }).nullable(),
+    cancelledAt: z.string().datetime({ offset: true }).nullable(),
+    expiredAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
@@ -583,6 +616,8 @@ export type PitchBookingCreateInput = z.infer<typeof pitchBookingCreateSchema>;
 export type PitchBookingStatus = z.infer<typeof pitchBookingStatusSchema>;
 export type PitchBookingPaymentMethod = z.infer<typeof pitchBookingPaymentMethodSchema>;
 export type PitchBookingPaymentStatus = z.infer<typeof pitchBookingPaymentStatusSchema>;
+export type PitchAvailabilityWatchCreateInput = z.infer<typeof pitchAvailabilityWatchCreateSchema>;
+export type PitchAvailabilityWatchSummary = z.infer<typeof pitchAvailabilityWatchSummarySchema>;
 export type PitchBookingSummary = z.infer<typeof pitchBookingSummarySchema>;
 export type PitchBookingHistoryQuery = z.infer<typeof pitchBookingHistoryQuerySchema>;
 export type PitchOwnerCalendarMonth = z.infer<typeof pitchOwnerCalendarMonthSchema>;
