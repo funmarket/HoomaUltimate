@@ -1,10 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+
+function isOwnerAccessDenied(reason: unknown): boolean {
+  return (
+    reason instanceof HoomaApiError &&
+    ((reason.status === 401 && reason.code === "AUTH_REQUIRED") ||
+      (reason.status === 403 && reason.code === "RIDE_REQUEST_MANAGE_FORBIDDEN") ||
+      (reason.status === 404 && reason.code === "RIDE_REQUEST_NOT_FOUND"))
+  );
+}
+
+function isDetailAccessDenied(reason: unknown, communityScoped: boolean): boolean {
+  if (!(reason instanceof HoomaApiError)) return false;
+  return (
+    (reason.status === 401 && reason.code === "AUTH_REQUIRED") ||
+    (reason.status === 404 && reason.code === "RIDE_REQUEST_NOT_FOUND") ||
+    (communityScoped &&
+      reason.status === 403 &&
+      reason.code === "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN")
+  );
+}
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -17,60 +38,80 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
   const operationGeneration = useRef(0);
-  const currentRequestId = useRef(requestId);
-  currentRequestId.current = requestId;
+  const currentItem = useRef(item);
+  const currentIsOwner = useRef(isOwner);
+  currentItem.current = item;
+  currentIsOwner.current = isOwner;
+  const contextIdentity = `${communityId ?? "public"}:${requestId}`;
+  const currentContextIdentity = useRef(contextIdentity);
+  currentContextIdentity.current = contextIdentity;
+  const displayedContextIdentity = useRef<string | null>(null);
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
     let active = true;
     const generation = ++operationGeneration.current;
-    const initialLoad = item?.id !== requestId;
+    const initialLoad = displayedContextIdentity.current !== contextIdentity;
     if (initialLoad) {
       setLoading(true);
       setItem(null);
       setIsOwner(false);
       setBusy(false);
+      displayedContextIdentity.current = null;
     }
     setError("");
     const load = Promise.allSettled([
       communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
       api.manageRequest(requestId),
-    ]).then(([publicResult, ownerResult]) => {
-      if (ownerResult.status === "fulfilled") return { request: ownerResult.value, owner: true };
-      if (publicResult.status === "fulfilled") return { request: publicResult.value, owner: false };
-      throw ownerResult.reason ?? publicResult.reason;
-    });
+    ]);
     void load
-      .then((result) => {
+      .then(([publicResult, ownerResult]) => {
         if (
           active &&
           isCurrentRideOperation(
-            { resourceId: requestId, generation },
-            { resourceId: currentRequestId.current, generation: operationGeneration.current },
+            { resourceId: contextIdentity, generation },
+            { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
           )
         ) {
-          setItem(result.request);
-          setIsOwner(result.owner);
-          setError("");
-        }
-      })
-      .catch((reason) => {
-        if (
-          active &&
-          isCurrentRideOperation(
-            { resourceId: requestId, generation },
-            { resourceId: currentRequestId.current, generation: operationGeneration.current },
-          )
-        )
+          if (ownerResult.status === "fulfilled") {
+            setItem(ownerResult.value);
+            setIsOwner(true);
+            displayedContextIdentity.current = contextIdentity;
+            setError("");
+            return;
+          }
+          if (publicResult.status === "fulfilled") {
+            setItem(publicResult.value);
+            setIsOwner(false);
+            displayedContextIdentity.current = contextIdentity;
+            setError("");
+            return;
+          }
+
+          const ownerDenied = isOwnerAccessDenied(ownerResult.reason);
+          const detailDenied = isDetailAccessDenied(publicResult.reason, communityId !== null);
+          const cachedPathDenied =
+            (ownerDenied && currentIsOwner.current) || (detailDenied && !currentIsOwner.current);
+          if (
+            cachedPathDenied ||
+            !currentItem.current ||
+            displayedContextIdentity.current !== contextIdentity
+          ) {
+            setItem(null);
+            setIsOwner(false);
+            displayedContextIdentity.current = null;
+          }
+          const reason = ownerDenied ? ownerResult.reason : publicResult.reason;
           setError(
             protectedError(reason, errorMessage(reason, "Ride request could not be loaded")),
           );
+        }
       })
       .finally(() => {
         if (
           active &&
           isCurrentRideOperation(
-            { resourceId: requestId, generation },
-            { resourceId: currentRequestId.current, generation: operationGeneration.current },
+            { resourceId: contextIdentity, generation },
+            { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
           )
         )
           setLoading(false);
@@ -78,9 +119,10 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     return () => {
       active = false;
     };
-  }, [api, communityId, protectedError, requestId, refreshToken]);
+  }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken]);
   async function update(action: "match" | "complete" | "cancel") {
     const generation = ++operationGeneration.current;
+    const operationContext = contextIdentity;
     setBusy(true);
     setError("");
     try {
@@ -90,21 +132,36 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           : action === "complete"
             ? await api.completeRequest(requestId)
             : await api.cancelRequest(requestId);
-      if (currentRequestId.current === requestId) {
+      if (
+        isCurrentRideOperation(
+          { resourceId: operationContext, generation },
+          { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
+        )
+      ) {
         operationGeneration.current++;
         setItem(result);
         setIsOwner(true);
+        displayedContextIdentity.current = operationContext;
         setError("");
         setLoading(false);
       }
     } catch (reason) {
-      if (generation === operationGeneration.current && currentRequestId.current === requestId)
+      if (
+        isCurrentRideOperation(
+          { resourceId: operationContext, generation },
+          { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
+        )
+      )
         setError(protectedError(reason, "Unable to update Ride request"));
     } finally {
-      if (currentRequestId.current === requestId) setBusy(false);
+      if (currentContextIdentity.current === operationContext) setBusy(false);
     }
   }
-  if (loading)
+  if (
+    loading ||
+    (displayedContextIdentity.current !== null &&
+      displayedContextIdentity.current !== contextIdentity)
+  )
     return (
       <div className="hooma-lane--content">
         <p className="ride-state panel">Loading Ride request…</p>
