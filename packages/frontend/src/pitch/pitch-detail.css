@@ -344,6 +344,25 @@
   line-height: 1.5;
 }
 
+.pitch-booking-detail-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pitch-booking-detail-card__actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--app-text-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .pitch-booking-detail-page__unavailable {
   padding: 22px;
   border: 1px solid var(--app-line);

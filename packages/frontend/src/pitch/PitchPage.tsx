@@ -27,6 +27,8 @@ export function PitchPage() {
   const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
   const filterQuery = serializePitchSearchFilters(filters);
   const searchActive = searchParams.has("date");
+  const rebookResourceId = searchParams.get("rebookResourceId");
+  const rebookPreferredStart = searchParams.get("rebookPreferredStart");
   const [items, setItems] = useState<PublicPitch[]>([]);
   const [availability, setAvailability] = useState<PitchAvailabilitySearchResult | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
@@ -218,6 +220,13 @@ export function PitchPage() {
       {searchActive ? (
         <div className="hooma-lane--content">
           <section className="pitch-availability" aria-live="polite">
+            {rebookResourceId ? (
+              <p className="muted" role="status">
+                Rebooking defaults are prefilled. Choose an available time for the same field; the
+                current price and reservation rules will be checked again.
+                {rebookPreferredStart ? ` Preferred venue time: ${rebookPreferredStart}.` : ""}
+              </p>
+            ) : null}
             {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
             {availabilityError ? <p className="error">{availabilityError}</p> : null}
             {bookingError ? (
@@ -240,7 +249,9 @@ export function PitchPage() {
             ) : null}
             {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults
-                slots={availability.items}
+                slots={availability.items.filter(
+                  (slot) => !rebookResourceId || slot.resourceId === rebookResourceId,
+                )}
                 bookingIntent={
                   searchParams.has("bookResource") && searchParams.has("bookStartsAt")
                     ? {

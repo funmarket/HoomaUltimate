@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-function booking(viewerRole: "CUSTOMER" | "OWNER") {
+function booking(viewerRole: "CUSTOMER" | "OWNER", status = "ACTIVE") {
   const common = {
     id: "booking-1",
-    status: "ACTIVE",
+    status,
     startsAt: "2030-03-04T09:00:00.000Z",
     endsAt: "2030-03-04T10:00:00.000Z",
     durationMinutes: 60,
@@ -131,6 +131,7 @@ test("My Bookings opens private booking detail without customer self-confirmatio
     assert.ok(view.getByText("Payment by phone"));
     assert.equal(view.queryByText("Customer One"), null);
     assert.equal(view.queryByRole("button", { name: /confirm payment received/i }), null);
+    assert.equal(view.queryByRole("link", { name: "Book this field again" }), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -176,6 +177,58 @@ test("booking detail exposes receipt confirmation only when the owner projection
     await waitFor(() =>
       assert.ok(methods.includes("POST /api/v1/pitch/bookings/booking-1/payment-confirmation")),
     );
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("completed customer booking can rebook and shares only its canonical detail URL", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  const shareCalls: ShareData[] = [];
+  Object.defineProperty(environment.dom.window.navigator, "share", {
+    configurable: true,
+    value: async (payload: ShareData) => shareCalls.push(payload),
+  });
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(booking("CUSTOMER", "COMPLETED")), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+        ),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
+    const rebook = view.getByRole("link", { name: "Book this field again" });
+    const rebookUrl = new URL(rebook.getAttribute("href")!, "http://localhost");
+    assert.equal(rebookUrl.pathname, "/pitch");
+    assert.equal(rebookUrl.searchParams.get("placeId"), "place-1");
+    assert.equal(rebookUrl.searchParams.get("rebookResourceId"), "field-1");
+
+    fireEvent.click(view.getByRole("button", { name: "Share private booking link" }));
+    await waitFor(() => assert.equal(shareCalls.length, 1));
+    assert.deepEqual(shareCalls[0], {
+      title: "HOOMA Pitch booking",
+      url: "http://localhost/pitch/bookings/booking-1",
+    });
+    assert.equal(view.queryByText("Customer One"), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
