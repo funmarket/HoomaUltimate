@@ -1,0 +1,53 @@
+import { Router } from "express";
+import {
+  pitchAvailabilitySearchQuerySchema,
+  pitchRentalQuoteRequestSchema,
+} from "@hooma/contracts/pitch";
+import { asyncHandler } from "../../../http/middleware/async-handler.js";
+import type { ApprovedPitchReader } from "../application/approved-pitch.reader.js";
+import type { PitchSearchService } from "../application/pitch-search.service.js";
+import type { PitchBookingService } from "../application/pitch-booking.service.js";
+import { mapPitchResourceError } from "./pitch-route-support.js";
+
+export function createPitchPublicRouter(
+  reader: ApprovedPitchReader,
+  search: PitchSearchService,
+  bookings: PitchBookingService,
+): Router {
+  const router = Router();
+  router.post(
+    "/:placeId/resources/:resourceId/quote",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.getQuote(
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchRentalQuoteRequestSchema.parse(request.body),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/search",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await search.search(
+          pitchAvailabilitySearchQuerySchema.parse(request.query as Record<string, unknown>),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/",
+    asyncHandler(async (_request, response) => response.json(await reader.listApproved())),
+  );
+  router.get(
+    "/:placeId",
+    asyncHandler(async (request, response) => {
+      response.json(await reader.getApproved(String(request.params.placeId)));
+    }),
+  );
+  return router;
+}

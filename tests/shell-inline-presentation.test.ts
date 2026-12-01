@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import * as presentation from "../apps/web/src/app/shell/page-presentation.js";
 
@@ -128,7 +128,12 @@ test("repository source and governing documents contain no stale horizontal migr
   }).split("\0");
   for (const file of files) {
     // Tests retain negative assertions against removed identifiers as regression guards.
-    if (!file || file.startsWith("tests/") || !/\.(?:[cm]?[jt]sx?|css|md|json|ya?ml)$/.test(file))
+    if (
+      !file ||
+      !existsSync(file) ||
+      file.startsWith("tests/") ||
+      !/\.(?:[cm]?[jt]sx?|css|md|json|ya?ml)$/.test(file)
+    )
       continue;
     assert.doesNotMatch(
       readFileSync(file, "utf8"),

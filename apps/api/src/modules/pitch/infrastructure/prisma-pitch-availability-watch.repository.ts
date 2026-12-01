@@ -2,17 +2,14 @@ import {
   pitchRentalCurrencySchema,
   type PitchAvailabilityWatchSummary,
 } from "@hooma/contracts/pitch";
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { lockPitchResourceRow, Prisma, type PrismaClient } from "@hooma/database";
 import type {
   PitchAvailabilityWatchCancelOutcome,
   PitchAvailabilityWatchCreateOutcome,
   PitchAvailabilityWatchEligibility,
   PitchAvailabilityWatchRepository,
 } from "../application/pitch-availability-watch.repository.js";
-import type {
-  PitchRentalConflict,
-  PitchRentalQuoteFacts,
-} from "../application/pitch-rental-quote.policy.js";
+import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 
 const watchSelect = Prisma.validator<Prisma.PitchAvailabilityWatchSelect>()({
   id: true,
@@ -96,10 +93,8 @@ export class PrismaPitchAvailabilityWatchRepository implements PitchAvailability
     ) => PitchAvailabilityWatchEligibility;
   }): Promise<PitchAvailabilityWatchCreateOutcome> {
     return this.db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT "id" FROM "PitchResource" WHERE "id" = ${input.resourceId} FOR UPDATE
-      `);
-      if (!locked.length) return { kind: "RESOURCE_NOT_FOUND" };
+      if (!(await lockPitchResourceRow(tx, input.resourceId)))
+        return { kind: "RESOURCE_NOT_FOUND" };
 
       const existing = await tx.pitchAvailabilityWatch.findUnique({
         where: {

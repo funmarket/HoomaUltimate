@@ -1,0 +1,10 @@
+@media (max-width: 640px) {
+  .pitch-booking-management__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+.pitch-owner-calendar__customer small {
+  color: var(--app-text-secondary, #c8c3b8);
+}

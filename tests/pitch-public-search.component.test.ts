@@ -115,6 +115,10 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     assert.ok(returnTo?.includes("bookResource=field-1"));
     assert.ok(returnTo?.includes("bookStartsAt="));
 
+    fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
+    await waitFor(() => assert.equal(bookingBodies.length, 2));
+    assert.equal(bookingBodies[0]?.idempotencyKey, bookingBodies[1]?.idempotencyKey);
+
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     quoteAmountMinor = 5000;
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
@@ -123,9 +127,11 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       target: { value: "PAY_BY_PHONE" },
     });
     fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
-    await waitFor(() => assert.equal(bookingBodies.length, 2));
+    await waitFor(() => assert.equal(bookingBodies.length, 3));
     assert.equal(bookingBodies[0]?.paymentMethod, undefined);
-    assert.equal(bookingBodies[1]?.paymentMethod, "PAY_BY_PHONE");
+    assert.equal(bookingBodies[1]?.paymentMethod, undefined);
+    assert.equal(bookingBodies[2]?.paymentMethod, "PAY_BY_PHONE");
+    assert.notEqual(bookingBodies[0]?.idempotencyKey, bookingBodies[2]?.idempotencyKey);
     const paidReturnTo = new URLSearchParams(signInHref.split("?")[1]).get("returnTo");
     assert.ok(paidReturnTo?.includes("bookPaymentMethod=PAY_BY_PHONE"));
     cleanup();

@@ -7,6 +7,8 @@ export {
   OutboxStatus,
   PlaceDiscoveryKind,
 } from "@prisma/client";
+export { lockPitchResourceRow } from "./pitch-resource-lock.js";
+export type { LockedPitchResourceRow } from "./pitch-resource-lock.js";
 
 let singleton: PrismaClient | undefined;
 

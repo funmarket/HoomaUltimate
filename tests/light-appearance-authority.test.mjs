@@ -403,9 +403,9 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "page-banner.css: .page-banner__frame",
     "page-banner.css: .page-banner__controls",
     "pitch-detail.css: .pitch-hero",
-    "pitch.css: .pitch-ticket__photo",
-    "pitch.css: .pitch-ticket__photo > img",
-    "pitch.css: .pitch-detail-gallery",
+    "pitch-directory.css: .pitch-ticket__photo",
+    "pitch-directory.css: .pitch-ticket__photo > img",
+    "pitch-detail.css: .pitch-detail-gallery",
     "place-gallery.css: .place-gallery__arrow",
     "places.css: .place-venue-badge",
     "rides.css: .ride-offer-card__media, .ride-detail-card__photo, .ride-recent-card__media, .ride-recent-card__avatar",
@@ -440,7 +440,9 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const [selector, body] = match.slice(1);
       if (!darkBackground.test(body)) continue;
-      const surface = `${path.basename(file.pathname)}: ${selector.trim().replace(/\s+/g, " ")}`;
+      const filename = path.basename(file.pathname);
+      const pitchOwner = filename.match(/^pitch-(?:detail-)?part-\d{2}-(pitch-[\w-]+)\.css$/)?.[1];
+      const surface = `${pitchOwner ? `${pitchOwner}.css` : filename}: ${selector.trim().replace(/\s+/g, " ")}`;
       if (protectedMediaSurfaces.has(surface)) {
         preservedMedia.push(surface);
         continue;

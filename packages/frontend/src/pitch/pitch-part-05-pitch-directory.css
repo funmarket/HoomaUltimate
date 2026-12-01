@@ -1,0 +1,252 @@
+.pitch-ticket {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pitch-ticket__link {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid #a66b16;
+  border-radius: 22px;
+  background: #050505;
+  color: inherit;
+  box-shadow:
+    0 0 0 1px rgba(255, 207, 102, 0.16),
+    0 18px 42px rgba(0, 0, 0, 0.34);
+  text-decoration: none;
+}
+
+.pitch-ticket__paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(74px, 20cqw, 104px);
+  min-width: 0;
+  overflow: hidden;
+  border-bottom: 2px solid #8d5c18;
+  background:
+    linear-gradient(rgba(99, 77, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 77, 42, 0.035) 1px, transparent 1px), #f0dfb7;
+  background-size: 18px 18px;
+  color: #21190f;
+}
+
+.pitch-ticket__information {
+  display: grid;
+  min-width: 0;
+}
+
+.pitch-ticket__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(104px, 0.72fr);
+  min-width: 0;
+  align-items: stretch;
+}
+
+.pitch-ticket__identity {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  gap: 7px;
+  padding: 17px 15px 15px;
+}
+
+.pitch-ticket__eyebrow,
+.pitch-ticket__location {
+  margin: 0;
+}
+
+.pitch-ticket__eyebrow {
+  color: #855919;
+  font-size: 0.65rem;
+  font-weight: 950;
+  letter-spacing: 0.19em;
+}
+
+.pitch-ticket__name-wrap {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pitch-ticket__name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  color: #18120b;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.pitch-ticket__location {
+  color: #6d4c20;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pitch-ticket__rate {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  padding: 14px 12px;
+  border-left: 1px solid rgba(72, 48, 16, 0.62);
+}
+
+.pitch-ticket__rate-label {
+  color: #8b611f;
+  font-size: 0.52rem;
+  font-weight: 950;
+  letter-spacing: 0.12em;
+}
+
+.pitch-ticket__rate-value {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.pitch-ticket__rate-value strong,
+.pitch-ticket__rate--contact > strong {
+  min-width: 0;
+  color: #173f27;
+  font-size: clamp(1.65rem, 8cqw, 2.75rem);
+  font-weight: 950;
+  line-height: 0.92;
+}
+
+.pitch-ticket__rate-value span {
+  color: #173f27;
+  font-size: 0.62rem;
+  font-weight: 950;
+  letter-spacing: 0.06em;
+}
+
+.pitch-ticket__rate-period {
+  color: #173f27;
+  font-size: 0.82rem;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.pitch-ticket__offer {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 7px;
+  padding: 4px 7px;
+  border: 1px solid #426243;
+  border-radius: 5px;
+  color: #244b32;
+  font-size: 0.48rem;
+  font-weight: 950;
+  letter-spacing: 0.045em;
+  text-align: center;
+}
+
+.pitch-ticket__rate--contact > strong {
+  font-size: clamp(0.95rem, 4.4cqw, 1.35rem);
+  line-height: 1.05;
+}
+
+.pitch-ticket__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  margin: 0;
+  border-top: 1px solid rgba(72, 48, 16, 0.55);
+}
+
+.pitch-ticket__facts div {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  gap: 3px;
+  padding: 10px 11px 11px;
+}
+
+.pitch-ticket__facts div + div {
+  border-left: 1px solid rgba(72, 48, 16, 0.45);
+}
+
+.pitch-ticket__facts dt {
+  margin: 0;
+  color: #855919;
+  font-size: 0.54rem;
+  font-weight: 950;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.pitch-ticket__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #21190f;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.24;
+}
+
+.pitch-ticket__stub {
+  display: grid;
+  min-width: 0;
+  min-height: 100%;
+  place-items: stretch;
+  overflow: hidden;
+  border-left: 2px solid #8d5c18;
+  background: #030303;
+}
+
+.pitch-ticket__stub img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #030303;
+}
+
+.pitch-ticket__photo {
+  display: grid;
+  min-height: 210px;
+  place-items: center;
+  overflow: hidden;
+  background: #050505;
+}
+
+.pitch-ticket__photo > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  background: #050505;
+}
+
+.pitch-ticket__photo-empty {
+  display: grid;
+  min-height: 210px;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--color-muted, #bdbdad);
+  text-align: center;
+}
+
+.pitch-ticket__photo-empty img {
+  width: min(180px, 60%);
+  opacity: 0.72;
+}
+
+.pitch-ticket__photo-empty span {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

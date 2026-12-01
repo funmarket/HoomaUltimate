@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pitchRateRuleSetSchema } from "@hooma/contracts/pitch";
-import { resolvePitchRate } from "../apps/api/src/modules/pitch/application/pitch-rate-policy.js";
+import { resolvePitchRate } from "@hooma/domain/pitch";
 
 test("Pitch hourly rate resolution applies peak windows at half-open boundaries", () => {
   const rules = [

@@ -67,6 +67,7 @@ test("notification migration preserves legacy contexts and booking notices appea
     db.user.create({ data: {} }),
   ]);
   const service = new UserNotificationService(new PrismaUserNotificationRepository(db));
+  const now = new Date();
   try {
     await service.notifyWhistle({
       recipientUserId: recipient.id,
@@ -87,8 +88,8 @@ test("notification migration preserves legacy contexts and booking notices appea
     });
     await service.notifyPasswordRecovery({
       recipientUserId: recipient.id,
-      createdAt: new Date("2026-11-30T10:02:00.000Z"),
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      createdAt: new Date(now.getTime() - 60_000),
+      expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
     });
     await service.notifyPitchBooking({
       recipientUserId: recipient.id,

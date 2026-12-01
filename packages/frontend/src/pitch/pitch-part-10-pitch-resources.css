@@ -1,0 +1,109 @@
+.pitch-resource-form > label,
+.pitch-resource-form__grid label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.pitch-resource-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pitch-resource-form input:not([type="checkbox"]),
+.pitch-resource-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+}
+
+.pitch-resource-form__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pitch-resource-form__checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent, #d8e95b);
+}
+
+.pitch-resource-archive-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pitch-resource-form__actions button[type="submit"] {
+  border-color: color-mix(in srgb, var(--color-accent, #d8e95b) 65%, transparent);
+  background: var(--color-accent, #d8e95b);
+  color: #11120d;
+}
+
+.pitch-venue-location-editor {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 760px);
+  justify-self: center;
+  padding: 18px;
+}
+
+.pitch-venue-location-editor h3,
+.pitch-venue-location-editor p {
+  margin: 0;
+}
+
+.pitch-venue-location-editor__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pitch-venue-location-editor__fields label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.pitch-venue-location-editor__fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+}
+
+.pitch-venue-location-editor__fields .muted {
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.pitch-venue-location-editor > button {
+  width: fit-content;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-accent, #d8e95b) 65%, transparent);
+  border-radius: 999px;
+  background: var(--color-accent, #d8e95b);
+  color: #11120d;
+  font-weight: 900;
+}

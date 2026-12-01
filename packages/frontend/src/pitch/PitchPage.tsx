@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type {
-  PitchAvailabilitySearchResult,
   PitchAvailableSlot,
   PitchBookingPaymentMethod,
   PitchRentalQuote,
@@ -15,6 +14,12 @@ import { PitchReservationConfirmation } from "./PitchReservationConfirmation";
 import { PitchSearchBar } from "./PitchSearchBar";
 import { PitchTicket } from "./PitchTicket";
 import { parsePitchSearchFilters, serializePitchSearchFilters } from "./pitch-search-state";
+import {
+  clearPitchBookingAttemptKey,
+  getPitchBookingAttemptStorage,
+  getOrCreatePitchBookingAttemptKey,
+} from "./pitch-booking-attempt";
+import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
 
 type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
 
@@ -30,9 +35,6 @@ export function PitchPage() {
   const rebookResourceId = searchParams.get("rebookResourceId");
   const rebookPreferredStart = searchParams.get("rebookPreferredStart");
   const [items, setItems] = useState<PublicPitch[]>([]);
-  const [availability, setAvailability] = useState<PitchAvailabilitySearchResult | null>(null);
-  const [availabilityLoading, setAvailabilityLoading] = useState(false);
-  const [availabilityError, setAvailabilityError] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
   const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
@@ -46,6 +48,14 @@ export function PitchPage() {
   } | null>(null);
   const [activeSource, setActiveSource] = useState<PitchSource>("OWNER");
   const [error, setError] = useState("");
+  const quoteRequestSequence = useRef(0);
+  const bookingAttemptKeys = useRef(new Map<string, string>());
+  const {
+    availability,
+    setAvailability,
+    loading: availabilityLoading,
+    error: availabilityError,
+  } = usePitchAvailabilitySearch(api, filters, filterQuery, searchActive, protectedError);
 
   useEffect(() => {
     setError("");
@@ -57,35 +67,8 @@ export function PitchPage() {
       );
   }, [api]);
 
-  useEffect(() => {
-    if (!searchActive) {
-      setAvailability(null);
-      setAvailabilityError("");
-      return;
-    }
-    let current = true;
-    setAvailabilityLoading(true);
-    setAvailabilityError("");
-    void api
-      .searchAvailability({ ...filters, limit: 50 })
-      .then((result) => {
-        if (current) setAvailability(result);
-      })
-      .catch((reason) => {
-        if (current)
-          setAvailabilityError(
-            reason instanceof Error ? reason.message : "Unable to search availability",
-          );
-      })
-      .finally(() => {
-        if (current) setAvailabilityLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, filterQuery, filters, searchActive]);
-
   async function requestBookingQuote(slot: PitchAvailableSlot) {
+    const requestSequence = ++quoteRequestSequence.current;
     const key = `${slot.resourceId}:${slot.startsAt}`;
     setPendingSlot(key);
     setBookingError("");
@@ -102,11 +85,14 @@ export function PitchPage() {
         startsAt: slot.startsAt,
         durationMinutes: slot.slotDurationMinutes,
       });
+      if (requestSequence !== quoteRequestSequence.current) return;
       setQuotedBooking({ slot, quote });
     } catch (reason) {
-      setBookingError(protectedError(reason, "Unable to confirm the current price"));
+      if (requestSequence === quoteRequestSequence.current) {
+        setBookingError(protectedError(reason, "Unable to confirm the current price"));
+      }
     } finally {
-      setPendingSlot(null);
+      if (requestSequence === quoteRequestSequence.current) setPendingSlot(null);
     }
   }
 
@@ -116,6 +102,18 @@ export function PitchPage() {
     if (isPaidReservation && !selectedPaymentMethod) return;
     const { slot } = quotedBooking;
     const key = `${slot.resourceId}:${slot.startsAt}`;
+    const attempt = {
+      placeId: slot.place.id,
+      resourceId: slot.resourceId,
+      startsAt: slot.startsAt,
+      durationMinutes: slot.slotDurationMinutes,
+      paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
+    };
+    const idempotencyKey = getOrCreatePitchBookingAttemptKey(
+      attempt,
+      getPitchBookingAttemptStorage(),
+      bookingAttemptKeys.current,
+    );
     setPendingSlot(key);
     setBookingError("");
     setBookingMessage("");
@@ -134,7 +132,7 @@ export function PitchPage() {
       const created = await api.createBooking(slot.place.id, slot.resourceId, {
         startsAt: slot.startsAt,
         durationMinutes: slot.slotDurationMinutes,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         expectedAmountMinor: quotedBooking.quote.amountMinor,
         expectedCurrency: quotedBooking.quote.currency,
         ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
@@ -150,6 +148,11 @@ export function PitchPage() {
           : "Your reservation is confirmed.",
       );
       setCreatedBookingId(created.id);
+      clearPitchBookingAttemptKey(
+        attempt,
+        getPitchBookingAttemptStorage(),
+        bookingAttemptKeys.current,
+      );
       setAvailability((current) =>
         current
           ? {
@@ -203,6 +206,9 @@ export function PitchPage() {
             key={filterQuery}
             filters={filters}
             onSearch={(nextFilters) => {
+              quoteRequestSequence.current += 1;
+              setPendingSlot(null);
+              setQuotedBooking(null);
               setBookingError("");
               setBookingMessage("");
               setCreatedBookingId(null);
@@ -271,7 +277,11 @@ export function PitchPage() {
                 paymentMethod={paymentMethod}
                 onPaymentMethodChange={setPaymentMethod}
                 onConfirm={(method) => void confirmBooking(method)}
-                onCancel={() => setQuotedBooking(null)}
+                onCancel={() => {
+                  quoteRequestSequence.current += 1;
+                  setPendingSlot(null);
+                  setQuotedBooking(null);
+                }}
                 confirming={
                   pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`
                 }

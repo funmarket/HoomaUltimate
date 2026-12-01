@@ -1,0 +1,25 @@
+.pitch-detail-action {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 850;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pitch-detail-action--primary {
+  border: 1px solid #aef02f;
+  color: #aef02f;
+  background: #0b0c0a;
+}
+
+.pitch-detail-action--secondary {
+  border: 1px solid rgba(190, 180, 145, 0.22);
+  color: #f5f4ef;
+  background: #0b0c0a;
+}

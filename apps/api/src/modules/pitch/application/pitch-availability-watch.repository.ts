@@ -1,5 +1,5 @@
 import type { PitchAvailabilityWatchSummary } from "@hooma/contracts/pitch";
-import type { PitchRentalConflict, PitchRentalQuoteFacts } from "./pitch-rental-quote.policy.js";
+import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 
 export type PitchAvailabilityWatchEligibility = "WATCHABLE" | "NOT_BOOKABLE" | "NOT_OCCUPIED";
 

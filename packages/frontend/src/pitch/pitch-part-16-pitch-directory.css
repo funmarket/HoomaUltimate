@@ -1,0 +1,25 @@
+@container (max-width: 360px) {
+  .pitch-ticket__paper {
+    grid-template-columns: minmax(0, 1fr) 66px;
+  }
+
+  .pitch-ticket__main {
+    grid-template-columns: minmax(0, 1fr) 96px;
+  }
+
+  .pitch-ticket__identity {
+    padding: 14px 11px 12px;
+  }
+
+  .pitch-ticket__rate {
+    padding: 11px 8px;
+  }
+
+  .pitch-ticket__facts div {
+    padding: 9px 8px 10px;
+  }
+
+  .pitch-ticket__facts dd {
+    font-size: 0.61rem;
+  }
+}

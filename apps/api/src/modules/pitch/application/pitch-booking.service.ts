@@ -9,7 +9,7 @@ import {
   type PitchRentalQuote,
   type PitchRentalQuoteRequest,
 } from "@hooma/contracts/pitch";
-import { calculatePitchRentalQuote } from "./pitch-rental-quote.policy.js";
+import { calculatePitchRentalQuote } from "@hooma/domain/pitch";
 import { PitchBookingError } from "./pitch-booking.error.js";
 import type { PitchBookingRepository } from "./pitch-booking.repository.js";
 

@@ -9,7 +9,7 @@ import type {
   PitchRentalConflict,
   PitchRentalQuoteFacts,
   PitchRentalQuoteOutcome,
-} from "./pitch-rental-quote.policy.js";
+} from "@hooma/domain/pitch";
 
 export type PitchBookingEvaluation = (
   facts: PitchRentalQuoteFacts,

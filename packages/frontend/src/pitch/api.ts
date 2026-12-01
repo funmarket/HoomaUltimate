@@ -234,3 +234,5 @@ export function createPitchApi(transport: HoomaTransport) {
       ),
   };
 }
+
+export type PitchApi = ReturnType<typeof createPitchApi>;

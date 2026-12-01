@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -26,9 +27,11 @@ test("Pitch discovery uses Add a Pitch wording and keeps navigation ownership ou
   assert.doesNotMatch(page, /Home|Play|Events|Teams|Requests|More/);
 });
 
-test("Pitch discovery body uses the approved HOOMA body shell without fake future filters", () => {
+test("Pitch discovery body uses the approved HOOMA body shell without fake future filters", async () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
-  const css = source("packages/frontend/src/pitch/pitch.css");
+  const css = await readPitchCss(
+    new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
+  );
 
   assert.match(page, /placementId="PITCH_TOP"/);
   assert.doesNotMatch(page, /Find your pitch|Book football pitches near you/);
