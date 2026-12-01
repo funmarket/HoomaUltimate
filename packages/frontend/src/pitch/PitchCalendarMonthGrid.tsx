@@ -68,8 +68,12 @@ export function PitchCalendarMonthGrid({
           Available
         </span>
         <span>
-          <i className="is-reserved" />
-          Reserved
+          <i className="is-unpaid" />
+          Reserved · unpaid
+        </span>
+        <span>
+          <i className="is-paid" />
+          Reserved · paid
         </span>
         <span>
           <i className="is-blocked" />
@@ -108,25 +112,31 @@ export function PitchCalendarMonthGrid({
               summary.completedCount +
               summary.blockedCount
             : 0;
-          const marker = summary?.availableCount
-            ? "is-available"
-            : summary?.reservedCount || summary?.confirmedFreeCount || summary?.completedCount
-              ? "is-reserved"
-              : summary?.blockedCount
-                ? "is-blocked"
-                : "is-closed";
+          const markers = summary
+            ? [
+                ...(summary.availableCount ? ["is-available"] : []),
+                ...(summary.reservedUnpaidCount ? ["is-unpaid"] : []),
+                ...(summary.reservedPaidCount ? ["is-paid"] : []),
+                ...(summary.confirmedFreeCount || summary.completedCount ? ["is-free"] : []),
+                ...(summary.blockedCount || summary.closed ? ["is-blocked"] : []),
+              ]
+            : ["is-closed"];
           return (
             <div className="pitch-owner-calendar__cell" key={date}>
               <button
                 type="button"
                 className={`pitch-owner-calendar__day ${selected ? "is-selected" : ""} ${date === today ? "is-today" : ""}`}
-                aria-label={`${pitchCalendarDateLabel(date)}${summary ? `, ${summary.availableCount} available, ${summary.reservedCount} reserved, ${summary.confirmedFreeCount} confirmed free, ${summary.completedCount} completed, ${summary.blockedCount} blocked${summary.closed ? ", closed" : ""}` : ", loading details"}`}
+                aria-label={`${pitchCalendarDateLabel(date)}${summary ? `, ${summary.availableCount} available, ${summary.reservedUnpaidCount} reserved unpaid, ${summary.reservedPaidCount} reserved paid, ${summary.confirmedFreeCount} confirmed free, ${summary.completedCount} completed, ${summary.blockedCount} blocked${summary.closed ? ", closed" : ""}` : ", loading details"}`}
                 aria-pressed={selected}
                 onClick={() => onSelectDate(date)}
                 disabled={loading}
               >
                 <span>{dateNumber(date)}</span>
-                <span className={`pitch-owner-calendar__marker ${marker}`} aria-hidden="true" />
+                <span className="pitch-owner-calendar__markers" aria-hidden="true">
+                  {markers.map((marker) => (
+                    <i className={`pitch-owner-calendar__marker ${marker}`} key={marker} />
+                  ))}
+                </span>
                 <small>
                   {summary ? (count ? `${count} slots` : summary.closed ? "Closed" : "—") : " "}
                 </small>

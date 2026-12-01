@@ -122,6 +122,8 @@ test("a slower response for the previous Pitch field cannot overwrite the select
           date: today,
           availableCount,
           reservedCount: 0,
+          reservedUnpaidCount: 0,
+          reservedPaidCount: 0,
           confirmedFreeCount: 0,
           completedCount: 0,
           blockedCount: 0,

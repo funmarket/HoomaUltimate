@@ -16,5 +16,8 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
   assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 68px/);
   assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 56px/);
   assert.doesNotMatch(calendarStyles, /#(?:000|000000|0[0-9a-f]{5}|1[0-9a-f]{5})\b/i);
-  assert.doesNotMatch(calendarStyles, /status-paid|status-pending-payment/i);
+  assert.match(calendarStyles, /status-paid/);
+  assert.match(calendarStyles, /status-unpaid/);
+  assert.match(calendarStyles, /var\(--app-danger/);
+  assert.match(calendarStyles, /var\(--app-warning/);
 });

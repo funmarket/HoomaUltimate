@@ -147,6 +147,7 @@ function buildDay(
               endsAt: booking.endsAt.toISOString(),
               amountMinor: booking.quotedPriceMinor,
               currency: booking.quotedCurrency,
+              paymentStatus: booking.paymentStatus === "PAID" ? "PAID" : "UNPAID",
             };
     slots.push(item);
   }
@@ -199,6 +200,8 @@ export class PitchCalendarService {
     const days = dates.map((date) => {
       let availableCount = 0;
       let reservedCount = 0;
+      let reservedUnpaidCount = 0;
+      let reservedPaidCount = 0;
       let confirmedFreeCount = 0;
       let completedCount = 0;
       let blockedCount = 0;
@@ -207,7 +210,11 @@ export class PitchCalendarService {
         if (booking) {
           if (booking.status === "COMPLETED") completedCount += 1;
           else if (booking.quotedPriceMinor === 0) confirmedFreeCount += 1;
-          else reservedCount += 1;
+          else {
+            reservedCount += 1;
+            if (booking.paymentStatus === "PAID") reservedPaidCount += 1;
+            else reservedUnpaidCount += 1;
+          }
           continue;
         }
         if (events.blocks.some((block) => overlaps(interval, block))) {
@@ -220,6 +227,8 @@ export class PitchCalendarService {
         date,
         availableCount,
         reservedCount,
+        reservedUnpaidCount,
+        reservedPaidCount,
         confirmedFreeCount,
         completedCount,
         blockedCount,

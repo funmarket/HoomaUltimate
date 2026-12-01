@@ -297,6 +297,7 @@ enum UserNotificationType {
   PASSWORD_RECOVERY
   PITCH_BOOKING_CREATED
   PITCH_BOOKING_CANCELLED
+  PITCH_BOOKING_PAYMENT_CONFIRMED
 }
 
 enum GamerGameStatus {
@@ -1448,6 +1449,7 @@ model UserNotification {
   contextId       String
   whistleId       String?
   sanctionId      String?
+  dedupeKey       String?              @unique
   expiresAt       DateTime?
   createdAt       DateTime             @default(now())
   readAt          DateTime?

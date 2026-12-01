@@ -312,6 +312,15 @@ export const PITCH_BOOKING_PRICE_CHANGED_CODE = "PITCH_BOOKING_PRICE_CHANGED" as
 export const PITCH_BOOKING_QUOTE_REQUIRED_CODE = "PITCH_BOOKING_QUOTE_REQUIRED" as const;
 export const pitchBookingPaymentMethodSchema = z.enum(["CASH", "PAY_BY_PHONE"]);
 export const pitchBookingPaymentStatusSchema = z.enum(["NOT_REQUIRED", "UNPAID", "PAID"]);
+export const pitchBookingPaymentConfirmedEventSchema = z
+  .object({
+    recipientUserId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    bookingId: z.string().min(1),
+    confirmedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export const PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC = "pitch.booking.payment-confirmed";
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
@@ -380,6 +389,8 @@ export const pitchOwnerCalendarDaySummarySchema = z
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     availableCount: z.number().int().nonnegative(),
     reservedCount: z.number().int().nonnegative(),
+    reservedUnpaidCount: z.number().int().nonnegative(),
+    reservedPaidCount: z.number().int().nonnegative(),
     confirmedFreeCount: z.number().int().nonnegative(),
     completedCount: z.number().int().nonnegative(),
     blockedCount: z.number().int().nonnegative(),
@@ -415,6 +426,7 @@ export const pitchOwnerCalendarSlotSchema = z.discriminatedUnion("status", [
       endsAt: z.string().datetime({ offset: true }),
       amountMinor: z.number().int().nonnegative(),
       currency: pitchRentalCurrencySchema,
+      paymentStatus: z.enum(["UNPAID", "PAID"]),
     })
     .strict(),
   z

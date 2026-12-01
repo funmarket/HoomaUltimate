@@ -214,6 +214,10 @@ test("booking read routes pass the authenticated reader and bounded cursor filte
       calls.push(["detail", userId, bookingId]);
       return { id: bookingId, viewerRole: "CUSTOMER" };
     },
+    async confirmPaymentReceipt(userId: string, bookingId: string) {
+      calls.push(["confirm-payment", userId, bookingId]);
+      return { kind: "CONFIRMED" };
+    },
   } as unknown as PitchBookingService;
   const app = express();
   app.use((request, _response, next) => {
@@ -240,10 +244,15 @@ test("booking read routes pass the authenticated reader and bounded cursor filte
     assert.equal((await fetch(`${base}/bookings/mine?limit=1`)).status, 200);
     assert.equal((await fetch(`${base}/places/place-1/bookings?cursor=cursor-1`)).status, 200);
     assert.equal((await fetch(`${base}/bookings/booking-1`)).status, 200);
+    assert.equal(
+      (await fetch(`${base}/bookings/booking-1/payment-confirmation`, { method: "POST" })).status,
+      200,
+    );
     assert.deepEqual(calls, [
       ["mine", "member-1", { limit: 1 }],
       ["place", "member-1", "place-1", { cursor: "cursor-1", limit: 20 }],
       ["detail", "member-1", "booking-1"],
+      ["confirm-payment", "member-1", "booking-1"],
     ]);
   } finally {
     if (server.listening) {

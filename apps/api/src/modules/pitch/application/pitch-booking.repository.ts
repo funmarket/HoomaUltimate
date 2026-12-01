@@ -35,6 +35,14 @@ export type PitchBookingReadPageOutcome =
   | { readonly kind: "ACCESS_DENIED" }
   | { readonly kind: "INVALID_CURSOR" };
 
+export type PitchPaymentConfirmationOutcome =
+  | { readonly kind: "CONFIRMED" }
+  | { readonly kind: "ALREADY_PAID" }
+  | { readonly kind: "NOT_FOUND" }
+  | { readonly kind: "NOT_OWNER" }
+  | { readonly kind: "NOT_CONFIRMABLE" }
+  | { readonly kind: "CASH_DEADLINE_PASSED" };
+
 export interface PitchBookingRepository {
   getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null>;
   listConflicts(
@@ -59,4 +67,9 @@ export interface PitchBookingRepository {
     placeId: string,
     query: PitchBookingHistoryQuery,
   ): Promise<PitchBookingReadPageOutcome>;
+  confirmPaymentReceipt(
+    ownerUserId: string,
+    bookingId: string,
+    now: Date,
+  ): Promise<PitchPaymentConfirmationOutcome>;
 }

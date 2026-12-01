@@ -18,6 +18,7 @@ import {
 } from "@hooma/contracts/events";
 import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
+import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
 import {
   S3ObjectStorage,
   type ObjectStorage,
@@ -40,6 +41,7 @@ import { OutboxRepository } from "./outbox/outbox.repository.js";
 import { createRequestImageCleanupHandler } from "./requests/request-image-cleanup.js";
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
+import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
@@ -79,6 +81,10 @@ const missingObjectStorageProbe: ObjectStorageReadinessProbe = {
 const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
+outboxHandlers.set(
+  PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+  createPitchBookingPaymentNotificationHandler(database),
+);
 const storage = objectStorage(objectStorageConfig);
 const storageReadiness = objectStorageReadinessProbe(storage);
 if (storage) {

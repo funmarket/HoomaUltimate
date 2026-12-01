@@ -9,6 +9,7 @@ import type {
   PitchResourceScheduleEntry,
 } from "@hooma/contracts/pitch";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
+import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
@@ -16,6 +17,7 @@ import type {
   PitchBookingEvaluation,
   PitchBookingRepository,
   PitchBookingReadPageOutcome,
+  PitchPaymentConfirmationOutcome,
 } from "../application/pitch-booking.repository.js";
 import type {
   PitchRentalConflict,
@@ -130,7 +132,14 @@ function toReadItem(
       websiteUrl: place.websiteUrl,
       email: place.email,
     },
-    allowedActions: [] as ("CANCEL_BOOKING" | "MARK_PAID")[],
+    allowedActions:
+      viewerRole === "OWNER" &&
+      row.status === "ACTIVE" &&
+      row.quotedPriceMinor > 0 &&
+      row.paymentStatus === "UNPAID" &&
+      (row.paymentMethod !== "CASH" || Date.now() < row.startsAt.getTime() - 24 * 60 * 60 * 1000)
+        ? (["MARK_PAID"] as ("CANCEL_BOOKING" | "MARK_PAID")[])
+        : ([] as ("CANCEL_BOOKING" | "MARK_PAID")[]),
   };
   return viewerRole === "OWNER"
     ? { ...common, viewerRole, customer: presentation }
@@ -446,6 +455,115 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
       take: query.limit + 1,
     });
     return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER") };
+  }
+
+  async confirmPaymentReceipt(
+    ownerUserId: string,
+    bookingId: string,
+    now: Date,
+  ): Promise<PitchPaymentConfirmationOutcome> {
+    return this.db.$transaction(async (tx) => {
+      const initial = await tx.pitchBooking.findUnique({
+        where: { id: bookingId },
+        select: { resourceId: true },
+      });
+      if (!initial) return { kind: "NOT_FOUND" };
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT "id" FROM "PitchResource" WHERE "id" = ${initial.resourceId} FOR UPDATE
+      `);
+      if (!locked.length) return { kind: "NOT_FOUND" };
+
+      const booking = await tx.pitchBooking.findUnique({
+        where: { id: bookingId },
+        select: {
+          id: true,
+          resourceId: true,
+          bookedByUserId: true,
+          startsAt: true,
+          endsAt: true,
+          quotedPriceMinor: true,
+          quotedCurrency: true,
+          paymentMethod: true,
+          paymentStatus: true,
+          status: true,
+          resource: {
+            select: {
+              pitchCapability: {
+                select: {
+                  placeId: true,
+                  place: {
+                    select: {
+                      ownerships: {
+                        where: { userId: ownerUserId, revokedAt: null },
+                        select: { id: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!booking) return { kind: "NOT_FOUND" };
+      if (booking.resource.pitchCapability.place.ownerships.length === 0) {
+        return { kind: "NOT_OWNER" };
+      }
+      if (booking.paymentStatus === "PAID") return { kind: "ALREADY_PAID" };
+      if (
+        booking.status !== "ACTIVE" ||
+        booking.quotedPriceMinor <= 0 ||
+        booking.paymentStatus !== "UNPAID" ||
+        booking.paymentMethod === null
+      ) {
+        return { kind: "NOT_CONFIRMABLE" };
+      }
+      if (
+        booking.paymentMethod === "CASH" &&
+        now.getTime() >= booking.startsAt.getTime() - 24 * 60 * 60 * 1000
+      ) {
+        return { kind: "CASH_DEADLINE_PASSED" };
+      }
+
+      const update = await tx.pitchBooking.updateMany({
+        where: { id: booking.id, status: "ACTIVE", paymentStatus: "UNPAID" },
+        data: { paymentStatus: "PAID" },
+      });
+      if (update.count !== 1) return { kind: "NOT_CONFIRMABLE" };
+
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: ownerUserId,
+          action: "PITCH_BOOKING_PAYMENT_CONFIRMED",
+          entityType: "PitchBooking",
+          entityId: booking.id,
+          metadata: {
+            placeId: booking.resource.pitchCapability.placeId,
+            resourceId: booking.resourceId,
+            paymentMethod: booking.paymentMethod,
+            previousPaymentStatus: "UNPAID",
+            paymentStatus: "PAID",
+          },
+        },
+        tx,
+      );
+      if (booking.bookedByUserId !== ownerUserId) {
+        await tx.outboxEvent.create({
+          data: {
+            topic: PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+            aggregateType: "PitchBooking",
+            aggregateId: booking.id,
+            payload: {
+              recipientUserId: booking.bookedByUserId,
+              actorUserId: ownerUserId,
+              bookingId: booking.id,
+              confirmedAt: now.toISOString(),
+            },
+          },
+        });
+      }
+      return { kind: "CONFIRMED" };
+    });
   }
 }
 

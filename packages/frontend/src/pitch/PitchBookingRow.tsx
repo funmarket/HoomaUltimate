@@ -1,6 +1,7 @@
 import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { formatPitchCalendarTime } from "./pitch-calendar-time";
 import { formatPitchHourlyRate } from "./pricing";
+import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 
 type Props = {
   readonly slot: PitchOwnerCalendarSlot;
@@ -8,6 +9,7 @@ type Props = {
   readonly expanded: boolean;
   readonly booking: PitchBookingReadItem | null;
   readonly onToggle: (slot: PitchOwnerCalendarSlot) => void;
+  readonly onPaymentConfirmed: () => void;
 };
 
 function label(slot: PitchOwnerCalendarSlot) {
@@ -15,7 +17,7 @@ function label(slot: PitchOwnerCalendarSlot) {
     case "AVAILABLE":
       return "Available";
     case "RESERVED":
-      return "Reserved";
+      return slot.paymentStatus === "PAID" ? "Reserved · paid" : "Reserved · unpaid";
     case "CONFIRMED_FREE":
       return "Confirmed · free";
     case "COMPLETED":
@@ -33,8 +35,19 @@ function price(booking: PitchBookingReadItem) {
   return `${formatPitchHourlyRate(booking.quotedPriceMinor, booking.quotedCurrency)} ${booking.quotedCurrency}`;
 }
 
-export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }: Props) {
+export function PitchBookingRow({
+  slot,
+  timeZone,
+  expanded,
+  booking,
+  onToggle,
+  onPaymentConfirmed,
+}: Props) {
   const expandable = "bookingId" in slot;
+  const slotClass =
+    slot.status === "RESERVED"
+      ? `reserved-${slot.paymentStatus.toLowerCase()}`
+      : slot.status.toLowerCase();
   const content = (
     <>
       <span className="pitch-owner-calendar__slot-time">
@@ -42,7 +55,9 @@ export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }:
           ? `${formatPitchCalendarTime(slot.startsAt, timeZone)}–${formatPitchCalendarTime(slot.endsAt, timeZone)}`
           : ""}
       </span>
-      <span className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}`}>
+      <span
+        className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
+      >
         {label(slot)}
       </span>
       {slot.status === "RESERVED" || slot.status === "COMPLETED" ? (
@@ -65,9 +80,7 @@ export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }:
           {content}
         </button>
       ) : (
-        <div
-          className={`pitch-owner-calendar__slot pitch-owner-calendar__slot--${slot.status.toLowerCase()}`}
-        >
+        <div className={`pitch-owner-calendar__slot pitch-owner-calendar__slot--${slotClass}`}>
           {content}
         </div>
       )}
@@ -94,6 +107,16 @@ export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }:
               <span>
                 {price(booking)} · {booking.durationMinutes} minutes
               </span>
+              {booking.paymentMethod ? (
+                <span>Payment by {booking.paymentMethod === "CASH" ? "Cash" : "phone"}</span>
+              ) : null}
+              <span className={`status-${booking.paymentStatus.toLowerCase()}`}>
+                {booking.paymentStatus === "PAID"
+                  ? "Confirmed · paid"
+                  : booking.paymentStatus === "UNPAID"
+                    ? "Reserved · unpaid"
+                    : "No payment required"}
+              </span>
               <span className="muted">
                 {booking.status === "COMPLETED"
                   ? "Completed"
@@ -101,6 +124,7 @@ export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }:
                     ? "Confirmed free booking"
                     : "Reserved"}
               </span>
+              <PitchPaymentReceiptAction booking={booking} onConfirmed={onPaymentConfirmed} />
             </>
           )}
         </div>

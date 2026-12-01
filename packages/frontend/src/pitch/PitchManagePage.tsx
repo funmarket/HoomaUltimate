@@ -9,6 +9,7 @@ import { PitchResourceManager } from "./PitchResourceManager";
 import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
+import { PitchBookingManagement } from "./PitchBookingManagement";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (
@@ -149,10 +150,13 @@ export function PitchManagePage() {
               />
             ) : null}
             {approved && management.verifiedOwnership ? (
-              <PitchOwnerCalendar
-                placeId={management.place.id}
-                venueTimeZone={management.place.timezone}
-              />
+              <>
+                <PitchBookingManagement placeId={management.place.id} />
+                <PitchOwnerCalendar
+                  placeId={management.place.id}
+                  venueTimeZone={management.place.timezone}
+                />
+              </>
             ) : null}
           </>
         ) : null}

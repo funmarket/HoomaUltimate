@@ -77,6 +77,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
           endsAt: true,
           quotedPriceMinor: true,
           quotedCurrency: true,
+          paymentStatus: true,
         },
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       }),
@@ -96,6 +97,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
         ...booking,
         status: booking.status as "ACTIVE" | "COMPLETED",
         quotedCurrency: booking.quotedCurrency as PitchRentalCurrency,
+        paymentStatus: booking.paymentStatus,
       })),
       blocks,
     };

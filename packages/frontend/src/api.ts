@@ -253,7 +253,8 @@ export type UserNotificationItem = {
     | "MODERATION_SANCTION_CLEARED"
     | "PASSWORD_RECOVERY"
     | "PITCH_BOOKING_CREATED"
-    | "PITCH_BOOKING_CANCELLED";
+    | "PITCH_BOOKING_CANCELLED"
+    | "PITCH_BOOKING_PAYMENT_CONFIRMED";
   readonly actionHref: string | null;
   readonly actorUserId: string | null;
   readonly strikeNumber: number | null;

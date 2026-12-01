@@ -139,7 +139,7 @@ export class UserNotificationService {
     recipientUserId: string;
     actorUserId: string;
     bookingId: string;
-    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED";
+    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED" | "PITCH_BOOKING_PAYMENT_CONFIRMED";
     createdAt: Date;
   }): Promise<void> {
     await this.repository.createPitchBookingNotification(input);
