@@ -320,7 +320,15 @@ export const pitchBookingPaymentConfirmedEventSchema = z
     confirmedAt: z.string().datetime({ offset: true }),
   })
   .strict();
+export const pitchBookingCashExpiredEventSchema = z
+  .object({
+    recipientUserId: z.string().min(1),
+    bookingId: z.string().min(1),
+    expiredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
 export const PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC = "pitch.booking.payment-confirmed";
+export const PITCH_BOOKING_CASH_EXPIRED_TOPIC = "pitch.booking.cash-expired";
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
