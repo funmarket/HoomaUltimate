@@ -22,6 +22,7 @@ test("a booking retry after auth return and availability reload reuses its accou
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const bookingRequests: Record<string, unknown>[] = [];
+  let reservationCommitted = false;
   for (const key of globals) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
@@ -41,7 +42,7 @@ test("a booking retry after auth return and availability reload reuses its accou
         communities: [],
       });
     if (url.pathname.endsWith("/pitch/search"))
-      return Response.json({ items: [slot], nextCursor: null });
+      return Response.json({ items: reservationCommitted ? [] : [slot], nextCursor: null });
     if (url.pathname.endsWith("/resources/field-1/quote"))
       return Response.json({
         placeId: "place-1",
@@ -56,8 +57,10 @@ test("a booking retry after auth return and availability reload reuses its accou
       });
     if (url.pathname.endsWith("/resources/field-1/bookings")) {
       bookingRequests.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-      if (bookingRequests.length === 1)
+      if (bookingRequests.length === 1) {
+        reservationCommitted = true;
         return Promise.reject(new TypeError("connection lost after server commit"));
+      }
       return Response.json({ id: "booking-1" });
     }
     if (url.pathname.endsWith("/api/public/v1/pitch")) return Response.json([]);
@@ -98,11 +101,13 @@ test("a booking retry after auth return and availability reload reuses its accou
 
     cleanup();
     view = renderPitch();
-    fireEvent.click(await view.findByRole("button", { name: "Continue booking" }));
-    fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
+    assert.equal(await view.findByText("No available fields found").then(() => true), true);
+    fireEvent.click(await view.findByRole("button", { name: "Retry reservation" }));
     await waitFor(() => assert.equal(bookingRequests.length, 2));
     assert.equal(bookingRequests[1]?.idempotencyKey, committedAttemptKey);
-    await waitFor(() => assert.ok(view.getByText("Your reservation is confirmed.")));
+    await waitFor(() =>
+      assert.ok(view.getByText("Your reservation is confirmed or already recorded.")),
+    );
     assert.ok(view.getByRole("link", { name: "View reservation details" }));
     cleanup();
   } finally {

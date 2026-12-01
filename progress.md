@@ -18,15 +18,19 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
   responsibility-owned modules while retaining their existing public entry points and behavior.
 - One database-owned PitchResource row-lock helper is shared by API and Worker transactions.
   Places continues to own active verified-place-owner authorization, and its authority lock precedes
-  the Pitch resource lock for owner receipt confirmation.
+  the Pitch resource lock for owner receipt confirmation. Owner mutations apply the authorized
+  Pitch capability predicate in the resource-lock query so a foreign resource ID cannot acquire an
+  unrelated Pitch row lock.
 - Pitch owns availability-watch qualification and lifecycle. Notifications owns only notification
   persistence/delivery through its narrow capability; the shared Worker continues to execute
   outbox work.
 - Pure Cash deadline and rental/schedule policies are exported only through the explicit
   `@hooma/domain/pitch` boundary, not the generic domain root. Cash alone uses the exact 24 elapsed
   hour expiry; payment by phone remains exempt.
-- Public booking attempts retain their idempotency key across uncertain retries, stale quotes are
-  ignored, and owner-calendar responses are scoped to the current resource/date selection.
+- Public booking attempts retain their account-scoped idempotency key and request facts across an
+  uncertain retry, including after the slot disappears from availability. Stale booking responses
+  are ignored, and owner-calendar reads are invalidated after successful mutations so they cannot
+  overwrite the authoritative mutation refresh for the same view.
 - Recovery regression evidence covers real PostgreSQL lock/booking/watch behavior, Places cleanup,
   Ride projections, Events/Play, Notifications, Pitch media, frontend races and theme/responsive
   source assertions. Global Payments integration and the unimplemented booking-completion/reviews

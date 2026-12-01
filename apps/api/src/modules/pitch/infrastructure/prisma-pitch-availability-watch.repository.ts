@@ -1,13 +1,21 @@
 import { type PitchAvailabilityWatchSummary } from "@hooma/contracts/pitch";
-import { lockPitchResourceRow, Prisma, type PrismaClient } from "@hooma/database";
+import {
+  lockPitchResourceRow,
+  pitchRentalQuoteFactsSelect as quoteFactsSelect,
+  Prisma,
+  type PrismaClient,
+} from "@hooma/database";
 import type {
   PitchAvailabilityWatchCancelOutcome,
   PitchAvailabilityWatchCreateOutcome,
   PitchAvailabilityWatchEligibility,
   PitchAvailabilityWatchRepository,
 } from "../application/pitch-availability-watch.repository.js";
-import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
-import { quoteFactsSelect, toQuoteFacts } from "./pitch-booking.projections.js";
+import {
+  pitchRentalQuoteFactsFromProjection as toQuoteFacts,
+  type PitchRentalConflict,
+  type PitchRentalQuoteFacts,
+} from "@hooma/domain/pitch";
 
 const watchSelect = Prisma.validator<Prisma.PitchAvailabilityWatchSelect>()({
   id: true,

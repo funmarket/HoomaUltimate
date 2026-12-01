@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   clearPitchBookingAttemptKey,
+  forgetPitchBookingRecoveryAttempt,
+  getPitchBookingRecoveryAttempts,
   getPitchBookingAttemptStorage,
   getOrCreatePitchBookingAttemptKey,
+  rememberPitchBookingRecoveryAttempt,
   type PitchBookingAttemptInput,
 } from "../packages/frontend/src/pitch/pitch-booking-attempt.js";
 
@@ -50,6 +53,19 @@ test("a lost response can reuse the account-scoped attempt key after reload and 
     new Map(),
   );
   assert.equal(returnedAfterAuthAndRefresh, firstPageKey);
+});
+
+test("pending recovery attempts survive reload and remain scoped to their authenticated account", () => {
+  const storage = memoryStorage();
+  const recovery = {
+    input: { ...attempt, userId: attempt.userId! },
+    idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
+  };
+  assert.deepEqual(rememberPitchBookingRecoveryAttempt(recovery, storage), [recovery]);
+  assert.deepEqual(getPitchBookingRecoveryAttempts("user-1", storage), [recovery]);
+  assert.deepEqual(getPitchBookingRecoveryAttempts("user-2", storage), []);
+  assert.deepEqual(forgetPitchBookingRecoveryAttempt(recovery, storage), []);
+  assert.deepEqual(getPitchBookingRecoveryAttempts("user-1", storage), []);
 });
 
 test("Pitch booking attempt keys are isolated by authenticated account", () => {

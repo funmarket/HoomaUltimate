@@ -15,6 +15,11 @@ export interface PitchBookingAttemptStorage {
   removeItem(key: string): void;
 }
 
+export interface PitchBookingRecoveryAttempt {
+  readonly input: PitchBookingAttemptInput & { readonly userId: string };
+  readonly idempotencyKey: string;
+}
+
 export function getPitchBookingAttemptStorage(): PitchBookingAttemptStorage | null {
   try {
     return window.sessionStorage;
@@ -32,6 +37,87 @@ const bookingAttemptKeyPattern =
 
 function validAttemptKey(value: string | undefined | null): value is string {
   return typeof value === "string" && bookingAttemptKeyPattern.test(value);
+}
+
+function recoveryStorageKey(userId: string): string {
+  return `hooma:pitch:booking-recovery:v1:${encodeURIComponent(userId)}`;
+}
+
+function isRecoveryAttempt(value: unknown, userId: string): value is PitchBookingRecoveryAttempt {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<PitchBookingRecoveryAttempt>;
+  const input = candidate.input;
+  return Boolean(
+    input &&
+    input.userId === userId &&
+    typeof input.placeId === "string" &&
+    input.placeId.length > 0 &&
+    typeof input.resourceId === "string" &&
+    input.resourceId.length > 0 &&
+    typeof input.startsAt === "string" &&
+    Number.isFinite(Date.parse(input.startsAt)) &&
+    Number.isInteger(input.durationMinutes) &&
+    input.durationMinutes > 0 &&
+    (input.paymentMethod === null ||
+      input.paymentMethod === "CASH" ||
+      input.paymentMethod === "PAY_BY_PHONE") &&
+    validAttemptKey(candidate.idempotencyKey),
+  );
+}
+
+export function getPitchBookingRecoveryAttempts(
+  userId: string,
+  storage: PitchBookingAttemptStorage | null,
+): readonly PitchBookingRecoveryAttempt[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(recoveryStorageKey(userId));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is PitchBookingRecoveryAttempt =>
+      isRecoveryAttempt(item, userId),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function rememberPitchBookingRecoveryAttempt(
+  attempt: PitchBookingRecoveryAttempt,
+  storage: PitchBookingAttemptStorage | null,
+): readonly PitchBookingRecoveryAttempt[] {
+  if (!storage) return [];
+  const attempts = getPitchBookingRecoveryAttempts(attempt.input.userId, storage).filter(
+    (item) => item.idempotencyKey !== attempt.idempotencyKey,
+  );
+  const next = [...attempts, attempt];
+  try {
+    storage.setItem(recoveryStorageKey(attempt.input.userId), JSON.stringify(next));
+  } catch {
+    return next;
+  }
+  return next;
+}
+
+export function forgetPitchBookingRecoveryAttempt(
+  attempt: PitchBookingRecoveryAttempt,
+  storage: PitchBookingAttemptStorage | null,
+): readonly PitchBookingRecoveryAttempt[] {
+  if (!storage) return [];
+  const attempts = getPitchBookingRecoveryAttempts(attempt.input.userId, storage).filter(
+    (item) => item.idempotencyKey !== attempt.idempotencyKey,
+  );
+  try {
+    if (attempts.length) {
+      storage.setItem(recoveryStorageKey(attempt.input.userId), JSON.stringify(attempts));
+    } else {
+      storage.removeItem(recoveryStorageKey(attempt.input.userId));
+    }
+  } catch {
+    return getPitchBookingRecoveryAttempts(attempt.input.userId, storage);
+  }
+  return attempts;
 }
 
 export function getOrCreatePitchBookingAttemptKey(

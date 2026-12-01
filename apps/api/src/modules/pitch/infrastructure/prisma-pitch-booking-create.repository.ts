@@ -1,17 +1,17 @@
 import type { PitchBookingCreateInput } from "@hooma/contracts/pitch";
-import { lockPitchResourceRow, Prisma, type PrismaClient } from "@hooma/database";
+import {
+  lockPitchResourceRow,
+  pitchRentalQuoteFactsSelect as quoteFactsSelect,
+  Prisma,
+  type PrismaClient,
+} from "@hooma/database";
+import { pitchRentalQuoteFactsFromProjection as toQuoteFacts } from "@hooma/domain/pitch";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
   PitchBookingCreateOutcome,
   PitchBookingEvaluation,
 } from "../application/pitch-booking.repository.js";
-import {
-  bookingSelect,
-  sameRequest,
-  toQuoteFacts,
-  toSummary,
-  quoteFactsSelect,
-} from "./pitch-booking.projections.js";
+import { bookingSelect, sameRequest, toSummary } from "./pitch-booking.projections.js";
 
 export class PrismaPitchBookingCreateRepository {
   constructor(

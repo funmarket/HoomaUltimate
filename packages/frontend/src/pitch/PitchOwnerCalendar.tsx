@@ -44,6 +44,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   );
   const viewRevision = useRef(0);
   const refreshSequence = useRef(0);
+  const calendarReadEpoch = useRef(0);
   const viewContext = useRef({
     placeId,
     resourceId,
@@ -74,6 +75,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     month,
     protectedError,
     setError,
+    calendarReadEpoch,
   );
   const { dayData, setDayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
@@ -84,6 +86,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setBooking,
     protectedError,
     setError,
+    calendarReadEpoch,
   );
   usePitchOwnerCalendarBooking(api, expandedBookingId, setBooking, protectedError, setError);
 
@@ -166,13 +169,16 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      setBlockEditorPreset(null);
-      setBooking(null);
-      if (mutationRevision === viewRevision.current)
+      calendarReadEpoch.current += 1;
+      if (mutationRevision === viewRevision.current) {
+        setBlockEditorPreset(null);
+        setBooking(null);
         selectCalendarContext({ resourceId: selectedResourceId, date, bookingId: null });
+      }
       await refreshBookingState();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to create this Pitch block"));
+      if (mutationRevision === viewRevision.current)
+        setError(protectedError(reason, "Unable to create this Pitch block"));
     } finally {
       setBlockSaving(false);
     }
@@ -181,13 +187,16 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   async function cancelBlock(blockId: string) {
     const mutationResourceId = viewContext.current.resourceId;
     if (!mutationResourceId || mutatingBlockId) return;
+    const mutationRevision = viewRevision.current;
     setMutatingBlockId(blockId);
     setError("");
     try {
       await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
+      calendarReadEpoch.current += 1;
       await refreshBookingState();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to remove this Pitch block"));
+      if (mutationRevision === viewRevision.current)
+        setError(protectedError(reason, "Unable to remove this Pitch block"));
     } finally {
       setMutatingBlockId(null);
     }
@@ -210,6 +219,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }
 
   function onPaymentConfirmed() {
+    calendarReadEpoch.current += 1;
     void refreshBookingState().catch(showRefreshError);
   }
 
@@ -279,7 +289,9 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               type="button"
               onClick={() => openBlockEditor()}
               disabled={
-                Boolean(selectedResource?.archivedAt) || Boolean(monthData?.unavailableReason)
+                blockSaving ||
+                Boolean(selectedResource?.archivedAt) ||
+                Boolean(monthData?.unavailableReason)
               }
             >
               Add phone reservation or block

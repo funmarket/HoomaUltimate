@@ -1,6 +1,12 @@
-import type { PrismaClient } from "@hooma/database";
-import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
-import { quoteFactsSelect, toQuoteFacts } from "./pitch-booking.projections.js";
+import {
+  pitchRentalQuoteFactsSelect as quoteFactsSelect,
+  type PrismaClient,
+} from "@hooma/database";
+import {
+  pitchRentalQuoteFactsFromProjection as toQuoteFacts,
+  type PitchRentalConflict,
+  type PitchRentalQuoteFacts,
+} from "@hooma/domain/pitch";
 
 export class PrismaPitchBookingQuoteRepository {
   constructor(private readonly db: PrismaClient) {}

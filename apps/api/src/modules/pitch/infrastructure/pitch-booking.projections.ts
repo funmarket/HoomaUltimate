@@ -4,15 +4,11 @@ import type {
   PitchBookingReadPage,
   PitchBookingSummary,
   PitchRentalCurrency,
-  PitchRateRule,
-  PitchResourceScheduleEntry,
 } from "@hooma/contracts/pitch";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
-import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma } from "@hooma/database";
 import { isPitchCashBookingExpired } from "@hooma/domain/pitch";
 import { canFindPlayersFromPitchBooking } from "../application/pitch-play-handoff.policy.js";
-import type { PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 
 export const bookingSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   id: true,
@@ -173,45 +169,6 @@ export function pageResult(
   const hasMore = rows.length > limit;
   const items = rows.slice(0, limit).map((row) => toReadItem(row, viewerRole));
   return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
-}
-
-export const quoteFactsSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
-  id: true,
-  slotDurationMinutes: true,
-  baseRateMinor: true,
-  currency: true,
-  schedules: {
-    select: { weekday: true, startMinute: true, endMinute: true },
-    orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
-  },
-  rateRules: {
-    select: { weekday: true, startMinute: true, endMinute: true, priceMinor: true },
-    orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
-  },
-  pitchCapability: {
-    select: { place: { select: { id: true, countryCode: true, timezone: true } } },
-  },
-});
-
-export function toQuoteFacts(
-  row: Prisma.PitchResourceGetPayload<{ select: typeof quoteFactsSelect }>,
-): PitchRentalQuoteFacts {
-  const currency = isCashCurrency(row.currency) ? row.currency : null;
-  return {
-    place: {
-      id: row.pitchCapability.place.id,
-      countryCode: row.pitchCapability.place.countryCode,
-      timeZone: row.pitchCapability.place.timezone,
-    },
-    resource: {
-      id: row.id,
-      slotDurationMinutes: row.slotDurationMinutes,
-      baseRateMinor: row.baseRateMinor,
-      currency,
-    },
-    schedules: row.schedules as readonly PitchResourceScheduleEntry[],
-    rateRules: row.rateRules as readonly PitchRateRule[],
-  };
 }
 
 export type SelectedBooking = Prisma.PitchBookingGetPayload<{ select: typeof bookingSelect }>;

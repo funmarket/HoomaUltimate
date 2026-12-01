@@ -9,6 +9,7 @@ import type { PitchApi } from "./api.js";
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type SetError = (message: string) => void;
+type CalendarReadEpoch = { readonly current: number };
 
 export function usePitchOwnerCalendarResources(
   api: PitchApi,
@@ -55,6 +56,7 @@ export function usePitchOwnerCalendarMonth(
   month: string,
   protectedError: ProtectedError,
   setError: SetError,
+  readEpoch: CalendarReadEpoch,
 ) {
   const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
   const [loadingMonth, setLoadingMonth] = useState(false);
@@ -65,22 +67,23 @@ export function usePitchOwnerCalendarMonth(
       return;
     }
     let current = true;
+    const requestEpoch = readEpoch.current;
     setLoadingMonth(true);
     setMonthData(null);
     setError("");
     void api
       .getOwnerCalendarMonth(placeId, resourceId, month)
       .then((result) => {
-        if (current) setMonthData(result);
+        if (current && requestEpoch === readEpoch.current) setMonthData(result);
       })
       .catch((reason: unknown) => {
-        if (current) {
+        if (current && requestEpoch === readEpoch.current) {
           setMonthData(null);
           setError(protectedError(reason, "Unable to load the Pitch calendar"));
         }
       })
       .finally(() => {
-        if (current) setLoadingMonth(false);
+        if (current && requestEpoch === readEpoch.current) setLoadingMonth(false);
       });
     return () => {
       current = false;
@@ -99,6 +102,7 @@ export function usePitchOwnerCalendarDay(
   setBooking: (booking: PitchBookingReadItem | null) => void,
   protectedError: ProtectedError,
   setError: SetError,
+  readEpoch: CalendarReadEpoch,
 ) {
   const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
@@ -106,6 +110,7 @@ export function usePitchOwnerCalendarDay(
   useEffect(() => {
     if (!resourceId) return;
     let current = true;
+    const requestEpoch = readEpoch.current;
     setLoadingDay(true);
     setDayData(null);
     setExpandedBookingId(null);
@@ -113,16 +118,16 @@ export function usePitchOwnerCalendarDay(
     void api
       .getOwnerCalendarDay(placeId, resourceId, selectedDate)
       .then((result) => {
-        if (current) setDayData(result);
+        if (current && requestEpoch === readEpoch.current) setDayData(result);
       })
       .catch((reason: unknown) => {
-        if (current) {
+        if (current && requestEpoch === readEpoch.current) {
           setDayData(null);
           setError(protectedError(reason, "Unable to load this day's schedule"));
         }
       })
       .finally(() => {
-        if (current) setLoadingDay(false);
+        if (current && requestEpoch === readEpoch.current) setLoadingDay(false);
       });
     return () => {
       current = false;

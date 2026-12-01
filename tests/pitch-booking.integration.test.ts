@@ -163,16 +163,25 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         reason: "OWNER_BLOCK",
       }),
     ]);
-    assert.ok(bookingBlockRace.every((result) => result.status === "fulfilled"));
-    if (bookingBlockRace.every((result) => result.status === "fulfilled")) {
-      const [bookingAttempt, blockAttempt] = bookingBlockRace;
-      const bookingWon = bookingAttempt.value.kind === "CREATED";
-      const blockWon = blockAttempt.value.kind === "SAVED";
-      assert.notEqual(
-        bookingWon,
-        blockWon,
-        "booking and owner block cannot both claim one interval",
-      );
+    const [bookingAttempt, blockAttempt] = bookingBlockRace;
+    const bookingWon =
+      bookingAttempt.status === "fulfilled" && bookingAttempt.value.kind === "CREATED";
+    const blockWon = blockAttempt.status === "fulfilled" && blockAttempt.value.kind === "SAVED";
+    assert.notEqual(bookingWon, blockWon, "exactly one transaction must reserve the interval");
+    if (bookingWon) {
+      assert.equal(blockAttempt.status, "fulfilled");
+      if (blockAttempt.status === "fulfilled")
+        assert.equal(blockAttempt.value.kind, "ACTIVE_BOOKING_CONFLICT");
+    } else {
+      assert.equal(bookingAttempt.status, "rejected");
+      if (bookingAttempt.status === "rejected") {
+        assert.ok(bookingAttempt.reason instanceof PitchBookingError);
+        assert.equal(bookingAttempt.reason.code, "PITCH_SLOT_UNAVAILABLE");
+      }
+      assert.equal(blockAttempt.status, "fulfilled");
+      if (blockAttempt.status === "fulfilled") assert.equal(blockAttempt.value.kind, "SAVED");
+    }
+    {
       const active = await db.pitchBooking.count({
         where: {
           resourceId: independentResource.id,
@@ -755,7 +764,12 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
     const ownershipRevoked = new Promise<void>((resolve) => {
       reportOwnershipRevoked = resolve;
     });
+    let revocationBackendPid = 0;
     const revokeOwner = db.$transaction(async (tx) => {
+      const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+        SELECT pg_backend_pid() AS pid
+      `);
+      revocationBackendPid = backend!.pid;
       await tx.$queryRaw(Prisma.sql`
         SELECT "id" FROM "Place" WHERE "id" = ${place.id} FOR UPDATE
       `);
@@ -776,7 +790,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         FROM pg_stat_activity
         WHERE datname = current_database()
           AND wait_event_type = 'Lock'
-          AND query LIKE '%FROM "Place"%'
+          AND ${revocationBackendPid} = ANY(pg_blocking_pids(pid))
       `);
       waitingForPlaceLock = Number(activity?.count ?? 0) > 0;
       if (!waitingForPlaceLock) await new Promise((resolve) => setTimeout(resolve, 20));

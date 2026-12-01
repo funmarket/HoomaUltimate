@@ -9,6 +9,8 @@ export {
 } from "@prisma/client";
 export { lockPitchResourceRow } from "./pitch-resource-lock.js";
 export type { LockedPitchResourceRow } from "./pitch-resource-lock.js";
+export { pitchRentalQuoteFactsSelect } from "./pitch-rental-quote-projection.js";
+export type { PitchRentalQuoteFactsRow } from "./pitch-rental-quote-projection.js";
 
 let singleton: PrismaClient | undefined;
 

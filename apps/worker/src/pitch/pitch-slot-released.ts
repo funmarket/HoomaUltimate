@@ -1,43 +1,15 @@
 import { PITCH_SLOT_RELEASED_TOPIC, pitchSlotReleasedEventSchema } from "@hooma/contracts/pitch";
-import { isCashCurrency } from "@hooma/contracts/money";
-import { calculatePitchRentalQuote, type PitchRentalQuoteFacts } from "@hooma/domain/pitch";
-import { lockPitchResourceRow, Prisma, type PrismaClient } from "@hooma/database";
+import {
+  calculatePitchRentalQuote,
+  pitchRentalQuoteFactsFromProjection as toQuoteFacts,
+} from "@hooma/domain/pitch";
+import {
+  lockPitchResourceRow,
+  pitchRentalQuoteFactsSelect as resourceFactsSelect,
+  type PrismaClient,
+} from "@hooma/database";
 import type { OutboxHandler } from "../outbox/outbox.runner.js";
 import type { PitchAvailabilityWatchNotifier } from "../notifications/pitch-availability-watch-notifier.js";
-
-const resourceFactsSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
-  id: true,
-  slotDurationMinutes: true,
-  baseRateMinor: true,
-  currency: true,
-  schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
-  rateRules: { select: { weekday: true, startMinute: true, endMinute: true, priceMinor: true } },
-  pitchCapability: {
-    select: {
-      place: { select: { id: true, countryCode: true, timezone: true } },
-    },
-  },
-});
-
-function toQuoteFacts(
-  row: Prisma.PitchResourceGetPayload<{ select: typeof resourceFactsSelect }>,
-): PitchRentalQuoteFacts {
-  return {
-    place: {
-      id: row.pitchCapability.place.id,
-      countryCode: row.pitchCapability.place.countryCode,
-      timeZone: row.pitchCapability.place.timezone,
-    },
-    resource: {
-      id: row.id,
-      slotDurationMinutes: row.slotDurationMinutes,
-      baseRateMinor: row.baseRateMinor,
-      currency: isCashCurrency(row.currency) ? row.currency : null,
-    },
-    schedules: row.schedules,
-    rateRules: row.rateRules,
-  };
-}
 
 export function createPitchSlotReleasedHandler(
   database: PrismaClient,

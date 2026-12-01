@@ -36,7 +36,7 @@ export async function lockPitchResourceForMutation(
   pitchCapabilityId: string,
   resourceId: string,
 ): Promise<PitchResourceRowLockOutcome> {
-  const row = await lockPitchResourceRow(tx, resourceId);
+  const row = await lockPitchResourceRow(tx, resourceId, pitchCapabilityId);
   if (!row || row.pitchCapabilityId !== pitchCapabilityId) return { kind: "RESOURCE_NOT_FOUND" };
   if (row.archivedAt) return { kind: "RESOURCE_ARCHIVED" };
   return { kind: "LOCKED" };
