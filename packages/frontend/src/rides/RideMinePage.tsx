@@ -74,6 +74,11 @@ export function RideMinePage() {
   const pageGeneration = useRef(0);
   const loadedPages = useRef({ offers: 1, requests: 1, participations: 1 });
   const refreshCount = useRef(0);
+  const paginationInFlight = useRef<{
+    readonly generation: number;
+    readonly collection: "offers" | "requests" | "participations";
+    readonly promise: Promise<void>;
+  } | null>(null);
   const [clock, setClock] = useState(Date.now());
 
   useEffect(() => {
@@ -102,27 +107,46 @@ export function RideMinePage() {
   useEffect(
     () =>
       startRideLifecycleRefresh(async () => {
+        if (refreshCount.current > 0) return;
         refreshCount.current++;
         setRefreshing(true);
+        const pendingPagination = paginationInFlight.current;
+        const paginationIsCurrent = pendingPagination?.generation === pageGeneration.current;
+        const requestedPages = {
+          offers:
+            loadedPages.current.offers +
+            (paginationIsCurrent && pendingPagination?.collection === "offers" ? 1 : 0),
+          requests:
+            loadedPages.current.requests +
+            (paginationIsCurrent && pendingPagination?.collection === "requests" ? 1 : 0),
+          participations:
+            loadedPages.current.participations +
+            (paginationIsCurrent && pendingPagination?.collection === "participations" ? 1 : 0),
+        };
         const generation = ++pageGeneration.current;
+        if (paginationIsCurrent) setLoadingCollection(null);
         try {
           const [offers, requests, participations] = await Promise.all([
-            fetchMineCollection("offers", loadedPages.current.offers, (cursor) =>
+            fetchMineCollection("offers", requestedPages.offers, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { offerCursor: cursor } : {}) }),
             ),
-            fetchMineCollection("requests", loadedPages.current.requests, (cursor) =>
+            fetchMineCollection("requests", requestedPages.requests, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { requestCursor: cursor } : {}) }),
             ),
-            fetchMineCollection("participations", loadedPages.current.participations, (cursor) =>
+            fetchMineCollection("participations", requestedPages.participations, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { participationCursor: cursor } : {}) }),
             ),
           ]);
           if (generation !== pageGeneration.current) return;
           setMine({ offers, requests, participations });
+          loadedPages.current = requestedPages;
           setError("");
+          setLoading(false);
         } catch (reason) {
-          if (generation === pageGeneration.current)
+          if (generation === pageGeneration.current) {
             setError(protectedError(reason, "My Rides could not be refreshed"));
+            setLoading(false);
+          }
         } finally {
           refreshCount.current--;
           if (refreshCount.current === 0) setRefreshing(false);
@@ -147,26 +171,45 @@ export function RideMinePage() {
     setLoadingCollection(collection);
     setError("");
     const generation = pageGeneration.current;
-    loadedPages.current[collection] += 1;
+    const operation: {
+      generation: number;
+      collection: "offers" | "requests" | "participations";
+      promise: Promise<void>;
+    } = { generation, collection, promise: Promise.resolve() };
+    const request = (async () => {
+      try {
+        const page = await api.getMyRides({
+          limit: 20,
+          [`${collection === "offers" ? "offer" : collection === "requests" ? "request" : "participation"}Cursor`]:
+            cursor,
+        });
+        if (generation !== pageGeneration.current) return;
+        setMine((current) => ({
+          ...current,
+          [collection]: {
+            items: [
+              ...current[collection].items,
+              ...page[collection].items.filter(
+                (item) => !current[collection].items.some((existing) => existing.id === item.id),
+              ),
+            ],
+            nextCursor: page[collection].nextCursor,
+          },
+        }));
+        loadedPages.current[collection] += 1;
+      } catch (reason) {
+        if (generation === pageGeneration.current)
+          setError(protectedError(reason, "More Ride history could not be loaded"));
+      } finally {
+        if (paginationInFlight.current === operation) paginationInFlight.current = null;
+      }
+    })();
+    operation.promise = request;
+    paginationInFlight.current = operation;
     try {
-      const page = await api.getMyRides({
-        limit: 20,
-        [`${collection === "offers" ? "offer" : collection === "requests" ? "request" : "participation"}Cursor`]:
-          cursor,
-      });
-      if (generation !== pageGeneration.current) return;
-      setMine((current) => ({
-        ...current,
-        [collection]: {
-          items: [...current[collection].items, ...page[collection].items],
-          nextCursor: page[collection].nextCursor,
-        },
-      }));
-    } catch (reason) {
-      if (generation === pageGeneration.current) loadedPages.current[collection] -= 1;
-      setError(protectedError(reason, "More Ride history could not be loaded"));
+      await request;
     } finally {
-      setLoadingCollection(null);
+      if (generation === pageGeneration.current) setLoadingCollection(null);
     }
   }
 
@@ -184,6 +227,7 @@ export function RideMinePage() {
             ? await api.completeRequest(requestId)
             : await api.cancelRequest(requestId);
       pageGeneration.current += 1;
+      setLoadingCollection(null);
       setMine((current) => ({
         ...current,
         requests: {
@@ -212,7 +256,7 @@ export function RideMinePage() {
         {loading ? <p className="ride-state panel">Loading My Rides...</p> : null}
         {error ? <p className="ride-state panel error">{error}</p> : null}
 
-        {!loading && !error ? (
+        {!loading ? (
           <>
             <section className="ride-home-panel panel">
               <RideMineHeading title="My Offers" count={mine.offers.items.length} />

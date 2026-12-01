@@ -1,6 +1,25 @@
 const MAX_TIMEOUT_MS = 2_147_000_000;
 const RIDE_REFRESH_INTERVAL_MS = 30_000;
 
+export type RideOperationIdentity = {
+  readonly resourceId: string;
+  readonly generation: number;
+};
+
+export function isCurrentRideOperation(
+  operation: RideOperationIdentity,
+  current: RideOperationIdentity,
+): boolean {
+  return operation.resourceId === current.resourceId && operation.generation === current.generation;
+}
+
+export function isCurrentRideDraftVersion(
+  submittedVersion: number,
+  currentVersion: number,
+): boolean {
+  return submittedVersion === currentVersion;
+}
+
 export function startRideLifecycleRefresh(refresh: () => void | Promise<void>): () => void {
   let active = true;
   let inFlight = false;

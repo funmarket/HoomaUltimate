@@ -14,7 +14,11 @@ import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
-import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import {
+  isCurrentRideDraftVersion,
+  isCurrentRideOperation,
+  startRideLifecycleRefresh,
+} from "./ride-discovery-refresh";
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -32,6 +36,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const selectedMeetingParticipationId = useRef("");
   const offerContextId = useRef(offerId);
   const privateOperationGeneration = useRef(0);
+  const offerRefreshGeneration = useRef(0);
   const privateAuthorizationKey = useRef("");
   const driverDraftDirty = useRef(false);
   const passengerMeetingPointParticipationId = useRef("");
@@ -169,6 +174,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   useEffect(() => {
     let active = true;
+    const requestedOfferId = offerId;
+    const refreshGeneration = ++offerRefreshGeneration.current;
+    const isCurrentRefresh = () =>
+      active &&
+      isCurrentRideOperation(
+        { resourceId: requestedOfferId, generation: refreshGeneration },
+        { resourceId: offerContextId.current, generation: offerRefreshGeneration.current },
+      );
     const firstLoadForOffer = offerContextId.current !== offerId;
     if (firstLoadForOffer) {
       offerContextId.current = offerId;
@@ -213,6 +226,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
           restoredParticipation,
           restoredOrigin,
         ]) => {
+          if (!isCurrentRefresh()) return;
           const visibleOffer = publicOffer ?? privateOffer ?? historicalOffer;
           if (!visibleOffer) throw new Error("Ride offer not found or unavailable");
           const departureFuture = Date.parse(visibleOffer.departureAt) > Date.now();
@@ -274,6 +288,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             setPassengerMeetingPoint(null);
           }
           let restoredMeetingPoint: RideMeetingPoint | null = null;
+          const privateReadGeneration = privateOperationGeneration.current;
           if (canPassengerRead && restoredParticipation) {
             restoredMeetingPoint = await api
               .getMeetingPoint(restoredParticipation.id)
@@ -282,7 +297,8 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 throw reason;
               });
           }
-          if (!active) return;
+          if (!isCurrentRefresh() || privateReadGeneration !== privateOperationGeneration.current)
+            return;
           setOffer(visibleOffer);
           setOwnerOffer(privateOffer);
           setHasAuthorizedHistory(
@@ -296,10 +312,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         },
       )
       .catch((reason) => {
-        if (active) setError(errorMessage(reason, "Ride offer could not be loaded"));
+        if (isCurrentRefresh()) setError(errorMessage(reason, "Ride offer could not be loaded"));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (isCurrentRefresh()) setLoading(false);
       });
     return () => {
       active = false;
@@ -427,7 +443,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     )
       return;
     const savedForParticipationId = meetingParticipationId;
+    const savedForOfferId = offerId;
     const generation = privateOperationGeneration.current;
+    const submittedDraftVersion = meetingDraftVersion.current;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -438,12 +456,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         longitude: meetingSelection?.longitude ?? null,
       });
       if (
+        offerContextId.current === savedForOfferId &&
         generation === privateOperationGeneration.current &&
         driverWriteAllowed.current &&
         selectedMeetingParticipationId.current === savedForParticipationId
       ) {
-        driverDraftDirty.current = false;
-        meetingDraftVersion.current++;
+        if (isCurrentRideDraftVersion(submittedDraftVersion, meetingDraftVersion.current)) {
+          driverDraftDirty.current = false;
+        }
         setDriverMeetingPoint(saved);
         setNotice("Exact meeting point saved for authorized Ride parties.");
       }

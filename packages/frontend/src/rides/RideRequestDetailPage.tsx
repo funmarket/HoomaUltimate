@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
-import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -16,13 +16,21 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
+  const operationGeneration = useRef(0);
+  const currentRequestId = useRef(requestId);
+  currentRequestId.current = requestId;
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const generation = ++operationGeneration.current;
+    const initialLoad = item?.id !== requestId;
+    if (initialLoad) {
+      setLoading(true);
+      setItem(null);
+      setIsOwner(false);
+      setBusy(false);
+    }
     setError("");
-    setItem(null);
-    setIsOwner(false);
     const load = Promise.allSettled([
       communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
       api.manageRequest(requestId),
@@ -33,25 +41,46 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     });
     void load
       .then((result) => {
-        if (active) {
+        if (
+          active &&
+          isCurrentRideOperation(
+            { resourceId: requestId, generation },
+            { resourceId: currentRequestId.current, generation: operationGeneration.current },
+          )
+        ) {
           setItem(result.request);
           setIsOwner(result.owner);
+          setError("");
         }
       })
       .catch((reason) => {
-        if (active)
+        if (
+          active &&
+          isCurrentRideOperation(
+            { resourceId: requestId, generation },
+            { resourceId: currentRequestId.current, generation: operationGeneration.current },
+          )
+        )
           setError(
             protectedError(reason, errorMessage(reason, "Ride request could not be loaded")),
           );
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (
+          active &&
+          isCurrentRideOperation(
+            { resourceId: requestId, generation },
+            { resourceId: currentRequestId.current, generation: operationGeneration.current },
+          )
+        )
+          setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [api, communityId, protectedError, requestId, refreshToken]);
   async function update(action: "match" | "complete" | "cancel") {
+    const generation = ++operationGeneration.current;
     setBusy(true);
     setError("");
     try {
@@ -61,12 +90,18 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           : action === "complete"
             ? await api.completeRequest(requestId)
             : await api.cancelRequest(requestId);
-      setItem(result);
-      setIsOwner(true);
+      if (currentRequestId.current === requestId) {
+        operationGeneration.current++;
+        setItem(result);
+        setIsOwner(true);
+        setError("");
+        setLoading(false);
+      }
     } catch (reason) {
-      setError(protectedError(reason, "Unable to update Ride request"));
+      if (generation === operationGeneration.current && currentRequestId.current === requestId)
+        setError(protectedError(reason, "Unable to update Ride request"));
     } finally {
-      setBusy(false);
+      if (currentRequestId.current === requestId) setBusy(false);
     }
   }
   if (loading)
@@ -75,7 +110,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
         <p className="ride-state panel">Loading Ride request…</p>
       </div>
     );
-  if (error || !item)
+  if (!item)
     return (
       <div className="hooma-lane--content">
         <p className="ride-state panel error">{error || "Ride request not found."}</p>
@@ -89,6 +124,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
+        {error ? <p className="ride-state panel error">{error}</p> : null}
         <header className="ride-section-header panel">
           <p className="eyebrow">RIDE REQUEST · {item.status}</p>
           <h1>{destinationLabel(item.destination)}</h1>

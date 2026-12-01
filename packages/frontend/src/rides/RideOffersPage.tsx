@@ -24,6 +24,10 @@ export function RideOffersPage() {
   const pageGeneration = useRef(0);
   const loadedPages = useRef(1);
   const refreshCount = useRef(0);
+  const paginationInFlight = useRef<{
+    readonly generation: number;
+    readonly promise: Promise<void>;
+  } | null>(null);
   const rideContext = rideContextFromQuery();
 
   useEffect(() => {
@@ -31,6 +35,7 @@ export function RideOffersPage() {
     const generation = ++pageGeneration.current;
     loadedPages.current = 1;
     setLoading(true);
+    setLoadingMore(false);
     setError("");
     void api
       .listOffers({ limit: 30, ...(rideContext ? { context: rideContext } : {}) })
@@ -55,9 +60,14 @@ export function RideOffersPage() {
   useEffect(
     () =>
       startRideLifecycleRefresh(async () => {
+        if (refreshCount.current > 0) return;
         refreshCount.current++;
         setRefreshing(true);
+        const paginationIsCurrent =
+          paginationInFlight.current?.generation === pageGeneration.current;
+        const requestedPageDepth = loadedPages.current + (paginationIsCurrent ? 1 : 0);
         const generation = ++pageGeneration.current;
+        if (paginationIsCurrent) setLoadingMore(false);
         try {
           const page = await loadRideDiscoveryPages(
             (cursor) =>
@@ -66,15 +76,19 @@ export function RideOffersPage() {
                 ...(cursor ? { cursor } : {}),
                 ...(rideContext ? { context: rideContext } : {}),
               }),
-            loadedPages.current,
+            requestedPageDepth,
           );
           if (generation !== pageGeneration.current) return;
           setOffers(page.items);
           setNextCursor(page.nextCursor);
+          loadedPages.current = requestedPageDepth;
           setError("");
+          setLoading(false);
         } catch (reason) {
-          if (generation === pageGeneration.current)
+          if (generation === pageGeneration.current) {
             setError(errorMessage(reason, "Ride offers could not be refreshed"));
+            setLoading(false);
+          }
         } finally {
           refreshCount.current--;
           if (refreshCount.current === 0) setRefreshing(false);
@@ -87,31 +101,40 @@ export function RideOffersPage() {
     const delay = nextRideDiscoveryRefreshDelay(offers.map((offer) => offer.departureAt));
     if (delay === null) return;
     const timer = window.setTimeout(() => {
+      if (refreshCount.current > 0) return;
       refreshCount.current++;
       setRefreshing(true);
+      const paginationIsCurrent = paginationInFlight.current?.generation === pageGeneration.current;
+      const requestedPageDepth = loadedPages.current + (paginationIsCurrent ? 1 : 0);
       const generation = ++pageGeneration.current;
-      void loadRideDiscoveryPages(
-        (cursor) =>
-          api.listOffers({
-            limit: 30,
-            ...(cursor ? { cursor } : {}),
-            ...(rideContext ? { context: rideContext } : {}),
-          }),
-        loadedPages.current,
-      )
-        .then((page) => {
+      if (paginationIsCurrent) setLoadingMore(false);
+      void (async () => {
+        try {
+          const page = await loadRideDiscoveryPages(
+            (cursor) =>
+              api.listOffers({
+                limit: 30,
+                ...(cursor ? { cursor } : {}),
+                ...(rideContext ? { context: rideContext } : {}),
+              }),
+            requestedPageDepth,
+          );
           if (generation !== pageGeneration.current) return;
           setOffers(page.items);
           setNextCursor(page.nextCursor);
-        })
-        .catch((reason) => {
-          if (generation === pageGeneration.current)
+          loadedPages.current = requestedPageDepth;
+          setError("");
+          setLoading(false);
+        } catch (reason) {
+          if (generation === pageGeneration.current) {
             setError(errorMessage(reason, "Ride offers could not be refreshed"));
-        })
-        .finally(() => {
+            setLoading(false);
+          }
+        } finally {
           refreshCount.current--;
           if (refreshCount.current === 0) setRefreshing(false);
-        });
+        }
+      })();
     }, delay);
     return () => window.clearTimeout(timer);
   }, [api, offers, rideContext]);
@@ -121,24 +144,37 @@ export function RideOffersPage() {
     if (!nextCursor || loadingMore || refreshCount.current > 0) return;
     setLoadingMore(true);
     const generation = pageGeneration.current;
-    loadedPages.current += 1;
+    const operation: { generation: number; promise: Promise<void> } = {
+      generation,
+      promise: Promise.resolve(),
+    };
+    const request = (async () => {
+      try {
+        const page = await api.listOffers({
+          limit: 30,
+          cursor: nextCursor,
+          ...(rideContext ? { context: rideContext } : {}),
+        });
+        if (generation !== pageGeneration.current) return;
+        setOffers((current) => [
+          ...current,
+          ...page.items.filter((item) => !current.some((existing) => existing.id === item.id)),
+        ]);
+        setNextCursor(page.nextCursor);
+        loadedPages.current += 1;
+      } catch (reason) {
+        if (generation === pageGeneration.current)
+          setError(errorMessage(reason, "More Ride offers could not be loaded"));
+      } finally {
+        if (paginationInFlight.current === operation) paginationInFlight.current = null;
+      }
+    })();
+    operation.promise = request;
+    paginationInFlight.current = operation;
     try {
-      const page = await api.listOffers({
-        limit: 30,
-        cursor: nextCursor,
-        ...(rideContext ? { context: rideContext } : {}),
-      });
-      if (generation !== pageGeneration.current) return;
-      setOffers((current) => [
-        ...current,
-        ...page.items.filter((item) => !current.some((existing) => existing.id === item.id)),
-      ]);
-      setNextCursor(page.nextCursor);
-    } catch (reason) {
-      if (generation === pageGeneration.current) loadedPages.current -= 1;
-      setError(errorMessage(reason, "More Ride offers could not be loaded"));
+      await request;
     } finally {
-      setLoadingMore(false);
+      if (generation === pageGeneration.current) setLoadingMore(false);
     }
   }
 

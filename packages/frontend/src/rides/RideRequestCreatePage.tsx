@@ -28,6 +28,7 @@ import {
   destinationFormState,
   destinationInput,
   destinationLabel,
+  errorMessage,
   emptyDestination,
   toIsoDateTime,
 } from "./ride-view-model";
@@ -102,6 +103,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
   const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
+  const [previewError, setPreviewError] = useState("");
   const [loadingMemberships, setLoadingMemberships] = useState(true);
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
@@ -168,11 +170,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     void api
       .listRequests({ limit: 10, context: rideContext })
       .then((page) => {
-        if (active && generation === requestPreviewGeneration.current)
+        if (active && generation === requestPreviewGeneration.current) {
           setPublicRequests(page.items);
+          setPreviewError("");
+        }
       })
-      .catch(() => {
-        if (active && generation === requestPreviewGeneration.current) setPublicRequests([]);
+      .catch((reason) => {
+        if (active && generation === requestPreviewGeneration.current)
+          setPreviewError(errorMessage(reason, "Recent Ride requests could not be loaded"));
       })
       .finally(() => {
         if (active && generation === requestPreviewGeneration.current) setLoadingRequests(false);
@@ -189,9 +194,16 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         const generation = ++requestPreviewGeneration.current;
         try {
           const page = await api.listRequests({ limit: 10, context: rideContext });
-          if (generation === requestPreviewGeneration.current) setPublicRequests(page.items);
-        } catch {
-          if (generation === requestPreviewGeneration.current) setPublicRequests([]);
+          if (generation === requestPreviewGeneration.current) {
+            setPublicRequests(page.items);
+            setPreviewError("");
+            setLoadingRequests(false);
+          }
+        } catch (reason) {
+          if (generation === requestPreviewGeneration.current) {
+            setPreviewError(errorMessage(reason, "Recent Ride requests could not be refreshed"));
+            setLoadingRequests(false);
+          }
         }
       }),
     [api, editing, rideContext],
@@ -549,6 +561,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           <section className="ride-request-preview panel">
             <p className="eyebrow">PUBLIC RIDE REQUESTS</p>
             {loadingRequests ? <p className="muted">Loading recent Ride requests...</p> : null}
+            {previewError ? <p className="error">{previewError}</p> : null}
             {!loadingRequests && !publicRequests.length ? (
               <p className="muted">No public Ride requests yet.</p>
             ) : null}

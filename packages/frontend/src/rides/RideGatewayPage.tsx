@@ -62,9 +62,12 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
           setOffers(offerPage.items);
           setRequests(requestPage.items);
           setError("");
+          setLoading(false);
         } catch (reason) {
-          if (generation === refreshGeneration.current)
+          if (generation === refreshGeneration.current) {
             setError(errorMessage(reason, "Ride activity could not be refreshed"));
+            setLoading(false);
+          }
         }
       }),
     [api, context],
@@ -84,10 +87,13 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
           if (generation !== refreshGeneration.current) return;
           setOffers(offerPage.items);
           setRequests(requestPage.items);
+          setLoading(false);
         })
         .catch((reason) => {
-          if (generation === refreshGeneration.current)
+          if (generation === refreshGeneration.current) {
             setError(errorMessage(reason, "Ride activity could not be refreshed"));
+            setLoading(false);
+          }
         });
     }, delay);
     return () => window.clearTimeout(timer);

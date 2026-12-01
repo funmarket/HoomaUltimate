@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { nextRideDiscoveryRefreshDelay } from "../packages/frontend/src/rides/ride-discovery-refresh.ts";
+import {
+  isCurrentRideDraftVersion,
+  isCurrentRideOperation,
+  nextRideDiscoveryRefreshDelay,
+} from "../packages/frontend/src/rides/ride-discovery-refresh.ts";
 
 test("refreshes discovery at the earliest future lifecycle cutoff", () => {
   const now = Date.parse("2026-12-01T00:00:00Z");
@@ -19,4 +24,98 @@ test("refreshes overdue records promptly and ignores invalid timestamps", () => 
 test("bounds distant lifecycle cutoffs to the browser timer limit", () => {
   const now = Date.parse("2026-12-01T00:00:00Z");
   assert.equal(nextRideDiscoveryRefreshDelay(["2030-12-01T00:00:00Z"], now), 2_147_000_000);
+});
+
+test("obsolete Ride authorization responses cannot replace the current Offer authorization", async () => {
+  const current = { resourceId: "offer-1", generation: 2 };
+  let authorized = false;
+  let resolveOld!: (value: boolean) => void;
+  const oldResponse = new Promise<boolean>((resolve) => (resolveOld = resolve));
+  const oldIdentity = { resourceId: "offer-1", generation: 1 };
+  const oldApply = oldResponse.then((allowed) => {
+    if (isCurrentRideOperation(oldIdentity, current)) authorized = allowed;
+  });
+
+  resolveOld(true);
+  await oldApply;
+  assert.equal(authorized, false);
+});
+
+test("an obsolete denied response cannot clear authorization from the current refresh", async () => {
+  const current = { resourceId: "offer-1", generation: 8 };
+  let authorized = true;
+  let resolveOld!: (value: boolean) => void;
+  const response = new Promise<boolean>((resolve) => (resolveOld = resolve));
+  const oldIdentity = { resourceId: "offer-1", generation: 7 };
+  const apply = response.then((allowed) => {
+    if (isCurrentRideOperation(oldIdentity, current)) authorized = allowed;
+  });
+  resolveOld(false);
+  await apply;
+  assert.equal(authorized, true);
+});
+
+test("obsolete Offer responses cannot alter another Offer's authorization", async () => {
+  const current = { resourceId: "offer-2", generation: 3 };
+  let authorizationKey = "offer-2:viewer";
+  let resolveOld!: (value: string) => void;
+  const response = new Promise<string>((resolve) => (resolveOld = resolve));
+  const identity = { resourceId: "offer-1", generation: 2 };
+  const apply = response.then((key) => {
+    if (isCurrentRideOperation(identity, current)) authorizationKey = key;
+  });
+
+  resolveOld("offer-1:driver");
+  await apply;
+  assert.equal(authorizationKey, "offer-2:viewer");
+});
+
+test("a saved meeting-point response clears only the draft version it submitted", () => {
+  assert.equal(isCurrentRideDraftVersion(4, 4), true);
+  assert.equal(isCurrentRideDraftVersion(4, 5), false);
+});
+
+test("an older meeting-point save preserves a newer draft through refresh and later save", async () => {
+  let draftVersion = 1;
+  let draft = "A";
+  let saved: string | null = null;
+  let dirty = true;
+  let resolveSaveA!: (value: string) => void;
+  const saveA = new Promise<string>((resolve) => (resolveSaveA = resolve));
+  const submittedVersionA = draftVersion;
+
+  draft = "B";
+  draftVersion++;
+  resolveSaveA("A");
+  saved = await saveA;
+  if (isCurrentRideDraftVersion(submittedVersionA, draftVersion)) dirty = false;
+  const refreshedSavedLocation = "A";
+  if (!dirty && isCurrentRideDraftVersion(draftVersion, draftVersion))
+    draft = refreshedSavedLocation;
+  assert.equal(saved, "A");
+  assert.equal(draft, "B");
+  assert.equal(dirty, true);
+
+  const submittedVersionB = draftVersion;
+  saved = "B";
+  if (isCurrentRideDraftVersion(submittedVersionB, draftVersion)) dirty = false;
+  assert.equal(saved, "B");
+  assert.equal(draft, "B");
+  assert.equal(dirty, false);
+});
+
+test("Offer refresh identity is checked before authorization-state mutation and after its private read", async () => {
+  const source = await readFile("packages/frontend/src/rides/RideOfferDetailPage.tsx", "utf8");
+  const initialGuard = source.indexOf("if (!isCurrentRefresh()) return;");
+  const authorizationMutation = source.indexOf("privateAuthorizationKey.current = authKey;");
+  const privateRead = source.indexOf(".getMeetingPoint(restoredParticipation.id)");
+  const postReadGuard = source.indexOf(
+    "privateReadGeneration !== privateOperationGeneration.current",
+    privateRead,
+  );
+  const postReadOfferGuard = source.indexOf("!isCurrentRefresh()", privateRead);
+  assert.ok(initialGuard >= 0 && initialGuard < authorizationMutation);
+  assert.ok(
+    privateRead >= 0 && privateRead < postReadOfferGuard && postReadOfferGuard < postReadGuard,
+  );
 });
