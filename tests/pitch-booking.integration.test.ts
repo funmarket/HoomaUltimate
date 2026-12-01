@@ -171,7 +171,12 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
     const ownerMutationLocked = new Promise<void>(
       (resolve) => (reportOwnerMutationLocked = resolve),
     );
+    let ownerMutationPid = 0;
     const ownerMutation = db.$transaction(async (tx) => {
+      const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+        SELECT pg_backend_pid() AS pid
+      `);
+      ownerMutationPid = backend!.pid;
       const ownership = await lockApprovedPitchForVerifiedOwner(tx, place.id, owner.id);
       assert.equal(ownership.kind, "LOCKED");
       if (ownership.kind !== "LOCKED") return;
@@ -182,28 +187,58 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       reportOwnerMutationLocked();
       await new Promise<void>((resolve) => (releaseOwnerMutation = resolve));
     });
-    await ownerMutationLocked;
-    const bookingOnIndependentResource = service.createBooking(
-      secondBooker.id,
-      place.id,
-      concurrencyResource.id,
-      {
+    await Promise.race([
+      ownerMutationLocked,
+      ownerMutation.then(() => {
+        throw new Error("Owner mutation transaction completed before acquiring its locks");
+      }),
+    ]);
+    let bookingSettled = false;
+    const bookingOnIndependentResource = service
+      .createBooking(secondBooker.id, place.id, concurrencyResource.id, {
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "f7254b9a-2b1e-4dad-82bf-d339c7a2bb70",
-      },
-    );
+      })
+      .then(
+        (result) => {
+          bookingSettled = true;
+          return result;
+        },
+        (error: unknown) => {
+          bookingSettled = true;
+          throw error;
+        },
+      );
+    let blockedByOwnerMutation = false;
     let completedBeforeOwnerMutation = false;
     try {
-      completedBeforeOwnerMutation = await Promise.race([
-        bookingOnIndependentResource.then((result) => result.kind === "CREATED"),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
-      ]);
+      const waitUntil = Date.now() + 5_000;
+      while (!bookingSettled && Date.now() < waitUntil) {
+        const [activity] = await db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+          SELECT COUNT(*) AS count
+          FROM pg_stat_activity
+          WHERE pid <> ${ownerMutationPid}
+            AND wait_event_type = 'Lock'
+            AND ${ownerMutationPid} = ANY(pg_blocking_pids(pid))
+        `);
+        if (Number(activity?.count ?? 0) > 0) {
+          blockedByOwnerMutation = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
     } finally {
+      completedBeforeOwnerMutation = bookingSettled;
       releaseOwnerMutation();
       await ownerMutation;
     }
     const independentBookingResult = await bookingOnIndependentResource;
+    assert.equal(
+      blockedByOwnerMutation,
+      false,
+      "booking another field must not be blocked by an owner mutation locking the first field",
+    );
     assert.equal(
       completedBeforeOwnerMutation,
       true,
