@@ -56,3 +56,19 @@ export function createPitchRebookSearchUrl(booking: RebookSource, now = new Date
 export function createPitchBookingShareUrl(bookingId: string, origin: string): string {
   return new URL(`/pitch/bookings/${encodeURIComponent(bookingId)}`, origin).toString();
 }
+
+export function createPitchPlayContextUrl(booking: {
+  readonly placeId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly timeZone: string | null;
+}): string {
+  const params = new URLSearchParams({
+    type: "PLAY",
+    placeId: booking.placeId,
+    startsAt: booking.startsAt,
+    endsAt: booking.endsAt,
+    timezone: booking.timeZone ?? "UTC",
+  });
+  return `/events/new?${params.toString()}`;
+}

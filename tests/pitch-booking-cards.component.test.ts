@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-function booking(viewerRole: "CUSTOMER" | "OWNER", status = "ACTIVE") {
+function booking(
+  viewerRole: "CUSTOMER" | "OWNER",
+  status = "ACTIVE",
+  paymentStatus = "UNPAID",
+  additionalActions: string[] = [],
+) {
   const common = {
     id: "booking-1",
     status,
@@ -11,7 +16,7 @@ function booking(viewerRole: "CUSTOMER" | "OWNER", status = "ACTIVE") {
     quotedPriceMinor: 12000,
     quotedCurrency: "TND",
     paymentMethod: "PAY_BY_PHONE",
-    paymentStatus: "UNPAID",
+    paymentStatus,
     createdAt: "2030-03-01T09:00:00.000Z",
     resource: {
       id: "field-1",
@@ -36,7 +41,7 @@ function booking(viewerRole: "CUSTOMER" | "OWNER", status = "ACTIVE") {
       websiteUrl: null,
       email: null,
     },
-    allowedActions: viewerRole === "OWNER" ? ["MARK_PAID"] : [],
+    allowedActions: viewerRole === "OWNER" ? ["MARK_PAID"] : additionalActions,
   } as const;
   return viewerRole === "OWNER"
     ? {
@@ -132,6 +137,49 @@ test("My Bookings opens private booking detail without customer self-confirmatio
     assert.equal(view.queryByText("Customer One"), null);
     assert.equal(view.queryByRole("button", { name: /confirm payment received/i }), null);
     assert.equal(view.queryByRole("link", { name: "Book this field again" }), null);
+    assert.equal(view.queryByRole("link", { name: "Find players" }), null);
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("customer receives a Find players link only when the server advertises the handoff", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(booking("CUSTOMER", "ACTIVE", "PAID", ["FIND_PLAYERS"])), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+        ),
+      ),
+    );
+    const link = await view.findByRole("link", { name: "Find players" });
+    const url = new URL(link.getAttribute("href")!, "http://localhost");
+    assert.equal(url.pathname, "/events/new");
+    assert.equal(url.searchParams.get("type"), "PLAY");
+    assert.equal(url.searchParams.get("placeId"), "place-1");
+    assert.equal(url.searchParams.get("startsAt"), "2030-03-04T09:00:00.000Z");
+    assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:00:00.000Z");
+    assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
+    assert.equal(url.searchParams.has("bookingId"), false);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

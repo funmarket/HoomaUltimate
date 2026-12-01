@@ -551,7 +551,7 @@ const pitchBookingReadCommonSchema = z
         email: z.string().nullable(),
       })
       .strict(),
-    allowedActions: z.array(z.enum(["CANCEL_BOOKING", "MARK_PAID"])).max(2),
+    allowedActions: z.array(z.enum(["CANCEL_BOOKING", "MARK_PAID", "FIND_PLAYERS"])).max(3),
   })
   .strict();
 export const pitchBookingReadItemSchema = z.discriminatedUnion("viewerRole", [

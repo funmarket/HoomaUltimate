@@ -5,9 +5,11 @@ type LocationMode = "none" | "pitch" | "manual";
 
 export function GameLocationPicker({
   pitches,
+  initialPlaceId = "",
   disabled = false,
 }: {
   readonly pitches: readonly PublicPitch[];
+  readonly initialPlaceId?: string;
   readonly disabled?: boolean;
 }) {
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
@@ -38,6 +40,13 @@ export function GameLocationPicker({
   }, [pitches, query]);
 
   const selected = pitches.find((pitch) => pitch.place.id === selectedPlaceId) ?? null;
+
+  useEffect(() => {
+    if (initialPlaceId && pitches.some((pitch) => pitch.place.id === initialPlaceId)) {
+      setMode("pitch");
+      setSelectedPlaceId(initialPlaceId);
+    }
+  }, [initialPlaceId, pitches]);
 
   function chooseMode(nextMode: LocationMode) {
     setMode(nextMode);
