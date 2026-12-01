@@ -22,7 +22,7 @@ export function RideDestinationFields({
   readonly destination: DestinationFormState;
   readonly onChange: (destination: DestinationFormState) => void;
 }) {
-  const { transport } = useHoomaFrontend();
+  const { transport, protectedError } = useHoomaFrontend();
   const eventApi = useMemo(() => createEventApi(transport), [transport]);
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
@@ -154,13 +154,14 @@ export function RideDestinationFields({
             <span>Destination address or place</span>
             <input
               value={destination.customDestinationLabel}
-              onChange={(event) =>
+              onChange={(event) => {
+                setPickerOpen(false);
                 onChange({
                   ...destination,
                   customDestinationLabel: event.target.value,
                   customDestinationLocation: null,
-                })
-              }
+                });
+              }}
               placeholder="Stade Olympique, Fan Zone, derby night..."
               required
             />
@@ -184,7 +185,14 @@ export function RideDestinationFields({
                 initial={destination.customDestinationLocation ?? null}
                 initialLabel={destination.customDestinationLabel}
                 searchLocations={rideApi.searchLocations}
-                reverseLocation={rideApi.reverseLocation}
+                preserveLabelOnMove
+                labelMaxLength={160}
+                searchErrorMessage={(reason) =>
+                  protectedError(
+                    reason,
+                    "Address search is unavailable. Choose a map point or use GPS.",
+                  )
+                }
                 onCancel={() => setPickerOpen(false)}
                 onConfirm={(point, label) => {
                   onChange({

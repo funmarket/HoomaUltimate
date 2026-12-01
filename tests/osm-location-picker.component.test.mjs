@@ -110,6 +110,9 @@ test("picker stages click/drag/center selections and only commits labeled locati
       markers.at(-1).position = { lng: 181, lat: -90 };
       markers.at(-1).handlers.dragend();
     });
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point -90, -179" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), {
@@ -119,6 +122,9 @@ test("picker stages click/drag/center selections and only commits labeled locati
     });
     map.center = { lng: 0, lat: 0 };
     fireEvent.click(view.getByText("Select map center"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 0, 0" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
@@ -130,17 +136,17 @@ test("picker stages click/drag/center selections and only commits labeled locati
   assert.equal(maps.at(-1).removed, true);
 });
 
-test("search selection clears obsolete reverse lookup state and stale reverse results cannot replace it", async () => {
-  let resolveReverse;
+test("search selection replaces a staged map point without a reverse lookup", async () => {
+  let reverseCalls = 0;
   const confirmed = [];
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: null,
       searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
-      reverseLocation: () =>
-        new Promise((resolve) => {
-          resolveReverse = resolve;
-        }),
+      reverseLocation: () => {
+        reverseCalls++;
+        return new Promise(() => {});
+      },
       onConfirm: (point, label) => confirmed.push({ ...point, label }),
       onCancel() {},
     }),
@@ -153,7 +159,7 @@ test("search selection clears obsolete reverse lookup state and stale reverse re
     fireEvent.click(view.getByText("Search"));
     fireEvent.click(await view.findByText("New candidate"));
     assert.equal(view.getByText("Confirm location").disabled, false);
-    await act(async () => resolveReverse({ label: "Old point", latitude: 36, longitude: 10 }));
+    assert.equal(reverseCalls, 0);
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed, [{ latitude: 41, longitude: 12, label: "New candidate" }]);
   } finally {
@@ -295,6 +301,7 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: { latitude: 0, longitude: 0 },
+      initialLabel: "Point 0, 0",
       searchLocations: async () => [],
       reverseLocation: async (latitude, longitude) => ({
         label: `Point ${latitude}, ${longitude}`,
@@ -312,6 +319,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
     act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 36, 10" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
@@ -320,6 +330,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.match(view.getByRole("alert").textContent, /Unable to read/);
     fireEvent.click(view.getByText("Use current location"));
     act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 35, 9" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
@@ -348,14 +361,16 @@ test("picker remains cancellable without GPS or a working map", () => {
   fireEvent.click(view.getByText("Use current location"));
   assert.match(view.getByRole("alert").textContent, /not available/);
   act(() => maps.at(-1).handlers.error());
-  assert.match(view.getByRole("alert").textContent, /could not load/);
+  assert.ok(view.getByText(/could not load/));
   cleanup();
   constructorFails = true;
   try {
     view = render(React.createElement(OsmLocationPicker, props));
     assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
     fireEvent.click(view.getByText("Use current location"));
-    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.ok(view.getByText(/Map unavailable/));
+    assert.ok(view.getByText(/Current location is not available/));
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {

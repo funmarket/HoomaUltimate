@@ -1,3 +1,5 @@
+import { RideLocationProviderError } from "../application/ride-location-provider-error.js";
+import { readRideLocationResponse, isLocationCoordinate } from "./ride-location-response.js";
 import type {
   RideMapPreviewCoordinates,
   RideMapPreviewImage,
@@ -31,31 +33,65 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     url.searchParams.set("address", query.trim());
     url.searchParams.set("key", this.options.apiKey);
-    const response = await this.request(url);
-    if (!response?.ok) throw new Error("Google geocoding request failed");
-    const payload = (await response.json()) as GoogleGeocodeResponse;
-    if (payload.status && payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
-      throw new Error("Google geocoding service rejected the request");
-    }
-    return (payload.results ?? []).slice(0, 5).map((result) => ({
-      label: result.formatted_address,
-      latitude: result.geometry.location.lat,
-      longitude: result.geometry.location.lng,
-    }));
+    return this.geocodingResults(
+      await readRideLocationResponse(this.fetcher, url, {
+        provider: "google",
+        operation: "search",
+      }),
+      "search",
+    );
   }
 
   async reverseLocation(coordinates: RideMapPreviewCoordinates) {
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     url.searchParams.set("latlng", `${coordinates.latitude},${coordinates.longitude}`);
     url.searchParams.set("key", this.options.apiKey);
-    const response = await this.request(url);
-    if (!response?.ok) throw new Error("Google reverse geocoding request failed");
-    const payload = (await response.json()) as GoogleGeocodeResponse;
-    if (payload.status && payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
-      throw new Error("Google geocoding service rejected the request");
+    const results = this.geocodingResults(
+      await readRideLocationResponse(this.fetcher, url, {
+        provider: "google",
+        operation: "reverse",
+      }),
+      "reverse",
+    );
+    return results[0] ? { label: results[0].label, ...coordinates } : null;
+  }
+
+  private geocodingResults(payload: Record<string, unknown>, operation: "search" | "reverse") {
+    if (payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
+      throw new RideLocationProviderError({
+        provider: "google",
+        operation,
+        category: typeof payload.status === "string" ? "provider_denied" : "invalid_response",
+        status: 200,
+      });
     }
-    const label = payload.results?.[0]?.formatted_address;
-    return label ? { label, ...coordinates } : null;
+    if (!Array.isArray(payload.results))
+      throw new RideLocationProviderError({
+        provider: "google",
+        operation,
+        category: "invalid_response",
+        status: 200,
+      });
+    return payload.results.slice(0, 5).map((result: GoogleGeocodeResult) => {
+      if (
+        !result ||
+        typeof result.formatted_address !== "string" ||
+        !result.formatted_address.trim() ||
+        !isLocationCoordinate(result.geometry?.location?.lat, 90) ||
+        !isLocationCoordinate(result.geometry?.location?.lng, 180)
+      )
+        throw new RideLocationProviderError({
+          provider: "google",
+          operation,
+          category: "invalid_response",
+          status: 200,
+        });
+      return {
+        label: result.formatted_address,
+        latitude: result.geometry.location.lat,
+        longitude: result.geometry.location.lng,
+      };
+    });
   }
 
   async renderPublicDestinationMap(input: {
@@ -126,10 +162,7 @@ export class GoogleRideStaticMapProvider implements RideStaticMapProvider {
   }
 }
 
-type GoogleGeocodeResponse = {
-  readonly status?: string;
-  readonly results?: readonly {
-    readonly formatted_address: string;
-    readonly geometry: { readonly location: { readonly lat: number; readonly lng: number } };
-  }[];
+type GoogleGeocodeResult = {
+  readonly formatted_address: string;
+  readonly geometry: { readonly location: { readonly lat: number; readonly lng: number } };
 };

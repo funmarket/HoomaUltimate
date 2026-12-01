@@ -16,7 +16,7 @@ export function RidePrivateLocationSelector({
   readonly value: RidePrivateLocation | null;
   readonly onChange: (value: RidePrivateLocation | null) => void;
 }) {
-  const { transport } = useHoomaFrontend();
+  const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [open, setOpen] = useState(false);
   return (
@@ -42,7 +42,12 @@ export function RidePrivateLocationSelector({
             initial={value ? { latitude: value.latitude, longitude: value.longitude } : null}
             initialLabel={value?.label ?? null}
             searchLocations={api.searchLocations}
-            reverseLocation={api.reverseLocation}
+            searchErrorMessage={(reason) =>
+              protectedError(
+                reason,
+                "Address search is unavailable. Choose a map point or use GPS.",
+              )
+            }
             onCancel={() => setOpen(false)}
             onConfirm={(point, label) => {
               onChange({ ...point, label });

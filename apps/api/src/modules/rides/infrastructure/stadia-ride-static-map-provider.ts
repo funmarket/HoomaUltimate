@@ -1,3 +1,5 @@
+import { RideLocationProviderError } from "../application/ride-location-provider-error.js";
+import { readRideLocationResponse, isLocationCoordinate } from "./ride-location-response.js";
 import type {
   RideMapPreviewCoordinates,
   RideMapPreviewImage,
@@ -46,18 +48,15 @@ export class StadiaRideStaticMapProvider implements RideStaticMapProvider {
     const url = new URL("/geocoding/v1/search", STADIA_API_BASE_URL);
     url.searchParams.set("text", text);
     url.searchParams.set("size", "5");
-    const response = await this.request(url);
-    if (!response?.ok) throw new Error("Stadia geocoding request failed");
-    const payload = (await response.json()) as StadiaGeocodeResponse;
-    return (payload.features ?? []).flatMap((feature) => {
-      const coordinates = feature.geometry?.coordinates;
-      const longitude = coordinates?.[0];
-      const latitude = coordinates?.[1];
-      const label = feature.properties?.label ?? feature.properties?.name;
-      return label && Number.isFinite(latitude) && Number.isFinite(longitude)
-        ? [{ label, latitude: Number(latitude), longitude: Number(longitude) }]
-        : [];
-    });
+    return this.geocodingResults(
+      await readRideLocationResponse(
+        this.fetcher,
+        url,
+        { provider: "stadiamaps", operation: "search" },
+        { authorization: `Stadia-Auth ${this.options.apiKey}` },
+      ),
+      "search",
+    );
   }
 
   async reverseLocation(coordinates: RideMapPreviewCoordinates) {
@@ -65,12 +64,45 @@ export class StadiaRideStaticMapProvider implements RideStaticMapProvider {
     url.searchParams.set("point.lat", String(coordinates.latitude));
     url.searchParams.set("point.lon", String(coordinates.longitude));
     url.searchParams.set("size", "1");
-    const response = await this.request(url);
-    if (!response?.ok) throw new Error("Stadia reverse geocoding request failed");
-    const payload = (await response.json()) as StadiaGeocodeResponse;
-    const feature = payload.features?.[0];
-    const label = feature?.properties?.label ?? feature?.properties?.name;
-    return label ? { label, ...coordinates } : null;
+    const results = this.geocodingResults(
+      await readRideLocationResponse(
+        this.fetcher,
+        url,
+        { provider: "stadiamaps", operation: "reverse" },
+        { authorization: `Stadia-Auth ${this.options.apiKey}` },
+      ),
+      "reverse",
+    );
+    return results[0] ? { label: results[0].label, ...coordinates } : null;
+  }
+
+  private geocodingResults(payload: Record<string, unknown>, operation: "search" | "reverse") {
+    if (!Array.isArray(payload.features))
+      throw new RideLocationProviderError({
+        provider: "stadiamaps",
+        operation,
+        category: "invalid_response",
+        status: 200,
+      });
+    return payload.features.slice(0, 5).map((feature: StadiaGeocodeFeature) => {
+      const coordinates = feature?.geometry?.coordinates;
+      const longitude = coordinates?.[0],
+        latitude = coordinates?.[1];
+      const label = feature?.properties?.label ?? feature?.properties?.name;
+      if (
+        typeof label !== "string" ||
+        !label.trim() ||
+        !isLocationCoordinate(latitude, 90) ||
+        !isLocationCoordinate(longitude, 180)
+      )
+        throw new RideLocationProviderError({
+          provider: "stadiamaps",
+          operation,
+          category: "invalid_response",
+          status: 200,
+        });
+      return { label, latitude, longitude };
+    });
   }
 
   async renderPublicDestinationMap(input: {

@@ -9,135 +9,176 @@ setWorkerUrl(workerUrl);
 export type MapPoint = { readonly latitude: number; readonly longitude: number };
 export type LocationSearchResult = MapPoint & { readonly label: string };
 
+function validPoint(point: MapPoint): boolean {
+  return (
+    Number.isFinite(point.latitude) &&
+    Math.abs(point.latitude) <= 90 &&
+    Number.isFinite(point.longitude)
+  );
+}
+
 export function OsmLocationPicker({
   initial,
   initialLabel,
+  preserveLabelOnMove = false,
+  labelMaxLength = 240,
   searchLocations,
-  reverseLocation,
+  searchErrorMessage,
   onConfirm,
   onCancel,
 }: {
   readonly initial: MapPoint | null;
   readonly initialLabel?: string | null;
+  readonly preserveLabelOnMove?: boolean;
+  readonly labelMaxLength?: number;
   readonly searchLocations: (query: string) => Promise<readonly LocationSearchResult[]>;
-  readonly reverseLocation: (
-    latitude: number,
-    longitude: number,
-  ) => Promise<LocationSearchResult | null>;
+  readonly searchErrorMessage?: (reason: unknown) => string;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
-  const selectRef = useRef<((longitude: number, latitude: number, label?: string) => void) | null>(
-    null,
-  );
+  const selectRef = useRef<((point: MapPoint, candidateLabel?: string) => void) | null>(null);
   const activeRef = useRef(false);
   const selectionVersion = useRef(0);
-  const [point, setPoint] = useState<MapPoint | null>(initial);
+  const confirmedVersion = useRef<number | null>(null);
+  const [point, setPoint] = useState<MapPoint | null>(
+    initial && validPoint(initial) ? initial : null,
+  );
   const [label, setLabel] = useState(initialLabel ?? "");
-  const [search, setSearch] = useState(initialLabel ?? "");
+  const [search, setSearch] = useState("");
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
-  const [resolving, setResolving] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
+  const labelTooLong = label.trim().length > labelMaxLength;
+  const canConfirm = point !== null && label.trim().length > 0 && !labelTooLong;
 
-  useEffect(() => {
-    if (!container.current) return;
-    let map: MapLibreMap;
-    try {
-      map = new MapLibreMap({
-        container: container.current,
-        style: osmRasterStyle,
-        center: initial ? [initial.longitude, initial.latitude] : [0, 0],
-        zoom: initial ? 14 : 1,
-        attributionControl: { compact: false },
-        cooperativeGestures: true,
-      });
-    } catch {
-      setError("Map unavailable. Cancel and try again.");
+  // Selecting coordinates never calls a geocoder. Map presentation is optional.
+  function selectPoint(next: MapPoint, candidateLabel?: string) {
+    if (!activeRef.current) return;
+    if (!validPoint(next)) {
+      setError("Choose valid coordinates within the map's latitude range.");
       return;
     }
-    mapRef.current = map;
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("error", () => setError("The map could not load completely. Cancel and try again."));
+    const longitude = ((((next.longitude + 180) % 360) + 360) % 360) - 180;
+    const normalized = { latitude: next.latitude, longitude };
+    selectionVersion.current++;
+    setPoint(normalized);
+    setResults([]);
+    setError("");
+    const moved =
+      point && (point.latitude !== normalized.latitude || point.longitude !== longitude);
+    if (candidateLabel !== undefined) {
+      if (!preserveLabelOnMove || !label.trim()) setLabel(candidateLabel);
+    } else if (!preserveLabelOnMove && moved) {
+      // A description of a saved/search-selected private point cannot silently
+      // become the description of a different point.
+      setLabel("");
+    }
+    const map = mapRef.current;
+    if (!map) return;
+    if (!markerRef.current) {
+      markerRef.current = new Marker({ draggable: true })
+        .setLngLat([longitude, next.latitude])
+        .addTo(map);
+      markerRef.current.on("dragend", () => {
+        const position = markerRef.current?.getLngLat();
+        if (position) selectRef.current?.({ longitude: position.lng, latitude: position.lat });
+      });
+    } else markerRef.current.setLngLat([longitude, next.latitude]);
+  }
+
+  useEffect(() => {
+    selectRef.current = selectPoint;
+  });
+
+  useEffect(() => {
     activeRef.current = true;
-    const select = (longitude: number, latitude: number, candidateLabel?: string) => {
-      const version = ++selectionVersion.current;
-      setError("");
-      longitude = ((((longitude + 180) % 360) + 360) % 360) - 180;
-      const next = { latitude, longitude };
-      setPoint(next);
-      setLabel(candidateLabel ?? "");
-      if (candidateLabel) setSearch(candidateLabel);
-      else {
-        setResolving(true);
-        void reverseLocation(latitude, longitude)
-          .then((result) => {
-            if (!activeRef.current || version !== selectionVersion.current) return;
-            if (result) {
-              setLabel(result.label);
-              setSearch(result.label);
-            } else
-              setError(
-                "Could not resolve this point to an address. Choose a search result or try again.",
-              );
-          })
-          .catch(() => {
-            if (activeRef.current && version === selectionVersion.current)
-              setError("Address lookup is unavailable. Keep the last confirmed location or retry.");
-          })
-          .finally(() => {
-            if (activeRef.current && version === selectionVersion.current) setResolving(false);
-          });
-      }
-      if (!markerRef.current) {
-        markerRef.current = new Marker({ draggable: true })
-          .setLngLat([longitude, latitude])
-          .addTo(map);
-        markerRef.current.on("dragend", () => {
-          const position = markerRef.current?.getLngLat();
-          if (position) select(position.lng, position.lat);
+    let map: MapLibreMap | null = null;
+    try {
+      if (container.current) {
+        map = new MapLibreMap({
+          container: container.current,
+          style: osmRasterStyle,
+          center: initial && validPoint(initial) ? [initial.longitude, initial.latitude] : [0, 0],
+          zoom: initial && validPoint(initial) ? 14 : 1,
+          attributionControl: { compact: false },
+          cooperativeGestures: true,
         });
-      } else markerRef.current.setLngLat([longitude, latitude]);
-    };
-    selectRef.current = select;
-    if (initial) select(initial.longitude, initial.latitude, initialLabel ?? undefined);
-    map.on("click", (event) => select(event.lngLat.lng, event.lngLat.lat));
+        mapRef.current = map;
+        map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+        map.on("error", () => {
+          if (activeRef.current)
+            setMapError("The map could not load completely. Address search is still available.");
+        });
+        map.on("click", (event) =>
+          selectRef.current?.({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }),
+        );
+        if (initial && validPoint(initial)) {
+          markerRef.current = new Marker({ draggable: true })
+            .setLngLat([initial.longitude, initial.latitude])
+            .addTo(map);
+          markerRef.current.on("dragend", () => {
+            const position = markerRef.current?.getLngLat();
+            if (position) selectRef.current?.({ longitude: position.lng, latitude: position.lat });
+          });
+        }
+        setMapReady(true);
+      }
+    } catch {
+      mapRef.current = null;
+      setMapReady(false);
+      setMapError("Map unavailable. You can still search for an address or use GPS.");
+    }
     return () => {
       selectionVersion.current++;
       activeRef.current = false;
       selectRef.current = null;
       markerRef.current = null;
       mapRef.current = null;
-      map.remove();
+      map?.remove();
     };
   }, []);
 
   async function findLocations() {
+    if (!activeRef.current) return;
     setError("");
     setResults([]);
     const version = ++selectionVersion.current;
-    setResolving(false);
     try {
       const matches = await searchLocations(search.trim());
       if (!activeRef.current || version !== selectionVersion.current) return;
+      if (
+        !Array.isArray(matches) ||
+        matches.some(
+          (match) =>
+            !match ||
+            !validPoint(match) ||
+            Math.abs(match.longitude) > 180 ||
+            typeof match.label !== "string" ||
+            !match.label.trim(),
+        )
+      ) {
+        setError("Address search returned invalid locations. Try again.");
+        return;
+      }
       setResults(matches);
       if (!matches.length) setError("No locations found. Try a more specific address.");
-    } catch {
+    } catch (reason) {
       if (activeRef.current && version === selectionVersion.current)
-        setError("Address search is unavailable. You can still choose a map point.");
+        setError(
+          searchErrorMessage?.(reason) ??
+            "Address search is unavailable. You can still choose a map point or use GPS.",
+        );
     }
   }
 
   function useCurrentLocation() {
-    if (!mapRef.current) {
-      setError("Map unavailable. Cancel and try again.");
-      return;
-    }
+    if (!activeRef.current) return;
     setError("");
     const requestedVersion = ++selectionVersion.current;
-    setResolving(false);
     if (!navigator.geolocation) {
       setError("Current location is not available on this device.");
       return;
@@ -146,14 +187,15 @@ export function OsmLocationPicker({
       (position) => {
         if (!activeRef.current || requestedVersion !== selectionVersion.current) return;
         const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        const map = mapRef.current;
-        if (!map) return;
-        map.flyTo({ center: [next.longitude, next.latitude], zoom: 16 });
-        selectRef.current?.(next.longitude, next.latitude);
+        if (validPoint(next))
+          mapRef.current?.flyTo({ center: [next.longitude, next.latitude], zoom: 16 });
+        selectRef.current?.(next);
       },
       () => {
         if (activeRef.current && requestedVersion === selectionVersion.current)
-          setError("Unable to read your current location. Choose a point on the map.");
+          setError(
+            "Unable to read your current location. Choose a point on the map or search for an address.",
+          );
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
@@ -161,17 +203,20 @@ export function OsmLocationPicker({
 
   return (
     <div className="osm-location-picker">
-      <p>Search an address or tap the map, then confirm the location.</p>
+      <p>
+        Choose a map point, use GPS, or search for an address. Then confirm the location and
+        description.
+      </p>
       <div className="osm-location-picker__search">
         <label className="osm-location-picker__field">
           <span>Address or place</span>
           <input
             value={search}
+            maxLength={200}
             onChange={(event) => {
               selectionVersion.current++;
               setSearch(event.target.value);
               setResults([]);
-              setResolving(false);
             }}
             onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
               if (event.key === "Enter") {
@@ -192,11 +237,8 @@ export function OsmLocationPicker({
               <button
                 type="button"
                 onClick={() => {
-                  setError("");
-                  setResults([]);
-                  setResolving(false);
+                  selectRef.current?.(result, result.label);
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
-                  selectRef.current?.(result.longitude, result.latitude, result.label);
                 }}
               >
                 {result.label}
@@ -211,6 +253,24 @@ export function OsmLocationPicker({
         role="region"
         aria-label="Choose location on map"
       />
+      {mapError ? <p role="alert">{mapError}</p> : null}
+      <label className="osm-location-picker__field">
+        <span>Location description</span>
+        <input
+          value={label}
+          maxLength={labelMaxLength}
+          onChange={(event) => {
+            selectionVersion.current++;
+            setLabel(event.target.value);
+          }}
+        />
+      </label>
+      <p>
+        Describe the selected point in your own words. This description is not a verified address.
+      </p>
+      {labelTooLong ? (
+        <p role="alert">Use a description of {labelMaxLength} characters or fewer.</p>
+      ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="osm-location-picker__actions">
         <button type="button" className="osm-location-picker__button" onClick={useCurrentLocation}>
@@ -219,9 +279,10 @@ export function OsmLocationPicker({
         <button
           type="button"
           className="osm-location-picker__button"
+          disabled={!mapReady}
           onClick={() => {
-            const p = mapRef.current?.getCenter();
-            if (p) selectRef.current?.(p.lng, p.lat);
+            const center = mapRef.current?.getCenter();
+            if (center) selectRef.current?.({ latitude: center.lat, longitude: center.lng });
           }}
         >
           Select map center
@@ -229,14 +290,32 @@ export function OsmLocationPicker({
         <button
           type="button"
           className="osm-location-picker__button osm-location-picker__button--primary"
-          disabled={!point || !label.trim() || resolving}
+          disabled={!canConfirm}
           onClick={() => {
-            if (point && label.trim()) onConfirm(point, label.trim());
+            if (
+              !activeRef.current ||
+              !canConfirm ||
+              !point ||
+              confirmedVersion.current === selectionVersion.current
+            )
+              return;
+            selectionVersion.current++;
+            confirmedVersion.current = selectionVersion.current;
+            onConfirm(point, label.trim());
           }}
         >
           Confirm location
         </button>
-        <button type="button" className="osm-location-picker__button" onClick={onCancel}>
+        <button
+          type="button"
+          className="osm-location-picker__button"
+          onClick={() => {
+            if (!activeRef.current) return;
+            activeRef.current = false;
+            selectionVersion.current++;
+            onCancel();
+          }}
+        >
           Cancel
         </button>
       </div>

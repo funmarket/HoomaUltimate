@@ -1116,3 +1116,46 @@ function meetingPoint(): RideMeetingPoint {
     updatedAt: now,
   };
 }
+
+test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
+  const { GoogleRideStaticMapProvider } =
+    await import("../apps/api/src/modules/rides/infrastructure/google-ride-static-map-provider.js");
+  const provider = new GoogleRideStaticMapProvider({
+    apiKey: "private-key",
+    fetcher: async () => Response.json({ error_message: "private provider body" }, { status: 403 }),
+  });
+  const fixture = createServiceFixture(provider);
+  const warnings: unknown[][] = [];
+  const previousWarn = console.warn;
+  console.warn = (...values) => {
+    warnings.push(values);
+  };
+  try {
+    await assert.rejects(
+      fixture.service.searchRideLocations("Private street"),
+      (error: unknown) =>
+        error instanceof RideError &&
+        error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE" &&
+        error.message === "Ride location search is temporarily unavailable",
+    );
+    await assert.rejects(
+      fixture.service.reverseRideLocation(36, 10),
+      (error: unknown) =>
+        error instanceof RideError &&
+        error.message === "Ride address lookup is temporarily unavailable",
+    );
+    assert.deepEqual(warnings, [
+      [
+        "Ride location provider failure",
+        { provider: "google", operation: "search", category: "http_error", status: 403 },
+      ],
+      [
+        "Ride location provider failure",
+        { provider: "google", operation: "reverse", category: "http_error", status: 403 },
+      ],
+    ]);
+    assert.doesNotMatch(JSON.stringify(warnings), /private|Private|36|street|key|body/);
+  } finally {
+    console.warn = previousWarn;
+  }
+});

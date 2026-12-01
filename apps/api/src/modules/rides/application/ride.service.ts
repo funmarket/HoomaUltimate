@@ -1,3 +1,4 @@
+import { RideLocationProviderError } from "./ride-location-provider-error.js";
 import {
   inspectMedia,
   MediaProcessingError,
@@ -246,7 +247,9 @@ export class RideService {
     }
     try {
       return await this.staticMapProvider.searchLocations(query);
-    } catch {
+    } catch (error) {
+      if (error instanceof RideLocationProviderError)
+        console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
         "Ride location search is temporarily unavailable",
@@ -263,7 +266,9 @@ export class RideService {
     }
     try {
       return await this.staticMapProvider.reverseLocation({ latitude, longitude });
-    } catch {
+    } catch (error) {
+      if (error instanceof RideLocationProviderError)
+        console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
         "Ride address lookup is temporarily unavailable",
