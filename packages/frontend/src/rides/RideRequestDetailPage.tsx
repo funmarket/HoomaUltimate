@@ -37,7 +37,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
-  const operationGeneration = useRef(0);
+  const readGeneration = useRef(0);
+  const ownerAuthorizationGeneration = useRef(0);
+  const mutationGeneration = useRef(0);
   const currentItem = useRef(item);
   const currentIsOwner = useRef(isOwner);
   currentItem.current = item;
@@ -49,7 +51,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
     let active = true;
-    const generation = ++operationGeneration.current;
+    const generation = ++readGeneration.current;
     const initialLoad = displayedContextIdentity.current !== contextIdentity;
     if (initialLoad) {
       setLoading(true);
@@ -69,7 +71,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           active &&
           isCurrentRideOperation(
             { resourceId: contextIdentity, generation },
-            { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
+            { resourceId: currentContextIdentity.current, generation: readGeneration.current },
           )
         ) {
           if (ownerResult.status === "fulfilled") {
@@ -79,6 +81,12 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             setError("");
             return;
           }
+          const ownerDenied = isOwnerAccessDenied(ownerResult.reason);
+          if (ownerDenied || publicResult.status === "fulfilled") {
+            ownerAuthorizationGeneration.current++;
+            mutationGeneration.current++;
+            setBusy(false);
+          }
           if (publicResult.status === "fulfilled") {
             setItem(publicResult.value);
             setIsOwner(false);
@@ -87,7 +95,6 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             return;
           }
 
-          const ownerDenied = isOwnerAccessDenied(ownerResult.reason);
           const detailDenied = isDetailAccessDenied(publicResult.reason, communityId !== null);
           const cachedPathDenied =
             (ownerDenied && currentIsOwner.current) || (detailDenied && !currentIsOwner.current);
@@ -111,7 +118,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           active &&
           isCurrentRideOperation(
             { resourceId: contextIdentity, generation },
-            { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
+            { resourceId: currentContextIdentity.current, generation: readGeneration.current },
           )
         )
           setLoading(false);
@@ -121,7 +128,8 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     };
   }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken]);
   async function update(action: "match" | "complete" | "cancel") {
-    const generation = ++operationGeneration.current;
+    const generation = ++mutationGeneration.current;
+    const authorizationGeneration = ownerAuthorizationGeneration.current;
     const operationContext = contextIdentity;
     setBusy(true);
     setError("");
@@ -135,10 +143,11 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       if (
         isCurrentRideOperation(
           { resourceId: operationContext, generation },
-          { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
-        )
+          { resourceId: currentContextIdentity.current, generation: mutationGeneration.current },
+        ) &&
+        authorizationGeneration === ownerAuthorizationGeneration.current
       ) {
-        operationGeneration.current++;
+        readGeneration.current++;
         setItem(result);
         setIsOwner(true);
         displayedContextIdentity.current = operationContext;
@@ -149,12 +158,17 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       if (
         isCurrentRideOperation(
           { resourceId: operationContext, generation },
-          { resourceId: currentContextIdentity.current, generation: operationGeneration.current },
-        )
+          { resourceId: currentContextIdentity.current, generation: mutationGeneration.current },
+        ) &&
+        authorizationGeneration === ownerAuthorizationGeneration.current
       )
         setError(protectedError(reason, "Unable to update Ride request"));
     } finally {
-      if (currentContextIdentity.current === operationContext) setBusy(false);
+      if (
+        currentContextIdentity.current === operationContext &&
+        mutationGeneration.current === generation
+      )
+        setBusy(false);
     }
   }
   if (

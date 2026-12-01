@@ -2,12 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-type Deferred<T> = { readonly promise: Promise<T>; resolve(value: T): void };
+type Deferred<T> = {
+  readonly promise: Promise<T>;
+  resolve(value: T): void;
+  reject(reason: unknown): void;
+};
 
 function deferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => (resolve = done));
-  return { promise, resolve };
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 function json(value: unknown, status = 200): Response {
@@ -42,6 +50,9 @@ async function setup(
   initialStatus: string,
   options: {
     readonly communityId?: string;
+    readonly initialPublic?: Response | ((requestId: string, communityId: string) => Response);
+    readonly initialCommunity?: Response | ((requestId: string, communityId: string) => Response);
+    readonly initialOwner?: Response | ((requestId: string, communityId: string) => Response);
     readonly refreshPublic?:
       | Response
       | Promise<Response>
@@ -86,33 +97,49 @@ async function setup(
   const oldOwnerRead = deferred<Response>();
   let publicReads = 0;
   let ownerReads = 0;
+  const publicReadsByRequest = new Map<string, number>();
+  const ownerReadsByRequest = new Map<string, number>();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     const method = init?.method ?? "GET";
     const requestId = url.match(/\/requests\/([^/?]+)(?:\/[^/?]+)?(?:\?|$)/)?.[1];
+    const community = new URLSearchParams(dom.window.location.search).get("community") ?? "public";
+    const accessKey = `${community}:${requestId}`;
     if (url.includes("/api/public/v1/page-banners/"))
       return json({ error: { message: "off" } }, 404);
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
       publicReads++;
-      return publicReads === 1
-        ? json(request(initialStatus, requestId))
-        : typeof options.refreshPublic === "function"
-          ? options.refreshPublic(publicReads, requestId)
+      const requestRead = (publicReadsByRequest.get(accessKey) ?? 0) + 1;
+      publicReadsByRequest.set(accessKey, requestRead);
+      if (requestRead !== 1)
+        return typeof options.refreshPublic === "function"
+          ? options.refreshPublic(requestRead, requestId)
           : (options.refreshPublic ?? oldPublicRead.promise);
+      const initialDetail =
+        community !== "public"
+          ? (options.initialCommunity ?? options.initialPublic)
+          : options.initialPublic;
+      return typeof initialDetail === "function"
+        ? initialDetail(requestId, community)
+        : (initialDetail ?? json(request(initialStatus, requestId)));
     }
     if (requestId && url.endsWith("/manage")) {
       ownerReads++;
+      const requestRead = (ownerReadsByRequest.get(accessKey) ?? 0) + 1;
+      ownerReadsByRequest.set(accessKey, requestRead);
       const ownerRequest = {
         ...request(initialStatus, requestId),
         requesterUserId: "owner-1",
         audience: { scope: "GLOBAL" },
         pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
       };
-      return ownerReads === 1
-        ? json(ownerRequest)
+      return requestRead === 1
+        ? typeof options.initialOwner === "function"
+          ? options.initialOwner(requestId, community)
+          : (options.initialOwner ?? json(ownerRequest))
         : typeof options.refreshOwner === "function"
-          ? options.refreshOwner(ownerReads, requestId)
+          ? options.refreshOwner(requestRead, requestId)
           : (options.refreshOwner ?? oldOwnerRead.promise);
     }
     if (method === "POST" && requestId) {
@@ -184,7 +211,7 @@ async function setup(
 
 test("Ride Request owner refresh keeps the current owner projection and controls", async () => {
   const context = await setup("OPEN", {
-    refreshPublic: json(request("MATCHED")),
+    refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: json({
       ...request("MATCHED"),
       requesterUserId: "owner-1",
@@ -204,12 +231,12 @@ test("Ride Request owner refresh keeps the current owner projection and controls
 
 test("owner denial falls back to the current public projection and removes private controls", async () => {
   const context = await setup("OPEN", {
-    refreshPublic: json(request("MATCHED")),
+    refreshPublic: json(request("OPEN")),
     refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
   });
   try {
     await context.refresh();
-    assert.ok(context.view.getByText("RIDE REQUEST · MATCHED"));
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
     assert.equal(context.view.queryByRole("button", { name: "Mark fulfilled" }), null);
     assert.equal(context.view.queryByRole("link", { name: "Edit request" }), null);
@@ -220,6 +247,7 @@ test("owner denial falls back to the current public projection and removes priva
 
 test("public unavailability does not revoke authorized owner history", async () => {
   const context = await setup("COMPLETED", {
+    initialPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: json({
       ...request("COMPLETED"),
@@ -232,18 +260,27 @@ test("public unavailability does not revoke authorized owner history", async () 
     await context.refresh();
     assert.ok(context.view.getByText("RIDE REQUEST · COMPLETED"));
     assert.ok(context.view.getByText("Private pickup: Private pickup"));
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark fulfilled" }), null);
+    assert.equal(context.view.queryByRole("button", { name: "Cancel request" }), null);
+    assert.equal(context.view.queryByRole("link", { name: "Edit request" }), null);
   } finally {
     context.close();
   }
 });
 
-test("revoked Community access clears previously visible Request detail", async () => {
+test("revoked Community access clears previously visible non-owner Request detail", async () => {
   const context = await setup("OPEN", {
     communityId: "community-1",
-    refreshPublic: failure(403, "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN"),
+    initialCommunity: json(request("OPEN")),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
   });
   try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
     await context.refresh();
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
@@ -284,11 +321,15 @@ test("owner authentication revocation removes private owner data", async () => {
 
 test("two authoritative denials clear every previously rendered Request projection", async () => {
   const context = await setup("OPEN", {
-    refreshPublic: failure(403, "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN"),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
     communityId: "community-1",
+    initialCommunity: json(request("OPEN")),
   });
   try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
     await context.refresh();
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
@@ -312,6 +353,68 @@ test("recoverable refresh failures preserve previously authorized detail", async
   }
 });
 
+test("genuine public non-owner access is removed after its public projection becomes unavailable", async () => {
+  const context = await setup("OPEN", {
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+  });
+  try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    assert.equal(context.view.queryByRole("link", { name: "Edit request" }), null);
+    await context.refresh();
+    assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("genuine Community non-owner access is removed by the Community detail not-found response", async () => {
+  const context = await setup("OPEN", {
+    communityId: "community-1",
+    initialCommunity: json(request("OPEN")),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+  });
+  try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    await context.refresh();
+    assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("non-owner transient detail failure preserves established access until its own path is denied", async () => {
+  const context = await setup("OPEN", {
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    refreshPublic: (readNumber) =>
+      readNumber === 2
+        ? failure(503, "SERVICE_UNAVAILABLE")
+        : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+  });
+  try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    await context.refresh();
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    await context.refresh();
+    assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+  } finally {
+    context.close();
+  }
+});
+
 test("mixed owner denial and public transport failure remove retained private content", async () => {
   const context = await setup("OPEN", {
     refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
@@ -330,6 +433,17 @@ test("an obsolete successful Request read cannot restore content in a newer deni
   const oldPublic = deferred<Response>();
   const oldOwner = deferred<Response>();
   const context = await setup("OPEN", {
+    initialPublic: (id) =>
+      id === "request-1" ? json(request("OPEN", id)) : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    initialOwner: (id) =>
+      id === "request-1"
+        ? json({
+            ...request("OPEN", id),
+            requesterUserId: "owner-1",
+            audience: { scope: "GLOBAL" },
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          })
+        : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
     refreshPublic: (_count, id) =>
       id === "request-1" ? oldPublic.promise : failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: (_count, id) =>
@@ -382,6 +496,32 @@ test("an obsolete access denial cannot clear a newer authorized lifecycle result
   }
 });
 
+test("an authorized refresh finishing after a mutation cannot restore the previous lifecycle status", async () => {
+  const context = await setup("OPEN");
+  try {
+    context.dom.window.document.dispatchEvent(new context.dom.window.Event("visibilitychange"));
+    await context.waitFor(() =>
+      assert.deepEqual(context.readCounts, { publicReads: 2, ownerReads: 2 }),
+    );
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · MATCHED")));
+    context.oldPublicRead.resolve(json(request("OPEN")));
+    context.oldOwnerRead.resolve(
+      json({
+        ...request("OPEN"),
+        requesterUserId: "owner-1",
+        audience: { scope: "GLOBAL" },
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(context.view.getByText("RIDE REQUEST · MATCHED"));
+    assert.ok(context.view.getByText("Private pickup: Private pickup"));
+  } finally {
+    context.close();
+  }
+});
+
 test("a delayed lifecycle mutation cannot restore owner access after refresh denial", async () => {
   const mutation = deferred<Response>();
   const context = await setup("OPEN", {
@@ -409,13 +549,198 @@ test("a delayed lifecycle mutation cannot restore owner access after refresh den
   }
 });
 
+test("a delayed lifecycle mutation cannot restore owner access after a valid public fallback", async () => {
+  const mutation = deferred<Response>();
+  const context = await setup("OPEN", {
+    refreshPublic: json(request("OPEN")),
+    refreshOwner: failure(503, "SERVICE_UNAVAILABLE"),
+    mutation: mutation.promise,
+  });
+  try {
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    await context.refresh();
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    mutation.resolve(
+      json({
+        ...request("MATCHED"),
+        requesterUserId: "owner-1",
+        audience: { scope: "GLOBAL" },
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("RIDE REQUEST · MATCHED"), null);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("a transient refresh failure does not discard a valid pending lifecycle mutation", async () => {
+  const mutation = deferred<Response>();
+  const context = await setup("OPEN", {
+    refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
+    refreshOwner: failure(503, "SERVICE_UNAVAILABLE"),
+    mutation: mutation.promise,
+  });
+  try {
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    await context.refresh();
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.ok(context.view.getByRole("button", { name: "Mark matched" }).hasAttribute("disabled"));
+    mutation.resolve(
+      json({
+        ...request("MATCHED"),
+        requesterUserId: "owner-1",
+        audience: { scope: "GLOBAL" },
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      }),
+    );
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · MATCHED")));
+    assert.ok(context.view.getByText("Private pickup: Private pickup"));
+    assert.equal(context.view.queryByText("Loading Ride request…"), null);
+    assert.equal(
+      context.view.getByRole("button", { name: "Mark fulfilled" }).hasAttribute("disabled"),
+      false,
+    );
+  } finally {
+    context.close();
+  }
+});
+
+test("a lifecycle mutation response from an obsolete Request context is ignored", async () => {
+  const mutation = deferred<Response>();
+  const context = await setup("OPEN", {
+    initialPublic: (id) => json(request("OPEN", id)),
+    initialOwner: (id) =>
+      id === "request-1"
+        ? json({
+            ...request("OPEN", id),
+            requesterUserId: "owner-1",
+            audience: { scope: "GLOBAL" },
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          })
+        : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    mutation: mutation.promise,
+  });
+  try {
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    context.rerender("request-2");
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · OPEN")));
+    mutation.resolve(
+      json({
+        ...request("MATCHED", "request-1"),
+        requesterUserId: "owner-1",
+        audience: { scope: "GLOBAL" },
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("RIDE REQUEST · MATCHED"), null);
+    assert.equal(context.view.container.textContent?.includes("Private pickup:"), false);
+  } finally {
+    context.close();
+  }
+});
+
+test("an obsolete mutation failure cannot overwrite the current Request error or busy state", async () => {
+  const mutation = deferred<Response>();
+  const context = await setup("OPEN", {
+    initialPublic: (id) =>
+      id === "request-1" ? json(request("OPEN", id)) : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    initialOwner: (id) =>
+      id === "request-1"
+        ? json({
+            ...request("OPEN", id),
+            requesterUserId: "owner-1",
+            audience: { scope: "GLOBAL" },
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          })
+        : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    mutation: mutation.promise,
+  });
+  try {
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    context.rerender("request-2");
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN")));
+    mutation.reject(new TypeError("Request failed"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN"));
+    assert.equal(context.view.container.textContent?.includes("Request failed"), false);
+    assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
+    assert.equal(context.view.queryByText("Loading Ride request…"), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("a lifecycle mutation response from an obsolete Community context is ignored", async () => {
+  const mutation = deferred<Response>();
+  const communityAudience = {
+    scope: "COMMUNITY",
+    communities: [{ id: "community-1", name: "Test Community", slug: "test-community" }],
+  };
+  const context = await setup("OPEN", {
+    communityId: "community-1",
+    initialCommunity: () => json(request("OPEN")),
+    initialOwner: (_id, community) =>
+      community === "community-1"
+        ? json({
+            ...request("OPEN"),
+            requesterUserId: "owner-1",
+            audience: communityAudience,
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          })
+        : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    mutation: mutation.promise,
+  });
+  try {
+    context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
+    context.rerenderCommunity("community-2");
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · OPEN")));
+    mutation.resolve(
+      json({
+        ...request("MATCHED"),
+        requesterUserId: "owner-1",
+        audience: communityAudience,
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByText("RIDE REQUEST · MATCHED"), null);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+  } finally {
+    context.close();
+  }
+});
+
 test("responses from an obsolete Community context cannot replace the current context", async () => {
   const oldPublic = deferred<Response>();
   const oldOwner = deferred<Response>();
+  const communityAudience = {
+    scope: "COMMUNITY",
+    communities: [{ id: "community-1", name: "Test Community", slug: "test-community" }],
+  };
   const context = await setup("OPEN", {
     communityId: "community-1",
+    initialCommunity: (_id, community) =>
+      community === "community-1" ? json(request("OPEN")) : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    initialOwner: (_id, community) =>
+      community === "community-1"
+        ? json({
+            ...request("OPEN"),
+            requesterUserId: "owner-1",
+            audience: communityAudience,
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          })
+        : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
     refreshPublic: (count) =>
-      count === 2 ? oldPublic.promise : failure(403, "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN"),
+      count === 2 ? oldPublic.promise : failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: (count) =>
       count === 2 ? oldOwner.promise : failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
   });
@@ -431,7 +756,7 @@ test("responses from an obsolete Community context cannot replace the current co
       json({
         ...request("OPEN"),
         requesterUserId: "owner-1",
-        audience: { scope: "GLOBAL" },
+        audience: communityAudience,
         pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
       }),
     );
@@ -476,32 +801,44 @@ for (const [initialStatus, action, finalStatus] of [
   ["MATCHED", "Mark fulfilled", "COMPLETED"],
   ["MATCHED", "Cancel request", "CANCELLED"],
 ] as const) {
-  test(`Ride Request ${initialStatus} lifecycle mutation cannot be overwritten by an older read`, async () => {
-    const context = await setup(initialStatus);
+  test(`Ride Request ${initialStatus} to ${finalStatus} applies after an authorized background refresh`, async () => {
+    const mutation = deferred<Response>();
+    const ownerRecord = (status: string, id = "request-1") =>
+      json({
+        ...request(status, id),
+        requesterUserId: "owner-1",
+        audience: { scope: "GLOBAL" },
+        pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+      });
+    const context = await setup(initialStatus, {
+      initialPublic:
+        initialStatus === "OPEN" ? json(request("OPEN")) : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+      refreshPublic:
+        initialStatus === "OPEN" ? json(request("OPEN")) : failure(404, "RIDE_REQUEST_NOT_FOUND"),
+      refreshOwner: ownerRecord(initialStatus),
+      mutation: mutation.promise,
+    });
     try {
+      assert.ok(context.view.getByText(`RIDE REQUEST · ${initialStatus}`));
+      context.fireEvent.click(context.view.getByRole("button", { name: action }));
+      assert.equal(
+        context.view.getByRole("button", { name: action }).hasAttribute("disabled"),
+        true,
+      );
+      const beforeRefresh = context.readCounts;
       context.dom.window.document.dispatchEvent(new context.dom.window.Event("visibilitychange"));
       await context.waitFor(() =>
-        assert.equal(context.view.getByRole("heading", { level: 1 }).textContent, "Airport"),
-      );
-      await context.waitFor(() => assert.ok(context.view.getByRole("button", { name: action })));
-      await context.waitFor(() =>
-        assert.deepEqual(context.readCounts, { publicReads: 2, ownerReads: 2 }),
-      );
-      assert.ok(context.view.getByText(`RIDE REQUEST · ${initialStatus}`));
-      assert.equal(context.view.queryByText("Loading Ride request…"), null);
-      context.fireEvent.click(context.view.getByRole("button", { name: action }));
-      await context.waitFor(() =>
-        assert.ok(context.view.getByText(`RIDE REQUEST · ${finalStatus}`)),
-      );
-      context.oldPublicRead.resolve(json(request(initialStatus)));
-      context.oldOwnerRead.resolve(
-        json({
-          ...request(initialStatus),
-          requesterUserId: "owner-1",
-          audience: { scope: "GLOBAL" },
-          pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+        assert.deepEqual(context.readCounts, {
+          publicReads: beforeRefresh.publicReads + 1,
+          ownerReads: beforeRefresh.ownerReads + 1,
         }),
       );
+      await context.waitFor(() =>
+        assert.ok(context.view.getByText(`RIDE REQUEST · ${initialStatus}`)),
+      );
+      assert.ok(context.view.getByText("Private pickup: Private pickup"));
+      assert.equal(context.view.queryByText("Loading Ride request…"), null);
+      mutation.resolve(ownerRecord(finalStatus));
       await context.waitFor(() =>
         assert.ok(context.view.getByText(`RIDE REQUEST · ${finalStatus}`)),
       );
@@ -510,6 +847,9 @@ for (const [initialStatus, action, finalStatus] of [
         context.view.getByText(/^Private pickup:/).textContent,
         "Private pickup: Private pickup",
       );
+      assert.equal(context.view.queryByText("Loading Ride request…"), null);
+      const remainingActions = context.view.queryAllByRole("button");
+      assert.ok(remainingActions.every((button) => !button.hasAttribute("disabled")));
     } finally {
       context.close();
     }
