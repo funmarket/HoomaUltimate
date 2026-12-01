@@ -35,6 +35,17 @@ enum PitchBookingStatus {
   COMPLETED
 }
 
+enum PitchBookingPaymentMethod {
+  CASH
+  PAY_BY_PHONE
+}
+
+enum PitchBookingPaymentStatus {
+  NOT_REQUIRED
+  UNPAID
+  PAID
+}
+
 model PitchResource {
   id                   String           @id @default(cuid())
   pitchCapabilityId    String
@@ -110,6 +121,8 @@ model PitchBooking {
   durationMinutes   Int
   quotedPriceMinor  Int
   quotedCurrency    String             @db.VarChar(3)
+  paymentMethod     PitchBookingPaymentMethod?
+  paymentStatus     PitchBookingPaymentStatus @default(NOT_REQUIRED)
   idempotencyKey    String             @db.VarChar(36)
   status             PitchBookingStatus @default(ACTIVE)
   cancelReason       String?            @db.VarChar(100)

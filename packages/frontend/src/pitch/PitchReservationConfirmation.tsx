@@ -1,16 +1,24 @@
-import type { PitchAvailableSlot, PitchRentalQuote } from "@hooma/contracts/pitch";
+import type {
+  PitchAvailableSlot,
+  PitchBookingPaymentMethod,
+  PitchRentalQuote,
+} from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
 
 export function PitchReservationConfirmation({
   slot,
   quote,
+  paymentMethod = "CASH",
+  onPaymentMethodChange,
   onConfirm,
   onCancel,
   confirming,
 }: {
   readonly slot: PitchAvailableSlot;
   readonly quote: PitchRentalQuote;
-  readonly onConfirm: () => void;
+  readonly paymentMethod?: PitchBookingPaymentMethod;
+  readonly onPaymentMethodChange?: (paymentMethod: PitchBookingPaymentMethod) => void;
+  readonly onConfirm: (paymentMethod?: PitchBookingPaymentMethod) => void;
   readonly onCancel: () => void;
   readonly confirming: boolean;
 }) {
@@ -33,15 +41,33 @@ export function PitchReservationConfirmation({
         </p>
       </div>
       <div className="pitch-reservation-confirmation__actions">
-        {free ? (
-          <button type="button" onClick={onConfirm} disabled={confirming}>
-            {confirming ? "Confirming…" : "Confirm free reservation"}
-          </button>
-        ) : (
-          <p role="status">
-            Paid reservations are not available yet. Contact the venue for this time.
-          </p>
-        )}
+        {!free ? (
+          <label className="pitch-reservation-confirmation__method">
+            Payment arrangement
+            <select
+              aria-label="Payment arrangement"
+              value={paymentMethod}
+              onChange={(event) =>
+                onPaymentMethodChange?.(event.currentTarget.value as PitchBookingPaymentMethod)
+              }
+            >
+              <option value="CASH">Cash</option>
+              <option value="PAY_BY_PHONE">Payment by phone</option>
+            </select>
+            <small>Pay the venue owner directly. HOOMA does not process this payment.</small>
+          </label>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => onConfirm(free ? undefined : paymentMethod)}
+          disabled={confirming}
+        >
+          {confirming
+            ? "Reserving…"
+            : free
+              ? "Confirm free reservation"
+              : `Reserve with ${paymentMethod === "CASH" ? "Cash" : "payment by phone"}`}
+        </button>
         <a href={`/pitch/${encodeURIComponent(slot.place.id)}`}>View venue details</a>
         <button className="pitch-reservation-confirmation__cancel" type="button" onClick={onCancel}>
           Choose another time

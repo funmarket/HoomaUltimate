@@ -108,6 +108,97 @@ test("member booking route accepts quote comparisons but never accepts client pr
   }
 });
 
+test("paid booking requests accept only Cash or payment by phone", async () => {
+  const calls: unknown[] = [];
+  const bookings = {
+    async createBooking(userId: string, placeId: string, resourceId: string, input: unknown) {
+      calls.push([userId, placeId, resourceId, input]);
+      return { kind: "CREATED", booking: { id: "booking-2", status: "ACTIVE" } };
+    },
+  } as unknown as PitchBookingService;
+  const app = express();
+  app.use(express.json());
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = { userId: "member-1" } as never;
+    next();
+  });
+  app.use(
+    createPitchMemberRouter(
+      {} as PitchSuggestionService,
+      {} as PitchOwnerService,
+      {} as PitchResourceService,
+      {} as PitchScheduleService,
+      {} as never,
+      bookings,
+      {} as never,
+    ),
+  );
+  app.use(errorHandler);
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const url = `http://127.0.0.1:${address.port}/place-1/resources/field-1/bookings`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        startsAt: "2030-03-04T09:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+        paymentMethod: "PAY_BY_PHONE",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.deepEqual(calls, [
+      [
+        "member-1",
+        "place-1",
+        "field-1",
+        {
+          startsAt: "2030-03-04T09:00:00.000Z",
+          durationMinutes: 60,
+          idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+          paymentMethod: "PAY_BY_PHONE",
+        },
+      ],
+    ]);
+    const invalid = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        startsAt: "2030-03-04T09:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+        paymentMethod: "CARD",
+      }),
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(calls.length, 1);
+    const selfConfirmed = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        startsAt: "2030-03-04T09:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+        paymentMethod: "CASH",
+        paymentStatus: "PAID",
+      }),
+    });
+    assert.equal(selfConfirmed.status, 400);
+    assert.equal(calls.length, 1);
+  } finally {
+    if (server.listening) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }
+});
+
 test("booking read routes pass the authenticated reader and bounded cursor filters", async () => {
   const calls: unknown[] = [];
   const bookings = {

@@ -3,11 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import type {
   PitchAvailabilitySearchResult,
   PitchAvailableSlot,
+  PitchBookingPaymentMethod,
   PitchRentalQuote,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { HoomaApiError } from "../http";
 import { PageBanner } from "../page-banner/PageBanner";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
@@ -33,6 +33,9 @@ export function PitchPage() {
   const [availabilityError, setAvailabilityError] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PitchBookingPaymentMethod>(
+    searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE" ? "PAY_BY_PHONE" : "CASH",
+  );
   const [pendingSlot, setPendingSlot] = useState<string | null>(null);
   const [quotedBooking, setQuotedBooking] = useState<{
     readonly slot: PitchAvailableSlot;
@@ -85,6 +88,11 @@ export function PitchPage() {
     setBookingError("");
     setBookingMessage("");
     setQuotedBooking(null);
+    const resumesPaymentByPhone =
+      searchParams.get("bookResource") === slot.resourceId &&
+      searchParams.get("bookStartsAt") === slot.startsAt &&
+      searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE";
+    setPaymentMethod(resumesPaymentByPhone ? "PAY_BY_PHONE" : "CASH");
     try {
       const quote = await api.getRentalQuote(slot.place.id, slot.resourceId, {
         startsAt: slot.startsAt,
@@ -98,8 +106,10 @@ export function PitchPage() {
     }
   }
 
-  async function confirmBooking() {
-    if (!quotedBooking || quotedBooking.quote.amountMinor !== 0) return;
+  async function confirmBooking(selectedPaymentMethod?: PitchBookingPaymentMethod) {
+    if (!quotedBooking) return;
+    const isPaidReservation = quotedBooking.quote.amountMinor > 0;
+    if (isPaidReservation && !selectedPaymentMethod) return;
     const { slot } = quotedBooking;
     const key = `${slot.resourceId}:${slot.startsAt}`;
     setPendingSlot(key);
@@ -109,6 +119,11 @@ export function PitchPage() {
       const next = new URLSearchParams(current);
       next.set("bookResource", slot.resourceId);
       next.set("bookStartsAt", slot.startsAt);
+      if (isPaidReservation && selectedPaymentMethod) {
+        next.set("bookPaymentMethod", selectedPaymentMethod);
+      } else {
+        next.delete("bookPaymentMethod");
+      }
       return next;
     });
     try {
@@ -118,13 +133,18 @@ export function PitchPage() {
         idempotencyKey: crypto.randomUUID(),
         expectedAmountMinor: quotedBooking.quote.amountMinor,
         expectedCurrency: quotedBooking.quote.currency,
+        ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
       });
       if ("kind" in created && created.kind === "PRICE_CHANGED") {
         setQuotedBooking({ slot, quote: created.quote });
         setBookingMessage("The price changed. Review the updated quote and confirm again.");
         return;
       }
-      setBookingMessage("Your reservation is confirmed.");
+      setBookingMessage(
+        isPaidReservation
+          ? "Your reservation is reserved unpaid. The venue owner will confirm after receiving payment."
+          : "Your reservation is confirmed.",
+      );
       setAvailability((current) =>
         current
           ? {
@@ -138,11 +158,7 @@ export function PitchPage() {
       setQuotedBooking(null);
       setSearchParams(serializePitchSearchFilters(filters), { replace: true });
     } catch (reason) {
-      if (reason instanceof HoomaApiError && reason.code === "PITCH_PAYMENTS_NOT_ENABLED") {
-        setBookingError("Paid bookings are not available yet. Please contact the venue.");
-      } else {
-        setBookingError(protectedError(reason, "Unable to reserve this time"));
-      }
+      setBookingError(protectedError(reason, "Unable to reserve this time"));
     } finally {
       setPendingSlot(null);
     }
@@ -224,7 +240,9 @@ export function PitchPage() {
               <PitchReservationConfirmation
                 slot={quotedBooking.slot}
                 quote={quotedBooking.quote}
-                onConfirm={() => void confirmBooking()}
+                paymentMethod={paymentMethod}
+                onPaymentMethodChange={setPaymentMethod}
+                onConfirm={(method) => void confirmBooking(method)}
                 onCancel={() => setQuotedBooking(null)}
                 confirming={
                   pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`

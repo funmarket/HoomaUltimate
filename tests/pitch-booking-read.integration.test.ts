@@ -67,8 +67,10 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
           startsAt,
           endsAt: new Date(startsAt.getTime() + 60 * 60_000),
           durationMinutes: 60,
-          quotedPriceMinor: 0,
+          quotedPriceMinor: index === 2 ? 5_000 : 0,
           quotedCurrency: "TND",
+          paymentMethod: index === 2 ? "PAY_BY_PHONE" : null,
+          paymentStatus: index === 2 ? "UNPAID" : "NOT_REQUIRED",
           idempotencyKey: `554db93c-6c1e-4db1-a8a8-${String(index).padStart(12, "0")}`,
           status: index === 0 ? "CANCELLED" : "ACTIVE",
         },
@@ -109,10 +111,13 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
 
     const ownerDetail = await service.getBookingForViewer(owner.id, bookings[2]!.id);
     assert.equal(ownerDetail.customer?.displayName, "Read Customer");
+    assert.equal(ownerDetail.paymentMethod, "PAY_BY_PHONE");
+    assert.equal(ownerDetail.paymentStatus, "UNPAID");
     const customerDetail = await service.getBookingForViewer(customer.id, bookings[2]!.id);
     assert.equal(customerDetail.viewerRole, "CUSTOMER");
     assert.equal(customerDetail.customer, null);
-    assert.equal("paymentStatus" in customerDetail, false);
+    assert.equal(customerDetail.paymentMethod, "PAY_BY_PHONE");
+    assert.equal(customerDetail.paymentStatus, "UNPAID");
     await assert.rejects(
       service.getBookingForViewer(unrelated.id, bookings[2]!.id),
       (error: unknown) =>

@@ -310,11 +310,14 @@ export const pitchRentalQuoteSchema = z
   .strict();
 export const PITCH_BOOKING_PRICE_CHANGED_CODE = "PITCH_BOOKING_PRICE_CHANGED" as const;
 export const PITCH_BOOKING_QUOTE_REQUIRED_CODE = "PITCH_BOOKING_QUOTE_REQUIRED" as const;
+export const pitchBookingPaymentMethodSchema = z.enum(["CASH", "PAY_BY_PHONE"]);
+export const pitchBookingPaymentStatusSchema = z.enum(["NOT_REQUIRED", "UNPAID", "PAID"]);
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
     expectedAmountMinor: z.number().int().nonnegative().optional(),
     expectedCurrency: pitchRentalCurrencySchema.optional(),
+    paymentMethod: pitchBookingPaymentMethodSchema.optional(),
   })
   .strict()
   .superRefine((input, context) => {
@@ -339,6 +342,8 @@ export const pitchBookingSummarySchema = z
     durationMinutes: z.number().int().positive(),
     quotedPriceMinor: z.number().int().nonnegative(),
     quotedCurrency: pitchRentalCurrencySchema,
+    paymentMethod: pitchBookingPaymentMethodSchema.nullable(),
+    paymentStatus: pitchBookingPaymentStatusSchema,
     status: pitchBookingStatusSchema,
     createdAt: z.string().datetime({ offset: true }),
   })
@@ -463,6 +468,8 @@ const pitchBookingReadCommonSchema = z
     durationMinutes: z.number().int().positive(),
     quotedPriceMinor: z.number().int().nonnegative(),
     quotedCurrency: pitchRentalCurrencySchema,
+    paymentMethod: pitchBookingPaymentMethodSchema.nullable(),
+    paymentStatus: pitchBookingPaymentStatusSchema,
     createdAt: z.string().datetime({ offset: true }),
     resource: z
       .object({
@@ -554,6 +561,8 @@ export type PitchRentalQuoteRequest = z.infer<typeof pitchRentalQuoteRequestSche
 export type PitchRentalQuote = z.infer<typeof pitchRentalQuoteSchema>;
 export type PitchBookingCreateInput = z.infer<typeof pitchBookingCreateSchema>;
 export type PitchBookingStatus = z.infer<typeof pitchBookingStatusSchema>;
+export type PitchBookingPaymentMethod = z.infer<typeof pitchBookingPaymentMethodSchema>;
+export type PitchBookingPaymentStatus = z.infer<typeof pitchBookingPaymentStatusSchema>;
 export type PitchBookingSummary = z.infer<typeof pitchBookingSummarySchema>;
 export type PitchBookingHistoryQuery = z.infer<typeof pitchBookingHistoryQuerySchema>;
 export type PitchOwnerCalendarMonth = z.infer<typeof pitchOwnerCalendarMonthSchema>;

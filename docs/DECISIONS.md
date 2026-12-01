@@ -597,3 +597,22 @@ Ride-owned public map-location projection. It resolves approved canonical Place 
 destinations. It keeps coordinates out of the ordinary public offer projection, does not geocode
 custom labels, and leaves exact meeting-point access behind existing Ride authorization. Custom
 request coordinates are owner-only. The existing public map-preview image remains the fallback.
+
+## ADR-069 — Pitch records owner-confirmed offline payment receipt
+
+**Decision:** Pitch does not process booking payments. A customer selects Cash or payment by phone,
+then pays the verified Pitch owner outside HOOMA. A positive-price `PitchBooking` begins as
+`UNPAID`; only its verified Place owner may confirm receipt and move it to `PAID`. A zero-price
+booking is `NOT_REQUIRED`. The booking row owns this narrow method and receipt state because no
+canonical Payments implementation exists and no payment transaction, ledger, provider or
+settlement is being created. The customer cannot assert that their own booking is paid.
+
+Only unpaid Cash reservations use the approved deadline: cancel and release exactly 24 elapsed
+hours before `startsAt`; payment by phone has no Cash deadline. Booking/resource locking arbitrates
+owner confirmation against automatic expiry. Owner receipt changes and cancellation are written
+to the existing audit history, with customer notifications delivered through existing
+notification/Worker capabilities. This Pitch decision does not select or change payment rails for
+other product domains.
+
+**Reason:** Record the verified owner's manual receipt assertion within Pitch while keeping
+payment execution outside HOOMA and preserving one booking authority.

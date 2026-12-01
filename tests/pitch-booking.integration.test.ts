@@ -96,7 +96,12 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
     await Promise.all(
       [freeResource, paidResource, independentResource].map((resource) =>
         db.pitchResourceSchedule.create({
-          data: { resourceId: resource.id, weekday: "MONDAY", startMinute: 600, endMinute: 780 },
+          data: {
+            resourceId: resource.id,
+            weekday: "MONDAY",
+            startMinute: resource.id === paidResource.id ? 480 : 600,
+            endMinute: 780,
+          },
         }),
       ),
     );
@@ -192,33 +197,110 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       },
     );
     assert.equal(independent.kind, "CREATED");
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, freeResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "fb53dc12-0a24-41cd-b409-6f8155d9aedc",
+        ...acceptedQuote(0),
+        paymentMethod: "CASH",
+      }),
+      (error: unknown) =>
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "PITCH_PAYMENT_METHOD_NOT_APPLICABLE",
+    );
+
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, paidResource.id, {
+        startsAt: "2030-03-04T07:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
+        ...acceptedQuote(1000),
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_PAYMENT_METHOD_REQUIRED",
+    );
+    assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 0);
 
     const paid = await service.createBooking(firstBooker.id, place.id, paidResource.id, {
-      startsAt: "2030-03-04T10:00:00.000Z",
+      startsAt: "2030-03-04T07:00:00.000Z",
       durationMinutes: 60,
       idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
       ...acceptedQuote(1000),
+      paymentMethod: "CASH",
     });
-    assert.equal(paid.kind, "PAYMENTS_UNAVAILABLE");
-    assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 0);
+    assert.equal(paid.kind, "CREATED");
+    if (paid.kind === "CREATED") {
+      assert.equal(paid.booking.paymentMethod, "CASH");
+      assert.equal(paid.booking.paymentStatus, "UNPAID");
+    }
+    assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 1);
+
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, paidResource.id, {
+        startsAt: "2030-03-04T07:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
+        ...acceptedQuote(1000),
+        paymentMethod: "PAY_BY_PHONE",
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
+    );
+    const byPhone = await service.createBooking(secondBooker.id, place.id, paidResource.id, {
+      startsAt: "2030-03-04T08:00:00.000Z",
+      durationMinutes: 60,
+      idempotencyKey: "9493333a-c3fd-4655-9f92-0e8dabc8755d",
+      ...acceptedQuote(1000),
+      paymentMethod: "PAY_BY_PHONE",
+    });
+    assert.equal(byPhone.kind, "CREATED");
+    if (byPhone.kind === "CREATED") {
+      assert.equal(byPhone.booking.paymentMethod, "PAY_BY_PHONE");
+      assert.equal(byPhone.booking.paymentStatus, "UNPAID");
+      const audit = await db.auditLog.findFirstOrThrow({
+        where: { entityType: "PitchBooking", entityId: byPhone.booking.id },
+      });
+      assert.equal((audit.metadata as Record<string, unknown>).paymentMethod, "PAY_BY_PHONE");
+      assert.equal((audit.metadata as Record<string, unknown>).paymentStatus, "UNPAID");
+      assert.equal(
+        await db.auditLog.count({
+          where: {
+            entityType: "PitchBooking",
+            entityId: byPhone.booking.id,
+            action: "PITCH_BOOKING_CREATED",
+          },
+        }),
+        1,
+      );
+    }
+
     await db.pitchResource.update({ where: { id: paidResource.id }, data: { baseRateMinor: 0 } });
     await assert.rejects(
       service.createBooking(firstBooker.id, place.id, paidResource.id, {
-        startsAt: "2030-03-04T10:00:00.000Z",
+        startsAt: "2030-03-04T09:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "c6d3a628-687b-4530-9c51-d1be311064f5",
         ...acceptedQuote(1000),
+        paymentMethod: "CASH",
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
     );
-    assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 0);
+    assert.equal(
+      await db.pitchBooking.count({
+        where: { resourceId: paidResource.id, startsAt: new Date("2030-03-04T09:00:00.000Z") },
+      }),
+      0,
+      "a rejected paid-to-free quote creates no booking",
+    );
     const acceptedRefreshedFreeQuote = await service.createBooking(
       firstBooker.id,
       place.id,
       paidResource.id,
       {
-        startsAt: "2030-03-04T10:00:00.000Z",
+        startsAt: "2030-03-04T09:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "41c4fb44-d31f-4373-9b1e-724c42d1c5c7",
         ...acceptedQuote(0),
@@ -248,6 +330,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "ea7a98cb-677d-4f0d-8a53-6dd7712c810d",
+        paymentMethod: "CASH",
       },
       {
         expectedAmountMinor: unchangedQuote.amountMinor,

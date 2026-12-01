@@ -181,16 +181,6 @@ export function createPitchMemberRouter(
           pitchBookingCreateSchema.parse(request.body),
         ),
       );
-      if (result.kind === "PAYMENTS_UNAVAILABLE") {
-        response.status(409).json({
-          error: {
-            code: "PITCH_PAYMENTS_NOT_ENABLED",
-            message: "Paid Pitch bookings are not enabled yet",
-          },
-          quote: result.quote,
-        });
-        return;
-      }
       response.status(result.kind === "CREATED" ? 201 : 200).json(result.booking);
     }),
   );
