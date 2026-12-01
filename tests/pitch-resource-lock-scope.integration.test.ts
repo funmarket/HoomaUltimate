@@ -65,6 +65,19 @@ test("a foreign Pitch resource attempt does not lock an independent owner's reso
       environment: "OUTDOOR",
     },
   });
+  const [resourceA1, resourceA2] = await Promise.all(
+    ["Field A1", "Field A2"].map((name) =>
+      db.pitchResource.create({
+        data: {
+          pitchCapabilityId: placeA.capabilities[0]!.id,
+          name,
+          format: "FIVE_V_FIVE",
+          surfaceType: "ARTIFICIAL_TURF",
+          environment: "OUTDOOR",
+        },
+      }),
+    ),
+  );
   let releaseResourceLock!: () => void;
   let reportResourceLocked!: () => void;
   let reportAttemptStarted!: () => void;
@@ -113,7 +126,58 @@ test("a foreign Pitch resource attempt does not lock an independent owner's reso
     await blocker;
   }
   const outcome = await attempt;
-  await db.pitchResource.delete({ where: { id: resourceB.id } });
+  let releaseIndependentLock!: () => void;
+  let reportIndependentLocked!: () => void;
+  let reportIndependentAttemptStarted!: () => void;
+  let independentAttemptPid = 0;
+  let independentBlockerPid = 0;
+  const independentLocked = new Promise<void>((resolve) => (reportIndependentLocked = resolve));
+  const independentAttemptStarted = new Promise<void>(
+    (resolve) => (reportIndependentAttemptStarted = resolve),
+  );
+  const independentBlocker = db.$transaction(async (tx) => {
+    const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+      SELECT pg_backend_pid() AS pid
+    `);
+    independentBlockerPid = backend!.pid;
+    await tx.$queryRaw(Prisma.sql`
+      SELECT "id" FROM "PitchResource" WHERE "id" = ${resourceA1.id} FOR UPDATE
+    `);
+    reportIndependentLocked();
+    await new Promise<void>((resolve) => (releaseIndependentLock = resolve));
+  });
+  await independentLocked;
+  const independentAttempt = db.$transaction(async (tx) => {
+    const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+      SELECT pg_backend_pid() AS pid
+    `);
+    independentAttemptPid = backend!.pid;
+    reportIndependentAttemptStarted();
+    return lockPitchResourceForMutation(tx, placeA.capabilities[0]!.id, resourceA2.id);
+  });
+  await independentAttemptStarted;
+  let independentObservedBlock = false;
+  const independentWaitUntil = Date.now() + 1_000;
+  try {
+    while (!independentObservedBlock && Date.now() < independentWaitUntil) {
+      const [activity] = await db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+        SELECT COUNT(*) AS count
+        FROM pg_stat_activity
+        WHERE pid = ${independentAttemptPid}
+          AND wait_event_type = 'Lock'
+          AND ${independentBlockerPid} = ANY(pg_blocking_pids(pid))
+      `);
+      independentObservedBlock = Number(activity?.count ?? 0) > 0;
+      if (!independentObservedBlock) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } finally {
+    releaseIndependentLock();
+    await independentBlocker;
+  }
+  const independentOutcome = await independentAttempt;
+  await db.pitchResource.deleteMany({
+    where: { id: { in: [resourceA1.id, resourceA2.id, resourceB.id] } },
+  });
   await db.place.deleteMany({ where: { id: { in: [placeA.id, placeB.id] } } });
   await db.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, admin.id] } } });
   assert.equal(
@@ -122,4 +186,10 @@ test("a foreign Pitch resource attempt does not lock an independent owner's reso
     "wrong-capability resource ids must not acquire their row lock",
   );
   assert.deepEqual(outcome, { kind: "RESOURCE_NOT_FOUND" });
+  assert.equal(
+    independentObservedBlock,
+    false,
+    "locking one field must not wait on a different field under the same Pitch capability",
+  );
+  assert.deepEqual(independentOutcome, { kind: "LOCKED" });
 });

@@ -9,7 +9,6 @@ import type { PitchApi } from "./api.js";
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type SetError = (message: string) => void;
-type CalendarReadEpoch = { readonly current: number };
 
 export function usePitchOwnerCalendarResources(
   api: PitchApi,
@@ -56,7 +55,7 @@ export function usePitchOwnerCalendarMonth(
   month: string,
   protectedError: ProtectedError,
   setError: SetError,
-  readEpoch: CalendarReadEpoch,
+  readEpoch: number,
 ) {
   const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
   const [loadingMonth, setLoadingMonth] = useState(false);
@@ -67,28 +66,27 @@ export function usePitchOwnerCalendarMonth(
       return;
     }
     let current = true;
-    const requestEpoch = readEpoch.current;
     setLoadingMonth(true);
     setMonthData(null);
     setError("");
     void api
       .getOwnerCalendarMonth(placeId, resourceId, month)
       .then((result) => {
-        if (current && requestEpoch === readEpoch.current) setMonthData(result);
+        if (current) setMonthData(result);
       })
       .catch((reason: unknown) => {
-        if (current && requestEpoch === readEpoch.current) {
+        if (current) {
           setMonthData(null);
           setError(protectedError(reason, "Unable to load the Pitch calendar"));
         }
       })
       .finally(() => {
-        if (current && requestEpoch === readEpoch.current) setLoadingMonth(false);
+        if (current) setLoadingMonth(false);
       });
     return () => {
       current = false;
     };
-  }, [api, month, placeId, protectedError, resourceId, setError]);
+  }, [api, month, placeId, protectedError, readEpoch, resourceId, setError]);
 
   return { monthData, setMonthData, loadingMonth };
 }
@@ -98,11 +96,9 @@ export function usePitchOwnerCalendarDay(
   placeId: string,
   resourceId: string,
   selectedDate: string,
-  setExpandedBookingId: (id: string | null) => void,
-  setBooking: (booking: PitchBookingReadItem | null) => void,
   protectedError: ProtectedError,
   setError: SetError,
-  readEpoch: CalendarReadEpoch,
+  readEpoch: number,
 ) {
   const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
@@ -110,38 +106,26 @@ export function usePitchOwnerCalendarDay(
   useEffect(() => {
     if (!resourceId) return;
     let current = true;
-    const requestEpoch = readEpoch.current;
     setLoadingDay(true);
     setDayData(null);
-    setExpandedBookingId(null);
-    setBooking(null);
     void api
       .getOwnerCalendarDay(placeId, resourceId, selectedDate)
       .then((result) => {
-        if (current && requestEpoch === readEpoch.current) setDayData(result);
+        if (current) setDayData(result);
       })
       .catch((reason: unknown) => {
-        if (current && requestEpoch === readEpoch.current) {
+        if (current) {
           setDayData(null);
           setError(protectedError(reason, "Unable to load this day's schedule"));
         }
       })
       .finally(() => {
-        if (current && requestEpoch === readEpoch.current) setLoadingDay(false);
+        if (current) setLoadingDay(false);
       });
     return () => {
       current = false;
     };
-  }, [
-    api,
-    placeId,
-    protectedError,
-    resourceId,
-    selectedDate,
-    setBooking,
-    setError,
-    setExpandedBookingId,
-  ]);
+  }, [api, placeId, protectedError, readEpoch, resourceId, selectedDate, setError]);
 
   return { dayData, setDayData, loadingDay };
 }
@@ -149,6 +133,7 @@ export function usePitchOwnerCalendarDay(
 export function usePitchOwnerCalendarBooking(
   api: PitchApi,
   expandedBookingId: string | null,
+  readEpoch: number,
   setBooking: (booking: PitchBookingReadItem | null) => void,
   protectedError: ProtectedError,
   setError: SetError,
@@ -171,5 +156,5 @@ export function usePitchOwnerCalendarBooking(
     return () => {
       current = false;
     };
-  }, [api, expandedBookingId, protectedError, setBooking, setError]);
+  }, [api, expandedBookingId, protectedError, readEpoch, setBooking, setError]);
 }

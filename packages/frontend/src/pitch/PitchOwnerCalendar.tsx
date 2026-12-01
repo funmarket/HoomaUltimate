@@ -36,6 +36,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
+  const [calendarReadEpoch, setCalendarReadEpoch] = useState(0);
   const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
     api,
     placeId,
@@ -43,8 +44,6 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setError,
   );
   const viewRevision = useRef(0);
-  const refreshSequence = useRef(0);
-  const calendarReadEpoch = useRef(0);
   const viewContext = useRef({
     placeId,
     resourceId,
@@ -68,7 +67,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
       };
     }
   }, [expandedBookingId, placeId, resourceId, selectedDate]);
-  const { monthData, setMonthData, loadingMonth } = usePitchOwnerCalendarMonth(
+  const { monthData, loadingMonth } = usePitchOwnerCalendarMonth(
     api,
     placeId,
     resourceId,
@@ -77,18 +76,23 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setError,
     calendarReadEpoch,
   );
-  const { dayData, setDayData, loadingDay } = usePitchOwnerCalendarDay(
+  const { dayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
     placeId,
     resourceId,
     selectedDate,
-    setExpandedBookingId,
-    setBooking,
     protectedError,
     setError,
     calendarReadEpoch,
   );
-  usePitchOwnerCalendarBooking(api, expandedBookingId, setBooking, protectedError, setError);
+  usePitchOwnerCalendarBooking(
+    api,
+    expandedBookingId,
+    calendarReadEpoch,
+    setBooking,
+    protectedError,
+    setError,
+  );
 
   const selectedResource = resources.find((item) => item.id === resourceId) ?? null;
 
@@ -117,6 +121,13 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     const resource = next.resourceId ?? current.resourceId;
     const date = next.date ?? current.date;
     const bookingId = next.bookingId === undefined ? current.bookingId : next.bookingId;
+    if (
+      current.placeId === placeId &&
+      current.resourceId === resource &&
+      current.date === date &&
+      current.bookingId === bookingId
+    )
+      return;
     viewRevision.current += 1;
     viewContext.current = { placeId, resourceId: resource, date, bookingId };
     if (resource !== resourceId) setResourceId(resource);
@@ -124,41 +135,6 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     const targetMonth = pitchCalendarMonth(date);
     if (targetMonth !== month) setMonth(targetMonth);
     if (bookingId !== expandedBookingId) setExpandedBookingId(bookingId);
-  }
-
-  async function refreshBookingState() {
-    const target = { ...viewContext.current };
-    if (!target.resourceId) return;
-    const revision = viewRevision.current;
-    const sequence = ++refreshSequence.current;
-    let results: [
-      Awaited<ReturnType<typeof api.getOwnerCalendarMonth>>,
-      Awaited<ReturnType<typeof api.getOwnerCalendarDay>>,
-      PitchBookingReadItem | null,
-    ];
-    try {
-      results = await Promise.all([
-        api.getOwnerCalendarMonth(target.placeId, target.resourceId, target.date.slice(0, 7)),
-        api.getOwnerCalendarDay(target.placeId, target.resourceId, target.date),
-        target.bookingId ? api.getBooking(target.bookingId) : Promise.resolve(null),
-      ]);
-    } catch (reason) {
-      if (revision === viewRevision.current && sequence === refreshSequence.current) throw reason;
-      return;
-    }
-    if (
-      revision !== viewRevision.current ||
-      sequence !== refreshSequence.current ||
-      target.placeId !== viewContext.current.placeId ||
-      target.resourceId !== viewContext.current.resourceId ||
-      target.date !== viewContext.current.date ||
-      target.bookingId !== viewContext.current.bookingId
-    )
-      return;
-    const [monthResult, day, updatedBooking] = results;
-    setMonthData(monthResult);
-    setDayData(day);
-    setBooking(updatedBooking);
   }
 
   async function createBlock(submission: PitchScheduleBlockSubmission) {
@@ -169,13 +145,12 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      calendarReadEpoch.current += 1;
+      setCalendarReadEpoch((epoch) => epoch + 1);
       if (mutationRevision === viewRevision.current) {
         setBlockEditorPreset(null);
         setBooking(null);
         selectCalendarContext({ resourceId: selectedResourceId, date, bookingId: null });
       }
-      await refreshBookingState();
     } catch (reason) {
       if (mutationRevision === viewRevision.current)
         setError(protectedError(reason, "Unable to create this Pitch block"));
@@ -192,8 +167,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setError("");
     try {
       await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
-      calendarReadEpoch.current += 1;
-      await refreshBookingState();
+      setCalendarReadEpoch((epoch) => epoch + 1);
     } catch (reason) {
       if (mutationRevision === viewRevision.current)
         setError(protectedError(reason, "Unable to remove this Pitch block"));
@@ -214,13 +188,8 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     selectCalendarContext({ resourceId: nextResourceId, bookingId: null });
   }
 
-  function showRefreshError(reason: unknown) {
-    setError(protectedError(reason, "Unable to refresh this Pitch schedule"));
-  }
-
   function onPaymentConfirmed() {
-    calendarReadEpoch.current += 1;
-    void refreshBookingState().catch(showRefreshError);
+    setCalendarReadEpoch((epoch) => epoch + 1);
   }
 
   return (

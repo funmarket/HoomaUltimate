@@ -8,6 +8,10 @@ import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infr
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
 import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-search.repository.js";
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
+import {
+  lockApprovedPitchForVerifiedOwner,
+  lockPitchResourceForMutation,
+} from "../apps/api/src/modules/pitch/infrastructure/pitch-resource-lock.persistence.js";
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
 import { createPitchBookingPaymentNotificationHandler } from "../apps/worker/src/notifications/pitch-booking-payment-notification.js";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
@@ -91,6 +95,18 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       currency: "TND",
     },
   });
+  const concurrencyResource = await db.pitchResource.create({
+    data: {
+      pitchCapabilityId: capabilityId,
+      name: "Concurrent free field",
+      format: "FIVE_V_FIVE",
+      surfaceType: "ARTIFICIAL_TURF",
+      environment: "OUTDOOR",
+      slotDurationMinutes: 60,
+      baseRateMinor: 0,
+      currency: "TND",
+    },
+  });
   const service = new PitchBookingService(
     new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
     () => new Date("2030-03-01T00:00:00Z"),
@@ -101,7 +117,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
 
   try {
     await Promise.all(
-      [freeResource, paidResource, independentResource].map((resource) =>
+      [freeResource, paidResource, independentResource, concurrencyResource].map((resource) =>
         db.pitchResourceSchedule.create({
           data: {
             resourceId: resource.id,
@@ -149,6 +165,51 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         .length,
       1,
     );
+
+    let releaseOwnerMutation!: () => void;
+    let reportOwnerMutationLocked!: () => void;
+    const ownerMutationLocked = new Promise<void>(
+      (resolve) => (reportOwnerMutationLocked = resolve),
+    );
+    const ownerMutation = db.$transaction(async (tx) => {
+      const ownership = await lockApprovedPitchForVerifiedOwner(tx, place.id, owner.id);
+      assert.equal(ownership.kind, "LOCKED");
+      if (ownership.kind !== "LOCKED") return;
+      assert.deepEqual(
+        await lockPitchResourceForMutation(tx, ownership.pitchCapabilityId, independentResource.id),
+        { kind: "LOCKED" },
+      );
+      reportOwnerMutationLocked();
+      await new Promise<void>((resolve) => (releaseOwnerMutation = resolve));
+    });
+    await ownerMutationLocked;
+    const bookingOnIndependentResource = service.createBooking(
+      secondBooker.id,
+      place.id,
+      concurrencyResource.id,
+      {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "f7254b9a-2b1e-4dad-82bf-d339c7a2bb70",
+      },
+    );
+    let completedBeforeOwnerMutation = false;
+    try {
+      completedBeforeOwnerMutation = await Promise.race([
+        bookingOnIndependentResource.then((result) => result.kind === "CREATED"),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
+      ]);
+    } finally {
+      releaseOwnerMutation();
+      await ownerMutation;
+    }
+    const independentBookingResult = await bookingOnIndependentResource;
+    assert.equal(
+      completedBeforeOwnerMutation,
+      true,
+      "booking another field must not wait on an owner mutation locking the first field",
+    );
+    assert.equal(independentBookingResult.kind, "CREATED");
 
     const scheduleRepository = new PrismaPitchScheduleRepository(db, new PrismaAuditWriter(db));
     const bookingBlockRace = await Promise.allSettled([
@@ -828,19 +889,39 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       where: { aggregateId: { in: fixtureBookings.map((item) => item.id) } },
     });
     await db.pitchBooking.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchScheduleBlock.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchRateRule.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchResourceSchedule.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchResource.deleteMany({
-      where: { id: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        id: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({
