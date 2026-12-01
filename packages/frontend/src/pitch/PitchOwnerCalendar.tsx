@@ -5,6 +5,7 @@ import type {
   PitchOwnerCalendarMonth,
   PitchOwnerCalendarSlot,
   PitchResourceSummary,
+  PitchScheduleBlockReason,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -17,6 +18,7 @@ import {
 } from "./pitch-calendar-time";
 
 type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
+type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 
 export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -29,6 +31,9 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
   const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
+  const [blockSlot, setBlockSlot] = useState<AvailableSlot | null>(null);
+  const [blockSaving, setBlockSaving] = useState(false);
+  const [mutatingBlockId, setMutatingBlockId] = useState<string | null>(null);
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [loadingResources, setLoadingResources] = useState(true);
   const [loadingMonth, setLoadingMonth] = useState(false);
@@ -116,6 +121,10 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }, [api, placeId, protectedError, resourceId, selectedDate]);
 
   useEffect(() => {
+    setBlockSlot(null);
+  }, [resourceId, selectedDate]);
+
+  useEffect(() => {
     if (!expandedBookingId) return;
     let current = true;
     void api
@@ -153,12 +162,47 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
 
   async function refreshBookingState() {
     if (!resourceId) return;
-    const [day, updatedBooking] = await Promise.all([
+    const [monthResult, day, updatedBooking] = await Promise.all([
+      api.getOwnerCalendarMonth(placeId, resourceId, month),
       api.getOwnerCalendarDay(placeId, resourceId, selectedDate),
       expandedBookingId ? api.getBooking(expandedBookingId) : Promise.resolve(null),
     ]);
+    setMonthData(monthResult);
     setDayData(day);
     setBooking(updatedBooking);
+  }
+
+  async function createBlock(reason: PitchScheduleBlockReason) {
+    if (!resourceId || !blockSlot || blockSaving) return;
+    setBlockSaving(true);
+    setError("");
+    try {
+      await api.createScheduleBlock(placeId, resourceId, {
+        startsAt: blockSlot.startsAt,
+        endsAt: blockSlot.endsAt,
+        reason,
+      });
+      setBlockSlot(null);
+      await refreshBookingState();
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to block this Pitch time"));
+    } finally {
+      setBlockSaving(false);
+    }
+  }
+
+  async function cancelBlock(blockId: string) {
+    if (!resourceId || mutatingBlockId) return;
+    setMutatingBlockId(blockId);
+    setError("");
+    try {
+      await api.cancelScheduleBlock(placeId, resourceId, blockId);
+      await refreshBookingState();
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to remove this Pitch block"));
+    } finally {
+      setMutatingBlockId(null);
+    }
   }
 
   return (
@@ -229,6 +273,13 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
             expandedBookingId={expandedBookingId}
             booking={booking}
             onToggleBooking={toggleBooking}
+            blockSlot={blockSlot}
+            blockSaving={blockSaving}
+            mutatingBlockId={mutatingBlockId}
+            onBlockTime={(slot) => setBlockSlot(slot)}
+            onCreateBlock={(reason) => void createBlock(reason)}
+            onDismissBlock={() => setBlockSlot(null)}
+            onCancelBlock={(blockId) => void cancelBlock(blockId)}
             onPaymentConfirmed={() => {
               void refreshBookingState().catch((reason: unknown) => {
                 setError(protectedError(reason, "Unable to refresh this reservation"));

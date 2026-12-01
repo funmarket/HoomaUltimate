@@ -13,6 +13,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
+  const blockBodies: Record<string, unknown>[] = [];
   const today = pitchCalendarToday("Africa/Tunis");
   const todayMonth = today.slice(0, 7);
   const slotStart = `${today}T10:00:00.000Z`;
@@ -24,7 +25,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
     let body: unknown;
@@ -84,6 +85,11 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
           },
         ],
       };
+    } else if (url.pathname.endsWith("/blocks") && init?.method === "POST") {
+      blockBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      body = [];
+    } else if (url.pathname.endsWith("/blocks/block-1") && init?.method === "DELETE") {
+      body = [];
     } else if (url.pathname.endsWith("/payment-confirmation")) {
       body = { kind: "CONFIRMED" };
     } else {
@@ -165,6 +171,22 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     assert.ok(view.getByText("@sam_player"));
     fireEvent.click(view.getByRole("button", { name: "Confirm payment received" }));
     await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/payment-confirmation"))));
+    fireEvent.click(view.getByRole("button", { name: "Block time" }));
+    assert.ok(view.getByText(/does not create a customer booking or payment record/i));
+    fireEvent.click(view.getByRole("button", { name: "Record phone reservation" }));
+    await waitFor(() => assert.equal(blockBodies.length, 1));
+    assert.deepEqual(blockBodies[0], {
+      startsAt: slotEnd,
+      endsAt: `${today}T12:00:00.000Z`,
+      reason: "PHONE_RESERVATION",
+    });
+    assert.equal(
+      requests.some((path) => path.endsWith("/bookings")),
+      false,
+      "phone reservations use the audited block API instead of fabricating a customer booking",
+    );
+    fireEvent.click(view.getByRole("button", { name: "Remove block" }));
+    await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/blocks/block-1"))));
     fireEvent.click(view.getByRole("button", { name: "Next month" }));
     await waitFor(() =>
       assert.ok(
