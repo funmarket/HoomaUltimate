@@ -473,7 +473,9 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
     assert.equal(concurrentDeparture.status, 200);
     storage.beforePut = null;
     assert.ok([200, 409].includes(racedUpload.status));
-    const racedPhoto = await db.rideOfferVehiclePhoto.findUnique({ where: { rideOfferId: raceOfferId } });
+    const racedPhoto = await db.rideOfferVehiclePhoto.findUnique({
+      where: { rideOfferId: raceOfferId },
+    });
     const racedObjects = [...storage.objects.keys()].filter((key) =>
       key.startsWith(`ride-offer-vehicles/${raceOfferId}/`),
     );
