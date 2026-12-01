@@ -17,6 +17,7 @@ function memoryStorage() {
 }
 
 const attempt: PitchBookingAttemptInput = {
+  userId: "user-1",
   placeId: "place-1",
   resourceId: "field-1",
   startsAt: "2030-03-04T09:00:00.000Z",
@@ -37,6 +38,51 @@ test("uncertain retries reuse the logical Pitch booking key; changed input start
   assert.notEqual(changed, first);
   clearPitchBookingAttemptKey(attempt, storage, fallback);
   assert.notEqual(getOrCreatePitchBookingAttemptKey(attempt, storage, fallback), first);
+});
+
+test("a lost response can reuse the account-scoped attempt key after reload and search refresh", () => {
+  const storage = memoryStorage();
+  const firstPageKey = getOrCreatePitchBookingAttemptKey(attempt, storage, new Map());
+  // The server may have committed before the client lost its response; no success cleanup ran.
+  const returnedAfterAuthAndRefresh = getOrCreatePitchBookingAttemptKey(
+    attempt,
+    storage,
+    new Map(),
+  );
+  assert.equal(returnedAfterAuthAndRefresh, firstPageKey);
+});
+
+test("Pitch booking attempt keys are isolated by authenticated account", () => {
+  const storage = memoryStorage();
+  const fallback = new Map<string, string>();
+  const first = getOrCreatePitchBookingAttemptKey(attempt, storage, fallback);
+  const second = getOrCreatePitchBookingAttemptKey(
+    { ...attempt, userId: "user-2" },
+    storage,
+    fallback,
+  );
+  assert.notEqual(second, first);
+  assert.equal(getOrCreatePitchBookingAttemptKey(attempt, storage, new Map()), first);
+});
+
+test("malformed stored Pitch attempt keys are discarded and replaced with a UUID", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  };
+  const seed = getOrCreatePitchBookingAttemptKey(attempt, storage, new Map());
+  const key = [...values.keys()][0]!;
+  values.set(key, "not-a-booking-key");
+  const replacement = getOrCreatePitchBookingAttemptKey(attempt, storage, new Map());
+  assert.notEqual(replacement, "not-a-booking-key");
+  assert.match(
+    replacement,
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+  assert.notEqual(replacement, seed);
+  assert.equal(values.get(key), replacement);
 });
 
 test("Pitch booking attempt keys remain reusable when session storage is unavailable", () => {

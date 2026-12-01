@@ -1,5 +1,0 @@
-.place-business-rate-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(92px, 0.35fr);
-  gap: 12px;
-}

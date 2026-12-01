@@ -1,22 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { readPitchCss } from "./helpers/read-pitch-css.js";
 
 test("Pitch owner calendar uses shared light/dark colors and phone-size touch targets", async () => {
   const [pitchCss, detailCss, theme] = await Promise.all([
-    readPitchCss(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url), [
-      "pitch-shared",
-      "pitch-calendar",
-      "pitch-calendar-blocks",
-      "pitch-bookings",
-    ]),
-    readPitchCss(new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url), [
-      "pitch-shared",
-      "pitch-calendar",
-      "pitch-calendar-blocks",
-      "pitch-bookings",
-    ]),
+    readFile(new URL("../packages/frontend/src/pitch/pitch-calendar.css", import.meta.url), "utf8"),
+    readFile(
+      new URL("../packages/frontend/src/pitch/pitch-booking-operations.css", import.meta.url),
+      "utf8",
+    ),
     readFile(new URL("../apps/web/src/theme.css", import.meta.url), "utf8"),
   ]);
   const calendarStyles = `${pitchCss}\n${detailCss}`;

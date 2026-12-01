@@ -36,12 +36,11 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 27);
-  assert.equal(detailImports.length, 4);
-  assert.ok(pitchImports.every((path) => /^\.\/pitch-part-\d{2}-pitch-[\w-]+\.css$/.test(path)));
-  assert.ok(
-    detailImports.every((path) => /^\.\/pitch-detail-part-\d{2}-pitch-[\w-]+\.css$/.test(path)),
-  );
+  assert.equal(pitchImports.length, 8);
+  assert.equal(detailImports.length, 1);
+  assert.ok(pitchImports.every((path) => /^\.\/pitch-[a-z-]+\.css$/.test(path)));
+  assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
+  assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
   assert.ok(
     frontendIndex.indexOf('import "./pitch/pitch.css";') <
       frontendIndex.indexOf('import "./pitch/pitch-detail.css";'),

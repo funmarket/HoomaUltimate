@@ -105,6 +105,7 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Tunis"),
     );
 
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
     fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Confirm free reservation" })));
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
@@ -348,7 +349,7 @@ test("rebooking carries place, field, and venue-local defaults into fresh availa
     fireEvent.click(await view.findByRole("link", { name: "Book this field again" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
     const search = requests.find((request) => request.path.endsWith("/pitch/search"));
-    assert.ok(search?.search.includes("placeId=place-1"));
+    assert.ok(search?.search.includes("placeId=place-1"), JSON.stringify(requests));
     assert.ok(search?.search.includes("date=2030-03-04"));
     assert.ok(search?.search.includes("fromTime=10%3A00"));
     assert.ok(search?.search.includes("toTime=11%3A00"));

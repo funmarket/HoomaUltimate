@@ -55,34 +55,34 @@ release-accepted. Tasks 1–22 and 24–25 have implementations in the current s
 their release acceptance still depends on the candidate stack and its release gates. Task 23 is
 blocked, and Task 26 remains incomplete.
 
-|   # | Task                                                      | Source status                                                                                                            |
-| --: | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-|   1 | Preserve Pitch submission provenance                      | Implemented in stacked source; release acceptance pending                                                                |
-|   2 | Separate Add Pitch orchestration from Places              | Implemented in stacked source; release acceptance pending                                                                |
-|   3 | Direct verified-owner operational updates                 | Implemented in stacked source; release acceptance pending                                                                |
-|   4 | Canonical venue country and timezone readiness            | Implemented in stacked source; release acceptance pending                                                                |
-|   5 | Pitch resource foundation                                 | Implemented in stacked source; release acceptance pending                                                                |
-|   6 | Recurring schedules and owner blocks                      | Implemented in stacked source; release acceptance pending                                                                |
-|   7 | Owner-controlled resource rates                           | Implemented in stacked source; release acceptance pending                                                                |
-|   8 | Bounded public availability search backend                | Implemented in stacked source; release acceptance pending                                                                |
-|   9 | Rental quotes and atomic payment-independent booking      | Implemented in stacked source; release acceptance pending                                                                |
-|  10 | Cash deadline policy seam                                 | Implemented in stacked source; release acceptance pending                                                                |
-|  11 | Booking notifications and deep links                      | Implemented in stacked source; release acceptance pending                                                                |
-|  12 | Pitch manual payment options and booking receipt state    | Implemented in stacked source; temporary Pitch receipt authority remains unresolved for final Payments reconciliation    |
-|  13 | Verified-owner receipt confirmation and notifications     | Implemented in stacked source; temporary Pitch receipt authority remains unresolved for final Payments reconciliation    |
-|  14 | Cash T−24h Worker expiry and race handling                | Implemented in stacked source; exact Cash policy and expiry tests pass, final Payments reconciliation remains unresolved |
-|  15 | Booking detail and My Bookings read APIs                  | Implemented in stacked source; release acceptance pending                                                                |
-|  16 | Pitch Owner Calendar                                      | Implemented in stacked source; release acceptance pending                                                                |
-|  17 | Public availability and booking UI                        | Implemented in stacked source; release acceptance pending                                                                |
-|  18 | Booking Card routes and UI                                | Implemented in stacked source; release acceptance pending                                                                |
-|  19 | Owner phone reservation and block UI                      | Implemented in stacked source; release acceptance pending                                                                |
-|  20 | Availability Watch                                        | Implemented in stacked source; release acceptance pending                                                                |
-|  21 | Rebook, Share, and Invite foundations                     | Implemented in stacked source; release acceptance pending                                                                |
-|  22 | Explicit confirmed-booking handoff to Play                | Implemented in stacked source; release acceptance pending                                                                |
-|  23 | Verified-booking review eligibility and reliability facts | Blocked until Pitch has an authoritative booking-completion transition                                                   |
-|  24 | Pitch visuals across current themes                       | Implemented in stacked source; actual phone viewport acceptance remains unverified in this workspace                     |
-|  25 | Market and locale expansion seam                          | Implemented in stacked source; release acceptance pending                                                                |
-|  26 | Final documentation, architecture, and verification gate  | Incomplete: independent source review and unresolved product lifecycle/Payments requirements remain                      |
+|   # | Task                                                      | Source status                                                                                                                                                 |
+| --: | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | Preserve Pitch submission provenance                      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   2 | Separate Add Pitch orchestration from Places              | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   3 | Direct verified-owner operational updates                 | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   4 | Canonical venue country and timezone readiness            | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   5 | Pitch resource foundation                                 | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   6 | Recurring schedules and owner blocks                      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   7 | Owner-controlled resource rates                           | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   8 | Bounded public availability search backend                | Implemented in stacked source; release acceptance pending                                                                                                     |
+|   9 | Rental quotes and atomic payment-independent booking      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  10 | Cash deadline policy seam                                 | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  11 | Booking notifications and deep links                      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  12 | Pitch manual payment options and booking receipt state    | Implemented in stacked source; temporary Pitch receipt authority remains unresolved for final Payments reconciliation                                         |
+|  13 | Verified-owner receipt confirmation and notifications     | Implemented in stacked source; temporary Pitch receipt authority remains unresolved for final Payments reconciliation                                         |
+|  14 | Cash T−24h Worker expiry and race handling                | Implemented in stacked source; exact Cash policy and expiry tests pass, final Payments reconciliation remains unresolved                                      |
+|  15 | Booking detail and My Bookings read APIs                  | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  16 | Pitch Owner Calendar                                      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  17 | Public availability and booking UI                        | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  18 | Booking Card routes and UI                                | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  19 | Owner phone reservation and block UI                      | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  20 | Availability Watch                                        | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  21 | Rebook, Share, and Invite foundations                     | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  22 | Explicit confirmed-booking handoff to Play                | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  23 | Verified-booking review eligibility and reliability facts | Blocked until Pitch has an authoritative booking-completion transition                                                                                        |
+|  24 | Pitch visuals across current themes                       | Public search shell rendered in Chromium at 320–430px, tablet and desktop in dark/light; authenticated flows, media and Telegram acceptance remain unverified |
+|  25 | Market and locale expansion seam                          | Implemented in stacked source; release acceptance pending                                                                                                     |
+|  26 | Final documentation, architecture, and verification gate  | Incomplete: independent source review and unresolved product lifecycle/Payments requirements remain                                                           |
 
 ### Home and navigation
 

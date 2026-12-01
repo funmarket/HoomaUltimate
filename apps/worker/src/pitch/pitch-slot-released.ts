@@ -1,8 +1,5 @@
-import {
-  PITCH_SLOT_RELEASED_TOPIC,
-  pitchRentalCurrencySchema,
-  pitchSlotReleasedEventSchema,
-} from "@hooma/contracts/pitch";
+import { PITCH_SLOT_RELEASED_TOPIC, pitchSlotReleasedEventSchema } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { calculatePitchRentalQuote, type PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 import { lockPitchResourceRow, Prisma, type PrismaClient } from "@hooma/database";
 import type { OutboxHandler } from "../outbox/outbox.runner.js";
@@ -35,7 +32,7 @@ function toQuoteFacts(
       id: row.id,
       slotDurationMinutes: row.slotDurationMinutes,
       baseRateMinor: row.baseRateMinor,
-      currency: row.currency === null ? null : pitchRentalCurrencySchema.parse(row.currency),
+      currency: isCashCurrency(row.currency) ? row.currency : null,
     },
     schedules: row.schedules,
     rateRules: row.rateRules,

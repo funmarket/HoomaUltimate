@@ -1,3 +1,10 @@
+.pitch-page,
+.pitch-detail-page,
+.pitch-manage-page {
+  display: grid;
+  gap: 24px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
 .pitch-page__header {
   display: grid;
   gap: 6px;
@@ -15,4 +22,8 @@
   letter-spacing: 0.08em;
   text-decoration: none;
   text-transform: uppercase;
+}
+.pitch-directory {
+  display: grid;
+  gap: 18px;
 }

@@ -1,6 +1,7 @@
 import type { PitchBookingPaymentMethod } from "@hooma/contracts/pitch";
 
 export interface PitchBookingAttemptInput {
+  readonly userId: string | null;
   readonly placeId: string;
   readonly resourceId: string;
   readonly startsAt: string;
@@ -23,7 +24,14 @@ export function getPitchBookingAttemptStorage(): PitchBookingAttemptStorage | nu
 }
 
 function storageKey(input: PitchBookingAttemptInput): string {
-  return `hooma:pitch:booking-attempt:v1:${encodeURIComponent(JSON.stringify(input))}`;
+  return `hooma:pitch:booking-attempt:v2:${encodeURIComponent(JSON.stringify(input))}`;
+}
+
+const bookingAttemptKeyPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function validAttemptKey(value: string | undefined | null): value is string {
+  return typeof value === "string" && bookingAttemptKeyPattern.test(value);
 }
 
 export function getOrCreatePitchBookingAttemptKey(
@@ -33,11 +41,16 @@ export function getOrCreatePitchBookingAttemptKey(
 ): string {
   const key = storageKey(input);
   const volatileExisting = fallback.get(key);
-  if (volatileExisting) return volatileExisting;
+  if (validAttemptKey(volatileExisting)) return volatileExisting;
+  fallback.delete(key);
   if (storage) {
     try {
       const existing = storage.getItem(key);
-      if (existing) return existing;
+      if (validAttemptKey(existing)) {
+        fallback.set(key, existing);
+        return existing;
+      }
+      if (existing !== null) storage.removeItem(key);
     } catch {
       const existing = fallback.get(key);
       if (existing) return existing;

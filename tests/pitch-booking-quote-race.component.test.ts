@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-test("a delayed Pitch quote cannot restore a reservation cancelled by a newer search", async () => {
+test("a delayed Pitch quote cannot restore a reservation after browser URL navigation", async () => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch?date=2030-06-12",
   });
@@ -70,8 +70,8 @@ test("a delayed Pitch quote cannot restore a reservation cancelled by a newer se
 
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
     await quoteRequest;
-    fireEvent.change(view.getByLabelText("Location or Houma"), { target: { value: "Sfax" } });
-    fireEvent.click(view.getByRole("button", { name: "Find available fields" }));
+    dom.window.history.pushState({}, "", "/pitch?date=2030-06-13");
+    dom.window.dispatchEvent(new dom.window.PopStateEvent("popstate"));
     await waitFor(() => assert.equal(searchCount, 2));
     resolveQuote(
       Response.json({
