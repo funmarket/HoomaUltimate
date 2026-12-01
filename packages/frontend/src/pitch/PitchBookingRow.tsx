@@ -124,6 +124,9 @@ export function PitchBookingRow({
                     ? "Confirmed free booking"
                     : "Reserved"}
               </span>
+              <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>
+                Open full booking card
+              </a>
               <PitchPaymentReceiptAction booking={booking} onConfirmed={onPaymentConfirmed} />
             </>
           )}

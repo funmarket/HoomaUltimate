@@ -87,6 +87,7 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     );
 
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
+    assert.ok(view.getByRole("link", { name: "My bookings" }));
     assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Tunis");
     assert.equal((view.getByLabelText("Format") as HTMLSelectElement).value, "FIVE_V_FIVE");
     assert.ok(

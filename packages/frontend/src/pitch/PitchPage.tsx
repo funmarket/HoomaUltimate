@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type {
   PitchAvailabilitySearchResult,
   PitchAvailableSlot,
@@ -33,6 +33,7 @@ export function PitchPage() {
   const [availabilityError, setAvailabilityError] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
+  const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PitchBookingPaymentMethod>(
     searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE" ? "PAY_BY_PHONE" : "CASH",
   );
@@ -87,6 +88,7 @@ export function PitchPage() {
     setPendingSlot(key);
     setBookingError("");
     setBookingMessage("");
+    setCreatedBookingId(null);
     setQuotedBooking(null);
     const resumesPaymentByPhone =
       searchParams.get("bookResource") === slot.resourceId &&
@@ -145,6 +147,7 @@ export function PitchPage() {
           ? "Your reservation is reserved unpaid. The venue owner will confirm after receiving payment."
           : "Your reservation is confirmed.",
       );
+      setCreatedBookingId(created.id);
       setAvailability((current) =>
         current
           ? {
@@ -200,10 +203,16 @@ export function PitchPage() {
             onSearch={(nextFilters) => {
               setBookingError("");
               setBookingMessage("");
+              setCreatedBookingId(null);
               setSearchParams(serializePitchSearchFilters(nextFilters));
             }}
           />
         </section>
+        <div className="pitch-bookings-entry">
+          <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
+            My bookings
+          </Link>
+        </div>
       </div>
 
       {searchActive ? (
@@ -220,6 +229,14 @@ export function PitchPage() {
               <p className="success" role="status">
                 {bookingMessage}
               </p>
+            ) : null}
+            {createdBookingId ? (
+              <Link
+                className="pitch-booking-success-link"
+                to={`/pitch/bookings/${encodeURIComponent(createdBookingId)}`}
+              >
+                View reservation details
+              </Link>
             ) : null}
             {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults

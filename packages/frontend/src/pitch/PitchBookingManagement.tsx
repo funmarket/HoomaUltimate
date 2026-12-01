@@ -62,6 +62,7 @@ export function PitchBookingManagement({ placeId }: { readonly placeId: string }
                     ? " · Unpaid"
                     : ""}
               </p>
+              <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</a>
             </div>
             <PitchPaymentReceiptAction
               booking={booking}
