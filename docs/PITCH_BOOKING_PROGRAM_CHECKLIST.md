@@ -28,7 +28,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification and GitHub CI pass.                |
 |  23 | Verified-booking review eligibility and reliability facts | Blocked: no Pitch completion transition exists; real completed bookings are unavailable.                                |
 |  24 | Pitch visuals across current themes                       | Draft PR #512 open on `feat/play-from-pitch-booking`, stacked on #511; local verification and GitHub CI pass.           |
-|  25 | Market and locale expansion seam                          | Implementation verified; draft PR publication in progress, stacked on #512.                                             |
+|  25 | Market and locale expansion seam                          | Draft PR #513 open on `feat/pitch-calendar-status-colors`, stacked on #512; local checks pass, GitHub CI pending.       |
 |  26 | Final documentation, architecture, and verification gate  | Not started; final source/DB/test audit after all dependencies close.                                                   |
 
 ## Task 7 execution ledger
@@ -81,8 +81,8 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 
 - **Currency authority:** Pitch rental currency remains an alias of the shared Cash currency contract (`TND`, `EUR`, `USD`). Pitch application forms and Prisma projections now use that shared list/type guard instead of maintaining duplicate currency comparisons. Minor-unit exponent is the sole precision source for hourly-rate parsing, display, and input steps.
 - **Venue time authority:** canonical Place country/timezone remains the source for Pitch availability, quote, schedule, calendar, booking, rebook, and Play handoff. Existing IANA/DST resolution stays in the Pitch schedule-time boundary; this task adds no device-locale or country-derived timezone behavior and no market/currency expansion.
-- **Evidence:** currency support and precision test passed 1/1; full unit suite passed 1,160/1,160. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted existing Zod annotation and large-chunk advisories.
-- **Release boundary:** publish a focused draft PR stacked on #512 → #511 → #510 → #509. No schema migration, production migration, merge, or deployment.
+- **Evidence:** currency/precision and cross-market Cash deadline tests passed 2/2; the full unit suite passed 1,160/1,160 before the supplemental market test was added. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted existing Zod annotation and large-chunk advisories.
+- **Release boundary:** draft PR #513 targets #512 → #511 → #510 → #509. GitHub CI is pending. No schema migration, production migration, merge, or deployment.
 
 ## Task 8 execution ledger
 
