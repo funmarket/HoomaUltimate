@@ -23,24 +23,28 @@ export function usePitchBookingRecovery({
   hoomaApi,
   bookingApi,
   protectedError,
+  quoteRequestSequence,
   bookingRequestSequence,
   currentSearchContext,
   bookingAttemptKeys,
   setBookingError,
   setBookingMessage,
   setCreatedBookingId,
+  setPendingSlot,
   setAvailability,
   setQuotedBooking,
 }: {
   readonly hoomaApi: HoomaApi;
   readonly bookingApi: PitchApi;
   readonly protectedError: ProtectedError;
+  readonly quoteRequestSequence: { current: number };
   readonly bookingRequestSequence: { current: number };
   readonly currentSearchContext: { current: string };
   readonly bookingAttemptKeys: { current: Map<string, string> };
   readonly setBookingError: (message: string) => void;
   readonly setBookingMessage: (message: string) => void;
   readonly setCreatedBookingId: (id: string | null) => void;
+  readonly setPendingSlot: (slot: string | null) => void;
   readonly setAvailability: Dispatch<SetStateAction<PitchAvailabilitySearchResult | null>>;
   readonly setQuotedBooking: Dispatch<SetStateAction<QuotedBooking | null>>;
 }) {
@@ -93,7 +97,8 @@ export function usePitchBookingRecovery({
         input: { ...input, userId: input.userId },
         idempotencyKey,
       };
-      setAttempts(forgetPitchBookingRecoveryAttempt(attempt, getPitchBookingAttemptStorage()));
+      const storage = getPitchBookingAttemptStorage();
+      setAttempts((current) => forgetPitchBookingRecoveryAttempt(attempt, storage, current));
     }
     setAvailability((current) =>
       current
@@ -109,12 +114,15 @@ export function usePitchBookingRecovery({
   }
 
   async function retryUncertainBooking(attempt: PitchBookingRecoveryAttempt) {
+    quoteRequestSequence.current += 1;
     const requestSequence = ++bookingRequestSequence.current;
     const requestContext = currentSearchContext.current;
     setPendingAttemptKey(attempt.idempotencyKey);
     setBookingError("");
     setBookingMessage("");
     setCreatedBookingId(null);
+    setPendingSlot(null);
+    setQuotedBooking(null);
     try {
       const session = await hoomaApi.identity.meOptional();
       if (session?.id !== attempt.input.userId) {

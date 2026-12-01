@@ -68,6 +68,25 @@ test("pending recovery attempts survive reload and remain scoped to their authen
   assert.deepEqual(getPitchBookingRecoveryAttempts("user-1", storage), []);
 });
 
+test("completing one in-memory recovery preserves other attempts when session storage is unavailable", () => {
+  const completed = {
+    input: { ...attempt, userId: attempt.userId! },
+    idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
+  };
+  const pending = {
+    input: {
+      ...attempt,
+      resourceId: "field-2",
+      userId: attempt.userId!,
+    },
+    idempotencyKey: "e37ab6f1-c42c-4bd4-9f5d-5f4bd80ca3f6",
+  };
+
+  assert.deepEqual(forgetPitchBookingRecoveryAttempt(completed, null, [completed, pending]), [
+    pending,
+  ]);
+});
+
 test("Pitch booking attempt keys are isolated by authenticated account", () => {
   const storage = memoryStorage();
   const fallback = new Map<string, string>();

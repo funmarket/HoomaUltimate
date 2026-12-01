@@ -67,12 +67,14 @@ export function PitchPage() {
     hoomaApi,
     bookingApi: api,
     protectedError,
+    quoteRequestSequence,
     bookingRequestSequence,
     currentSearchContext,
     bookingAttemptKeys,
     setBookingError,
     setBookingMessage,
     setCreatedBookingId,
+    setPendingSlot,
     setAvailability,
     setQuotedBooking,
   });
@@ -263,6 +265,29 @@ export function PitchPage() {
         ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} from FanHub`
         : `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} with source pending`;
 
+  const bookingFeedback = (
+    <>
+      {bookingError ? (
+        <p className="error" role="alert">
+          {bookingError}
+        </p>
+      ) : null}
+      {bookingMessage ? (
+        <p className="success" role="status">
+          {bookingMessage}
+        </p>
+      ) : null}
+      {createdBookingId ? (
+        <Link
+          className="pitch-booking-success-link"
+          to={`/pitch/bookings/${encodeURIComponent(createdBookingId)}`}
+        >
+          View reservation details
+        </Link>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="pitch-page">
       <PageBanner placementId="PITCH_TOP" className="page-banner--pitch" />
@@ -303,6 +328,11 @@ export function PitchPage() {
           pendingAttemptKey={bookingRecovery.pendingAttemptKey}
           onRetry={(attempt) => void bookingRecovery.retryUncertainBooking(attempt)}
         />
+        {!searchActive && (bookingError || bookingMessage || createdBookingId) ? (
+          <section className="pitch-availability" aria-live="polite">
+            {bookingFeedback}
+          </section>
+        ) : null}
       </div>
 
       {searchActive ? (
@@ -317,24 +347,7 @@ export function PitchPage() {
             ) : null}
             {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
             {availabilityError ? <p className="error">{availabilityError}</p> : null}
-            {bookingError ? (
-              <p className="error" role="alert">
-                {bookingError}
-              </p>
-            ) : null}
-            {bookingMessage ? (
-              <p className="success" role="status">
-                {bookingMessage}
-              </p>
-            ) : null}
-            {createdBookingId ? (
-              <Link
-                className="pitch-booking-success-link"
-                to={`/pitch/bookings/${encodeURIComponent(createdBookingId)}`}
-              >
-                View reservation details
-              </Link>
-            ) : null}
+            {bookingFeedback}
             {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults
                 slots={availability.items.filter(

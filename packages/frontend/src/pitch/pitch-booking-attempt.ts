@@ -103,10 +103,18 @@ export function rememberPitchBookingRecoveryAttempt(
 export function forgetPitchBookingRecoveryAttempt(
   attempt: PitchBookingRecoveryAttempt,
   storage: PitchBookingAttemptStorage | null,
+  inMemoryAttempts: readonly PitchBookingRecoveryAttempt[] = [],
 ): readonly PitchBookingRecoveryAttempt[] {
-  if (!storage) return [];
+  if (!storage) {
+    return inMemoryAttempts.filter(
+      (item) =>
+        item.idempotencyKey !== attempt.idempotencyKey ||
+        item.input.userId !== attempt.input.userId,
+    );
+  }
   const attempts = getPitchBookingRecoveryAttempts(attempt.input.userId, storage).filter(
-    (item) => item.idempotencyKey !== attempt.idempotencyKey,
+    (item) =>
+      item.idempotencyKey !== attempt.idempotencyKey || item.input.userId !== attempt.input.userId,
   );
   try {
     if (attempts.length) {
