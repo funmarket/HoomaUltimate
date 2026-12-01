@@ -203,11 +203,11 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       .then(
         (result) => {
           bookingSettled = true;
-          return result;
+          return { ok: true as const, result };
         },
         (error: unknown) => {
           bookingSettled = true;
-          throw error;
+          return { ok: false as const, error };
         },
       );
     let blockedByOwnerMutation = false;
@@ -233,7 +233,8 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       releaseOwnerMutation();
       await ownerMutation;
     }
-    const independentBookingResult = await bookingOnIndependentResource;
+    const independentBooking = await bookingOnIndependentResource;
+    if (!independentBooking.ok) throw independentBooking.error;
     assert.equal(
       blockedByOwnerMutation,
       false,
@@ -244,7 +245,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       true,
       "booking another field must not wait on an owner mutation locking the first field",
     );
-    assert.equal(independentBookingResult.kind, "CREATED");
+    assert.equal(independentBooking.result.kind, "CREATED");
 
     const scheduleRepository = new PrismaPitchScheduleRepository(db, new PrismaAuditWriter(db));
     const bookingBlockRace = await Promise.allSettled([

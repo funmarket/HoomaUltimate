@@ -73,7 +73,8 @@ async function userIdFor(base: string, headers: HeadersInit): Promise<string> {
 
 test("Web and Telegram login methods attach to the same canonical User in both directions", async () => {
   await resetDatabase();
-  const app = createApp(config, createContainer(config));
+  const container = createContainer(config);
+  const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -167,6 +168,7 @@ test("Web and Telegram login methods attach to the same canonical User in both d
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+    container.redis.close();
     await resetDatabase();
   }
 });
