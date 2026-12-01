@@ -169,6 +169,7 @@ async function mount(
   const pagePending = deferred<Response>();
   let pagePendingUsed = false;
   let cursorCalls = 0;
+  let failNextRefreshCursor = false;
   const pageReadCalls = new Map<string, number>();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -179,6 +180,10 @@ async function mount(
       if (cursor) {
         cursorCalls++;
         if (cursorCalls === 1) return pagePending.promise;
+        if (failNextRefreshCursor) {
+          failNextRefreshCursor = false;
+          return json({ error: { message: "refresh page failed" } }, 500);
+        }
         return json({ items: [offer("offer-two", "Second offer")], nextCursor: null });
       }
       const calls = (pageReadCalls.get(url) ?? 0) + 1;
@@ -190,6 +195,10 @@ async function mount(
       if (cursor) {
         cursorCalls++;
         if (cursorCalls === 1) return pagePending.promise;
+        if (failNextRefreshCursor) {
+          failNextRefreshCursor = false;
+          return json({ error: { message: "refresh page failed" } }, 500);
+        }
         return json({ items: [request("request-two", "Second request")], nextCursor: null });
       }
       return json({ items: [request("request-one", "First request")], nextCursor: "cursor-2" });
@@ -208,6 +217,10 @@ async function mount(
         if (!pagePendingUsed) {
           pagePendingUsed = true;
           return pagePending.promise;
+        }
+        if (failNextRefreshCursor) {
+          failNextRefreshCursor = false;
+          return json({ error: { message: "refresh page failed" } }, 500);
         }
         return json(minePayload(collection, 2));
       }
@@ -257,6 +270,9 @@ async function mount(
     fireEvent,
     waitFor,
     pagePending,
+    failNextRefresh() {
+      failNextRefreshCursor = true;
+    },
     refresh() {
       dom.window.document.dispatchEvent(new dom.window.Event("visibilitychange"));
     },
@@ -302,6 +318,29 @@ for (const kind of ["offers", "requests"] as const) {
       }
     });
   }
+
+  test(`${kind} refresh failure preserves loaded state and permits pagination retry`, async () => {
+    const context = await mount(kind);
+    const moreLabel = kind === "offers" ? "Load more offers" : "Load more requests";
+    const firstLabel = kind === "offers" ? "First offer" : "First request";
+    const secondLabel = kind === "offers" ? "Second offer" : "Second request";
+    const refreshError = "refresh page failed";
+    try {
+      context.failNextRefresh();
+      context.refresh();
+      await context.waitFor(() => assert.ok(context.view.getByText(refreshError)));
+      context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
+      await context.waitFor(() => assert.ok(context.view.getByText(firstLabel)));
+      assert.ok(context.view.getByText(refreshError));
+      assert.ok(context.view.getByRole("button", { name: moreLabel }));
+
+      context.fireEvent.click(context.view.getByRole("button", { name: moreLabel }));
+      await context.waitFor(() => assert.ok(context.view.getByText(secondLabel)));
+      assert.equal(context.view.queryByRole("button", { name: moreLabel }), null);
+    } finally {
+      context.close();
+    }
+  });
 }
 
 for (const collection of ["offers", "requests", "participations"] as const) {
@@ -337,4 +376,40 @@ for (const collection of ["offers", "requests", "participations"] as const) {
       }
     });
   }
+
+  test(`My Rides ${collection} preserves its cursor after refresh and obsolete-page failure`, async () => {
+    const context = await mount("mine", collection);
+    const label =
+      collection === "offers"
+        ? "Second offer"
+        : collection === "requests"
+          ? "Second request"
+          : "Second trip";
+    try {
+      context.failNextRefresh();
+      context.refresh();
+      await context.waitFor(() => assert.ok(context.view.getByText("refresh page failed")));
+      context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
+      assert.ok(context.view.getByText("My Offers"));
+      assert.ok(context.view.getByText("My Requests"));
+      assert.ok(context.view.getByText("My Trips / Participations"));
+
+      const sectionTitle =
+        collection === "offers"
+          ? "My Offers"
+          : collection === "requests"
+            ? "My Requests"
+            : "My Trips / Participations";
+      const section = context.view.getByText(sectionTitle).closest("section");
+      assert.ok(section);
+      const retry = [...section.querySelectorAll("button")].find((button) =>
+        button.textContent?.includes("Load more"),
+      );
+      assert.ok(retry);
+      context.fireEvent.click(retry);
+      await context.waitFor(() => assert.ok(context.view.getByText(label)));
+    } finally {
+      context.close();
+    }
+  });
 }
