@@ -130,6 +130,7 @@ export function usePitchBookingRecovery({
   async function submitBookingAttempt(
     attempt: PitchBookingRecoveryAttempt,
     acceptedQuote?: PitchRentalQuote,
+    acceptedPaymentMethod: PitchBookingPaymentMethod | null = attempt.input.paymentMethod,
   ) {
     quoteRequestSequence.current += 1;
     const requestSequence = ++bookingRequestSequence.current;
@@ -137,6 +138,7 @@ export function usePitchBookingRecovery({
     const input = acceptedQuote
       ? {
           ...attempt.input,
+          paymentMethod: acceptedPaymentMethod,
           expectedAmountMinor: acceptedQuote.amountMinor,
           expectedCurrency: acceptedQuote.currency,
         }
@@ -234,18 +236,7 @@ export function usePitchBookingRecovery({
         : (attempt.input.paymentMethod ?? selectedPaymentMethod ?? null);
     if (acceptedQuote.amountMinor > 0 && !paymentMethod) return;
 
-    await submitBookingAttempt(
-      {
-        ...attempt,
-        input: {
-          ...attempt.input,
-          paymentMethod,
-          expectedAmountMinor: acceptedQuote.amountMinor,
-          expectedCurrency: acceptedQuote.currency,
-        },
-      },
-      acceptedQuote,
-    );
+    await submitBookingAttempt(attempt, acceptedQuote, paymentMethod);
   }
 
   return {

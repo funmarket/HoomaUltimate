@@ -14,6 +14,10 @@ const recoveryAttempt = {
   idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
 };
 
+function bookingAttemptStorageKey(input: typeof recoveryAttempt.input) {
+  return `hooma:pitch:booking-attempt:v2:${encodeURIComponent(JSON.stringify(input))}`;
+}
+
 async function setupPitchPage(
   url: string,
   fetcher: typeof fetch,
@@ -201,6 +205,20 @@ test("legacy free recovery requires explicit payment selection and stable accept
     recoveryAttempt,
     unrelatedAttempt,
   ]);
+  const acceptedInput = {
+    ...recoveryAttempt.input,
+    paymentMethod: "PAY_BY_PHONE" as const,
+    expectedAmountMinor: 8200,
+    expectedCurrency: "TND" as const,
+  };
+  const originalAttemptStorageKey = bookingAttemptStorageKey(recoveryAttempt.input);
+  const unrelatedAttemptStorageKey = bookingAttemptStorageKey(unrelatedAttempt.input);
+  const acceptedAttemptStorageKey = bookingAttemptStorageKey(acceptedInput);
+  page.dom.window.sessionStorage.setItem(originalAttemptStorageKey, recoveryAttempt.idempotencyKey);
+  page.dom.window.sessionStorage.setItem(
+    unrelatedAttemptStorageKey,
+    unrelatedAttempt.idempotencyKey,
+  );
 
   try {
     page.fireEvent.click(
@@ -235,6 +253,15 @@ test("legacy free recovery requires explicit payment selection and stable accept
     assert.deepEqual(
       storedAfterAcceptance.map(({ idempotencyKey }) => idempotencyKey).sort(),
       [unrelatedAttempt.idempotencyKey, bookingRequests[1]?.idempotencyKey].sort(),
+    );
+    assert.equal(page.dom.window.sessionStorage.getItem(originalAttemptStorageKey), null);
+    assert.equal(
+      page.dom.window.sessionStorage.getItem(acceptedAttemptStorageKey),
+      bookingRequests[1]?.idempotencyKey,
+    );
+    assert.equal(
+      page.dom.window.sessionStorage.getItem(unrelatedAttemptStorageKey),
+      unrelatedAttempt.idempotencyKey,
     );
 
     page.fireEvent.click(
