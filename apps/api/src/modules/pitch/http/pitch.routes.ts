@@ -4,7 +4,9 @@ import {
   pitchOperationalProfileUpdateSchema,
   pitchPlaceSuggestionSchema,
   pitchResourceCreateSchema,
+  pitchResourceScheduleReplaceSchema,
   pitchResourceUpdateSchema,
+  pitchScheduleBlockCreateSchema,
 } from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -12,6 +14,8 @@ import type { ApprovedPitchReader } from "../application/approved-pitch.reader.j
 import type { PitchOwnerService } from "../application/pitch-owner.service.js";
 import type { PitchResourceService } from "../application/pitch-resource.service.js";
 import { PitchResourceError } from "../application/pitch-resource.error.js";
+import type { PitchScheduleService } from "../application/pitch-schedule.service.js";
+import { PitchScheduleError } from "../application/pitch-schedule.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
 
@@ -19,7 +23,7 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof PitchResourceError) {
+    if (error instanceof PitchResourceError || error instanceof PitchScheduleError) {
       throw new AppError(error.statusCode, error.code, error.message);
     }
     throw error;
@@ -45,6 +49,7 @@ export function createPitchMemberRouter(
   suggestions: PitchSuggestionService,
   owner: PitchOwnerService,
   resources: PitchResourceService,
+  schedules: PitchScheduleService,
 ): Router {
   const router = Router();
   router.post(
@@ -130,6 +135,81 @@ export function createPitchMemberRouter(
             getAuth(request).userId,
             String(request.params.placeId),
             String(request.params.resourceId),
+          ),
+        ),
+      );
+    }),
+  );
+  router.get(
+    "/:placeId/resources/:resourceId/schedule",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          schedules.listSchedule(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+          ),
+        ),
+      );
+    }),
+  );
+  router.put(
+    "/:placeId/resources/:resourceId/schedule",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          schedules.replaceSchedule(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchResourceScheduleReplaceSchema.parse(request.body),
+          ),
+        ),
+      );
+    }),
+  );
+  router.get(
+    "/:placeId/resources/:resourceId/blocks",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          schedules.listBlocks(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+          ),
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/:placeId/resources/:resourceId/blocks",
+    asyncHandler(async (request, response) => {
+      response
+        .status(201)
+        .json(
+          await mapPitchResourceError(() =>
+            schedules.createBlock(
+              getAuth(request).userId,
+              String(request.params.placeId),
+              String(request.params.resourceId),
+              pitchScheduleBlockCreateSchema.parse(request.body),
+            ),
+          ),
+        );
+    }),
+  );
+  router.delete(
+    "/:placeId/resources/:resourceId/blocks/:blockId",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await mapPitchResourceError(() =>
+          schedules.cancelBlock(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            String(request.params.blockId),
           ),
         ),
       );

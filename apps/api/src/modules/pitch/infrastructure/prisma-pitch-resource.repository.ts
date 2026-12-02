@@ -5,7 +5,10 @@ import type {
 } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
-import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
+import {
+  lockApprovedPitchForVerifiedOwner,
+  lockPitchResourceForMutation,
+} from "./pitch-resource-lock.persistence.js";
 import type {
   PitchResourceMutationOutcome,
   PitchResourceRepository,
@@ -34,34 +37,6 @@ function toSummary(resource: PitchResourceRow): PitchResourceSummary {
     createdAt: resource.createdAt.toISOString(),
     updatedAt: resource.updatedAt.toISOString(),
   };
-}
-
-async function lockApprovedPitchCapability(tx: Prisma.TransactionClient, placeId: string) {
-  const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id"
-    FROM "PlaceCapability"
-    WHERE "placeId" = ${placeId}
-      AND "kind" = 'PITCH'
-      AND "status" = 'APPROVED'
-    FOR UPDATE
-  `);
-  return rows[0]?.id ?? null;
-}
-
-async function lockResource(
-  tx: Prisma.TransactionClient,
-  capabilityId: string,
-  resourceId: string,
-): Promise<boolean> {
-  // This row is the shared lock for future schedule, archive, and booking mutations.
-  const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id"
-    FROM "PitchResource"
-    WHERE "id" = ${resourceId}
-      AND "pitchCapabilityId" = ${capabilityId}
-    FOR UPDATE
-  `);
-  return rows.length > 0;
 }
 
 export class PrismaPitchResourceRepository implements PitchResourceRepository {
@@ -109,11 +84,9 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
     input: PitchResourceCreateInput,
   ): Promise<PitchResourceMutationOutcome> {
     return this.db.$transaction(async (tx): Promise<PitchResourceMutationOutcome> => {
-      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
-        return { kind: "OWNER_REQUIRED" };
-      }
-      const pitchCapabilityId = await lockApprovedPitchCapability(tx, placeId);
-      if (!pitchCapabilityId) return { kind: "APPROVED_PITCH_REQUIRED" };
+      const authority = await lockApprovedPitchForVerifiedOwner(tx, placeId, userId);
+      if (authority.kind !== "LOCKED") return authority;
+      const { pitchCapabilityId } = authority;
 
       const maxSortOrder = await tx.pitchResource.aggregate({
         where: { pitchCapabilityId },
@@ -148,20 +121,15 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
     input: PitchResourceUpdateInput,
   ): Promise<PitchResourceMutationOutcome> {
     return this.db.$transaction(async (tx): Promise<PitchResourceMutationOutcome> => {
-      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
-        return { kind: "OWNER_REQUIRED" };
-      }
-      const pitchCapabilityId = await lockApprovedPitchCapability(tx, placeId);
-      if (!pitchCapabilityId) return { kind: "APPROVED_PITCH_REQUIRED" };
-      if (!(await lockResource(tx, pitchCapabilityId, resourceId))) {
-        return { kind: "RESOURCE_NOT_FOUND" };
-      }
+      const authority = await lockApprovedPitchForVerifiedOwner(tx, placeId, userId);
+      if (authority.kind !== "LOCKED") return authority;
+      const { pitchCapabilityId } = authority;
+      const lock = await lockPitchResourceForMutation(tx, pitchCapabilityId, resourceId);
+      if (lock.kind !== "LOCKED") return lock;
       const current = await tx.pitchResource.findUniqueOrThrow({
         where: { id: resourceId },
         select: pitchResourceSelect,
       });
-      if (current.archivedAt) return { kind: "RESOURCE_ARCHIVED" };
-
       const data: Prisma.PitchResourceUpdateInput = {};
       if (input.name !== undefined) data.name = input.name;
       if (input.format !== undefined) data.format = input.format;
@@ -197,20 +165,15 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
     resourceId: string,
   ): Promise<PitchResourceMutationOutcome> {
     return this.db.$transaction(async (tx): Promise<PitchResourceMutationOutcome> => {
-      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
-        return { kind: "OWNER_REQUIRED" };
-      }
-      const pitchCapabilityId = await lockApprovedPitchCapability(tx, placeId);
-      if (!pitchCapabilityId) return { kind: "APPROVED_PITCH_REQUIRED" };
-      if (!(await lockResource(tx, pitchCapabilityId, resourceId))) {
-        return { kind: "RESOURCE_NOT_FOUND" };
-      }
+      const authority = await lockApprovedPitchForVerifiedOwner(tx, placeId, userId);
+      if (authority.kind !== "LOCKED") return authority;
+      const { pitchCapabilityId } = authority;
+      const lock = await lockPitchResourceForMutation(tx, pitchCapabilityId, resourceId);
+      if (lock.kind !== "LOCKED") return lock;
       const current = await tx.pitchResource.findUniqueOrThrow({
         where: { id: resourceId },
         select: pitchResourceSelect,
       });
-      if (current.archivedAt) return { kind: "RESOURCE_ARCHIVED" };
-
       const resource = await tx.pitchResource.update({
         where: { id: resourceId },
         data: { archivedAt: new Date() },

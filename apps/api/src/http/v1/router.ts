@@ -62,6 +62,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pitchSuggestionService,
       container.pitchOwnerService,
       container.pitchResourceService,
+      container.pitchScheduleService,
     ),
   );
   router.use(
