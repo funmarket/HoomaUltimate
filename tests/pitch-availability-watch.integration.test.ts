@@ -222,16 +222,10 @@ test("availability-watch expiry processes a bounded batch and leaves closed watc
 test("released-slot qualification rechecks the current operating schedule", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-schedule-change`);
   try {
-    await fixture.bookings.createBooking(
+    await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "92382a6f-2381-4c56-ad93-f2a313ef22f7",
-        paymentMethod: "CASH",
-      },
+      "92382a6f-2381-4c56-ad93-f2a313ef22f7",
     );
     const watch = await fixture.watches.subscribe(
       fixture.customer.id,
@@ -275,16 +269,10 @@ test("released-slot qualification rechecks the current operating schedule", asyn
 test("released-slot qualification rechecks current pricing before notifying", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-price-change`);
   try {
-    await fixture.bookings.createBooking(
+    await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "caf3ab1b-1361-4f3d-b1b8-02f29a6c8adc",
-        paymentMethod: "CASH",
-      },
+      "caf3ab1b-1361-4f3d-b1b8-02f29a6c8adc",
     );
     const watch = await fixture.watches.subscribe(
       fixture.customer.id,
