@@ -4,6 +4,8 @@ import {
   pitchAvailabilitySearchQuerySchema,
   pitchBookingCreateSchema,
   pitchBookingHistoryQuerySchema,
+  pitchOwnerCalendarDayQuerySchema,
+  pitchOwnerCalendarMonthQuerySchema,
   pitchRentalQuoteRequestSchema,
   pitchOperationalProfileUpdateSchema,
   pitchPlaceSuggestionSchema,
@@ -26,6 +28,8 @@ import type { PitchSearchService } from "../application/pitch-search.service.js"
 import { PitchRateError } from "../application/pitch-rate.error.js";
 import type { PitchBookingService } from "../application/pitch-booking.service.js";
 import { PitchBookingError } from "../application/pitch-booking.error.js";
+import type { PitchCalendarService } from "../application/pitch-calendar.service.js";
+import { PitchCalendarError } from "../application/pitch-calendar.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
 
@@ -37,7 +41,8 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
       error instanceof PitchResourceError ||
       error instanceof PitchScheduleError ||
       error instanceof PitchRateError ||
-      error instanceof PitchBookingError
+      error instanceof PitchBookingError ||
+      error instanceof PitchCalendarError
     ) {
       throw new AppError(error.statusCode, error.code, error.message);
     }
@@ -95,8 +100,39 @@ export function createPitchMemberRouter(
   schedules: PitchScheduleService,
   rates: PitchRateService,
   bookings: PitchBookingService,
+  calendar: PitchCalendarService,
 ): Router {
   const router = Router();
+  router.get(
+    "/places/:placeId/resources/:resourceId/calendar/month",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          calendar.getMonth(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchOwnerCalendarMonthQuerySchema.parse(request.query as Record<string, unknown>),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/places/:placeId/resources/:resourceId/calendar/day",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          calendar.getDay(
+            getAuth(request).userId,
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchOwnerCalendarDayQuerySchema.parse(request.query as Record<string, unknown>),
+          ),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/bookings/mine",
     asyncHandler(async (request, response) =>

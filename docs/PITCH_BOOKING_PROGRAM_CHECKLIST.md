@@ -19,7 +19,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
 |  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                    |
 |  15 | Booking detail and My Bookings read APIs                  | Draft PR #500 open on `feat/pitch-booking-read-api`, stacked on #499.                                                   |
-|  16 | Pitch Owner Calendar                                      | Not started; Pitch-owned data and authorization, Athletes appearance only.                                              |
+|  16 | Pitch Owner Calendar                                      | Draft PR #501 open on `feat/pitch-owner-calendar`, stacked on #500.                                                     |
 |  17 | Public availability and booking UI                        | Not started; must render backend-derived availability and quotes.                                                       |
 |  18 | Booking Card routes and UI                                | Not started; backend lifecycle and privacy projection first.                                                            |
 |  19 | Owner phone reservation and block UI                      | Not started; build on the real owner block/booking boundaries.                                                          |
@@ -94,3 +94,11 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Read model:** customer history, owner history, and canonical booking detail use bounded keyset pagination ordered by start time and id. The projection includes current Place/resource details and immutable quoted price, emits no payment method/state/deadline, and advertises no unsupported actions.
 - **Postcheck:** PostgreSQL authorization/privacy/pagination integration passed 1/1; focused API route and frontend API tests passed 3/3; clean full unit suite passed 1,128/1,128. Workspace typecheck, package/app builds, Prisma validation/generation, architecture check, and changed-file ESLint/Prettier passed.
 - **Release boundary:** draft PR #500 is stacked directly on #499; no merge, production migration, or deployment.
+
+## Task 16 execution ledger
+
+- **Preflight:** Task 15 is draft PR #500. The Pitch calendar reads Pitch resources, venue-local recurring schedules, active/completed Pitch bookings, and active Pitch schedule blocks. No Athletes calendar business code or tables are imported.
+- **Authorization and projection:** both calendar reads scope resource lookup to the current verified Place owner in the Prisma query. Day responses contain only Pitch status, interval, booking id, price snapshot, and block reason; customer details are loaded through Task 15's separately authorized owner booking detail. Payment method/state/deadline and Paid/Pending Payment states are absent while Hard Gate P remains closed. Zero-value active bookings are distinctly labeled Confirmed free.
+- **Behavior:** month summaries and selected-day intervals are calculated server-side using the venue IANA timezone and existing DST-safe Pitch schedule expansion. Field selection, month navigation, Today, accessible date/count labels, one expandable booking card, setup/archive states, stale response protection, responsive touch targets, and global light/dark theme tokens are covered.
+- **Postcheck:** Pitch calendar route/service/date tests passed 10/10; stale-response and theme/mobile token checks passed 2/2; PostgreSQL owner authorization and real schedule/booking/block integration passed 1/1. Full unit suite passed 1,136/1,136 before the two additional test-only checks; workspace build/typecheck, architecture, DB validation, changed-file ESLint/Prettier passed.
+- **Release boundary:** draft PR #501 targets #500, explicitly stacked on #499 → #498 → #497 → #496 → #495 → #494 → #493 → #492 → #491 → #490. No database migration, merge, or deployment.

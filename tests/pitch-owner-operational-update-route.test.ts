@@ -36,7 +36,15 @@ test("Pitch operational profile route validates and delegates the authenticated 
   } as unknown as PitchOwnerService;
   const resources = {} as PitchResourceService;
   app.use(
-    createPitchMemberRouter(suggestions, owner, resources, {} as never, {} as never, {} as never),
+    createPitchMemberRouter(
+      suggestions,
+      owner,
+      resources,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    ),
   );
   app.use(
     (

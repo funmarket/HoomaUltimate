@@ -3,6 +3,8 @@ import type {
   PitchBookingHistoryQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
+  PitchOwnerCalendarDay,
+  PitchOwnerCalendarMonth,
   PitchManagementState,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
@@ -119,6 +121,16 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchBookingReadItem>(
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
+      ),
+    getOwnerCalendarMonth: (placeId: string, resourceId: string, month: string) =>
+      request<PitchOwnerCalendarMonth>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/month?month=${encodeURIComponent(month)}`,
+      ),
+    getOwnerCalendarDay: (placeId: string, resourceId: string, date: string) =>
+      request<PitchOwnerCalendarDay>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/day?date=${encodeURIComponent(date)}`,
       ),
   };
 }

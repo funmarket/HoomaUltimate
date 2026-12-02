@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pitchCalendarToday } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
+
+test("Pitch owner calendar loads field data, navigates months and expands one authorized booking card", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch/manage?placeId=place-1",
+  });
+  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  const today = pitchCalendarToday("Africa/Tunis");
+  const todayMonth = today.slice(0, 7);
+  const slotStart = `${today}T10:00:00.000Z`;
+  const slotEnd = `${today}T11:00:00.000Z`;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    requests.push(`${url.pathname}${url.search}`);
+    let body: unknown;
+    if (url.pathname.endsWith("/resources")) {
+      body = [
+        { id: "field-1", name: "North field", archivedAt: null },
+        { id: "field-2", name: "Indoor field", archivedAt: null },
+      ];
+    } else if (url.pathname.endsWith("/calendar/month")) {
+      const month = url.searchParams.get("month")!;
+      body = {
+        resourceId: url.pathname.includes("field-2") ? "field-2" : "field-1",
+        resourceName: "North field",
+        month,
+        timeZone: "Africa/Tunis",
+        bookable: true,
+        unavailableReason: null,
+        days: [
+          {
+            date: today,
+            availableCount: 3,
+            reservedCount: 1,
+            confirmedFreeCount: 0,
+            completedCount: 0,
+            blockedCount: 1,
+            closed: false,
+          },
+        ],
+      };
+    } else if (url.pathname.endsWith("/calendar/day")) {
+      body = {
+        resourceId: "field-1",
+        resourceName: "North field",
+        date: url.searchParams.get("date"),
+        timeZone: "Africa/Tunis",
+        bookable: true,
+        unavailableReason: null,
+        slots: [
+          {
+            status: "RESERVED",
+            bookingId: "booking-1",
+            startsAt: slotStart,
+            endsAt: slotEnd,
+            amountMinor: 12_000,
+            currency: "TND",
+          },
+          { status: "AVAILABLE", startsAt: slotEnd, endsAt: `${today}T12:00:00.000Z` },
+          {
+            status: "BLOCKED",
+            blockId: "block-1",
+            startsAt: `${today}T12:00:00.000Z`,
+            endsAt: `${today}T13:00:00.000Z`,
+            reason: "MAINTENANCE",
+          },
+        ],
+      };
+    } else {
+      body = {
+        id: "booking-1",
+        status: "ACTIVE",
+        startsAt: slotStart,
+        endsAt: slotEnd,
+        durationMinutes: 60,
+        quotedPriceMinor: 12_000,
+        quotedCurrency: "TND",
+        createdAt: new Date().toISOString(),
+        resource: {
+          id: "field-1",
+          name: "North field",
+          format: "FIVE_V_FIVE",
+          surfaceType: "ARTIFICIAL_TURF",
+          environment: "OUTDOOR",
+          floodlit: true,
+        },
+        place: {
+          id: "place-1",
+          slug: "north",
+          name: "North Pitch",
+          address: "1 Road",
+          city: "Tunis",
+          houma: null,
+          countryCode: "TN",
+          timeZone: "Africa/Tunis",
+          latitude: null,
+          longitude: null,
+          phone: null,
+          websiteUrl: null,
+          email: null,
+        },
+        viewerRole: "OWNER",
+        customer: { username: "sam_player", displayName: "Sam Player", photoUrl: null },
+        allowedActions: [],
+      };
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchOwnerCalendar } =
+      await import("../packages/frontend/src/pitch/PitchOwnerCalendar.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(PitchOwnerCalendar, {
+          placeId: "place-1",
+          venueTimeZone: "Africa/Tunis",
+        }),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /3 available, 1 reserved/ })));
+    assert.ok(view.getAllByText("Available").length >= 2);
+    assert.ok(view.getAllByText("Reserved").length >= 2);
+    assert.ok(view.getByText(/Blocked · maintenance/i));
+    fireEvent.click(view.getByRole("button", { name: /Show reservation details/ }));
+    await waitFor(() => assert.ok(view.getByText("Sam Player")));
+    assert.ok(view.getByText("@sam_player"));
+    assert.equal(view.queryByText(/paid/i), null);
+    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    await waitFor(() =>
+      assert.ok(
+        requests.some((path) =>
+          path.includes(`month=${encodeURIComponent(shiftMonth(todayMonth))}`),
+        ),
+      ),
+    );
+    fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
+    await waitFor(() =>
+      assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/month"))),
+    );
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
+function shiftMonth(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year!, monthNumber!, 1));
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
+}

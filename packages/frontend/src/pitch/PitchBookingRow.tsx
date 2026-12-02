@@ -1,0 +1,110 @@
+import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+import { formatPitchCalendarTime } from "./pitch-calendar-time";
+import { formatPitchHourlyRate } from "./pricing";
+
+type Props = {
+  readonly slot: PitchOwnerCalendarSlot;
+  readonly timeZone: string | null;
+  readonly expanded: boolean;
+  readonly booking: PitchBookingReadItem | null;
+  readonly onToggle: (slot: PitchOwnerCalendarSlot) => void;
+};
+
+function label(slot: PitchOwnerCalendarSlot) {
+  switch (slot.status) {
+    case "AVAILABLE":
+      return "Available";
+    case "RESERVED":
+      return "Reserved";
+    case "CONFIRMED_FREE":
+      return "Confirmed · free";
+    case "COMPLETED":
+      return "Completed booking";
+    case "BLOCKED":
+      return slot.reason
+        ? `Blocked · ${slot.reason.replaceAll("_", " ").toLowerCase()}`
+        : "Blocked";
+    case "CLOSED":
+      return "Closed · no opening hours";
+  }
+}
+
+function price(booking: PitchBookingReadItem) {
+  return `${formatPitchHourlyRate(booking.quotedPriceMinor, booking.quotedCurrency)} ${booking.quotedCurrency}`;
+}
+
+export function PitchBookingRow({ slot, timeZone, expanded, booking, onToggle }: Props) {
+  const expandable = "bookingId" in slot;
+  const content = (
+    <>
+      <span className="pitch-owner-calendar__slot-time">
+        {"startsAt" in slot
+          ? `${formatPitchCalendarTime(slot.startsAt, timeZone)}–${formatPitchCalendarTime(slot.endsAt, timeZone)}`
+          : ""}
+      </span>
+      <span className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}`}>
+        {label(slot)}
+      </span>
+      {slot.status === "RESERVED" || slot.status === "COMPLETED" ? (
+        <span className="pitch-owner-calendar__price">
+          {formatPitchHourlyRate(slot.amountMinor, slot.currency)} {slot.currency}
+        </span>
+      ) : null}
+    </>
+  );
+  return (
+    <div className="pitch-owner-calendar__slot-wrap">
+      {expandable ? (
+        <button
+          type="button"
+          className="pitch-owner-calendar__slot pitch-owner-calendar__slot--booking"
+          aria-expanded={expanded}
+          aria-label={`${label(slot)}, ${"startsAt" in slot ? formatPitchCalendarTime(slot.startsAt, timeZone) : ""}. ${expanded ? "Hide" : "Show"} reservation details`}
+          onClick={() => onToggle(slot)}
+        >
+          {content}
+        </button>
+      ) : (
+        <div
+          className={`pitch-owner-calendar__slot pitch-owner-calendar__slot--${slot.status.toLowerCase()}`}
+        >
+          {content}
+        </div>
+      )}
+      {expanded ? (
+        <div className="pitch-owner-calendar__booking-card">
+          {!booking ? (
+            <p role="status">Loading reservation details…</p>
+          ) : (
+            <>
+              <strong>
+                {booking.place.name} · {booking.resource.name}
+              </strong>
+              {booking.viewerRole === "OWNER" && booking.customer ? (
+                <div className="pitch-owner-calendar__customer">
+                  {booking.customer.photoUrl ? (
+                    <img src={booking.customer.photoUrl} alt="" />
+                  ) : null}
+                  <span>
+                    {booking.customer.displayName ?? booking.customer.username ?? "Customer"}
+                    {booking.customer.username ? <small>@{booking.customer.username}</small> : null}
+                  </span>
+                </div>
+              ) : null}
+              <span>
+                {price(booking)} · {booking.durationMinutes} minutes
+              </span>
+              <span className="muted">
+                {booking.status === "COMPLETED"
+                  ? "Completed"
+                  : slot.status === "CONFIRMED_FREE"
+                    ? "Confirmed free booking"
+                    : "Reserved"}
+              </span>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
