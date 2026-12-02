@@ -4,7 +4,6 @@ import type {
   PitchBookingReadItem,
   PitchBookingReadPage,
   PitchBookingSummary,
-  PitchRentalQuote,
 } from "@hooma/contracts/pitch";
 import type {
   PitchRentalConflict,
@@ -22,7 +21,8 @@ export type PitchBookingCreateOutcome =
   | { readonly kind: "IDEMPOTENT"; readonly booking: PitchBookingSummary }
   | { readonly kind: "PRICE_CHANGED" }
   | { readonly kind: "QUOTE_REQUIRED" }
-  | { readonly kind: "PAYMENTS_UNAVAILABLE"; readonly quote: PitchRentalQuote }
+  | { readonly kind: "PAYMENT_METHOD_REQUIRED" }
+  | { readonly kind: "PAYMENT_METHOD_NOT_APPLICABLE" }
   | {
       readonly kind: "REJECTED";
       readonly outcome: Exclude<PitchRentalQuoteOutcome, { kind: "QUOTED" }>;

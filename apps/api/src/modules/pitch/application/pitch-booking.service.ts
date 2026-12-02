@@ -13,9 +13,10 @@ import { calculatePitchRentalQuote } from "./pitch-rental-quote.policy.js";
 import { PitchBookingError } from "./pitch-booking.error.js";
 import type { PitchBookingRepository } from "./pitch-booking.repository.js";
 
-export type PitchBookingCreateResult =
-  | { readonly kind: "CREATED" | "IDEMPOTENT"; readonly booking: PitchBookingSummary }
-  | { readonly kind: "PAYMENTS_UNAVAILABLE"; readonly quote: PitchRentalQuote };
+export type PitchBookingCreateResult = {
+  readonly kind: "CREATED" | "IDEMPOTENT";
+  readonly booking: PitchBookingSummary;
+};
 
 export class PitchBookingService {
   constructor(
@@ -81,8 +82,18 @@ export class PitchBookingService {
           PITCH_BOOKING_QUOTE_REQUIRED_CODE,
           "A current server quote must be reviewed before this reservation can be created.",
         );
-      case "PAYMENTS_UNAVAILABLE":
-        return outcome;
+      case "PAYMENT_METHOD_REQUIRED":
+        throw new PitchBookingError(
+          400,
+          "PITCH_PAYMENT_METHOD_REQUIRED",
+          "Choose Cash or payment by phone for this paid reservation",
+        );
+      case "PAYMENT_METHOD_NOT_APPLICABLE":
+        throw new PitchBookingError(
+          400,
+          "PITCH_PAYMENT_METHOD_NOT_APPLICABLE",
+          "A payment method cannot be selected for a free reservation",
+        );
       case "RESOURCE_NOT_FOUND":
         throw new PitchBookingError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
       case "IDEMPOTENCY_KEY_REUSED":

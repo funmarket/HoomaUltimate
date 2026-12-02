@@ -64,6 +64,8 @@ test("Pitch calendar is owner-authorized and reflects opening hours bookings and
       durationMinutes: 60,
       quotedPriceMinor: 10_000,
       quotedCurrency: "TND",
+      paymentMethod: "CASH",
+      paymentStatus: "UNPAID",
       idempotencyKey: `ec8b321a-8212-4a6f-8f1d-${suffix.padEnd(12, "0").slice(0, 12)}`,
       status: "ACTIVE",
     },

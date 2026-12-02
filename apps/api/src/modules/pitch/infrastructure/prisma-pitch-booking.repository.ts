@@ -30,6 +30,8 @@ const bookingSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   durationMinutes: true,
   quotedPriceMinor: true,
   quotedCurrency: true,
+  paymentMethod: true,
+  paymentStatus: true,
   status: true,
   createdAt: true,
   resource: { select: { pitchCapability: { select: { placeId: true } } } },
@@ -43,6 +45,8 @@ const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   durationMinutes: true,
   quotedPriceMinor: true,
   quotedCurrency: true,
+  paymentMethod: true,
+  paymentStatus: true,
   status: true,
   createdAt: true,
   bookedByUser: {
@@ -100,6 +104,8 @@ function toReadItem(
     durationMinutes: row.durationMinutes,
     quotedPriceMinor: row.quotedPriceMinor,
     quotedCurrency: pitchRentalCurrencySchema.parse(row.quotedCurrency) as PitchRentalCurrency,
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
     createdAt: row.createdAt.toISOString(),
     resource: {
       id: row.resource.id,
@@ -290,9 +296,11 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
           ) {
             return { kind: "PRICE_CHANGED" };
           }
-          // Paid reservations are not held: canonical payment orchestration is not enabled yet.
-          if (outcome.quote.amountMinor > 0) {
-            return { kind: "PAYMENTS_UNAVAILABLE", quote: outcome.quote };
+          if (outcome.quote.amountMinor > 0 && !input.paymentMethod) {
+            return { kind: "PAYMENT_METHOD_REQUIRED" };
+          }
+          if (outcome.quote.amountMinor === 0 && input.paymentMethod) {
+            return { kind: "PAYMENT_METHOD_NOT_APPLICABLE" };
           }
           const booking = await tx.pitchBooking.create({
             data: {
@@ -303,6 +311,8 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
               durationMinutes: outcome.quote.durationMinutes,
               quotedPriceMinor: outcome.quote.amountMinor,
               quotedCurrency: outcome.quote.currency,
+              paymentMethod: input.paymentMethod ?? null,
+              paymentStatus: outcome.quote.amountMinor > 0 ? "UNPAID" : "NOT_REQUIRED",
               idempotencyKey: input.idempotencyKey,
               status: "ACTIVE",
             },
@@ -322,6 +332,8 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
                 durationMinutes: outcome.quote.durationMinutes,
                 quotedPriceMinor: outcome.quote.amountMinor,
                 quotedCurrency: outcome.quote.currency,
+                paymentMethod: booking.paymentMethod,
+                paymentStatus: booking.paymentStatus,
               },
             },
             tx,
@@ -490,6 +502,8 @@ function toSummary(row: SelectedBooking): PitchBookingSummary {
     durationMinutes: row.durationMinutes,
     quotedPriceMinor: row.quotedPriceMinor,
     quotedCurrency: row.quotedCurrency as PitchBookingSummary["quotedCurrency"],
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
   };
@@ -505,7 +519,8 @@ function sameRequest(
     row.resourceId === resourceId &&
     row.resource.pitchCapability.placeId === placeId &&
     row.startsAt.toISOString() === new Date(input.startsAt).toISOString() &&
-    row.durationMinutes === input.durationMinutes
+    row.durationMinutes === input.durationMinutes &&
+    row.paymentMethod === (input.paymentMethod ?? null)
   );
 }
 

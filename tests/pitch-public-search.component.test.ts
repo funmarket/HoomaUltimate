@@ -21,6 +21,8 @@ test("public Pitch search restores its URL filters and preserves booking intent 
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
+  const bookingBodies: Record<string, unknown>[] = [];
+  let quoteAmountMinor = 0;
   let signInHref = "";
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
@@ -29,7 +31,7 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
     if (url.pathname.endsWith("/pitch/search")) {
@@ -42,13 +44,14 @@ test("public Pitch search restores its URL filters and preserves booking intent 
         startsAt: "2030-06-12T18:00:00.000Z",
         endsAt: "2030-06-12T19:00:00.000Z",
         durationMinutes: 60,
-        amountMinor: 0,
+        amountMinor: quoteAmountMinor,
         currency: "TND",
         countryCode: "TN",
         timeZone: "Africa/Tunis",
       });
     }
     if (url.pathname.endsWith("/resources/field-1/bookings")) {
+      bookingBodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
       return Response.json(
         { error: { code: "AUTH_REQUIRED", message: "Sign in required" } },
         { status: 401 },
@@ -110,6 +113,20 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     assert.ok(returnTo?.includes("q=Tunis"));
     assert.ok(returnTo?.includes("bookResource=field-1"));
     assert.ok(returnTo?.includes("bookStartsAt="));
+
+    fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
+    quoteAmountMinor = 5000;
+    fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
+    await waitFor(() => assert.ok(view.getByLabelText("Payment arrangement")));
+    fireEvent.change(view.getByLabelText("Payment arrangement"), {
+      target: { value: "PAY_BY_PHONE" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
+    await waitFor(() => assert.equal(bookingBodies.length, 2));
+    assert.equal(bookingBodies[0]?.paymentMethod, undefined);
+    assert.equal(bookingBodies[1]?.paymentMethod, "PAY_BY_PHONE");
+    const paidReturnTo = new URLSearchParams(signInHref.split("?")[1]).get("returnTo");
+    assert.ok(paidReturnTo?.includes("bookPaymentMethod=PAY_BY_PHONE"));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -219,7 +236,8 @@ test("changed server quote is displayed without automatically creating a second 
     assert.equal(bookingInput?.expectedAmountMinor, 0);
     assert.equal(bookingInput?.expectedCurrency, "TND");
     assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /3.*TND/);
-    assert.ok(view.getByText(/Paid reservations are not available yet/i));
+    assert.ok(view.getByLabelText("Payment arrangement"));
+    assert.ok(view.getByRole("button", { name: "Reserve with Cash" }));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

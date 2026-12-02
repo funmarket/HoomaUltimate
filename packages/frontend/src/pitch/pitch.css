@@ -209,6 +209,29 @@
   gap: 9px;
 }
 
+.pitch-reservation-confirmation__method {
+  display: grid;
+  gap: 6px;
+  color: var(--hooma-ui-text);
+  font-weight: 700;
+}
+
+.pitch-reservation-confirmation__method select {
+  min-height: var(--hooma-ui-touch-target);
+  padding: 8px 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+
+.pitch-reservation-confirmation__method small {
+  max-width: 32ch;
+  color: var(--hooma-ui-text-secondary);
+  font-weight: 400;
+}
+
 .pitch-reservation-confirmation__actions button,
 .pitch-reservation-confirmation__actions a {
   min-height: var(--hooma-ui-touch-target);
