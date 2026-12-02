@@ -49,11 +49,12 @@ import type {
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
-import type { RideStaticMapProvider } from "../apps/api/src/modules/rides/application/ride-map-preview.js";
+import type { RideLocationProvider } from "../apps/api/src/modules/rides/application/ride-map-preview.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
 const now = new Date("2026-08-30T12:00:00.000Z").toISOString();
+const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const textDecoder = new TextDecoder();
 
 test("RideService derives driver identity and validates Event destination before creating an offer", async () => {
@@ -512,7 +513,7 @@ test("RideService renders public and exact static Ride map previews through the 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
   assert.equal(publicPreview.contentType, "image/svg+xml");
   const publicPreviewBody = textDecoder.decode(publicPreview.body);
-  assert.match(publicPreviewBody, /PUBLIC PREVIEW/);
+  assert.match(publicPreviewBody, /SCHEMATIC PREVIEW/);
   assert.match(publicPreviewBody, /Stade Olympique de Rades/);
   assert.doesNotMatch(publicPreviewBody, /36\.8/);
   assert.doesNotMatch(publicPreviewBody, /10\.18/);
@@ -542,14 +543,13 @@ test("RideService renders public and exact static Ride map previews through the 
   );
 });
 
-test("RideService uses configured static map provider and falls back only when it has no image", async () => {
-  const provider = new FakeRideStaticMapProvider();
+test("RideService keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
+  const provider = new FakeRideLocationProvider();
   const fixture = createServiceFixture(provider);
 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
-  assert.equal(publicPreview.contentType, "image/png");
-  assert.deepEqual([...publicPreview.body], [1, 2, 3]);
-  assert.equal(provider.publicSearchText, "Stade Olympique de Rades");
+  assert.equal(publicPreview.contentType, "image/svg+xml");
+  assert.match(textDecoder.decode(publicPreview.body), /SCHEMATIC PREVIEW/);
 
   fixture.meetingPoints.authorizedResult = {
     id: "meeting-1",
@@ -561,8 +561,8 @@ test("RideService uses configured static map provider and falls back only when i
     updatedAt: now,
   };
   const exactPreview = await fixture.service.getMeetingPointMapPreview("passenger-1", "part-1");
-  assert.equal(exactPreview.contentType, "image/png");
-  assert.deepEqual(provider.privateCoordinates, { latitude: 36.8, longitude: 10.18 });
+  assert.equal(exactPreview.contentType, "image/svg+xml");
+  assert.match(textDecoder.decode(exactPreview.body), /PRIVATE EXACT PREVIEW/);
 });
 
 test("RideService exposes public destination coordinates only through the map projection", async () => {
@@ -581,12 +581,35 @@ test("RideService exposes public destination coordinates only through the map pr
   assert.equal("latitude" in (await fixture.service.getPublicOffer("offer-1")), false);
 });
 
+test("RideService reports unavailable geocoding instead of returning a successful empty search", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    fixture.service.searchRideLocations("Tunis"),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+  );
+  await assert.rejects(
+    fixture.service.reverseRideLocation(36, 10),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+  );
+});
+
+test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
+  const fixture = createServiceFixture();
+  fixture.mapLocations.missing = true;
+  await assert.rejects(
+    fixture.service.getPublicOfferMapLocation("offer-1"),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_OFFER_NOT_FOUND",
+  );
+});
+
 test("RideService returns no public map location when a destination has no canonical coordinates", async () => {
   const fixture = createServiceFixture();
   assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
 });
 
-function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = null) {
+function createServiceFixture(locationProvider: RideLocationProvider | null = null) {
   const offers = new FakeRideOfferRepository();
   const requests = new FakeRideRequestRepository();
   const participations = new FakeRideParticipationRepository();
@@ -609,7 +632,7 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
     userPresentations,
     vehiclePhotos,
     storage,
-    staticMapProvider,
+    locationProvider,
     mapLocations,
   );
   return {
@@ -630,27 +653,29 @@ function createServiceFixture(staticMapProvider: RideStaticMapProvider | null = 
 
 class FakeRideDestinationMapLocationReader implements RideDestinationMapLocationReader {
   public location: PublicRideMapLocation | null = null;
+  public missing = false;
 
   async resolvePublicRideDestinationMapLocation() {
-    return this.location;
+    if (this.missing) return null;
+    const offer = publicOffer();
+    const destinationLabel =
+      offer.destination.type === "CUSTOM" ? offer.destination.label : "Public stadium";
+    return {
+      destinationLabel: this.location?.label ?? destinationLabel,
+      originAreaLabel: offer.originAreaLabel,
+      searchText: this.location?.label ?? destinationLabel,
+      location: this.location,
+    };
   }
 }
 
-class FakeRideStaticMapProvider implements RideStaticMapProvider {
-  public publicSearchText: string | null = null;
-  public privateCoordinates: { readonly latitude: number; readonly longitude: number } | null =
-    null;
-
-  async renderPublicDestinationMap(input: { readonly searchText: string }) {
-    this.publicSearchText = input.searchText;
-    return { contentType: "image/png", body: Uint8Array.of(1, 2, 3) };
+class FakeRideLocationProvider implements RideLocationProvider {
+  async searchLocations() {
+    return [];
   }
 
-  async renderPrivateMeetingPointMap(input: {
-    readonly coordinates: { readonly latitude: number; readonly longitude: number } | null;
-  }) {
-    this.privateCoordinates = input.coordinates;
-    return input.coordinates ? { contentType: "image/png", body: Uint8Array.of(4, 5, 6) } : null;
+  async reverseLocation() {
+    return null;
   }
 }
 
@@ -1006,7 +1031,7 @@ function requestCreateInput(): RideRequestCreateInput {
     desiredDepartureAt: now,
     passengerCount: 1,
     note: null,
-    expiresAt: now,
+    expiresAt: futureExpiry,
   };
 }
 
@@ -1082,3 +1107,53 @@ function meetingPoint(): RideMeetingPoint {
     updatedAt: now,
   };
 }
+
+test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
+  const { OpenStreetMapRideLocationProvider } =
+    await import("../apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.js");
+  const provider = new OpenStreetMapRideLocationProvider({
+    baseUrl: "https://nominatim.openstreetmap.org",
+    userAgent: "HOOMA Ride (https://hooma.example.test)",
+    redis: {
+      command: async (parts) => (parts[0] === "EVAL" ? 0 : null),
+    } as never,
+    fetcher: async () => Response.json({ error: "private provider body" }, { status: 403 }),
+  });
+  const fixture = createServiceFixture(provider);
+  const warnings: unknown[][] = [];
+  const previousWarn = console.warn;
+  console.warn = (...values) => {
+    warnings.push(values);
+  };
+  try {
+    await assert.rejects(
+      fixture.service.searchRideLocations("Private street"),
+      (error: unknown) =>
+        error instanceof RideError &&
+        error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE" &&
+        error.message === "Ride location search is temporarily unavailable",
+    );
+    await assert.rejects(
+      fixture.service.reverseRideLocation(36, 10),
+      (error: unknown) =>
+        error instanceof RideError &&
+        error.message === "Ride address lookup is temporarily unavailable",
+    );
+    assert.deepEqual(warnings, [
+      [
+        "Ride location provider failure",
+        { provider: "openstreetmap", operation: "search", category: "http_error", status: 403 },
+      ],
+      [
+        "Ride location provider failure",
+        { provider: "openstreetmap", operation: "reverse", category: "http_error", status: 403 },
+      ],
+    ]);
+    assert.doesNotMatch(
+      JSON.stringify(warnings),
+      /Private street|private provider body|36\.8|10\.18|private-key/,
+    );
+  } finally {
+    console.warn = previousWarn;
+  }
+});

@@ -19,7 +19,7 @@ test("Pitch detail owns the contextual claim and verified-owner management entry
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   const css = source("packages/frontend/src/pitch/pitch.css");
 
-  assert.match(detail, /placesApi\.claimOwnership\(placeId/);
+  assert.match(detail, /placesApi\.claimOwnership\(claimPlaceId/);
   assert.match(detail, />\s*Own this pitch\?\s*</);
   assert.match(detail, /placesApi\s*\.ownershipStatus\(placeId\)/);
   assert.doesNotMatch(detail, /placesApi\s*\.manage\(placeId\)/);

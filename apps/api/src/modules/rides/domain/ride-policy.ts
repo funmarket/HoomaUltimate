@@ -27,15 +27,16 @@ export class RidePolicyError extends Error {
   }
 }
 
-export const RIDE_OFFER_TERMINAL_STATUSES = ["CANCELLED", "COMPLETED"] as const;
+export const RIDE_OFFER_TERMINAL_STATUSES = ["CANCELLED", "EXPIRED", "COMPLETED"] as const;
 export const RIDE_REQUEST_TERMINAL_STATUSES = ["CANCELLED", "EXPIRED", "COMPLETED"] as const;
 export const RIDE_PARTICIPATION_TERMINAL_STATUSES = ["REJECTED", "CANCELLED", "COMPLETED"] as const;
 
 const rideOfferTransitions: Record<RideOfferStatus, readonly RideOfferStatus[]> = {
-  OPEN: ["FULL", "DEPARTED", "CANCELLED", "COMPLETED"],
-  FULL: ["OPEN", "DEPARTED", "CANCELLED", "COMPLETED"],
+  OPEN: ["FULL", "DEPARTED", "CANCELLED", "EXPIRED"],
+  FULL: ["OPEN", "DEPARTED", "CANCELLED", "EXPIRED"],
   DEPARTED: ["COMPLETED"],
   CANCELLED: [],
+  EXPIRED: [],
   COMPLETED: [],
 };
 
@@ -174,6 +175,7 @@ export function assertRideParticipationStatusTransition(
 
 export interface RidePublicOfferProjectionInput extends PublicRideOffer {
   readonly driverUserId?: string;
+  readonly originLocation?: unknown;
   readonly exactMeetingPoint?: unknown;
   readonly meetingPoint?: unknown;
   readonly participations?: unknown;
