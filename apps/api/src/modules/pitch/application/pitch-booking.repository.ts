@@ -20,6 +20,8 @@ export type PitchBookingEvaluation = (
 export type PitchBookingCreateOutcome =
   | { readonly kind: "CREATED"; readonly booking: PitchBookingSummary }
   | { readonly kind: "IDEMPOTENT"; readonly booking: PitchBookingSummary }
+  | { readonly kind: "PRICE_CHANGED" }
+  | { readonly kind: "QUOTE_REQUIRED" }
   | { readonly kind: "PAYMENTS_UNAVAILABLE"; readonly quote: PitchRentalQuote }
   | {
       readonly kind: "REJECTED";

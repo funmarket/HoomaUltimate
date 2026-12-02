@@ -23,7 +23,11 @@ import type {
   PitchRentalQuote,
   PublicPitch,
 } from "@hooma/contracts/pitch";
-import { request, type HoomaTransport } from "../http";
+import {
+  PITCH_BOOKING_PRICE_CHANGED_CODE,
+  PITCH_BOOKING_QUOTE_REQUIRED_CODE,
+} from "@hooma/contracts/pitch";
+import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
 
 function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string {
@@ -64,12 +68,35 @@ export function createPitchApi(transport: HoomaTransport) {
         `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
         { method: "POST", body: JSON.stringify(input) },
       ),
-    createBooking: (placeId: string, resourceId: string, input: PitchBookingCreateInput) =>
-      request<PitchBookingSummary>(
-        transport,
-        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/bookings`,
-        { method: "POST", body: JSON.stringify(input) },
-      ),
+    createBooking: async (placeId: string, resourceId: string, input: PitchBookingCreateInput) => {
+      try {
+        return await request<PitchBookingSummary>(
+          transport,
+          `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/bookings`,
+          { method: "POST", body: JSON.stringify(input) },
+        );
+      } catch (error) {
+        if (
+          error instanceof HoomaApiError &&
+          (error.code === PITCH_BOOKING_PRICE_CHANGED_CODE ||
+            error.code === PITCH_BOOKING_QUOTE_REQUIRED_CODE)
+        ) {
+          const quote = await request<PitchRentalQuote>(
+            transport,
+            `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
+            {
+              method: "POST",
+              body: JSON.stringify({
+                startsAt: input.startsAt,
+                durationMinutes: input.durationMinutes,
+              }),
+            },
+          );
+          return { kind: "PRICE_CHANGED" as const, quote };
+        }
+        throw error;
+      }
+    },
     suggestPlace: async (input: PitchPlaceSuggestionInput) => {
       const result = await request<PitchPlaceSuggestionResult>(
         transport,

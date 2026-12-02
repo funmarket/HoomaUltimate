@@ -123,6 +123,116 @@ test("public Pitch search restores its URL filters and preserves booking intent 
   }
 });
 
+test("changed server quote is displayed without automatically creating a second booking", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch?date=2030-06-12&q=Tunis&format=FIVE_V_FIVE&fromTime=18%3A00&toTime=20%3A00",
+  });
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  let quoteCount = 0;
+  let bookingCount = 0;
+  let bookingInput: Record<string, unknown> | null = null;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/pitch/search")) {
+      return Response.json({ items: [availableSlot()], nextCursor: null });
+    }
+    if (url.pathname.endsWith("/resources/field-1/quote")) {
+      quoteCount += 1;
+      return Response.json({
+        placeId: "place-1",
+        resourceId: "field-1",
+        startsAt: "2030-06-12T18:00:00.000Z",
+        endsAt: "2030-06-12T19:00:00.000Z",
+        durationMinutes: 60,
+        amountMinor: quoteCount === 1 ? 0 : 3000,
+        currency: "TND",
+        countryCode: "TN",
+        timeZone: "Africa/Tunis",
+      });
+    }
+    if (url.pathname.endsWith("/resources/field-1/bookings")) {
+      bookingCount += 1;
+      bookingInput = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json(
+        {
+          error: {
+            code: "PITCH_BOOKING_PRICE_CHANGED",
+            message:
+              "The current price or currency changed. Review the updated quote before confirming.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+    if (url.pathname.endsWith("/pitch")) return Response.json([]);
+    return Response.json({ slides: [] });
+  }) as typeof fetch;
+
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { BrowserRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+    const view = render(
+      React.createElement(
+        BrowserRouter,
+        null,
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(PitchPage),
+        ),
+      ),
+    );
+
+    fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
+    await waitFor(() => assert.equal(quoteCount, 2));
+    assert.equal(bookingCount, 1, "the refreshed quote must not be submitted automatically");
+    assert.equal(bookingInput?.expectedAmountMinor, 0);
+    assert.equal(bookingInput?.expectedCurrency, "TND");
+    assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /3.*TND/);
+    assert.ok(view.getByText(/Paid reservations are not available yet/i));
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
 function availableSlot() {
   return {
     resourceId: "field-1",

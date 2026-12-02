@@ -9,6 +9,10 @@ import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infra
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
 
 const db = getDatabaseClient();
+const acceptedQuote = (expectedAmountMinor: number, expectedCurrency = "TND") => ({
+  expectedAmountMinor,
+  expectedCurrency,
+});
 
 test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-price slots from search", async () => {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -96,16 +100,28 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         }),
       ),
     );
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, independentResource.id, {
+        startsAt: bookedAt,
+        durationMinutes: 60,
+        idempotencyKey: "e480c5c2-f5b4-4f06-bd6c-4e88b55b1eb2",
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_QUOTE_REQUIRED",
+    );
+    assert.equal(await db.pitchBooking.count({ where: { resourceId: independentResource.id } }), 0);
     const races = await Promise.allSettled([
       service.createBooking(firstBooker.id, place.id, freeResource.id, {
         startsAt: bookedAt,
         durationMinutes: 60,
         idempotencyKey: firstKey,
+        ...acceptedQuote(0),
       }),
       service.createBooking(secondBooker.id, place.id, freeResource.id, {
         startsAt: bookedAt,
         durationMinutes: 60,
         idempotencyKey: secondKey,
+        ...acceptedQuote(0),
       }),
     ]);
     const createdResult = races.find(
@@ -161,6 +177,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       startsAt: "2030-03-04T10:00:00.000Z",
       durationMinutes: 60,
       idempotencyKey: "25c1b1a3-d188-45f0-aabc-84e52d2a1191",
+      ...acceptedQuote(0),
     });
     assert.equal(adjacent.kind, "CREATED");
     const independent = await service.createBooking(
@@ -171,6 +188,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: bookedAt,
         durationMinutes: 60,
         idempotencyKey: "3a79a552-822a-4796-bac3-6e7a4371d489",
+        ...acceptedQuote(0),
       },
     );
     assert.equal(independent.kind, "CREATED");
@@ -179,9 +197,34 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       startsAt: "2030-03-04T10:00:00.000Z",
       durationMinutes: 60,
       idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
+      ...acceptedQuote(1000),
     });
     assert.equal(paid.kind, "PAYMENTS_UNAVAILABLE");
     assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 0);
+    await db.pitchResource.update({ where: { id: paidResource.id }, data: { baseRateMinor: 0 } });
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, paidResource.id, {
+        startsAt: "2030-03-04T10:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "c6d3a628-687b-4530-9c51-d1be311064f5",
+        ...acceptedQuote(1000),
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
+    );
+    assert.equal(await db.pitchBooking.count({ where: { resourceId: paidResource.id } }), 0);
+    const acceptedRefreshedFreeQuote = await service.createBooking(
+      firstBooker.id,
+      place.id,
+      paidResource.id,
+      {
+        startsAt: "2030-03-04T10:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "41c4fb44-d31f-4373-9b1e-724c42d1c5c7",
+        ...acceptedQuote(0),
+      },
+    );
+    assert.equal(acceptedRefreshedFreeQuote.kind, "CREATED");
 
     const unchangedQuote = await service.getQuote(place.id, independentResource.id, {
       startsAt: "2030-03-04T11:00:00.000Z",
@@ -197,18 +240,71 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       durationMinutes: 60,
     });
     assert.equal(currentQuote.amountMinor, 3000);
-    const repricedBooking = await service.createBooking(
-      firstBooker.id,
-      place.id,
-      independentResource.id,
+    const auditCountBeforeStaleSubmissions = await db.auditLog.count({
+      where: { actorUserId: firstBooker.id, action: "PITCH_BOOKING_CREATED" },
+    });
+    const staleQuoteInput = Object.assign(
       {
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "ea7a98cb-677d-4f0d-8a53-6dd7712c810d",
       },
+      {
+        expectedAmountMinor: unchangedQuote.amountMinor,
+        expectedCurrency: unchangedQuote.currency,
+      },
     );
-    assert.equal(repricedBooking.kind, "PAYMENTS_UNAVAILABLE");
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, independentResource.id, staleQuoteInput),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
+    );
     assert.equal(await db.pitchBooking.count({ where: { resourceId: independentResource.id } }), 1);
+    await db.pitchResource.update({
+      where: { id: independentResource.id },
+      data: { baseRateMinor: 2000 },
+    });
+    const decreasedQuote = await service.getQuote(place.id, independentResource.id, {
+      startsAt: "2030-03-04T11:00:00.000Z",
+      durationMinutes: 60,
+    });
+    assert.equal(decreasedQuote.amountMinor, 2000);
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, independentResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "c2d7bd71-e55c-4eca-8e2d-476a156d0ccb",
+        ...acceptedQuote(currentQuote.amountMinor),
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
+    );
+    await assert.rejects(
+      service.createBooking(firstBooker.id, place.id, independentResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "768b3a70-2682-48c5-a73e-5c1ff32f6945",
+        ...acceptedQuote(decreasedQuote.amountMinor, "EUR"),
+      }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
+    );
+    assert.equal(
+      await db.pitchBooking.count({
+        where: {
+          resourceId: independentResource.id,
+          startsAt: new Date("2030-03-04T11:00:00.000Z"),
+        },
+      }),
+      0,
+    );
+    assert.equal(
+      await db.auditLog.count({
+        where: { actorUserId: firstBooker.id, action: "PITCH_BOOKING_CREATED" },
+      }),
+      auditCountBeforeStaleSubmissions,
+      "stale amount and currency rejections do not write successful booking audit rows",
+    );
     const savedQuote = await db.pitchBooking.findFirstOrThrow({
       where: { id: independent.booking.id },
     });
@@ -227,6 +323,25 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       ),
       false,
     );
+
+    await db.pitchResource.update({
+      where: { id: freeResource.id },
+      data: { baseRateMinor: 5000 },
+    });
+    const replayAfterRateChange = await service.createBooking(
+      winnerUserId,
+      place.id,
+      freeResource.id,
+      {
+        startsAt: bookedAt,
+        durationMinutes: 60,
+        idempotencyKey: winnerKey,
+        ...acceptedQuote(0),
+      },
+    );
+    assert.equal(replayAfterRateChange.kind, "IDEMPOTENT");
+    if (replayAfterRateChange.kind === "IDEMPOTENT")
+      assert.equal(replayAfterRateChange.booking.id, created.booking.id);
 
     await db.placeCapability.update({ where: { id: capabilityId }, data: { status: "PENDING" } });
     await assert.rejects(

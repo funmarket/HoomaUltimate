@@ -1,4 +1,6 @@
 import {
+  PITCH_BOOKING_PRICE_CHANGED_CODE,
+  PITCH_BOOKING_QUOTE_REQUIRED_CODE,
   pitchBookingCreateSchema,
   pitchBookingHistoryQuerySchema,
   type PitchBookingCreateInput,
@@ -67,6 +69,18 @@ export class PitchBookingService {
       case "CREATED":
       case "IDEMPOTENT":
         return outcome;
+      case "PRICE_CHANGED":
+        throw new PitchBookingError(
+          409,
+          PITCH_BOOKING_PRICE_CHANGED_CODE,
+          "The current price or currency changed. Review the updated quote before confirming.",
+        );
+      case "QUOTE_REQUIRED":
+        throw new PitchBookingError(
+          409,
+          PITCH_BOOKING_QUOTE_REQUIRED_CODE,
+          "A current server quote must be reviewed before this reservation can be created.",
+        );
       case "PAYMENTS_UNAVAILABLE":
         return outcome;
       case "RESOURCE_NOT_FOUND":

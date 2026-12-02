@@ -11,7 +11,7 @@ import type { PitchScheduleService } from "../apps/api/src/modules/pitch/applica
 import type { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
 import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 
-test("member booking route uses authenticated identity and never accepts client pricing", async () => {
+test("member booking route accepts quote comparisons but never accepts client prices", async () => {
   const calls: unknown[] = [];
   const bookings = {
     async createBooking(userId: string, placeId: string, resourceId: string, input: unknown) {
@@ -79,6 +79,8 @@ test("member booking route uses authenticated identity and never accepts client 
         startsAt: "2030-03-04T09:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+        expectedAmountMinor: 1000,
+        expectedCurrency: "TND",
       }),
     });
     assert.equal(success.status, 201);
@@ -91,6 +93,8 @@ test("member booking route uses authenticated identity and never accepts client 
           startsAt: "2030-03-04T09:00:00.000Z",
           durationMinutes: 60,
           idempotencyKey: "60e14e64-6aee-4820-b42b-1ff13d61053a",
+          expectedAmountMinor: 1000,
+          expectedCurrency: "TND",
         },
       ],
     ]);

@@ -281,6 +281,15 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
           ]);
           const outcome = evaluate(facts, [...blocks, ...bookings]);
           if (outcome.kind !== "QUOTED") return { kind: "REJECTED", outcome };
+          if (input.expectedAmountMinor === undefined || input.expectedCurrency === undefined) {
+            return { kind: "QUOTE_REQUIRED" };
+          }
+          if (
+            outcome.quote.amountMinor !== input.expectedAmountMinor ||
+            outcome.quote.currency !== input.expectedCurrency
+          ) {
+            return { kind: "PRICE_CHANGED" };
+          }
           // Paid reservations are not held: canonical payment orchestration is not enabled yet.
           if (outcome.quote.amountMinor > 0) {
             return { kind: "PAYMENTS_UNAVAILABLE", quote: outcome.quote };

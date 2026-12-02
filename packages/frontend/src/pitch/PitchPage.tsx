@@ -112,11 +112,18 @@ export function PitchPage() {
       return next;
     });
     try {
-      await api.createBooking(slot.place.id, slot.resourceId, {
+      const created = await api.createBooking(slot.place.id, slot.resourceId, {
         startsAt: slot.startsAt,
         durationMinutes: slot.slotDurationMinutes,
         idempotencyKey: crypto.randomUUID(),
+        expectedAmountMinor: quotedBooking.quote.amountMinor,
+        expectedCurrency: quotedBooking.quote.currency,
       });
+      if ("kind" in created && created.kind === "PRICE_CHANGED") {
+        setQuotedBooking({ slot, quote: created.quote });
+        setBookingMessage("The price changed. Review the updated quote and confirm again.");
+        return;
+      }
       setBookingMessage("Your reservation is confirmed.");
       setAvailability((current) =>
         current

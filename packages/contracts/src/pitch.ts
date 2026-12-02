@@ -308,9 +308,26 @@ export const pitchRentalQuoteSchema = z
     timeZone: z.string().min(1),
   })
   .strict();
+export const PITCH_BOOKING_PRICE_CHANGED_CODE = "PITCH_BOOKING_PRICE_CHANGED" as const;
+export const PITCH_BOOKING_QUOTE_REQUIRED_CODE = "PITCH_BOOKING_QUOTE_REQUIRED" as const;
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
-  .extend({ idempotencyKey: z.string().uuid() })
-  .strict();
+  .extend({
+    idempotencyKey: z.string().uuid(),
+    expectedAmountMinor: z.number().int().nonnegative().optional(),
+    expectedCurrency: pitchRentalCurrencySchema.optional(),
+  })
+  .strict()
+  .superRefine((input, context) => {
+    if ((input.expectedAmountMinor === undefined) !== (input.expectedCurrency === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [
+          input.expectedAmountMinor === undefined ? "expectedAmountMinor" : "expectedCurrency",
+        ],
+        message: "Expected amount and currency must be provided together",
+      });
+    }
+  });
 export const pitchBookingStatusSchema = z.enum(["ACTIVE", "CANCELLED", "COMPLETED"]);
 export const pitchBookingSummarySchema = z
   .object({
