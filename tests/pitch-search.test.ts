@@ -35,7 +35,7 @@ const candidate: PitchSearchCandidate = {
 };
 
 function repository(overrides: Partial<PitchSearchRepository> = {}) {
-  const calls = { candidates: 0, schedules: 0, blocks: 0, rates: 0 };
+  const calls = { candidates: 0, schedules: 0, blocks: 0, bookings: 0, rates: 0 };
   const value: PitchSearchRepository = {
     async listCandidates() {
       calls.candidates += 1;
@@ -57,6 +57,11 @@ function repository(overrides: Partial<PitchSearchRepository> = {}) {
           endsAt: new Date("2030-03-04T11:00:00Z"),
         },
       ];
+    },
+    async listActiveBookings(resourceIds) {
+      calls.bookings += 1;
+      assert.deepEqual(resourceIds, [candidate.resourceId]);
+      return [];
     },
     async listRateRules(resourceIds) {
       calls.rates += 1;
@@ -124,7 +129,7 @@ test("availability uses batch reads, venue-local slots, peak rates, and excludes
       ["10:00", 15_000],
     ],
   );
-  assert.deepEqual(calls, { candidates: 1, schedules: 1, blocks: 1, rates: 1 });
+  assert.deepEqual(calls, { candidates: 1, schedules: 1, blocks: 1, bookings: 1, rates: 1 });
   assert.equal(pitchAvailabilitySearchResultSchema.safeParse(result).success, true);
 });
 
@@ -143,4 +148,32 @@ test("availability response contract rejects private booking or payment fields",
         false,
       );
     });
+});
+
+test("availability search excludes slots occupied by active Pitch bookings", async () => {
+  const { value } = repository({
+    async listActiveBlocks() {
+      return [];
+    },
+    async listActiveBookings() {
+      return [
+        {
+          resourceId: candidate.resourceId,
+          startsAt: new Date("2030-03-04T08:00:00Z"),
+          endsAt: new Date("2030-03-04T09:00:00Z"),
+        },
+      ];
+    },
+  });
+  const result = await new PitchSearchService(value).search(
+    pitchAvailabilitySearchQuerySchema.parse({
+      date: "2030-03-04",
+      fromTime: "09:00",
+      toTime: "12:00",
+    }),
+  );
+  assert.deepEqual(
+    result.items.map(({ localStart }) => localStart),
+    ["10:00", "11:00"],
+  );
 });

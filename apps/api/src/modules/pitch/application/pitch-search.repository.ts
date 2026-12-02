@@ -40,6 +40,8 @@ export type PitchSearchBlock = {
   readonly endsAt: Date;
 };
 
+export type PitchSearchBooking = PitchSearchBlock;
+
 export type PitchSearchRateRule = PitchRateRule & { readonly resourceId: string };
 
 export interface PitchSearchRepository {
@@ -55,6 +57,11 @@ export interface PitchSearchRepository {
     startsAt: Date,
     endsAt: Date,
   ): Promise<readonly PitchSearchBlock[]>;
+  listActiveBookings(
+    resourceIds: readonly string[],
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<readonly PitchSearchBooking[]>;
   listRateRules(
     resourceIds: readonly string[],
   ): Promise<readonly (PitchRateRule & { readonly resourceId: string })[]>;

@@ -57,6 +57,13 @@ export class PitchResourceService {
         "Archived Pitch resources cannot be edited",
       );
     }
+    if (result.kind === "ACTIVE_BOOKING_CONFLICT") {
+      throw new PitchResourceError(
+        409,
+        "PITCH_ACTIVE_BOOKING_CONFLICT",
+        "This change conflicts with an active Pitch booking",
+      );
+    }
     if (result.kind !== "SAVED") this.throwOwnerRequired();
     return result.resource;
   }
@@ -74,6 +81,13 @@ export class PitchResourceService {
         409,
         "PITCH_RESOURCE_ARCHIVED",
         "Pitch resource is already archived",
+      );
+    }
+    if (result.kind === "ACTIVE_BOOKING_CONFLICT") {
+      throw new PitchResourceError(
+        409,
+        "PITCH_ACTIVE_BOOKING_CONFLICT",
+        "Cancel or complete active Pitch bookings before archiving this resource",
       );
     }
     if (result.kind !== "SAVED") this.throwOwnerRequired();

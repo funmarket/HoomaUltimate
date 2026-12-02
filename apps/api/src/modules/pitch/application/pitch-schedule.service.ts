@@ -163,6 +163,12 @@ export class PitchScheduleService {
           "PITCH_SCHEDULE_BLOCK_CANCELLED",
           "Pitch schedule block is already cancelled",
         );
+      case "ACTIVE_BOOKING_CONFLICT":
+        throw new PitchScheduleError(
+          409,
+          "PITCH_ACTIVE_BOOKING_CONFLICT",
+          "This change conflicts with an active Pitch booking",
+        );
     }
   }
 }

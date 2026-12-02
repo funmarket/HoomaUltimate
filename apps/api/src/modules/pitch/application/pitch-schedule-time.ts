@@ -39,6 +39,22 @@ function localParts(instant: number, timeZone: string): LocalDateTime {
   };
 }
 
+export function pitchVenueDateTimeFromInstant(
+  instant: Date,
+  timeZone: string,
+): { readonly date: string; readonly minute: number } | null {
+  if (!Number.isFinite(instant.getTime())) return null;
+  try {
+    const local = localParts(instant.getTime(), timeZone);
+    return {
+      date: `${local.year.toString().padStart(4, "0")}-${local.month.toString().padStart(2, "0")}-${local.day.toString().padStart(2, "0")}`,
+      minute: local.minute,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function nextLocalDate(date: string): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return null;

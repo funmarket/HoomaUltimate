@@ -6,6 +6,7 @@ import type {
 } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
+import { pitchBookingFitsSchedule } from "../application/pitch-rental-quote.policy.js";
 import {
   lockApprovedPitchForVerifiedOwner,
   lockPitchResourceForMutation,
@@ -137,6 +138,34 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
         where: { id: resourceId },
         select: pitchResourceSelect,
       });
+      if (input.slotDurationMinutes !== undefined) {
+        const scheduleState = await tx.pitchResource.findUniqueOrThrow({
+          where: { id: resourceId },
+          select: {
+            schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
+            pitchCapability: { select: { place: { select: { timezone: true } } } },
+          },
+        });
+        const activeBookings = await tx.pitchBooking.findMany({
+          where: { resourceId, status: "ACTIVE" },
+          select: { startsAt: true, endsAt: true, durationMinutes: true },
+        });
+        const timeZone = scheduleState.pitchCapability.place.timezone;
+        if (
+          !timeZone ||
+          activeBookings.some(
+            (booking) =>
+              !pitchBookingFitsSchedule(
+                scheduleState.schedules,
+                booking,
+                timeZone,
+                input.slotDurationMinutes!,
+              ),
+          )
+        ) {
+          return { kind: "ACTIVE_BOOKING_CONFLICT" };
+        }
+      }
       const data: Prisma.PitchResourceUpdateInput = {};
       if (input.name !== undefined) data.name = input.name;
       if (input.format !== undefined) data.format = input.format;
@@ -177,6 +206,11 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
       const { pitchCapabilityId } = authority;
       const lock = await lockPitchResourceForMutation(tx, pitchCapabilityId, resourceId);
       if (lock.kind !== "LOCKED") return lock;
+      const activeBooking = await tx.pitchBooking.findFirst({
+        where: { resourceId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (activeBooking) return { kind: "ACTIVE_BOOKING_CONFLICT" };
       const current = await tx.pitchResource.findUniqueOrThrow({
         where: { id: resourceId },
         select: pitchResourceSelect,

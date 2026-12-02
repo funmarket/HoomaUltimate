@@ -47,6 +47,7 @@ test("Pitch schedule and block routes pass authenticated owner scope and validat
       {} as PitchResourceService,
       schedules,
       {} as never,
+      {} as never,
     ),
   );
   app.use(

@@ -287,6 +287,44 @@ export const pitchAvailabilitySearchResultSchema = z
     nextCursor: z.string().nullable(),
   })
   .strict();
+
+export const pitchRentalQuoteRequestSchema = z
+  .object({
+    startsAt: z.string().datetime({ offset: true }),
+    durationMinutes: z.number().int().min(1).max(1440),
+  })
+  .strict();
+export const pitchRentalQuoteSchema = z
+  .object({
+    placeId: z.string().min(1),
+    resourceId: z.string().min(1),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    durationMinutes: z.number().int().positive(),
+    amountMinor: z.number().int().nonnegative(),
+    currency: pitchRentalCurrencySchema,
+    countryCode: z.string().regex(/^[A-Z]{2}$/),
+    timeZone: z.string().min(1),
+  })
+  .strict();
+export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
+  .extend({ idempotencyKey: z.string().uuid() })
+  .strict();
+export const pitchBookingStatusSchema = z.enum(["ACTIVE", "CANCELLED", "COMPLETED"]);
+export const pitchBookingSummarySchema = z
+  .object({
+    id: z.string().min(1),
+    resourceId: z.string().min(1),
+    placeId: z.string().min(1),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    durationMinutes: z.number().int().positive(),
+    quotedPriceMinor: z.number().int().nonnegative(),
+    quotedCurrency: pitchRentalCurrencySchema,
+    status: pitchBookingStatusSchema,
+    createdAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
 export const pitchResourcePricingUpdateSchema = z
   .object({
     baseRateMinor: z.number().int().min(0).max(100_000_000).nullable(),
@@ -323,6 +361,11 @@ export type PitchRateRule = z.infer<typeof pitchRateRuleSchema>;
 export type PitchAvailabilitySearchQuery = z.infer<typeof pitchAvailabilitySearchQuerySchema>;
 export type PitchAvailableSlot = z.infer<typeof pitchAvailableSlotSchema>;
 export type PitchAvailabilitySearchResult = z.infer<typeof pitchAvailabilitySearchResultSchema>;
+export type PitchRentalQuoteRequest = z.infer<typeof pitchRentalQuoteRequestSchema>;
+export type PitchRentalQuote = z.infer<typeof pitchRentalQuoteSchema>;
+export type PitchBookingCreateInput = z.infer<typeof pitchBookingCreateSchema>;
+export type PitchBookingStatus = z.infer<typeof pitchBookingStatusSchema>;
+export type PitchBookingSummary = z.infer<typeof pitchBookingSummarySchema>;
 export type PitchResourcePricingUpdateInput = z.infer<typeof pitchResourcePricingUpdateSchema>;
 export type PitchResourcePricingSummary = {
   readonly baseRateMinor: number | null;

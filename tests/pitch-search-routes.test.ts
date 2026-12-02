@@ -3,6 +3,7 @@ import test from "node:test";
 import express from "express";
 import type { ApprovedPitchReader } from "../apps/api/src/modules/pitch/application/approved-pitch.reader.js";
 import type { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
+import type { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { createPitchPublicRouter } from "../apps/api/src/modules/pitch/http/pitch.routes.js";
 
 test("public Pitch keeps the approved list route and exposes bounded availability search", async () => {
@@ -24,7 +25,25 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
     },
   } as unknown as PitchSearchService;
   const app = express();
-  app.use(createPitchPublicRouter(reader, search));
+  const bookingCalls: unknown[] = [];
+  const bookings = {
+    async getQuote(placeId: string, resourceId: string, request: unknown) {
+      bookingCalls.push([placeId, resourceId, request]);
+      return {
+        placeId,
+        resourceId,
+        startsAt: "2030-03-04T09:00:00.000Z",
+        endsAt: "2030-03-04T10:00:00.000Z",
+        durationMinutes: 60,
+        amountMinor: 0,
+        currency: "TND",
+        countryCode: "TN",
+        timeZone: "Africa/Tunis",
+      };
+    },
+  } as unknown as PitchBookingService;
+  app.use(express.json());
+  app.use(createPitchPublicRouter(reader, search, bookings));
   app.use(
     (
       error: unknown,
@@ -49,6 +68,15 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
       nextCursor: null,
     });
     assert.equal((await fetch(`${base}/search?date=2030-03-04&lat=36`)).status, 400);
+    const quote = await fetch(`${base}/place-1/resources/field-1/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ startsAt: "2030-03-04T09:00:00.000Z", durationMinutes: 60 }),
+    });
+    assert.equal(quote.status, 200);
+    assert.deepEqual(bookingCalls, [
+      ["place-1", "field-1", { startsAt: "2030-03-04T09:00:00.000Z", durationMinutes: 60 }],
+    ]);
     assert.deepEqual(calls, ["list", "search:2030-03-04:5"]);
   } finally {
     server.close();
