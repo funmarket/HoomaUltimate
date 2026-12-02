@@ -101,19 +101,29 @@ async function createFixture(suffix: string) {
   };
 }
 
+async function createCashBooking(
+  fixture: Awaited<ReturnType<typeof createFixture>>,
+  userId: string,
+  idempotencyKey: string,
+) {
+  const request = { startsAt: fixture.startsAt, durationMinutes: 60 };
+  const quote = await fixture.bookings.getQuote(fixture.place.id, fixture.resource.id, request);
+  return fixture.bookings.createBooking(userId, fixture.place.id, fixture.resource.id, {
+    ...request,
+    idempotencyKey,
+    paymentMethod: "CASH",
+    expectedAmountMinor: quote.amountMinor,
+    expectedCurrency: quote.currency,
+  });
+}
+
 test("Pitch availability watches are idempotent and do not create booking holds", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-one`);
   try {
-    const booking = await fixture.bookings.createBooking(
+    const booking = await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "6e42e2af-25d6-44ba-9ab8-30a4e5678198",
-        paymentMethod: "CASH",
-      },
+      "6e42e2af-25d6-44ba-9ab8-30a4e5678198",
     );
     assert.equal(booking.kind, "CREATED");
 
@@ -268,16 +278,10 @@ test("released-slot notifications continue in bounded pages until every watcher 
 test("Cash deadline release notifies every matching watcher once through Outbox", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-release`);
   try {
-    const booking = await fixture.bookings.createBooking(
+    const booking = await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "c7c2639a-edf3-444a-883c-1f7eb4c39088",
-        paymentMethod: "CASH",
-      },
+      "c7c2639a-edf3-444a-883c-1f7eb4c39088",
     );
     assert.equal(booking.kind, "CREATED");
     await fixture.watches.subscribe(fixture.customer.id, fixture.place.id, fixture.resource.id, {
@@ -373,16 +377,10 @@ test("owner cancellation of a field block releases and notifies its matching wat
 test("a release event does not notify watchers after the slot is rebooked", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-stale`);
   try {
-    const first = await fixture.bookings.createBooking(
+    const first = await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "585a3c6f-a9ab-4f02-8dc8-88c33fe6c5a1",
-        paymentMethod: "CASH",
-      },
+      "585a3c6f-a9ab-4f02-8dc8-88c33fe6c5a1",
     );
     assert.equal(first.kind, "CREATED");
     await fixture.watches.subscribe(
@@ -400,16 +398,10 @@ test("a release event does not notify watchers after the slot is rebooked", asyn
       where: { topic: PITCH_SLOT_RELEASED_TOPIC, aggregateId: fixture.resource.id },
     });
     assert.ok(release);
-    const replacement = await fixture.bookings.createBooking(
+    const replacement = await createCashBooking(
+      fixture,
       fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        durationMinutes: 60,
-        idempotencyKey: "34d74793-99b1-4200-8715-bce5a32c9bb1",
-        paymentMethod: "CASH",
-      },
+      "34d74793-99b1-4200-8715-bce5a32c9bb1",
     );
     assert.equal(replacement.kind, "CREATED");
     await createPitchSlotReleasedNotificationHandler(
