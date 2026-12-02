@@ -1,4 +1,4 @@
-import { type Prisma, type PrismaClient } from "@hooma/database";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   RideCommunityMembershipReader,
   RideCommunitySummary,
@@ -10,7 +10,7 @@ import type {
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
-import type { PublicRideMapLocation, RideDestinationSummary } from "@hooma/contracts/rides";
+import type { PublicRideMapLocation } from "@hooma/contracts/rides";
 
 export class PrismaRideReferenceReader
   implements
@@ -44,38 +44,79 @@ export class PrismaRideReferenceReader
     return { ...place, status: "APPROVED" };
   }
 
-  async resolvePublicRideDestinationMapLocation(
-    destination: RideDestinationSummary,
-  ): Promise<PublicRideMapLocation | null> {
-    if (destination.type === "CUSTOM") return null;
-
-    if (destination.type === "PLACE") {
-      const place = await this.db.place.findFirst({
-        where: { id: destination.placeId, moderationStatus: "APPROVED", archivedAt: null },
-        select: { latitude: true, longitude: true },
-      });
-      return publicMapLocation(destination.name, place);
-    }
-
-    const event = await this.db.event.findFirst({
-      where: { id: destination.eventId, status: { in: ["PUBLISHED", "COMPLETED"] } },
-      select: {
-        status: true,
-        place: {
-          select: {
-            latitude: true,
-            longitude: true,
-            moderationStatus: true,
-            archivedAt: true,
+  async resolvePublicRideDestinationMapLocation(offerId: string) {
+    // Prisma may load relations in separate statements. RepeatableRead keeps the
+    // Ride, Event and Place facts in one snapshot even during destination edits.
+    return this.db.$transaction(
+      async (tx) => {
+        const location = {
+          name: true,
+          city: true,
+          houma: true,
+          latitude: true,
+          longitude: true,
+          moderationStatus: true,
+          archivedAt: true,
+        } as const;
+        const offer = await tx.rideOffer.findFirst({
+          where: {
+            id: offerId,
+            status: { in: ["OPEN", "FULL"] },
+            departureAt: { gt: new Date() },
           },
-        },
+          select: {
+            originAreaLabel: true,
+            customDestinationLabel: true,
+            customDestinationLatitude: true,
+            customDestinationLongitude: true,
+            destinationPlace: { select: location },
+            destinationEvent: {
+              select: { title: true, status: true, place: { select: location } },
+            },
+          },
+        });
+        if (!offer) return null;
+        if (offer.customDestinationLabel !== null) {
+          return {
+            destinationLabel: offer.customDestinationLabel,
+            originAreaLabel: offer.originAreaLabel,
+            searchText: offer.customDestinationLabel,
+            location: publicMapLocation(offer.customDestinationLabel, {
+              latitude: offer.customDestinationLatitude,
+              longitude: offer.customDestinationLongitude,
+            }),
+          };
+        }
+        const event = offer.destinationEvent;
+        const eventEligible =
+          !event || event.status === "PUBLISHED" || event.status === "COMPLETED";
+        const place = event ? event.place : offer.destinationPlace;
+        const placeEligible = Boolean(
+          place && place.moderationStatus === "APPROVED" && place.archivedAt === null,
+        );
+        const destinationLabel = event
+          ? eventEligible
+            ? event.title
+            : null
+          : placeEligible
+            ? place!.name
+            : null;
+        const resolvedLocation =
+          eventEligible && placeEligible && place
+            ? publicMapLocation(destinationLabel ?? place.name, place)
+            : null;
+        return {
+          destinationLabel,
+          originAreaLabel: offer.originAreaLabel,
+          searchText:
+            destinationLabel && placeEligible && place
+              ? `${destinationLabel} ${place.city ?? ""} ${place.houma ?? ""}`.trim()
+              : destinationLabel,
+          location: resolvedLocation,
+        };
       },
-    });
-    const place =
-      event?.place?.moderationStatus === "APPROVED" && event.place.archivedAt === null
-        ? event.place
-        : null;
-    return publicMapLocation(destination.title, place);
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async listActiveMembershipCommunities(userId: string): Promise<RideCommunitySummary[]> {
