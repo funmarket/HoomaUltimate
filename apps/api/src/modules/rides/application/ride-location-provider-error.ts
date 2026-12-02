@@ -1,8 +1,8 @@
 export type RideLocationDiagnostic = {
-  readonly provider: "google" | "stadiamaps";
+  readonly provider: "openstreetmap";
   readonly operation: "search" | "reverse";
   readonly category:
-    "http_error" | "transport_error" | "timeout" | "invalid_response" | "provider_denied";
+    "http_error" | "transport_error" | "timeout" | "invalid_response" | "rate_limited";
   readonly status: number | null;
 };
 

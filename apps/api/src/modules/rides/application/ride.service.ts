@@ -50,7 +50,7 @@ import type { RideRequestListInput, RideRequestRepository } from "./ride-request
 import {
   renderRideMapPreviewSvgImage,
   type RideMapPreviewImage,
-  type RideStaticMapProvider,
+  type RideLocationProvider,
 } from "./ride-map-preview.js";
 
 type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
@@ -77,7 +77,7 @@ export class RideService {
     private readonly userPresentations: UserPresentationReader,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
-    private readonly staticMapProvider: RideStaticMapProvider | null = null,
+    private readonly locationProvider: RideLocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
 
@@ -173,30 +173,16 @@ export class RideService {
       mapData?.destinationLabel ??
       (mapData ? "Destination unavailable" : destinationLabelForPreview(offer!.destination));
     const location = mapData?.location ?? null;
-    const preview = this.staticMapProvider
-      ? await this.staticMapProvider.renderPublicDestinationMap({
-          searchText:
-            mapData?.searchText ?? (mapData ? "" : publicMapSearchText(offer!.destination)),
-          coordinates: location
-            ? { latitude: location.latitude, longitude: location.longitude }
-            : null,
-        })
-      : null;
-    return (
-      preview ??
-      renderRideMapPreviewSvgImage({
-        badge: "SCHEMATIC PREVIEW",
-        title,
-        subtitle: `${mapData?.originAreaLabel ?? offer!.originAreaLabel} → ${title}`,
-        callout: title,
-        privacyNote: location
-          ? "Schematic preview using the confirmed public destination coordinates."
-          : "Map unavailable; schematic preview is not a geographic map.",
-        coordinates: location
-          ? { latitude: location.latitude, longitude: location.longitude }
-          : null,
-      })
-    );
+    return renderRideMapPreviewSvgImage({
+      badge: "SCHEMATIC PREVIEW",
+      title,
+      subtitle: `${mapData?.originAreaLabel ?? offer!.originAreaLabel} → ${title}`,
+      callout: title,
+      privacyNote: location
+        ? "Schematic preview using the confirmed public destination coordinates."
+        : "Map unavailable; schematic preview is not a geographic map.",
+      coordinates: location ? { latitude: location.latitude, longitude: location.longitude } : null,
+    });
   }
 
   async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
@@ -219,34 +205,28 @@ export class RideService {
       meetingPoint.latitude !== null && meetingPoint.longitude !== null
         ? { latitude: meetingPoint.latitude, longitude: meetingPoint.longitude }
         : null;
-    const preview = this.staticMapProvider
-      ? await this.staticMapProvider.renderPrivateMeetingPointMap({ coordinates })
-      : null;
-    return (
-      preview ??
-      renderRideMapPreviewSvgImage({
-        badge: "PRIVATE EXACT PREVIEW",
-        title: meetingPoint.label,
-        subtitle: "Visible only to the driver and accepted passenger",
-        callout: meetingPoint.label,
-        privacyNote:
-          meetingPoint.latitude !== null && meetingPoint.longitude !== null
-            ? "Server-rendered exact meeting point for authorized Ride parties."
-            : "Coordinates are unavailable; exact meeting point label only.",
-        coordinates,
-      })
-    );
+    return renderRideMapPreviewSvgImage({
+      badge: "PRIVATE EXACT PREVIEW",
+      title: meetingPoint.label,
+      subtitle: "Visible only to the driver and accepted passenger",
+      callout: meetingPoint.label,
+      privacyNote:
+        meetingPoint.latitude !== null && meetingPoint.longitude !== null
+          ? "Schematic preview only; coordinates are available through the authorized Ride view."
+          : "Coordinates are unavailable; exact meeting point label only.",
+      coordinates,
+    });
   }
 
   async searchRideLocations(query: string) {
-    if (!this.staticMapProvider) {
+    if (!this.locationProvider) {
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
         "Ride location search is not configured",
       );
     }
     try {
-      return await this.staticMapProvider.searchLocations(query);
+      return await this.locationProvider.searchLocations(query);
     } catch (error) {
       if (error instanceof RideLocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
@@ -258,14 +238,14 @@ export class RideService {
   }
 
   async reverseRideLocation(latitude: number, longitude: number) {
-    if (!this.staticMapProvider) {
+    if (!this.locationProvider) {
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
         "Ride location search is not configured",
       );
     }
     try {
-      return await this.staticMapProvider.reverseLocation({ latitude, longitude });
+      return await this.locationProvider.reverseLocation({ latitude, longitude });
     } catch (error) {
       if (error instanceof RideLocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
@@ -804,19 +784,6 @@ function destinationLabelForPreview(
       return `Event ${destination.title}`;
     case "PLACE":
       return destination.name;
-    case "CUSTOM":
-      return destination.label;
-  }
-}
-
-function publicMapSearchText(
-  destination: PublicRideOffer["destination"] | PublicRideRequest["destination"],
-): string {
-  switch (destination.type) {
-    case "EVENT":
-      return destination.title;
-    case "PLACE":
-      return [destination.name, destination.city, destination.houma].filter(Boolean).join(", ");
     case "CUSTOM":
       return destination.label;
   }

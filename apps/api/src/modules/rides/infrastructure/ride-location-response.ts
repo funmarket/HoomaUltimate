@@ -10,7 +10,7 @@ export async function readRideLocationResponse(
   url: URL,
   operation: Operation,
   headers?: HeadersInit,
-): Promise<Record<string, unknown>> {
+): Promise<unknown> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   let status: number | null = null;
@@ -23,9 +23,9 @@ export async function readRideLocationResponse(
     if (!response.ok)
       throw new RideLocationProviderError({ ...operation, category: "http_error", status });
     const payload: unknown = await response.json();
-    if (!payload || typeof payload !== "object" || Array.isArray(payload))
+    if (!payload || typeof payload !== "object")
       throw new RideLocationProviderError({ ...operation, category: "invalid_response", status });
-    return payload as Record<string, unknown>;
+    return payload;
   } catch (error) {
     if (error instanceof RideLocationProviderError) throw error;
     throw new RideLocationProviderError({

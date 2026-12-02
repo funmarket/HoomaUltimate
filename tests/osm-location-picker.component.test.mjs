@@ -9,9 +9,13 @@ let constructorFails = false;
 class MapFake {
   handlers = {};
   removed = false;
-  center = { lng: 0, lat: 0 };
-  constructor() {
+  keyboard = { disableRotation() {} };
+  touchZoomRotate = { disableRotation() {} };
+  center;
+  constructor(options = {}) {
     if (constructorFails) throw new Error("WebGL unavailable");
+    this.options = options;
+    this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
     maps.push(this);
   }
   addControl() {}
@@ -83,6 +87,36 @@ const { RideGatewayPage } = await import("../packages/frontend/src/rides/RideGat
 const { RideRequestCreatePage } =
   await import("../packages/frontend/src/rides/RideRequestCreatePage.tsx");
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
+const { RidePrivateMeetingPointMap } =
+  await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+
+test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
+  const before = maps.length;
+  const view = render(
+    React.createElement(RidePrivateMeetingPointMap, {
+      meetingPoint: {
+        id: "meeting-point-test",
+        participationId: "participation-test",
+        label: "Gate 3",
+        latitude: 36.8,
+        longitude: 10.2,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    }),
+  );
+  try {
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
+    assert.equal(
+      maps.at(-1).options.style.sources.openstreetmap.tiles[0],
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    );
+    assert.equal(view.getByLabelText("Map of Private meeting point: Gate 3").tagName, "SECTION");
+  } finally {
+    view.unmount();
+  }
+});
 
 test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
   const confirmed = [],
@@ -807,8 +841,9 @@ test("Ride detail discards a delayed private meeting-point response after refres
   }
 });
 
-test("Ride detail discards delayed private save and map responses after Offer closure", async () => {
+test("Ride detail discards delayed private save and removes the private MapLibre map after Offer closure", async () => {
   const previousFetch = globalThis.fetch;
+  const mapsBefore = maps.length;
   const { offer, participation } = offerFixture();
   const savedPoint = {
     id: "meeting-point-delayed-save",
@@ -821,9 +856,7 @@ test("Ride detail discards delayed private save and map responses after Offer cl
   };
   let offerReads = 0;
   let resolveSave;
-  let resolveMap;
-  let mapStarted;
-  const mapStartedPromise = new Promise((resolve) => (mapStarted = resolve));
+  let mapEndpointCalls = 0;
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     if (url.endsWith("/map-location")) return Response.json(null);
@@ -850,8 +883,8 @@ test("Ride detail discards delayed private save and map responses after Offer cl
       return new Promise((resolve) => (resolveSave = resolve));
     if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
     if (url.includes("/meeting-point/map")) {
-      mapStarted();
-      return new Promise((resolve) => (resolveMap = resolve));
+      mapEndpointCalls++;
+      return new Response("Unexpected legacy private map endpoint", { status: 500 });
     }
     if (url.endsWith(`/${offer.id}`)) {
       offerReads++;
@@ -875,7 +908,8 @@ test("Ride detail discards delayed private save and map responses after Offer cl
   );
   try {
     await waitFor(() => assert.ok(view.getByText("Saved: Saved before refresh")));
-    await mapStartedPromise;
+    await waitFor(() => assert.equal(maps.length, mapsBefore + 1));
+    const privateMap = maps.at(-1);
     fireEvent.click(view.getByText("Save meeting point"));
     await waitFor(() => assert.equal(typeof resolveSave, "function"));
     fireEvent(document, new Event("visibilitychange"));
@@ -883,13 +917,12 @@ test("Ride detail discards delayed private save and map responses after Offer cl
       assert.ok(view.getByText("This Ride is closed. Authorized history remains available.")),
     );
     resolveSave(Response.json({ ...savedPoint, label: "Late saved private point" }));
-    resolveMap(
-      new Response(new Blob(["private-map"]), { headers: { "content-type": "image/png" } }),
-    );
     await act(async () => Promise.resolve());
     assert.equal(view.queryByText("Late saved private point"), null);
     assert.equal(view.queryByAltText(/Private meeting point preview/), null);
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.equal(privateMap.removed, true);
+    assert.equal(mapEndpointCalls, 0);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
