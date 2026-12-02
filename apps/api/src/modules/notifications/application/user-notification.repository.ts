@@ -14,7 +14,8 @@ export type UserNotificationType =
   | ModerationNotificationType
   | "PASSWORD_RECOVERY"
   | "PITCH_BOOKING_CREATED"
-  | "PITCH_BOOKING_CANCELLED";
+  | "PITCH_BOOKING_CANCELLED"
+  | "PITCH_BOOKING_PAYMENT_CONFIRMED";
 export type UserNotificationContextType =
   | "COMMUNITY"
   | "EVENT"
@@ -69,7 +70,7 @@ export interface UserNotificationRepository {
     recipientUserId: string;
     actorUserId: string;
     bookingId: string;
-    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED";
+    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED" | "PITCH_BOOKING_PAYMENT_CONFIRMED";
     createdAt: Date;
   }): Promise<UserNotificationRecord>;
   findActivePasswordRecoveryNotification(

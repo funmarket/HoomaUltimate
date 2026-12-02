@@ -151,6 +151,16 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setBooking(null);
   }
 
+  async function refreshBookingState() {
+    if (!resourceId) return;
+    const [day, updatedBooking] = await Promise.all([
+      api.getOwnerCalendarDay(placeId, resourceId, selectedDate),
+      expandedBookingId ? api.getBooking(expandedBookingId) : Promise.resolve(null),
+    ]);
+    setDayData(day);
+    setBooking(updatedBooking);
+  }
+
   return (
     <section className="panel pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
       <div className="pitch-owner-calendar__heading">
@@ -219,6 +229,11 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
             expandedBookingId={expandedBookingId}
             booking={booking}
             onToggleBooking={toggleBooking}
+            onPaymentConfirmed={() => {
+              void refreshBookingState().catch((reason: unknown) => {
+                setError(protectedError(reason, "Unable to refresh this reservation"));
+              });
+            }}
           />
         </>
       ) : !loadingResources ? (

@@ -13,6 +13,7 @@ type Props = {
   readonly expandedBookingId: string | null;
   readonly booking: PitchBookingReadItem | null;
   readonly onToggleBooking: (slot: PitchOwnerCalendarSlot) => void;
+  readonly onPaymentConfirmed: () => void;
 };
 
 export function PitchDaySchedule({
@@ -22,6 +23,7 @@ export function PitchDaySchedule({
   expandedBookingId,
   booking,
   onToggleBooking,
+  onPaymentConfirmed,
 }: Props) {
   const closedOnly = data && data.slots.every((slot) => slot.status === "CLOSED");
   return (
@@ -54,6 +56,7 @@ export function PitchDaySchedule({
             expanded={"bookingId" in slot && expandedBookingId === slot.bookingId}
             booking={"bookingId" in slot && expandedBookingId === slot.bookingId ? booking : null}
             onToggle={onToggleBooking}
+            onPaymentConfirmed={onPaymentConfirmed}
           />
         ))}
       </div>

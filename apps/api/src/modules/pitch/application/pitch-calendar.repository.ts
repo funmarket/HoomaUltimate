@@ -7,6 +7,7 @@ export type PitchCalendarBooking = {
   readonly endsAt: Date;
   readonly quotedPriceMinor: number;
   readonly quotedCurrency: PitchRentalCurrency;
+  readonly paymentStatus: "NOT_REQUIRED" | "UNPAID" | "PAID";
 };
 
 export type PitchCalendarBlock = {

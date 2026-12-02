@@ -7,6 +7,7 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
   if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
+  if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
   if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";

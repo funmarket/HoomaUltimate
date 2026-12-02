@@ -1380,14 +1380,25 @@
   background: var(--app-text-secondary, #c8c3b8);
 }
 
+.pitch-owner-calendar__markers {
+  display: inline-flex;
+  gap: 2px;
+  min-height: 10px;
+}
+
 .pitch-owner-calendar__legend .is-available,
 .pitch-owner-calendar__marker.is-available {
   background: var(--app-positive, #a3e635);
 }
 
-.pitch-owner-calendar__legend .is-reserved,
-.pitch-owner-calendar__marker.is-reserved {
-  background: var(--app-text-secondary, #c8c3b8);
+.pitch-owner-calendar__legend .is-unpaid,
+.pitch-owner-calendar__marker.is-unpaid {
+  background: var(--app-warning, #ff913d);
+}
+
+.pitch-owner-calendar__legend .is-paid,
+.pitch-owner-calendar__marker.is-paid {
+  background: var(--app-danger, #ff6b61);
 }
 
 .pitch-owner-calendar__legend .is-blocked,
@@ -1513,6 +1524,31 @@
   color: var(--app-positive, #a3e635);
 }
 
+.pitch-owner-calendar__slot--reserved .status-unpaid,
+.pitch-owner-calendar__slot .status-unpaid {
+  color: var(--app-warning, #ff913d);
+}
+
+.pitch-owner-calendar__slot--reserved-paid {
+  border-color: color-mix(in srgb, var(--app-danger, #ff6b61) 62%, transparent);
+  background: color-mix(in srgb, var(--app-danger, #ff6b61) 9%, var(--app-surface));
+}
+
+.pitch-owner-calendar__slot .status-paid {
+  color: var(--app-danger, #ff6b61);
+}
+
+.pitch-owner-calendar__slot--blocked,
+.pitch-owner-calendar__slot--closed {
+  color: var(--app-text-secondary, #c8c3b8);
+  background: color-mix(in srgb, var(--app-text-secondary, #c8c3b8) 8%, var(--app-surface));
+}
+
+.pitch-owner-calendar__slot--reserved-unpaid {
+  border-color: color-mix(in srgb, var(--app-warning, #ff913d) 55%, transparent);
+  background: color-mix(in srgb, var(--app-warning, #ff913d) 8%, var(--app-surface));
+}
+
 .pitch-owner-calendar__status,
 .pitch-owner-calendar__price {
   color: var(--app-text-secondary, #c8c3b8);
@@ -1526,6 +1562,14 @@
   border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
   border-radius: 12px;
   background: color-mix(in srgb, var(--app-surface) 94%, var(--app-text));
+}
+
+.pitch-owner-calendar__booking-card .status-unpaid {
+  color: var(--app-warning, #ff913d);
+}
+
+.pitch-owner-calendar__booking-card .status-paid {
+  color: var(--app-danger, #ff6b61);
 }
 
 .pitch-owner-calendar__customer {
@@ -1544,6 +1588,30 @@
 .pitch-owner-calendar__customer span,
 .pitch-owner-calendar__customer small {
   display: block;
+}
+
+.pitch-booking-management__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+}
+
+.pitch-booking-management__item p {
+  margin: 6px 0 0;
+}
+
+.pitch-payment-receipt-action .error {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 640px) {
+  .pitch-booking-management__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 .pitch-owner-calendar__customer small {

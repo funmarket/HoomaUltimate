@@ -135,6 +135,28 @@ export class PitchBookingService {
     return result.page;
   }
 
+  async confirmPaymentReceipt(userId: string, bookingId: string) {
+    const result = await this.repository.confirmPaymentReceipt(userId, bookingId, this.now());
+    if (result.kind === "NOT_FOUND" || result.kind === "NOT_OWNER") {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking not found");
+    }
+    if (result.kind === "NOT_CONFIRMABLE") {
+      throw new PitchBookingError(
+        409,
+        "PITCH_BOOKING_NOT_CONFIRMABLE",
+        "This booking cannot be marked paid",
+      );
+    }
+    if (result.kind === "CASH_DEADLINE_PASSED") {
+      throw new PitchBookingError(
+        409,
+        "PITCH_CASH_CONFIRMATION_DEADLINE_PASSED",
+        "The Cash reservation deadline has passed",
+      );
+    }
+    return { kind: result.kind } as const;
+  }
+
   private throwInvalidCursor(): never {
     throw new PitchBookingError(
       400,

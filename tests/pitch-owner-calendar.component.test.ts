@@ -47,6 +47,8 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
             date: today,
             availableCount: 3,
             reservedCount: 1,
+            reservedUnpaidCount: 1,
+            reservedPaidCount: 0,
             confirmedFreeCount: 0,
             completedCount: 0,
             blockedCount: 1,
@@ -70,6 +72,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
             endsAt: slotEnd,
             amountMinor: 12_000,
             currency: "TND",
+            paymentStatus: "UNPAID",
           },
           { status: "AVAILABLE", startsAt: slotEnd, endsAt: `${today}T12:00:00.000Z` },
           {
@@ -81,6 +84,8 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
           },
         ],
       };
+    } else if (url.pathname.endsWith("/payment-confirmation")) {
+      body = { kind: "CONFIRMED" };
     } else {
       body = {
         id: "booking-1",
@@ -90,6 +95,8 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         durationMinutes: 60,
         quotedPriceMinor: 12_000,
         quotedCurrency: "TND",
+        paymentMethod: "CASH",
+        paymentStatus: "UNPAID",
         createdAt: new Date().toISOString(),
         resource: {
           id: "field-1",
@@ -116,7 +123,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         },
         viewerRole: "OWNER",
         customer: { username: "sam_player", displayName: "Sam Player", photoUrl: null },
-        allowedActions: [],
+        allowedActions: ["MARK_PAID"],
       };
     }
     return new Response(JSON.stringify(body), {
@@ -146,14 +153,18 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         }),
       ),
     );
-    await waitFor(() => assert.ok(view.getByRole("button", { name: /3 available, 1 reserved/ })));
+    await waitFor(() =>
+      assert.ok(view.getByRole("button", { name: /3 available, 1 reserved unpaid/ })),
+    );
     assert.ok(view.getAllByText("Available").length >= 2);
-    assert.ok(view.getAllByText("Reserved").length >= 2);
+    assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
     assert.ok(view.getByText(/Blocked · maintenance/i));
     fireEvent.click(view.getByRole("button", { name: /Show reservation details/ }));
     await waitFor(() => assert.ok(view.getByText("Sam Player")));
+    assert.ok(view.getAllByText("Reserved · unpaid").length >= 2);
     assert.ok(view.getByText("@sam_player"));
-    assert.equal(view.queryByText(/paid/i), null);
+    fireEvent.click(view.getByRole("button", { name: "Confirm payment received" }));
+    await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/payment-confirmation"))));
     fireEvent.click(view.getByRole("button", { name: "Next month" }));
     await waitFor(() =>
       assert.ok(

@@ -25,6 +25,7 @@ function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCale
           endsAt: new Date("2026-03-08T06:00:00.000Z"),
           quotedPriceMinor: 12_000,
           quotedCurrency: "TND",
+          paymentStatus: "UNPAID",
         },
         {
           id: "booking-free",
@@ -33,6 +34,7 @@ function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCale
           endsAt: new Date("2026-03-15T06:00:00.000Z"),
           quotedPriceMinor: 0,
           quotedCurrency: "TND",
+          paymentStatus: "NOT_REQUIRED",
         },
       ],
       blocks: [
@@ -57,18 +59,21 @@ test("Pitch owner calendar derives counts from schedules and real conflicts acro
     date: "2026-03-08",
     availableCount: 1,
     reservedCount: 1,
+    reservedUnpaidCount: 1,
+    reservedPaidCount: 0,
     confirmedFreeCount: 0,
     completedCount: 0,
     blockedCount: 0,
     closed: false,
   });
   assert.equal(freeBooking?.confirmedFreeCount, 1);
+  assert.equal(freeBooking?.reservedUnpaidCount, 0);
   assert.equal(month.days.length, 31);
   assert.equal(month.timeZone, "America/New_York");
   assert.equal("paidCount" in month.days[7]!, false);
 });
 
-test("Pitch owner day view labels real availability, booking and block without payment states", async () => {
+test("Pitch owner day view carries backend payment state with availability and blocks", async () => {
   const service = new PitchCalendarService(repository());
   const day = await service.getDay("owner", "place-1", "field-1", { date: "2026-03-08" });
   assert.deepEqual(
@@ -79,10 +84,7 @@ test("Pitch owner day view labels real availability, booking and block without p
     day.slots[0]?.status === "RESERVED" ? day.slots[0].bookingId : null,
     "booking-paid-unknown",
   );
-  assert.equal(
-    day.slots.some((slot) => "paymentStatus" in slot),
-    false,
-  );
+  assert.equal(day.slots[0]?.status === "RESERVED" ? day.slots[0].paymentStatus : null, "UNPAID");
   const invalid = await service.getDay("owner", "place-1", "field-1", { date: "2026-02-30" }).then(
     () => null,
     (error: unknown) => error,

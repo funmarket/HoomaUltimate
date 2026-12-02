@@ -177,6 +177,12 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
       ),
+    confirmPaymentReceipt: (bookingId: string) =>
+      request<{ readonly kind: "CONFIRMED" | "ALREADY_PAID" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/payment-confirmation`,
+        { method: "POST" },
+      ),
     getOwnerCalendarMonth: (placeId: string, resourceId: string, month: string) =>
       request<PitchOwnerCalendarMonth>(
         transport,
