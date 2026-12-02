@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { Server } from "node:http";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
@@ -20,60 +21,75 @@ const db = getDatabaseClient();
 
 test("authenticated HTTP retry recovers its committed booking after availability removes the slot", async () => {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  const appOwner = await db.user.create({ data: {} });
-  const reviewer = await db.user.create({ data: {} });
-  const place = await db.place.create({
-    data: {
-      slug: `pitch-recovery-${suffix}`,
-      name: `Pitch Recovery ${suffix}`,
-      address: "10 Recovery Road",
-      countryCode: "TN",
-      timezone: "Africa/Tunis",
-      city: "Tunis",
-      houma: "Centre",
-      submissionOrigin: "OWNER",
-      moderationStatus: "APPROVED",
-      suggestedByUserId: appOwner.id,
-      ownerships: { create: { userId: appOwner.id, verifiedByUserId: reviewer.id } },
-      capabilities: {
-        create: {
-          kind: "PITCH",
-          status: "APPROVED",
-          summary: "Authenticated booking recovery fixture",
-          hourlyRateMinor: 0,
-          currency: "TND",
-          reviewedByUserId: reviewer.id,
-        },
-      },
-    },
-    include: { capabilities: true },
-  });
-  const resource = await db.pitchResource.create({
-    data: {
-      pitchCapabilityId: place.capabilities[0]!.id,
-      name: "Recovery field",
-      format: "FIVE_V_FIVE",
-      surfaceType: "ARTIFICIAL_TURF",
-      environment: "OUTDOOR",
-      slotDurationMinutes: 60,
-      baseRateMinor: 0,
-      currency: "TND",
-    },
-  });
-  await db.pitchResourceSchedule.create({
-    data: { resourceId: resource.id, weekday: "WEDNESDAY", startMinute: 1080, endMinute: 1200 },
-  });
-
-  const container = createContainer(config);
-  const server = createApp(config, container).listen(0, "127.0.0.1");
-  await new Promise<void>((resolve) => server.once("listening", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const origin = `http://127.0.0.1:${address.port}`;
   const loginUsername = `pitch_recovery_${suffix.replaceAll("-", "")}`;
+  const idempotencyKey = "b4493e8f-b809-4fca-9648-8f571a150f39";
+  let appOwnerId: string | null = null;
+  let reviewerId: string | null = null;
+  let placeId: string | null = null;
+  let pitchCapabilityId: string | null = null;
+  let resourceId: string | null = null;
   let customerUserId: string | null = null;
+  let container: ReturnType<typeof createContainer> | null = null;
+  let server: Server | null = null;
 
   try {
+    const appOwner = await db.user.create({ data: {} });
+    appOwnerId = appOwner.id;
+    const reviewer = await db.user.create({ data: {} });
+    reviewerId = reviewer.id;
+    const place = await db.place.create({
+      data: {
+        slug: `pitch-recovery-${suffix}`,
+        name: `Pitch Recovery ${suffix}`,
+        address: "10 Recovery Road",
+        countryCode: "TN",
+        timezone: "Africa/Tunis",
+        city: "Tunis",
+        houma: "Centre",
+        submissionOrigin: "OWNER",
+        moderationStatus: "APPROVED",
+        suggestedByUserId: appOwner.id,
+        ownerships: { create: { userId: appOwner.id, verifiedByUserId: reviewer.id } },
+        capabilities: {
+          create: {
+            kind: "PITCH",
+            status: "APPROVED",
+            summary: "Authenticated booking recovery fixture",
+            hourlyRateMinor: 0,
+            currency: "TND",
+            reviewedByUserId: reviewer.id,
+          },
+        },
+      },
+      include: { capabilities: true },
+    });
+    placeId = place.id;
+    const pitchCapability = place.capabilities[0]!;
+    pitchCapabilityId = pitchCapability.id;
+    const resource = await db.pitchResource.create({
+      data: {
+        pitchCapabilityId: pitchCapability.id,
+        name: "Recovery field",
+        format: "FIVE_V_FIVE",
+        surfaceType: "ARTIFICIAL_TURF",
+        environment: "OUTDOOR",
+        slotDurationMinutes: 60,
+        baseRateMinor: 0,
+        currency: "TND",
+      },
+    });
+    resourceId = resource.id;
+    await db.pitchResourceSchedule.create({
+      data: { resourceId: resource.id, weekday: "WEDNESDAY", startMinute: 1080, endMinute: 1200 },
+    });
+
+    container = createContainer(config);
+    server = createApp(config, container).listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => server!.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const origin = `http://127.0.0.1:${address.port}`;
+
     const registered = await fetch(`${origin}/api/public/v1/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
@@ -94,7 +110,6 @@ test("authenticated HTTP retry recovers its committed booking after availability
     assert.ok(cookie, "registration must establish the authenticated customer session");
     const headers = { cookie, origin: config.WEB_ORIGIN, "content-type": "application/json" };
     const startsAt = "2030-06-12T17:00:00.000Z";
-    const idempotencyKey = "b4493e8f-b809-4fca-9648-8f571a150f39";
     const searchUrl = new URL("/api/public/v1/pitch/search", origin);
     searchUrl.searchParams.set("date", "2030-06-12");
     searchUrl.searchParams.set("placeId", place.id);
@@ -149,16 +164,23 @@ test("authenticated HTTP retry recovers its committed booking after availability
     assert.equal(detail.status, 200);
     assert.equal(((await detail.json()) as { id: string }).id, retriedBooking.id);
   } finally {
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
-    container.redis.close();
+    if (server?.listening) {
+      await new Promise<void>((resolve, reject) =>
+        server!.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+    container?.redis.close();
+    if (!customerUserId) {
+      customerUserId =
+        (await db.webCredential.findUnique({ where: { loginUsername }, select: { userId: true } }))
+          ?.userId ?? null;
+    }
     const booking = customerUserId
       ? await db.pitchBooking.findUnique({
           where: {
             bookedByUserId_idempotencyKey: {
               bookedByUserId: customerUserId,
-              idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
+              idempotencyKey,
             },
           },
           select: { id: true },
@@ -169,18 +191,22 @@ test("authenticated HTTP retry recovers its committed booking after availability
       await db.outboxEvent.deleteMany({ where: { aggregateId: booking.id } });
       await db.pitchBooking.delete({ where: { id: booking.id } });
     }
-    await db.pitchAvailabilityWatch.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchScheduleBlock.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchRateRule.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchResource.delete({ where: { id: resource.id } });
-    await db.placeCapability.delete({ where: { id: place.capabilities[0]!.id } });
-    await db.place.delete({ where: { id: place.id } });
+    if (resourceId) {
+      await db.pitchAvailabilityWatch.deleteMany({ where: { resourceId } });
+      await db.pitchScheduleBlock.deleteMany({ where: { resourceId } });
+      await db.pitchRateRule.deleteMany({ where: { resourceId } });
+      await db.pitchResourceSchedule.deleteMany({ where: { resourceId } });
+      await db.pitchResource.deleteMany({ where: { id: resourceId } });
+    }
+    if (pitchCapabilityId)
+      await db.placeCapability.deleteMany({ where: { id: pitchCapabilityId } });
+    if (placeId) await db.place.deleteMany({ where: { id: placeId } });
     if (customerUserId) {
       await db.auditLog.deleteMany({ where: { actorUserId: customerUserId } });
       await db.user.delete({ where: { id: customerUserId } });
     }
-    await db.user.deleteMany({ where: { id: { in: [appOwner.id, reviewer.id] } } });
+    const fixtureUserIds = [appOwnerId, reviewerId].filter((id): id is string => id !== null);
+    if (fixtureUserIds.length) await db.user.deleteMany({ where: { id: { in: fixtureUserIds } } });
     await db.$disconnect();
   }
 });
