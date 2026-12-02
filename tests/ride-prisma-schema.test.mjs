@@ -22,6 +22,12 @@ const vehiclePhotoMigration = source(
   "packages/database/prisma/migrations/20260831010000_ride_offer_vehicle_photo/migration.sql",
 );
 const canonicalModel = source("docs/CANONICAL_MODEL.md");
+const lifecycleMigration = source(
+  "packages/database/prisma/migrations/20261201010000_ride_offer_expiry_status/migration.sql",
+);
+const privateLocationMigration = source(
+  "packages/database/prisma/migrations/20261201020000_ride_private_location_integrity/migration.sql",
+);
 
 test("Ride core persistence owns only the approved RIDE-002 tables", () => {
   for (const model of [
@@ -39,6 +45,26 @@ test("Ride core persistence owns only the approved RIDE-002 tables", () => {
   assert.doesNotMatch(schema, /model Match\{/);
   assert.doesNotMatch(migration, /RideOfferVehiclePhoto|CREATE TABLE "Request"|RequestClaim/);
   assert.doesNotMatch(migration, /Fundraising|Payment|MediaAsset|Attachment|entityType|entityId/);
+});
+
+test("Ride lifecycle and private coordinate-pair changes preserve records and enforce integrity", () => {
+  const offer = section(schema, "model RideOffer {", "model RideOfferVehiclePhoto {");
+  const request = section(schema, "model RideRequest {", "model RideRequestCommunityAudience {");
+  assert.match(schema, /enum RideOfferStatus[\s\S]*?EXPIRED/);
+  assert.match(
+    lifecycleMigration,
+    /ALTER TYPE "RideOfferStatus" ADD VALUE IF NOT EXISTS 'EXPIRED'/,
+  );
+  assert.match(offer, /originLocationLabel\s+String\?/);
+  assert.match(offer, /originLatitude\s+Decimal\?/);
+  assert.match(request, /pickupLocationLabel\s+String\?/);
+  assert.match(request, /pickupLatitude\s+Decimal\?/);
+  assert.match(privateLocationMigration, /RideMeetingPoint_coordinates_pair_check/);
+  assert.match(privateLocationMigration, /RideOffer_origin_coordinates_pair_check/);
+  assert.match(privateLocationMigration, /RideRequest_pickup_coordinates_pair_check/);
+  assert.match(privateLocationMigration, /coordinates_range_check/);
+  assert.equal((privateLocationMigration.match(/NOT VALID/g) ?? []).length, 6);
+  assert.doesNotMatch(privateLocationMigration, /DELETE FROM|DROP TABLE|TRUNCATE/i);
 });
 
 test("Ride vehicle-photo persistence is Ride-owned metadata only", () => {
