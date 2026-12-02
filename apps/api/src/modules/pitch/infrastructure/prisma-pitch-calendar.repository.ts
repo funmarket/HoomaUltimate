@@ -1,4 +1,5 @@
 import type { PitchRentalCurrency } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { PitchCalendarRepository } from "../application/pitch-calendar.repository.js";
 
@@ -44,10 +45,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
       row.pitchCapability.status === "APPROVED" &&
       row.pitchCapability.place.moderationStatus === "APPROVED" &&
       row.pitchCapability.place.archivedAt === null;
-    const currency =
-      row.currency === "TND" || row.currency === "EUR" || row.currency === "USD"
-        ? (row.currency as PitchRentalCurrency)
-        : null;
+    const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
     return {
       resourceId: row.id,
       resourceName: row.name,

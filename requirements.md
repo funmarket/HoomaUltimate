@@ -841,6 +841,10 @@ Requirements include:
 - Places `PITCH` tab reads the same underlying approved Pitch data;
 - no duplicate Pitch venue database.
 
+Pitch owns resource schedules, availability, reservations, booking payment method/status, and owner receipt confirmation. Customers may select Cash or payment by phone and settle directly with the verified Place owner outside HOOMA; Pitch does not execute or process those payments. Paid reservations begin `UNPAID`; only the server-authorized verified owner may mark an eligible booking `PAID`. Customers cannot confirm their own payment. The transition is audited and customer notification uses the existing booking notification boundary. Free bookings use `NOT_REQUIRED`.
+
+Only unpaid Cash bookings are automatically cancelled and released exactly 24 elapsed hours before their reserved start time. Payment by phone has no Cash deadline. The existing Outbox/Worker infrastructure executes expiry; Pitch remains the authority for its booking state and policy. Confirmation and expiry serialize against booking creation so only a valid paid or cancelled outcome can win. See ADR-069 and the Pitch booking section of the canonical model for the detailed state contract.
+
 Pitch is **not** currently a permanent bottom-navigation item; Athletes owns that fifth navigation slot. This navigation change does not alter Pitch domain ownership or its route.
 
 ---

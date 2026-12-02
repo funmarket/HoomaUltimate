@@ -5,6 +5,7 @@ import type {
   PitchRentalCurrency,
   PublicPitch,
 } from "@hooma/contracts/pitch";
+import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
@@ -47,7 +48,7 @@ type PitchRow = Prisma.PlaceCapabilityGetPayload<{ select: typeof pitchSelect }>
 type PlaceImageRow = { id: string; placeId: string; imageUrl: string; sortOrder: number };
 
 function pitchRentalCurrency(value: string | null): PitchRentalCurrency | null {
-  return value === "TND" || value === "EUR" || value === "USD" ? value : null;
+  return isCashCurrency(value) ? value : null;
 }
 
 function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch | null {

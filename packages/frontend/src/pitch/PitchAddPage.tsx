@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import type { PitchRentalCurrency, PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
+import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
 import { pitchRateToMinor } from "./pricing";
 
-const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = ["TND", "EUR", "USD"];
+const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
 function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceSubmissionOrigin) {
   const placeId = result.place.id;
