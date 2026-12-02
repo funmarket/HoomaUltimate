@@ -35,6 +35,8 @@ import {
   HoomaFrontendProvider,
   HoomaPage,
   PitchDetailPage,
+  PitchBookingDetailPage,
+  PitchMyBookingsPage,
   PitchAddPage,
   PitchManagePage,
   PitchPage,
@@ -230,6 +232,11 @@ function PitchDetailRoute() {
   return <PitchDetailPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function PitchBookingDetailRoute() {
+  const { bookingId } = useParams();
+  return <PitchBookingDetailPage bookingId={requiredParam("bookingId", bookingId)} />;
+}
+
 function EventDetailRoute() {
   const { eventId } = useParams();
   return <EventDetailPage eventId={requiredParam("eventId", eventId)} />;
@@ -338,6 +345,8 @@ function HoomaRoutes() {
               <Route path="/gear-up/products/:productId" element={<LegacyGearUpProductRoute />} />
               <Route path="/gear-up/shops/:placeId" element={<LegacyGearUpShopRoute />} />
               <Route path="/pitch" element={<PitchPage />} />
+              <Route path="/pitch/bookings" element={<PitchMyBookingsPage />} />
+              <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
               <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
