@@ -4,6 +4,7 @@ import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
+import { createPitchBookingShareUrl, createPitchRebookSearchUrl } from "./pitch-booking-actions";
 import { formatPitchHourlyRate } from "./pricing";
 
 function bookingStatus(booking: PitchBookingReadItem): string {
@@ -20,6 +21,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
 
   const loadBooking = useCallback(async () => {
     setError("");
@@ -32,6 +34,27 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
       setLoading(false);
     }
   }, [api, bookingId, protectedError]);
+
+  async function shareBooking() {
+    if (!booking) return;
+    const url = createPitchBookingShareUrl(booking.id, window.location.origin);
+    setShareMessage("");
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "HOOMA Pitch booking", url });
+        setShareMessage("Booking link shared.");
+        return;
+      } catch (reason) {
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMessage("Private booking link copied.");
+    } catch {
+      setError("Unable to share or copy the booking link on this device.");
+    }
+  }
 
   useEffect(() => {
     let current = true;
@@ -188,6 +211,30 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             >
               View venue details
             </Link>
+            <div className="pitch-booking-detail-card__actions">
+              <button type="button" onClick={() => void shareBooking()}>
+                Share private booking link
+              </button>
+              {booking.viewerRole === "CUSTOMER" && booking.status === "COMPLETED" ? (
+                <Link
+                  className="pitch-action pitch-action--active"
+                  to={createPitchRebookSearchUrl({
+                    placeId: booking.place.id,
+                    resourceId: booking.resource.id,
+                    startsAt: booking.startsAt,
+                    endsAt: booking.endsAt,
+                    timeZone: booking.place.timeZone,
+                  })}
+                >
+                  Book this field again
+                </Link>
+              ) : null}
+            </div>
+            {shareMessage ? (
+              <p className="success" role="status">
+                {shareMessage}
+              </p>
+            ) : null}
           </article>
         ) : null}
       </section>

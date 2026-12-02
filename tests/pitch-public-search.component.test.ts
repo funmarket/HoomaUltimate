@@ -252,6 +252,128 @@ test("changed server quote is displayed without automatically creating a second 
   }
 });
 
+test("rebooking carries place, field, and venue-local defaults into fresh availability and quote", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch/bookings/booking-1",
+  });
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  const requests: { readonly path: string; readonly search: string; readonly method: string }[] =
+    [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    requests.push({ path: url.pathname, search: url.search, method: init?.method ?? "GET" });
+    if (url.pathname.endsWith("/api/v1/pitch/bookings/booking-1")) {
+      return Response.json(completedBooking());
+    }
+    if (url.pathname.endsWith("/api/public/v1/pitch/search")) {
+      return Response.json({ items: [availableSlot()], nextCursor: null });
+    }
+    if (url.pathname.endsWith("/resources/field-1/quote")) {
+      return Response.json({
+        placeId: "place-1",
+        resourceId: "field-1",
+        startsAt: "2030-03-04T09:00:00.000Z",
+        endsAt: "2030-03-04T10:00:00.000Z",
+        durationMinutes: 60,
+        amountMinor: 15000,
+        currency: "TND",
+        countryCode: "TN",
+        timeZone: "Africa/Tunis",
+      });
+    }
+    if (url.pathname.endsWith("/api/public/v1/pitch")) return Response.json([]);
+    return Response.json({ slides: [] });
+  }) as typeof fetch;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { MemoryRouter, Route, Routes } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/pitch/bookings/booking-1"] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: "/pitch/bookings/:bookingId",
+              element: React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+            }),
+            React.createElement(Route, { path: "/pitch", element: React.createElement(PitchPage) }),
+          ),
+        ),
+      ),
+    );
+
+    fireEvent.click(await view.findByRole("link", { name: "Book this field again" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
+    const search = requests.find((request) => request.path.endsWith("/pitch/search"));
+    assert.ok(search?.search.includes("placeId=place-1"));
+    assert.ok(search?.search.includes("date=2030-03-04"));
+    assert.ok(search?.search.includes("fromTime=10%3A00"));
+    assert.ok(search?.search.includes("toTime=11%3A00"));
+    fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
+    await waitFor(() =>
+      assert.ok(view.getByRole("heading", { name: "Confirm this field reservation" })),
+    );
+    const quote = requests.find((request) => request.path.endsWith("/resources/field-1/quote"));
+    assert.equal(quote?.method, "POST");
+    assert.match(view.getByText(/Total for 60 minutes/).textContent ?? "", /15 TND/);
+    assert.equal(
+      requests.some((request) => request.method === "POST" && request.path.endsWith("/bookings")),
+      false,
+    );
+    assert.equal(
+      requests.some((request) => request.path.includes("/events/")),
+      false,
+    );
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
 function availableSlot() {
   return {
     resourceId: "field-1",
@@ -279,5 +401,46 @@ function availableSlot() {
       longitude: null,
       submissionOrigin: "OWNER",
     },
+  };
+}
+
+function completedBooking() {
+  return {
+    id: "booking-1",
+    status: "COMPLETED",
+    startsAt: "2030-03-04T09:00:00.000Z",
+    endsAt: "2030-03-04T10:00:00.000Z",
+    durationMinutes: 60,
+    quotedPriceMinor: 12000,
+    quotedCurrency: "TND",
+    paymentMethod: "CASH",
+    paymentStatus: "PAID",
+    createdAt: "2030-03-01T09:00:00.000Z",
+    resource: {
+      id: "field-1",
+      name: "North field",
+      format: "FIVE_V_FIVE",
+      surfaceType: "ARTIFICIAL_TURF",
+      environment: "OUTDOOR",
+      floodlit: true,
+    },
+    place: {
+      id: "place-1",
+      slug: "north-pitch",
+      name: "North Pitch",
+      address: "1 Road",
+      city: "Tunis",
+      houma: null,
+      countryCode: "TN",
+      timeZone: "Africa/Tunis",
+      latitude: null,
+      longitude: null,
+      phone: null,
+      websiteUrl: null,
+      email: null,
+    },
+    allowedActions: [],
+    viewerRole: "CUSTOMER",
+    customer: null,
   };
 }
