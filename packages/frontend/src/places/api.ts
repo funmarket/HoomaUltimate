@@ -7,6 +7,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
@@ -77,6 +78,12 @@ export function createPlacesApi(transport: HoomaTransport) {
           `/api/v1/places/${encodeURIComponent(placeId)}`,
           { method: "PATCH", body: JSON.stringify(input) },
         ),
+      ),
+    updateVenueLocation: (placeId: string, input: PlaceVenueLocationUpdateInput) =>
+      request<Pick<PublicPlaceSummary, "countryCode" | "timezone">>(
+        transport,
+        `/api/v1/places/${encodeURIComponent(placeId)}/venue-location`,
+        { method: "PATCH", body: JSON.stringify(input) },
       ),
     archive: (placeId: string) =>
       request<{ ok: true }>(transport, `/api/v1/places/${encodeURIComponent(placeId)}`, {

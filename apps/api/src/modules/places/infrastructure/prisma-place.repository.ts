@@ -11,6 +11,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
@@ -29,6 +30,7 @@ import {
   lockCanonicalPlaceIdentity,
   suggestCanonicalPlace,
 } from "../boundary/canonical-place.persistence.js";
+import { lockActiveVerifiedPlaceOwner } from "../boundary/pitch-owner-authority.persistence.js";
 
 type PlaceIdentityInput = Pick<
   PlaceSuggestionInput,
@@ -190,6 +192,40 @@ export class PrismaPlaceRepository implements PlaceRepository {
         moderationStatus: place.moderationStatus,
         archivedAt: place.archivedAt?.toISOString() ?? null,
       };
+    });
+  }
+
+  async updateVenueLocation(
+    userId: string,
+    placeId: string,
+    input: PlaceVenueLocationUpdateInput,
+  ): Promise<PlaceVenueLocationUpdateInput | null> {
+    return this.db.$transaction(async (tx) => {
+      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) return null;
+
+      const before = await tx.place.findUniqueOrThrow({
+        where: { id: placeId },
+        select: { countryCode: true, timezone: true },
+      });
+      const after = await tx.place.update({
+        where: { id: placeId },
+        data: input,
+        select: { countryCode: true, timezone: true },
+      });
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: userId,
+          action: "PLACE_VENUE_LOCATION_UPDATED",
+          entityType: "Place",
+          entityId: placeId,
+          metadata: {
+            before,
+            after,
+          },
+        },
+        tx,
+      );
+      return after;
     });
   }
 

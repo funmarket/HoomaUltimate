@@ -5,6 +5,7 @@ import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
+import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { formatPitchHourlyRate } from "./pricing";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
@@ -105,6 +106,15 @@ export function PitchManagePage() {
               maxImages={management.verifiedOwnership ? 3 : 6}
               onChanged={loadManagement}
             />
+
+            {management.verifiedOwnership ? (
+              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
+            ) : (
+              <p className="muted">
+                Venue country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
+                {management.place.timezone ?? "not set"}
+              </p>
+            )}
 
             {approved ? (
               management.verifiedOwnership ? (

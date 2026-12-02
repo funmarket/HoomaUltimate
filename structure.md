@@ -276,6 +276,7 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Play Open Matches, player listings, match visibility    | Play over Events                            |
 | Shared transient Whistle engine                         | Whistle                                     |
 | Physical venue                                          | Places                                      |
+| Canonical venue country and IANA time zone              | Places                                      |
 | Place ownership/claim lifecycle                         | Places                                      |
 | Pitch capability/application/pricing                    | Pitch over canonical Place                  |
 | Watch activity/event use of venue                       | Watch/Events using canonical Place directly |
@@ -295,6 +296,8 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Aggregated Home/Now views                               | Discovery/read models only                  |
 
 Physical `Place` is the venue source of truth. Pitch extends Place through Pitch-owned capability/application behavior. Watch references canonical Place; it does not require a duplicate Watch venue entity or a generic capability model merely for symmetry.
+
+Canonical `Place.countryCode` and `Place.timezone` are nullable physical-venue facts. Places validates and persists them through a dedicated verified-owner boundary and audit operation; Pitch management is the setup entry point. No historical values are inferred. Pitch remains the only owner of schedules, availability and reservations, and cannot make a venue bookable until both facts are present.
 
 Pitch owns its Add-a-Pitch workflow and `/pitch/new` route. It may reuse the Places-owned canonical venue form fields, gallery upload and ownership-claim operations through their existing APIs. `/places/new?kind=PITCH` is only a compatibility redirect; the Places Spot form owns no Pitch provenance, pricing or submission-result orchestration. A duplicate of an existing approved Place does not create another Place or a Pitch capability. The canonical ownership claim is handled by Places. First-time Pitch capability onboarding remains reviewable by App Admin; after approval, an active verified owner directly manages the current Pitch profile through a Pitch-owned audited operation. Places supplies the narrow transactional active-owner authority check and remains the source of Place/ownership data.
 

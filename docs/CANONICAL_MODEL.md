@@ -1235,7 +1235,7 @@ Canonical Pitch ownership is:
 
 ```text
 Place
-  -> physical identity, location, contact, and PlaceImage[]
+  -> physical identity, country/timezone, contact, and PlaceImage[]
   -> PlaceOwnership / PlaceOwnershipClaim
   -> PlaceCapability(kind=PITCH)
        = current approved/public Pitch profile and hourly pricing
@@ -1246,6 +1246,9 @@ Place
 Rules:
 
 - `Place` is the only physical venue record;
+- `Place.countryCode` and `Place.timezone` are nullable canonical physical-venue facts. They are set only from an explicit verified-owner update, never inferred from locale, coordinates, or device settings; historical Places stay null until supplied;
+- the Places-owned venue-location update validates assigned uppercase ISO 3166-1 alpha-2 and a runtime-supported IANA time-zone identifier, locks and rechecks active approved Place ownership, and audits the before/after values. Pitch management initiates this update; generic Place editing does not acquire a second location workflow;
+- a Pitch without both venue fields remains discoverable but is not ready for schedule or availability calculations. Booking-local time calculations use the venue's IANA time zone, not the device zone; the booking schedule layer must define DST gaps, overlaps, and cross-midnight behavior before availability is enabled;
 - `Place.phone`, `Place.email`, and `Place.websiteUrl` are the single contact authority for Pitch;
 - `PlaceImage[]` is the runtime image authority; nullable internal `PlaceImage.objectKey` records the exact typed key for new managed uploads and is absent from public Place image DTOs;
 - existing-gallery mutations acquire the canonical Place row lock before gallery reads and hold it through transaction completion; the existing unique `(placeId, sortOrder)` constraint and two-phase ordering remain intact;

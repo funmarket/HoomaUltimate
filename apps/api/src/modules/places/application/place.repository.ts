@@ -6,6 +6,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
@@ -26,6 +27,11 @@ export interface PlaceRepository {
   getManaged(placeId: string): Promise<ManagedPlaceSummary | null>;
   canManage(placeId: string, userId: string): Promise<boolean>;
   update(placeId: string, input: PlaceUpdateInput): Promise<ManagedPlaceSummary>;
+  updateVenueLocation(
+    userId: string,
+    placeId: string,
+    input: PlaceVenueLocationUpdateInput,
+  ): Promise<PlaceVenueLocationUpdateInput | null>;
   archive(placeId: string): Promise<void>;
   hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean>;
   canManageOwnerMedia(placeId: string, userId: string): Promise<boolean>;
