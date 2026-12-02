@@ -215,7 +215,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           placeId={place.id}
           timeZone={place.timezone}
           resources={
-            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({ resourceId, name })) ?? []
+            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
+              resourceId,
+              name,
+            })) ?? []
           }
         />
       </div>
