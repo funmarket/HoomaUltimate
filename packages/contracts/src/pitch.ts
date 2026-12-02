@@ -139,6 +139,53 @@ export const pitchScheduleBlockCreateSchema = z
     message: "Block end must follow its start",
     path: ["endsAt"],
   });
+export const pitchRateRuleSchema = z
+  .object({
+    weekday: pitchWeekdaySchema,
+    startMinute: z.number().int().min(0).max(1439),
+    endMinute: z.number().int().min(1).max(1440),
+    priceMinor: z.number().int().min(0).max(100_000_000),
+  })
+  .strict()
+  .refine((rule) => rule.endMinute > rule.startMinute, {
+    message: "Rate window end must follow its start",
+    path: ["endMinute"],
+  });
+export const pitchRateRuleSetSchema = z
+  .array(pitchRateRuleSchema)
+  .max(28)
+  .superRefine((rules, context) => {
+    for (let leftIndex = 0; leftIndex < rules.length; leftIndex += 1) {
+      const left = rules[leftIndex]!;
+      for (let rightIndex = leftIndex + 1; rightIndex < rules.length; rightIndex += 1) {
+        const right = rules[rightIndex]!;
+        if (
+          left.weekday === right.weekday &&
+          left.startMinute < right.endMinute &&
+          right.startMinute < left.endMinute
+        ) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [rightIndex],
+            message: "Rate windows on the same weekday cannot overlap",
+          });
+        }
+      }
+    }
+  });
+export const pitchResourcePricingUpdateSchema = z
+  .object({
+    baseRateMinor: z.number().int().min(0).max(100_000_000).nullable(),
+    currency: cashCurrencySchema.nullable(),
+    rules: pitchRateRuleSetSchema,
+  })
+  .strict()
+  .refine(
+    (pricing) =>
+      (pricing.baseRateMinor === null && pricing.currency === null && pricing.rules.length === 0) ||
+      (pricing.baseRateMinor !== null && pricing.currency !== null),
+    "A base hourly rate and currency must be set or cleared together; rules require a base rate",
+  );
 
 export type PitchCapabilityKind = z.infer<typeof pitchCapabilityKindSchema>;
 export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
@@ -158,6 +205,13 @@ export type PitchWeekday = z.infer<typeof pitchWeekdaySchema>;
 export type PitchResourceScheduleEntry = z.infer<typeof pitchResourceScheduleEntrySchema>;
 export type PitchScheduleBlockReason = z.infer<typeof pitchScheduleBlockReasonSchema>;
 export type PitchScheduleBlockCreateInput = z.infer<typeof pitchScheduleBlockCreateSchema>;
+export type PitchRateRule = z.infer<typeof pitchRateRuleSchema>;
+export type PitchResourcePricingUpdateInput = z.infer<typeof pitchResourcePricingUpdateSchema>;
+export type PitchResourcePricingSummary = {
+  readonly baseRateMinor: number | null;
+  readonly currency: PitchRentalCurrency | null;
+  readonly rules: readonly (PitchRateRule & { readonly id: string })[];
+};
 export type PitchResourceScheduleSummary = PitchResourceScheduleEntry & {
   readonly id: string;
   readonly createdAt: string;
@@ -181,6 +235,8 @@ export type PitchResourceSummary = {
   readonly environment: PitchResourceEnvironment;
   readonly floodlit: boolean;
   readonly slotDurationMinutes: number;
+  readonly baseRateMinor: number | null;
+  readonly currency: PitchRentalCurrency | null;
   readonly sortOrder: number;
   readonly archivedAt: string | null;
   readonly createdAt: string;
@@ -192,6 +248,19 @@ export interface PublicPitch {
   readonly summary: string | null;
   readonly hourlyRateMinor: number;
   readonly currency: PitchRentalCurrency;
+  readonly resourcePricing?: {
+    readonly activeResourceCount: number;
+    readonly rates: readonly {
+      readonly resourceId: string;
+      readonly name: string;
+      readonly amountMinor: number;
+      readonly currency: PitchRentalCurrency;
+    }[];
+    readonly startingRate: {
+      readonly amountMinor: number;
+      readonly currency: PitchRentalCurrency;
+    } | null;
+  };
   readonly place: PublicPlaceSummary;
 }
 

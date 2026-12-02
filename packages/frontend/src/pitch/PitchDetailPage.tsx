@@ -136,7 +136,15 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const place = currentItem.place;
-  const rate = formatPitchHourlyRate(currentItem.hourlyRateMinor, currentItem.currency);
+  const hasResources = (currentItem.resourcePricing?.activeResourceCount ?? 0) > 0;
+  const startingRate = currentItem.resourcePricing?.startingRate;
+  const rate = hasResources
+    ? startingRate
+      ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
+      : currentItem.resourcePricing?.rates.length
+        ? "See field rates"
+        : "Rates being set"
+    : formatPitchHourlyRate(currentItem.hourlyRateMinor, currentItem.currency);
   const description =
     currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
   const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
@@ -177,8 +185,27 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="pitch-detail-hero__description">{description}</p>
           <div className="pitch-detail-rate" aria-label="Hourly rental price">
             <strong>{rate}</strong>
-            <span>{currentItem.currency} / hour</span>
+            <span>
+              {hasResources
+                ? startingRate
+                  ? `${startingRate.currency} / hour, starting from`
+                  : ""
+                : `${currentItem.currency} / hour`}
+            </span>
           </div>
+          {hasResources && currentItem.resourcePricing?.rates.length ? (
+            <ul className="pitch-detail-resource-rates" aria-label="Hourly rates by field">
+              {currentItem.resourcePricing.rates.map((resourceRate) => (
+                <li key={resourceRate.resourceId}>
+                  <span>{resourceRate.name}</span>
+                  <strong>
+                    From {formatPitchHourlyRate(resourceRate.amountMinor, resourceRate.currency)}{" "}
+                    {resourceRate.currency} / hour
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </header>
       </div>
 

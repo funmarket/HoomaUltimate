@@ -37,7 +37,10 @@ test("Pitch ticket presents the canonical hourly rental rate without fallback pr
   assert.match(ticket, /formatPitchHourlyRate\(item\.hourlyRateMinor, item\.currency\)/);
   assert.match(ticket, /HOURLY RATE/);
   assert.match(ticket, /item\.currency/);
-  assert.match(ticket, />\/ hour</);
+  assert.match(ticket, /"\/ hour"/);
+  assert.match(ticket, /resourcePricing\?\.startingRate/);
+  assert.match(ticket, /"FROM RATE"/);
+  assert.match(ticket, /"Rates being set"/);
   assert.match(ticket, /FULL PITCH RENTAL/);
   assert.doesNotMatch(ticket, /hasHourlyRate/);
   assert.doesNotMatch(ticket, /45\s*TND|45 TND/);

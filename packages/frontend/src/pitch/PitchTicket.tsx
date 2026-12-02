@@ -20,7 +20,16 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
   const images = useMemo(() => imageCandidates(item), [item]);
   const [imageIndex, setImageIndex] = useState(0);
   const cover = images[imageIndex] ?? null;
-  const rate = formatPitchHourlyRate(item.hourlyRateMinor, item.currency);
+  const hasResources = (item.resourcePricing?.activeResourceCount ?? 0) > 0;
+  const resourceStartingRate = item.resourcePricing?.startingRate;
+  const rate = hasResources
+    ? resourceStartingRate
+      ? formatPitchHourlyRate(resourceStartingRate.amountMinor, resourceStartingRate.currency)
+      : item.resourcePricing?.rates.length
+        ? "Field-specific rates"
+        : "Rates being set"
+    : formatPitchHourlyRate(item.hourlyRateMinor, item.currency);
+  const rateCurrency = hasResources ? (resourceStartingRate?.currency ?? "") : item.currency;
   const contact = item.place.phone || item.place.email || "Contact venue";
 
   function showNextImage() {
@@ -51,12 +60,16 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               </div>
 
               <div className="pitch-ticket__rate">
-                <span className="pitch-ticket__rate-label">HOURLY RATE</span>
+                <span className="pitch-ticket__rate-label">
+                  {hasResources ? "FROM RATE" : "HOURLY RATE"}
+                </span>
                 <div className="pitch-ticket__rate-value">
                   <strong>{rate}</strong>
-                  <span>{item.currency}</span>
+                  {rateCurrency ? <span>{rateCurrency}</span> : null}
                 </div>
-                <span className="pitch-ticket__rate-period">/ hour</span>
+                <span className="pitch-ticket__rate-period">
+                  {hasResources && !resourceStartingRate ? "" : "/ hour"}
+                </span>
                 <span className="pitch-ticket__offer">FULL PITCH RENTAL</span>
               </div>
             </div>
