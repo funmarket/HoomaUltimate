@@ -1,0 +1,1585 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+
+const maps = [],
+  markers = [];
+let constructorFails = false;
+class MapFake {
+  handlers = {};
+  removed = false;
+  keyboard = { disableRotation() {} };
+  touchZoomRotate = { disableRotation() {} };
+  center;
+  constructor(options = {}) {
+    if (constructorFails) throw new Error("WebGL unavailable");
+    this.options = options;
+    this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
+    maps.push(this);
+  }
+  addControl() {}
+  on(event, callback) {
+    this.handlers[event] = callback;
+  }
+  getCenter() {
+    return this.center;
+  }
+  flyTo() {}
+  remove() {
+    this.removed = true;
+  }
+}
+class MarkerFake {
+  handlers = {};
+  constructor() {
+    markers.push(this);
+  }
+  setLngLat(value) {
+    this.position = { lng: value[0], lat: value[1] };
+    return this;
+  }
+  getLngLat() {
+    return this.position;
+  }
+  addTo() {
+    return this;
+  }
+  on(event, callback) {
+    this.handlers[event] = callback;
+  }
+}
+globalThis.__pickerHarness = { Map: MapFake, Marker: MarkerFake };
+registerHooks({
+  resolve(specifier, context, next) {
+    let source;
+    if (specifier === "maplibre-gl")
+      source =
+        "export const Map=globalThis.__pickerHarness.Map, Marker=globalThis.__pickerHarness.Marker; export class NavigationControl{}; export function setWorkerUrl(){}";
+    else if (specifier.includes("?worker&url")) source = "export default '/worker.js'";
+    else if (specifier.endsWith(".css")) source = "export default {}";
+    return source
+      ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true }
+      : next(specifier, context);
+  },
+});
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+for (const name of ["window", "document", "navigator", "HTMLElement", "Node", "Event"])
+  Object.defineProperty(globalThis, name, {
+    value: name === "window" ? dom.window : dom.window[name],
+    configurable: true,
+  });
+const React = await import("react");
+globalThis.React = React;
+const { render, fireEvent, cleanup, act, waitFor } = await import("@testing-library/react");
+const { OsmLocationPicker } = await import("../packages/frontend/src/maps/OsmLocationPicker.tsx");
+const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+const { RideDestinationFields } =
+  await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
+const { RideRequestDetailPage } =
+  await import("../packages/frontend/src/rides/RideRequestDetailPage.tsx");
+const { RideOfferDetailPage } =
+  await import("../packages/frontend/src/rides/RideOfferDetailPage.tsx");
+const { RideOffersPage } = await import("../packages/frontend/src/rides/RideOffersPage.tsx");
+const { RideRequestsPage } = await import("../packages/frontend/src/rides/RideRequestsPage.tsx");
+const { RideGatewayPage } = await import("../packages/frontend/src/rides/RideGatewayPage.tsx");
+const { RideRequestCreatePage } =
+  await import("../packages/frontend/src/rides/RideRequestCreatePage.tsx");
+const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
+const { RidePrivateMeetingPointMap } =
+  await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+
+test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
+  const before = maps.length;
+  const view = render(
+    React.createElement(RidePrivateMeetingPointMap, {
+      meetingPoint: {
+        id: "meeting-point-test",
+        participationId: "participation-test",
+        label: "Gate 3",
+        latitude: 36.8,
+        longitude: 10.2,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    }),
+  );
+  try {
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
+    assert.equal(
+      maps.at(-1).options.style.sources.openstreetmap.tiles[0],
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    );
+    assert.equal(view.getByLabelText("Map of Private meeting point: Gate 3").tagName, "SECTION");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
+  const confirmed = [],
+    cancelled = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        label: `Point ${latitude}, ${longitude}`,
+        latitude,
+        longitude,
+      }),
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel: () => cancelled.push(true),
+    }),
+  );
+  try {
+    assert.equal(view.getByText("Confirm location").disabled, true);
+    const map = maps.at(-1);
+    act(() => map.handlers.click({ lngLat: { lng: 540, lat: 90 } }));
+    assert.equal(confirmed.length, 0);
+    assert.deepEqual(markers.at(-1).position, { lng: -180, lat: 90 });
+    act(() => {
+      markers.at(-1).position = { lng: 181, lat: -90 };
+      markers.at(-1).handlers.dragend();
+    });
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point -90, -179" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), {
+      latitude: -90,
+      longitude: -179,
+      label: "Point -90, -179",
+    });
+    map.center = { lng: 0, lat: 0 };
+    fireEvent.click(view.getByText("Select map center"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 0, 0" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
+    fireEvent.click(view.getByText("Cancel"));
+    assert.equal(cancelled.length, 1);
+  } finally {
+    cleanup();
+  }
+  assert.equal(maps.at(-1).removed, true);
+});
+
+test("search selection replaces a staged map point without a reverse lookup", async () => {
+  let reverseCalls = 0;
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
+      reverseLocation: () => {
+        reverseCalls++;
+        return new Promise(() => {});
+      },
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "New candidate" },
+    });
+    fireEvent.click(view.getByText("Search"));
+    fireEvent.click(await view.findByText("New candidate"));
+    assert.equal(view.getByText("Confirm location").disabled, false);
+    assert.equal(reverseCalls, 0);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 41, longitude: 12, label: "New candidate" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("editing a newer search query prevents delayed candidates from the earlier query", async () => {
+  let resolveFirst;
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: (query) =>
+        query === "First"
+          ? new Promise((resolve) => (resolveFirst = resolve))
+          : Promise.resolve([]),
+      reverseLocation: async () => null,
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    const input = view.getByLabelText("Address or place");
+    fireEvent.change(input, { target: { value: "First" } });
+    fireEvent.click(view.getByText("Search"));
+    fireEvent.change(input, { target: { value: "Second" } });
+    await act(async () =>
+      resolveFirst([{ label: "Stale First result", latitude: 36, longitude: 10 }]),
+    );
+    assert.equal(view.queryByText("Stale First result"), null);
+  } finally {
+    cleanup();
+  }
+});
+
+test("picker search does not nest forms or submit its containing Ride form", async () => {
+  let parentSubmits = 0;
+  const searches = [];
+  const view = render(
+    React.createElement(
+      "form",
+      {
+        onSubmit: (event) => {
+          event.preventDefault();
+          parentSubmits++;
+        },
+      },
+      React.createElement(OsmLocationPicker, {
+        initial: null,
+        searchLocations: async (query) => {
+          searches.push(query);
+          return [{ label: query, latitude: 41, longitude: 12 }];
+        },
+        reverseLocation: async () => null,
+        onConfirm() {},
+        onCancel() {},
+      }),
+    ),
+  );
+  try {
+    assert.equal(view.container.querySelectorAll("form").length, 1);
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "Search result" },
+    });
+    fireEvent.click(view.getByText("Search"));
+    await view.findByText("Search result");
+    assert.equal(parentSubmits, 0);
+    fireEvent.change(view.getByLabelText("Address or place"), {
+      target: { value: "Enter result" },
+    });
+    fireEvent.keyDown(view.getByLabelText("Address or place"), { key: "Enter", code: "Enter" });
+    await view.findByText("Enter result");
+    assert.deepEqual(searches, ["Search result", "Enter result"]);
+    assert.equal(parentSubmits, 0);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Request owner data and controls load independently of successful public detail", async () => {
+  const previousFetch = globalThis.fetch;
+  const publicRequest = {
+    id: "request-1",
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Tunis" },
+    pickupAreaLabel: "Central Tunis",
+    desiredDepartureAt: "2026-12-02T12:00:00.000Z",
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: "2026-12-03T12:00:00.000Z",
+    createdAt: "2026-12-01T12:00:00.000Z",
+    updatedAt: "2026-12-01T12:00:00.000Z",
+  };
+  const ownerRequest = {
+    ...publicRequest,
+    requesterUserId: "owner-1",
+    audience: { scope: "GLOBAL" },
+    pickupLocation: { label: "Private address", latitude: 36, longitude: 10 },
+  };
+  const requestedUrls = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    const body = url.includes("/manage") ? ownerRequest : publicRequest;
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
+    ),
+  );
+  try {
+    await view.findByText("Private pickup: Private address");
+    assert.ok(requestedUrls.some((url) => url.endsWith("/api/v1/rides/requests/request-1/manage")));
+    assert.ok(view.getByText("Edit request"));
+    assert.ok(view.getByText("Mark matched"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice", async () => {
+  let success, failure;
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition: (s, f) => {
+        success = s;
+        failure = f;
+      },
+    },
+  });
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 0, longitude: 0 },
+      initialLabel: "Point 0, 0",
+      searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        label: `Point ${latitude}, ${longitude}`,
+        latitude,
+        longitude,
+      }),
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
+    fireEvent.click(view.getByText("Use current location"));
+    act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
+    act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 36, 10" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
+    fireEvent.click(view.getByText("Use current location"));
+    act(() => failure({ code: 1 }));
+    assert.match(view.getByRole("alert").textContent, /Unable to read/);
+    fireEvent.click(view.getByText("Use current location"));
+    act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 35, 9" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
+    fireEvent.click(view.getByText("Use current location"));
+    view.unmount();
+    act(() => success({ coords: { latitude: 40, longitude: 12 } }));
+    assert.equal(confirmed.length, 0);
+  } finally {
+    cleanup();
+  }
+});
+
+test("picker remains cancellable without GPS or a working map", () => {
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
+  let cancelled = 0;
+  const props = {
+    initial: null,
+    onConfirm() {
+      assert.fail("must not confirm");
+    },
+    onCancel() {
+      cancelled++;
+    },
+  };
+  let view = render(React.createElement(OsmLocationPicker, props));
+  fireEvent.click(view.getByText("Use current location"));
+  assert.match(view.getByRole("alert").textContent, /not available/);
+  act(() => maps.at(-1).handlers.error());
+  assert.ok(view.getByText(/could not load/));
+  cleanup();
+  constructorFails = true;
+  try {
+    view = render(React.createElement(OsmLocationPicker, props));
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
+    fireEvent.click(view.getByText("Use current location"));
+    assert.ok(view.getByText(/Map unavailable/));
+    assert.ok(view.getByText(/Current location is not available/));
+    fireEvent.click(view.getByText("Cancel"));
+    assert.equal(cancelled, 1);
+  } finally {
+    constructorFails = false;
+    cleanup();
+  }
+});
+
+test("Ride composition stages/cancels a point and closes picker on destination type change", async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) =>
+    new Response(
+      JSON.stringify(
+        String(input).includes("locations/reverse")
+          ? { label: "Selected address", latitude: 36, longitude: 10 }
+          : [],
+      ),
+      {
+        headers: { "content-type": "application/json" },
+      },
+    );
+  let destination;
+  function Form() {
+    const [state, setState] = React.useState({
+      type: "CUSTOM",
+      eventId: "",
+      placeId: "",
+      customDestinationLabel: "Venue",
+      customDestinationLocation: { latitude: 0, longitude: 0 },
+    });
+    destination = state;
+    return React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideDestinationFields, {
+        context: "MATCHDAY",
+        destination: state,
+        onChange: setState,
+      }),
+    );
+  }
+  const view = render(React.createElement(Form));
+  try {
+    fireEvent.click(view.getByText("Choose on map"));
+    await waitFor(() => assert.ok(view.getByText("Cancel")));
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
+    fireEvent.click(view.getByText("Cancel"));
+    assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
+    fireEvent.click(view.getByText("Choose on map"));
+    await waitFor(() => assert.ok(view.getByText("Confirm location")));
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
+    fireEvent.click(view.getByText("Choose on map"));
+    await waitFor(() => assert.ok(view.getByText("Cancel")));
+    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "PLACE" } });
+    assert.equal(destination.customDestinationLocation, undefined);
+    assert.equal(maps.at(-1).removed, true);
+    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "CUSTOM" } });
+    assert.equal(view.queryByText("Cancel"), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+function offerFixture(status = "OPEN") {
+  const timestamp = new Date(Date.now() + 60 * 60_000).toISOString();
+  const offer = {
+    id: "offer-private-refresh",
+    context: "GENERAL",
+    status,
+    destination: { type: "CUSTOM", label: "Test destination" },
+    originAreaLabel: "Test area",
+    departureAt: timestamp,
+    totalSeats: 2,
+    availableSeats: 1,
+    compensationTerms: { type: "FREE" },
+    vehicleMake: null,
+    vehicleModel: null,
+    vehicleColor: null,
+    note: null,
+    hasVehiclePhoto: false,
+    waypoints: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  const participation = {
+    id: "participation-private-refresh",
+    rideOfferId: offer.id,
+    passengerUserId: "passenger-private-refresh",
+    seatCount: 1,
+    status: status === "OPEN" ? "ACCEPTED" : "CANCELLED",
+    requestedAt: new Date().toISOString(),
+    respondedAt: new Date().toISOString(),
+    cancelledAt: null,
+    completedAt: null,
+    passenger: { displayName: "Passenger", username: "passenger", photoUrl: null },
+  };
+  return { offer, participation };
+}
+
+test("Ride detail keeps its selected driver editor and open picker mounted through background refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  const savedPoint = {
+    id: "meeting-point-private-refresh",
+    participationId: participation.id,
+    label: "Saved meeting point",
+    latitude: 36.8,
+    longitude: 10.2,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage"))
+      return Response.json({ ...offer, driverUserId: "driver", participations: [participation] });
+    if (url.endsWith("/origin"))
+      return Response.json({ label: "Driver origin", latitude: 36.7, longitude: 10.1 });
+    if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
+    if (url.includes("/meeting-point/map")) return new Response(new Blob(["map"]));
+    if (url.endsWith(`/${offer.id}`)) return Response.json(offer);
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  try {
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Accepted passenger").value, participation.id),
+    );
+    await waitFor(() => assert.ok(view.getByText("Saved: Saved meeting point")));
+    fireEvent.click(view.getByText("Change private meeting point"));
+    await waitFor(() => assert.ok(view.getByText("Confirm location")));
+    fireEvent.click(view.getByText("Clear private location"));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Accepted passenger").value, participation.id),
+    );
+    assert.ok(view.getByText("Confirm location"));
+    assert.ok(view.getByText("Private meeting point: not selected"));
+    assert.ok(view.getByText("Saved: Saved meeting point"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride detail preserves a newer meeting-point draft through save readback and background refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  const point = (label, latitude, longitude) => ({
+    id: `point-${label.toLowerCase().replaceAll(" ", "-")}`,
+    participationId: participation.id,
+    label,
+    latitude,
+    longitude,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  let savedPoint = point("Existing location", 36.7, 10.1);
+  let resolveFirstSave;
+  let saveCount = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage"))
+      return Response.json({ ...offer, driverUserId: "driver", participations: [participation] });
+    if (url.endsWith("/origin")) return Response.json(null);
+    if (url.endsWith("/locations/search")) {
+      const { query } = JSON.parse(init.body);
+      return Response.json([
+        { label: query, latitude: query === "Location A" ? 36.8 : 36.9, longitude: 10.2 },
+      ]);
+    }
+    if (url.endsWith("/meeting-point") && init.method === "PUT") {
+      const body = JSON.parse(init.body);
+      saveCount++;
+      const nextPoint = point(body.label, body.latitude, body.longitude);
+      if (saveCount === 1)
+        return new Promise((resolve) => {
+          resolveFirstSave = () => {
+            savedPoint = nextPoint;
+            resolve(Response.json(nextPoint));
+          };
+        });
+      savedPoint = nextPoint;
+      return Response.json(nextPoint);
+    }
+    if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
+    if (url.includes("/meeting-point/map"))
+      return new Response(new Blob(["map"]), { headers: { "content-type": "image/png" } });
+    if (url.endsWith(`/${offer.id}`)) return Response.json(offer);
+    throw new Error(`Unexpected Ride meeting-point request: ${url}`);
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  async function chooseLocation(label) {
+    fireEvent.click(view.getByText("Change private meeting point"));
+    await waitFor(() => assert.ok(view.getByLabelText("Address or place")));
+    fireEvent.change(view.getByLabelText("Address or place"), { target: { value: label } });
+    fireEvent.click(view.getByRole("button", { name: "Search" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: label })));
+    fireEvent.click(view.getByRole("button", { name: label }));
+    fireEvent.click(view.getByText("Confirm location"));
+  }
+  try {
+    await waitFor(() => assert.ok(view.getByText("Saved: Existing location")));
+    await chooseLocation("Location A");
+    fireEvent.click(view.getByText("Save meeting point"));
+    await waitFor(() => assert.equal(typeof resolveFirstSave, "function"));
+
+    await chooseLocation("Location B");
+    assert.ok(view.getByText("Private meeting point: Location B"));
+    await act(async () => resolveFirstSave());
+    await waitFor(() => assert.ok(view.getByText("Saved: Location A")));
+
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("Saved: Location A")));
+    assert.ok(view.getByText("Private meeting point: Location B"));
+
+    fireEvent.click(view.getByText("Save meeting point"));
+    await waitFor(() => assert.equal(saveCount, 2));
+    await waitFor(() => assert.ok(view.getByText("Saved: Location B")));
+    assert.ok(view.getByText("Private meeting point: Location B"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride detail ignores an obsolete denied Offer refresh after current driver access loads", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  let resolveFirstPublicRead;
+  let publicReadCount = 0;
+  let manageReadCount = 0;
+  const firstPublicRead = new Promise((resolve) => (resolveFirstPublicRead = resolve));
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage")) {
+      manageReadCount++;
+      if (manageReadCount === 1)
+        return Response.json(
+          { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+          { status: 404 },
+        );
+      return Response.json({ ...offer, driverUserId: "driver", participations: [participation] });
+    }
+    if (url.endsWith("/origin")) return Response.json(null);
+    if (url.endsWith("/meeting-point"))
+      return Response.json({
+        id: "current-meeting-point",
+        participationId: participation.id,
+        label: "Authorized meeting point",
+        latitude: 36.8,
+        longitude: 10.2,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    if (url.includes("/meeting-point/map")) return new Response(new Blob(["map"]));
+    if (url.endsWith(`/${offer.id}`)) {
+      publicReadCount++;
+      return publicReadCount === 1 ? firstPublicRead : Response.json(offer);
+    }
+    throw new Error(`Unexpected Ride authorization request: ${url}`);
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  try {
+    await waitFor(() => assert.equal(publicReadCount, 1));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("Save meeting point")));
+    resolveFirstPublicRead(Response.json(offer));
+    await act(async () => Promise.resolve());
+    assert.ok(view.getByText("Save meeting point"));
+    assert.equal(view.getByLabelText("Accepted passenger").value, participation.id);
+    assert.ok(view.getByText("Saved: Authorized meeting point"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride detail discards a delayed private meeting-point response after refreshed authorization is revoked", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  let refreshCount = 0;
+  let resolvePrivateRead;
+  let privateReadStarted;
+  const privateReadStartedPromise = new Promise((resolve) => (privateReadStarted = resolve));
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage")) {
+      const closed = refreshCount > 1;
+      const closedOffer = closed ? { ...offer, status: "CANCELLED" } : offer;
+      const closedParticipation = closed
+        ? { ...participation, status: "CANCELLED" }
+        : participation;
+      return Response.json({
+        ...closedOffer,
+        driverUserId: "driver",
+        participations: closed ? [] : [closedParticipation],
+      });
+    }
+    if (url.endsWith("/origin"))
+      return Response.json({ label: "Driver origin", latitude: 36.7, longitude: 10.1 });
+    if (url.endsWith("/meeting-point")) {
+      privateReadStarted();
+      return new Promise((resolve) => (resolvePrivateRead = resolve));
+    }
+    if (url.includes("/meeting-point/map")) return new Response(new Blob(["map"]));
+    if (url.endsWith(`/${offer.id}`)) {
+      refreshCount++;
+      if (refreshCount > 1)
+        return Response.json(
+          { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+          { status: 404 },
+        );
+      return Response.json(offer);
+    }
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  try {
+    await privateReadStartedPromise;
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() =>
+      assert.ok(view.getByText("This Ride is closed. Authorized history remains available.")),
+    );
+    resolvePrivateRead(
+      Response.json({
+        id: "meeting-point-private-refresh",
+        participationId: participation.id,
+        label: "Revoked secret location",
+        latitude: 36.8,
+        longitude: 10.2,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    await act(async () => Promise.resolve());
+    assert.equal(view.queryByText(/Revoked secret location/), null);
+    assert.equal(view.queryByText("Save meeting point"), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride detail discards delayed private save and removes the private MapLibre map after Offer closure", async () => {
+  const previousFetch = globalThis.fetch;
+  const mapsBefore = maps.length;
+  const { offer, participation } = offerFixture();
+  const savedPoint = {
+    id: "meeting-point-delayed-save",
+    participationId: participation.id,
+    label: "Saved before refresh",
+    latitude: 36.8,
+    longitude: 10.2,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  let offerReads = 0;
+  let resolveSave;
+  let mapEndpointCalls = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage"))
+      return Response.json({
+        ...offer,
+        status: offerReads > 1 ? "CANCELLED" : "OPEN",
+        driverUserId: "driver",
+        participations: offerReads > 1 ? [] : [participation],
+      });
+    if (url.endsWith("/origin"))
+      return Response.json({ label: "Driver origin", latitude: 36.7, longitude: 10.1 });
+    if (url.endsWith("/meeting-point") && init.method === "PUT")
+      return new Promise((resolve) => (resolveSave = resolve));
+    if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
+    if (url.includes("/meeting-point/map")) {
+      mapEndpointCalls++;
+      return new Response("Unexpected legacy private map endpoint", { status: 500 });
+    }
+    if (url.endsWith(`/${offer.id}`)) {
+      offerReads++;
+      if (offerReads > 1)
+        return Response.json(
+          { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+          { status: 404 },
+        );
+      return Response.json(offer);
+    }
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Saved: Saved before refresh")));
+    await waitFor(() => assert.equal(maps.length, mapsBefore + 1));
+    const privateMap = maps.at(-1);
+    fireEvent.click(view.getByText("Save meeting point"));
+    await waitFor(() => assert.equal(typeof resolveSave, "function"));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() =>
+      assert.ok(view.getByText("This Ride is closed. Authorized history remains available.")),
+    );
+    resolveSave(Response.json({ ...savedPoint, label: "Late saved private point" }));
+    await act(async () => Promise.resolve());
+    assert.equal(view.queryByText("Late saved private point"), null);
+    assert.equal(view.queryByAltText(/Private meeting point preview/), null);
+    assert.equal(view.queryByText("Save meeting point"), null);
+    assert.equal(privateMap.removed, true);
+    assert.equal(mapEndpointCalls, 0);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride detail driver actions match status, cutoff, and available seat capacity", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  const savedPoint = {
+    id: "meeting-point-action-check",
+    participationId: participation.id,
+    label: "Authorized meeting point",
+    latitude: 36.8,
+    longitude: 10.2,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  let status = "OPEN";
+  let departureAt = offer.departureAt;
+  let participationStatus = "REQUESTED";
+  let seatCount = 2;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    const currentOffer = { ...offer, status, departureAt };
+    const currentParticipation = { ...participation, status: participationStatus, seatCount };
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage"))
+      return Response.json({
+        ...currentOffer,
+        driverUserId: "driver",
+        participations: [currentParticipation],
+      });
+    if (url.endsWith("/origin"))
+      return Response.json({ label: "Driver origin", latitude: 36.7, longitude: 10.1 });
+    if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
+    if (url.includes("/meeting-point/map")) return new Response(new Blob(["map"]));
+    if (url.endsWith(`/${offer.id}`)) {
+      if (status === "DEPARTED" || Date.parse(departureAt) <= Date.now())
+        return Response.json(
+          { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+          { status: 404 },
+        );
+      return Response.json(currentOffer);
+    }
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+  const mount = () =>
+    render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+      ),
+    );
+  try {
+    let view = mount();
+    await waitFor(() => assert.ok(view.getByText("Participation requests")));
+    assert.equal(view.queryByText("Accept"), null);
+    assert.ok(view.getByText("Reject"));
+    assert.ok(view.getByText("Confirm departure"));
+    cleanup();
+
+    status = "OPEN";
+    departureAt = new Date(Date.now() - 60_000).toISOString();
+    participationStatus = "ACCEPTED";
+    view = mount();
+    await waitFor(() =>
+      assert.ok(view.getByText("Meeting points are read-only after departure or offer closure.")),
+    );
+    assert.equal(view.queryByText("Save meeting point"), null);
+    assert.equal(view.queryByText("Confirm departure"), null);
+    cleanup();
+
+    status = "DEPARTED";
+    departureAt = new Date(Date.now() - 60_000).toISOString();
+    view = mount();
+    await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
+    assert.equal(view.queryByText("Save meeting point"), null);
+    assert.ok(view.getByText("Mark Ride completed"));
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride Offers retains loaded cursor pages during automatic lifecycle refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const rows = Array.from({ length: 32 }, (_, index) => ({
+    id: `ride-offer-page-${index + 1}`,
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: `Destination ${index + 1}` },
+    originAreaLabel: "Test area",
+    departureAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    totalSeats: 2,
+    availableSeats: 2,
+    compensationTerms: { type: "FREE" },
+    vehicleMake: null,
+    vehicleModel: null,
+    vehicleColor: null,
+    note: null,
+    hasVehiclePhoto: false,
+    waypoints: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+  let secondPageReads = 0;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/offers")) {
+      if (url.searchParams.get("cursor")) {
+        secondPageReads++;
+        return Response.json({
+          items: secondPageReads === 1 ? rows.slice(30) : rows.slice(30, 31),
+          nextCursor: null,
+        });
+      }
+      return Response.json({ items: rows.slice(0, 30), nextCursor: "cursor-page-two" });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOffersPage),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Load more offers")));
+    fireEvent.click(view.getByText("Load more offers"));
+    await waitFor(() => assert.ok(view.getByText("Destination 31")));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("Destination 31")));
+    assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31);
+    assert.equal(view.queryByText("Destination 32"), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride Requests retains its second cursor page and removes records no longer returned on refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const rows = Array.from({ length: 32 }, (_, index) => ({
+    id: `ride-request-page-${index + 1}`,
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: `Request ${index + 1}` },
+    pickupAreaLabel: "Pickup area",
+    desiredDepartureAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+  let secondPageReads = 0;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/requests")) {
+      if (url.searchParams.get("cursor")) {
+        secondPageReads++;
+        return Response.json({
+          items: secondPageReads === 1 ? rows.slice(30) : rows.slice(30, 31),
+          nextCursor: null,
+        });
+      }
+      return Response.json({ items: rows.slice(0, 30), nextCursor: "cursor-request-two" });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestsPage),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Load more requests")));
+    fireEvent.click(view.getByText("Load more requests"));
+    await waitFor(() => assert.ok(view.getByText("Request 31")));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("Request 31")));
+    assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31);
+    assert.equal(view.queryByText("Request 32"), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride Offers reconcile a Load more request that overlaps automatic refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const rows = Array.from({ length: 32 }, (_, index) => ({
+    id: `ride-offer-overlap-${index + 1}`,
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: `Overlap destination ${index + 1}` },
+    originAreaLabel: "Test area",
+    departureAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    totalSeats: 2,
+    availableSeats: 2,
+    compensationTerms: { type: "FREE" },
+    vehicleMake: null,
+    vehicleModel: null,
+    vehicleColor: null,
+    note: null,
+    hasVehiclePhoto: false,
+    waypoints: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+  let signalFirstPageTwo;
+  let releaseFirstPageTwo;
+  const firstPageTwoStarted = new Promise((resolve) => {
+    signalFirstPageTwo = resolve;
+  });
+  const firstPageTwoGate = new Promise((resolve) => {
+    releaseFirstPageTwo = resolve;
+  });
+  let pageTwoReads = 0;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/offers")) {
+      if (url.searchParams.get("cursor")) {
+        pageTwoReads++;
+        if (pageTwoReads === 1) {
+          signalFirstPageTwo();
+          await firstPageTwoGate;
+          return Response.json({ items: rows.slice(30), nextCursor: null });
+        }
+        return Response.json({ items: rows.slice(30, 31), nextCursor: null });
+      }
+      return Response.json({ items: rows.slice(0, 30), nextCursor: "cursor-overlap-two" });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideOffersPage),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Load more offers")));
+    fireEvent.click(view.getByText("Load more offers"));
+    await firstPageTwoStarted;
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.equal(pageTwoReads, 2));
+    await waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31),
+    );
+    releaseFirstPageTwo();
+    await waitFor(() => assert.equal(view.queryByText("Overlap destination 32"), null));
+    assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31);
+    assert.equal(view.queryByText("Load more offers"), null);
+  } finally {
+    releaseFirstPageTwo();
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride Requests reconcile a Load more request that overlaps automatic refresh", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  const rows = Array.from({ length: 32 }, (_, index) => ({
+    id: `ride-request-overlap-${index + 1}`,
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: `Overlap request ${index + 1}` },
+    pickupAreaLabel: "Pickup area",
+    desiredDepartureAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+  let signalFirstPageTwo;
+  let releaseFirstPageTwo;
+  const firstPageTwoStarted = new Promise((resolve) => {
+    signalFirstPageTwo = resolve;
+  });
+  const firstPageTwoGate = new Promise((resolve) => {
+    releaseFirstPageTwo = resolve;
+  });
+  let pageTwoReads = 0;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/requests")) {
+      if (url.searchParams.get("cursor")) {
+        pageTwoReads++;
+        if (pageTwoReads === 1) {
+          signalFirstPageTwo();
+          await firstPageTwoGate;
+          return Response.json({ items: rows.slice(30), nextCursor: null });
+        }
+        return Response.json({ items: rows.slice(30, 31), nextCursor: null });
+      }
+      return Response.json({ items: rows.slice(0, 30), nextCursor: "cursor-overlap-two" });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestsPage),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Load more requests")));
+    fireEvent.click(view.getByText("Load more requests"));
+    await firstPageTwoStarted;
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.equal(pageTwoReads, 2));
+    await waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31),
+    );
+    releaseFirstPageTwo();
+    await waitFor(() => assert.equal(view.queryByText("Overlap request 32"), null));
+    assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31);
+    assert.equal(view.queryByText("Load more requests"), null);
+  } finally {
+    releaseFirstPageTwo();
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("Ride gateway refresh removes inactive previews and retains its Matchday filter", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  let offerReads = 0;
+  let requestReads = 0;
+  const { offer } = offerFixture();
+  const request = {
+    id: "gateway-request-refresh",
+    context: "MATCHDAY",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Request destination" },
+    pickupAreaLabel: "Pickup area",
+    desiredDepartureAt: new Date(Date.now() + 90 * 60_000).toISOString(),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/offers")) {
+      assert.equal(url.searchParams.get("context"), "MATCHDAY");
+      offerReads++;
+      return Response.json({ items: offerReads === 1 ? [offer] : [], nextCursor: null });
+    }
+    if (url.pathname.endsWith("/rides/requests")) {
+      assert.equal(url.searchParams.get("context"), "MATCHDAY");
+      requestReads++;
+      return Response.json({ items: requestReads === 1 ? [request] : [], nextCursor: null });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideGatewayPage, { context: "MATCHDAY" }),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Request destination")));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("No public Ride requests yet.")));
+    assert.ok(view.getByText("No public Ride offers are available yet."));
+    assert.ok(offerReads >= 2 && requestReads >= 2);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("recent Ride request preview refresh leaves the creation form draft intact", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  let requestReads = 0;
+  const request = {
+    id: "request-preview-refresh",
+    context: "MATCHDAY",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Preview destination" },
+    pickupAreaLabel: "Pickup area",
+    desiredDepartureAt: new Date(Date.now() + 90 * 60_000).toISOString(),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/requests")) {
+      requestReads++;
+      return Response.json({ items: requestReads === 1 ? [request] : [], nextCursor: null });
+    }
+    if (url.pathname.endsWith("/auth/session"))
+      return Response.json(
+        { error: { code: "AUTH_REQUIRED", message: "Sign in required" } },
+        { status: 401 },
+      );
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestCreatePage),
+    ),
+  );
+  try {
+    const note = view.getByLabelText("Note");
+    fireEvent.change(note, { target: { value: "Preserve this creation draft" } });
+    await waitFor(() => assert.ok(view.getByText("Preview destination")));
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.ok(view.getByText("No public Ride requests yet.")));
+    assert.equal(note.value, "Preserve this creation draft");
+    assert.ok(requestReads >= 2);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("My Rides refresh updates lifecycle state while preserving loaded history pages", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  let firstPageReads = 0;
+  let offerCursorReads = 0;
+  let signalOfferCursor;
+  let releaseOfferCursor;
+  const offerCursorStarted = new Promise((resolve) => {
+    signalOfferCursor = resolve;
+  });
+  const offerCursorGate = new Promise((resolve) => {
+    releaseOfferCursor = resolve;
+  });
+  const timestamp = new Date().toISOString();
+  const makeOffer = (id, status) => ({
+    id,
+    context: "GENERAL",
+    status,
+    destination: { type: "CUSTOM", label: id },
+    originAreaLabel: "Test area",
+    departureAt: new Date(Date.now() - 60_000).toISOString(),
+    totalSeats: 2,
+    availableSeats: 1,
+    compensationTerms: { type: "FREE" },
+    vehicleMake: null,
+    vehicleModel: null,
+    vehicleColor: null,
+    note: null,
+    hasVehiclePhoto: false,
+    waypoints: [],
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    participationCount: 0,
+  });
+  const makeRequest = (status, expiresAt) => ({
+    id: "mine-request-lifecycle",
+    context: "GENERAL",
+    status,
+    destination: { type: "CUSTOM", label: "Mine request" },
+    pickupAreaLabel: "Pickup area",
+    desiredDepartureAt: timestamp,
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    requesterUserId: "requester",
+    audience: { scope: "GLOBAL" },
+  });
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/mine")) {
+      const offerCursor = url.searchParams.get("offerCursor");
+      if (offerCursor) {
+        offerCursorReads++;
+        const firstRead = offerCursorReads === 1;
+        if (firstRead) {
+          signalOfferCursor();
+          await offerCursorGate;
+        }
+        return Response.json({
+          offers: {
+            items: [makeOffer("mine-offer-two", firstRead ? "OPEN" : "EXPIRED")],
+            nextCursor: null,
+          },
+          requests: { items: [], nextCursor: null },
+          participations: { items: [], nextCursor: null },
+        });
+      }
+      firstPageReads++;
+      const refreshed = firstPageReads > 1;
+      return Response.json({
+        offers: {
+          items: [makeOffer("mine-offer-one", refreshed ? "EXPIRED" : "OPEN")],
+          nextCursor: "offer-cursor-two",
+        },
+        requests: {
+          items: [
+            makeRequest(
+              refreshed ? "EXPIRED" : "OPEN",
+              refreshed
+                ? new Date(Date.now() - 60_000).toISOString()
+                : new Date(Date.now() + 60_000).toISOString(),
+            ),
+          ],
+          nextCursor: null,
+        },
+        participations: { items: [], nextCursor: null },
+      });
+    }
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideMinePage),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("Mine request")));
+    fireEvent.click(view.getAllByText("Load more Ride history")[0]);
+    await offerCursorStarted;
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => assert.equal(offerCursorReads, 2));
+    await waitFor(() =>
+      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 3),
+    );
+    assert.ok(view.getByText("mine-offer-one"));
+    assert.ok(view.getByText("mine-offer-two"));
+    releaseOfferCursor();
+    await waitFor(() =>
+      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 3),
+    );
+    assert.ok(view.getByText("Mine request"));
+    assert.equal(view.queryByText("Edit request"), null);
+  } finally {
+    releaseOfferCursor();
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
+  }
+});
+
+test("direct Ride Request editing is locked when an OPEN record has expired by time", async () => {
+  const previousFetch = globalThis.fetch;
+  const request = {
+    id: "expired-request-edit",
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Expired destination" },
+    pickupAreaLabel: "Pickup area",
+    pickupLocation: null,
+    desiredDepartureAt: new Date(Date.now() + 60_000).toISOString(),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: "Historical note",
+    expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    requesterUserId: "requester",
+    audience: { scope: "GLOBAL" },
+    customDestinationLocation: null,
+  };
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("/requests/expired-request-edit/manage")) return Response.json(request);
+    if (url.endsWith("/auth/session"))
+      return Response.json(
+        { error: { code: "AUTH_REQUIRED", message: "Sign in required" } },
+        { status: 401 },
+      );
+    return Response.json({});
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RideRequestCreatePage, { requestId: request.id }),
+    ),
+  );
+  try {
+    await waitFor(() => assert.ok(view.getByText("This Ride request is open and is read-only.")));
+    assert.equal(view.queryByText("Save Ride request"), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
+});

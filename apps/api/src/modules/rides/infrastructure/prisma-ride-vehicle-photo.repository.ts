@@ -4,6 +4,7 @@ import type {
   RideVehiclePhotoRecord,
   RideVehiclePhotoRepository,
 } from "../application/ride-vehicle-photo.repository.js";
+import { RideError } from "../domain/ride-error.js";
 
 const rideVehiclePhotoSelect = Prisma.validator<Prisma.RideOfferVehiclePhotoSelect>()({
   id: true,
@@ -59,6 +60,9 @@ export class PrismaRideVehiclePhotoRepository implements RideVehiclePhotoReposit
     return this.db.$transaction(async (tx) => {
       const offer = await lockRideOfferForVehiclePhotoMutation(tx, input.rideOfferId);
       if (!offer || offer.driverUserId !== input.driverUserId) return null;
+      if (!isVehiclePhotoMutationEligible(offer)) {
+        throw new RideError("RIDE_OFFER_NOT_MUTABLE", "Ride offer is closed to photo changes");
+      }
 
       const intent = await tx.outboxEvent.deleteMany({
         where: {
@@ -115,6 +119,9 @@ export class PrismaRideVehiclePhotoRepository implements RideVehiclePhotoReposit
     return this.db.$transaction(async (tx) => {
       const offer = await lockRideOfferForVehiclePhotoMutation(tx, rideOfferId);
       if (!offer || offer.driverUserId !== driverUserId) return null;
+      if (!isVehiclePhotoMutationEligible(offer)) {
+        throw new RideError("RIDE_OFFER_NOT_MUTABLE", "Ride offer is closed to photo changes");
+      }
 
       const existing = await tx.rideOfferVehiclePhoto.findUnique({
         where: { rideOfferId },
@@ -150,12 +157,31 @@ async function scheduleCleanup(
 async function lockRideOfferForVehiclePhotoMutation(
   tx: Prisma.TransactionClient,
   rideOfferId: string,
-): Promise<{ readonly id: string; readonly driverUserId: string } | null> {
-  const rows = await tx.$queryRaw<Array<{ id: string; driverUserId: string }>>(
-    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
+): Promise<{
+  readonly id: string;
+  readonly driverUserId: string;
+  readonly status: string;
+  readonly departureAt: Date;
+} | null> {
+  const rows = await tx.$queryRaw<
+    Array<{
+      id: string;
+      driverUserId: string;
+      status: string;
+      departureAt: Date;
+    }>
+  >(
+    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
   );
 
   return rows[0] ?? null;
+}
+
+function isVehiclePhotoMutationEligible(offer: {
+  readonly status: string;
+  readonly departureAt: Date;
+}): boolean {
+  return ["OPEN", "FULL"].includes(offer.status) && offer.departureAt > new Date();
 }
 
 function serializeRideVehiclePhoto(row: RideVehiclePhotoRow): RideVehiclePhotoRecord {

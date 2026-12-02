@@ -5,6 +5,10 @@ export type DestinationFormState = {
   readonly eventId: string;
   readonly placeId: string;
   readonly customDestinationLabel: string;
+  readonly customDestinationLocation?: {
+    readonly latitude: number;
+    readonly longitude: number;
+  } | null;
 };
 
 export const emptyDestination: DestinationFormState = {
@@ -37,10 +41,17 @@ export function toIsoDateTime(value: string): string {
 export function destinationInput(state: DestinationFormState): RideDestinationInput {
   if (state.type === "EVENT") return { type: "EVENT", eventId: state.eventId.trim() };
   if (state.type === "PLACE") return { type: "PLACE", placeId: state.placeId.trim() };
-  return { type: "CUSTOM", customDestinationLabel: state.customDestinationLabel.trim() };
+  return {
+    type: "CUSTOM",
+    customDestinationLabel: state.customDestinationLabel.trim(),
+    ...(state.customDestinationLocation ?? {}),
+  };
 }
 
-export function destinationFormState(destination: RideDestinationSummary): DestinationFormState {
+export function destinationFormState(
+  destination: RideDestinationSummary,
+  location?: { readonly latitude: number; readonly longitude: number } | null,
+): DestinationFormState {
   if (destination.type === "EVENT") {
     return {
       type: "EVENT",
@@ -62,6 +73,7 @@ export function destinationFormState(destination: RideDestinationSummary): Desti
     eventId: "",
     placeId: "",
     customDestinationLabel: destination.label,
+    customDestinationLocation: location ?? null,
   };
 }
 

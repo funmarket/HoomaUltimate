@@ -17,13 +17,13 @@ export interface RideMapPreviewImage {
   readonly body: Uint8Array;
 }
 
-export interface RideStaticMapProvider {
-  renderPublicDestinationMap(input: {
-    readonly searchText: string;
-  }): Promise<RideMapPreviewImage | null>;
-  renderPrivateMeetingPointMap(input: {
-    readonly coordinates: RideMapPreviewCoordinates | null;
-  }): Promise<RideMapPreviewImage | null>;
+export interface RideLocationProvider {
+  searchLocations(
+    query: string,
+  ): Promise<readonly { label: string; latitude: number; longitude: number }[]>;
+  reverseLocation(
+    coordinates: RideMapPreviewCoordinates,
+  ): Promise<{ label: string; latitude: number; longitude: number } | null>;
 }
 
 const encoder = new TextEncoder();
