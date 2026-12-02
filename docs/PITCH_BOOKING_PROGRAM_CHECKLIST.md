@@ -25,9 +25,9 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |  19 | Owner phone reservation and block UI                      | Draft PR #507 updated with verified V6 range form, stacked on #506.                                                     |
 |  20 | Availability Watch                                        | Draft PR #509 open on `feat/pitch-owner-block-ui`, stacked on #507; local gates and GitHub CI pass.                     |
 |  21 | Rebook, Share, and Invite foundations                     | Draft PR #510 open on `feat/pitch-availability-watch`, stacked on #509; local verification and GitHub CI pass.          |
-|  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification passes, GitHub CI pending.         |
-|  23 | Verified-booking review eligibility and reliability facts | Not started; requires completed, real bookings.                                                                         |
-|  24 | Pitch visuals across current themes                       | Not started; follow the approved Athletes-style calendar status colors and global tokens.                               |
+|  22 | Explicit confirmed-booking handoff to Play                | Draft PR #511 open on `feat/pitch-rebook-share`, stacked on #510; local verification and GitHub CI pass.                |
+|  23 | Verified-booking review eligibility and reliability facts | Blocked: no Pitch completion transition exists; real completed bookings are unavailable.                                |
+|  24 | Pitch visuals across current themes                       | Draft PR #512 open on `feat/play-from-pitch-booking`, stacked on #511; local verification passes, GitHub CI running.    |
 |  25 | Market and locale expansion seam                          | Not started; preserve IANA venue time and supported currency boundaries.                                                |
 |  26 | Final documentation, architecture, and verification gate  | Not started; final source/DB/test audit after all dependencies close.                                                   |
 
@@ -69,6 +69,13 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Handoff:** the customer action opens the existing Events-owned Play creation form with the canonical approved Place, booking interval, and venue IANA timezone prefilled. The user must submit that form; no event is created by the Pitch action. Existing Events role/community authorization remains authoritative. The handoff carries no booking id and creates no Pitch-to-Event lifecycle or payment authority.
 - **Postcheck:** focused Task 22 policy, handoff URL, prefill, picker, booking UI, and Events regression tests passed; full unit suite passed 1,159/1,159. The real PostgreSQL booking-read integration passed 1/1, including paid/free/unpaid/cancelled action projection. Workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted the existing Zod annotation and large-chunk advisories.
 - **Release boundary:** draft PR #511 targets #510 → #509 → #507 and the existing upstream chain. No database migration, production migration, merge, or deployment. GitHub CI is pending.
+
+## Tasks 23–24 execution notes
+
+- **Task 23 source gate:** `PitchBookingStatus` includes `COMPLETED`, and the read/calendar projections can display it, but source inspection found no API or Worker transition that moves a Pitch booking to `COMPLETED`. The existing booking repository changes payment state to `PAID`; the expiry Worker changes an eligible unpaid booking to `CANCELLED`. With no real completion authority, verified-review eligibility and reliability facts cannot be safely implemented from current data. Task 23 remains blocked, not cancelled or complete; do not infer attendance or create synthetic completed bookings.
+- **Task 24 finding and change:** expandable owner calendar rows used only the generic booking class, so their existing paid/unpaid background rules were not applied. The row now receives the server-derived `reserved-paid` / `reserved-unpaid` class. Available, blocked, and closed rows retain their green/grey status treatment; payment/status colors use the shared semantic tokens, which resolve through the app's light and dark theme palettes.
+- **Task 24 evidence:** owner calendar component and theme/style checks passed 2/2, including runtime markup assertions for real paid/unpaid rows, mapping to red/orange status styles, grey blocked state, light/dark semantic token palettes, and mobile touch targets. Full unit suite passed 1,159/1,159; workspace typecheck, full package/app build, architecture check, targeted ESLint/Prettier, and `git diff --check` passed. Build emitted the existing Zod annotation and large-chunk advisories.
+- **Release boundaries:** draft PR #512 targets Task 22 PR #511, which targets #510 → #509. Task 23 remains open behind the genuine completion-state source prerequisite. PR #511 CI passes; PR #512 CI is running. No migration, merge, production migration, or deployment.
 
 ## Task 8 execution ledger
 

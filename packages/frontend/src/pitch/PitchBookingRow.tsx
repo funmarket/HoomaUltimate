@@ -80,7 +80,7 @@ export function PitchBookingRow({
       {expandable ? (
         <button
           type="button"
-          className="pitch-owner-calendar__slot pitch-owner-calendar__slot--booking"
+          className={`pitch-owner-calendar__slot pitch-owner-calendar__slot--booking pitch-owner-calendar__slot--${slotClass}`}
           aria-expanded={expanded}
           aria-label={`${label(slot)}, ${"startsAt" in slot ? formatPitchCalendarTime(slot.startsAt, timeZone) : ""}. ${expanded ? "Hide" : "Show"} reservation details`}
           onClick={() => onToggle(slot)}

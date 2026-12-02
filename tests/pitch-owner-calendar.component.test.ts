@@ -50,9 +50,9 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
           {
             date: today,
             availableCount: 3,
-            reservedCount: 1,
+            reservedCount: 2,
             reservedUnpaidCount: 1,
-            reservedPaidCount: 0,
+            reservedPaidCount: 1,
             confirmedFreeCount: 0,
             completedCount: 0,
             blockedCount: 1,
@@ -77,6 +77,15 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
             amountMinor: 12_000,
             currency: "TND",
             paymentStatus: "UNPAID",
+          },
+          {
+            status: "RESERVED",
+            bookingId: "booking-2",
+            startsAt: `${today}T13:00:00.000Z`,
+            endsAt: `${today}T14:00:00.000Z`,
+            amountMinor: 12_000,
+            currency: "TND",
+            paymentStatus: "PAID",
           },
           { status: "AVAILABLE", startsAt: slotEnd, endsAt: `${today}T12:00:00.000Z` },
           {
@@ -168,7 +177,10 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     assert.ok(view.getAllByText("Available").length >= 2);
     assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
     assert.ok(view.getByText(/Blocked · maintenance/i));
-    fireEvent.click(view.getByRole("button", { name: /Show reservation details/ }));
+    const reservationRows = view.getAllByRole("button", { name: /Show reservation details/ });
+    assert.match(reservationRows[0]!.className, /pitch-owner-calendar__slot--reserved-unpaid/);
+    assert.match(reservationRows[1]!.className, /pitch-owner-calendar__slot--reserved-paid/);
+    fireEvent.click(reservationRows[0]!);
     await waitFor(() => assert.ok(view.getByText("Sam Player")));
     assert.ok(view.getAllByText("Reserved · unpaid").length >= 2);
     assert.ok(view.getByText("@sam_player"));
