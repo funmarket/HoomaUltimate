@@ -127,7 +127,13 @@ test("authenticated HTTP retry recovers its committed booking after availability
     );
 
     const bookingUrl = `${origin}/api/v1/pitch/${encodeURIComponent(place.id)}/resources/${encodeURIComponent(resource.id)}/bookings`;
-    const bookingBody = JSON.stringify({ startsAt, durationMinutes: 60, idempotencyKey });
+    const bookingBody = JSON.stringify({
+      startsAt,
+      durationMinutes: 60,
+      idempotencyKey,
+      expectedAmountMinor: 0,
+      expectedCurrency: "TND",
+    });
     const responseLostByClient = await fetch(bookingUrl, {
       method: "POST",
       headers,

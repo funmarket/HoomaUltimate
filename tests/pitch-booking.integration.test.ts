@@ -199,6 +199,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "f7254b9a-2b1e-4dad-82bf-d339c7a2bb70",
+        ...acceptedQuote(0),
       })
       .then(
         (result) => {
@@ -253,6 +254,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "2252e8b6-6f71-4eef-8f84-1655119b3381",
+        ...acceptedQuote(0),
       }),
       scheduleRepository.createScheduleBlock(owner.id, place.id, independentResource.id, {
         startsAt: "2030-03-04T11:00:00.000Z",
@@ -328,6 +330,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       startsAt: bookedAt,
       durationMinutes: 60,
       idempotencyKey: winnerKey,
+      ...acceptedQuote(0),
     });
     assert.equal(replay.kind, "IDEMPOTENT");
     if (replay.kind === "IDEMPOTENT") assert.equal(replay.booking.id, created.booking.id);
@@ -348,6 +351,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T10:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: winnerKey,
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
@@ -378,6 +382,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         idempotencyKey: "fb53dc12-0a24-41cd-b409-6f8155d9aedc",
         ...acceptedQuote(0),
         paymentMethod: "CASH",
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error &&
@@ -403,6 +408,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
       ...acceptedQuote(1000),
       paymentMethod: "CASH",
+      ...acceptedQuote(1000),
     });
     assert.equal(paid.kind, "CREATED");
     if (paid.kind === "CREATED") {
@@ -418,6 +424,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
         ...acceptedQuote(1000),
         paymentMethod: "PAY_BY_PHONE",
+        ...acceptedQuote(1000),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
@@ -428,6 +435,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       idempotencyKey: "9493333a-c3fd-4655-9f92-0e8dabc8755d",
       ...acceptedQuote(1000),
       paymentMethod: "PAY_BY_PHONE",
+      ...acceptedQuote(1000),
     });
     assert.equal(byPhone.kind, "CREATED");
     if (byPhone.kind === "CREATED") {
@@ -522,6 +530,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         expectedAmountMinor: deadlineQuote.amountMinor,
         expectedCurrency: deadlineQuote.currency,
         paymentMethod: "CASH",
+        ...acceptedQuote(1000),
       },
     );
     assert.equal(deadlineCashBooking.kind, "CREATED");
@@ -614,6 +623,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           idempotencyKey: "f3b5f577-f90a-4e74-9c79-c4f9a6e72a65",
           ...acceptedQuote(1000),
           paymentMethod: "PAY_BY_PHONE",
+          ...acceptedQuote(1000),
         },
       );
       assert.equal(phoneReservation.kind, "CREATED");
@@ -632,6 +642,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           idempotencyKey: "178fe748-4203-42ca-81f7-9d9407ae1bf5",
           ...acceptedQuote(1000),
           paymentMethod: "CASH",
+          ...acceptedQuote(1000),
         },
       );
       assert.equal(racingCashReservation.kind, "CREATED");
@@ -738,6 +749,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         durationMinutes: 60,
         idempotencyKey: "ea7a98cb-677d-4f0d-8a53-6dd7712c810d",
         paymentMethod: "CASH",
+        ...acceptedQuote(currentQuote.amountMinor, currentQuote.currency),
       },
       {
         expectedAmountMinor: unchangedQuote.amountMinor,
@@ -839,6 +851,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "40707048-0411-4d3f-ac8a-43314e5ad859",
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_RESOURCE_NOT_FOUND",

@@ -1,12 +1,16 @@
 import type { PitchBookingRecoveryAttempt } from "./pitch-booking-attempt";
+import type { PitchRentalQuote } from "@hooma/contracts/pitch";
+import { formatPitchHourlyRate } from "./pricing";
 
 export function PitchBookingAttemptRecovery({
   attempts,
   pendingAttemptKey,
+  changedQuotes,
   onRetry,
 }: {
   readonly attempts: readonly PitchBookingRecoveryAttempt[];
   readonly pendingAttemptKey: string | null;
+  readonly changedQuotes: Readonly<Record<string, PitchRentalQuote>>;
   readonly onRetry: (attempt: PitchBookingRecoveryAttempt) => void;
 }) {
   if (!attempts.length) return null;
@@ -24,6 +28,18 @@ export function PitchBookingAttemptRecovery({
           <p>
             {attempt.input.startsAt} · {attempt.input.durationMinutes} minutes
           </p>
+          {changedQuotes[attempt.idempotencyKey] ? (
+            <p className="muted" role="status">
+              The price changed. Updated server total for{" "}
+              {changedQuotes[attempt.idempotencyKey]!.durationMinutes} minutes:{" "}
+              {formatPitchHourlyRate(
+                changedQuotes[attempt.idempotencyKey]!.amountMinor,
+                changedQuotes[attempt.idempotencyKey]!.currency,
+              )}{" "}
+              {changedQuotes[attempt.idempotencyKey]!.currency}. Review and confirm to submit a new
+              reservation attempt.
+            </p>
+          ) : null}
           <button
             className="pitch-action pitch-action--active"
             type="button"
@@ -32,7 +48,9 @@ export function PitchBookingAttemptRecovery({
           >
             {pendingAttemptKey === attempt.idempotencyKey
               ? "Checking reservation…"
-              : "Retry reservation"}
+              : changedQuotes[attempt.idempotencyKey]
+                ? "Confirm updated price"
+                : "Retry reservation"}
           </button>
         </div>
       ))}

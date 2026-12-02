@@ -11,7 +11,7 @@ import type { PitchScheduleService } from "../apps/api/src/modules/pitch/applica
 import type { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
 import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 
-test("member booking route accepts quote comparisons but never accepts client prices", async () => {
+test("member booking route uses authenticated identity and accepts quote comparisons, not client prices", async () => {
   const calls: unknown[] = [];
   const bookings = {
     async createBooking(userId: string, placeId: string, resourceId: string, input: unknown) {

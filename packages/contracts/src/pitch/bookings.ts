@@ -9,12 +9,28 @@ export const pitchBookingPaymentMethodSchema = z.enum(["CASH", "PAY_BY_PHONE"]);
 
 export const pitchBookingPaymentStatusSchema = z.enum(["NOT_REQUIRED", "UNPAID", "PAID"]);
 
+export const PITCH_BOOKING_PRICE_CHANGED_CODE = "PITCH_BOOKING_PRICE_CHANGED" as const;
+export const PITCH_BOOKING_QUOTE_REQUIRED_CODE = "PITCH_BOOKING_QUOTE_REQUIRED" as const;
+
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
     paymentMethod: pitchBookingPaymentMethodSchema.optional(),
+    expectedAmountMinor: z.number().int().nonnegative().optional(),
+    expectedCurrency: pitchRentalCurrencySchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((input, context) => {
+    if ((input.expectedAmountMinor === undefined) !== (input.expectedCurrency === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [
+          input.expectedAmountMinor === undefined ? "expectedAmountMinor" : "expectedCurrency",
+        ],
+        message: "Expected amount and currency must be provided together",
+      });
+    }
+  });
 
 export const pitchBookingStatusSchema = z.enum(["ACTIVE", "CANCELLED", "COMPLETED"]);
 

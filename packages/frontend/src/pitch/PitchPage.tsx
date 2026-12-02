@@ -174,6 +174,8 @@ export function PitchPage() {
       startsAt: slot.startsAt,
       durationMinutes: slot.slotDurationMinutes,
       paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
+      expectedAmountMinor: quotedBooking.quote.amountMinor,
+      expectedCurrency: quotedBooking.quote.currency,
       userId: null,
     };
     setPendingSlot(key);
@@ -208,10 +210,14 @@ export function PitchPage() {
       ) {
         return;
       }
-      if (!("id" in created)) {
-        setQuotedBooking({ slot, quote: created.quote });
-        setBookingMessage("The price changed. Review the updated quote and confirm again.");
-        return;
+      if ("kind" in created) {
+        if (created.kind === "PRICE_CHANGED") {
+          bookingRecovery.rejectChangedQuote(scopedAttempt, idempotencyKey);
+          setQuotedBooking({ slot, quote: created.quote });
+          setBookingMessage("The price changed. Review the updated quote and confirm again.");
+          return;
+        }
+        throw new Error("Unable to reserve this time");
       }
       bookingRecovery.completeBooking(
         scopedAttempt,
@@ -326,6 +332,7 @@ export function PitchPage() {
         <PitchBookingAttemptRecovery
           attempts={bookingRecovery.attempts}
           pendingAttemptKey={bookingRecovery.pendingAttemptKey}
+          changedQuotes={bookingRecovery.changedQuotes}
           onRetry={(attempt) => void bookingRecovery.retryUncertainBooking(attempt)}
         />
         {!searchActive && (bookingError || bookingMessage || createdBookingId) ? (

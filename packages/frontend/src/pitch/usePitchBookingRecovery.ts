@@ -11,6 +11,7 @@ import {
   forgetPitchBookingRecoveryAttempt,
   getPitchBookingRecoveryAttempts,
   getPitchBookingAttemptStorage,
+  getOrCreatePitchBookingAttemptKey,
   rememberPitchBookingRecoveryAttempt,
   type PitchBookingAttemptInput,
   type PitchBookingRecoveryAttempt,
@@ -50,6 +51,7 @@ export function usePitchBookingRecovery({
 }) {
   const [attempts, setAttempts] = useState<readonly PitchBookingRecoveryAttempt[]>([]);
   const [pendingAttemptKey, setPendingAttemptKey] = useState<string | null>(null);
+  const [changedQuotes, setChangedQuotes] = useState<Record<string, PitchRentalQuote>>({});
 
   useEffect(() => {
     let current = true;
@@ -113,11 +115,56 @@ export function usePitchBookingRecovery({
     setQuotedBooking(null);
   }
 
-  async function retryUncertainBooking(attempt: PitchBookingRecoveryAttempt) {
+  function rejectChangedQuote(input: PitchBookingAttemptInput, idempotencyKey: string) {
+    clearPitchBookingAttemptKey(input, getPitchBookingAttemptStorage(), bookingAttemptKeys.current);
+    if (!input.userId) return;
+    const attempt: PitchBookingRecoveryAttempt = {
+      input: { ...input, userId: input.userId },
+      idempotencyKey,
+    };
+    const storage = getPitchBookingAttemptStorage();
+    setAttempts((current) => forgetPitchBookingRecoveryAttempt(attempt, storage, current));
+  }
+
+  async function submitBookingAttempt(
+    attempt: PitchBookingRecoveryAttempt,
+    acceptedQuote?: PitchRentalQuote,
+  ) {
     quoteRequestSequence.current += 1;
     const requestSequence = ++bookingRequestSequence.current;
     const requestContext = currentSearchContext.current;
-    setPendingAttemptKey(attempt.idempotencyKey);
+    const input = acceptedQuote
+      ? {
+          ...attempt.input,
+          expectedAmountMinor: acceptedQuote.amountMinor,
+          expectedCurrency: acceptedQuote.currency,
+        }
+      : attempt.input;
+    const idempotencyKey = acceptedQuote
+      ? getOrCreatePitchBookingAttemptKey(
+          input,
+          getPitchBookingAttemptStorage(),
+          bookingAttemptKeys.current,
+        )
+      : attempt.idempotencyKey;
+    const submittedAttempt: PitchBookingRecoveryAttempt = { input, idempotencyKey };
+    if (idempotencyKey !== attempt.idempotencyKey) {
+      clearPitchBookingAttemptKey(
+        attempt.input,
+        getPitchBookingAttemptStorage(),
+        bookingAttemptKeys.current,
+      );
+      const storage = getPitchBookingAttemptStorage();
+      const withoutPrevious = forgetPitchBookingRecoveryAttempt(attempt, storage, attempts);
+      const persisted = rememberPitchBookingRecoveryAttempt(submittedAttempt, storage);
+      setAttempts(storage ? persisted : [...withoutPrevious, submittedAttempt]);
+      setChangedQuotes((current) => {
+        const next = { ...current };
+        delete next[attempt.idempotencyKey];
+        return next;
+      });
+    }
+    setPendingAttemptKey(idempotencyKey);
     setBookingError("");
     setBookingMessage("");
     setCreatedBookingId(null);
@@ -128,24 +175,33 @@ export function usePitchBookingRecovery({
       if (session?.id !== attempt.input.userId) {
         throw new Error("Sign in with the account that started this reservation.");
       }
-      const created = await bookingApi.createBooking(
-        attempt.input.placeId,
-        attempt.input.resourceId,
-        {
-          startsAt: attempt.input.startsAt,
-          durationMinutes: attempt.input.durationMinutes,
-          idempotencyKey: attempt.idempotencyKey,
-          ...(attempt.input.paymentMethod ? { paymentMethod: attempt.input.paymentMethod } : {}),
-        },
-      );
+      const created = await bookingApi.createBooking(input.placeId, input.resourceId, {
+        startsAt: input.startsAt,
+        durationMinutes: input.durationMinutes,
+        idempotencyKey,
+        ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+        ...(input.expectedAmountMinor !== undefined && input.expectedCurrency
+          ? {
+              expectedAmountMinor: input.expectedAmountMinor,
+              expectedCurrency: input.expectedCurrency,
+            }
+          : {}),
+      });
       if (
         requestSequence !== bookingRequestSequence.current ||
         requestContext !== currentSearchContext.current
       )
         return;
+      if ("kind" in created) {
+        if (created.kind === "PRICE_CHANGED") {
+          setChangedQuotes((current) => ({ ...current, [idempotencyKey]: created.quote }));
+          return;
+        }
+        throw new Error("Unable to check this reservation yet");
+      }
       completeBooking(
-        attempt.input,
-        attempt.idempotencyKey,
+        input,
+        idempotencyKey,
         created.id,
         "Your reservation is confirmed or already recorded.",
       );
@@ -161,5 +217,17 @@ export function usePitchBookingRecovery({
     }
   }
 
-  return { attempts, pendingAttemptKey, rememberAttempt, completeBooking, retryUncertainBooking };
+  async function retryUncertainBooking(attempt: PitchBookingRecoveryAttempt) {
+    await submitBookingAttempt(attempt, changedQuotes[attempt.idempotencyKey]);
+  }
+
+  return {
+    attempts,
+    pendingAttemptKey,
+    changedQuotes,
+    rememberAttempt,
+    completeBooking,
+    rejectChangedQuote,
+    retryUncertainBooking,
+  };
 }
