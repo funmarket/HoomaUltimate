@@ -137,7 +137,7 @@ export function PitchPage() {
         expectedCurrency: quotedBooking.quote.currency,
         ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
       });
-      if ("kind" in created && created.kind === "PRICE_CHANGED") {
+      if (!("id" in created)) {
         setQuotedBooking({ slot, quote: created.quote });
         setBookingMessage("The price changed. Review the updated quote and confirm again.");
         return;
