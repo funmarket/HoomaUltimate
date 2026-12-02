@@ -4,7 +4,11 @@ import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
-import { createPitchBookingShareUrl, createPitchRebookSearchUrl } from "./pitch-booking-actions";
+import {
+  createPitchBookingShareUrl,
+  createPitchPlayContextUrl,
+  createPitchRebookSearchUrl,
+} from "./pitch-booking-actions";
 import { formatPitchHourlyRate } from "./pricing";
 
 function bookingStatus(booking: PitchBookingReadItem): string {
@@ -227,6 +231,19 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                   })}
                 >
                   Book this field again
+                </Link>
+              ) : null}
+              {booking.allowedActions.includes("FIND_PLAYERS") ? (
+                <Link
+                  className="pitch-action pitch-action--active"
+                  to={createPitchPlayContextUrl({
+                    placeId: booking.place.id,
+                    startsAt: booking.startsAt,
+                    endsAt: booking.endsAt,
+                    timeZone: booking.place.timeZone,
+                  })}
+                >
+                  Find players
                 </Link>
               ) : null}
             </div>

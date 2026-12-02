@@ -61,7 +61,10 @@ test("PLAY location stays optional and supports either canonical Pitch or manual
 
   assert.doesNotMatch(contracts, /Canonical Watch Places are only valid for WATCH events/);
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
-  assert.match(createPage, /<GameLocationPicker pitches=\{pitches\} \/>/);
+  assert.match(
+    createPage,
+    /<GameLocationPicker pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
+  );
   assert.match(picker, /Where are you playing\?/);
   assert.match(picker, /<small>Optional<\/small>/);
   assert.match(picker, /name="placeId"/);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createPitchBookingShareUrl,
+  createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "../packages/frontend/src/pitch/pitch-booking-actions.js";
 
@@ -53,4 +54,24 @@ test("shared bookings use only the canonical authorized detail route", () => {
     createPitchBookingShareUrl("booking/one", "https://hooma.example"),
     "https://hooma.example/pitch/bookings/booking%2Fone",
   );
+});
+
+test("Play handoff carries only the canonical venue, reserved interval, and venue timezone", () => {
+  const url = new URL(
+    createPitchPlayContextUrl({
+      placeId: "place-1",
+      startsAt: "2030-03-04T09:00:00.000Z",
+      endsAt: "2030-03-04T10:30:00.000Z",
+      timeZone: "Africa/Tunis",
+    }),
+    "https://hooma.example",
+  );
+
+  assert.equal(url.pathname, "/events/new");
+  assert.equal(url.searchParams.get("type"), "PLAY");
+  assert.equal(url.searchParams.get("placeId"), "place-1");
+  assert.equal(url.searchParams.get("startsAt"), "2030-03-04T09:00:00.000Z");
+  assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:30:00.000Z");
+  assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
+  assert.equal(url.searchParams.has("bookingId"), false);
 });

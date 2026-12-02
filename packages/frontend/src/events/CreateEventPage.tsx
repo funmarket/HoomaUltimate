@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { MeResponse, PlayEventVisibility, WatchEventKind } from "@hooma/contracts";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -9,6 +9,7 @@ import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayVisibilityField } from "./PlayVisibilityField";
+import { playEventPrefillFromSearch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -18,11 +19,12 @@ export function CreateEventPage() {
   const navigate = useNavigate();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
-  const searchParams = new URLSearchParams(window.location.search);
+  const [searchParams] = useSearchParams();
   const watchMode = searchParams.get("type") === "WATCH";
   const initialWatchKind: WatchEventKind =
     searchParams.get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const initialPlaceId = searchParams.get("placeId") ?? "";
+  const playPrefill = playEventPrefillFromSearch(searchParams, watchMode);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
@@ -216,7 +218,7 @@ export function CreateEventPage() {
         description: String(data.get("description")) || null,
         startsAt: startsAt.toISOString(),
         endsAt: endsAt?.toISOString() ?? null,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Tunis",
+        timezone: playPrefill.timeZone,
         capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
         waitlistEnabled: true,
         entryFeeMinor: 0,
@@ -322,13 +324,24 @@ export function CreateEventPage() {
             <div className="form-grid">
               <label>
                 Starts
-                <input name="startsAt" type="datetime-local" required />
+                <input
+                  name="startsAt"
+                  type="datetime-local"
+                  required
+                  defaultValue={playPrefill.startsAt}
+                />
               </label>
               <label>
                 Ends
-                <input name="endsAt" type="datetime-local" />
+                <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
               </label>
             </div>
+            {playPrefill.startsAt ? (
+              <p className="muted">
+                The booked field time is prefilled. Edit times in your device timezone; the Play
+                context keeps the venue timezone ({playPrefill.timeZone}).
+              </p>
+            ) : null}
             <div className="form-grid">
               <label>
                 Capacity
@@ -366,7 +379,7 @@ export function CreateEventPage() {
               </label>
             </div>
             <PlayVisibilityField />
-            <GameLocationPicker pitches={pitches} />
+            <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">
               Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into
               Payments.

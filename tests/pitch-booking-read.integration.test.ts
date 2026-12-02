@@ -57,6 +57,7 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
     new Date("2032-03-01T10:00:00.000Z"),
     new Date("2032-03-02T10:00:00.000Z"),
     new Date("2032-03-03T10:00:00.000Z"),
+    new Date("2032-03-04T10:00:00.000Z"),
   ];
   const bookings = await Promise.all(
     starts.map((startsAt, index) =>
@@ -67,10 +68,10 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
           startsAt,
           endsAt: new Date(startsAt.getTime() + 60 * 60_000),
           durationMinutes: 60,
-          quotedPriceMinor: index === 2 ? 5_000 : 0,
+          quotedPriceMinor: index >= 2 ? 5_000 : 0,
           quotedCurrency: "TND",
-          paymentMethod: index === 2 ? "PAY_BY_PHONE" : null,
-          paymentStatus: index === 2 ? "UNPAID" : "NOT_REQUIRED",
+          paymentMethod: index >= 2 ? "PAY_BY_PHONE" : null,
+          paymentStatus: index === 2 ? "PAID" : index === 3 ? "UNPAID" : "NOT_REQUIRED",
           idempotencyKey: `554db93c-6c1e-4db1-a8a8-${String(index).padStart(12, "0")}`,
           status: index === 0 ? "CANCELLED" : "ACTIVE",
         },
@@ -85,9 +86,9 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
     const firstPage = await service.listMyBookings(customer.id, { limit: 2 });
     assert.deepEqual(
       firstPage.items.map((item) => item.id),
-      [bookings[2]!.id, bookings[1]!.id],
+      [bookings[3]!.id, bookings[2]!.id],
     );
-    assert.equal(firstPage.nextCursor, bookings[1]!.id);
+    assert.equal(firstPage.nextCursor, bookings[2]!.id);
     assert.equal(firstPage.items[0]?.viewerRole, "CUSTOMER");
     assert.equal(firstPage.items[0]?.customer, null);
 
@@ -97,7 +98,7 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
     });
     assert.deepEqual(
       secondPage.items.map((item) => item.id),
-      [bookings[0]!.id],
+      [bookings[1]!.id, bookings[0]!.id],
     );
     assert.equal(secondPage.nextCursor, null);
 
@@ -109,15 +110,25 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
       photoUrl: null,
     });
 
-    const ownerDetail = await service.getBookingForViewer(owner.id, bookings[2]!.id);
+    const ownerDetail = await service.getBookingForViewer(owner.id, bookings[3]!.id);
     assert.equal(ownerDetail.customer?.displayName, "Read Customer");
     assert.equal(ownerDetail.paymentMethod, "PAY_BY_PHONE");
     assert.equal(ownerDetail.paymentStatus, "UNPAID");
+    assert.deepEqual(ownerDetail.allowedActions, ["MARK_PAID"]);
+    const unpaidCustomerDetail = await service.getBookingForViewer(customer.id, bookings[3]!.id);
+    assert.equal(unpaidCustomerDetail.viewerRole, "CUSTOMER");
+    assert.equal(unpaidCustomerDetail.allowedActions.includes("FIND_PLAYERS"), false);
+
     const customerDetail = await service.getBookingForViewer(customer.id, bookings[2]!.id);
     assert.equal(customerDetail.viewerRole, "CUSTOMER");
     assert.equal(customerDetail.customer, null);
     assert.equal(customerDetail.paymentMethod, "PAY_BY_PHONE");
-    assert.equal(customerDetail.paymentStatus, "UNPAID");
+    assert.equal(customerDetail.paymentStatus, "PAID");
+    assert.deepEqual(customerDetail.allowedActions, ["FIND_PLAYERS"]);
+    const freeCustomerDetail = await service.getBookingForViewer(customer.id, bookings[1]!.id);
+    assert.deepEqual(freeCustomerDetail.allowedActions, ["FIND_PLAYERS"]);
+    const cancelledCustomerDetail = await service.getBookingForViewer(customer.id, bookings[0]!.id);
+    assert.equal(cancelledCustomerDetail.allowedActions.includes("FIND_PLAYERS"), false);
     await assert.rejects(
       service.getBookingForViewer(unrelated.id, bookings[2]!.id),
       (error: unknown) =>

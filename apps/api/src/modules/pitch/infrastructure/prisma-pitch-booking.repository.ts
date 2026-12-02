@@ -12,6 +12,7 @@ import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { isPitchCashBookingExpired } from "@hooma/domain";
+import { canFindPlayersFromPitchBooking } from "../application/pitch-play-handoff.policy.js";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
   PitchBookingCreateOutcome,
@@ -99,6 +100,19 @@ function toReadItem(
 ): PitchBookingReadItem {
   const place = row.resource.pitchCapability.place;
   const presentation = row.bookedByUser.presentation;
+  const now = new Date();
+  const allowedActions: PitchBookingReadItem["allowedActions"] = [];
+  if (
+    viewerRole === "OWNER" &&
+    row.status === "ACTIVE" &&
+    row.quotedPriceMinor > 0 &&
+    row.paymentStatus === "UNPAID" &&
+    row.paymentMethod !== null &&
+    !isPitchCashBookingExpired(row.paymentMethod, row.paymentStatus, row.status, row.startsAt, now)
+  ) {
+    allowedActions.push("MARK_PAID");
+  }
+  if (canFindPlayersFromPitchBooking(row, viewerRole, now)) allowedActions.push("FIND_PLAYERS");
   const common = {
     id: row.id,
     status: row.status,
@@ -133,21 +147,7 @@ function toReadItem(
       websiteUrl: place.websiteUrl,
       email: place.email,
     },
-    allowedActions:
-      viewerRole === "OWNER" &&
-      row.status === "ACTIVE" &&
-      row.quotedPriceMinor > 0 &&
-      row.paymentStatus === "UNPAID" &&
-      row.paymentMethod !== null &&
-      !isPitchCashBookingExpired(
-        row.paymentMethod,
-        row.paymentStatus,
-        row.status,
-        row.startsAt,
-        new Date(),
-      )
-        ? (["MARK_PAID"] as ("CANCEL_BOOKING" | "MARK_PAID")[])
-        : ([] as ("CANCEL_BOOKING" | "MARK_PAID")[]),
+    allowedActions,
   };
   return viewerRole === "OWNER"
     ? { ...common, viewerRole, customer: presentation }
