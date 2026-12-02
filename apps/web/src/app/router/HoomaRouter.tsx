@@ -52,6 +52,8 @@ import {
   RideOfferDetailPage,
   RideOffersPage,
   RideRequestCreatePage,
+  RideRequestDetailPage,
+  RideRequestsPage,
   RidesPage,
   TeamDetailPage,
   TeamEditPage,
@@ -273,6 +275,11 @@ function RideRequestEditRoute() {
   return <RideRequestCreatePage requestId={requiredParam("requestId", requestId)} />;
 }
 
+function RideRequestDetailRoute() {
+  const { requestId } = useParams();
+  return <RideRequestDetailPage requestId={requiredParam("requestId", requestId)} />;
+}
+
 function MatchdayRideRoute() {
   return <RidesPage context="MATCHDAY" />;
 }
@@ -346,6 +353,8 @@ function HoomaRoutes() {
               <Route path="/rides/matchday" element={<MatchdayRideRoute />} />
               <Route path="/rides/anywhere" element={<AnywhereRideRoute />} />
               <Route path="/rides/request" element={<RideRequestCreatePage />} />
+              <Route path="/rides/requests" element={<RideRequestsPage />} />
+              <Route path="/rides/requests/:requestId" element={<RideRequestDetailRoute />} />
               <Route path="/rides/requests/:requestId/edit" element={<RideRequestEditRoute />} />
               <Route path="/rides/offers" element={<RideOffersPage />} />
               <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />

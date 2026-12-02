@@ -27,7 +27,10 @@ test("Pitch detail follows the shared Place detail composition", () => {
   assert.match(detail, />Contact</);
   assert.match(detail, />About</);
   assert.match(detail, /View on map/);
-  assert.match(detail, /formatPitchHourlyRate\(item\.hourlyRateMinor, item\.currency\)/);
+  assert.match(
+    detail,
+    /formatPitchHourlyRate\(currentItem\.hourlyRateMinor, currentItem\.currency\)/,
+  );
   assert.match(detail, /href=\{`\/pitch\/manage\?placeId=/);
   assert.doesNotMatch(detail, /pitch-detail-card/);
 });

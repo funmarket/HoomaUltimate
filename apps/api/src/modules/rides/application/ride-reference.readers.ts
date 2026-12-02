@@ -1,4 +1,4 @@
-import type { PublicRideMapLocation, RideDestinationSummary } from "@hooma/contracts/rides";
+import type { PublicRideMapLocation } from "@hooma/contracts/rides";
 
 export interface RideDestinationEventReference {
   readonly id: string;
@@ -25,6 +25,13 @@ export interface RidePlaceReferenceReader {
 
 export interface RideDestinationMapLocationReader {
   resolvePublicRideDestinationMapLocation(
-    destination: RideDestinationSummary,
-  ): Promise<PublicRideMapLocation | null>;
+    offerId: string,
+  ): Promise<RidePublicDestinationMapData | null>;
+}
+
+export interface RidePublicDestinationMapData {
+  readonly destinationLabel: string | null;
+  readonly originAreaLabel: string;
+  readonly searchText: string | null;
+  readonly location: PublicRideMapLocation | null;
 }
