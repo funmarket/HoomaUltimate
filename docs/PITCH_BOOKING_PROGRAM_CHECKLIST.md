@@ -2,34 +2,34 @@
 
 This is the execution tracker for the approved V5/V6 Pitch Booking Program. The source of product requirements remains the current requirements and decision documents plus the approved V6 plan. Draft PRs are not merged functionality; do not represent them as live.
 
-|   # | Task                                                      | Status / evidence                                                                                                    |
-| --: | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-|   1 | Preserve Pitch submission provenance                      | Complete — five focused PostgreSQL lifecycle tests pass for OWNER, FANHUB, duplicates, and approved-owner revisions. |
-|   2 | Separate Add Pitch orchestration from Places              | Draft PR #490 open; preserve its stack position.                                                                     |
-|   3 | Direct verified-owner operational updates                 | Draft PR #491 open, stacked on #490.                                                                                 |
-|   4 | Canonical venue country and timezone readiness            | Draft PR #492 open, stacked on #491.                                                                                 |
-|   5 | Pitch resource foundation                                 | Draft PR #493 open, stacked on #492.                                                                                 |
-|   6 | Recurring schedules and owner blocks                      | Draft PR #494 open, stacked on #493; clean migration order verified and fixed.                                       |
-|   7 | Owner-controlled resource rates                           | Draft PR #495 open on `feat/pitch-resource-rates`, stacked on #494.                                                  |
-|   8 | Bounded public availability search backend                | In progress on `feat/pitch-availability-search`, stacked on #495.                                                    |
-|   9 | Rental quotes and atomic payment-independent booking      | Not started; depends on resources, schedules, rates, and availability.                                               |
-|  10 | Cash deadline policy seam                                 | Not started; keep payment facts out until canonical Payments integration is available.                               |
-|  11 | Booking notifications and deep links                      | Not started; use Notifications ownership.                                                                            |
-|  12 | Pitch payment configuration against canonical Payments    | Not started; PITCH-B gate requires canonical Payments source and explicit reconciliation.                            |
-|  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                              |
-|  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                 |
-|  15 | Booking detail and My Bookings read APIs                  | Not started; depends on booking lifecycle.                                                                           |
-|  16 | Pitch Owner Calendar                                      | Not started; Pitch-owned data and authorization, Athletes appearance only.                                           |
-|  17 | Public availability and booking UI                        | Not started; must render backend-derived availability and quotes.                                                    |
-|  18 | Booking Card routes and UI                                | Not started; backend lifecycle and privacy projection first.                                                         |
-|  19 | Owner phone reservation and block UI                      | Not started; build on the real owner block/booking boundaries.                                                       |
-|  20 | Availability Watch                                        | Not started; depends on real slot and notification sources.                                                          |
-|  21 | Rebook, Share, and Invite foundations                     | Not started; each action must preserve booking ownership and privacy.                                                |
-|  22 | Explicit confirmed-booking handoff to Play                | Not started; only on user action and through existing narrow domain capabilities.                                    |
-|  23 | Verified-booking review eligibility and reliability facts | Not started; requires completed, real bookings.                                                                      |
-|  24 | Pitch visuals across current themes                       | Not started; follow the approved Athletes-style calendar status colors and global tokens.                            |
-|  25 | Market and locale expansion seam                          | Not started; preserve IANA venue time and supported currency boundaries.                                             |
-|  26 | Final documentation, architecture, and verification gate  | Not started; final source/DB/test audit after all dependencies close.                                                |
+|   # | Task                                                      | Status / evidence                                                                                                       |
+| --: | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+|   1 | Preserve Pitch submission provenance                      | Complete — five focused PostgreSQL lifecycle tests pass for OWNER, FANHUB, duplicates, and approved-owner revisions.    |
+|   2 | Separate Add Pitch orchestration from Places              | Draft PR #490 open; preserve its stack position.                                                                        |
+|   3 | Direct verified-owner operational updates                 | Verified draft PR #491 remains open and mergeable, stacked on #490; its recorded focused PostgreSQL suite passed 10/10. |
+|   4 | Canonical venue country and timezone readiness            | Draft PR #492 open, stacked on #491.                                                                                    |
+|   5 | Pitch resource foundation                                 | Draft PR #493 open, stacked on #492.                                                                                    |
+|   6 | Recurring schedules and owner blocks                      | Draft PR #494 open, stacked on #493; clean migration order verified and fixed.                                          |
+|   7 | Owner-controlled resource rates                           | Draft PR #495 open on `feat/pitch-resource-rates`, stacked on #494.                                                     |
+|   8 | Bounded public availability search backend                | Draft PR #496 open on `feat/pitch-availability-search`, stacked on #495.                                                |
+|   9 | Rental quotes and atomic payment-independent booking      | In progress on `feat/pitch-atomic-bookings`, stacked on #496.                                                           |
+|  10 | Cash deadline policy seam                                 | Not started; keep payment facts out until canonical Payments integration is available.                                  |
+|  11 | Booking notifications and deep links                      | Not started; use Notifications ownership.                                                                               |
+|  12 | Pitch payment configuration against canonical Payments    | Not started; PITCH-B gate requires canonical Payments source and explicit reconciliation.                               |
+|  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
+|  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                    |
+|  15 | Booking detail and My Bookings read APIs                  | Not started; depends on booking lifecycle.                                                                              |
+|  16 | Pitch Owner Calendar                                      | Not started; Pitch-owned data and authorization, Athletes appearance only.                                              |
+|  17 | Public availability and booking UI                        | Not started; must render backend-derived availability and quotes.                                                       |
+|  18 | Booking Card routes and UI                                | Not started; backend lifecycle and privacy projection first.                                                            |
+|  19 | Owner phone reservation and block UI                      | Not started; build on the real owner block/booking boundaries.                                                          |
+|  20 | Availability Watch                                        | Not started; depends on real slot and notification sources.                                                             |
+|  21 | Rebook, Share, and Invite foundations                     | Not started; each action must preserve booking ownership and privacy.                                                   |
+|  22 | Explicit confirmed-booking handoff to Play                | Not started; only on user action and through existing narrow domain capabilities.                                       |
+|  23 | Verified-booking review eligibility and reliability facts | Not started; requires completed, real bookings.                                                                         |
+|  24 | Pitch visuals across current themes                       | Not started; follow the approved Athletes-style calendar status colors and global tokens.                               |
+|  25 | Market and locale expansion seam                          | Not started; preserve IANA venue time and supported currency boundaries.                                                |
+|  26 | Final documentation, architecture, and verification gate  | Not started; final source/DB/test audit after all dependencies close.                                                   |
 
 ## Task 7 execution ledger
 
@@ -39,3 +39,20 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Expected invariants:** no price backfill; unset resource rates remain nullable until a verified owner sets real values; rate/currency are paired; peak windows do not overlap per resource and weekday; owner changes are serialized and audited; admins may read but not write; public prices are derived from active resources/rates; legacy Pitch remains visible when no resource exists.
 - **Postcheck:** disposable clean DB has applied the 79-migration stack through Task 7, with resource, schedule-block, and resource-rate migrations in dependency order. Owner-rate PostgreSQL integration: 1/1 passed; focused route, boundary, and ticket tests: 9/9 passed; full unit suite: 1,112/1,112 passed; API/web typecheck, package/app build, architecture, DB validation, changed-file ESLint/Prettier, and security audit (0 vulnerabilities) passed. Full repo ESLint and Prettier remain blocked only by the previously observed unrelated baseline files.
 - **Release boundary:** draft PR only. No merge, production migration, or deployment is authorized by this packet.
+
+## Task 3 verification record
+
+- **Publication:** PR #491 is open, draft, and currently mergeable; it targets `feat/pitch-add-separation` and is explicitly stacked on PR #490.
+- **Recorded verification at PR head `7fe0381`:** 10 focused Pitch PostgreSQL cases passed, including zero/one/multiple pending review rows, owner authorization, review concurrency, audit/history preservation, and first-time onboarding. Workspace typecheck/build and architecture checks passed; focused lint and changed-file formatting passed.
+- **Known baseline:** the PR description records one unrelated full-repository ESLint error, 14 unrelated Prettier files, and one registration integration failure that also occurs on unchanged PR #490. No unrelated files were modified.
+- **Release boundary:** preserve #490 and #491 as open draft PRs; no merge or deployment was performed.
+
+## Task 8 execution ledger
+
+- **Preflight:** Task 7 source head `c5a3399` with draft PR #495 targeting #494. Task 8 adds public read-only availability search and does not introduce a booking/payment model or migration.
+- **Allowed scope:** Pitch availability query/result contracts, Pitch search application port/service, Prisma read adapter, public Pitch route/composition, focused tests, and this 26-task checklist.
+- **Forbidden scope:** Places booking ownership, booking/payment facts, modifications to Ride, synthetic availability or pricing, production data operations, merge, or deployment.
+- **Expected invariants:** search only active resources belonging to approved Pitch capabilities and approved canonical Places; use the venue IANA timezone and existing DST schedule resolver; honor approved schedules, half-open owner blocks, owner rates, source/location/format/surface/environment/time filters; batch reads by candidate resource IDs; bound candidate page size; expose only strict public location/resource/slot/rate data and no user/payment data; preserve `GET /api/public/v1/pitch` compatibility.
+- **Postcheck:** focused search/contract/route tests 4/4 passed; disposable PostgreSQL search integration 1/1 passed against the already migrated 79-migration test database. Full unit suite 1,116/1,116 passed; full workspace typecheck, package build, app build, architecture check, Prisma validation, changed-file ESLint/Prettier, and production dependency audit (0 vulnerabilities) passed. Web build emitted only the large-bundle advisory.
+- **Dependency boundary:** public search excludes persisted owner blocks and uses real resource schedules/rates. Reservation overlap checks remain a Task 9 requirement because no PitchBooking authority exists yet; no booking state is fabricated here.
+- **Release boundary:** draft PR #496 stacked directly on #495; no merge, production migration, or deployment.

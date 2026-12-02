@@ -3,6 +3,7 @@ import { footballFormatSchema, type FootballFormatInput } from "./football-forma
 import { cashCurrencySchema } from "./money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
+  placeSubmissionOriginSchema,
   placeSuggestionSchema,
   type PlaceSuggestionResult,
   type PublicPlaceSummary,
@@ -173,6 +174,119 @@ export const pitchRateRuleSetSchema = z
       }
     }
   });
+
+const pitchSearchDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year!, month! - 1, day!));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() + 1 === month &&
+      date.getUTCDate() === day
+    );
+  }, "Date must be a real calendar date");
+const pitchSearchMinuteSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const pitchSearchEndMinuteSchema = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/);
+const optionalSearchNumber = (schema: z.ZodNumber) =>
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().pipe(schema).optional(),
+  );
+
+export const pitchAvailabilitySearchQuerySchema = z
+  .object({
+    source: placeSubmissionOriginSchema.optional(),
+    q: z.string().trim().min(1).max(120).optional(),
+    city: z.string().trim().min(1).max(100).optional(),
+    houma: z.string().trim().min(1).max(100).optional(),
+    lat: optionalSearchNumber(z.number().min(-90).max(90)),
+    lng: optionalSearchNumber(z.number().min(-180).max(180)),
+    radiusKm: optionalSearchNumber(z.number().positive().max(500)),
+    format: footballFormatSchema.optional(),
+    surfaceType: pitchResourceSurfaceTypeSchema.optional(),
+    environment: pitchResourceEnvironmentSchema.optional(),
+    date: pitchSearchDateSchema,
+    fromTime: pitchSearchMinuteSchema.optional(),
+    toTime: pitchSearchEndMinuteSchema.optional(),
+    cursor: z.string().trim().min(1).max(200).optional(),
+    limit: optionalSearchNumber(z.number().int().min(1).max(100)).default(25),
+  })
+  .strict()
+  .superRefine((query, context) => {
+    const hasCoordinates =
+      query.lat !== undefined || query.lng !== undefined || query.radiusKm !== undefined;
+    if (
+      hasCoordinates &&
+      (query.lat === undefined || query.lng === undefined || query.radiusKm === undefined)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["lat"],
+        message: "Latitude, longitude, and radius must be provided together",
+      });
+    }
+    if ((query.fromTime === undefined) !== (query.toTime === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [query.fromTime === undefined ? "fromTime" : "toTime"],
+        message: "Both time-window boundaries are required together",
+      });
+    }
+    if (query.fromTime && query.toTime) {
+      const toMinute = (value: string) => {
+        const [hour, minute] = value.split(":").map(Number);
+        return hour! * 60 + minute!;
+      };
+      if (toMinute(query.toTime) <= toMinute(query.fromTime)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["toTime"],
+          message: "End time must be later than start time",
+        });
+      }
+    }
+  });
+
+export const pitchAvailableSlotSchema = z
+  .object({
+    resourceId: z.string().min(1),
+    resourceName: z.string().min(1),
+    format: footballFormatSchema,
+    surfaceType: pitchResourceSurfaceTypeSchema,
+    environment: pitchResourceEnvironmentSchema,
+    floodlit: z.boolean(),
+    slotDurationMinutes: z.number().int().positive(),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    localStart: pitchSearchMinuteSchema,
+    localEnd: pitchSearchEndMinuteSchema,
+    timeZone: z.string().min(1),
+    hourlyRateMinor: z.number().int().nonnegative(),
+    currency: pitchRentalCurrencySchema,
+    place: z
+      .object({
+        id: z.string().min(1),
+        slug: z.string().min(1),
+        name: z.string().min(1),
+        address: z.string(),
+        city: z.string().nullable(),
+        houma: z.string().nullable(),
+        latitude: z.number().nullable(),
+        longitude: z.number().nullable(),
+        submissionOrigin: placeSubmissionOriginSchema.nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const pitchAvailabilitySearchResultSchema = z
+  .object({
+    items: z.array(pitchAvailableSlotSchema),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
 export const pitchResourcePricingUpdateSchema = z
   .object({
     baseRateMinor: z.number().int().min(0).max(100_000_000).nullable(),
@@ -206,6 +320,9 @@ export type PitchResourceScheduleEntry = z.infer<typeof pitchResourceScheduleEnt
 export type PitchScheduleBlockReason = z.infer<typeof pitchScheduleBlockReasonSchema>;
 export type PitchScheduleBlockCreateInput = z.infer<typeof pitchScheduleBlockCreateSchema>;
 export type PitchRateRule = z.infer<typeof pitchRateRuleSchema>;
+export type PitchAvailabilitySearchQuery = z.infer<typeof pitchAvailabilitySearchQuerySchema>;
+export type PitchAvailableSlot = z.infer<typeof pitchAvailableSlotSchema>;
+export type PitchAvailabilitySearchResult = z.infer<typeof pitchAvailabilitySearchResultSchema>;
 export type PitchResourcePricingUpdateInput = z.infer<typeof pitchResourcePricingUpdateSchema>;
 export type PitchResourcePricingSummary = {
   readonly baseRateMinor: number | null;

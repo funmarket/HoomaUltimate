@@ -55,7 +55,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesPublicRouter(container.placeService, container.placeMediaService),
   );
-  router.use("/pitch", createPitchPublicRouter(container.approvedPitchReader));
+  router.use(
+    "/pitch",
+    createPitchPublicRouter(container.approvedPitchReader, container.pitchSearchService),
+  );
   router.use(createPageBannerPublicRouter(container.pageBannerService));
   router.use(
     "/gear-up",

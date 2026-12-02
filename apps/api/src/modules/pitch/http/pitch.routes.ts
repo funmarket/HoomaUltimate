@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   pitchApplicationSchema,
+  pitchAvailabilitySearchQuerySchema,
   pitchOperationalProfileUpdateSchema,
   pitchPlaceSuggestionSchema,
   pitchResourceCreateSchema,
@@ -18,6 +19,7 @@ import { PitchResourceError } from "../application/pitch-resource.error.js";
 import type { PitchScheduleService } from "../application/pitch-schedule.service.js";
 import { PitchScheduleError } from "../application/pitch-schedule.error.js";
 import type { PitchRateService } from "../application/pitch-rate.service.js";
+import type { PitchSearchService } from "../application/pitch-search.service.js";
 import { PitchRateError } from "../application/pitch-rate.error.js";
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -37,8 +39,21 @@ async function mapPitchResourceError<T>(operation: () => Promise<T>): Promise<T>
   }
 }
 
-export function createPitchPublicRouter(reader: ApprovedPitchReader): Router {
+export function createPitchPublicRouter(
+  reader: ApprovedPitchReader,
+  search: PitchSearchService,
+): Router {
   const router = Router();
+  router.get(
+    "/search",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await search.search(
+          pitchAvailabilitySearchQuerySchema.parse(request.query as Record<string, unknown>),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/",
     asyncHandler(async (_request, response) => response.json(await reader.listApproved())),
