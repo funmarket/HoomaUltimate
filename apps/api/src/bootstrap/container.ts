@@ -47,6 +47,8 @@ import { PitchBookingService } from "../modules/pitch/application/pitch-booking.
 import { PitchCalendarService } from "../modules/pitch/application/pitch-calendar.service.js";
 import { PrismaPitchCalendarRepository } from "../modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
 import { PrismaPitchSearchRepository } from "../modules/pitch/infrastructure/prisma-pitch-search.repository.js";
+import { PitchAvailabilityWatchService } from "../modules/pitch/application/pitch-availability-watch.service.js";
+import { PrismaPitchAvailabilityWatchRepository } from "../modules/pitch/infrastructure/prisma-pitch-availability-watch.repository.js";
 import { CommunityIdentityMediaService } from "../modules/communities/application/community-identity-media.service.js";
 import { CommunityIdentityImageProcessor } from "../modules/communities/infrastructure/community-identity-image-processor.js";
 import { CommunityService } from "../modules/communities/application/community.service.js";
@@ -277,6 +279,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const pitchCalendarService = new PitchCalendarService(
     new PrismaPitchCalendarRepository(database),
+  );
+  const pitchAvailabilityWatchService = new PitchAvailabilityWatchService(
+    new PrismaPitchAvailabilityWatchRepository(database),
   );
   const pitchModerationService = new PitchModerationService(pitchRepository, platformAdminService);
 
@@ -516,6 +521,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchSearchService,
     pitchBookingService,
     pitchCalendarService,
+    pitchAvailabilityWatchService,
     pitchModerationService,
     gearUpService,
     gearUpProductService,

@@ -237,6 +237,7 @@ enum UserNotificationContextType {
   GAMER_DIRECT
   USER_DIRECT
   PITCH_BOOKING
+  PITCH_AVAILABILITY
 }
 
 enum RideOfferStatus {
@@ -298,6 +299,7 @@ enum UserNotificationType {
   PITCH_BOOKING_CREATED
   PITCH_BOOKING_CANCELLED
   PITCH_BOOKING_PAYMENT_CONFIRMED
+  PITCH_SLOT_AVAILABLE
 }
 
 enum GamerGameStatus {
@@ -396,6 +398,7 @@ model User {
   fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
+  pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }
 
 model UserPresentation {

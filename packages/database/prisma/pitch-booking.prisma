@@ -66,6 +66,7 @@ model PitchResource {
   scheduleBlocks       PitchScheduleBlock[]
   rateRules            PitchRateRule[]
   bookings             PitchBooking[]
+  availabilityWatches  PitchAvailabilityWatch[]
 
   @@index([pitchCapabilityId, archivedAt, sortOrder, createdAt])
 }
@@ -136,4 +137,24 @@ model PitchBooking {
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])
   @@index([bookedByUserId, createdAt, id])
+}
+
+model PitchAvailabilityWatch {
+  id         String        @id @default(cuid())
+  userId     String
+  resourceId String
+  startsAt   DateTime
+  endsAt     DateTime
+  expiresAt  DateTime
+  notifiedAt DateTime?
+  cancelledAt DateTime?
+  expiredAt  DateTime?
+  createdAt  DateTime      @default(now())
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   PitchResource @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, resourceId, startsAt, endsAt], map: "PitchAvailabilityWatch_idempotency")
+  @@index([resourceId, cancelledAt, notifiedAt, expiresAt, startsAt])
+  @@index([expiresAt, expiredAt, cancelledAt, notifiedAt])
+  @@index([userId, cancelledAt, expiresAt, createdAt])
 }

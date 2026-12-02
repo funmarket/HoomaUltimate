@@ -254,7 +254,8 @@ export type UserNotificationItem = {
     | "PASSWORD_RECOVERY"
     | "PITCH_BOOKING_CREATED"
     | "PITCH_BOOKING_CANCELLED"
-    | "PITCH_BOOKING_PAYMENT_CONFIRMED";
+    | "PITCH_BOOKING_PAYMENT_CONFIRMED"
+    | "PITCH_SLOT_AVAILABLE";
   readonly actionHref: string | null;
   readonly actorUserId: string | null;
   readonly strikeNumber: number | null;

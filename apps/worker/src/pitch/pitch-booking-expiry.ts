@@ -1,4 +1,7 @@
-import { PITCH_BOOKING_CASH_EXPIRED_TOPIC } from "@hooma/contracts/pitch";
+import {
+  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_SLOT_RELEASED_TOPIC,
+} from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { isPitchCashBookingExpired } from "@hooma/domain";
 
@@ -40,9 +43,11 @@ export async function expireDuePitchCashBookings(
           resourceId: true,
           bookedByUserId: true,
           startsAt: true,
+          endsAt: true,
           paymentMethod: true,
           paymentStatus: true,
           status: true,
+          resource: { select: { pitchCapability: { select: { placeId: true } } } },
         },
       });
       if (
@@ -99,6 +104,20 @@ export async function expireDuePitchCashBookings(
             recipientUserId: booking.bookedByUserId,
             bookingId: booking.id,
             expiredAt: now.toISOString(),
+          },
+        },
+      });
+      await tx.outboxEvent.create({
+        data: {
+          topic: PITCH_SLOT_RELEASED_TOPIC,
+          aggregateType: "PitchResource",
+          aggregateId: booking.resourceId,
+          payload: {
+            resourceId: booking.resourceId,
+            placeId: booking.resource.pitchCapability.placeId,
+            startsAt: booking.startsAt.toISOString(),
+            endsAt: booking.endsAt.toISOString(),
+            availableAt: now.toISOString(),
           },
         },
       });

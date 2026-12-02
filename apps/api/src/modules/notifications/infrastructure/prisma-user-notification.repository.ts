@@ -20,6 +20,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "GAMER_DIRECT",
     "USER_DIRECT",
     "PITCH_BOOKING",
+    "PITCH_AVAILABILITY",
   ];
   if (allowed.includes(value)) return value as UserNotificationContextType;
   throw new Error(`Unsupported notification context type: ${value}`);
@@ -32,7 +33,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
 function recipientNotificationWhere(recipientUserId: string): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
-    contextType: { in: ["USER_DIRECT", "RIDE", "PITCH_BOOKING"] },
+    contextType: { in: ["USER_DIRECT", "RIDE", "PITCH_BOOKING", "PITCH_AVAILABILITY"] },
     AND: [
       {
         OR: [{ type: { not: "PASSWORD_RECOVERY" } }, { expiresAt: { gt: new Date() } }],

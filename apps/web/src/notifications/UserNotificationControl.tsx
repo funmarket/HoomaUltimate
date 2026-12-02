@@ -8,6 +8,7 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
+  if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
   if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";
@@ -36,6 +37,9 @@ function notificationDetail(
   }
   if (item.type === "MODERATION_SANCTION_CLEARED") {
     return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
+  }
+  if (item.type === "PITCH_SLOT_AVAILABLE") {
+    return "A time you watched may be available. Check the current venue schedule.";
   }
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
