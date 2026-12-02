@@ -7,11 +7,11 @@ function source(path) {
 }
 
 test("By Owner Add Pitch exposes upload plus URL intake capped at three", () => {
-  const add = source("packages/frontend/src/places/PlacesPages.tsx");
+  const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
   const form = source("packages/frontend/src/places/PlaceForm.tsx");
 
-  assert.match(add, /maxImages=\{isPitchSuggestion && submissionOrigin === "OWNER" \? 3 : 4\}/);
-  assert.match(add, /allowUploads=\{isPitchSuggestion && submissionOrigin === "OWNER"\}/);
+  assert.match(add, /maxImages=\{submissionOrigin === "OWNER" \? 3 : 4\}/);
+  assert.match(add, /allowUploads=\{submissionOrigin === "OWNER"\}/);
   assert.match(form, /accept="image\/jpeg,image\/png,image\/webp"/);
   assert.match(form, /URL and upload photos share the same \{maxImages\}-photo limit/);
 });

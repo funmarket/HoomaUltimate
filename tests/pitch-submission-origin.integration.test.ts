@@ -186,3 +186,46 @@ test("duplicate OWNER intent preserves existing provenance and authority state",
     await cleanup(placeId ? [placeId] : [], [fanHubUser.id, ownerUser.id]);
   }
 });
+
+test("duplicate OWNER Pitch intent on an approved non-Pitch Place does not invent a Pitch capability", async () => {
+  const suffix = `place-without-pitch-${Date.now().toString(36)}`;
+  const placeSubmitter = await db.user.create({ data: {} });
+  const owner = await db.user.create({ data: {} });
+  const place = await db.place.create({
+    data: {
+      slug: `existing-place-${suffix}`,
+      name: `Pitch Origin ${suffix}`,
+      address: `41 Origin Street ${suffix}`,
+      suggestedByUserId: placeSubmitter.id,
+      moderationStatus: "APPROVED",
+      submissionOrigin: "FANHUB",
+    },
+    select: { id: true, submissionOrigin: true },
+  });
+  const repository = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
+
+  try {
+    const result = await repository.suggestPlace(owner.id, pitchInput(suffix, "OWNER"));
+    assert.equal(result.outcome, "EXISTING");
+    assert.equal(result.place.id, place.id);
+    assert.equal(result.status, "APPROVED");
+    assert.equal(result.archivedAt, null);
+    assert.equal(
+      await db.placeCapability.count({ where: { placeId: place.id, kind: "PITCH" } }),
+      0,
+      "a duplicate suggestion must not silently create an unreviewed Pitch capability",
+    );
+    assert.equal(await db.placeOwnershipClaim.count({ where: { placeId: place.id } }), 0);
+    assert.equal(
+      (
+        await db.place.findUniqueOrThrow({
+          where: { id: place.id },
+          select: { submissionOrigin: true },
+        })
+      ).submissionOrigin,
+      place.submissionOrigin,
+    );
+  } finally {
+    await cleanup([place.id], [placeSubmitter.id, owner.id]);
+  }
+});

@@ -46,7 +46,7 @@ export function PitchPage() {
     <section className="pitch-page">
       <PageBanner placementId="PITCH_TOP" className="page-banner--pitch" />
       <div className="hooma-lane--content">
-        <a className="pitch-add-action" href="/places/new?kind=PITCH">
+        <a className="pitch-add-action" href="/pitch/new">
           <span aria-hidden="true">+</span>
           Add a Pitch
         </a>

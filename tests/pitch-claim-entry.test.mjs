@@ -19,7 +19,7 @@ test("Pitch detail owns the contextual claim and verified-owner management entry
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   const css = source("packages/frontend/src/pitch/pitch.css");
 
-  assert.match(detail, /placesApi\.claimOwnership\(placeId/);
+  assert.match(detail, /placesApi\.claimOwnership\(claimPlaceId/);
   assert.match(detail, />\s*Own this pitch\?\s*</);
   assert.match(detail, /placesApi\s*\.ownershipStatus\(placeId\)/);
   assert.doesNotMatch(detail, /placesApi\s*\.manage\(placeId\)/);
@@ -44,10 +44,12 @@ test("Pitch management is contextual and does not contain a second ownership sys
   assert.match(onboarding, /api\.submitRevision\(management\.place\.id/);
 });
 
-test("Duplicate owner Pitch intent opens the canonical contextual claim path", () => {
-  const add = source("packages/frontend/src/places/PlacesPages.tsx");
+test("Duplicate owner Pitch intent uses canonical Place claim and Pitch setup entry points", () => {
+  const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
-  assert.match(add, /\/pitch\/\$\{placeId\}\?claim=1/);
+  assert.match(add, /\/places\/\$\{placeId\}\?claim=1/);
+  assert.match(add, /\/pitch\/manage\?placeId=\$\{encodeURIComponent\(placeId\)\}/);
   assert.match(detail, /new URLSearchParams\(window\.location\.search\)\.get\("claim"\) === "1"/);
+  assert.doesNotMatch(add, /\/pitch\/\$\{placeId\}\?claim=1/);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -30,58 +30,96 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [errorPlaceId, setErrorPlaceId] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const currentPlaceId = useRef(placeId);
+  currentPlaceId.current = placeId;
 
   useEffect(() => {
+    const sequence = ++requestSequence.current;
+    const isCurrentRequest = () =>
+      requestSequence.current === sequence && currentPlaceId.current === placeId;
     setLoading(true);
+    setItem(null);
+    setVerifiedOwner(false);
+    setClaimOpen(claimRequested);
+    setClaimPending(false);
+    setMessage("");
     setError("");
+    setErrorPlaceId(null);
     void pitchApi
       .get(placeId)
-      .then(setItem)
-      .catch((reason) =>
-        setError(reason instanceof Error ? reason.message : "Unable to load Pitch"),
-      )
-      .finally(() => setLoading(false));
+      .then((pitch) => {
+        if (isCurrentRequest()) setItem(pitch);
+      })
+      .catch((reason) => {
+        if (!isCurrentRequest()) return;
+        setError(reason instanceof Error ? reason.message : "Unable to load Pitch");
+        setErrorPlaceId(placeId);
+      })
+      .finally(() => {
+        if (isCurrentRequest()) setLoading(false);
+      });
 
     void placesApi
       .ownershipStatus(placeId)
-      .then((status) => setVerifiedOwner(status.verified))
+      .then((status) => {
+        if (isCurrentRequest()) setVerifiedOwner(status.verified);
+      })
       .catch((reason) => {
+        if (!isCurrentRequest()) return;
         if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
       });
-  }, [pitchApi, placesApi, placeId]);
+
+    return () => {
+      if (requestSequence.current === sequence) requestSequence.current += 1;
+    };
+  }, [claimRequested, pitchApi, placesApi, placeId]);
 
   async function claim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const claimPlaceId = placeId;
+    const sequence = requestSequence.current;
+    const isCurrentClaim = () =>
+      requestSequence.current === sequence && currentPlaceId.current === claimPlaceId;
     setClaimPending(true);
     setError("");
+    setErrorPlaceId(null);
     setMessage("");
     try {
-      await placesApi.claimOwnership(placeId, {
+      await placesApi.claimOwnership(claimPlaceId, {
         evidence: String(data.get("evidence") ?? ""),
       });
+      if (!isCurrentClaim()) return;
       setClaimOpen(false);
       setMessage("Ownership claim submitted for App review.");
     } catch (reason) {
-      setError(protectedError(reason, "Unable to submit ownership claim"));
+      if (isCurrentClaim()) {
+        setError(protectedError(reason, "Unable to submit ownership claim"));
+        setErrorPlaceId(claimPlaceId);
+      }
     } finally {
-      setClaimPending(false);
+      if (isCurrentClaim()) setClaimPending(false);
     }
   }
 
-  if (loading)
+  const currentItem = item?.place.id === placeId ? item : null;
+  const currentError = errorPlaceId === placeId ? error : "";
+
+  if (loading || (!currentItem && !currentError))
     return (
       <div className="hooma-lane--content">
         <p className="status">Loading pitch…</p>
       </div>
     );
-  if (error && !item)
+  if (currentError && !currentItem)
     return (
       <div className="hooma-lane--content">
-        <p className="error">{error}</p>
+        <p className="error">{currentError}</p>
       </div>
     );
-  if (!item) {
+  if (!currentItem) {
     return (
       <section className="pitch-detail-page">
         <div className="hooma-lane--content">
@@ -97,10 +135,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     );
   }
 
-  const place = item.place;
-  const rate = formatPitchHourlyRate(item.hourlyRateMinor, item.currency);
+  const place = currentItem.place;
+  const rate = formatPitchHourlyRate(currentItem.hourlyRateMinor, currentItem.currency);
   const description =
-    item.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
+    currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
   const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
 
   return (
@@ -110,7 +148,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <a className="pitch-action pitch-action--active" href="/pitch">
             Pitches
           </a>
-          <a className="pitch-action pitch-action--primary" href="/places/new?kind=PITCH">
+          <a className="pitch-action pitch-action--primary" href="/pitch/new">
             Add a Pitch
           </a>
         </nav>
@@ -139,7 +177,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="pitch-detail-hero__description">{description}</p>
           <div className="pitch-detail-rate" aria-label="Hourly rental price">
             <strong>{rate}</strong>
-            <span>{item.currency} / hour</span>
+            <span>{currentItem.currency} / hour</span>
           </div>
         </header>
       </div>
@@ -198,7 +236,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               <InfoIcon />
               <span>About</span>
             </div>
-            <strong>{place.description || item.summary || "—"}</strong>
+            <strong>{place.description || currentItem.summary || "—"}</strong>
           </article>
         </div>
       </div>
@@ -260,9 +298,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="success">{message}</p>
         </div>
       ) : null}
-      {error ? (
+      {currentError ? (
         <div className="hooma-lane--content">
-          <p className="error">{error}</p>
+          <p className="error">{currentError}</p>
         </div>
       ) : null}
     </section>
