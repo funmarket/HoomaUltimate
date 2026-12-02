@@ -71,7 +71,12 @@ async function createRideRequest(base: string, cookie: string, label: string, au
     headers: headers(cookie),
     body: JSON.stringify({
       context: "MATCHDAY",
-      destination: { type: "CUSTOM", customDestinationLabel: label },
+      destination: {
+        type: "CUSTOM",
+        customDestinationLabel: label,
+        latitude: 36.8,
+        longitude: 10.2,
+      },
       pickupAreaLabel: `${label} pickup area`,
       desiredDepartureAt: futureDate(90),
       passengerCount: 2,
@@ -90,6 +95,10 @@ async function communityRideIds(base: string, cookie: string, communityId: strin
   });
   assert.equal(response.status, 200);
   const payload = (await response.json()) as { items: Array<{ id: string; href: string }> };
+  assert.doesNotMatch(
+    JSON.stringify(payload),
+    /"(?:latitude|longitude|customDestinationLocation)"/,
+  );
   return payload.items.map((item) => ({ id: item.id, href: item.href }));
 }
 

@@ -244,6 +244,7 @@ enum RideOfferStatus {
   FULL
   DEPARTED
   CANCELLED
+  EXPIRED
   COMPLETED
 }
 
@@ -1219,7 +1220,12 @@ model RideOffer {
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
+  customDestinationLatitude Decimal? @db.Decimal(10, 7)
+  customDestinationLongitude Decimal? @db.Decimal(10, 7)
   originAreaLabel        String
+  originLocationLabel    String?
+  originLatitude         Decimal? @db.Decimal(10, 7)
+  originLongitude        Decimal? @db.Decimal(10, 7)
   departureAt            DateTime
   totalSeats             Int
   compensationType       RideCompensationType     @default(FREE)
@@ -1267,7 +1273,12 @@ model RideRequest {
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
+  customDestinationLatitude Decimal? @db.Decimal(10, 7)
+  customDestinationLongitude Decimal? @db.Decimal(10, 7)
   pickupAreaLabel        String
+  pickupLocationLabel    String?
+  pickupLatitude         Decimal? @db.Decimal(10, 7)
+  pickupLongitude        Decimal? @db.Decimal(10, 7)
   desiredDepartureAt     DateTime
   passengerCount         Int
   compensationType       RideCompensationType @default(FREE)
