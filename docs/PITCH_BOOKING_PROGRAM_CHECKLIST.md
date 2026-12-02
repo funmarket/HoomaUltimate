@@ -13,7 +13,7 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |   7 | Owner-controlled resource rates                           | Draft PR #495 open on `feat/pitch-resource-rates`, stacked on #494.                                                     |
 |   8 | Bounded public availability search backend                | Draft PR #496 open on `feat/pitch-availability-search`, stacked on #495.                                                |
 |   9 | Rental quotes and atomic payment-independent booking      | Draft PR #497 open on `feat/pitch-atomic-bookings`, stacked on #496.                                                    |
-|  10 | Cash deadline policy seam                                 | Not started; keep payment facts out until canonical Payments integration is available.                                  |
+|  10 | Cash deadline policy seam                                 | Draft PR #498 open on `feat/pitch-cash-deadline`, stacked on #497.                                                      |
 |  11 | Booking notifications and deep links                      | Not started; use Notifications ownership.                                                                               |
 |  12 | Pitch payment configuration against canonical Payments    | Not started; PITCH-B gate requires canonical Payments source and explicit reconciliation.                               |
 |  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
@@ -65,3 +65,11 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Postcheck:** 1,121/1,121 unit tests pass; all 19 Pitch PostgreSQL integration tests pass on a fresh disposable database after all 80 migrations; focused booking tests cover simultaneous reservations, half-open adjacent intervals, different-resource independence, duplicate retries/key reuse, audit history, price re-resolution/immutable snapshots, paid fail-closed behavior, booking-vs-block/schedule/archive/slot-size conflicts, and search exclusion. Full workspace typecheck and application builds pass; architecture, Prisma validation, changed-file ESLint/Prettier, and dependency audit pass (0 vulnerabilities).
 - **Broader integration limitation:** the repository-wide integration command completed with 169 passed and 58 failures because this environment has no `REDIS_URL` and lacks configured media storage required by unrelated integration fixtures. The Pitch-specific integration group passed 19/19 against PostgreSQL.
 - **Release boundary:** draft PR #497 stacked directly on #496; only the disposable local verification database was migrated. No production migration, merge, or deployment.
+
+## Task 10 execution ledger
+
+- **Preflight:** Task 9 is published as open draft PR #497; Task 10 is on a separate branch stacked on #497.
+- **Policy boundary:** `resolvePitchCashBookingPolicy(now, startsAt)` is a pure Cash-specific seam. Online Cash is eligible at or beyond 24 elapsed hours and returns `startsAt - 24h` as its confirmation deadline; inside 24 hours it returns `DIRECT_CONFIRMATION` with no online deadline. Invalid instants fail closed. The helper takes no country, locale, timezone, or selected-method registry and is not wired into the booking flow before canonical Payments exists.
+- **Postcheck:** new policy tests 4/4 passed; full unit suite 1,125/1,125 passed; API typecheck/build, architecture check, changed-file ESLint/Prettier passed. No database change was needed.
+- **Deferred dependency:** Crypto and Card-by-phone policy behavior remains with Task 12/PITCH-B because the canonical payment-method selector does not exist in PITCH-A. No Pitch-local payment enum or UI activation was introduced.
+- **Release boundary:** draft PR #498 stacked on #497; no merge or deployment.
