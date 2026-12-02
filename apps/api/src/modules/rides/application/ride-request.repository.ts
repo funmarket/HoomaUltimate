@@ -39,6 +39,11 @@ export interface RideRequestRepository {
     input: RideMineListQuery,
   ): Promise<RideRequestForOwnerList>;
   getPublic(rideRequestId: string): Promise<PublicRideRequest | null>;
+  getForCommunity(input: {
+    readonly communityId: string;
+    readonly viewerUserId: string;
+    readonly rideRequestId: string;
+  }): Promise<PublicRideRequest | null>;
   getCommunityWhistleContext(input: {
     readonly viewerUserId: string;
     readonly rideRequestId: string;

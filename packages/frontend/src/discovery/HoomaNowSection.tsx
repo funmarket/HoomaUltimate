@@ -161,6 +161,13 @@ function CommunityRideRequestExpansion({
 
       {item.note ? <p className="hooma-now-ride-detail__note">{item.note}</p> : null}
 
+      <a
+        className="ride-link"
+        href={`/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(communityId)}`}
+      >
+        Open Ride request details
+      </a>
+
       {interaction && !interaction.canWhistle ? (
         <p className="hooma-now-ride-detail__state">This is your Ride request.</p>
       ) : null}

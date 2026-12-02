@@ -44,6 +44,7 @@ import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
 import { createRideVehiclePhotoCleanupHandler } from "./rides/ride-vehicle-photo-cleanup.js";
+import { expireDueRides } from "./rides/ride-expiry.js";
 import { cleanupExpiredWhistles } from "./whistle/whistle-cleanup.js";
 import {
   PAGE_BANNER_CLEANUP_TOPIC,
@@ -58,6 +59,7 @@ const EVENT_CHAT_CLEANUP_INTERVAL_MS = 60_000;
 const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
 const REQUEST_EXPIRY_INTERVAL_MS = 60_000;
+const RIDE_EXPIRY_INTERVAL_MS = 60_000;
 const WHISTLE_CLEANUP_INTERVAL_MS = 60_000;
 
 class WorkerDatabaseReadinessProbe {
@@ -163,12 +165,14 @@ let cleanupRunning = false;
 let gamerMatchesRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
+let rideExpiryRunning = false;
 let whistleCleanupRunning = false;
 let shuttingDown = false;
 let cleanupPromise: Promise<void> | null = null;
 let gamerMatchesPromise: Promise<void> | null = null;
 let outboxPromise: Promise<void> | null = null;
 let requestExpiryPromise: Promise<void> | null = null;
+let rideExpiryPromise: Promise<void> | null = null;
 let whistleCleanupPromise: Promise<void> | null = null;
 
 async function runEventChatCleanup(): Promise<void> {
@@ -241,6 +245,24 @@ async function runRequestExpiry(): Promise<void> {
   await requestExpiryPromise;
 }
 
+async function runRideExpiry(): Promise<void> {
+  if (rideExpiryRunning || shuttingDown) return;
+  rideExpiryRunning = true;
+  rideExpiryPromise = (async () => {
+    try {
+      const result = await expireDueRides(database);
+      if (result.expiredOffers || result.expiredRequests)
+        console.log("Ride expiry completed", result);
+    } catch (error) {
+      console.error("Ride expiry failed", error);
+    } finally {
+      rideExpiryRunning = false;
+      rideExpiryPromise = null;
+    }
+  })();
+  await rideExpiryPromise;
+}
+
 async function runDonationExpiry(): Promise<void> {
   if (shuttingDown) return;
   try {
@@ -282,7 +304,7 @@ async function runWhistleCleanup(): Promise<void> {
 }
 
 console.log(
-  `HOOMA worker started with Event chat cleanup, Request expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
+  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
 );
 const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(healthPort, "0.0.0.0", () => {
@@ -290,6 +312,7 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 });
 void runEventChatCleanup();
 void runRequestExpiry();
+void runRideExpiry();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -297,6 +320,7 @@ void runGamerMatchReconciliation();
 void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
+const rideExpiryTimer = setInterval(() => void runRideExpiry(), RIDE_EXPIRY_INTERVAL_MS);
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const fundraiserExpiryTimer = setInterval(
   () => void runFundraiserExpiry(),
@@ -318,6 +342,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   console.log(`Received ${signal}; shutting down worker.`);
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
+  clearInterval(rideExpiryTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
@@ -327,6 +352,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     [
       cleanupPromise,
       requestExpiryPromise,
+      rideExpiryPromise,
       whistleCleanupPromise,
       gamerMatchesPromise,
       outboxPromise,
