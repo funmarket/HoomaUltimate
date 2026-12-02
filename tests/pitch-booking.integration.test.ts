@@ -332,16 +332,23 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
 
     const deadlineService = new PitchBookingService(
       new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
-      () => new Date("2030-03-03T09:00:00.000Z"),
+      () => new Date("2030-03-03T10:00:00.000Z"),
     );
+    const deadlineQuote = await deadlineService.getQuote(place.id, paidResource.id, {
+      startsAt: "2030-03-04T10:00:00.000Z",
+      durationMinutes: 60,
+    });
+    assert.equal(deadlineQuote.amountMinor, 1000);
     const deadlineCashBooking = await deadlineService.createBooking(
       firstBooker.id,
       place.id,
       paidResource.id,
       {
-        startsAt: "2030-03-04T09:00:00.000Z",
+        startsAt: "2030-03-04T10:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "259d768b-877e-426a-b3ef-57f18bf6cf3d",
+        expectedAmountMinor: deadlineQuote.amountMinor,
+        expectedCurrency: deadlineQuote.currency,
         paymentMethod: "CASH",
       },
     );
