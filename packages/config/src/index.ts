@@ -54,14 +54,18 @@ const apiEnvironmentSchema = z
     TELEGRAM_BOT_TOKEN: z.string().default(""),
     TELEGRAM_CONFIGURE_MENU: booleanEnvironmentSchema,
     TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(86400),
-    STADIA_MAPS_API_KEY: z.string().default(""),
-    GOOGLE_MAPS_API_KEY: z.string().default(""),
-    RIDE_STATIC_MAP_PROVIDER: z.enum(["svg", "stadiamaps", "google"]).default("svg"),
-    RIDE_STATIC_MAP_STYLE: z.string().min(1).default("alidade_smooth_dark"),
+    RIDE_NOMINATIM_BASE_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
     PLATFORM_ADMIN_BOOTSTRAP_TELEGRAM_USER_ID: telegramUserIdSchema,
     ...objectStorageShape,
   })
   .superRefine((value, context) => {
+    if (value.NODE_ENV === "production" && !value.RIDE_NOMINATIM_BASE_URL.startsWith("https://")) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["RIDE_NOMINATIM_BASE_URL"],
+        message: "RIDE_NOMINATIM_BASE_URL must use HTTPS in production",
+      });
+    }
     if (value.NODE_ENV === "production" && !value.TELEGRAM_BOT_TOKEN) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

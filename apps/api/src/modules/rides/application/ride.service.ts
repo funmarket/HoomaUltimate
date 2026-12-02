@@ -1,3 +1,4 @@
+import { RideLocationProviderError } from "./ride-location-provider-error.js";
 import {
   inspectMedia,
   MediaProcessingError,
@@ -49,7 +50,7 @@ import type { RideRequestListInput, RideRequestRepository } from "./ride-request
 import {
   renderRideMapPreviewSvgImage,
   type RideMapPreviewImage,
-  type RideStaticMapProvider,
+  type RideLocationProvider,
 } from "./ride-map-preview.js";
 
 type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
@@ -76,7 +77,7 @@ export class RideService {
     private readonly userPresentations: UserPresentationReader,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
-    private readonly staticMapProvider: RideStaticMapProvider | null = null,
+    private readonly locationProvider: RideLocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
 
@@ -90,8 +91,21 @@ export class RideService {
     return offer;
   }
 
+  async getAuthorizedOfferHistory(viewerUserId: string, rideOfferId: string) {
+    const offer = await this.offers.getAuthorizedHistory(rideOfferId, viewerUserId);
+    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    return offer;
+  }
+
   async getMyOffer(driverUserId: string, rideOfferId: string) {
     return this.withRideOfferPresentations(await this.requireOfferOwner(driverUserId, rideOfferId));
+  }
+
+  async getPrivateOfferOrigin(viewerUserId: string, rideOfferId: string) {
+    const location = await this.offers.getPrivateOriginForViewer(rideOfferId, viewerUserId);
+    if (!location)
+      throw new RideError("RIDE_PRIVATE_LOCATION_FORBIDDEN", "Private Ride origin is unavailable");
+    return location;
   }
 
   async createOffer(driverUserId: string, input: RideOfferCreateInput) {
@@ -138,30 +152,48 @@ export class RideService {
     return request;
   }
 
+  async getCommunityRequest(viewerUserId: string, communityId: string, rideRequestId: string) {
+    const request = await this.requests.getForCommunity({
+      viewerUserId,
+      communityId,
+      rideRequestId,
+    });
+    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+    return request;
+  }
+
   async getPublicOfferMapPreview(rideOfferId: string): Promise<RideMapPreviewImage> {
-    const offer = await this.getPublicOffer(rideOfferId);
-    const title = destinationLabelForPreview(offer.destination);
-    const preview = this.staticMapProvider
-      ? await this.staticMapProvider.renderPublicDestinationMap({
-          searchText: publicMapSearchText(offer.destination),
-        })
+    const mapData = this.mapLocationReader
+      ? await this.mapLocationReader.resolvePublicRideDestinationMapLocation(rideOfferId)
       : null;
-    return (
-      preview ??
-      renderRideMapPreviewSvgImage({
-        badge: "PUBLIC PREVIEW",
-        title,
-        subtitle: `${offer.originAreaLabel} → ${title}`,
-        callout: publicCalloutForDestination(offer.destination),
-        privacyNote: "Approximate public Ride preview. Exact meeting points stay private.",
-      })
-    );
+    if (this.mapLocationReader && !mapData)
+      throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    const offer = mapData ? null : await this.getPublicOffer(rideOfferId);
+    const title =
+      mapData?.destinationLabel ??
+      (mapData ? "Destination unavailable" : destinationLabelForPreview(offer!.destination));
+    const location = mapData?.location ?? null;
+    return renderRideMapPreviewSvgImage({
+      badge: "SCHEMATIC PREVIEW",
+      title,
+      subtitle: `${mapData?.originAreaLabel ?? offer!.originAreaLabel} → ${title}`,
+      callout: title,
+      privacyNote: location
+        ? "Schematic preview using the confirmed public destination coordinates."
+        : "Map unavailable; schematic preview is not a geographic map.",
+      coordinates: location ? { latitude: location.latitude, longitude: location.longitude } : null,
+    });
   }
 
   async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
-    if (!this.mapLocationReader) return null;
-    const offer = await this.getPublicOffer(rideOfferId);
-    return this.mapLocationReader.resolvePublicRideDestinationMapLocation(offer.destination);
+    if (!this.mapLocationReader) {
+      await this.getPublicOffer(rideOfferId);
+      return null;
+    }
+    const result =
+      await this.mapLocationReader.resolvePublicRideDestinationMapLocation(rideOfferId);
+    if (!result) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    return result.location;
   }
 
   async getMeetingPointMapPreview(
@@ -173,23 +205,55 @@ export class RideService {
       meetingPoint.latitude !== null && meetingPoint.longitude !== null
         ? { latitude: meetingPoint.latitude, longitude: meetingPoint.longitude }
         : null;
-    const preview = this.staticMapProvider
-      ? await this.staticMapProvider.renderPrivateMeetingPointMap({ coordinates })
-      : null;
-    return (
-      preview ??
-      renderRideMapPreviewSvgImage({
-        badge: "PRIVATE EXACT PREVIEW",
-        title: meetingPoint.label,
-        subtitle: "Visible only to the driver and accepted passenger",
-        callout: meetingPoint.label,
-        privacyNote:
-          meetingPoint.latitude !== null && meetingPoint.longitude !== null
-            ? "Server-rendered exact meeting point for authorized Ride parties."
-            : "Coordinates are unavailable; exact meeting point label only.",
-        coordinates,
-      })
-    );
+    return renderRideMapPreviewSvgImage({
+      badge: "PRIVATE EXACT PREVIEW",
+      title: meetingPoint.label,
+      subtitle: "Visible only to the driver and accepted passenger",
+      callout: meetingPoint.label,
+      privacyNote:
+        meetingPoint.latitude !== null && meetingPoint.longitude !== null
+          ? "Schematic preview only; coordinates are available through the authorized Ride view."
+          : "Coordinates are unavailable; exact meeting point label only.",
+      coordinates,
+    });
+  }
+
+  async searchRideLocations(query: string) {
+    if (!this.locationProvider) {
+      throw new RideError(
+        "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+        "Ride location search is not configured",
+      );
+    }
+    try {
+      return await this.locationProvider.searchLocations(query);
+    } catch (error) {
+      if (error instanceof RideLocationProviderError)
+        console.warn("Ride location provider failure", error.diagnostic);
+      throw new RideError(
+        "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+        "Ride location search is temporarily unavailable",
+      );
+    }
+  }
+
+  async reverseRideLocation(latitude: number, longitude: number) {
+    if (!this.locationProvider) {
+      throw new RideError(
+        "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+        "Ride location search is not configured",
+      );
+    }
+    try {
+      return await this.locationProvider.reverseLocation({ latitude, longitude });
+    } catch (error) {
+      if (error instanceof RideLocationProviderError)
+        console.warn("Ride location provider failure", error.diagnostic);
+      throw new RideError(
+        "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
+        "Ride address lookup is temporarily unavailable",
+      );
+    }
   }
 
   async getMyRequest(requesterUserId: string, rideRequestId: string) {
@@ -197,6 +261,9 @@ export class RideService {
   }
 
   async createRequest(requesterUserId: string, input: RideRequestCreateInput) {
+    if (new Date(input.expiresAt) <= new Date()) {
+      throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "Ride request expiry must be in the future");
+    }
     await this.validateDestination(input.destination);
     await this.validateAudienceCommand(requesterUserId, input.audience);
     return this.withRidePolicy(() => this.requests.create(requesterUserId, input));
@@ -225,6 +292,10 @@ export class RideService {
 
   cancelRequest(requesterUserId: string, rideRequestId: string) {
     return this.setRequestStatus(requesterUserId, rideRequestId, "CANCELLED");
+  }
+
+  matchRequest(requesterUserId: string, rideRequestId: string) {
+    return this.setRequestStatus(requesterUserId, rideRequestId, "MATCHED");
   }
 
   expireRequest(requesterUserId: string, rideRequestId: string) {
@@ -478,7 +549,7 @@ export class RideService {
         },
       });
       if (!current) {
-        throw new RideError("RIDE_OFFER_MANAGE_FORBIDDEN", "Ride offer owner access required");
+        throw new RideError("RIDE_OFFER_NOT_MUTABLE", "Ride offer is closed to photo changes");
       }
       uploadedKey = null;
       return publicVehiclePhotoMetadata(current);
@@ -508,6 +579,18 @@ export class RideService {
 
   async getPublicOfferVehiclePhoto(rideOfferId: string): Promise<StoredObject> {
     await this.getPublicOffer(rideOfferId);
+    return this.readOfferVehiclePhoto(rideOfferId);
+  }
+
+  async getAuthorizedOfferVehiclePhoto(
+    viewerUserId: string,
+    rideOfferId: string,
+  ): Promise<StoredObject> {
+    await this.getAuthorizedOfferHistory(viewerUserId, rideOfferId);
+    return this.readOfferVehiclePhoto(rideOfferId);
+  }
+
+  private async readOfferVehiclePhoto(rideOfferId: string): Promise<StoredObject> {
     const metadata = await this.vehiclePhotos.getForOffer(rideOfferId);
     if (!metadata) {
       throw new RideError("RIDE_VEHICLE_PHOTO_NOT_FOUND", "Ride vehicle photo not found");
@@ -703,32 +786,6 @@ function destinationLabelForPreview(
       return destination.name;
     case "CUSTOM":
       return destination.label;
-  }
-}
-
-function publicMapSearchText(
-  destination: PublicRideOffer["destination"] | PublicRideRequest["destination"],
-): string {
-  switch (destination.type) {
-    case "EVENT":
-      return destination.title;
-    case "PLACE":
-      return [destination.name, destination.city, destination.houma].filter(Boolean).join(", ");
-    case "CUSTOM":
-      return destination.label;
-  }
-}
-
-function publicCalloutForDestination(
-  destination: PublicRideOffer["destination"] | PublicRideRequest["destination"],
-): string {
-  switch (destination.type) {
-    case "EVENT":
-      return "Published event destination";
-    case "PLACE":
-      return "Approved place destination";
-    case "CUSTOM":
-      return "Custom destination area";
   }
 }
 

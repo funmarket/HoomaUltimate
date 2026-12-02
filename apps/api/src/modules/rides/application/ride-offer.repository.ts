@@ -27,13 +27,27 @@ export interface RideOfferListInput {
 export type RideOfferForOwnerRecord = PublicRideOffer & {
   readonly driverUserId: string;
   readonly participations: readonly RideParticipation[];
+  readonly customDestinationLocation?: {
+    readonly latitude: number;
+    readonly longitude: number;
+  } | null;
+  readonly originLocation?: {
+    readonly label: string;
+    readonly latitude: number;
+    readonly longitude: number;
+  } | null;
 };
 
 export interface RideOfferRepository {
   listPublic(input: RideOfferListInput): Promise<PublicRideOfferList>;
   listForDriver(driverUserId: string, input: RideMineListQuery): Promise<RideMineOfferList>;
   getPublic(rideOfferId: string): Promise<PublicRideOffer | null>;
+  getAuthorizedHistory(rideOfferId: string, viewerUserId: string): Promise<PublicRideOffer | null>;
   getForOwner(rideOfferId: string, driverUserId: string): Promise<RideOfferForOwnerRecord | null>;
+  getPrivateOriginForViewer(
+    rideOfferId: string,
+    viewerUserId: string,
+  ): Promise<{ label: string; latitude: number; longitude: number } | null>;
   create(driverUserId: string, input: RideOfferCreateInput): Promise<RideOfferForOwnerRecord>;
   update(
     rideOfferId: string,

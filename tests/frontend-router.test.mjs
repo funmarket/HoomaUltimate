@@ -76,6 +76,6 @@ test("Web and Telegram pin the same React Router version", async () => {
     readFile("apps/web/package.json", "utf8").then(JSON.parse),
     readFile("apps/telegram/package.json", "utf8").then(JSON.parse),
   ]);
-  assert.equal(webPackage.dependencies["react-router-dom"], "7.18.2");
-  assert.equal(telegramPackage.dependencies["react-router-dom"], "7.18.2");
+  assert.equal(webPackage.dependencies["react-router-dom"], "7.18.7");
+  assert.equal(telegramPackage.dependencies["react-router-dom"], "7.18.7");
 });
