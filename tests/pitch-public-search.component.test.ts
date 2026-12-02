@@ -252,8 +252,6 @@ test("changed server quote is displayed without automatically creating a second 
   }
 });
 
-
-
 test("rebooking carries place, field, and venue-local defaults into fresh availability and quote", async () => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/bookings/booking-1",
