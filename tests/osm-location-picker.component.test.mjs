@@ -9,9 +9,13 @@ let constructorFails = false;
 class MapFake {
   handlers = {};
   removed = false;
-  center = { lng: 0, lat: 0 };
-  constructor() {
+  keyboard = { disableRotation() {} };
+  touchZoomRotate = { disableRotation() {} };
+  center;
+  constructor(options = {}) {
     if (constructorFails) throw new Error("WebGL unavailable");
+    this.options = options;
+    this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
     maps.push(this);
   }
   addControl() {}
@@ -83,6 +87,36 @@ const { RideGatewayPage } = await import("../packages/frontend/src/rides/RideGat
 const { RideRequestCreatePage } =
   await import("../packages/frontend/src/rides/RideRequestCreatePage.tsx");
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
+const { RidePrivateMeetingPointMap } =
+  await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+
+test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
+  const before = maps.length;
+  const view = render(
+    React.createElement(RidePrivateMeetingPointMap, {
+      meetingPoint: {
+        id: "meeting-point-test",
+        participationId: "participation-test",
+        label: "Gate 3",
+        latitude: 36.8,
+        longitude: 10.2,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    }),
+  );
+  try {
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
+    assert.equal(
+      maps.at(-1).options.style.sources.openstreetmap.tiles[0],
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    );
+    assert.equal(view.getByLabelText("Map of Private meeting point: Gate 3").tagName, "SECTION");
+  } finally {
+    view.unmount();
+  }
+});
 
 test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
   const confirmed = [],
@@ -110,6 +144,9 @@ test("picker stages click/drag/center selections and only commits labeled locati
       markers.at(-1).position = { lng: 181, lat: -90 };
       markers.at(-1).handlers.dragend();
     });
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point -90, -179" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), {
@@ -119,6 +156,9 @@ test("picker stages click/drag/center selections and only commits labeled locati
     });
     map.center = { lng: 0, lat: 0 };
     fireEvent.click(view.getByText("Select map center"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 0, 0" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
@@ -130,17 +170,17 @@ test("picker stages click/drag/center selections and only commits labeled locati
   assert.equal(maps.at(-1).removed, true);
 });
 
-test("search selection clears obsolete reverse lookup state and stale reverse results cannot replace it", async () => {
-  let resolveReverse;
+test("search selection replaces a staged map point without a reverse lookup", async () => {
+  let reverseCalls = 0;
   const confirmed = [];
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: null,
       searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
-      reverseLocation: () =>
-        new Promise((resolve) => {
-          resolveReverse = resolve;
-        }),
+      reverseLocation: () => {
+        reverseCalls++;
+        return new Promise(() => {});
+      },
       onConfirm: (point, label) => confirmed.push({ ...point, label }),
       onCancel() {},
     }),
@@ -153,7 +193,7 @@ test("search selection clears obsolete reverse lookup state and stale reverse re
     fireEvent.click(view.getByText("Search"));
     fireEvent.click(await view.findByText("New candidate"));
     assert.equal(view.getByText("Confirm location").disabled, false);
-    await act(async () => resolveReverse({ label: "Old point", latitude: 36, longitude: 10 }));
+    assert.equal(reverseCalls, 0);
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed, [{ latitude: 41, longitude: 12, label: "New candidate" }]);
   } finally {
@@ -295,6 +335,7 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: { latitude: 0, longitude: 0 },
+      initialLabel: "Point 0, 0",
       searchLocations: async () => [],
       reverseLocation: async (latitude, longitude) => ({
         label: `Point ${latitude}, ${longitude}`,
@@ -312,6 +353,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
     act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 36, 10" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
@@ -320,6 +364,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.match(view.getByRole("alert").textContent, /Unable to read/);
     fireEvent.click(view.getByText("Use current location"));
     act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 35, 9" },
+    });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
@@ -348,14 +395,16 @@ test("picker remains cancellable without GPS or a working map", () => {
   fireEvent.click(view.getByText("Use current location"));
   assert.match(view.getByRole("alert").textContent, /not available/);
   act(() => maps.at(-1).handlers.error());
-  assert.match(view.getByRole("alert").textContent, /could not load/);
+  assert.ok(view.getByText(/could not load/));
   cleanup();
   constructorFails = true;
   try {
     view = render(React.createElement(OsmLocationPicker, props));
     assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
     fireEvent.click(view.getByText("Use current location"));
-    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.ok(view.getByText(/Map unavailable/));
+    assert.ok(view.getByText(/Current location is not available/));
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {
@@ -792,8 +841,9 @@ test("Ride detail discards a delayed private meeting-point response after refres
   }
 });
 
-test("Ride detail discards delayed private save and map responses after Offer closure", async () => {
+test("Ride detail discards delayed private save and removes the private MapLibre map after Offer closure", async () => {
   const previousFetch = globalThis.fetch;
+  const mapsBefore = maps.length;
   const { offer, participation } = offerFixture();
   const savedPoint = {
     id: "meeting-point-delayed-save",
@@ -806,9 +856,7 @@ test("Ride detail discards delayed private save and map responses after Offer cl
   };
   let offerReads = 0;
   let resolveSave;
-  let resolveMap;
-  let mapStarted;
-  const mapStartedPromise = new Promise((resolve) => (mapStarted = resolve));
+  let mapEndpointCalls = 0;
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     if (url.endsWith("/map-location")) return Response.json(null);
@@ -835,8 +883,8 @@ test("Ride detail discards delayed private save and map responses after Offer cl
       return new Promise((resolve) => (resolveSave = resolve));
     if (url.endsWith("/meeting-point")) return Response.json(savedPoint);
     if (url.includes("/meeting-point/map")) {
-      mapStarted();
-      return new Promise((resolve) => (resolveMap = resolve));
+      mapEndpointCalls++;
+      return new Response("Unexpected legacy private map endpoint", { status: 500 });
     }
     if (url.endsWith(`/${offer.id}`)) {
       offerReads++;
@@ -860,7 +908,8 @@ test("Ride detail discards delayed private save and map responses after Offer cl
   );
   try {
     await waitFor(() => assert.ok(view.getByText("Saved: Saved before refresh")));
-    await mapStartedPromise;
+    await waitFor(() => assert.equal(maps.length, mapsBefore + 1));
+    const privateMap = maps.at(-1);
     fireEvent.click(view.getByText("Save meeting point"));
     await waitFor(() => assert.equal(typeof resolveSave, "function"));
     fireEvent(document, new Event("visibilitychange"));
@@ -868,13 +917,12 @@ test("Ride detail discards delayed private save and map responses after Offer cl
       assert.ok(view.getByText("This Ride is closed. Authorized history remains available.")),
     );
     resolveSave(Response.json({ ...savedPoint, label: "Late saved private point" }));
-    resolveMap(
-      new Response(new Blob(["private-map"]), { headers: { "content-type": "image/png" } }),
-    );
     await act(async () => Promise.resolve());
     assert.equal(view.queryByText("Late saved private point"), null);
     assert.equal(view.queryByAltText(/Private meeting point preview/), null);
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.equal(privateMap.removed, true);
+    assert.equal(mapEndpointCalls, 0);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;

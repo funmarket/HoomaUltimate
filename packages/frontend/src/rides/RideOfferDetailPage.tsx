@@ -13,6 +13,7 @@ import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
   isCurrentRideDraftVersion,
@@ -53,9 +54,6 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [refreshToken, setRefreshToken] = useState(0);
   const [photoRevision, setPhotoRevision] = useState(0);
   const [authorizedPhotoUrl, setAuthorizedPhotoUrl] = useState<string | null>(null);
-  const [meetingPointMapUrl, setMeetingPointMapUrl] = useState<string | null>(null);
-  const [driverMeetingPointMapUrl, setDriverMeetingPointMapUrl] = useState<string | null>(null);
-  const [privateAccessVersion, setPrivateAccessVersion] = useState(0);
 
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
 
@@ -104,73 +102,6 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       active = false;
     };
   }, [api, offerId, refreshToken]);
-
-  useEffect(() => {
-    if (!passengerMeetingPoint) {
-      setMeetingPointMapUrl(null);
-      return;
-    }
-    let active = true;
-    let objectUrl: string | null = null;
-    const generation = privateOperationGeneration.current;
-    setMeetingPointMapUrl(null);
-    void api
-      .getMeetingPointMapPreview(passengerMeetingPoint.participationId)
-      .then((blob) => {
-        if (!active || generation !== privateOperationGeneration.current) return;
-        objectUrl = URL.createObjectURL(blob);
-        setMeetingPointMapUrl(objectUrl);
-      })
-      .catch(() => {
-        if (active) setMeetingPointMapUrl(null);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [
-    api,
-    privateAccessVersion,
-    passengerMeetingPoint?.participationId,
-    passengerMeetingPoint?.updatedAt,
-  ]);
-
-  useEffect(() => {
-    if (!driverMeetingPoint || !driverReadAllowed.current) {
-      setDriverMeetingPointMapUrl(null);
-      return;
-    }
-    let active = true;
-    let objectUrl: string | null = null;
-    const participationId = driverMeetingPoint.participationId;
-    const generation = privateOperationGeneration.current;
-    setDriverMeetingPointMapUrl(null);
-    void api
-      .getMeetingPointMapPreview(participationId)
-      .then((blob) => {
-        if (
-          !active ||
-          generation !== privateOperationGeneration.current ||
-          !driverReadAllowed.current ||
-          selectedMeetingParticipationId.current !== participationId
-        )
-          return;
-        objectUrl = URL.createObjectURL(blob);
-        setDriverMeetingPointMapUrl(objectUrl);
-      })
-      .catch(() => {
-        if (active) setDriverMeetingPointMapUrl(null);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [
-    api,
-    driverMeetingPoint?.participationId,
-    driverMeetingPoint?.updatedAt,
-    privateAccessVersion,
-  ]);
 
   useEffect(() => {
     let active = true;
@@ -258,7 +189,6 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
           if (authKey !== privateAuthorizationKey.current) {
             privateAuthorizationKey.current = authKey;
             privateOperationGeneration.current++;
-            setPrivateAccessVersion((value) => value + 1);
           }
           driverReadAllowed.current = canDriverRead;
           driverWriteAllowed.current = canDriverWrite;
@@ -762,11 +692,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   <>
                     <p className="success">Saved: {driverMeetingPoint.label}</p>
                     <figure className="ride-map-preview ride-map-preview--private">
-                      <img
-                        className="ride-map-preview__image"
-                        src={driverMeetingPointMapUrl ?? undefined}
-                        alt={`Private meeting point preview for ${driverMeetingPoint.label}`}
-                      />
+                      <RidePrivateMeetingPointMap meetingPoint={driverMeetingPoint} />
                       <figcaption>
                         <p className="eyebrow">PRIVATE EXACT PREVIEW</p>
                         <p className="muted">Visible only to the driver and accepted passenger.</p>
@@ -781,7 +707,6 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
           <PassengerParticipationPanel
             busy={busy}
             meetingPoint={passengerMeetingPoint}
-            meetingPointMapUrl={meetingPointMapUrl}
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
             seatCount={seatCount}
@@ -802,7 +727,6 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 function PassengerParticipationPanel({
   busy,
   meetingPoint,
-  meetingPointMapUrl,
   myParticipation,
   onRequestSeat,
   seatCount,
@@ -812,7 +736,6 @@ function PassengerParticipationPanel({
 }: {
   readonly busy: boolean;
   readonly meetingPoint: RideMeetingPoint | null;
-  readonly meetingPointMapUrl: string | null;
   readonly myParticipation: RideParticipation | null;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
   readonly seatCount: string;
@@ -835,13 +758,7 @@ function PassengerParticipationPanel({
             {meetingPoint ? (
               <>
                 <span>{meetingPoint.label}</span>
-                {meetingPointMapUrl ? (
-                  <img
-                    className="ride-map-preview__image"
-                    src={meetingPointMapUrl}
-                    alt={`Private meeting point near ${meetingPoint.label}`}
-                  />
-                ) : null}
+                <RidePrivateMeetingPointMap meetingPoint={meetingPoint} />
               </>
             ) : (
               <span>The driver has not shared the exact meeting point yet.</span>

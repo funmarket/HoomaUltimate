@@ -63,13 +63,15 @@ test("Telegram menu configuration is opt-in and requires a bot token", () => {
   assert.equal(ownerConfig.TELEGRAM_CONFIGURE_MENU, true);
 });
 
-test("Ride map config accepts Google", () => {
+test("Ride location configuration defaults to the OpenStreetMap geocoder and can target a compatible host", () => {
   const config = loadApiConfig({
     DATABASE_URL: "postgresql://local",
-    RIDE_STATIC_MAP_PROVIDER: "google",
-    GOOGLE_MAPS_API_KEY: "google-test-key",
+    RIDE_NOMINATIM_BASE_URL: "https://nominatim.example.test",
   });
 
-  assert.equal(config.RIDE_STATIC_MAP_PROVIDER, "google");
-  assert.equal(config.GOOGLE_MAPS_API_KEY, "google-test-key");
+  assert.equal(config.RIDE_NOMINATIM_BASE_URL, "https://nominatim.example.test");
+  assert.equal(
+    loadApiConfig({ DATABASE_URL: "postgresql://local" }).RIDE_NOMINATIM_BASE_URL,
+    "https://nominatim.openstreetmap.org",
+  );
 });

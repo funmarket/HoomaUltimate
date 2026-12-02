@@ -71,6 +71,9 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 
 ### Ride
 
+- Ride address search/reverse lookup uses a Ride-owned OpenStreetMap-compatible Nominatim adapter with a HOOMA User-Agent, shared Redis request pacing and SHA-256-keyed result caching. Ride map presentation uses the shared MapLibre/OpenStreetMap renderer; private meeting-point coordinates arrive through the authorized no-store Ride read, while server-rendered SVG previews are explicitly schematic fallbacks. No alternate static map provider configuration or implementation remains in the Ride composition.
+- Map/GPS coordinate confirmation is independent of reverse geocoding. Custom destination descriptions are preserved, private points accept explicit descriptions with existing limits, and moved private points require a fresh description. Address search and GPS remain usable without MapLibre initialization. Ride provider failures expose only bounded, sanitized diagnostic categories; authentication handling and existing private persistence/authorization boundaries are retained.
+
 - Ride vehicle-photo uploads use shared validation-only decoding before storage, enforcing actual format, declared MIME, byte and decoded-pixel limits while preserving original bytes, EXIF metadata, one-photo ownership, legacy reads and the existing replacement/cleanup lifecycle.
 - Ride vehicle-photo writes now persist exact-key reconciliation intent before PUT; adoption, replacement cleanup and deletion cleanup use the existing Ride repository and Outbox transaction boundary. The Worker validates the full legacy key identity and preserves current references before physical deletion.
 
