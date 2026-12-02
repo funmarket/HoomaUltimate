@@ -15,12 +15,12 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |   9 | Rental quotes and atomic payment-independent booking      | Draft PR #497 open on `feat/pitch-atomic-bookings`, stacked on #496.                                                    |
 |  10 | Cash deadline policy seam                                 | Draft PR #498 open on `feat/pitch-cash-deadline`, stacked on #497.                                                      |
 |  11 | Booking notifications and deep links                      | Draft PR #499 open on `feat/pitch-booking-notifications`, stacked on #498.                                              |
-|  12 | Pitch payment configuration against canonical Payments    | Blocked at Hard Gate P: no canonical Payments module/schema/contracts found in this source baseline.                    |
-|  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
-|  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                    |
+|  12 | Pitch manual payment options and booking receipt state    | Ready: offline Cash/phone only; no Payments domain. Build Pitch-owned receipt state.                                    |
+|  13 | Verified-owner receipt confirmation and notifications     | Not started; owner-only confirmation, audit and customer notice after Task 12.                                          |
+|  14 | Cash T−24h Worker expiry and race handling                | Not started; Cash-only expiry; reuse Pitch locks and Worker/Outbox.                                                     |
 |  15 | Booking detail and My Bookings read APIs                  | Draft PR #500 open on `feat/pitch-booking-read-api`, stacked on #499.                                                   |
 |  16 | Pitch Owner Calendar                                      | Draft PR #501 open on `feat/pitch-owner-calendar`, stacked on #500.                                                     |
-|  17 | Public availability and booking UI                        | Not started; must render backend-derived availability and quotes.                                                       |
+|  17 | Public availability and booking UI                        | Draft PR #502; on #501; public search/detail and free booking verified. Paid-method UX awaits #12/#13.                  |
 |  18 | Booking Card routes and UI                                | Not started; backend lifecycle and privacy projection first.                                                            |
 |  19 | Owner phone reservation and block UI                      | Not started; build on the real owner block/booking boundaries.                                                          |
 |  20 | Availability Watch                                        | Not started; depends on real slot and notification sources.                                                             |
@@ -82,10 +82,11 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Behavior:** booking notifications are listable/countable and receive `/pitch/bookings/:id` only when the server recognizes a booking notification type/context and the context id is path-safe. Bell clicks mark read before following that derived action. Password recovery retains its Telegram-only reveal flow.
 - **Release boundary:** draft PR #499 is stacked directly on #498; only the disposable local PostgreSQL database was migrated. No merge or deployment.
 
-## Hard Gate P — Payments source inspection
+## Tasks 12–14 — Payment authority reconciliation
 
-- **Current source baseline:** Task 11 head `33b0768` on `feat/pitch-booking-notifications`. No standalone Payments module exists under `apps/api/src/modules`; no Payments-owned contract package or Payment/PaymentIntent model exists in `packages/contracts/src` or the Prisma schema. Fundraising's Cash/Crypto contribution workflow remains Fundraising-owned and does not implement Payments execution. ADR-022 records a historical rail decision but is not a canonical Payments implementation.
-- **Result:** Tasks 12–14 and paid booking/payment projections remain blocked pending the actual canonical Payments source and explicit reconciliation. Task 15 and other payment-independent calendar/read slices continue. No payment state or method configuration was added.
+- **Source evidence:** current `phase-0-foundation` commit `bf5abbe` and the active Pitch stack contain no Payments module, Payments-owned contracts, manual-payment models/migrations, payment API routes/services/provider adapters, or payment Worker handlers. Gear Up's method list is display configuration; Fundraising's Cash/Crypto confirmation is contribution-owned; neither is a reusable Pitch payment authority. Existing Worker Outbox provides delayed topic polling, row locking, retry and terminal failure handling.
+- **Owner clarification:** HOOMA will not process Pitch payments. Customers pay the verified owner outside HOOMA by Cash or payment by phone. For this narrow manual flow, the Pitch booking is the single authority for its selected method and owner-reported unpaid/paid state; this does not create a payment transaction, duplicate Payments ledger or payment-processing integration. The customer cannot mark their booking paid.
+- **Execution result:** the online Payments prerequisite is removed for Pitch. Tasks 12–14 are executable as Pitch-owned booking transitions, owner authorization/audit, notifications and Cash-only T−24h Worker expiry. The tasks remain open until implemented and verified; cryptocurrency and payment processors are out of scope under the latest clarification.
 
 ## Task 15 execution ledger
 
@@ -102,3 +103,13 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Behavior:** month summaries and selected-day intervals are calculated server-side using the venue IANA timezone and existing DST-safe Pitch schedule expansion. Field selection, month navigation, Today, accessible date/count labels, one expandable booking card, setup/archive states, stale response protection, responsive touch targets, and global light/dark theme tokens are covered.
 - **Postcheck:** Pitch calendar route/service/date tests passed 10/10; stale-response and theme/mobile token checks passed 2/2; PostgreSQL owner authorization and real schedule/booking/block integration passed 1/1. Full unit suite passed 1,136/1,136 before the two additional test-only checks; workspace build/typecheck, architecture, DB validation, changed-file ESLint/Prettier passed.
 - **Release boundary:** draft PR #501 targets #500, explicitly stacked on #499 → #498 → #497 → #496 → #495 → #494 → #493 → #492 → #491 → #490. No database migration, merge, or deployment.
+
+## Task 17 execution ledger
+
+- **Manual preflight:** the authorized `scripts/gatekeeper.py` equivalent was used because that agent-only script is not part of this HOOMA checkout. Verified current base `5e3fc3b` is Task 16 PR #501, open/draft/mergeable; PR #490 remains open/draft/mergeable and PR #491 is explicitly stacked on #490. Task 17 branch is isolated and based directly on #501.
+- **Allowed scope:** Pitch public search query contract and repository filter, Pitch frontend search/detail availability, server quote and booking entry clients, page-local styles, focused tests and this checklist.
+- **Forbidden scope:** Places booking ownership, synthetic availability or payment state, fabricated pricing, payment-method implementation without canonical Payments, production data changes, merges, deployments, unrelated formatting/refactoring.
+- **Expected behavior:** URL query is the search source of truth and Back restores filters; public detail queries its exact Place id; only backend-available slots and rates render; quote is fetched from Pitch before free-reservation confirmation; the booking endpoint revalidates and requires authentication; returnTo preserves search filters and selected slot; positive-price reservation shows venue contact path while Payments is unavailable.
+- **Postcheck:** focused search/detail/route tests passed 9/9, including exact Place filtering against isolated PostgreSQL after the 81-migration stack was applied; full unit suite passed 1,142/1,142. Workspace typecheck and build passed; Prisma validation, architecture, changed-file ESLint/Prettier, diff check, and security audit passed with zero vulnerabilities. Build retains the existing large-chunk advisory.
+- **Payment dependency:** paid method selection and owner receipt confirmation remain in Tasks 12–13; Cash-only T−24h expiry remains in Task 14. The current Task 17 slice does not create payment state, methods or provider processing, and it does not treat a quote as a reservation.
+- **Release boundary:** draft PR #502 targets #501, explicitly stacked on #500 → #499 → #498 → #497 → #496 → #495 → #494 → #493 → #492 → #491 → #490. No production migration, merge or deployment.

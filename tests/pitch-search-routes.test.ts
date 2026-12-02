@@ -20,7 +20,7 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
   } as unknown as ApprovedPitchReader;
   const search = {
     async search(query: { date: string; limit: number }) {
-      calls.push(`search:${query.date}:${query.limit}`);
+      calls.push(`search:${query.date}:${query.limit}:${"placeId" in query ? query.placeId : ""}`);
       return { items: [], nextCursor: null };
     },
   } as unknown as PitchSearchService;
@@ -67,6 +67,7 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
       items: [],
       nextCursor: null,
     });
+    await fetch(`${base}/search?date=2030-03-04&placeId=place-1`);
     assert.equal((await fetch(`${base}/search?date=2030-03-04&lat=36`)).status, 400);
     const quote = await fetch(`${base}/place-1/resources/field-1/quote`, {
       method: "POST",
@@ -77,7 +78,7 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
     assert.deepEqual(bookingCalls, [
       ["place-1", "field-1", { startsAt: "2030-03-04T09:00:00.000Z", durationMinutes: 60 }],
     ]);
-    assert.deepEqual(calls, ["list", "search:2030-03-04:5"]);
+    assert.deepEqual(calls, ["list", "search:2030-03-04:5:", "search:2030-03-04:25:place-1"]);
   } finally {
     server.close();
   }

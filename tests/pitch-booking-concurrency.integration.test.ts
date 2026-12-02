@@ -61,6 +61,8 @@ test("Pitch booking serializes with owner schedule, block, slot-size, and archiv
     startsAt,
     durationMinutes: 60,
     idempotencyKey,
+    expectedAmountMinor: 0,
+    expectedCurrency: "TND" as const,
   });
 
   try {

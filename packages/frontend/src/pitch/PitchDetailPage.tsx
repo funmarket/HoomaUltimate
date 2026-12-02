@@ -8,6 +8,7 @@ import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
+import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
 function mapHref(place: PublicPlaceSummary): string {
@@ -207,6 +208,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             </ul>
           ) : null}
         </header>
+      </div>
+
+      <div className="hooma-lane--content">
+        <PitchPlaceAvailability placeId={place.id} />
       </div>
 
       <div className="hooma-lane--content">
