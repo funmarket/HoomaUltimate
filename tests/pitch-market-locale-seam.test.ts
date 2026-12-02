@@ -5,7 +5,7 @@ import {
   currencyMinorUnitExponent,
   isCashCurrency,
 } from "../packages/contracts/src/money.js";
-import { isPitchCashBookingExpired } from "../packages/domain/src/index.js";
+import { isPitchCashBookingExpired } from "@hooma/domain/pitch";
 import {
   pitchRateFromMinor,
   pitchRateInputStep,

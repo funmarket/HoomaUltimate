@@ -11,7 +11,7 @@ import {
   expandPitchScheduleInterval,
   pitchVenueDateTimeFromInstant,
   pitchWeekdayForVenueDate,
-} from "./pitch-schedule-time.js";
+} from "@hooma/domain/pitch";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

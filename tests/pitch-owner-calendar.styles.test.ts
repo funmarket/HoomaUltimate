@@ -3,11 +3,15 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 
 test("Pitch owner calendar uses shared light/dark colors and phone-size touch targets", async () => {
-  const [css, theme] = await Promise.all([
-    readFile(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url), "utf8"),
+  const [pitchCss, detailCss, theme] = await Promise.all([
+    readFile(new URL("../packages/frontend/src/pitch/pitch-calendar.css", import.meta.url), "utf8"),
+    readFile(
+      new URL("../packages/frontend/src/pitch/pitch-booking-operations.css", import.meta.url),
+      "utf8",
+    ),
     readFile(new URL("../apps/web/src/theme.css", import.meta.url), "utf8"),
   ]);
-  const calendarStyles = css.slice(css.indexOf(".pitch-owner-calendar {"));
+  const calendarStyles = `${pitchCss}\n${detailCss}`;
   assert.match(calendarStyles, /--app-surface/);
   assert.match(calendarStyles, /--app-text-secondary/);
   assert.match(calendarStyles, /--app-positive/);

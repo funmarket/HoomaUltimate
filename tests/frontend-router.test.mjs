@@ -71,11 +71,17 @@ test("Telegram facade serves the shared HOOMA frontend while the shared runtime 
   assert.match(shell, /useTelegramBackButton\(runtime\)/);
 });
 
-test("Web and Telegram pin the same React Router version", async () => {
-  const [webPackage, telegramPackage] = await Promise.all([
+test("Web, Telegram and shared frontend pin the same patched React Router version", async () => {
+  const [webPackage, telegramPackage, frontendPackage] = await Promise.all([
     readFile("apps/web/package.json", "utf8").then(JSON.parse),
     readFile("apps/telegram/package.json", "utf8").then(JSON.parse),
+    readFile("packages/frontend/package.json", "utf8").then(JSON.parse),
   ]);
-  assert.equal(webPackage.dependencies["react-router-dom"], "7.18.7");
-  assert.equal(telegramPackage.dependencies["react-router-dom"], "7.18.7");
+  const routerVersions = [
+    webPackage.dependencies["react-router-dom"],
+    telegramPackage.dependencies["react-router-dom"],
+    frontendPackage.dependencies["react-router-dom"],
+  ];
+  assert.deepEqual(routerVersions, ["7.18.7", "7.18.7", "7.18.7"]);
+  assert.equal(new Set(routerVersions).size, 1);
 });

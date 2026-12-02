@@ -1,0 +1,29 @@
+.pitch-page,
+.pitch-detail-page,
+.pitch-manage-page {
+  display: grid;
+  gap: 24px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.pitch-page__header {
+  display: grid;
+  gap: 6px;
+}
+
+.pitch-page__header h1,
+.pitch-page__header p {
+  margin: 0;
+}
+
+.pitch-back-link {
+  color: var(--color-accent, #d8e95b);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.pitch-directory {
+  display: grid;
+  gap: 18px;
+}

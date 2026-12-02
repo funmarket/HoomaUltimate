@@ -1,1 +1,1 @@
-export { isPitchCashBookingExpired } from "@hooma/domain";
+export { isPitchCashBookingExpired } from "@hooma/domain/pitch";

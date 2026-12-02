@@ -47,9 +47,10 @@ import { createDonationImageCleanupHandler } from "./donations/donation-image-cl
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
 import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
 import { createPitchBookingCashExpiryNotificationHandler } from "./notifications/pitch-booking-cash-expiry-notification.js";
-import { createPitchSlotReleasedNotificationHandler } from "./notifications/pitch-slot-released-notification.js";
+import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
 import { expireDuePitchCashBookings } from "./pitch/pitch-booking-expiry.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
+import { createPitchSlotReleasedHandler } from "./pitch/pitch-slot-released.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
@@ -98,7 +99,10 @@ outboxHandlers.set(
   PITCH_BOOKING_CASH_EXPIRED_TOPIC,
   createPitchBookingCashExpiryNotificationHandler(database),
 );
-outboxHandlers.set(PITCH_SLOT_RELEASED_TOPIC, createPitchSlotReleasedNotificationHandler(database));
+outboxHandlers.set(
+  PITCH_SLOT_RELEASED_TOPIC,
+  createPitchSlotReleasedHandler(database, createPitchAvailabilityWatchNotifier()),
+);
 const storage = objectStorage(objectStorageConfig);
 const storageReadiness = objectStorageReadinessProbe(storage);
 if (storage) {

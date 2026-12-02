@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPitchCashBookingExpired } from "@hooma/domain";
+import {
+  isPitchCashBookingExpired,
+  pitchCashBookingDeadline,
+  pitchCashBookingStartCutoff,
+} from "@hooma/domain/pitch";
 
 const hour = 60 * 60 * 1000;
 
 test("Cash expires at the exact instant 24 elapsed hours before its start", () => {
   const startsAt = new Date("2026-12-03T12:00:00.000Z");
-  const deadline = new Date(startsAt.getTime() - 24 * hour);
+  const deadline = pitchCashBookingDeadline(startsAt);
+  assert.equal(deadline.toISOString(), "2026-12-02T12:00:00.000Z");
+  assert.equal(pitchCashBookingStartCutoff(deadline).toISOString(), startsAt.toISOString());
   assert.equal(isPitchCashBookingExpired("CASH", "UNPAID", "ACTIVE", startsAt, deadline), true);
   assert.equal(
     isPitchCashBookingExpired(

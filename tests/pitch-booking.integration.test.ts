@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDatabaseClient } from "@hooma/database";
+import { getDatabaseClient, Prisma } from "@hooma/database";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
+import { PitchBookingError } from "../apps/api/src/modules/pitch/application/pitch-booking.error.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
 import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-search.repository.js";
+import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
+import {
+  lockApprovedPitchForVerifiedOwner,
+  lockPitchResourceForMutation,
+} from "../apps/api/src/modules/pitch/infrastructure/pitch-resource-lock.persistence.js";
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
 import { createPitchBookingPaymentNotificationHandler } from "../apps/worker/src/notifications/pitch-booking-payment-notification.js";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
@@ -89,6 +95,18 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       currency: "TND",
     },
   });
+  const concurrencyResource = await db.pitchResource.create({
+    data: {
+      pitchCapabilityId: capabilityId,
+      name: "Concurrent free field",
+      format: "FIVE_V_FIVE",
+      surfaceType: "ARTIFICIAL_TURF",
+      environment: "OUTDOOR",
+      slotDurationMinutes: 60,
+      baseRateMinor: 0,
+      currency: "TND",
+    },
+  });
   const service = new PitchBookingService(
     new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
     () => new Date("2030-03-01T00:00:00Z"),
@@ -99,7 +117,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
 
   try {
     await Promise.all(
-      [freeResource, paidResource, independentResource].map((resource) =>
+      [freeResource, paidResource, independentResource, concurrencyResource].map((resource) =>
         db.pitchResourceSchedule.create({
           data: {
             resourceId: resource.id,
@@ -147,6 +165,159 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         .length,
       1,
     );
+
+    let releaseOwnerMutation!: () => void;
+    let reportOwnerMutationLocked!: () => void;
+    const ownerMutationLocked = new Promise<void>(
+      (resolve) => (reportOwnerMutationLocked = resolve),
+    );
+    let ownerMutationPid = 0;
+    const ownerMutation = db.$transaction(async (tx) => {
+      const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+        SELECT pg_backend_pid() AS pid
+      `);
+      ownerMutationPid = backend!.pid;
+      const ownership = await lockApprovedPitchForVerifiedOwner(tx, place.id, owner.id);
+      assert.equal(ownership.kind, "LOCKED");
+      if (ownership.kind !== "LOCKED") return;
+      assert.deepEqual(
+        await lockPitchResourceForMutation(tx, ownership.pitchCapabilityId, independentResource.id),
+        { kind: "LOCKED" },
+      );
+      reportOwnerMutationLocked();
+      await new Promise<void>((resolve) => (releaseOwnerMutation = resolve));
+    });
+    await Promise.race([
+      ownerMutationLocked,
+      ownerMutation.then(() => {
+        throw new Error("Owner mutation transaction completed before acquiring its locks");
+      }),
+    ]);
+    let bookingSettled = false;
+    const bookingOnIndependentResource = service
+      .createBooking(secondBooker.id, place.id, concurrencyResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "f7254b9a-2b1e-4dad-82bf-d339c7a2bb70",
+        ...acceptedQuote(0),
+      })
+      .then(
+        (result) => {
+          bookingSettled = true;
+          return { ok: true as const, result };
+        },
+        (error: unknown) => {
+          bookingSettled = true;
+          return { ok: false as const, error };
+        },
+      );
+    let blockedByOwnerMutation = false;
+    let completedBeforeOwnerMutation = false;
+    try {
+      const waitUntil = Date.now() + 5_000;
+      while (!bookingSettled && Date.now() < waitUntil) {
+        const [activity] = await db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+          SELECT COUNT(*) AS count
+          FROM pg_stat_activity
+          WHERE pid <> ${ownerMutationPid}
+            AND wait_event_type = 'Lock'
+            AND ${ownerMutationPid} = ANY(pg_blocking_pids(pid))
+        `);
+        if (Number(activity?.count ?? 0) > 0) {
+          blockedByOwnerMutation = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    } finally {
+      completedBeforeOwnerMutation = bookingSettled;
+      releaseOwnerMutation();
+      await ownerMutation;
+    }
+    const independentBooking = await bookingOnIndependentResource;
+    if (!independentBooking.ok) throw independentBooking.error;
+    assert.equal(
+      blockedByOwnerMutation,
+      false,
+      "booking another field must not be blocked by an owner mutation locking the first field",
+    );
+    assert.equal(
+      completedBeforeOwnerMutation,
+      true,
+      "booking another field must not wait on an owner mutation locking the first field",
+    );
+    assert.equal(independentBooking.result.kind, "CREATED");
+
+    const scheduleRepository = new PrismaPitchScheduleRepository(db, new PrismaAuditWriter(db));
+    const bookingBlockRace = await Promise.allSettled([
+      service.createBooking(firstBooker.id, place.id, independentResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        durationMinutes: 60,
+        idempotencyKey: "2252e8b6-6f71-4eef-8f84-1655119b3381",
+        ...acceptedQuote(0),
+      }),
+      scheduleRepository.createScheduleBlock(owner.id, place.id, independentResource.id, {
+        startsAt: "2030-03-04T11:00:00.000Z",
+        endsAt: "2030-03-04T12:00:00.000Z",
+        reason: "OWNER_BLOCK",
+      }),
+    ]);
+    const [bookingAttempt, blockAttempt] = bookingBlockRace;
+    const bookingWon =
+      bookingAttempt.status === "fulfilled" && bookingAttempt.value.kind === "CREATED";
+    const blockWon = blockAttempt.status === "fulfilled" && blockAttempt.value.kind === "SAVED";
+    assert.notEqual(bookingWon, blockWon, "exactly one transaction must reserve the interval");
+    if (bookingWon) {
+      assert.equal(blockAttempt.status, "fulfilled");
+      if (blockAttempt.status === "fulfilled")
+        assert.equal(blockAttempt.value.kind, "ACTIVE_BOOKING_CONFLICT");
+    } else {
+      assert.equal(bookingAttempt.status, "rejected");
+      if (bookingAttempt.status === "rejected") {
+        assert.ok(bookingAttempt.reason instanceof PitchBookingError);
+        assert.equal(bookingAttempt.reason.code, "PITCH_SLOT_UNAVAILABLE");
+      }
+      assert.equal(blockAttempt.status, "fulfilled");
+      if (blockAttempt.status === "fulfilled") assert.equal(blockAttempt.value.kind, "SAVED");
+    }
+    {
+      const active = await db.pitchBooking.count({
+        where: {
+          resourceId: independentResource.id,
+          startsAt: new Date("2030-03-04T11:00:00.000Z"),
+          status: "ACTIVE",
+        },
+      });
+      const blocks = await db.pitchScheduleBlock.count({
+        where: {
+          resourceId: independentResource.id,
+          startsAt: new Date("2030-03-04T11:00:00.000Z"),
+          cancelledAt: null,
+        },
+      });
+      assert.equal(active + blocks, 1);
+    }
+    const raceBooking = await db.pitchBooking.findUnique({
+      where: {
+        bookedByUserId_idempotencyKey: {
+          bookedByUserId: firstBooker.id,
+          idempotencyKey: "2252e8b6-6f71-4eef-8f84-1655119b3381",
+        },
+      },
+      select: { id: true },
+    });
+    if (raceBooking) {
+      await db.auditLog.deleteMany({
+        where: { entityType: "PitchBooking", entityId: raceBooking.id },
+      });
+      await db.pitchBooking.delete({ where: { id: raceBooking.id } });
+    }
+    await db.pitchScheduleBlock.deleteMany({
+      where: {
+        resourceId: independentResource.id,
+        startsAt: new Date("2030-03-04T11:00:00.000Z"),
+      },
+    });
     const rejected = races.find((result) => result.status === "rejected");
     assert.ok(rejected && rejected.status === "rejected");
     assert.equal(rejected.reason.code, "PITCH_SLOT_UNAVAILABLE");
@@ -159,6 +330,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       startsAt: bookedAt,
       durationMinutes: 60,
       idempotencyKey: winnerKey,
+      ...acceptedQuote(0),
     });
     assert.equal(replay.kind, "IDEMPOTENT");
     if (replay.kind === "IDEMPOTENT") assert.equal(replay.booking.id, created.booking.id);
@@ -179,6 +351,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T10:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: winnerKey,
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
@@ -209,6 +382,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         idempotencyKey: "fb53dc12-0a24-41cd-b409-6f8155d9aedc",
         ...acceptedQuote(0),
         paymentMethod: "CASH",
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error &&
@@ -234,6 +408,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
       ...acceptedQuote(1000),
       paymentMethod: "CASH",
+      ...acceptedQuote(1000),
     });
     assert.equal(paid.kind, "CREATED");
     if (paid.kind === "CREATED") {
@@ -249,6 +424,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         idempotencyKey: "44fc8c00-b664-4e59-a565-2dc005104a81",
         ...acceptedQuote(1000),
         paymentMethod: "PAY_BY_PHONE",
+        ...acceptedQuote(1000),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
@@ -259,6 +435,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       idempotencyKey: "9493333a-c3fd-4655-9f92-0e8dabc8755d",
       ...acceptedQuote(1000),
       paymentMethod: "PAY_BY_PHONE",
+      ...acceptedQuote(1000),
     });
     assert.equal(byPhone.kind, "CREATED");
     if (byPhone.kind === "CREATED") {
@@ -353,6 +530,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         expectedAmountMinor: deadlineQuote.amountMinor,
         expectedCurrency: deadlineQuote.currency,
         paymentMethod: "CASH",
+        ...acceptedQuote(1000),
       },
     );
     assert.equal(deadlineCashBooking.kind, "CREATED");
@@ -445,6 +623,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           idempotencyKey: "f3b5f577-f90a-4e74-9c79-c4f9a6e72a65",
           ...acceptedQuote(1000),
           paymentMethod: "PAY_BY_PHONE",
+          ...acceptedQuote(1000),
         },
       );
       assert.equal(phoneReservation.kind, "CREATED");
@@ -463,6 +642,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           idempotencyKey: "178fe748-4203-42ca-81f7-9d9407ae1bf5",
           ...acceptedQuote(1000),
           paymentMethod: "CASH",
+          ...acceptedQuote(1000),
         },
       );
       assert.equal(racingCashReservation.kind, "CREATED");
@@ -475,14 +655,34 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           justBeforeDeadline.confirmPaymentReceipt(owner.id, racingCashReservation.booking.id),
           expireDuePitchCashBookings(db, new Date("2030-03-03T11:00:00.000Z")),
         ]);
-        assert.ok(race.every((result) => result.status === "fulfilled"));
+        const confirmation = race[0];
+        const expiry = race[1];
+        assert.equal(
+          expiry.status,
+          "fulfilled",
+          "expiry must complete without a transaction error",
+        );
+        if (confirmation.status === "rejected") {
+          assert.ok(confirmation.reason instanceof PitchBookingError);
+          assert.equal(
+            confirmation.reason.code,
+            "PITCH_BOOKING_NOT_CONFIRMABLE",
+            `confirmation failed for an unexpected reason: ${String(confirmation.reason)}`,
+          );
+          assert.equal(expiry.value.expiredBookings, 1);
+        } else {
+          assert.equal(confirmation.value.kind, "CONFIRMED");
+          assert.equal(expiry.value.expiredBookings, 0);
+        }
         const finalCash = await db.pitchBooking.findUniqueOrThrow({
           where: { id: racingCashReservation.booking.id },
         });
-        assert.ok(
-          (finalCash.status === "ACTIVE" && finalCash.paymentStatus === "PAID") ||
-            (finalCash.status === "CANCELLED" && finalCash.paymentStatus === "UNPAID"),
-          "confirmation and expiry serialize to exactly one valid booking state",
+        assert.deepEqual(
+          { status: finalCash.status, paymentStatus: finalCash.paymentStatus },
+          confirmation.status === "fulfilled"
+            ? { status: "ACTIVE", paymentStatus: "PAID" }
+            : { status: "CANCELLED", paymentStatus: "UNPAID" },
+          "confirmation and expiry must commit only their corresponding serialized outcome",
         );
       }
       if (phoneReservation.kind === "CREATED") {
@@ -549,6 +749,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         durationMinutes: 60,
         idempotencyKey: "ea7a98cb-677d-4f0d-8a53-6dd7712c810d",
         paymentMethod: "CASH",
+        ...acceptedQuote(currentQuote.amountMinor, currentQuote.currency),
       },
       {
         expectedAmountMinor: unchangedQuote.amountMinor,
@@ -650,9 +851,71 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
         startsAt: "2030-03-04T11:00:00.000Z",
         durationMinutes: 60,
         idempotencyKey: "40707048-0411-4d3f-ac8a-43314e5ad859",
+        ...acceptedQuote(0),
       }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_RESOURCE_NOT_FOUND",
+    );
+
+    const unpaidBooking = await db.pitchBooking.findFirstOrThrow({
+      where: {
+        resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] },
+        status: "ACTIVE",
+        paymentStatus: "UNPAID",
+        quotedPriceMinor: { gt: 0 },
+      },
+      select: { id: true },
+    });
+    let allowRevocationCommit!: () => void;
+    let reportOwnershipRevoked!: () => void;
+    const revocationCommit = new Promise<void>((resolve) => {
+      allowRevocationCommit = resolve;
+    });
+    const ownershipRevoked = new Promise<void>((resolve) => {
+      reportOwnershipRevoked = resolve;
+    });
+    let revocationBackendPid = 0;
+    const revokeOwner = db.$transaction(async (tx) => {
+      const [backend] = await tx.$queryRaw<Array<{ pid: number }>>(Prisma.sql`
+        SELECT pg_backend_pid() AS pid
+      `);
+      revocationBackendPid = backend!.pid;
+      await tx.$queryRaw(Prisma.sql`
+        SELECT "id" FROM "Place" WHERE "id" = ${place.id} FOR UPDATE
+      `);
+      await tx.placeOwnership.update({
+        where: { placeId_userId: { placeId: place.id, userId: owner.id } },
+        data: { revokedAt: new Date() },
+      });
+      reportOwnershipRevoked();
+      await revocationCommit;
+    });
+    await ownershipRevoked;
+    const confirmation = service.confirmPaymentReceipt(owner.id, unpaidBooking.id);
+    let waitingForPlaceLock = false;
+    const waitUntil = Date.now() + 3_000;
+    while (!waitingForPlaceLock && Date.now() < waitUntil) {
+      const [activity] = await db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+        SELECT COUNT(*) AS count
+        FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND wait_event_type = 'Lock'
+          AND ${revocationBackendPid} = ANY(pg_blocking_pids(pid))
+      `);
+      waitingForPlaceLock = Number(activity?.count ?? 0) > 0;
+      if (!waitingForPlaceLock) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    allowRevocationCommit();
+    await revokeOwner;
+    assert.ok(waitingForPlaceLock, "payment confirmation waits on the canonical Place owner lock");
+    await assert.rejects(
+      confirmation,
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_NOT_FOUND",
+    );
+    assert.equal(
+      (await db.pitchBooking.findUniqueOrThrow({ where: { id: unpaidBooking.id } })).paymentStatus,
+      "UNPAID",
     );
   } finally {
     await db.auditLog.deleteMany({
@@ -675,19 +938,39 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       where: { aggregateId: { in: fixtureBookings.map((item) => item.id) } },
     });
     await db.pitchBooking.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchScheduleBlock.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchRateRule.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchResourceSchedule.deleteMany({
-      where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        resourceId: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.pitchResource.deleteMany({
-      where: { id: { in: [freeResource.id, paidResource.id, independentResource.id] } },
+      where: {
+        id: {
+          in: [freeResource.id, paidResource.id, independentResource.id, concurrencyResource.id],
+        },
+      },
     });
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({

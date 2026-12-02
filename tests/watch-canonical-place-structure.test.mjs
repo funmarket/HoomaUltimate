@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { placeUpdateSchema } from "../packages/contracts/src/places.ts";
+import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -287,7 +288,7 @@ test("PlaceImage is the only runtime Place image authority", () => {
 });
 
 test("Pitch rental pricing is canonical from contract through Prisma and repository", () => {
-  const contracts = source("packages/contracts/src/pitch.ts");
+  const contracts = source("packages/contracts/src/pitch/profile.ts");
   const schema = source("packages/database/prisma/schema.prisma");
   const repository = source("apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.ts");
   const migration = source(
@@ -304,10 +305,12 @@ test("Pitch rental pricing is canonical from contract through Prisma and reposit
   assert.doesNotMatch(repository, /\$executeRaw/);
 });
 
-test("Pitch owns its discovery page and does not live inside generic PlacesPages", () => {
+test("Pitch owns its discovery page and does not live inside generic PlacesPages", async () => {
   const pitch = source("packages/frontend/src/pitch/PitchPage.tsx");
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
-  const pitchCss = source("packages/frontend/src/pitch/pitch.css");
+  const pitchCss = await readPitchCss(
+    new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
+  );
   const places = source("packages/frontend/src/places/PlacesPages.tsx");
   const entry = source("packages/frontend/src/index.ts");
 

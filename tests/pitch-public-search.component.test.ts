@@ -105,6 +105,7 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Tunis"),
     );
 
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
     fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Confirm free reservation" })));
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
@@ -115,6 +116,10 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     assert.ok(returnTo?.includes("bookResource=field-1"));
     assert.ok(returnTo?.includes("bookStartsAt="));
 
+    fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
+    await waitFor(() => assert.equal(bookingBodies.length, 2));
+    assert.equal(bookingBodies[0]?.idempotencyKey, bookingBodies[1]?.idempotencyKey);
+
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     quoteAmountMinor = 5000;
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
@@ -123,9 +128,11 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       target: { value: "PAY_BY_PHONE" },
     });
     fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
-    await waitFor(() => assert.equal(bookingBodies.length, 2));
+    await waitFor(() => assert.equal(bookingBodies.length, 3));
     assert.equal(bookingBodies[0]?.paymentMethod, undefined);
-    assert.equal(bookingBodies[1]?.paymentMethod, "PAY_BY_PHONE");
+    assert.equal(bookingBodies[1]?.paymentMethod, undefined);
+    assert.equal(bookingBodies[2]?.paymentMethod, "PAY_BY_PHONE");
+    assert.notEqual(bookingBodies[0]?.idempotencyKey, bookingBodies[2]?.idempotencyKey);
     const paidReturnTo = new URLSearchParams(signInHref.split("?")[1]).get("returnTo");
     assert.ok(paidReturnTo?.includes("bookPaymentMethod=PAY_BY_PHONE"));
     cleanup();
@@ -342,7 +349,7 @@ test("rebooking carries place, field, and venue-local defaults into fresh availa
     fireEvent.click(await view.findByRole("link", { name: "Book this field again" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
     const search = requests.find((request) => request.path.endsWith("/pitch/search"));
-    assert.ok(search?.search.includes("placeId=place-1"));
+    assert.ok(search?.search.includes("placeId=place-1"), JSON.stringify(requests));
     assert.ok(search?.search.includes("date=2030-03-04"));
     assert.ok(search?.search.includes("fromTime=10%3A00"));
     assert.ok(search?.search.includes("toTime=11%3A00"));

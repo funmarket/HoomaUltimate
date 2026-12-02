@@ -10,7 +10,8 @@ import { PrismaPitchAvailabilityWatchRepository } from "../apps/api/src/modules/
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { expireDuePitchCashBookings } from "../apps/worker/src/pitch/pitch-booking-expiry.js";
 import { expirePitchAvailabilityWatches } from "../apps/worker/src/pitch/pitch-availability-watch-expiry.js";
-import { createPitchSlotReleasedNotificationHandler } from "../apps/worker/src/notifications/pitch-slot-released-notification.js";
+import { createPitchSlotReleasedHandler } from "../apps/worker/src/pitch/pitch-slot-released.js";
+import { createPitchAvailabilityWatchNotifier } from "../apps/worker/src/notifications/pitch-availability-watch-notifier.js";
 
 const db = getDatabaseClient();
 
@@ -218,6 +219,95 @@ test("availability-watch expiry processes a bounded batch and leaves closed watc
   }
 });
 
+test("released-slot qualification rechecks the current operating schedule", async () => {
+  const fixture = await createFixture(`${Date.now().toString(36)}-schedule-change`);
+  try {
+    await createCashBooking(fixture, fixture.customer.id, "92382a6f-2381-4c56-ad93-f2a313ef22f7");
+    const watch = await fixture.watches.subscribe(
+      fixture.customer.id,
+      fixture.place.id,
+      fixture.resource.id,
+      { startsAt: fixture.startsAt, endsAt: fixture.endsAt },
+    );
+    await db.pitchBooking.updateMany({
+      where: { resourceId: fixture.resource.id },
+      data: { status: "CANCELLED", cancelledAt: fixture.now, cancelReason: "TEST_RELEASE" },
+    });
+    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: fixture.resource.id } });
+
+    await createPitchSlotReleasedHandler(
+      db,
+      createPitchAvailabilityWatchNotifier(),
+      () => fixture.now,
+    )({
+      id: "schedule-changed-release",
+      topic: PITCH_SLOT_RELEASED_TOPIC,
+      payload: {
+        resourceId: fixture.resource.id,
+        placeId: fixture.place.id,
+        startsAt: fixture.startsAt,
+        endsAt: fixture.endsAt,
+        availableAt: fixture.now.toISOString(),
+      },
+    });
+    assert.equal(
+      await db.pitchAvailabilityWatch
+        .findUniqueOrThrow({ where: { id: watch.watch.id } })
+        .then((row) => row.notifiedAt),
+      null,
+    );
+    assert.equal(await db.userNotification.count({ where: { contextId: fixture.place.id } }), 0);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test("released-slot qualification rechecks current pricing before notifying", async () => {
+  const fixture = await createFixture(`${Date.now().toString(36)}-price-change`);
+  try {
+    await createCashBooking(fixture, fixture.customer.id, "caf3ab1b-1361-4f3d-b1b8-02f29a6c8adc");
+    const watch = await fixture.watches.subscribe(
+      fixture.customer.id,
+      fixture.place.id,
+      fixture.resource.id,
+      { startsAt: fixture.startsAt, endsAt: fixture.endsAt },
+    );
+    await db.pitchBooking.updateMany({
+      where: { resourceId: fixture.resource.id },
+      data: { status: "CANCELLED", cancelledAt: fixture.now, cancelReason: "TEST_RELEASE" },
+    });
+    await db.pitchResource.update({
+      where: { id: fixture.resource.id },
+      data: { baseRateMinor: null, currency: null },
+    });
+
+    await createPitchSlotReleasedHandler(
+      db,
+      createPitchAvailabilityWatchNotifier(),
+      () => fixture.now,
+    )({
+      id: "pricing-changed-release",
+      topic: PITCH_SLOT_RELEASED_TOPIC,
+      payload: {
+        resourceId: fixture.resource.id,
+        placeId: fixture.place.id,
+        startsAt: fixture.startsAt,
+        endsAt: fixture.endsAt,
+        availableAt: fixture.now.toISOString(),
+      },
+    });
+    assert.equal(
+      await db.pitchAvailabilityWatch
+        .findUniqueOrThrow({ where: { id: watch.watch.id } })
+        .then((row) => row.notifiedAt),
+      null,
+    );
+    assert.equal(await db.userNotification.count({ where: { contextId: fixture.place.id } }), 0);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test("released-slot notifications continue in bounded pages until every watcher is notified", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-page`);
   const extraUserIds = Array.from(
@@ -236,7 +326,11 @@ test("released-slot notifications continue in bounded pages until every watcher 
       })),
     });
 
-    const handler = createPitchSlotReleasedNotificationHandler(db, () => fixture.now);
+    const handler = createPitchSlotReleasedHandler(
+      db,
+      createPitchAvailabilityWatchNotifier(),
+      () => fixture.now,
+    );
     const initialEvent = {
       id: "release-page-initial",
       topic: PITCH_SLOT_RELEASED_TOPIC,
@@ -304,7 +398,11 @@ test("Cash deadline release notifies every matching watcher once through Outbox"
       where: { topic: PITCH_SLOT_RELEASED_TOPIC, aggregateId: fixture.resource.id },
     });
     assert.ok(release);
-    const handle = createPitchSlotReleasedNotificationHandler(db, () => deadline);
+    const handle = createPitchSlotReleasedHandler(
+      db,
+      createPitchAvailabilityWatchNotifier(),
+      () => deadline,
+    );
     const event = { id: release.id, topic: release.topic, payload: release.payload };
     await handle(event);
     await handle(event);
@@ -355,8 +453,9 @@ test("owner cancellation of a field block releases and notifies its matching wat
     });
     assert.ok(release);
 
-    await createPitchSlotReleasedNotificationHandler(
+    await createPitchSlotReleasedHandler(
       db,
+      createPitchAvailabilityWatchNotifier(),
       () => fixture.now,
     )({
       id: release.id,
@@ -404,8 +503,9 @@ test("a release event does not notify watchers after the slot is rebooked", asyn
       "34d74793-99b1-4200-8715-bce5a32c9bb1",
     );
     assert.equal(replacement.kind, "CREATED");
-    await createPitchSlotReleasedNotificationHandler(
+    await createPitchSlotReleasedHandler(
       db,
+      createPitchAvailabilityWatchNotifier(),
       () => deadline,
     )({
       id: release.id,

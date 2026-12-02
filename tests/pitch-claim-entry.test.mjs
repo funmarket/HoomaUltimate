@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -15,9 +16,13 @@ test("Pitch discovery stays consumer-first without ownership onboarding", () => 
   assert.doesNotMatch(pitch, /href="\/pitch\/manage"/);
 });
 
-test("Pitch detail owns the contextual claim and verified-owner management entry", () => {
+test("Pitch detail owns the contextual claim and verified-owner management entry", async () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
-  const css = source("packages/frontend/src/pitch/pitch.css");
+  const [pitchCss, detailCss] = await Promise.all([
+    readPitchCss(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url)),
+    readPitchCss(new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url)),
+  ]);
+  const css = `${pitchCss}\n${detailCss}`;
 
   assert.match(detail, /placesApi\.claimOwnership\(claimPlaceId/);
   assert.match(detail, />\s*Own this pitch\?\s*</);

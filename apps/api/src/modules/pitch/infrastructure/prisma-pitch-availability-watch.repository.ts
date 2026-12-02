@@ -1,18 +1,21 @@
+import { type PitchAvailabilityWatchSummary } from "@hooma/contracts/pitch";
 import {
-  pitchRentalCurrencySchema,
-  type PitchAvailabilityWatchSummary,
-} from "@hooma/contracts/pitch";
-import { Prisma, type PrismaClient } from "@hooma/database";
+  lockPitchResourceRow,
+  pitchRentalQuoteFactsSelect as quoteFactsSelect,
+  Prisma,
+  type PrismaClient,
+} from "@hooma/database";
 import type {
   PitchAvailabilityWatchCancelOutcome,
   PitchAvailabilityWatchCreateOutcome,
   PitchAvailabilityWatchEligibility,
   PitchAvailabilityWatchRepository,
 } from "../application/pitch-availability-watch.repository.js";
-import type {
-  PitchRentalConflict,
-  PitchRentalQuoteFacts,
-} from "../application/pitch-rental-quote.policy.js";
+import {
+  pitchRentalQuoteFactsFromProjection as toQuoteFacts,
+  type PitchRentalConflict,
+  type PitchRentalQuoteFacts,
+} from "@hooma/domain/pitch";
 
 const watchSelect = Prisma.validator<Prisma.PitchAvailabilityWatchSelect>()({
   id: true,
@@ -40,45 +43,6 @@ function toSummary(row: WatchRow): PitchAvailabilityWatchSummary {
   };
 }
 
-const resourceFactsSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
-  id: true,
-  slotDurationMinutes: true,
-  baseRateMinor: true,
-  currency: true,
-  schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
-  rateRules: { select: { weekday: true, startMinute: true, endMinute: true, priceMinor: true } },
-  pitchCapability: {
-    select: {
-      place: { select: { id: true, countryCode: true, timezone: true } },
-    },
-  },
-});
-
-function toQuoteFacts(
-  row: Prisma.PitchResourceGetPayload<{ select: typeof resourceFactsSelect }>,
-): PitchRentalQuoteFacts {
-  return {
-    place: {
-      id: row.pitchCapability.place.id,
-      countryCode: row.pitchCapability.place.countryCode,
-      timeZone: row.pitchCapability.place.timezone,
-    },
-    resource: {
-      id: row.id,
-      slotDurationMinutes: row.slotDurationMinutes,
-      baseRateMinor: row.baseRateMinor,
-      currency:
-        row.currency === null
-          ? null
-          : (pitchRentalCurrencySchema.parse(
-              row.currency,
-            ) as PitchRentalQuoteFacts["resource"]["currency"]),
-    },
-    schedules: row.schedules,
-    rateRules: row.rateRules,
-  };
-}
-
 export class PrismaPitchAvailabilityWatchRepository implements PitchAvailabilityWatchRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -96,10 +60,8 @@ export class PrismaPitchAvailabilityWatchRepository implements PitchAvailability
     ) => PitchAvailabilityWatchEligibility;
   }): Promise<PitchAvailabilityWatchCreateOutcome> {
     return this.db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT "id" FROM "PitchResource" WHERE "id" = ${input.resourceId} FOR UPDATE
-      `);
-      if (!locked.length) return { kind: "RESOURCE_NOT_FOUND" };
+      if (!(await lockPitchResourceRow(tx, input.resourceId)))
+        return { kind: "RESOURCE_NOT_FOUND" };
 
       const existing = await tx.pitchAvailabilityWatch.findUnique({
         where: {
@@ -125,7 +87,7 @@ export class PrismaPitchAvailabilityWatchRepository implements PitchAvailability
             place: { moderationStatus: "APPROVED", archivedAt: null },
           },
         },
-        select: resourceFactsSelect,
+        select: quoteFactsSelect,
       });
       if (!resource) return { kind: "RESOURCE_NOT_FOUND" };
 

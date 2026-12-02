@@ -1,0 +1,137 @@
+.pitch-owner-calendar__booking-card {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 2px 14px;
+  padding: 14px;
+  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--app-surface) 94%, var(--app-text));
+}
+
+.pitch-owner-calendar__booking-card .status-unpaid {
+  color: var(--app-warning, #ff913d);
+}
+
+.pitch-owner-calendar__booking-card .status-paid {
+  color: var(--app-danger, #ff6b61);
+}
+
+.pitch-owner-calendar__customer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pitch-owner-calendar__customer img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.pitch-owner-calendar__customer span,
+.pitch-owner-calendar__customer small {
+  display: block;
+}
+
+.pitch-booking-management__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+}
+
+.pitch-booking-management__item p {
+  margin: 6px 0 0;
+}
+
+.pitch-payment-receipt-action .error {
+  margin: 6px 0 0;
+}
+.pitch-owner-calendar__block-toolbar button,
+.pitch-owner-calendar__block-editor-actions button,
+.pitch-availability-watch .button--secondary,
+.pitch-bookings-page .button--secondary,
+.pitch-booking-detail-page .button--secondary,
+.pitch-payment-receipt-action .button--secondary {
+  min-height: var(--hooma-ui-touch-target, 44px);
+  padding: 9px 14px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.pitch-owner-calendar__block-toolbar button:hover:not(:disabled),
+.pitch-owner-calendar__block-editor-actions button:hover:not(:disabled),
+.pitch-availability-watch .button--secondary:hover:not(:disabled),
+.pitch-bookings-page .button--secondary:hover:not(:disabled),
+.pitch-booking-detail-page .button--secondary:hover:not(:disabled),
+.pitch-payment-receipt-action .button--secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-text));
+}
+
+.pitch-owner-calendar__block-toolbar button:focus-visible,
+.pitch-owner-calendar__block-editor-actions button:focus-visible,
+.pitch-availability-watch .button--secondary:focus-visible,
+.pitch-bookings-page .button--secondary:focus-visible,
+.pitch-booking-detail-page .button--secondary:focus-visible,
+.pitch-payment-receipt-action .button--secondary:focus-visible {
+  outline: 2px solid var(--app-lime);
+  outline-offset: 2px;
+}
+
+.pitch-owner-calendar__block-toolbar button:disabled,
+.pitch-owner-calendar__block-editor-actions button:disabled,
+.pitch-availability-watch .button--secondary:disabled,
+.pitch-bookings-page .button--secondary:disabled,
+.pitch-booking-detail-page .button--secondary:disabled,
+.pitch-payment-receipt-action .button--secondary:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+@media (max-width: 640px) {
+  .pitch-booking-management__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+.pitch-owner-calendar__customer small {
+  color: var(--app-text-secondary, #c8c3b8);
+}
+@media (max-width: 520px) {
+  .pitch-owner-calendar__grid {
+    gap: 3px;
+  }
+
+  .pitch-owner-calendar__day,
+  .pitch-owner-calendar__blank {
+    min-height: 56px;
+    border-radius: 7px;
+  }
+
+  .pitch-owner-calendar__day {
+    gap: 2px;
+    padding-inline: 0;
+  }
+
+  .pitch-owner-calendar__marker {
+    width: 8px;
+    height: 8px;
+    flex-basis: 8px;
+  }
+
+  .pitch-owner-calendar__slot {
+    grid-template-columns: minmax(85px, 0.8fr) minmax(0, 1fr);
+  }
+
+  .pitch-owner-calendar__price {
+    grid-column: 2;
+  }
+}

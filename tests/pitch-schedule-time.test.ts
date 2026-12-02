@@ -4,7 +4,7 @@ import {
   expandPitchScheduleInterval,
   pitchIntervalsOverlap,
   pitchWeekdayForVenueDate,
-} from "../apps/api/src/modules/pitch/application/pitch-schedule-time.js";
+} from "@hooma/domain/pitch";
 
 test("Pitch venue-local weekly windows resolve into UTC instants across DST and midnight", () => {
   assert.equal(pitchWeekdayForVenueDate("2026-03-08"), "SUNDAY");

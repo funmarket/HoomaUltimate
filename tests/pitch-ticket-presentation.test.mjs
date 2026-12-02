@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -16,9 +17,11 @@ test("Pitch discovery renders every approved item through one reusable collector
   assert.match(ticket, /\/pitch\/\$\{item\.place\.id\}/);
 });
 
-test("Pitch ticket uses canonical ordered Place images and supplied Pitch branding", () => {
+test("Pitch ticket uses canonical ordered Place images and supplied Pitch branding", async () => {
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
-  const css = source("packages/frontend/src/pitch/pitch.css");
+  const css = await readPitchCss(
+    new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
+  );
 
   assert.match(ticket, /item\.place\.images\.map\(\(image\) => image\.imageUrl\)/);
   assert.match(ticket, /item\.place\.imageUrl/);
@@ -47,9 +50,11 @@ test("Pitch ticket presents the canonical hourly rental rate without fallback pr
   assert.doesNotMatch(pricing, /Contact for price/);
 });
 
-test("Pitch ticket preserves supplied side artwork and reserves the black resource strip without fabricated facts", () => {
+test("Pitch ticket preserves supplied side artwork and reserves the black resource strip without fabricated facts", async () => {
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
-  const css = source("packages/frontend/src/pitch/pitch.css");
+  const css = await readPitchCss(
+    new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
+  );
 
   assert.match(ticket, /\/brand\/hooma-pitch-stub\.svg/);
   assert.match(ticket, /pitch-ticket__resource-strip/);

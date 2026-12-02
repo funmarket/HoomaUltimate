@@ -1,4 +1,4 @@
-import { Prisma } from "@hooma/database";
+import { lockPitchResourceRow, Prisma } from "@hooma/database";
 import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
 
 export type ApprovedPitchOwnerLockOutcome =
@@ -36,14 +36,8 @@ export async function lockPitchResourceForMutation(
   pitchCapabilityId: string,
   resourceId: string,
 ): Promise<PitchResourceRowLockOutcome> {
-  const rows = await tx.$queryRaw<Array<{ id: string; archivedAt: Date | null }>>(Prisma.sql`
-    SELECT "id", "archivedAt"
-    FROM "PitchResource"
-    WHERE "id" = ${resourceId}
-      AND "pitchCapabilityId" = ${pitchCapabilityId}
-    FOR UPDATE
-  `);
-  if (!rows.length) return { kind: "RESOURCE_NOT_FOUND" };
-  if (rows[0]!.archivedAt) return { kind: "RESOURCE_ARCHIVED" };
+  const row = await lockPitchResourceRow(tx, resourceId, pitchCapabilityId);
+  if (!row || row.pitchCapabilityId !== pitchCapabilityId) return { kind: "RESOURCE_NOT_FOUND" };
+  if (row.archivedAt) return { kind: "RESOURCE_ARCHIVED" };
   return { kind: "LOCKED" };
 }

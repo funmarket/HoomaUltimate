@@ -1,11 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type {
-  PitchBookingReadItem,
-  PitchOwnerCalendarDay,
-  PitchOwnerCalendarMonth,
-  PitchOwnerCalendarSlot,
-  PitchResourceSummary,
-} from "@hooma/contracts/pitch";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
@@ -19,6 +13,12 @@ import {
   pitchCalendarToday,
   shiftPitchCalendarMonth,
 } from "./pitch-calendar-time";
+import {
+  usePitchOwnerCalendarBooking,
+  usePitchOwnerCalendarDay,
+  usePitchOwnerCalendarMonth,
+  usePitchOwnerCalendarResources,
+} from "./usePitchOwnerCalendarData";
 
 type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
@@ -28,182 +28,149 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const today = useMemo(() => pitchCalendarToday(venueTimeZone), [venueTimeZone]);
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
-  const [resourceId, setResourceId] = useState("");
   const [selectedDate, setSelectedDate] = useState(today);
   const [month, setMonth] = useState(() => pitchCalendarMonth(today));
-  const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
-  const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
-  const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [blockEditorPreset, setBlockEditorPreset] = useState<BlockEditorPreset | null>(null);
   const [blockSaving, setBlockSaving] = useState(false);
   const [mutatingBlockId, setMutatingBlockId] = useState<string | null>(null);
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
-  const [loadingResources, setLoadingResources] = useState(true);
-  const [loadingMonth, setLoadingMonth] = useState(false);
-  const [loadingDay, setLoadingDay] = useState(false);
+  const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let current = true;
-    setLoadingResources(true);
-    void api
-      .listResources(placeId)
-      .then((items) => {
-        if (!current) return;
-        setResources(items);
-        setResourceId((previous) =>
-          items.some((item) => item.id === previous)
-            ? previous
-            : (items.find((item) => !item.archivedAt)?.id ?? items[0]?.id ?? ""),
-        );
-      })
-      .catch((reason: unknown) => {
-        if (current) setError(protectedError(reason, "Unable to load Pitch fields"));
-      })
-      .finally(() => {
-        if (current) setLoadingResources(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, placeId, protectedError]);
-
-  useEffect(() => {
-    if (!resourceId) {
-      setMonthData(null);
-      setDayData(null);
-      return;
+  const [calendarReadEpoch, setCalendarReadEpoch] = useState(0);
+  const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
+    api,
+    placeId,
+    protectedError,
+    setError,
+  );
+  const viewRevision = useRef(0);
+  const viewContext = useRef({
+    placeId,
+    resourceId,
+    date: selectedDate,
+    bookingId: expandedBookingId,
+  });
+  useLayoutEffect(() => {
+    const current = viewContext.current;
+    if (
+      current.placeId !== placeId ||
+      current.resourceId !== resourceId ||
+      current.date !== selectedDate ||
+      current.bookingId !== expandedBookingId
+    ) {
+      viewRevision.current += 1;
+      viewContext.current = {
+        placeId,
+        resourceId,
+        date: selectedDate,
+        bookingId: expandedBookingId,
+      };
     }
-    let current = true;
-    setLoadingMonth(true);
-    setMonthData(null);
-    setError("");
-    void api
-      .getOwnerCalendarMonth(placeId, resourceId, month)
-      .then((result) => {
-        if (current) setMonthData(result);
-      })
-      .catch((reason: unknown) => {
-        if (current) {
-          setMonthData(null);
-          setError(protectedError(reason, "Unable to load the Pitch calendar"));
-        }
-      })
-      .finally(() => {
-        if (current) setLoadingMonth(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, month, placeId, protectedError, resourceId]);
-
-  useEffect(() => {
-    if (!resourceId) return;
-    let current = true;
-    setLoadingDay(true);
-    setDayData(null);
-    setExpandedBookingId(null);
-    setBooking(null);
-    void api
-      .getOwnerCalendarDay(placeId, resourceId, selectedDate)
-      .then((result) => {
-        if (current) setDayData(result);
-      })
-      .catch((reason: unknown) => {
-        if (current) {
-          setDayData(null);
-          setError(protectedError(reason, "Unable to load this day's schedule"));
-        }
-      })
-      .finally(() => {
-        if (current) setLoadingDay(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, placeId, protectedError, resourceId, selectedDate]);
-
-  useEffect(() => {
-    if (!expandedBookingId) return;
-    let current = true;
-    void api
-      .getBooking(expandedBookingId)
-      .then((result) => {
-        if (current) setBooking(result);
-      })
-      .catch((reason: unknown) => {
-        if (current) setError(protectedError(reason, "Unable to load reservation details"));
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, expandedBookingId, protectedError]);
+  }, [expandedBookingId, placeId, resourceId, selectedDate]);
+  const { monthData, loadingMonth } = usePitchOwnerCalendarMonth(
+    api,
+    placeId,
+    resourceId,
+    month,
+    protectedError,
+    setError,
+    calendarReadEpoch,
+  );
+  const { dayData, loadingDay } = usePitchOwnerCalendarDay(
+    api,
+    placeId,
+    resourceId,
+    selectedDate,
+    protectedError,
+    setError,
+    calendarReadEpoch,
+  );
+  usePitchOwnerCalendarBooking(
+    api,
+    expandedBookingId,
+    calendarReadEpoch,
+    setBooking,
+    protectedError,
+    setError,
+  );
 
   const selectedResource = resources.find((item) => item.id === resourceId) ?? null;
 
   function changeMonth(amount: number) {
     const nextMonth = shiftPitchCalendarMonth(month, amount);
-    setMonth(nextMonth);
-    setSelectedDate(`${nextMonth}-01`);
+    selectCalendarContext({ date: `${nextMonth}-01`, bookingId: null });
   }
 
   function goToday() {
-    setMonth(pitchCalendarMonth(today));
-    setSelectedDate(today);
+    selectCalendarContext({ date: today, bookingId: null });
   }
 
   function toggleBooking(slot: PitchOwnerCalendarSlot) {
     if (!("bookingId" in slot)) return;
     const next = expandedBookingId === slot.bookingId ? null : slot.bookingId;
-    setExpandedBookingId(next);
+    selectCalendarContext({ bookingId: next });
     setBooking(null);
   }
 
-  async function refreshBookingState(resource = resourceId, date = selectedDate) {
-    if (!resource) return;
-    const [monthResult, day, updatedBooking] = await Promise.all([
-      api.getOwnerCalendarMonth(placeId, resource, date.slice(0, 7)),
-      api.getOwnerCalendarDay(placeId, resource, date),
-      expandedBookingId ? api.getBooking(expandedBookingId) : Promise.resolve(null),
-    ]);
-    setMonth(date.slice(0, 7));
-    setSelectedDate(date);
-    setMonthData(monthResult);
-    setDayData(day);
-    setBooking(updatedBooking);
+  function selectCalendarContext(next: {
+    readonly resourceId?: string;
+    readonly date?: string;
+    readonly bookingId?: string | null;
+  }) {
+    const current = viewContext.current;
+    const resource = next.resourceId ?? current.resourceId;
+    const date = next.date ?? current.date;
+    const bookingId = next.bookingId === undefined ? current.bookingId : next.bookingId;
+    if (
+      current.placeId === placeId &&
+      current.resourceId === resource &&
+      current.date === date &&
+      current.bookingId === bookingId
+    )
+      return;
+    viewRevision.current += 1;
+    viewContext.current = { placeId, resourceId: resource, date, bookingId };
+    if (resource !== resourceId) setResourceId(resource);
+    if (date !== selectedDate) setSelectedDate(date);
+    const targetMonth = pitchCalendarMonth(date);
+    if (targetMonth !== month) setMonth(targetMonth);
+    if (bookingId !== expandedBookingId) setExpandedBookingId(bookingId);
   }
 
   async function createBlock(submission: PitchScheduleBlockSubmission) {
     if (!submission.resourceId || blockSaving) return;
+    const mutationRevision = viewRevision.current;
     setBlockSaving(true);
     setError("");
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      setBlockEditorPreset(null);
-      setExpandedBookingId(null);
-      setBooking(null);
-      setResourceId(selectedResourceId);
-      setSelectedDate(date);
-      setMonth(date.slice(0, 7));
-      await refreshBookingState(selectedResourceId, date);
+      setCalendarReadEpoch((epoch) => epoch + 1);
+      if (mutationRevision === viewRevision.current) {
+        setBlockEditorPreset(null);
+        setBooking(null);
+        selectCalendarContext({ resourceId: selectedResourceId, date, bookingId: null });
+      }
     } catch (reason) {
-      setError(protectedError(reason, "Unable to create this Pitch block"));
+      if (mutationRevision === viewRevision.current)
+        setError(protectedError(reason, "Unable to create this Pitch block"));
     } finally {
       setBlockSaving(false);
     }
   }
 
   async function cancelBlock(blockId: string) {
-    if (!resourceId || mutatingBlockId) return;
+    const mutationResourceId = viewContext.current.resourceId;
+    if (!mutationResourceId || mutatingBlockId) return;
+    const mutationRevision = viewRevision.current;
     setMutatingBlockId(blockId);
     setError("");
     try {
-      await api.cancelScheduleBlock(placeId, resourceId, blockId);
-      await refreshBookingState();
+      await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
+      setCalendarReadEpoch((epoch) => epoch + 1);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to remove this Pitch block"));
+      if (mutationRevision === viewRevision.current)
+        setError(protectedError(reason, "Unable to remove this Pitch block"));
     } finally {
       setMutatingBlockId(null);
     }
@@ -214,20 +181,15 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }
 
   function changeBlockDate(date: string) {
-    setSelectedDate(date);
-    setMonth(date.slice(0, 7));
+    selectCalendarContext({ date, bookingId: null });
   }
 
   function changeBlockResource(nextResourceId: string) {
-    setResourceId(nextResourceId);
-  }
-
-  function showRefreshError(reason: unknown) {
-    setError(protectedError(reason, "Unable to refresh this Pitch schedule"));
+    selectCalendarContext({ resourceId: nextResourceId, bookingId: null });
   }
 
   function onPaymentConfirmed() {
-    void refreshBookingState().catch(showRefreshError);
+    setCalendarReadEpoch((epoch) => epoch + 1);
   }
 
   return (
@@ -251,8 +213,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
             <select
               value={resourceId}
               onChange={(event) => {
-                setResourceId(event.currentTarget.value);
-                setExpandedBookingId(null);
+                selectCalendarContext({ resourceId: event.currentTarget.value, bookingId: null });
                 setBooking(null);
               }}
               aria-label="Calendar field"
@@ -274,7 +235,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               loading={loadingMonth}
               onMonthChange={changeMonth}
               onToday={goToday}
-              onSelectDate={setSelectedDate}
+              onSelectDate={(date) => selectCalendarContext({ date, bookingId: null })}
             />
           ) : null}
           {monthData?.unavailableReason ? (
@@ -297,7 +258,9 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               type="button"
               onClick={() => openBlockEditor()}
               disabled={
-                Boolean(selectedResource?.archivedAt) || Boolean(monthData?.unavailableReason)
+                blockSaving ||
+                Boolean(selectedResource?.archivedAt) ||
+                Boolean(monthData?.unavailableReason)
               }
             >
               Add phone reservation or block

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readPitchCss } from "./helpers/read-pitch-css.js";
 
 test("public Pitch search uses global theme tokens and accessible mobile controls", async () => {
-  const css = await readFile(
+  const css = await readPitchCss(
     new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
-    "utf8",
   );
   const searchStart = css.indexOf(".pitch-availability-search,");
   const searchStyles = css.slice(searchStart, css.indexOf(".pitch-ticket {", searchStart));

@@ -1267,8 +1267,8 @@ Rules:
 - a pending Pitch application blocks direct owner updates for that Place until review resolves; direct updates never create a parallel application or allow a stale pending review to overwrite a newer owner change;
 - public Pitch projection requires complete supported hourly pricing and never invents fallback pricing.
 
-The approved Tasks 12–14 target makes `PitchBooking` the single authority for Pitch reservation
-and manual receipt state. A positive server-quoted booking records one supported arrangement
+`PitchBooking` is the single authority for Pitch reservation and manual receipt state. A positive
+server-quoted booking records one supported arrangement
 (`CASH` or `PAY_BY_PHONE`) and starts
 `UNPAID`; zero-price bookings have no method and are `NOT_REQUIRED`. Payment happens directly
 between customer and verified Place owner outside HOOMA. Only that verified owner may assert
@@ -1276,9 +1276,12 @@ between customer and verified Place owner outside HOOMA. Only that verified owne
 transactions, provider callbacks, settlement records or a duplicate Payments ledger. Only unpaid
 Cash bookings receive the exact `startsAt - 24 elapsed hours` automatic-cancellation deadline;
 payment by phone is not covered by that policy. Booking cancellation, owner receipt confirmation
-and that policy remain Pitch-owned, preserve the existing resource lock for conflict arbitration,
-and use the shared audit/notification capabilities. Tasks 12–14 implement these transitions in
-separate bounded slices.
+and that policy remain Pitch-owned, preserve the shared PitchResource lock for conflict arbitration,
+and use the shared audit/notification capabilities. The temporary manual receipt state does not
+create a PaymentIntent, settlement ledger, provider integration or second payment authority. It is
+not the permanent Global Payments model: the separately approved Payments migration and domain
+reconciliation remain a release gate, and this temporary state must not be expanded or removed
+before that migration strategy is approved.
 
 Pitch suggestion, provenance, pricing, and ownership-claim rules are consolidated in `docs/DECISIONS.md`.
 

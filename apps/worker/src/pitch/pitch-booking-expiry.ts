@@ -2,8 +2,12 @@ import {
   PITCH_BOOKING_CASH_EXPIRED_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
-import { Prisma, type PrismaClient } from "@hooma/database";
-import { isPitchCashBookingExpired } from "@hooma/domain";
+import { lockPitchResourceRow, type PrismaClient } from "@hooma/database";
+import {
+  isPitchCashBookingExpired,
+  pitchCashBookingDeadline,
+  pitchCashBookingStartCutoff,
+} from "@hooma/domain/pitch";
 
 export interface PitchBookingExpiryResult {
   readonly expiredBookings: number;
@@ -21,7 +25,7 @@ export async function expireDuePitchCashBookings(
       status: "ACTIVE",
       paymentMethod: "CASH",
       paymentStatus: "UNPAID",
-      startsAt: { lte: new Date(now.getTime() + 24 * 60 * 60 * 1000) },
+      startsAt: { lte: pitchCashBookingStartCutoff(now) },
     },
     select: { id: true, resourceId: true },
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
@@ -31,10 +35,7 @@ export async function expireDuePitchCashBookings(
   let expiredBookings = 0;
   for (const candidate of candidates) {
     const expired = await database.$transaction(async (tx) => {
-      const lockedResource = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT "id" FROM "PitchResource" WHERE "id" = ${candidate.resourceId} FOR UPDATE
-      `);
-      if (!lockedResource.length) return false;
+      if (!(await lockPitchResourceRow(tx, candidate.resourceId))) return false;
 
       const booking = await tx.pitchBooking.findUnique({
         where: { id: candidate.id },
@@ -90,7 +91,7 @@ export async function expireDuePitchCashBookings(
             previousStatus: "ACTIVE",
             status: "CANCELLED",
             paymentStatus: "UNPAID",
-            deadlineAt: new Date(booking.startsAt.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+            deadlineAt: pitchCashBookingDeadline(booking.startsAt).toISOString(),
             cancelledAt: now.toISOString(),
           },
         },

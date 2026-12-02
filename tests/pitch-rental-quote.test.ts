@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  calculatePitchRentalQuote,
-  type PitchRentalQuoteFacts,
-} from "../apps/api/src/modules/pitch/application/pitch-rental-quote.policy.js";
+import { calculatePitchRentalQuote, type PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 
 const facts: PitchRentalQuoteFacts = {
   place: {

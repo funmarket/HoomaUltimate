@@ -6,7 +6,7 @@ import type {
 import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
-import { pitchBookingFitsSchedule } from "../application/pitch-rental-quote.policy.js";
+import { pitchBookingFitsSchedule } from "@hooma/domain/pitch";
 import {
   lockApprovedPitchForVerifiedOwner,
   lockPitchResourceForMutation,

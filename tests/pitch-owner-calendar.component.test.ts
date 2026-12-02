@@ -186,6 +186,18 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     assert.ok(view.getByText("@sam_player"));
     fireEvent.click(view.getByRole("button", { name: "Confirm payment received" }));
     await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/payment-confirmation"))));
+    await waitFor(() =>
+      assert.ok(
+        requests.filter((path) => path.endsWith(`/calendar/day?date=${today}`)).length >= 2,
+      ),
+    );
+    assert.equal(
+      view
+        .getByRole("button", { name: /Reserved · unpaid.*Hide reservation details/ })
+        .getAttribute("aria-expanded"),
+      "true",
+      "refreshing the calendar after receipt confirmation keeps the selected booking expanded",
+    );
     fireEvent.click(view.getByRole("button", { name: "Block time" }));
     assert.ok(view.getByText(/does not create a customer, booking, or payment record/i));
     fireEvent.change(view.getByLabelText("Field to block"), { target: { value: "field-2" } });

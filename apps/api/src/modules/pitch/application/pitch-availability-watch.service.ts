@@ -2,8 +2,8 @@ import {
   pitchAvailabilityWatchCreateSchema,
   type PitchAvailabilityWatchCreateInput,
 } from "@hooma/contracts/pitch";
-import { calculatePitchRentalQuote } from "./pitch-rental-quote.policy.js";
-import { pitchIntervalsOverlap } from "./pitch-schedule-time.js";
+import { calculatePitchRentalQuote } from "@hooma/domain/pitch";
+import { pitchIntervalsOverlap } from "@hooma/domain/pitch";
 import { PitchAvailabilityWatchError } from "./pitch-availability-watch.error.js";
 import type { PitchAvailabilityWatchRepository } from "./pitch-availability-watch.repository.js";
 

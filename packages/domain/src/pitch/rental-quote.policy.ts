@@ -6,13 +6,13 @@ import type {
   PitchResourceScheduleEntry,
   PitchWeekday,
 } from "@hooma/contracts/pitch";
-import { resolvePitchRate } from "./pitch-rate-policy.js";
+import { resolvePitchRate } from "./rate-policy.js";
 import {
   expandPitchScheduleInterval,
   pitchIntervalsOverlap,
   pitchVenueDateTimeFromInstant,
   pitchWeekdayForVenueDate,
-} from "./pitch-schedule-time.js";
+} from "./schedule-time.js";
 
 export type PitchRentalQuoteFacts = {
   readonly place: {

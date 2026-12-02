@@ -9,6 +9,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "dependencies": {
+    "@hooma/contracts": "0.1.0"
+  },
   "devDependencies": {
     "typescript": "5.9.2"
   },
@@ -16,6 +19,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./pitch": {
+      "types": "./src/pitch/index.ts",
+      "default": "./dist/pitch/index.js"
     }
   }
 }

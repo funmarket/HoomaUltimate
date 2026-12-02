@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -44,9 +45,13 @@ test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   assert.doesNotMatch(detail, /Back to Watch|Upcoming Watch events|WatchTicket|CulturalEventCard/);
 });
 
-test("Pitch detail uses Add a Pitch wording and dark outlined primary actions", () => {
+test("Pitch detail uses Add a Pitch wording and dark outlined primary actions", async () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
-  const css = source("packages/frontend/src/pitch/pitch-detail.css");
+  const [pitchCss, detailCss] = await Promise.all([
+    readPitchCss(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url)),
+    readPitchCss(new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url)),
+  ]);
+  const css = `${pitchCss}\n${detailCss}`;
 
   assert.match(detail, />\s*Add a Pitch\s*</);
   assert.doesNotMatch(detail, />\s*Suggest a Pitch\s*</);

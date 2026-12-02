@@ -1,0 +1,112 @@
+.pitch-owner-form,
+.pitch-claim-form {
+  width: min(100%, 620px);
+  justify-self: center;
+}
+
+.pitch-claim-form {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+.pitch-claim-form > div {
+  display: grid;
+  gap: 5px;
+}
+
+.pitch-claim-form h2,
+.pitch-claim-form p {
+  margin: 0;
+}
+
+.pitch-claim-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.pitch-claim-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.pitch-claim-form button[type="submit"] {
+  width: fit-content;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-accent, #d8e95b) 65%, transparent);
+  border-radius: 999px;
+  background: var(--color-accent, #d8e95b);
+  color: #11120d;
+  font-weight: 900;
+}
+.place-business-rate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(92px, 0.35fr);
+  gap: 12px;
+}
+.pitch-empty {
+  padding: 24px;
+}
+.pitch-detail-card__header {
+  display: grid;
+  gap: 20px;
+  padding: 24px 20px 20px;
+}
+
+.pitch-detail-card__header > div:first-child {
+  display: grid;
+  gap: 9px;
+}
+
+.pitch-detail-card__header p {
+  margin: 0;
+}
+
+.pitch-detail-gallery {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(82%, 1fr);
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  background: #080904;
+}
+
+.pitch-detail-gallery img {
+  display: block;
+  width: 100%;
+  height: clamp(260px, 72vw, 430px);
+  object-fit: cover;
+  scroll-snap-align: start;
+}
+
+.pitch-detail-gallery--empty {
+  min-height: 260px;
+  place-items: center;
+  color: var(--color-muted, #bdbdad);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.pitch-detail-card__information {
+  display: grid;
+  gap: 0;
+}
+
+.pitch-detail-card__information > div {
+  display: grid;
+  gap: 5px;
+  padding: 16px 20px;
+  border-top: 1px solid color-mix(in srgb, var(--color-muted, #bdbdad) 18%, transparent);
+}
+
+.pitch-detail-card__information strong,
+.pitch-detail-card__information a {
+  color: inherit;
+  font-size: 0.96rem;
+  text-decoration: none;
+}

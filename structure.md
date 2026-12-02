@@ -144,6 +144,10 @@ Owns asynchronous execution only: outbox consumption, retries/idempotent deliver
 
 Worker must not become a second business-policy service.
 
+Pitch release/expiry consumers execute Pitch-owned eligibility and lifecycle rules under
+`apps/worker/src/pitch/`; Notifications exposes only the narrow persistence/delivery capability.
+The Worker does not own or independently decide Pitch availability-watch qualification.
+
 ---
 
 ## 4. Shared package ownership
@@ -166,13 +170,24 @@ Prisma schema/client, committed migrations, and database helpers.
 
 ### `packages/domain`
 
-Only genuinely cross-domain value primitives. It is not a dumping ground for feature business logic.
+The root entry point contains only genuinely cross-domain value primitives; it is not a dumping
+ground for feature business logic. Pure policies that must be shared by multiple runtimes may use
+an explicit owning-domain subpath such as `@hooma/domain/pitch`. Such modules remain feature-owned,
+contain no Prisma/persistence code, and are not re-exported from the generic root.
 
 ### `packages/frontend`
 
 Shared Web/Telegram product feature UI and domain API integration.
 
 The shared `maps/` package owns the deferred MapLibre/OpenStreetMap geographic renderer and map styles. `places/PlaceLocationMap.tsx` adapts canonical Place summaries; Ride owns its location selection, private-location policy, authenticated geocoding API and narrow public destination map projection. Ride address search uses the configured OpenStreetMap-compatible Nominatim endpoint, with Redis-coordinated request pacing and hashed result caching; the endpoint can be changed through `RIDE_NOMINATIM_BASE_URL`. The generic location picker uses domain-neutral search results and never nests a form inside its caller. Coordinate confirmation is independent of geocoding: map/GPS selection preserves custom destination descriptions, while moved private points require a fresh explicit description. Search and GPS have component-lifetime guards independent of MapLibre availability; Ride adapters retain app authentication error handling. Ride selectors persist readable labels with complete coordinate pairs, while exact origin/pickup/meeting data stays outside public and Community projections. Search failures are recoverable service errors, not successful empty lookups. Authorized meeting-point coordinates use the authenticated no-store Ride read and are rendered with the shared MapLibre/OpenStreetMap component; labeled schematic SVGs remain map-preview fallbacks.
+
+Pitch presentation CSS is split into responsibility-labeled segments behind the existing
+`pitch.css` and `pitch-detail.css` entry points. Their imports preserve the pre-extraction rule,
+declaration, and media-query order exactly; theme ownership does not regroup or reorder the cascade.
+
+Pitch owner mutations lock a resource only when its ID and authorized Pitch capability ID match in
+the same database predicate. Owner calendar reads are invalidated by successful mutations before
+the current view is refreshed, so delayed ordinary reads cannot overwrite newer mutation data.
 
 ### `packages/media-processing`
 
@@ -305,6 +320,14 @@ Pitch owns its Add-a-Pitch workflow and `/pitch/new` route. It may reuse the Pla
 Places owns managed-image reconciliation intent and its key/delivery contract. Upload preparation commits an existing OutboxEvent containing the exact planned key before object storage; publication consumes only the matching unexpired, never-claimed intent transactionally with `PlaceImage` insertion. New managed rows store their typed `PLACE_PHOTO` master key in nullable internal `PlaceImage.objectKey`; historical rows continue through the exact legacy key fallback without backfill. Gallery deletion queues the persisted typed key or historical fallback in the same transaction. The Places-owned Worker validates configured scope, Place/image identity and master variant, then uses the shared Outbox engine and checks canonical references before physical removal; no separate cleanup queue or media persistence model exists.
 
 Pitch is the sole authority for Pitch reservation and its offline receipt status. Customers select Cash or payment by phone and pay the verified owner outside HOOMA; only that verified owner can confirm receipt. The shared Outbox/Worker infrastructure performs the Pitch-owned Cash-only expiry at exactly `startsAt - 24 elapsed hours`; payment by phone is excluded. Payments remains separately governed and is not required for these offline arrangements. Booking audit transitions, notifications, and slot release stay within their existing owning boundaries; no second payment ledger or payment provider is introduced.
+
+Pitch contracts remain available through the compatibility entry `@hooma/contracts/pitch`, with
+schemas defined once in responsibility-specific modules. API route registration is grouped by
+Pitch capability while preserving the existing public/member/admin composition. Booking persistence
+is one lifecycle facade over quote, atomic creation, reads/projections and temporary receipt modules.
+API and Worker consumers share one PitchResource row-lock helper from `@hooma/database`; the
+Places-owned active verified-owner check remains a separate authority and is acquired before the
+Pitch resource lock when both are needed.
 
 One-for-one gallery replacement also uses the Places-owned media service and canonical Place transaction lock. A new immutable image ID replaces the old gallery record at its current slot in one commit, with the retired managed object's cleanup intent committed alongside the swap. URL and upload replacement share the existing Place/Pitch photo-control owner, without a new data table or queue.
 
