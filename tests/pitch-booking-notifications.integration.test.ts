@@ -88,7 +88,7 @@ test("notification migration preserves legacy contexts and booking notices appea
     await service.notifyPasswordRecovery({
       recipientUserId: recipient.id,
       createdAt: new Date("2026-11-30T10:02:00.000Z"),
-      expiresAt: new Date("2026-12-01T10:02:00.000Z"),
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
     await service.notifyPitchBooking({
       recipientUserId: recipient.id,
