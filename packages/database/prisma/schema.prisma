@@ -634,6 +634,7 @@ model PlaceCapability {
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
   place            Place               @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  pitchResources   PitchResource[]
 
   @@unique([placeId, kind])
   @@index([kind, status, updatedAt])

@@ -32,9 +32,11 @@ import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-p
 import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
 import { ApprovedPitchReader } from "../modules/pitch/application/approved-pitch.reader.js";
 import { PitchOwnerService } from "../modules/pitch/application/pitch-owner.service.js";
+import { PitchResourceService } from "../modules/pitch/application/pitch-resource.service.js";
 import { PitchModerationService } from "../modules/pitch/application/pitch-moderation.service.js";
 import { PitchSuggestionService } from "../modules/pitch/application/pitch-suggestion.service.js";
 import { PrismaPitchRepository } from "../modules/pitch/infrastructure/prisma-pitch.repository.js";
+import { PrismaPitchResourceRepository } from "../modules/pitch/infrastructure/prisma-pitch-resource.repository.js";
 import { CommunityIdentityMediaService } from "../modules/communities/application/community-identity-media.service.js";
 import { CommunityIdentityImageProcessor } from "../modules/communities/infrastructure/community-identity-image-processor.js";
 import { CommunityService } from "../modules/communities/application/community.service.js";
@@ -241,6 +243,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const pitchSuggestionService = new PitchSuggestionService(pitchRepository, placeImageResolver);
   const pitchOwnerService = new PitchOwnerService(
     pitchRepository,
+    placeService,
+    platformAdminService,
+  );
+  const pitchResourceService = new PitchResourceService(
+    new PrismaPitchResourceRepository(database, new PrismaAuditWriter(database)),
     placeService,
     platformAdminService,
   );
@@ -476,6 +483,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     pitchSuggestionService,
     pitchOwnerService,
+    pitchResourceService,
     pitchModerationService,
     gearUpService,
     gearUpProductService,

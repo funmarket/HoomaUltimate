@@ -58,7 +58,11 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/pitch",
-    createPitchMemberRouter(container.pitchSuggestionService, container.pitchOwnerService),
+    createPitchMemberRouter(
+      container.pitchSuggestionService,
+      container.pitchOwnerService,
+      container.pitchResourceService,
+    ),
   );
   router.use(
     "/gear-up",

@@ -5,6 +5,9 @@ import type {
   PitchPlaceSuggestionResult,
   PitchOperationalProfileUpdateInput,
   ManagedPitchApprovedState,
+  PitchResourceCreateInput,
+  PitchResourceSummary,
+  PitchResourceUpdateInput,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import { request, type HoomaTransport } from "../http";
@@ -50,6 +53,29 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/manage`,
         { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    listResources: (placeId: string) =>
+      request<PitchResourceSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources`,
+      ),
+    createResource: (placeId: string, input: PitchResourceCreateInput) =>
+      request<PitchResourceSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    updateResource: (placeId: string, resourceId: string, input: PitchResourceUpdateInput) =>
+      request<PitchResourceSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    archiveResource: (placeId: string, resourceId: string) =>
+      request<PitchResourceSummary>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}`,
+        { method: "DELETE" },
       ),
   };
 }

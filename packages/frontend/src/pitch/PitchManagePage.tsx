@@ -5,6 +5,7 @@ import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
+import { PitchResourceManager } from "./PitchResourceManager";
 import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -137,6 +138,15 @@ export function PitchManagePage() {
                 onSubmitted={loadManagement}
               />
             )}
+            {approved ? (
+              <PitchResourceManager
+                placeId={management.place.id}
+                readOnly={!management.verifiedOwnership}
+                venueTimeZoneReady={Boolean(
+                  management.place.countryCode && management.place.timezone,
+                )}
+              />
+            ) : null}
           </>
         ) : null}
       </section>
