@@ -333,7 +333,9 @@ export function PitchPage() {
           attempts={bookingRecovery.attempts}
           pendingAttemptKey={bookingRecovery.pendingAttemptKey}
           changedQuotes={bookingRecovery.changedQuotes}
-          onRetry={(attempt) => void bookingRecovery.retryUncertainBooking(attempt)}
+          onRetry={(attempt, paymentMethod) =>
+            void bookingRecovery.retryUncertainBooking(attempt, paymentMethod)
+          }
         />
         {!searchActive && (bookingError || bookingMessage || createdBookingId) ? (
           <section className="pitch-availability" aria-live="polite">

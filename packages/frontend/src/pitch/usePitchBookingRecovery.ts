@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type {
   PitchAvailableSlot,
+  PitchBookingPaymentMethod,
   PitchRentalQuote,
   PitchAvailabilitySearchResult,
 } from "@hooma/contracts/pitch";
@@ -217,8 +218,34 @@ export function usePitchBookingRecovery({
     }
   }
 
-  async function retryUncertainBooking(attempt: PitchBookingRecoveryAttempt) {
-    await submitBookingAttempt(attempt, changedQuotes[attempt.idempotencyKey]);
+  async function retryUncertainBooking(
+    attempt: PitchBookingRecoveryAttempt,
+    selectedPaymentMethod?: PitchBookingPaymentMethod,
+  ) {
+    const acceptedQuote = changedQuotes[attempt.idempotencyKey];
+    if (!acceptedQuote) {
+      await submitBookingAttempt(attempt);
+      return;
+    }
+
+    const paymentMethod =
+      acceptedQuote.amountMinor === 0
+        ? null
+        : (attempt.input.paymentMethod ?? selectedPaymentMethod ?? null);
+    if (acceptedQuote.amountMinor > 0 && !paymentMethod) return;
+
+    await submitBookingAttempt(
+      {
+        ...attempt,
+        input: {
+          ...attempt.input,
+          paymentMethod,
+          expectedAmountMinor: acceptedQuote.amountMinor,
+          expectedCurrency: acceptedQuote.currency,
+        },
+      },
+      acceptedQuote,
+    );
   }
 
   return {
