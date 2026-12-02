@@ -1,4 +1,8 @@
-import type { PitchApplicationInput, PitchManagementState } from "@hooma/contracts/pitch";
+import type {
+  PitchApplicationInput,
+  PitchManagementState,
+  PitchOperationalProfileUpdateInput,
+} from "@hooma/contracts/pitch";
 import type { PlatformAdminAccessPort } from "../../../application/platform-admin-access.port.js";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { PitchPlaceAccess } from "./pitch-place-access.js";
@@ -40,13 +44,66 @@ export class PitchOwnerService {
       );
     }
     const application = await this.repository.submitRevision(userId, placeId, input);
-    if (!application) {
+    if (application.kind === "OWNER_REQUIRED") {
+      throw new AppError(
+        403,
+        "VERIFIED_PLACE_OWNER_REQUIRED",
+        "Verified Place ownership is required before submitting a Pitch application",
+      );
+    }
+    if (application.kind === "DIRECT_UPDATE_REQUIRED") {
+      throw new AppError(
+        409,
+        "PITCH_DIRECT_UPDATE_REQUIRED",
+        "Approved Pitch owners update their operational profile directly",
+      );
+    }
+    if (application.kind === "PENDING") {
       throw new AppError(
         409,
         "PITCH_APPLICATION_ALREADY_PENDING",
         "This Pitch already has an application pending review",
       );
     }
-    return application;
+    return { id: application.id, status: application.status };
+  }
+
+  async updateApprovedProfile(
+    userId: string,
+    placeId: string,
+    input: PitchOperationalProfileUpdateInput,
+  ) {
+    await this.places.getPublic(placeId);
+    if (!(await this.places.isVerifiedOwner(placeId, userId))) {
+      throw new AppError(
+        403,
+        "VERIFIED_PLACE_OWNER_REQUIRED",
+        "Verified Place ownership is required before updating an approved Pitch",
+      );
+    }
+
+    const result = await this.repository.updateApprovedProfile(userId, placeId, input);
+    if (result.kind === "OWNER_REQUIRED") {
+      throw new AppError(
+        403,
+        "VERIFIED_PLACE_OWNER_REQUIRED",
+        "Verified Place ownership is required before updating an approved Pitch",
+      );
+    }
+    if (result.kind === "APPROVED_PITCH_REQUIRED") {
+      throw new AppError(
+        409,
+        "APPROVED_PITCH_REQUIRED",
+        "Only an approved Pitch can be updated directly",
+      );
+    }
+    if (result.kind === "REVIEW_PENDING") {
+      throw new AppError(
+        409,
+        "PITCH_REVIEW_PENDING",
+        "Resolve the existing Pitch application before making a direct update",
+      );
+    }
+    return result.profile;
   }
 }

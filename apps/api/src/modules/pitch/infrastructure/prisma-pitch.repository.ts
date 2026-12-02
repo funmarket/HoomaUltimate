@@ -7,6 +7,7 @@ import type {
 } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
+import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
 import {
   canonicalPlaceSelect,
   canonicalPlaceSummary,
@@ -17,7 +18,9 @@ import { reviewPendingPlace } from "../../places/boundary/place-moderation.persi
 import type {
   PendingPitchReview,
   PitchModerationDecision,
+  PitchProfileUpdateOutcome,
   PitchRepository,
+  PitchRevisionSubmissionOutcome,
   PitchReviewTarget,
 } from "../application/pitch.repository.js";
 
@@ -201,24 +204,127 @@ export class PrismaPitchRepository implements PitchRepository {
   }
 
   async submitRevision(userId: string, placeId: string, input: PitchApplicationInput) {
-    try {
-      return await this.db.placeCapabilityApplication.create({
-        data: {
+    return this.db.$transaction<PitchRevisionSubmissionOutcome>(async (tx) => {
+      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
+        return { kind: "OWNER_REQUIRED" };
+      }
+
+      const approvedPitch = await tx.placeCapability.findFirst({
+        where: { placeId, kind: "PITCH", status: "APPROVED" },
+        select: { id: true },
+      });
+      if (approvedPitch) return { kind: "DIRECT_UPDATE_REQUIRED" };
+
+      try {
+        const application = await tx.placeCapabilityApplication.create({
+          data: {
+            placeId,
+            applicantUserId: userId,
+            kind: "PITCH",
+            summary: input.summary,
+            hourlyRateMinor: input.hourlyRateMinor,
+            currency: input.currency,
+          },
+          select: { id: true, status: true },
+        });
+        return { kind: "CREATED", ...application };
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          return { kind: "PENDING" };
+        }
+        throw error;
+      }
+    });
+  }
+
+  async updateApprovedProfile(
+    userId: string,
+    placeId: string,
+    input: PitchApplicationInput,
+  ): Promise<PitchProfileUpdateOutcome> {
+    return this.db.$transaction(async (tx): Promise<PitchProfileUpdateOutcome> => {
+      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
+        return { kind: "OWNER_REQUIRED" };
+      }
+
+      const current = await tx.placeCapability.findFirst({
+        where: {
           placeId,
-          applicantUserId: userId,
           kind: "PITCH",
+          status: "APPROVED",
+          place: { moderationStatus: "APPROVED", archivedAt: null },
+        },
+        select: {
+          id: true,
+          summary: true,
+          hourlyRateMinor: true,
+          currency: true,
+          reviewedAt: true,
+        },
+      });
+      if (!current || current.hourlyRateMinor === null || !pitchRentalCurrency(current.currency)) {
+        return { kind: "APPROVED_PITCH_REQUIRED" };
+      }
+
+      const pendingApplications = await tx.placeCapabilityApplication.count({
+        where: { placeId, kind: "PITCH", status: "PENDING" },
+      });
+      if (pendingApplications > 0) return { kind: "REVIEW_PENDING" };
+
+      const profile = await tx.placeCapability.update({
+        where: { id: current.id },
+        data: {
           summary: input.summary,
           hourlyRateMinor: input.hourlyRateMinor,
           currency: input.currency,
         },
-        select: { id: true, status: true },
+        select: {
+          id: true,
+          summary: true,
+          hourlyRateMinor: true,
+          currency: true,
+          reviewedAt: true,
+        },
       });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return null;
+      const currency = pitchRentalCurrency(profile.currency);
+      if (profile.hourlyRateMinor === null || !currency) {
+        throw new Error("PITCH_PRICING_REQUIRED");
       }
-      throw error;
-    }
+
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: userId,
+          action: "PITCH_OPERATIONAL_PROFILE_UPDATED",
+          entityType: "PlaceCapability",
+          entityId: profile.id,
+          metadata: {
+            placeId,
+            before: {
+              summary: current.summary,
+              hourlyRateMinor: current.hourlyRateMinor,
+              currency: current.currency,
+            },
+            after: {
+              summary: profile.summary,
+              hourlyRateMinor: profile.hourlyRateMinor,
+              currency: profile.currency,
+            },
+          },
+        },
+        tx,
+      );
+
+      return {
+        kind: "UPDATED",
+        profile: {
+          id: profile.id,
+          summary: profile.summary,
+          hourlyRateMinor: profile.hourlyRateMinor,
+          currency,
+          approvedAt: profile.reviewedAt?.toISOString() ?? null,
+        },
+      };
+    });
   }
 
   async pendingInitialPlaceIds(): Promise<readonly string[]> {

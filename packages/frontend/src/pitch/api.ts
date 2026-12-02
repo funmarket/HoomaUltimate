@@ -3,6 +3,8 @@ import type {
   PitchManagementState,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
+  PitchOperationalProfileUpdateInput,
+  ManagedPitchApprovedState,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import { request, type HoomaTransport } from "../http";
@@ -42,6 +44,12 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/applications`,
         { method: "POST", body: JSON.stringify(input) },
+      ),
+    updateOperationalProfile: (placeId: string, input: PitchOperationalProfileUpdateInput) =>
+      request<ManagedPitchApprovedState>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/manage`,
+        { method: "PATCH", body: JSON.stringify(input) },
       ),
   };
 }

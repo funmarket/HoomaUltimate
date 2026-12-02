@@ -1,6 +1,7 @@
 import type {
   PitchApplicationInput,
   PitchManagementState,
+  PitchOperationalProfileUpdateInput,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
   PitchRentalCurrency,
@@ -34,10 +35,28 @@ export interface PendingPitchReview {
   readonly place: PublicPlaceSummary;
 }
 
+export type PitchProfileUpdateOutcome =
+  | {
+      readonly kind: "UPDATED";
+      readonly profile: NonNullable<PitchManagementState["approvedPitch"]>;
+    }
+  | { readonly kind: "OWNER_REQUIRED" }
+  | { readonly kind: "APPROVED_PITCH_REQUIRED" }
+  | { readonly kind: "REVIEW_PENDING" };
+
+export type PitchRevisionSubmissionOutcome =
+  | { readonly kind: "CREATED"; readonly id: string; readonly status: string }
+  | { readonly kind: "OWNER_REQUIRED" }
+  | { readonly kind: "DIRECT_UPDATE_REQUIRED" }
+  | { readonly kind: "PENDING" };
+
 export interface PitchRepository {
   listApproved(): Promise<readonly PublicPitch[]>;
   getApprovedByPlace(placeId: string): Promise<PublicPitch | null>;
-  suggestPlace(userId: string, input: PitchPlaceSuggestionInput): Promise<PitchPlaceSuggestionResult>;
+  suggestPlace(
+    userId: string,
+    input: PitchPlaceSuggestionInput,
+  ): Promise<PitchPlaceSuggestionResult>;
   getManagementState(
     placeId: string,
   ): Promise<Omit<PitchManagementState, "place" | "verifiedOwnership">>;
@@ -45,7 +64,12 @@ export interface PitchRepository {
     userId: string,
     placeId: string,
     input: PitchApplicationInput,
-  ): Promise<{ id: string; status: string } | null>;
+  ): Promise<PitchRevisionSubmissionOutcome>;
+  updateApprovedProfile(
+    userId: string,
+    placeId: string,
+    input: PitchOperationalProfileUpdateInput,
+  ): Promise<PitchProfileUpdateOutcome>;
   pending(): Promise<readonly PendingPitchReview[]>;
   pendingInitialPlaceIds(): Promise<readonly string[]>;
   review(

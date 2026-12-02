@@ -4,6 +4,7 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
+import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
 import { formatPitchHourlyRate } from "./pricing";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
@@ -105,11 +106,27 @@ export function PitchManagePage() {
               onChanged={loadManagement}
             />
 
-            <PitchCapabilityOnboarding
-              key={`${approved?.id ?? "none"}:${pending?.id ?? "none"}`}
-              management={management}
-              onSubmitted={loadManagement}
-            />
+            {approved ? (
+              management.verifiedOwnership ? (
+                <PitchOperationalProfileEditor
+                  key={approved.id}
+                  placeId={management.place.id}
+                  profile={approved}
+                  reviewPending={Boolean(pending)}
+                  onSaved={loadManagement}
+                />
+              ) : (
+                <p className="muted">
+                  Platform admin access is view-only for verified-owner Pitch operations.
+                </p>
+              )
+            ) : (
+              <PitchCapabilityOnboarding
+                key={pending?.id ?? "initial-pitch-capability"}
+                management={management}
+                onSubmitted={loadManagement}
+              />
+            )}
           </>
         ) : null}
       </section>

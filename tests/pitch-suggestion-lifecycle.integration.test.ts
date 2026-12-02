@@ -24,7 +24,7 @@ const allowAdmin: PlatformAdminAccessPort = {
   async requireCapability() {},
 };
 
-test("an approved suggested Pitch preserves immutable owner moderation history", async () => {
+test("an approved community Pitch allows its verified owner to update it without changing provenance or review history", async () => {
   const suffix = Date.now().toString(36);
   const suggester = await db.user.create({ data: {} });
   const claimant = await db.user.create({ data: {} });
@@ -47,7 +47,6 @@ test("an approved suggested Pitch preserves immutable owner moderation history",
   const pitchModeration = new PitchModerationService(pitchRepository, allowAdmin);
 
   let placeId: string | null = null;
-  const applicationIds: string[] = [];
   let claimId: string | null = null;
 
   try {
@@ -139,108 +138,50 @@ test("an approved suggested Pitch preserves immutable owner moderation history",
       "a later verified owner claim must not rewrite immutable Pitch submission provenance",
     );
 
-    const firstRevision = await pitchOwner.submitRevision(claimant.id, placeId, {
-      summary: "Floodlit five-a-side pitch with changing rooms.",
+    const beforeOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
+      where: { placeId_kind: { placeId, kind: "PITCH" } },
+    });
+    const updated = await pitchOwner.updateApprovedProfile(claimant.id, placeId, {
+      summary: "Verified owner manages the community Pitch directly.",
       hourlyRateMinor: 50_000,
       currency: "TND",
     });
-    applicationIds.push(firstRevision.id);
-    assert.equal(firstRevision.status, "PENDING");
-
-    const stillPublicWhilePending = await pitchReader.getApproved(placeId);
-    assert.equal(stillPublicWhilePending.hourlyRateMinor, 45_000);
-    assert.equal(stillPublicWhilePending.currency, "TND");
-    assert.equal(stillPublicWhilePending.place.phone, "+21671000123");
-
-    await pitchModeration.review(admin.id, "OWNER_REVISION", firstRevision.id, {
-      decision: "APPROVE",
-      note: "Updated rental details verified",
-    });
-
-    const approvedFirstRevision = await db.placeCapabilityApplication.findUnique({
-      where: { id: firstRevision.id },
-    });
-    assert.equal(approvedFirstRevision?.status, "APPROVED");
-    assert.equal(approvedFirstRevision?.hourlyRateMinor, 50_000);
-    assert.equal(approvedFirstRevision?.currency, "TND");
-
-    const approvedRental = await pitchReader.getApproved(placeId);
-    assert.equal(approvedRental.summary, "Floodlit five-a-side pitch with changing rooms.");
-    assert.equal(approvedRental.hourlyRateMinor, 50_000);
-    assert.equal(approvedRental.currency, "TND");
-    assert.equal(approvedRental.place.phone, "+21671000123");
-
-    const secondRevision = await pitchOwner.submitRevision(claimant.id, placeId, {
-      summary: "Updated rental details awaiting review.",
-      hourlyRateMinor: 55_000,
-      currency: "TND",
-    });
-    applicationIds.push(secondRevision.id);
-    assert.notEqual(secondRevision.id, firstRevision.id);
-    assert.equal(secondRevision.status, "PENDING");
-
-    const previousApprovedProfile = await pitchReader.getApproved(placeId);
-    assert.equal(previousApprovedProfile.hourlyRateMinor, 50_000);
-
-    await pitchModeration.review(admin.id, "OWNER_REVISION", secondRevision.id, {
-      decision: "REJECT",
-      note: "Updated price could not be verified",
-    });
-
-    const afterRejectedUpdate = await pitchReader.getApproved(placeId);
-    assert.equal(afterRejectedUpdate.hourlyRateMinor, 50_000);
-    assert.equal(afterRejectedUpdate.currency, "TND");
-
-    const preservedFirstRevision = await db.placeCapabilityApplication.findUnique({
-      where: { id: firstRevision.id },
-    });
-    const rejectedSecondRevision = await db.placeCapabilityApplication.findUnique({
-      where: { id: secondRevision.id },
-    });
-    assert.equal(preservedFirstRevision?.status, "APPROVED");
-    assert.equal(preservedFirstRevision?.hourlyRateMinor, 50_000);
-    assert.equal(rejectedSecondRevision?.status, "REJECTED");
-    assert.equal(rejectedSecondRevision?.hourlyRateMinor, 55_000);
-    assert.equal(rejectedSecondRevision?.reviewNote, "Updated price could not be verified");
-
-    const thirdRevision = await pitchOwner.submitRevision(claimant.id, placeId, {
-      summary: "Verified new rental details.",
-      hourlyRateMinor: 60_000,
-      currency: "TND",
-    });
-    applicationIds.push(thirdRevision.id);
-    assert.notEqual(thirdRevision.id, firstRevision.id);
-    assert.notEqual(thirdRevision.id, secondRevision.id);
-
-    const stillPublicBeforeThirdApproval = await pitchReader.getApproved(placeId);
-    assert.equal(stillPublicBeforeThirdApproval.hourlyRateMinor, 50_000);
-
-    await pitchModeration.review(admin.id, "OWNER_REVISION", thirdRevision.id, {
-      decision: "APPROVE",
-      note: "New rental price verified",
-    });
+    assert.equal(updated.hourlyRateMinor, 50_000);
 
     const finalPublicProfile = await pitchReader.getApproved(placeId);
-    assert.equal(finalPublicProfile.hourlyRateMinor, 60_000);
+    assert.equal(
+      finalPublicProfile.summary,
+      "Verified owner manages the community Pitch directly.",
+    );
+    assert.equal(finalPublicProfile.hourlyRateMinor, 50_000);
     assert.equal(finalPublicProfile.currency, "TND");
+    assert.equal(finalPublicProfile.place.phone, "+21671000123");
 
-    const preservedHistory = await db.placeCapabilityApplication.findMany({
-      where: { placeId, kind: "PITCH" },
-      select: { id: true, status: true, hourlyRateMinor: true },
+    const afterOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
+      where: { placeId_kind: { placeId, kind: "PITCH" } },
     });
-    assert.equal(preservedHistory.length, 3);
-    assert.deepEqual(
-      new Map(preservedHistory.map((revision) => [revision.id, revision])),
-      new Map([
-        [firstRevision.id, { id: firstRevision.id, status: "APPROVED", hourlyRateMinor: 50_000 }],
-        [secondRevision.id, { id: secondRevision.id, status: "REJECTED", hourlyRateMinor: 55_000 }],
-        [thirdRevision.id, { id: thirdRevision.id, status: "APPROVED", hourlyRateMinor: 60_000 }],
-      ]),
+    assert.equal(afterOwnerUpdate.reviewedByUserId, beforeOwnerUpdate.reviewedByUserId);
+    assert.equal(
+      afterOwnerUpdate.reviewedAt?.toISOString(),
+      beforeOwnerUpdate.reviewedAt?.toISOString(),
+    );
+    assert.equal(
+      await db.placeCapabilityApplication.count({ where: { placeId, kind: "PITCH" } }),
+      0,
+      "direct owner updates do not create parallel moderation history",
+    );
+
+    await assert.rejects(
+      () =>
+        pitchOwner.submitRevision(claimant.id, placeId, {
+          summary: "Approved Pitch owners use direct operational saves.",
+          hourlyRateMinor: 60_000,
+          currency: "TND",
+        }),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "PITCH_DIRECT_UPDATE_REQUIRED",
     );
   } finally {
-    if (applicationIds.length) {
-      await db.auditLog.deleteMany({ where: { entityId: { in: applicationIds } } });
-    }
     if (claimId) {
       await db.auditLog.deleteMany({ where: { entityId: claimId } });
     }
