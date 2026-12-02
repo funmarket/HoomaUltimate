@@ -11,6 +11,7 @@ import type {
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { isPitchCashBookingExpired } from "@hooma/domain";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
   PitchBookingCreateOutcome,
@@ -137,7 +138,14 @@ function toReadItem(
       row.status === "ACTIVE" &&
       row.quotedPriceMinor > 0 &&
       row.paymentStatus === "UNPAID" &&
-      (row.paymentMethod !== "CASH" || Date.now() < row.startsAt.getTime() - 24 * 60 * 60 * 1000)
+      row.paymentMethod !== null &&
+      !isPitchCashBookingExpired(
+        row.paymentMethod,
+        row.paymentStatus,
+        row.status,
+        row.startsAt,
+        new Date(),
+      )
         ? (["MARK_PAID"] as ("CANCEL_BOOKING" | "MARK_PAID")[])
         : ([] as ("CANCEL_BOOKING" | "MARK_PAID")[]),
   };
@@ -519,8 +527,13 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
         return { kind: "NOT_CONFIRMABLE" };
       }
       if (
-        booking.paymentMethod === "CASH" &&
-        now.getTime() >= booking.startsAt.getTime() - 24 * 60 * 60 * 1000
+        isPitchCashBookingExpired(
+          booking.paymentMethod,
+          booking.paymentStatus,
+          booking.status,
+          booking.startsAt,
+          now,
+        )
       ) {
         return { kind: "CASH_DEADLINE_PASSED" };
       }

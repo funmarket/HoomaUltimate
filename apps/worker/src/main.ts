@@ -18,7 +18,10 @@ import {
 } from "@hooma/contracts/events";
 import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
-import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
+import {
+  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+} from "@hooma/contracts/pitch";
 import {
   S3ObjectStorage,
   type ObjectStorage,
@@ -42,6 +45,8 @@ import { createRequestImageCleanupHandler } from "./requests/request-image-clean
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
 import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
+import { createPitchBookingCashExpiryNotificationHandler } from "./notifications/pitch-booking-cash-expiry-notification.js";
+import { expireDuePitchCashBookings } from "./pitch/pitch-booking-expiry.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
@@ -62,6 +67,7 @@ const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
 const REQUEST_EXPIRY_INTERVAL_MS = 60_000;
 const RIDE_EXPIRY_INTERVAL_MS = 60_000;
+const PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS = 60_000;
 const WHISTLE_CLEANUP_INTERVAL_MS = 60_000;
 
 class WorkerDatabaseReadinessProbe {
@@ -84,6 +90,10 @@ const outboxHandlers = new Map<string, OutboxHandler>();
 outboxHandlers.set(
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
   createPitchBookingPaymentNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  createPitchBookingCashExpiryNotificationHandler(database),
 );
 const storage = objectStorage(objectStorageConfig);
 const storageReadiness = objectStorageReadinessProbe(storage);
@@ -172,6 +182,7 @@ let gamerMatchesRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
 let rideExpiryRunning = false;
+let pitchBookingExpiryRunning = false;
 let whistleCleanupRunning = false;
 let shuttingDown = false;
 let cleanupPromise: Promise<void> | null = null;
@@ -179,6 +190,7 @@ let gamerMatchesPromise: Promise<void> | null = null;
 let outboxPromise: Promise<void> | null = null;
 let requestExpiryPromise: Promise<void> | null = null;
 let rideExpiryPromise: Promise<void> | null = null;
+let pitchBookingExpiryPromise: Promise<void> | null = null;
 let whistleCleanupPromise: Promise<void> | null = null;
 
 async function runEventChatCleanup(): Promise<void> {
@@ -269,6 +281,23 @@ async function runRideExpiry(): Promise<void> {
   await rideExpiryPromise;
 }
 
+async function runPitchBookingExpiry(): Promise<void> {
+  if (pitchBookingExpiryRunning || shuttingDown) return;
+  pitchBookingExpiryRunning = true;
+  pitchBookingExpiryPromise = (async () => {
+    try {
+      const result = await expireDuePitchCashBookings(database);
+      if (result.expiredBookings > 0) console.log("Pitch Cash booking expiry completed", result);
+    } catch (error) {
+      console.error("Pitch Cash booking expiry failed", error);
+    } finally {
+      pitchBookingExpiryRunning = false;
+      pitchBookingExpiryPromise = null;
+    }
+  })();
+  await pitchBookingExpiryPromise;
+}
+
 async function runDonationExpiry(): Promise<void> {
   if (shuttingDown) return;
   try {
@@ -310,7 +339,7 @@ async function runWhistleCleanup(): Promise<void> {
 }
 
 console.log(
-  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
+  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch Cash booking expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
 );
 const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(healthPort, "0.0.0.0", () => {
@@ -319,6 +348,7 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 void runEventChatCleanup();
 void runRequestExpiry();
 void runRideExpiry();
+void runPitchBookingExpiry();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -327,6 +357,10 @@ void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const rideExpiryTimer = setInterval(() => void runRideExpiry(), RIDE_EXPIRY_INTERVAL_MS);
+const pitchBookingExpiryTimer = setInterval(
+  () => void runPitchBookingExpiry(),
+  PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS,
+);
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const fundraiserExpiryTimer = setInterval(
   () => void runFundraiserExpiry(),
@@ -349,6 +383,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
   clearInterval(rideExpiryTimer);
+  clearInterval(pitchBookingExpiryTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
@@ -359,6 +394,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       cleanupPromise,
       requestExpiryPromise,
       rideExpiryPromise,
+      pitchBookingExpiryPromise,
       whistleCleanupPromise,
       gamerMatchesPromise,
       outboxPromise,

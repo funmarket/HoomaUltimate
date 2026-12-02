@@ -9,6 +9,9 @@ import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infra
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
 import { createPitchBookingPaymentNotificationHandler } from "../apps/worker/src/notifications/pitch-booking-payment-notification.js";
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
+import { PITCH_BOOKING_CASH_EXPIRED_TOPIC } from "@hooma/contracts/pitch";
+import { expireDuePitchCashBookings } from "../apps/worker/src/pitch/pitch-booking-expiry.js";
+import { createPitchBookingCashExpiryNotificationHandler } from "../apps/worker/src/notifications/pitch-booking-cash-expiry-notification.js";
 
 const db = getDatabaseClient();
 const acceptedQuote = (expectedAmountMinor: number, expectedCurrency = "TND") => ({
@@ -367,6 +370,128 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
           .paymentStatus,
         "UNPAID",
       );
+      if (paid.kind === "CREATED") {
+        const beforeEarlierCashDeadline = new PitchBookingService(
+          new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+          () => new Date("2030-03-03T06:59:59.999Z"),
+        );
+        assert.equal(
+          (await beforeEarlierCashDeadline.confirmPaymentReceipt(owner.id, paid.booking.id)).kind,
+          "CONFIRMED",
+        );
+      }
+      const expiry = await expireDuePitchCashBookings(db, new Date("2030-03-03T10:00:00.000Z"));
+      assert.equal(expiry.expiredBookings, 1, "the exact Cash deadline cancels the reservation");
+      const expiredBooking = await db.pitchBooking.findUniqueOrThrow({
+        where: { id: deadlineCashBooking.booking.id },
+      });
+      assert.equal(expiredBooking.status, "CANCELLED");
+      assert.equal(expiredBooking.cancelReason, "CASH_PAYMENT_DEADLINE");
+      assert.equal(expiredBooking.paymentStatus, "UNPAID");
+      if (paid.kind === "CREATED") {
+        const confirmedPaidBooking = await db.pitchBooking.findUniqueOrThrow({
+          where: { id: paid.booking.id },
+        });
+        assert.equal(confirmedPaidBooking.status, "ACTIVE");
+        assert.equal(confirmedPaidBooking.paymentStatus, "PAID");
+      }
+      assert.deepEqual(
+        await expireDuePitchCashBookings(db, new Date("2030-03-03T10:00:00.000Z")),
+        { expiredBookings: 0 },
+        "repeated worker sweeps do not repeat a terminal transition",
+      );
+      assert.equal(
+        await db.auditLog.count({
+          where: {
+            entityType: "PitchBooking",
+            entityId: expiredBooking.id,
+            actorUserId: null,
+            action: "PITCH_BOOKING_CASH_EXPIRED",
+          },
+        }),
+        1,
+        "the system expiry is auditable",
+      );
+      const expiryEvent = await db.outboxEvent.findFirstOrThrow({
+        where: { topic: PITCH_BOOKING_CASH_EXPIRED_TOPIC, aggregateId: expiredBooking.id },
+      });
+      const notifyExpiry = createPitchBookingCashExpiryNotificationHandler(db);
+      const expiryWorkerEvent = {
+        id: expiryEvent.id,
+        topic: expiryEvent.topic,
+        payload: expiryEvent.payload,
+      };
+      await notifyExpiry(expiryWorkerEvent);
+      await notifyExpiry(expiryWorkerEvent);
+      assert.equal(
+        await db.userNotification.count({
+          where: { type: "PITCH_BOOKING_CANCELLED", contextId: expiredBooking.id },
+        }),
+        1,
+        "outbox retries create one customer cancellation notification",
+      );
+
+      await db.pitchResource.update({
+        where: { id: independentResource.id },
+        data: { baseRateMinor: 1000 },
+      });
+      const phoneReservation = await deadlineService.createBooking(
+        firstBooker.id,
+        place.id,
+        independentResource.id,
+        {
+          startsAt: "2030-03-04T10:00:00.000Z",
+          durationMinutes: 60,
+          idempotencyKey: "f3b5f577-f90a-4e74-9c79-c4f9a6e72a65",
+          ...acceptedQuote(1000),
+          paymentMethod: "PAY_BY_PHONE",
+        },
+      );
+      assert.equal(phoneReservation.kind, "CREATED");
+      await db.pitchResource.update({
+        where: { id: independentResource.id },
+        data: { baseRateMinor: 0 },
+      });
+
+      const racingCashReservation = await deadlineService.createBooking(
+        secondBooker.id,
+        place.id,
+        paidResource.id,
+        {
+          startsAt: "2030-03-04T11:00:00.000Z",
+          durationMinutes: 60,
+          idempotencyKey: "178fe748-4203-42ca-81f7-9d9407ae1bf5",
+          ...acceptedQuote(1000),
+          paymentMethod: "CASH",
+        },
+      );
+      assert.equal(racingCashReservation.kind, "CREATED");
+      if (racingCashReservation.kind === "CREATED") {
+        const justBeforeDeadline = new PitchBookingService(
+          new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+          () => new Date("2030-03-03T10:59:59.999Z"),
+        );
+        const race = await Promise.allSettled([
+          justBeforeDeadline.confirmPaymentReceipt(owner.id, racingCashReservation.booking.id),
+          expireDuePitchCashBookings(db, new Date("2030-03-03T11:00:00.000Z")),
+        ]);
+        assert.ok(race.every((result) => result.status === "fulfilled"));
+        const finalCash = await db.pitchBooking.findUniqueOrThrow({
+          where: { id: racingCashReservation.booking.id },
+        });
+        assert.ok(
+          (finalCash.status === "ACTIVE" && finalCash.paymentStatus === "PAID") ||
+            (finalCash.status === "CANCELLED" && finalCash.paymentStatus === "UNPAID"),
+          "confirmation and expiry serialize to exactly one valid booking state",
+        );
+      }
+      if (phoneReservation.kind === "CREATED") {
+        const stillPendingPhone = await db.pitchBooking.findUniqueOrThrow({
+          where: { id: phoneReservation.booking.id },
+        });
+        assert.equal(stillPendingPhone.status, "ACTIVE");
+        assert.equal(stillPendingPhone.paymentStatus, "UNPAID");
+      }
     }
 
     await db.pitchResource.update({ where: { id: paidResource.id }, data: { baseRateMinor: 0 } });
@@ -435,7 +560,7 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_BOOKING_PRICE_CHANGED",
     );
-    assert.equal(await db.pitchBooking.count({ where: { resourceId: independentResource.id } }), 1);
+    assert.equal(await db.pitchBooking.count({ where: { resourceId: independentResource.id } }), 2);
     await db.pitchResource.update({
       where: { id: independentResource.id },
       data: { baseRateMinor: 2000 },
@@ -539,6 +664,12 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
     const fixtureBookings = await db.pitchBooking.findMany({
       where: { resourceId: { in: [freeResource.id, paidResource.id, independentResource.id] } },
       select: { id: true },
+    });
+    await db.auditLog.deleteMany({
+      where: {
+        entityType: "PitchBooking",
+        entityId: { in: fixtureBookings.map((item) => item.id) },
+      },
     });
     await db.outboxEvent.deleteMany({
       where: { aggregateId: { in: fixtureBookings.map((item) => item.id) } },
