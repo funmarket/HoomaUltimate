@@ -57,6 +57,92 @@ export function formatPitchCalendarTime(iso: string, timeZone: string | null): s
   }).format(new Date(iso));
 }
 
+export function pitchCalendarClockInput(iso: string, timeZone: string | null): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timeZone ?? "UTC",
+    calendar: "gregory",
+    numberingSystem: "latn",
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(iso));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "00";
+  return `${part("hour")}:${part("minute")}`;
+}
+
+export type PitchVenueDateTimeResult =
+  | { readonly kind: "OK"; readonly iso: string }
+  | { readonly kind: "INVALID" | "NONEXISTENT" | "AMBIGUOUS" };
+
+/** Convert a venue-local datetime input to an unambiguous instant. */
+export function pitchVenueLocalDateTimeToIso(
+  value: string,
+  timeZone: string | null,
+): PitchVenueDateTimeResult {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return { kind: "INVALID" };
+  const [, yearText, monthText, dayText, hourText, minuteText] = match;
+  const parts = [yearText, monthText, dayText, hourText, minuteText].map(Number);
+  const [year, month, day, hour, minute] = parts;
+  const localAsUtc = new Date(Date.UTC(year!, month! - 1, day!, hour!, minute!));
+  if (
+    localAsUtc.getUTCFullYear() !== year ||
+    localAsUtc.getUTCMonth() !== month! - 1 ||
+    localAsUtc.getUTCDate() !== day ||
+    hour! > 23 ||
+    minute! > 59
+  ) {
+    return { kind: "INVALID" };
+  }
+
+  const zone = timeZone ?? "UTC";
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      calendar: "gregory",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return { kind: "INVALID" };
+  }
+
+  const localPartsAt = (instant: Date) => {
+    const formatted = formatter.formatToParts(instant);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(formatted.find((item) => item.type === type)?.value);
+    return [part("year"), part("month"), part("day"), part("hour"), part("minute")];
+  };
+  const target = [year!, month!, day!, hour!, minute!];
+  const offsets = new Set<number>();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const sample = new Date(localAsUtc.getTime() + hours * 60 * 60 * 1000);
+    const [localYear, localMonth, localDay, localHour, localMinute] = localPartsAt(sample);
+    const representedAsUtc = Date.UTC(
+      localYear!,
+      localMonth! - 1,
+      localDay!,
+      localHour!,
+      localMinute!,
+    );
+    offsets.add(representedAsUtc - sample.getTime());
+  }
+
+  const matches = [...offsets]
+    .map((offset) => new Date(localAsUtc.getTime() - offset))
+    .filter((candidate) => localPartsAt(candidate).every((part, index) => part === target[index]));
+  if (matches.length === 0) return { kind: "NONEXISTENT" };
+  if (matches.length > 1) return { kind: "AMBIGUOUS" };
+  return { kind: "OK", iso: matches[0]!.toISOString() };
+}
+
 export function pitchCalendarDateLabel(date: string): string {
   return new Intl.DateTimeFormat(undefined, {
     weekday: "long",

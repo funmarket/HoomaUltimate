@@ -6,6 +6,8 @@ import type {
 import { pitchCalendarDateLabel } from "./pitch-calendar-time";
 import { PitchBookingRow } from "./PitchBookingRow";
 
+type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
+
 type Props = {
   readonly date: string;
   readonly data: PitchOwnerCalendarDay | null;
@@ -13,6 +15,9 @@ type Props = {
   readonly expandedBookingId: string | null;
   readonly booking: PitchBookingReadItem | null;
   readonly onToggleBooking: (slot: PitchOwnerCalendarSlot) => void;
+  readonly mutatingBlockId: string | null;
+  readonly onBlockTime: (slot: AvailableSlot) => void;
+  readonly onCancelBlock: (blockId: string) => void;
   readonly onPaymentConfirmed: () => void;
 };
 
@@ -23,6 +28,9 @@ export function PitchDaySchedule({
   expandedBookingId,
   booking,
   onToggleBooking,
+  mutatingBlockId,
+  onBlockTime,
+  onCancelBlock,
   onPaymentConfirmed,
 }: Props) {
   const closedOnly = data && data.slots.every((slot) => slot.status === "CLOSED");
@@ -56,6 +64,9 @@ export function PitchDaySchedule({
             expanded={"bookingId" in slot && expandedBookingId === slot.bookingId}
             booking={"bookingId" in slot && expandedBookingId === slot.bookingId ? booking : null}
             onToggle={onToggleBooking}
+            onBlockTime={onBlockTime}
+            onCancelBlock={onCancelBlock}
+            mutatingBlockId={mutatingBlockId}
             onPaymentConfirmed={onPaymentConfirmed}
           />
         ))}

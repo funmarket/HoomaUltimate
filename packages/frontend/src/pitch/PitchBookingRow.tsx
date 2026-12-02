@@ -9,6 +9,11 @@ type Props = {
   readonly expanded: boolean;
   readonly booking: PitchBookingReadItem | null;
   readonly onToggle: (slot: PitchOwnerCalendarSlot) => void;
+  readonly onBlockTime: (
+    slot: Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>,
+  ) => void;
+  readonly onCancelBlock: (blockId: string) => void;
+  readonly mutatingBlockId: string | null;
   readonly onPaymentConfirmed: () => void;
 };
 
@@ -41,6 +46,9 @@ export function PitchBookingRow({
   expanded,
   booking,
   onToggle,
+  onBlockTime,
+  onCancelBlock,
+  mutatingBlockId,
   onPaymentConfirmed,
 }: Props) {
   const expandable = "bookingId" in slot;
@@ -84,6 +92,25 @@ export function PitchBookingRow({
           {content}
         </div>
       )}
+      {slot.status === "AVAILABLE" ? (
+        <button
+          className="pitch-owner-calendar__slot-action"
+          type="button"
+          disabled={mutatingBlockId !== null}
+          onClick={() => onBlockTime(slot)}
+        >
+          Block time
+        </button>
+      ) : slot.status === "BLOCKED" ? (
+        <button
+          className="pitch-owner-calendar__slot-action"
+          type="button"
+          disabled={mutatingBlockId !== null}
+          onClick={() => onCancelBlock(slot.blockId)}
+        >
+          {mutatingBlockId === slot.blockId ? "Removing block…" : "Remove block"}
+        </button>
+      ) : null}
       {expanded ? (
         <div className="pitch-owner-calendar__booking-card">
           {!booking ? (

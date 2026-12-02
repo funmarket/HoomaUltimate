@@ -24,3 +24,45 @@ test("Pitch owner calendar API addresses one field and venue-local calendar peri
     globalThis.fetch = originalFetch;
   }
 });
+
+test("Pitch block actions use the existing owner block routes and preserve the reason", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: { readonly url: string; readonly method: string; readonly body?: unknown }[] = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push({
+      url: String(input),
+      method: init?.method ?? "GET",
+      ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+    });
+    return new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  try {
+    const api = createPitchApi({ baseUrl: "http://api.test" });
+    await api.createScheduleBlock("place/one", "field one", {
+      startsAt: "2026-11-30T10:00:00.000Z",
+      endsAt: "2026-11-30T11:00:00.000Z",
+      reason: "PHONE_RESERVATION",
+    });
+    await api.cancelScheduleBlock("place/one", "field one", "block/one");
+    assert.deepEqual(requests, [
+      {
+        url: "http://api.test/api/v1/pitch/place%2Fone/resources/field%20one/blocks",
+        method: "POST",
+        body: {
+          startsAt: "2026-11-30T10:00:00.000Z",
+          endsAt: "2026-11-30T11:00:00.000Z",
+          reason: "PHONE_RESERVATION",
+        },
+      },
+      {
+        url: "http://api.test/api/v1/pitch/place%2Fone/resources/field%20one/blocks/block%2Fone",
+        method: "DELETE",
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

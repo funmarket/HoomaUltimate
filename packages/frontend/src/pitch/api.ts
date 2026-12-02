@@ -19,6 +19,8 @@ import type {
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
   PitchBookingCreateInput,
+  PitchScheduleBlockCreateInput,
+  PitchScheduleBlockSummary,
   PitchRentalQuoteRequest,
   PitchRentalQuote,
   PublicPitch,
@@ -192,6 +194,22 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchOwnerCalendarDay>(
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/day?date=${encodeURIComponent(date)}`,
+      ),
+    createScheduleBlock: (
+      placeId: string,
+      resourceId: string,
+      input: PitchScheduleBlockCreateInput,
+    ) =>
+      request<readonly PitchScheduleBlockSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/blocks`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    cancelScheduleBlock: (placeId: string, resourceId: string, blockId: string) =>
+      request<readonly PitchScheduleBlockSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/blocks/${encodeURIComponent(blockId)}`,
+        { method: "DELETE" },
       ),
   };
 }
