@@ -15,10 +15,10 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 |   9 | Rental quotes and atomic payment-independent booking      | Draft PR #497 open on `feat/pitch-atomic-bookings`, stacked on #496.                                                    |
 |  10 | Cash deadline policy seam                                 | Draft PR #498 open on `feat/pitch-cash-deadline`, stacked on #497.                                                      |
 |  11 | Booking notifications and deep links                      | Draft PR #499 open on `feat/pitch-booking-notifications`, stacked on #498.                                              |
-|  12 | Pitch payment configuration against canonical Payments    | Not started; PITCH-B gate requires canonical Payments source and explicit reconciliation.                               |
+|  12 | Pitch payment configuration against canonical Payments    | Blocked at Hard Gate P: no canonical Payments module/schema/contracts found in this source baseline.                    |
 |  13 | Paid booking orchestration and payment notifications      | Not started; depends on Task 12 and canonical Payments.                                                                 |
 |  14 | Worker payment reminders and auto-cancellation            | Not started; depends on payment deadline and booking lifecycle; reuse Outbox/Worker.                                    |
-|  15 | Booking detail and My Bookings read APIs                  | Not started; depends on booking lifecycle.                                                                              |
+|  15 | Booking detail and My Bookings read APIs                  | Draft PR #500 open on `feat/pitch-booking-read-api`, stacked on #499.                                                   |
 |  16 | Pitch Owner Calendar                                      | Not started; Pitch-owned data and authorization, Athletes appearance only.                                              |
 |  17 | Public availability and booking UI                        | Not started; must render backend-derived availability and quotes.                                                       |
 |  18 | Booking Card routes and UI                                | Not started; backend lifecycle and privacy projection first.                                                            |
@@ -81,3 +81,16 @@ This is the execution tracker for the approved V5/V6 Pitch Booking Program. The 
 - **Postcheck:** the migration applied to the disposable local PostgreSQL verification DB; a populated isolated-schema migration test preserved legacy `TEAM` and `RIDE` context rows. PostgreSQL notification list/unread integration passed 1/1; notification bell, unread count, moderation service, and auth recovery tests passed; full unit suite passed 1,126/1,126. Workspace typecheck, package build, app build, Prisma validation/generation, and changed application-file ESLint/Prettier passed. Auth recovery integration passed with local Redis configured; without Redis the fixture returns the expected environment error `API_RATE_LIMIT_REDIS_UNAVAILABLE` before reaching recovery behavior.
 - **Behavior:** booking notifications are listable/countable and receive `/pitch/bookings/:id` only when the server recognizes a booking notification type/context and the context id is path-safe. Bell clicks mark read before following that derived action. Password recovery retains its Telegram-only reveal flow.
 - **Release boundary:** draft PR #499 is stacked directly on #498; only the disposable local PostgreSQL database was migrated. No merge or deployment.
+
+## Hard Gate P — Payments source inspection
+
+- **Current source baseline:** Task 11 head `33b0768` on `feat/pitch-booking-notifications`. No standalone Payments module exists under `apps/api/src/modules`; no Payments-owned contract package or Payment/PaymentIntent model exists in `packages/contracts/src` or the Prisma schema. Fundraising's Cash/Crypto contribution workflow remains Fundraising-owned and does not implement Payments execution. ADR-022 records a historical rail decision but is not a canonical Payments implementation.
+- **Result:** Tasks 12–14 and paid booking/payment projections remain blocked pending the actual canonical Payments source and explicit reconciliation. Task 15 and other payment-independent calendar/read slices continue. No payment state or method configuration was added.
+
+## Task 15 execution ledger
+
+- **Preflight:** Task 11 is published as draft PR #499. The current Pitch booking schema contains no customer/owner read API, so this task adds read projections only and introduces no schema migration or payment fields.
+- **Authorization:** only the booking customer or an active verified owner of the canonical Place may read a booking. Unrelated readers and platform admins receive the same not-found response. Customer display data appears only on the verified-owner projection; the customer's own projection omits customer identity fields.
+- **Read model:** customer history, owner history, and canonical booking detail use bounded keyset pagination ordered by start time and id. The projection includes current Place/resource details and immutable quoted price, emits no payment method/state/deadline, and advertises no unsupported actions.
+- **Postcheck:** PostgreSQL authorization/privacy/pagination integration passed 1/1; focused API route and frontend API tests passed 3/3; clean full unit suite passed 1,128/1,128. Workspace typecheck, package/app builds, Prisma validation/generation, architecture check, and changed-file ESLint/Prettier passed.
+- **Release boundary:** draft PR #500 is stacked directly on #499; no merge, production migration, or deployment.

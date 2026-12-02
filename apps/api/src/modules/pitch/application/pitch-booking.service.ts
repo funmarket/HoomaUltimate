@@ -1,6 +1,8 @@
 import {
   pitchBookingCreateSchema,
+  pitchBookingHistoryQuerySchema,
   type PitchBookingCreateInput,
+  type PitchBookingHistoryQuery,
   type PitchBookingSummary,
   type PitchRentalQuote,
   type PitchRentalQuoteRequest,
@@ -78,6 +80,42 @@ export class PitchBookingService {
       case "REJECTED":
         this.throwQuoteError(outcome.outcome.kind);
     }
+  }
+
+  async getBookingForViewer(userId: string, bookingId: string) {
+    const booking = await this.repository.findReadableBooking(userId, bookingId);
+    if (!booking) {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking not found");
+    }
+    return booking;
+  }
+
+  async listMyBookings(userId: string, input: PitchBookingHistoryQuery) {
+    const query = pitchBookingHistoryQuerySchema.parse(input);
+    const result = await this.repository.listForCustomer(userId, query);
+    if (result.kind === "INVALID_CURSOR") this.throwInvalidCursor();
+    if (result.kind === "ACCESS_DENIED") {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking page not found");
+    }
+    return result.page;
+  }
+
+  async listPlaceBookings(userId: string, placeId: string, input: PitchBookingHistoryQuery) {
+    const query = pitchBookingHistoryQuerySchema.parse(input);
+    const result = await this.repository.listForPlaceOwner(userId, placeId, query);
+    if (result.kind === "INVALID_CURSOR") this.throwInvalidCursor();
+    if (result.kind === "ACCESS_DENIED") {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking page not found");
+    }
+    return result.page;
+  }
+
+  private throwInvalidCursor(): never {
+    throw new PitchBookingError(
+      400,
+      "PITCH_BOOKING_CURSOR_INVALID",
+      "Pitch booking cursor is invalid",
+    );
   }
 
   private throwQuoteError(

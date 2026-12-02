@@ -100,3 +100,58 @@ test("member booking route uses authenticated identity and never accepts client 
     }
   }
 });
+
+test("booking read routes pass the authenticated reader and bounded cursor filters", async () => {
+  const calls: unknown[] = [];
+  const bookings = {
+    async listMyBookings(userId: string, query: unknown) {
+      calls.push(["mine", userId, query]);
+      return { items: [], nextCursor: null };
+    },
+    async listPlaceBookings(userId: string, placeId: string, query: unknown) {
+      calls.push(["place", userId, placeId, query]);
+      return { items: [], nextCursor: null };
+    },
+    async getBookingForViewer(userId: string, bookingId: string) {
+      calls.push(["detail", userId, bookingId]);
+      return { id: bookingId, viewerRole: "CUSTOMER" };
+    },
+  } as unknown as PitchBookingService;
+  const app = express();
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = { userId: "member-1" } as never;
+    next();
+  });
+  app.use(
+    createPitchMemberRouter(
+      {} as PitchSuggestionService,
+      {} as PitchOwnerService,
+      {} as PitchResourceService,
+      {} as PitchScheduleService,
+      {} as never,
+      bookings,
+    ),
+  );
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}`;
+    assert.equal((await fetch(`${base}/bookings/mine?limit=1`)).status, 200);
+    assert.equal((await fetch(`${base}/places/place-1/bookings?cursor=cursor-1`)).status, 200);
+    assert.equal((await fetch(`${base}/bookings/booking-1`)).status, 200);
+    assert.deepEqual(calls, [
+      ["mine", "member-1", { limit: 1 }],
+      ["place", "member-1", "place-1", { cursor: "cursor-1", limit: 20 }],
+      ["detail", "member-1", "booking-1"],
+    ]);
+  } finally {
+    if (server.listening) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }
+});

@@ -325,6 +325,72 @@ export const pitchBookingSummarySchema = z
     createdAt: z.string().datetime({ offset: true }),
   })
   .strict();
+export const pitchBookingHistoryQuerySchema = z
+  .object({
+    cursor: z.string().trim().min(1).max(200).optional(),
+    limit: optionalSearchNumber(z.number().int().min(1).max(50)).default(20),
+  })
+  .strict();
+const pitchBookingReadCommonSchema = z
+  .object({
+    id: z.string().min(1),
+    status: pitchBookingStatusSchema,
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    durationMinutes: z.number().int().positive(),
+    quotedPriceMinor: z.number().int().nonnegative(),
+    quotedCurrency: pitchRentalCurrencySchema,
+    createdAt: z.string().datetime({ offset: true }),
+    resource: z
+      .object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        format: footballFormatSchema,
+        surfaceType: pitchResourceSurfaceTypeSchema,
+        environment: pitchResourceEnvironmentSchema,
+        floodlit: z.boolean(),
+      })
+      .strict(),
+    place: z
+      .object({
+        id: z.string().min(1),
+        slug: z.string().min(1),
+        name: z.string().min(1),
+        address: z.string(),
+        city: z.string().nullable(),
+        houma: z.string().nullable(),
+        countryCode: z.string().nullable(),
+        timeZone: z.string().nullable(),
+        latitude: z.number().nullable(),
+        longitude: z.number().nullable(),
+        phone: z.string().nullable(),
+        websiteUrl: z.string().nullable(),
+        email: z.string().nullable(),
+      })
+      .strict(),
+    allowedActions: z.array(z.enum(["CANCEL_BOOKING", "MARK_PAID"])).max(2),
+  })
+  .strict();
+export const pitchBookingReadItemSchema = z.discriminatedUnion("viewerRole", [
+  pitchBookingReadCommonSchema.extend({ viewerRole: z.literal("CUSTOMER"), customer: z.null() }),
+  pitchBookingReadCommonSchema.extend({
+    viewerRole: z.literal("OWNER"),
+    customer: z
+      .object({
+        username: z.string().nullable(),
+        displayName: z.string().nullable(),
+        photoUrl: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+  }),
+]);
+export const pitchBookingReadPageSchema = z
+  .object({
+    items: z.array(pitchBookingReadItemSchema),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
 export const pitchResourcePricingUpdateSchema = z
   .object({
     baseRateMinor: z.number().int().min(0).max(100_000_000).nullable(),
@@ -366,6 +432,9 @@ export type PitchRentalQuote = z.infer<typeof pitchRentalQuoteSchema>;
 export type PitchBookingCreateInput = z.infer<typeof pitchBookingCreateSchema>;
 export type PitchBookingStatus = z.infer<typeof pitchBookingStatusSchema>;
 export type PitchBookingSummary = z.infer<typeof pitchBookingSummarySchema>;
+export type PitchBookingHistoryQuery = z.infer<typeof pitchBookingHistoryQuerySchema>;
+export type PitchBookingReadItem = z.infer<typeof pitchBookingReadItemSchema>;
+export type PitchBookingReadPage = z.infer<typeof pitchBookingReadPageSchema>;
 export type PitchResourcePricingUpdateInput = z.infer<typeof pitchResourcePricingUpdateSchema>;
 export type PitchResourcePricingSummary = {
   readonly baseRateMinor: number | null;

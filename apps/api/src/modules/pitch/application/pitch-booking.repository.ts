@@ -1,5 +1,8 @@
 import type {
   PitchBookingCreateInput,
+  PitchBookingHistoryQuery,
+  PitchBookingReadItem,
+  PitchBookingReadPage,
   PitchBookingSummary,
   PitchRentalQuote,
 } from "@hooma/contracts/pitch";
@@ -25,6 +28,11 @@ export type PitchBookingCreateOutcome =
   | { readonly kind: "RESOURCE_NOT_FOUND" }
   | { readonly kind: "IDEMPOTENCY_KEY_REUSED" };
 
+export type PitchBookingReadPageOutcome =
+  | { readonly kind: "PAGE"; readonly page: PitchBookingReadPage }
+  | { readonly kind: "ACCESS_DENIED" }
+  | { readonly kind: "INVALID_CURSOR" };
+
 export interface PitchBookingRepository {
   getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null>;
   listConflicts(
@@ -39,4 +47,14 @@ export interface PitchBookingRepository {
     input: PitchBookingCreateInput,
     evaluate: PitchBookingEvaluation,
   ): Promise<PitchBookingCreateOutcome>;
+  findReadableBooking(userId: string, bookingId: string): Promise<PitchBookingReadItem | null>;
+  listForCustomer(
+    userId: string,
+    query: PitchBookingHistoryQuery,
+  ): Promise<PitchBookingReadPageOutcome>;
+  listForPlaceOwner(
+    userId: string,
+    placeId: string,
+    query: PitchBookingHistoryQuery,
+  ): Promise<PitchBookingReadPageOutcome>;
 }
