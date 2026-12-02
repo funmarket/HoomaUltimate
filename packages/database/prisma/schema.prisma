@@ -226,6 +226,19 @@ enum WhistleContextType {
   USER_DIRECT
 }
 
+enum UserNotificationContextType {
+  COMMUNITY
+  EVENT
+  ATHLETES
+  TEAM
+  RIDE
+  ULTRAS
+  GAMER_SQUAD
+  GAMER_DIRECT
+  USER_DIRECT
+  PITCH_BOOKING
+}
+
 enum RideOfferStatus {
   OPEN
   FULL
@@ -282,6 +295,8 @@ enum UserNotificationType {
   MODERATION_ACCOUNT_DISABLED
   MODERATION_SANCTION_CLEARED
   PASSWORD_RECOVERY
+  PITCH_BOOKING_CREATED
+  PITCH_BOOKING_CANCELLED
 }
 
 enum GamerGameStatus {
@@ -1429,7 +1444,7 @@ model UserNotification {
   recipientUserId String
   actorUserId     String?
   type            UserNotificationType
-  contextType     WhistleContextType
+  contextType     UserNotificationContextType
   contextId       String
   whistleId       String?
   sanctionId      String?

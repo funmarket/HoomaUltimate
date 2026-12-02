@@ -73,6 +73,9 @@ test("the returned page stays bounded while the unread total is recipient-wide",
     createModerationNotification: async () => {
       throw new Error("not used");
     },
+    createPitchBookingNotification: async () => {
+      throw new Error("not used");
+    },
     listForRecipient: async (recipientUserId, limit) => {
       pageCalls.push({ recipientUserId, limit });
       return [

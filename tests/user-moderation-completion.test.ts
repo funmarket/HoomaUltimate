@@ -208,6 +208,9 @@ test("notification service persists moderation notices and supports read state",
         readAt: null,
       };
     },
+    createPitchBookingNotification: async () => {
+      throw new Error("not used");
+    },
     listForRecipient: async () => [],
     countUnreadForRecipient: async () => 0,
     markRead: async (_recipientUserId: string, notificationId: string) => {
@@ -265,6 +268,9 @@ test("cleared sanctions produce a sanction-cleared notice without an expiry", as
         readAt: null,
       };
     },
+    createPitchBookingNotification: async () => {
+      throw new Error("not used");
+    },
     listForRecipient: async () => [],
     countUnreadForRecipient: async () => 0,
     markRead: async () => "marked_read",
@@ -296,6 +302,9 @@ test("mark-read fails closed when the notification is not the reader's", async (
       throw new Error("not used");
     },
     createModerationNotification: async () => {
+      throw new Error("not used");
+    },
+    createPitchBookingNotification: async () => {
       throw new Error("not used");
     },
     listForRecipient: async () => [],

@@ -9,7 +9,19 @@ import type {
 } from "../application/user-notification.repository.js";
 
 function parseNotificationContextType(value: string): UserNotificationContextType {
-  if (value === "USER_DIRECT" || value === "RIDE") return value;
+  const allowed: readonly string[] = [
+    "COMMUNITY",
+    "EVENT",
+    "ATHLETES",
+    "TEAM",
+    "RIDE",
+    "ULTRAS",
+    "GAMER_SQUAD",
+    "GAMER_DIRECT",
+    "USER_DIRECT",
+    "PITCH_BOOKING",
+  ];
+  if (allowed.includes(value)) return value as UserNotificationContextType;
   throw new Error(`Unsupported notification context type: ${value}`);
 }
 
@@ -20,7 +32,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
 function recipientNotificationWhere(recipientUserId: string): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
-    contextType: { in: ["USER_DIRECT", "RIDE"] },
+    contextType: { in: ["USER_DIRECT", "RIDE", "PITCH_BOOKING"] },
     AND: [
       {
         OR: [{ type: { not: "PASSWORD_RECOVERY" } }, { expiresAt: { gt: new Date() } }],
@@ -152,6 +164,29 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
         ...notification,
         contextType: parseNotificationContextType(notification.contextType),
       });
+    });
+  }
+
+  async createPitchBookingNotification(input: {
+    recipientUserId: string;
+    actorUserId: string;
+    bookingId: string;
+    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED";
+    createdAt: Date;
+  }): Promise<UserNotificationRecord> {
+    const notification = await this.db.userNotification.create({
+      data: {
+        recipientUserId: input.recipientUserId,
+        actorUserId: input.actorUserId,
+        type: input.type,
+        contextType: "PITCH_BOOKING",
+        contextId: input.bookingId,
+        createdAt: input.createdAt,
+      },
+    });
+    return toRecord({
+      ...notification,
+      contextType: parseNotificationContextType(notification.contextType),
     });
   }
 

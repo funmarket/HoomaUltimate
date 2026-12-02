@@ -5,6 +5,8 @@ import { useAnchoredPopover } from "@hooma/ui";
 
 function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
+  if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
   if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";
@@ -44,9 +46,11 @@ function notificationDetail(
 export function UserNotificationControl({
   enabled,
   telegramRuntime = false,
+  onNavigate,
 }: {
   readonly enabled: boolean;
   readonly telegramRuntime?: boolean;
+  readonly onNavigate?: (href: string) => void;
 }) {
   const { api } = useHoomaFrontend();
   const [items, setItems] = useState<readonly UserNotificationItem[]>([]);
@@ -88,12 +92,12 @@ export function UserNotificationControl({
   }, [api, enabled]);
 
   async function markRead(item: UserNotificationItem) {
-    if (item.readAt !== null) return;
+    if (item.readAt !== null) return true;
     try {
       await api.notifications.markRead(item.id);
     } catch {
       void load();
-      return;
+      return false;
     }
     setItems((current) =>
       current.map((entry) =>
@@ -101,12 +105,16 @@ export function UserNotificationControl({
       ),
     );
     setUnreadCount((current) => Math.max(0, current - 1));
+    return true;
   }
 
   async function selectNotification(item: UserNotificationItem) {
     setActionError("");
     if (item.type !== "PASSWORD_RECOVERY") {
-      await markRead(item);
+      if (item.actionHref && (await markRead(item))) {
+        if (onNavigate) onNavigate(item.actionHref);
+        else window.location.assign(item.actionHref);
+      } else if (!item.actionHref) await markRead(item);
       return;
     }
     if (recoveryCodes[item.id]) return;

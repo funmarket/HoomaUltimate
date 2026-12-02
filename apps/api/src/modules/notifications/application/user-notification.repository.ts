@@ -10,8 +10,22 @@ export type ModerationNotificationType =
   | "MODERATION_SANCTION_CLEARED";
 
 export type UserNotificationType =
-  WhistleNotificationType | ModerationNotificationType | "PASSWORD_RECOVERY";
-export type UserNotificationContextType = "USER_DIRECT" | "RIDE";
+  | WhistleNotificationType
+  | ModerationNotificationType
+  | "PASSWORD_RECOVERY"
+  | "PITCH_BOOKING_CREATED"
+  | "PITCH_BOOKING_CANCELLED";
+export type UserNotificationContextType =
+  | "COMMUNITY"
+  | "EVENT"
+  | "ATHLETES"
+  | "TEAM"
+  | "RIDE"
+  | "ULTRAS"
+  | "GAMER_SQUAD"
+  | "GAMER_DIRECT"
+  | "USER_DIRECT"
+  | "PITCH_BOOKING";
 export type UserNotificationReadOutcome = "marked_read" | "already_read" | "not_found";
 
 export type UserNotificationRecord = {
@@ -50,6 +64,13 @@ export interface UserNotificationRepository {
     recipientUserId: string;
     createdAt: Date;
     expiresAt: Date;
+  }): Promise<UserNotificationRecord>;
+  createPitchBookingNotification(input: {
+    recipientUserId: string;
+    actorUserId: string;
+    bookingId: string;
+    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED";
+    createdAt: Date;
   }): Promise<UserNotificationRecord>;
   findActivePasswordRecoveryNotification(
     recipientUserId: string,
