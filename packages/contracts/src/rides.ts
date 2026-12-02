@@ -5,6 +5,26 @@ const idSchema = z.string().trim().min(1);
 const areaLabelSchema = z.string().trim().min(1).max(160);
 const noteSchema = z.string().trim().max(1200).optional().nullable();
 const vehicleFieldSchema = z.string().trim().max(80).optional().nullable();
+const privateLocationSchema = z
+  .object({
+    label: z.string().trim().min(1).max(240),
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+  })
+  .strict();
+
+export const ridePrivateLocationInputSchema = privateLocationSchema;
+export const ridePrivateLocationSchema = privateLocationSchema;
+export const rideLocationSearchResultSchema = privateLocationSchema;
+export const rideLocationSearchInputSchema = z
+  .object({ query: z.string().trim().min(1).max(200) })
+  .strict();
+export const rideLocationReverseInputSchema = z
+  .object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+  })
+  .strict();
 
 export const RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC = "ride.vehicle-photo.delete-object";
 
@@ -59,7 +79,14 @@ export const rideCompensationTermsSchema = z.union([
   rideRequestCompensationTermsSchema,
 ]);
 
-export const rideOfferStatusSchema = z.enum(["OPEN", "FULL", "DEPARTED", "CANCELLED", "COMPLETED"]);
+export const rideOfferStatusSchema = z.enum([
+  "OPEN",
+  "FULL",
+  "DEPARTED",
+  "CANCELLED",
+  "EXPIRED",
+  "COMPLETED",
+]);
 
 export const rideRequestStatusSchema = z.enum([
   "OPEN",
@@ -77,20 +104,36 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
-export const rideDestinationSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("EVENT"),
-    eventId: idSchema,
-  }),
-  z.object({
-    type: z.literal("PLACE"),
-    placeId: idSchema,
-  }),
-  z.object({
-    type: z.literal("CUSTOM"),
-    customDestinationLabel: areaLabelSchema,
-  }),
-]);
+export const rideDestinationSchema = z
+  .discriminatedUnion("type", [
+    z
+      .object({
+        type: z.literal("EVENT"),
+        eventId: idSchema,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("PLACE"),
+        placeId: idSchema,
+      })
+      .strict(),
+    z.object({
+      type: z.literal("CUSTOM"),
+      customDestinationLabel: areaLabelSchema,
+      latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+      longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+    }),
+  ])
+  .superRefine((destination, context) => {
+    if (destination.type !== "CUSTOM") return;
+    if ((destination.latitude == null) !== (destination.longitude == null)) {
+      context.addIssue({
+        code: "custom",
+        message: "Both destination coordinates are required together",
+      });
+    }
+  });
 
 export const rideDestinationColumnsSchema = z
   .object({
@@ -122,6 +165,7 @@ export const rideOfferCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   originAreaLabel: areaLabelSchema,
+  originLocation: ridePrivateLocationInputSchema.nullable().optional(),
   departureAt: z.string().datetime(),
   totalSeats: z.number().int().positive(),
   compensationTerms: rideOfferCompensationTermsSchema.default({ type: "FREE" }),
@@ -163,6 +207,7 @@ export const rideRequestCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   pickupAreaLabel: areaLabelSchema,
+  pickupLocation: ridePrivateLocationInputSchema.nullable().optional(),
   desiredDepartureAt: z.string().datetime(),
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
@@ -177,11 +222,20 @@ export const rideParticipationRequestSchema = z.object({
   seatCount: z.number().int().positive(),
 });
 
-export const rideMeetingPointInputSchema = z.object({
-  label: z.string().trim().min(1).max(240),
-  latitude: z.number().min(-90).max(90).optional().nullable(),
-  longitude: z.number().min(-180).max(180).optional().nullable(),
-});
+export const rideMeetingPointInputSchema = z
+  .object({
+    label: z.string().trim().min(1).max(240),
+    latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+    longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+  })
+  .superRefine((value, context) => {
+    if ((value.latitude == null) !== (value.longitude == null)) {
+      context.addIssue({
+        code: "custom",
+        message: "Latitude and longitude must be supplied together",
+      });
+    }
+  });
 
 export const rideDestinationSummarySchema = z.discriminatedUnion("type", [
   z.object({
@@ -271,6 +325,11 @@ export const rideMeetingPointSchema = z.object({
 export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   driverUserId: idSchema,
   participations: z.array(rideParticipationForDriverSchema),
+  customDestinationLocation: publicRideMapLocationSchema
+    .pick({ latitude: true, longitude: true })
+    .nullable()
+    .optional(),
+  originLocation: ridePrivateLocationSchema.nullable().optional(),
 });
 
 export const publicRideRequestSchema = z.object({
@@ -307,6 +366,11 @@ export const rideRequestOwnerAudienceSchema = z.discriminatedUnion("scope", [
 export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
   requesterUserId: idSchema,
   audience: rideRequestOwnerAudienceSchema,
+  customDestinationLocation: publicRideMapLocationSchema
+    .pick({ latitude: true, longitude: true })
+    .nullable()
+    .optional(),
+  pickupLocation: ridePrivateLocationSchema.nullable().optional(),
 });
 
 export const publicRideOfferListSchema = z.object({
@@ -390,6 +454,8 @@ export type RideRequestCreateInput = z.input<typeof rideRequestCreateSchema>;
 export type RideRequestUpdateInput = z.input<typeof rideRequestUpdateSchema>;
 export type RideParticipationRequestInput = z.infer<typeof rideParticipationRequestSchema>;
 export type RideMeetingPointInput = z.infer<typeof rideMeetingPointInputSchema>;
+export type RidePrivateLocation = z.infer<typeof ridePrivateLocationSchema>;
+export type RideLocationSearchResult = z.infer<typeof rideLocationSearchResultSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;
 export type PublicRideMapLocation = z.infer<typeof publicRideMapLocationSchema>;
