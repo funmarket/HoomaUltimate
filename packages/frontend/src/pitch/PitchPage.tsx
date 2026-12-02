@@ -223,8 +223,6 @@ export function PitchPage() {
         scopedAttempt,
         idempotencyKey,
         created.id,
-      );
-      setBookingMessage(
         isPaidReservation
           ? "Your reservation is reserved unpaid. The venue owner will confirm after receiving payment."
           : "Your reservation is confirmed.",
