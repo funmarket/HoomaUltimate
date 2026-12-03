@@ -7,34 +7,12 @@ import {
   readLoginMethods,
   useHoomaFrontend,
 } from "@hooma/frontend";
-import { AppearanceSettings, type AppearanceMode } from "@hooma/ui";
+import { AppearanceSettings } from "@hooma/ui";
 import { useAccount } from "../account/AccountProvider";
-import { getWebAppearanceMode, saveWebAppearanceMode } from "./theme";
-
-const WEB_CHOICES = [
-  {
-    value: "system",
-    label: "System theme",
-    description: "Use HOOMA's default black system appearance.",
-  },
-  {
-    value: "dark",
-    label: "Pitch black / gold",
-    description: "Use HOOMA's primary dark football presentation.",
-  },
-  {
-    value: "light",
-    label: "Light",
-    description: "Use a bright high-contrast HOOMA presentation.",
-  },
-] as const satisfies readonly {
-  value: AppearanceMode;
-  label: string;
-  description: string;
-}[];
+import { webAppearanceChoices, getWebAppearanceMode, saveWebAppearanceMode } from "./theme";
 
 export function SettingsPage() {
-  const [mode, setMode] = useState<AppearanceMode>(() => getWebAppearanceMode());
+  const [mode, setMode] = useState<string>(() => getWebAppearanceMode());
   const { me, loading: accountLoading, refresh } = useAccount();
   const { transport } = useHoomaFrontend();
   const [methods, setMethods] = useState<LoginMethodsResponse | null>(null);
@@ -68,7 +46,7 @@ export function SettingsPage() {
     };
   }, [me, transport]);
 
-  function updateMode(nextMode: AppearanceMode) {
+  function updateMode(nextMode: string) {
     setMode(nextMode);
     saveWebAppearanceMode(nextMode);
   }
@@ -134,7 +112,7 @@ export function SettingsPage() {
   return (
     <div className="hooma-lane--content">
       <div className="settings-stack">
-        <AppearanceSettings mode={mode} choices={WEB_CHOICES} onChange={updateMode} />
+        <AppearanceSettings mode={mode} choices={webAppearanceChoices()} onChange={updateMode} />
 
         <section className="auth-card" aria-labelledby="login-methods-title">
           <p className="eyebrow">SIGN-IN &amp; SECURITY</p>

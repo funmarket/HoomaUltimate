@@ -25,7 +25,7 @@ export type {
 export { HoomaBottomNav, PRIMARY_NAV_ITEMS } from "./navigation/HoomaBottomNav.js";
 export type { HoomaBottomNavProps } from "./navigation/HoomaBottomNav.js";
 export { AppearanceSettings } from "./settings/AppearanceSettings.js";
-export type { AppearanceMode } from "./settings/AppearanceSettings.js";
+export type { AppearanceChoice } from "./settings/AppearanceSettings.js";
 export { HomeGatewayCard } from "./home/HomeGatewayCard.js";
 export { HomeGatewayGrid } from "./home/HomeGatewayGrid.js";
 export type { HomeGatewayGridProps } from "./home/HomeGatewayGrid.js";

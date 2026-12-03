@@ -1,13 +1,17 @@
-export type AppearanceMode = "system" | "telegram" | "dark" | "light";
+export interface AppearanceChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly description: string;
+}
 
 export function AppearanceSettings({
   mode,
   choices,
   onChange,
 }: {
-  readonly mode: AppearanceMode;
-  readonly choices: readonly { value: AppearanceMode; label: string; description: string }[];
-  readonly onChange: (mode: AppearanceMode) => void;
+  readonly mode: string;
+  readonly choices: readonly AppearanceChoice[];
+  readonly onChange: (mode: string) => void;
 }) {
   return (
     <section className="hooma-settings-panel">
@@ -18,7 +22,7 @@ export function AppearanceSettings({
           <button
             key={choice.value}
             type="button"
-            className="hooma-settings-option"
+            className="hooma-settings-option hooma-outline-control"
             role="radio"
             aria-checked={mode === choice.value}
             onClick={() => onChange(choice.value)}

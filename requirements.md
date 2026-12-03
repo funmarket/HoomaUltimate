@@ -267,6 +267,15 @@ The product-owner-approved app-wide visual foundation is canonical here. New or 
 - normal mobile baselines use 24px page titles, 20px section titles, 17px card titles, 16px body text, 14px metadata, 12px eyebrows/readability floor, 48px controls/touch targets, 18px card radius, and 14px control radius;
 - pages may scroll vertically and repeatable rails may scroll horizontally; meaningful copy, controls, and cards must not be shrunk merely to fit one viewport.
 
+The shared appearance selector exposes System (HOOMA's black default, independent of the device),
+white Light, EVOLVE Green, Pillars Dark and Carbon Dark. The standalone Pitch Black / Gold
+selection is retired; a saved legacy dark choice falls back to System. Palettes supply color roles,
+not different layouts, content or application behavior. Standard shared actions use a transparent
+interior, a thin outline and visible keyboard focus; selected controls have a cue other than color
+alone. Use flat surfaces and keep the existing 48px phone target. The Teams discovery search panel
+is the single football-green surface exception in the initial shared-control scope; Play has no
+separate palette. Retire legacy Light overrides only when the shared treatment replaces them.
+
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 
 ## 3.4 Telegram experience

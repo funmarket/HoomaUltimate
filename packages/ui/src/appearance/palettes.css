@@ -1,0 +1,82 @@
+/* Only color roles vary with appearance. Existing feature colors migrate through the aliases. */
+:root {
+  --hooma-palette-canvas: #000000;
+  --hooma-palette-surface: #111212;
+  --hooma-palette-raised: #1b1d1c;
+  --hooma-palette-text: #f5f4ef;
+  --hooma-palette-muted: #b8b5ad;
+  --hooma-palette-outline: #666b67;
+  --hooma-palette-accent: #aef02f;
+  --hooma-palette-focus: #b4ddff;
+  --hooma-palette-sport: #00261b;
+}
+
+:root[data-theme="light"] {
+  --hooma-palette-surface: #ffffff;
+  --hooma-palette-raised: #f2f5f3;
+  --hooma-palette-text: #192330;
+  --hooma-palette-muted: #505b66;
+  --hooma-palette-outline: #778577;
+  --hooma-palette-accent: #286442;
+  --hooma-palette-focus: #0862b5;
+  --hooma-palette-sport: var(--hooma-palette-surface);
+}
+
+:root[data-appearance="evolve-green"] {
+  --hooma-palette-surface: #131d17;
+  --hooma-palette-raised: #1b2920;
+  --hooma-palette-text: #eff5f0;
+  --hooma-palette-muted: #a7b8ad;
+  --hooma-palette-outline: #65796a;
+  --hooma-palette-accent: #75e4a1;
+}
+
+:root[data-appearance="pillars-dark"] {
+  --hooma-palette-surface: #151b1e;
+  --hooma-palette-raised: #1d2529;
+  --hooma-palette-text: #f0f3f4;
+  --hooma-palette-muted: #b4c0c5;
+  --hooma-palette-outline: #657780;
+  --hooma-palette-accent: #82b9f5;
+}
+
+:root[data-appearance="carbon-dark"] {
+  --hooma-palette-surface: #101010;
+  --hooma-palette-raised: #212121;
+  --hooma-palette-text: #f5f5f5;
+  --hooma-palette-muted: #b6b6b6;
+  --hooma-palette-outline: #717171;
+  --hooma-palette-accent: #83b1ff;
+}
+
+:root[data-theme="dark"]:not([data-appearance="system"]) {
+  --app-bg: var(--hooma-palette-canvas);
+  --app-bg-raised: var(--hooma-palette-raised);
+  --app-surface: var(--hooma-palette-surface);
+  --app-text: var(--hooma-palette-text);
+  --app-text-strong: var(--hooma-palette-text);
+  --app-text-secondary: var(--hooma-palette-muted);
+  --app-text-caption: var(--hooma-palette-muted);
+  --app-line: var(--hooma-palette-outline);
+  --app-line-strong: var(--hooma-palette-outline);
+  --app-outline: var(--hooma-palette-outline);
+  --app-outline-gold: transparent;
+  --hooma-ui-bg: var(--hooma-palette-canvas);
+  --hooma-ui-surface: var(--hooma-palette-surface);
+  --hooma-ui-surface-raised: var(--hooma-palette-raised);
+  --hooma-ui-text: var(--hooma-palette-text);
+  --hooma-ui-text-description: var(--hooma-palette-text);
+  --hooma-ui-text-meta: var(--hooma-palette-muted);
+  --hooma-ui-text-placeholder: var(--hooma-palette-muted);
+  --hooma-ui-outline: var(--hooma-palette-outline);
+  --hooma-ui-accent: var(--hooma-palette-accent);
+  --hooma-chrome-bg: var(--hooma-palette-canvas);
+  --hooma-chrome-surface: var(--hooma-palette-surface);
+  --hooma-chrome-text: var(--hooma-palette-text);
+  --hooma-chrome-muted: var(--hooma-palette-muted);
+  --hooma-chrome-border: var(--hooma-palette-outline);
+}
+
+:root[data-theme="dark"]:not([data-appearance="system"]) body {
+  background: var(--hooma-palette-canvas);
+}

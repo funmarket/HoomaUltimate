@@ -6,15 +6,15 @@ const themeCss = new URL("../apps/web/src/theme.css", import.meta.url);
 const themeRuntime = new URL("../apps/web/src/settings/theme.ts", import.meta.url);
 const indexHtml = new URL("../apps/web/index.html", import.meta.url);
 
-test("System dark remains distinct from the inherited explicit dark palette", async () => {
+test("System dark remains the default and Settings does not redefine it", async () => {
   const [css, runtime, html] = await Promise.all([
     readFile(themeCss, "utf8"),
     readFile(themeRuntime, "utf8"),
     readFile(indexHtml, "utf8"),
   ]);
 
-  assert.match(runtime, /dataset\.appearance = mode/);
-  assert.match(html, /document\.documentElement\.dataset\.appearance = mode/);
+  assert.match(runtime, /window\.hoomaAppearance\?\.current/);
+  assert.match(html, /<script src="\/hooma-appearance\.js"><\/script>/);
   assert.match(css, /:root\s*\{[\s\S]*--app-bg:\s*#070808/);
   assert.match(css, /:root\[data-appearance="system"\]\[data-theme="dark"\]/);
   assert.doesNotMatch(css, /:root\[data-appearance="dark"\]/);

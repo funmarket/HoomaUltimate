@@ -46,8 +46,10 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
 });
 
 test("Play keeps four section tabs aligned in one row on phones", async () => {
-  const [playCss, playerListingCss] = await Promise.all([
+  const [playCss, controls, page, playerListingCss] = await Promise.all([
     read("packages/frontend/src/events/play.css"),
+    read("packages/ui/src/appearance/controls.css"),
+    read("packages/frontend/src/events/PlayPage.tsx"),
     read("packages/frontend/src/events/play-player-listing.css"),
   ]);
 
@@ -57,18 +59,11 @@ test("Play keeps four section tabs aligned in one row on phones", async () => {
   );
   assert.match(
     playCss,
-    /@media \(max-width:\s*620px\)\s*\{\s*\.play-view-tabs--four\s*\{\s*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);\s*\}\s*\.play-page \.play-view-tabs--four \.play-view-tab\s*\{[^}]*min-height:\s*48px;[^}]*padding-inline:\s*2px;/,
-  );
-  assert.match(
-    playCss,
     /\.play-view-tabs--three\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
   );
-
-  const listingTabRule = playerListingCss.match(
-    /\.play-page \.play-view-tabs,\s*\.play-page \.play-view-tabs--three\s*\{([^}]*)\}/,
-  )?.[1];
-  assert.ok(listingTabRule, "existing Play pill presentation must remain");
-  assert.doesNotMatch(listingTabRule, /(?:display|grid-template-columns)\s*:/);
+  assert.equal((page.match(/className="play-view-tab hooma-outline-control"/g) ?? []).length, 4);
+  assert.match(controls, /min-block-size:\s*var\(--hooma-ui-touch-target\)/);
+  assert.doesNotMatch(playerListingCss, /\.play-page \.play-view-tab/);
 });
 
 test("Play detail and Open Matches use the authenticated Play API authority", async () => {

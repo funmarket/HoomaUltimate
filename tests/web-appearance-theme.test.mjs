@@ -1,116 +1,89 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 
-const storage = new Map();
-let prefersLight = false;
-
-Object.defineProperty(globalThis, "window", {
-  configurable: true,
-  value: {
-    localStorage: {
-      getItem(key) {
-        return storage.get(key) ?? null;
-      },
-      setItem(key, value) {
-        storage.set(key, value);
+function boot(initial, blocked = false) {
+  const meta = {};
+  const root = {
+    dataset: {},
+    style: {
+      setProperty(key, value) {
+        this[key] = value;
       },
     },
-    matchMedia() {
+  };
+  let saved = initial;
+  const window = {
+    get localStorage() {
+      if (blocked) throw Error("Storage unavailable");
       return {
-        get matches() {
-          return prefersLight;
+        getItem: () => saved,
+        setItem: (_key, value) => {
+          saved = value;
         },
-        addEventListener() {},
       };
     },
-  },
-});
-
-Object.defineProperty(globalThis, "document", {
-  configurable: true,
-  value: {
-    documentElement: {
-      dataset: {},
-      style: {},
-    },
-  },
-});
-
-const theme = await import("../apps/web/src/settings/theme.ts");
-
-test("System is the default when no web appearance is saved", () => {
-  storage.clear();
-  assert.equal(theme.getWebAppearanceMode(), "system");
-});
-
-test("removed or unknown saved appearances fall back to System", () => {
-  storage.clear();
-  storage.set("hooma-web-appearance", "future-pitch");
-  assert.equal(theme.getWebAppearanceMode(), "system");
-
-  storage.set("hooma-web-appearance", "unknown-theme");
-  assert.equal(theme.getWebAppearanceMode(), "system");
-});
-
-test("System stays dark even when the browser prefers light", () => {
-  storage.clear();
-  prefersLight = true;
-  theme.saveWebAppearanceMode("system");
-  assert.equal(document.documentElement.dataset.appearance, "system");
-  assert.equal(document.documentElement.dataset.theme, "dark");
-  assert.equal(document.documentElement.style.colorScheme, "dark");
-
-  prefersLight = false;
-  theme.applyWebAppearanceMode("system");
-  assert.equal(document.documentElement.dataset.theme, "dark");
-  assert.equal(document.documentElement.style.colorScheme, "dark");
-});
-
-test("Light remains an explicit opt-in appearance", () => {
-  storage.clear();
-  theme.saveWebAppearanceMode("light");
-  assert.equal(document.documentElement.dataset.appearance, "light");
-  assert.equal(document.documentElement.dataset.theme, "light");
-  assert.equal(document.documentElement.style.colorScheme, "light");
-});
-
-test("Settings exposes only System, dark, and light web appearances", async () => {
-  const source = await readFile(
-    new URL("../apps/web/src/settings/SettingsPage.tsx", import.meta.url),
-    "utf8",
+  };
+  const document = {
+    documentElement: root,
+    querySelector: () => ({
+      setAttribute: (k, v) => {
+        meta[k] = v;
+      },
+    }),
+  };
+  runInNewContext(
+    readFileSync(new URL("../apps/web/public/hooma-appearance.js", import.meta.url), "utf8"),
+    { window, document },
   );
-  const values = [...source.matchAll(/value: "([^"]+)"/g)].map((match) => match[1]);
+  return { controller: window.hoomaAppearance, root, meta, stored: () => saved };
+}
 
-  assert.deepEqual(values, ["system", "dark", "light"]);
-  assert.match(source, /label: "Pitch black \/ gold"/);
-  assert.match(source, /description: "Use HOOMA's default black system appearance\."/);
-  assert.doesNotMatch(source, /future-pitch|FUTURE PITCH/i);
+test("the synchronous appearance owner restores every palette and migrates the retired dark choice", () => {
+  const choices = {
+    system: "#000000",
+    light: "#ffffff",
+    "evolve-green": "#080f0b",
+    "pillars-dark": "#0b0f11",
+    "carbon-dark": "#000000",
+  };
+  assert.deepEqual(
+    Array.from(boot().controller.choices, ({ value }) => value),
+    Object.keys(choices),
+  );
+  for (const [mode, canvas] of Object.entries(choices)) {
+    const { root, meta, controller } = boot(mode);
+    assert.equal(controller.current, mode);
+    assert.equal(root.dataset.appearance, mode);
+    assert.equal(root.dataset.theme, mode === "light" ? "light" : "dark");
+    assert.equal(root.style.colorScheme, root.dataset.theme);
+    assert.equal(root.style.backgroundColor, canvas);
+    assert.equal(meta.content, canvas);
+  }
+  for (const old of ["dark", undefined, "unknown", "__proto__"])
+    assert.equal(boot(old).controller.current, "system");
+  assert.equal(boot("dark").stored(), "system");
 });
 
-test("System is dark before the app bundle without a white theme flash", async () => {
-  const source = await readFile(new URL("../apps/web/index.html", import.meta.url), "utf8");
-  const initializer = source.indexOf("hooma-web-appearance");
-  const moduleEntry = source.indexOf('src="/src/main.tsx"');
-
-  assert.ok(initializer >= 0);
-  assert.ok(moduleEntry > initializer);
-  assert.match(source, /mode === "system" \? "dark" : mode/);
-  assert.doesNotMatch(source, /prefers-color-scheme/);
-  assert.doesNotMatch(source, /future-pitch/i);
+test("a denied storage operation never blocks the default or an in-session theme switch", () => {
+  const { root, controller } = boot("light", true);
+  assert.equal(controller.current, "system");
+  controller.set("carbon-dark");
+  assert.equal(root.dataset.appearance, "carbon-dark");
+  controller.set("not-a-choice");
+  assert.equal(controller.current, "carbon-dark");
 });
 
-test("root System-dark stylesheet is true black", async () => {
-  const source = await readFile(new URL("../apps/web/src/theme.css", import.meta.url), "utf8");
-
-  assert.doesNotMatch(source, /future-pitch/i);
-  assert.doesNotMatch(source, /--electric-blue|--bg-deep|--lime-bright/);
-  assert.doesNotMatch(source, /:root\[data-appearance="dark"\]/);
-  assert.match(source, /:root\[data-appearance="system"\]\[data-theme="dark"\]/);
-  assert.match(source, /--app-bg:\s*#000000/);
+test("Settings and first paint share one resolver", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const html = read("../apps/web/index.html");
+  const startup = html.indexOf('<script src="/hooma-appearance.js"></script>');
+  assert.ok(startup > 0 && startup < html.indexOf('src="/src/main.tsx"'));
+  assert.doesNotMatch(html, /localStorage/);
   assert.match(
-    source,
-    /:root\[data-appearance="system"\]\[data-theme="dark"\] body\s*\{\s*background:\s*#000000/,
+    read("../apps/web/src/settings/SettingsPage.tsx"),
+    /choices=\{webAppearanceChoices\(\)\}/,
   );
-  assert.match(source, /:root\[data-theme="light"\]/);
+  assert.match(read("../apps/web/src/settings/theme.ts"), /window\.hoomaAppearance\?\.set\(mode\)/);
 });

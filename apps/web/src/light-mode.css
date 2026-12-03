@@ -9,12 +9,12 @@
 /* Application canvas, shared surfaces, controls and feedback. */
 :root[data-theme="light"] {
   color: #262626;
-  background: #f0f2f5;
+  background: var(--hooma-palette-canvas);
 }
 
 :root[data-theme="light"] body {
   color: #262626;
-  background: #f0f2f5;
+  background: var(--hooma-palette-canvas);
 }
 
 :root[data-theme="light"] :is(.panel, .state-card, .auth-card, .control-room) {
@@ -24,17 +24,17 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="light"] :is(input, select, textarea) {
+:root[data-theme="light"] :is(input:not(.hooma-control-input), select, textarea) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #050505;
 }
 
-:root[data-theme="light"] :is(input, textarea)::placeholder {
+:root[data-theme="light"] :is(input:not(.hooma-control-input), textarea)::placeholder {
   color: #65676b;
 }
 
-:root[data-theme="light"] :is(input, select, textarea):focus-visible {
+:root[data-theme="light"] :is(input:not(.hooma-control-input), select, textarea):focus-visible {
   border-color: #0866ff;
   outline-color: #0866ff;
 }
@@ -225,23 +225,6 @@
 /* Play, availability, events and formation. */
 :root[data-theme="light"] .play-page {
   color: #262626;
-}
-
-:root[data-theme="light"] .play-page .play-view-tabs {
-  border-color: #dbdbdb;
-  background: #efefef;
-  box-shadow: inset 0 0 0 1px #ffffff;
-}
-
-:root[data-theme="light"] .play-page .play-view-tab {
-  border-color: transparent;
-  color: #65676b;
-}
-
-:root[data-theme="light"] .play-page .play-view-tab.is-active {
-  background: #2f6f3e;
-  color: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 :root[data-theme="light"] :is(.page-banner__action--play, .play-page .play-hero-pro__action) {
@@ -587,18 +570,23 @@
 }
 
 :root[data-theme="light"]
-  :is(.teams-page .field span, .team-card p, .team-section p, .team-discovery-card-pro p) {
+  :is(
+    .teams-page .field span:not(.hooma-field-label),
+    .team-card p,
+    .team-section p,
+    .team-discovery-card-pro p
+  ) {
   color: #65676b;
 }
 
 :root[data-theme="light"]
-  :is(.teams-page input, .teams-page select, .teams-tab, .teams-filter-chip) {
+  :is(.teams-page input:not(.hooma-control-input), .teams-page select, .teams-filter-chip) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
 }
 
-:root[data-theme="light"] :is(.teams-tab.active, .teams-filter-chip.active) {
+:root[data-theme="light"] .teams-filter-chip.active {
   border-color: #2f6f3e;
   background: #eaf5ed;
   color: #245c33;
@@ -1403,11 +1391,6 @@
 
 :root[data-theme="light"] .hooma-now__refresh-warning {
   color: #a33c00;
-}
-
-/* Keep each appearance choice visibly bounded on the white Settings surface. */
-:root[data-theme="light"] .hooma-settings-option {
-  border-color: #8a8d91;
 }
 
 /* Navigation icons inherit each Light action's readable active/inactive color. */

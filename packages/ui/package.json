@@ -21,6 +21,8 @@
       "types": "./src/index.tsx",
       "default": "./dist/index.js"
     },
-    "./bottom-nav.css": "./src/navigation/bottom-nav.css"
+    "./bottom-nav.css": "./src/navigation/bottom-nav.css",
+    "./palettes.css": "./src/appearance/palettes.css",
+    "./controls.css": "./src/appearance/controls.css"
   }
 }
