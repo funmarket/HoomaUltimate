@@ -147,12 +147,12 @@ export function PitchCalendarMonthGrid({
                     ? ["is-blocked"]
                     : []),
                 ]
-              : ["is-closed"];
+              : [];
           const label = ownerDay
             ? `${pitchCalendarDateLabel(date)}, ${ownerDay.availableCount} available, ${ownerDay.reservedUnpaidCount} reserved unpaid, ${ownerDay.reservedPaidCount} reserved paid, ${ownerDay.confirmedFreeCount} confirmed free, ${ownerDay.completedCount} completed, ${ownerDay.blockedCount} blocked${ownerDay.closed ? ", closed" : ""}`
             : publicDay
               ? `${pitchCalendarDateLabel(date)}, ${publicDay.status.toLowerCase()}, ${publicDay.availableCount} available`
-              : `${pitchCalendarDateLabel(date)}, loading details`;
+              : `${pitchCalendarDateLabel(date)}, ${loading ? "loading details" : "availability unknown"}`;
           return (
             <div className="pitch-owner-calendar__cell" key={date}>
               <button
@@ -161,7 +161,7 @@ export function PitchCalendarMonthGrid({
                 aria-label={label}
                 aria-pressed={selected}
                 onClick={() => onSelectDate(date)}
-                disabled={loading}
+                disabled={audience === "OWNER" && loading}
               >
                 <span>{dateNumber(date)}</span>
                 <span className="pitch-owner-calendar__markers" aria-hidden="true">

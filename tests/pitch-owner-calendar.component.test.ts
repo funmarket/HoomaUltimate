@@ -5,7 +5,7 @@ import {
   pitchVenueLocalDateTimeToIso,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
-test("Pitch owner calendar loads field data, navigates months and expands one authorized booking card", async () => {
+test("Pitch owner calendar loads field data, navigates months and expands one authorized booking card and resolves Today at click time", async (t) => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
   });
@@ -17,6 +17,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
   const blockBodies: Record<string, unknown>[] = [];
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-15T22:59:00Z") });
   const today = pitchCalendarToday("Africa/Tunis");
   const todayMonth = today.slice(0, 7);
   const slotStart = `${today}T10:00:00.000Z`;
@@ -260,6 +261,14 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     await waitFor(() =>
       assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/month"))),
     );
+    t.mock.timers.setTime(new Date("2030-06-15T23:01:00Z").getTime());
+    fireEvent.click(view.getByRole("button", { name: "Today" }));
+    await waitFor(() =>
+      assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-16"))),
+    );
+    const selected = view.getByRole("button", { pressed: true });
+    assert.equal(selected.querySelector("span")?.textContent, "16");
+    assert.ok(selected.classList.contains("is-today"));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

@@ -27,7 +27,7 @@ type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string 
 export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const today = useMemo(() => pitchCalendarToday(venueTimeZone), [venueTimeZone]);
+  const today = pitchCalendarToday(venueTimeZone);
   const [selectedDate, setSelectedDate] = useState(today);
   const [month, setMonth] = useState(() => pitchCalendarMonth(today));
   const [blockEditorPreset, setBlockEditorPreset] = useState<BlockEditorPreset | null>(null);
@@ -102,7 +102,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }
 
   function goToday() {
-    selectCalendarContext({ date: today, bookingId: null });
+    selectCalendarContext({ date: pitchCalendarToday(venueTimeZone), bookingId: null });
   }
 
   function toggleBooking(slot: PitchOwnerCalendarSlot) {
