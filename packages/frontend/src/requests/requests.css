@@ -100,80 +100,9 @@
 
 /* --- actions ---------------------------------------------------------- */
 
-.help-action {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding-inline: 18px;
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  background: #090a08;
-  color: var(--hooma-ui-text);
-  font: inherit;
-  font-size: var(--hooma-ui-body);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.help-action svg {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  color: currentColor;
-}
-
-.help-action:hover:not(:disabled) {
-  border-color: var(--hooma-ui-outline-hover);
-  background: var(--hooma-ui-surface-raised);
-}
-
-.help-action:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.help-action--primary {
-  border-color: var(--hooma-ui-accent);
-  color: var(--hooma-ui-accent);
-}
-
-.help-action--primary:hover:not(:disabled) {
-  border-color: var(--hooma-ui-accent);
-  background: color-mix(in srgb, var(--hooma-ui-accent) 6%, #090a08);
-}
-
-.requests-page__create-action,
-.requests-page__create-action:hover:not(:disabled) {
-  border-color: var(--hooma-palette-accent);
-  background: var(--hooma-palette-raised);
-  color: var(--hooma-palette-text);
-}
-
-.help-action--quiet {
-  background: transparent;
-  color: var(--hooma-ui-text-secondary);
-}
-
-.help-action--danger {
-  border-color: color-mix(in srgb, var(--app-danger) 55%, transparent);
-  color: var(--app-danger);
-}
-
-.help-action--danger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--app-danger) 72%, transparent);
-}
-
 /* --- focus ------------------------------------------------------------ */
 
 .help-tab:focus-visible,
-.help-action:focus-visible,
 .request-root-switch button:focus-visible,
 .request-quick-rail button:focus-visible,
 .request-card__primary:focus-visible,
@@ -1125,7 +1054,7 @@
 }
 
 .help-tab.is-active svg,
-.help-action--primary svg {
+.help-action.hooma-outline-control svg {
   color: currentColor;
 }
 

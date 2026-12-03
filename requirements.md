@@ -272,7 +272,11 @@ white Light, EVOLVE Green, Pillars Dark and Carbon Dark. The standalone Pitch Bl
 selection is retired; a saved legacy dark choice falls back to System. Palettes supply color roles,
 not different layouts, content or application behavior. Standard shared actions use a transparent
 interior, a thin outline and visible keyboard focus; selected controls have a cue other than color
-alone. Editable search and form controls use the page canvas with paired text, hint and border
+alone. Accent outlines identify primary actions; secondary actions use a neutral outline, and
+dangerous actions use the semantic danger outline and label. Disabled actions use a readable
+muted label and raised neutral fill rather than reducing the entire control's opacity. Shared
+actions preserve native button/link behavior, and existing grouped Teams and Play navigation
+remains intentionally distinct. Editable search and form controls use the page canvas with paired text, hint and border
 roles, even inside a raised or colored surface. A compound search field paints its canvas on the
 wrapper so its input and icon share one visible field. Use flat surfaces and keep the existing
 48px phone target. The Teams discovery search panel

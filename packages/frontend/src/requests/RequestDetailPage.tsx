@@ -385,7 +385,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
               <div className="request-action-row">
                 <button
                   type="button"
-                  className="help-action help-action--primary"
+                  className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                   disabled={Boolean(pendingAction)}
                   onClick={() => void transition("fulfill")}
                 >
@@ -393,7 +393,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
                 </button>
                 <button
                   type="button"
-                  className="help-action help-action--danger"
+                  className="help-action hooma-outline-control hooma-action hooma-outline-control--danger"
                   disabled={Boolean(pendingAction)}
                   onClick={() => void transition("cancel")}
                 >
@@ -417,7 +417,10 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
               Sign in to send a private coordination response to the Request manager.
             </p>
             {loginHref ? (
-              <a className="help-action help-action--primary" href={loginHref}>
+              <a
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+                href={loginHref}
+              >
                 Sign in to respond
               </a>
             ) : null}
@@ -440,7 +443,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
             />
             <div className="request-action-row">
               <button
-                className="help-action help-action--primary"
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                 type="submit"
                 disabled={pendingAction === "respond"}
               >

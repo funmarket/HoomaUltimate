@@ -202,7 +202,12 @@ test("Light converted cards override Dark-only body copy", async () => {
 test("Light action labels use accessible HOOMA green pairings", async () => {
   const light = await readFile(lightCss, "utf8");
 
-  assert.match(light, /\.hooma-form__submit[\s\S]*background:\s*#2f6f3e;[\s\S]*color:\s*#ffffff/);
+  assert.doesNotMatch(light, /\.hooma-form__submit/);
+  const forms = await readFile(
+    new URL("../packages/frontend/src/places/PlaceForm.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(forms, /hooma-outline-control hooma-action hooma-outline-control--primary/);
   assert.match(
     light,
     /\.profile-edit-form button[\s\S]*border-color:\s*#2f6f3e;[\s\S]*color:\s*#245c33/,

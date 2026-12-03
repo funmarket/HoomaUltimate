@@ -55,13 +55,13 @@
 
 :root[data-theme="light"]
   :is(
-    .auth-card button,
+    .auth-card button:where(:not(.hooma-outline-control)),
     .control-room button,
     .admin-link,
     .event-form__primary-action,
     .event-actions button,
     .chat-compose button,
-    .panel > button
+    .panel > button:where(:not(.hooma-outline-control))
   ) {
   border-color: #2f6f3e;
   background: #2f6f3e;
@@ -761,7 +761,7 @@
 
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  :is(button:not(.primary)) {
+  button:where(:not(.primary, .hooma-outline-control)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -807,18 +807,10 @@
   color: var(--hooma-field-ink);
 }
 
-:root[data-theme="light"]
-  .requests-page
-  :is(.help-filter, .help-action:not(.help-action--primary)) {
+:root[data-theme="light"] .requests-page .help-filter {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
-}
-
-:root[data-theme="light"] .requests-page .help-action--primary {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
 }
 
 /* Gear Up. */
@@ -930,7 +922,7 @@
 
 :root[data-theme="light"]
   :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
-  :is(button:not(.primary)) {
+  button:where(:not(.primary, .hooma-outline-control)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -1054,13 +1046,6 @@
 }
 
 :root[data-theme="light"]
-  :is(.pitch-form-page .hooma-form__submit, .pitch-form-page .hooma-form__secondary-action) {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
-}
-
-:root[data-theme="light"]
   :is(.pitch-action--primary, .pitch-detail-action--primary, .pitch-detail-action--secondary) {
   border-color: #0866ff;
   background: #ffffff;
@@ -1094,13 +1079,6 @@
   border-color: #0866ff;
   background: #e7f3ff;
   color: #0866ff;
-}
-
-:root[data-theme="light"]
-  :is(.requests-page__create-action, .requests-page__create-action:hover:not(:disabled)) {
-  border-color: #15803d;
-  background: #e9fbf0;
-  color: #15803d;
 }
 
 /* Communities and membership. Images may supply their own backgrounds; their
@@ -1448,7 +1426,7 @@
   color: #65676b;
 }
 
-:root[data-theme="light"] :is(.help-tab.is-active, .help-action--primary) svg {
+:root[data-theme="light"] .help-tab.is-active svg {
   color: currentcolor;
 }
 
@@ -1892,13 +1870,7 @@
   color: #b91c1c;
 }
 
-/* Shared forms and Profile actions use readable HOOMA green pairings. */
-:root[data-theme="light"] .hooma-form__submit {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
-}
-
+/* Profile actions use readable HOOMA green pairings. */
 :root[data-theme="light"]
   :is(.profile-edit-form button, .public-profile-contact button, .profile-gamer-note a) {
   border-color: #2f6f3e;

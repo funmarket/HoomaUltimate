@@ -127,6 +127,7 @@ test("shared palette text and outlines contrast against the canvas, card and foo
         ["muted", 4.5],
         ["outline", 3],
         ["accent", 3],
+        ["danger", 4.5],
       ]) {
         assert.ok(
           contrast(palette[role], background) >= minimum,
@@ -238,9 +239,36 @@ test("verified search and form owners use the same canvas rather than their encl
     light,
     /\.requests-page :is\(input, select, textarea\) \{[^}]*background: var\(--hooma-field-fill\);/,
   );
-  const requests = read("packages/frontend/src/requests/requests.css");
-  assert.match(
-    requests,
-    /\.requests-page__create-action:hover:not\(:disabled\) \{[^}]*background: var\(--hooma-palette-raised\);[^}]*color: var\(--hooma-palette-text\);/,
+});
+
+test("shared outline actions cover resting, selected, hovered, disabled and focus states", () => {
+  const controls = readFileSync(
+    new URL("../packages/ui/src/appearance/controls.css", import.meta.url),
+    "utf8",
   );
+  assert.match(controls, /min-block-size: var\(--hooma-ui-touch-target\)/);
+  assert.match(
+    controls,
+    /\.hooma-outline-control--primary \{[^}]*--hooma-action-border: var\(--hooma-palette-accent\)/,
+  );
+  assert.match(
+    controls,
+    /\.hooma-outline-control--danger \{[^}]*--hooma-action-ink: var\(--hooma-palette-danger\)/,
+  );
+  assert.match(controls, /\[aria-pressed="true"\] \{[^}]*text-decoration: underline/);
+  assert.match(controls, /\.hooma-outline-control:focus-visible \{[^}]*outline: 2px solid/);
+  assert.match(controls, /not\(\[aria-disabled="true"\]\):hover/);
+  const disabled = controls
+    .split('.hooma-outline-control:is(:disabled, [aria-disabled="true"]) {')[1]
+    .split("}")[0];
+  assert.match(disabled, /color: var\(--hooma-palette-muted\)/);
+  assert.match(disabled, /background: var\(--hooma-palette-raised\)/);
+  assert.doesNotMatch(disabled, /opacity/);
+});
+
+test("legacy panel rules do not repaint opted-in shared actions", () => {
+  const css = readFileSync(new URL("../apps/web/src/styles.css", import.meta.url), "utf8");
+  for (const state of ["", ":hover", ":disabled"]) {
+    assert.ok(css.includes(`.panel > button:where(:not(.hooma-outline-control))${state} {`));
+  }
 });

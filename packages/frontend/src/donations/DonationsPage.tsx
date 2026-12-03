@@ -229,7 +229,7 @@ export function DonationsPage() {
         </div>
         {signedIn ? (
           <button
-            className="help-action help-action--primary"
+            className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
             onClick={() => setShowForm((open) => !open)}
           >
             <PlusIcon />
@@ -454,7 +454,7 @@ export function DonationsPage() {
               </p>
             ) : null}
             <button
-              className="help-action help-action--primary"
+              className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
               disabled={busy || !subcategory || !need}
             >
               {busy ? "Publishing…" : "Publish free offer"}
@@ -571,7 +571,7 @@ export function DonationsPage() {
                 </div>
               </dl>
               <a
-                className="help-action"
+                className="help-action hooma-outline-control hooma-action"
                 href={`/requests/donations/${encodeURIComponent(item.id)}`}
               >
                 View details
@@ -589,7 +589,11 @@ export function DonationsPage() {
       </div>
       {nextCursor ? (
         <div className="hooma-lane--content">
-          <button className="help-action" disabled={loading} onClick={() => void loadMore()}>
+          <button
+            className="help-action hooma-outline-control hooma-action"
+            disabled={loading}
+            onClick={() => void loadMore()}
+          >
             {loading ? "Loading…" : "Load more"}
           </button>
         </div>

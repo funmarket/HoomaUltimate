@@ -125,34 +125,6 @@
   font-weight: 500;
 }
 
-.hooma-form__submit,
-.hooma-form__secondary-action {
-  min-height: 58px;
-  padding: 13px 20px;
-  border-radius: 16px;
-  font: inherit;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.hooma-form__submit {
-  border: 1px solid var(--app-lime);
-  color: #0a0c00;
-  background: var(--app-lime);
-}
-
-.hooma-form__secondary-action {
-  border: 1px solid var(--app-gold);
-  color: var(--app-gold);
-  background: transparent;
-}
-
-.hooma-form__submit:disabled,
-.hooma-form__secondary-action:disabled {
-  cursor: progress;
-  opacity: 0.62;
-}
-
 .watch-event-form-page,
 .place-form-page {
   display: grid;
