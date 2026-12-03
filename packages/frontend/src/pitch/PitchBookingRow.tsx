@@ -21,6 +21,10 @@ function label(slot: PitchOwnerCalendarSlot) {
   switch (slot.status) {
     case "AVAILABLE":
       return "Available";
+    case "ELAPSED":
+      return "Elapsed";
+    case "UNAVAILABLE":
+      return "Unavailable · pricing or setup required";
     case "RESERVED":
       return slot.paymentStatus === "PAID" ? "Reserved · paid" : "Reserved · unpaid";
     case "CONFIRMED_FREE":
@@ -71,6 +75,16 @@ export function PitchBookingRow({
       {slot.status === "RESERVED" || slot.status === "COMPLETED" ? (
         <span className="pitch-owner-calendar__price">
           {formatPitchHourlyRate(slot.amountMinor, slot.currency)} {slot.currency}
+        </span>
+      ) : null}
+      {slot.status === "AVAILABLE" ? (
+        <span className="pitch-owner-calendar__price">
+          <strong>
+            {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)} {slot.currency} / hour
+          </strong>
+          <small>
+            Slot total: {formatPitchHourlyRate(slot.slotPriceMinor, slot.currency)} {slot.currency}
+          </small>
         </span>
       ) : null}
     </>

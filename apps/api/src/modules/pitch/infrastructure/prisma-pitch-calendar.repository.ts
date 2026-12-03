@@ -11,11 +11,17 @@ const sourceSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
   currency: true,
   archivedAt: true,
   schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
+  rateRules: {
+    select: { weekday: true, startMinute: true, endMinute: true, priceMinor: true },
+    orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
+  },
   pitchCapability: {
     select: {
       status: true,
       place: {
         select: {
+          id: true,
+          countryCode: true,
           timezone: true,
           archivedAt: true,
           moderationStatus: true,
@@ -70,15 +76,18 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
     if (!row) return null;
     const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
     return {
+      placeId: row.pitchCapability.place.id,
       resourceId: row.id,
       resourceName: row.name,
       slotDurationMinutes: row.slotDurationMinutes,
       baseRateMinor: row.baseRateMinor,
       currency,
+      countryCode: row.pitchCapability.place.countryCode,
       resourceArchived: row.archivedAt !== null,
       pitchApproved: row.pitchCapability.status === "APPROVED",
       timeZone: row.pitchCapability.place.timezone,
       schedules: row.schedules,
+      rateRules: row.rateRules,
     };
   }
 
@@ -100,15 +109,18 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
       row.pitchCapability.place.archivedAt === null;
     const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
     return {
+      placeId: row.pitchCapability.place.id,
       resourceId: row.id,
       resourceName: row.name,
       slotDurationMinutes: row.slotDurationMinutes,
       baseRateMinor: row.baseRateMinor,
       currency,
+      countryCode: row.pitchCapability.place.countryCode,
       resourceArchived: row.archivedAt !== null,
       pitchApproved: approved,
       timeZone: row.pitchCapability.place.timezone,
       schedules: row.schedules,
+      rateRules: row.rateRules,
     };
   }
 

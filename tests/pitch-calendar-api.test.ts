@@ -41,8 +41,10 @@ test("Pitch customer calendar uses the public field availability endpoint", asyn
   try {
     const api = createPitchApi({ baseUrl: "http://api.test" });
     await api.getPublicCalendarMonth("place/one", "field one", "2026-11");
+    await api.getPublicCalendarDay("place/one", "field one", "2026-11-30");
     assert.deepEqual(requests, [
       "http://api.test/api/public/v1/pitch/place%2Fone/resources/field%20one/calendar/month?month=2026-11",
+      "http://api.test/api/public/v1/pitch/place%2Fone/resources/field%20one/calendar/day?date=2026-11-30",
     ]);
   } finally {
     globalThis.fetch = originalFetch;

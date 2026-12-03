@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   pitchAvailabilitySearchQuerySchema,
+  pitchOwnerCalendarDayQuerySchema,
   pitchRentalQuoteRequestSchema,
 } from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -40,6 +41,20 @@ export function createPitchPublicRouter(
             String(request.params.placeId),
             String(request.params.resourceId),
             request.query as Record<string, unknown>,
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/:placeId/resources/:resourceId/calendar/day",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          calendar.getPublicDay(
+            String(request.params.placeId),
+            String(request.params.resourceId),
+            pitchOwnerCalendarDayQuerySchema.parse(request.query as Record<string, unknown>),
           ),
         ),
       ),

@@ -36,6 +36,27 @@ test("public Pitch detail shows server availability and resource rates for its e
         days: [{ date, status: "AVAILABLE", availableCount: 1 }],
       });
     }
+    if (url.pathname.endsWith("/calendar/day")) {
+      return Response.json({
+        resourceId: "field-1",
+        resourceName: "North field",
+        date,
+        timeZone: "Africa/Tunis",
+        slots: [
+          {
+            status: "AVAILABLE",
+            startsAt: `${date}T17:00:00.000Z`,
+            endsAt: `${date}T18:00:00.000Z`,
+            localStart: "18:00",
+            localEnd: "19:00",
+            durationMinutes: 60,
+            hourlyRateMinor: 12_000,
+            slotPriceMinor: 12_000,
+            currency: "TND",
+          },
+        ],
+      });
+    }
     return Response.json({ items: [availableSlot(date)], nextCursor: null });
   }) as typeof fetch;
 
@@ -62,10 +83,17 @@ test("public Pitch detail shows server availability and resource rates for its e
       ),
     );
 
-    await waitFor(() => assert.ok(view.getByText(/North field · Centre · Tunis/)));
-    assert.ok(view.getByText(/12 TND \/ hour/));
-    assert.ok(requests.some((path) => path.includes("placeId=place-1")));
+    await waitFor(() => assert.ok(view.getByLabelText("North field schedule")));
+    assert.ok(view.getByText("Hourly rate: 12 TND / hour"));
+    assert.ok(view.getByText("Slot total: 12 TND"));
+    assert.ok(view.getByText("Times shown in venue time · Africa/Tunis"));
+    assert.ok(view.getByText("18:00–19:00"));
+    assert.ok(view.getByRole("link", { name: "Reserve this time" }));
+    assert.ok(
+      requests.some((path) => path.includes("/pitch/place-1/resources/field-1/calendar/day?date=")),
+    );
     assert.ok(requests.some((path) => path.includes(`date=${date}`)));
+    assert.ok(requests.some((path) => path.includes("/calendar/day?date=")));
     assert.ok(requests.some((path) => path.includes(`/calendar/month?month=${month}`)));
     fireEvent.click(view.getByRole("button", { name: "Next month" }));
     await waitFor(() =>

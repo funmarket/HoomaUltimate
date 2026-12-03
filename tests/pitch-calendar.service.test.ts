@@ -7,26 +7,32 @@ function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCale
   return {
     findPublicCalendarSource: async () => ({
       resourceId: "field-1",
+      placeId: "place-1",
       resourceName: "North field",
       slotDurationMinutes: 60,
       baseRateMinor: 12_000,
       currency: "TND",
+      countryCode: "TN",
       resourceArchived: false,
       pitchApproved: true,
       timeZone: "America/New_York",
       schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
+      rateRules: [{ weekday: "SUNDAY", startMinute: 180, endMinute: 240, priceMinor: 18_000 }],
     }),
     listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
     findOwnerCalendarSource: async () => ({
       resourceId: "field-1",
+      placeId: "place-1",
       resourceName: "North field",
       slotDurationMinutes: 60,
       baseRateMinor: 12_000,
       currency: "TND",
+      countryCode: "TN",
       resourceArchived: false,
       pitchApproved: true,
       timeZone: "America/New_York",
       schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
+      rateRules: [{ weekday: "SUNDAY", startMinute: 180, endMinute: 240, priceMinor: 18_000 }],
     }),
     listCalendarEvents: async () => ({
       bookings: [
@@ -63,7 +69,10 @@ function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCale
 }
 
 test("Pitch owner calendar derives counts from schedules and real conflicts across DST", async () => {
-  const service = new PitchCalendarService(repository());
+  const service = new PitchCalendarService(
+    repository(),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
   const month = await service.getMonth("owner", "place-1", "field-1", { month: "2026-03" });
   const springForward = month.days.find((day) => day.date === "2026-03-08");
   const freeBooking = month.days.find((day) => day.date === "2026-03-15");
@@ -86,11 +95,25 @@ test("Pitch owner calendar derives counts from schedules and real conflicts acro
 });
 
 test("Pitch owner day view carries backend payment state with availability and blocks", async () => {
-  const service = new PitchCalendarService(repository());
+  const service = new PitchCalendarService(
+    repository(),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
   const day = await service.getDay("owner", "place-1", "field-1", { date: "2026-03-08" });
   assert.deepEqual(
     day.slots.map((slot) => slot.status),
     ["RESERVED", "AVAILABLE"],
+  );
+  const available = day.slots.find((slot) => slot.status === "AVAILABLE");
+  assert.deepEqual(
+    available?.status === "AVAILABLE"
+      ? {
+          hourlyRateMinor: available.hourlyRateMinor,
+          slotPriceMinor: available.slotPriceMinor,
+          currency: available.currency,
+        }
+      : null,
+    { hourlyRateMinor: 18_000, slotPriceMinor: 18_000, currency: "TND" },
   );
   assert.equal(
     day.slots[0]?.status === "RESERVED" ? day.slots[0].bookingId : null,

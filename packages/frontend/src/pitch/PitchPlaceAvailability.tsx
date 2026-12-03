@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import type {
-  PitchAvailabilitySearchResult,
-  PitchPublicCalendarMonth,
-} from "@hooma/contracts/pitch";
+import type { PitchPublicCalendarMonth, PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
+import { PitchPublicCalendarDaySchedule } from "./PitchPublicCalendarDaySchedule";
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
   shiftPitchCalendarMonth,
 } from "./pitch-calendar-time";
-import { pitchCalendarBookingPath } from "./pitch-calendar-booking-path";
 
 export function PitchPlaceAvailability({
   placeId,
@@ -31,8 +27,8 @@ export function PitchPlaceAvailability({
   const [month, setMonth] = useState(() => pitchCalendarMonth(today));
   const [resourceId, setResourceId] = useState(resources[0]?.resourceId ?? "");
   const [monthData, setMonthData] = useState<PitchPublicCalendarMonth | null>(null);
-  const [result, setResult] = useState<PitchAvailabilitySearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
+  const [loadingDay, setLoadingDay] = useState(false);
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [error, setError] = useState("");
 
@@ -67,28 +63,24 @@ export function PitchPlaceAvailability({
 
   useEffect(() => {
     if (!resourceId) {
-      setResult(null);
+      setDayData(null);
       return;
     }
     let current = true;
-    setLoading(true);
+    setLoadingDay(true);
     setError("");
-    setResult(null);
+    setDayData(null);
     void api
-      .searchAvailability({ placeId, date, limit: 100 })
+      .getPublicCalendarDay(placeId, resourceId, date)
       .then((response) => {
-        if (current)
-          setResult({
-            ...response,
-            items: response.items.filter((slot) => slot.resourceId === resourceId),
-          });
+        if (current) setDayData(response);
       })
       .catch((reason) => {
         if (current)
           setError(reason instanceof Error ? reason.message : "Unable to load availability");
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (current) setLoadingDay(false);
       });
     return () => {
       current = false;
@@ -163,12 +155,11 @@ export function PitchPlaceAvailability({
             timeZone: "UTC",
           }).format(new Date(`${date}T12:00:00.000Z`))}
         </h3>
-        {loading ? <p className="status">Checking field availability…</p> : null}
-        {result && !loading && !error ? (
-          <PitchAvailabilityResults
-            slots={result.items}
-            bookingHref={(slot) => pitchCalendarBookingPath(slot, date)}
-            emptyMessage="No available times for this field on this date. Choose another day or field."
+        {!error ? (
+          <PitchPublicCalendarDaySchedule
+            placeId={placeId}
+            schedule={dayData}
+            loading={loadingDay}
           />
         ) : null}
       </section>

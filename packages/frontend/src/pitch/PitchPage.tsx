@@ -34,10 +34,18 @@ export function PitchPage() {
   const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
   const filterQuery = serializePitchSearchFilters(filters);
   const searchActive = searchParams.has("date");
+  const selectedBookingResourceId = searchParams.get("bookResource");
   const searchContext = pitchBookingInteractionContext(searchParams, searchActive, filterQuery);
   const rebookResourceId = searchParams.get("rebookResourceId");
   const rebookPreferredStart = searchParams.get("rebookPreferredStart");
   const [items, setItems] = useState<PublicPitch[]>([]);
+  const availabilityQuery = useMemo(
+    () => ({
+      ...filters,
+      ...(selectedBookingResourceId ? { resourceId: selectedBookingResourceId } : {}),
+    }),
+    [filters, selectedBookingResourceId],
+  );
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
   const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
@@ -62,7 +70,13 @@ export function PitchPage() {
     setAvailability,
     loading: availabilityLoading,
     error: availabilityError,
-  } = usePitchAvailabilitySearch(api, filters, filterQuery, searchActive, protectedError);
+  } = usePitchAvailabilitySearch(
+    api,
+    availabilityQuery,
+    searchContext,
+    searchActive,
+    protectedError,
+  );
   const bookingRecovery = usePitchBookingRecovery({
     hoomaApi,
     bookingApi: api,
@@ -354,6 +368,20 @@ export function PitchPage() {
             ) : null}
             {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
             {availabilityError ? <p className="error">{availabilityError}</p> : null}
+            {searchParams.has("bookResource") &&
+            searchParams.has("bookStartsAt") &&
+            availability &&
+            !availabilityLoading &&
+            !availability.items.some(
+              (slot) =>
+                slot.resourceId === searchParams.get("bookResource") &&
+                slot.startsAt === searchParams.get("bookStartsAt"),
+            ) ? (
+              <p className="muted" role="status">
+                The selected field and time are no longer available. Choose another time to
+                continue.
+              </p>
+            ) : null}
             {bookingFeedback}
             {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults

@@ -26,6 +26,7 @@ export const pitchAvailabilitySearchQuerySchema = z
   .object({
     source: placeSubmissionOriginSchema.optional(),
     placeId: z.string().trim().min(1).max(120).optional(),
+    resourceId: z.string().trim().min(1).max(120).optional(),
     q: z.string().trim().min(1).max(120).optional(),
     city: z.string().trim().min(1).max(100).optional(),
     houma: z.string().trim().min(1).max(100).optional(),
@@ -74,6 +75,13 @@ export const pitchAvailabilitySearchQuerySchema = z
           message: "End time must be later than start time",
         });
       }
+    }
+    if (query.resourceId && query.cursor) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cursor"],
+        message: "A cursor cannot be combined with a selected resource",
+      });
     }
   });
 

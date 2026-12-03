@@ -642,15 +642,20 @@ permissions apply. Platform Admin authority and Global Media mechanics remain un
 person who created an unclaimed listing to correct its public facts without creating shared
 ownership, a second Place, or operational authority.
 
-## ADR-071 — Pitch public calendar is an availability-only projection
+## ADR-071 — Pitch public calendar uses privacy-safe availability projections
 
 **Decision:** The customer Pitch detail calendar uses a Pitch-owned public month projection with
-only per-date availability state and open-slot count. It exposes no reservation identity, customer,
-payment state/method, block reason, or booking record. Selected-day open slots and current rates
-come from the existing public Pitch availability search. Reserve links enter the existing
-authoritative quote and booking flow, which still requires explicit customer confirmation. The
-owner calendar remains the authorized view for booking and payment operations. The shared
-calendar-grid presentation retains theme tokens and semantic status colors.
+only per-date availability state and open-slot count, plus a selected-day schedule projection with
+`AVAILABLE`, `OCCUPIED`, `BLOCKED`, `ELAPSED`, `UNAVAILABLE`, and `CLOSED` states. Only available
+slots expose resolved hourly rate, complete slot price, and currency. Public responses expose no
+reservation identity, customer, payment state/method, or internal block reason. Both month and day
+projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy;
+resource-specific availability search reads the selected resource directly. Reserve links carry the
+selected venue, field, date, and time into the existing authoritative quote and booking flow, which
+still requires explicit customer confirmation. The owner calendar remains the authorized view for
+booking and payment operations and displays current hourly and full-slot prices for available slots;
+booked amounts remain their persisted quote snapshots. The shared calendar-grid presentation
+retains theme tokens and semantic status colors.
 
 **Reason:** Give customers useful field/date discovery without making owner calendar or private
 reservation facts public, and connect calendar selection to the existing booking authority.

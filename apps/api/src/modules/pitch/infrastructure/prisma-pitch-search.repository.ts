@@ -32,6 +32,7 @@ const candidateSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
           slug: true,
           name: true,
           address: true,
+          countryCode: true,
           city: true,
           houma: true,
           timezone: true,
@@ -126,7 +127,11 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
       ...(query.format ? { format: query.format } : {}),
       ...(query.surfaceType ? { surfaceType: query.surfaceType } : {}),
       ...(query.environment ? { environment: query.environment } : {}),
-      ...(query.cursor ? { id: { gt: query.cursor } } : {}),
+      ...(query.resourceId
+        ? { id: query.resourceId }
+        : query.cursor
+          ? { id: { gt: query.cursor } }
+          : {}),
     };
     const rows = await this.db.pitchResource.findMany({
       where,
@@ -152,6 +157,7 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
           slotDurationMinutes: row.slotDurationMinutes,
           baseRateMinor: row.baseRateMinor,
           currency: currency.success ? currency.data : null,
+          countryCode: place.countryCode,
           timeZone: place.timezone,
           place: {
             id: place.id,

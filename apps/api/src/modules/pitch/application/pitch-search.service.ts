@@ -36,10 +36,14 @@ function distanceKm(
 }
 
 export class PitchSearchService {
-  constructor(private readonly repository: PitchSearchRepository) {}
+  constructor(
+    private readonly repository: PitchSearchRepository,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async search(input: PitchAvailabilitySearchQuery): Promise<PitchAvailabilitySearchResult> {
     const parsed = pitchAvailabilitySearchQuerySchema.parse(input);
+    const now = this.now();
     const weekday = pitchWeekdayForVenueDate(parsed.date);
     if (!weekday) return { items: [], nextCursor: null };
     const page = await this.repository.listCandidates(parsed);
@@ -83,6 +87,7 @@ export class PitchSearchService {
 
     const items: PitchAvailabilitySearchResult["items"][number][] = [];
     for (const candidate of candidates) {
+      if (!candidate.countryCode) continue;
       if (!withinRadius(parsed, candidate.place.latitude, candidate.place.longitude)) continue;
       if (candidate.baseRateMinor === null || candidate.currency === null) continue;
       if (!scheduleByResource.has(candidate.resourceId)) continue;
@@ -120,6 +125,7 @@ export class PitchSearchService {
             timeZone: candidate.timeZone,
           });
           if (!interval) continue;
+          if (interval.startsAt <= now) continue;
           if (
             requestedWindow &&
             (interval.startsAt < requestedWindow.startsAt ||

@@ -1,4 +1,8 @@
-import type { PitchResourceScheduleEntry, PitchRentalCurrency } from "@hooma/contracts/pitch";
+import type {
+  PitchResourceScheduleEntry,
+  PitchRentalCurrency,
+  PitchRateRule,
+} from "@hooma/contracts/pitch";
 
 export type PitchCalendarBooking = {
   readonly id: string;
@@ -20,15 +24,18 @@ export type PitchCalendarBlock = {
 export type PitchCalendarConflictWindow = Pick<PitchCalendarBlock, "startsAt" | "endsAt">;
 
 export type PitchCalendarSource = {
+  readonly placeId: string;
   readonly resourceId: string;
   readonly resourceName: string;
   readonly slotDurationMinutes: number;
   readonly baseRateMinor: number | null;
   readonly currency: PitchRentalCurrency | null;
+  readonly countryCode: string | null;
   readonly resourceArchived: boolean;
   readonly pitchApproved: boolean;
   readonly timeZone: string | null;
   readonly schedules: readonly PitchResourceScheduleEntry[];
+  readonly rateRules: readonly PitchRateRule[];
 };
 
 export interface PitchCalendarRepository {

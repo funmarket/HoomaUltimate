@@ -3,7 +3,7 @@ import test from "node:test";
 
 test("public Pitch search restores its URL filters and preserves booking intent through sign-in", async () => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch?date=2030-06-12&q=Tunis&format=FIVE_V_FIVE&fromTime=18%3A00&toTime=20%3A00",
+    url: "http://localhost/pitch?date=2030-06-12&q=Tunis&format=FIVE_V_FIVE&fromTime=18%3A00&toTime=20%3A00&bookResource=field-1&bookStartsAt=2030-06-12T18%3A00%3A00.000Z",
   });
   const keys = [
     "window",
@@ -86,13 +86,14 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       ),
     );
 
-    await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Continue booking" })));
     assert.ok(view.getByRole("link", { name: "My bookings" }));
     assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Tunis");
     assert.equal((view.getByLabelText("Format") as HTMLSelectElement).value, "FIVE_V_FIVE");
     assert.ok(
       requests.some((path) => path.includes("q=Tunis") && path.includes("date=2030-06-12")),
     );
+    assert.ok(requests.some((path) => path.includes("resourceId=field-1")));
     assert.equal(view.queryByText(/paid|customer|confirmed free|blocked/i), null);
 
     fireEvent.change(view.getByLabelText("Location or Houma"), { target: { value: "Sfax" } });
@@ -105,8 +106,8 @@ test("public Pitch search restores its URL filters and preserves booking intent 
       assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Tunis"),
     );
 
-    await waitFor(() => assert.ok(view.getByRole("button", { name: "Reserve this time" })));
-    fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Continue booking" })));
+    fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Confirm free reservation" })));
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.ok(signInHref));

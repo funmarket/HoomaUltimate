@@ -9,7 +9,7 @@ registerHooks({
   },
 });
 
-test("customer calendar displays live availability and links to the canonical booking route without confirming", async () => {
+test("customer calendar displays the complete live day schedule and links only available slots to booking", async () => {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/place-a",
@@ -54,40 +54,33 @@ test("customer calendar displays live availability and links to the canonical bo
         days: [{ date, status: "AVAILABLE", availableCount: 1 }],
       });
     }
-    if (url.pathname.endsWith("/pitch/search")) {
+    if (url.pathname.endsWith("/calendar/day")) {
       return Response.json({
-        items: [
+        resourceId: "field-a",
+        resourceName: "Field A · 5v5",
+        date,
+        timeZone: "Africa/Tunis",
+        slots: [
           {
-            resourceId: "field-a",
-            resourceName: "Field A · 5v5",
-            format: "FIVE_V_FIVE",
-            surfaceType: "ARTIFICIAL_TURF",
-            environment: "OUTDOOR",
-            floodlit: false,
-            slotDurationMinutes: 60,
+            status: "OCCUPIED",
+            startsAt: `${date}T08:00:00.000Z`,
+            endsAt: `${date}T09:00:00.000Z`,
+            localStart: "09:00",
+            localEnd: "10:00",
+            durationMinutes: 60,
+          },
+          {
+            status: "AVAILABLE",
             startsAt,
             endsAt: `${date}T10:00:00.000Z`,
             localStart: "10:00",
             localEnd: "11:00",
-            timeZone: "Africa/Tunis",
-            hourlyRateMinor: 3500,
+            durationMinutes: 60,
+            hourlyRateMinor: 35_000,
+            slotPriceMinor: 35_000,
             currency: "TND",
-            place: {
-              id: "place-a",
-              slug: "pitch-a",
-              name: "Pitch A",
-              address: "1 Field Road",
-              city: "Tunis",
-              houma: "Centre",
-              latitude: null,
-              longitude: null,
-              submissionOrigin: "FANHUB",
-              directorySource: "OWNER",
-              hasActiveVerifiedOwnership: true,
-            },
           },
         ],
-        nextCursor: null,
       });
     }
     return Response.json({});
@@ -113,6 +106,10 @@ test("customer calendar displays live availability and links to the canonical bo
 
   try {
     await view.findByRole("heading", { name: "Book your pitch" });
+    assert.ok(await view.findByText("Reserved"));
+    assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
+    assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
+    assert.ok(await view.findByText(/Slot total:.*TND/));
     const reserve = await view.findByRole("link", { name: "Reserve this time" });
     const href = new URL(reserve.getAttribute("href")!, "http://localhost");
     assert.equal(href.pathname, "/pitch");
@@ -133,6 +130,11 @@ test("customer calendar displays live availability and links to the canonical bo
       params.some((value) => value.includes("/quote") || value.includes("/bookings")),
       false,
     );
+    assert.equal(
+      params.some((value) => value.includes("/pitch/search")),
+      false,
+    );
+    assert.ok(params.some((value) => value.includes("/calendar/day?date=")));
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;

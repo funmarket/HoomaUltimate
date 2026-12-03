@@ -18,6 +18,7 @@ export type PitchSearchCandidate = {
   readonly slotDurationMinutes: number;
   readonly baseRateMinor: number | null;
   readonly currency: PitchRentalCurrency | null;
+  readonly countryCode: string | null;
   readonly timeZone: string;
   readonly place: {
     readonly id: string;
