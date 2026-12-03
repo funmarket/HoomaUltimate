@@ -42,7 +42,12 @@ export function RequestFeed({
         ))}
       </section>
       {nextCursor ? (
-        <button type="button" className="help-action" disabled={loadingMore} onClick={onLoadMore}>
+        <button
+          type="button"
+          className="help-action hooma-outline-control hooma-action"
+          disabled={loadingMore}
+          onClick={onLoadMore}
+        >
           {loadingMore ? "Loading…" : "Load more"}
         </button>
       ) : null}

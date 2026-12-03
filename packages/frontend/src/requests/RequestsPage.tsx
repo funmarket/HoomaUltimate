@@ -177,7 +177,7 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
       {tab === "requests" ? (
         <div className="hooma-lane--content">
           <a
-            className="help-action help-action--primary requests-page__create-action"
+            className="help-action hooma-outline-control hooma-action hooma-outline-control--primary requests-page__create-action"
             href="/requests/new"
           >
             <PlusIcon />

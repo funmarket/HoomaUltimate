@@ -208,7 +208,7 @@ export function FundraisingPage() {
         </div>
         {member ? (
           <button
-            className="help-action help-action--primary"
+            className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
             onClick={() => setShowForm((open) => !open)}
           >
             <PlusIcon />
@@ -406,7 +406,11 @@ export function FundraisingPage() {
                 />
               </label>
             </div>
-            <button className="help-action help-action--primary" type="submit" disabled={busy}>
+            <button
+              className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+              type="submit"
+              disabled={busy}
+            >
               {busy ? "Creating campaign…" : "Create campaign"}
             </button>
           </form>

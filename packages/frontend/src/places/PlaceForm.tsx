@@ -299,7 +299,11 @@ export function PlaceForm(props: PlaceFormProps) {
             />
           </label>
         </div>
-        <button className="hooma-form__secondary-action" type="button" onClick={useCurrentLocation}>
+        <button
+          className="hooma-outline-control hooma-action"
+          type="button"
+          onClick={useCurrentLocation}
+        >
           Use current location
         </button>
         {locationError ? <p className="error">{locationError}</p> : null}
@@ -379,13 +383,21 @@ export function PlaceForm(props: PlaceFormProps) {
               </div>
             ))}
           </div>
-          <button className="hooma-form__secondary-action" type="button" onClick={addMenuItem}>
+          <button
+            className="hooma-outline-control hooma-action"
+            type="button"
+            onClick={addMenuItem}
+          >
             + Add menu item
           </button>
         </section>
       ) : null}
 
-      <button className="hooma-form__submit" type="submit" disabled={pending}>
+      <button
+        className="hooma-outline-control hooma-action hooma-outline-control--primary"
+        type="submit"
+        disabled={pending}
+      >
         {pending ? "Saving…" : submitLabel}
       </button>
     </form>

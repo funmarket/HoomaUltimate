@@ -418,7 +418,11 @@ export function FundraiserDetailPage() {
                 </label>
               ) : null}
             </div>
-            <button className="help-action help-action--primary" disabled={busy} type="submit">
+            <button
+              className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+              disabled={busy}
+              type="submit"
+            >
               {busy ? "Saving…" : "Record contribution intent"}
             </button>
           </form>
@@ -452,7 +456,7 @@ export function FundraiserDetailPage() {
               <div className="fundraiser-manager__actions">
                 {campaign.status === "ACTIVE" ? (
                   <button
-                    className="help-action"
+                    className="help-action hooma-outline-control hooma-action"
                     disabled={busy}
                     onClick={() => void updateStatus("PAUSED")}
                   >
@@ -461,7 +465,7 @@ export function FundraiserDetailPage() {
                 ) : null}
                 {campaign.status === "PAUSED" ? (
                   <button
-                    className="help-action"
+                    className="help-action hooma-outline-control hooma-action"
                     disabled={busy}
                     onClick={() => void updateStatus("ACTIVE")}
                   >
@@ -470,7 +474,7 @@ export function FundraiserDetailPage() {
                 ) : null}
                 {campaign.status === "ACTIVE" || campaign.status === "PAUSED" ? (
                   <button
-                    className="help-action"
+                    className="help-action hooma-outline-control hooma-action"
                     disabled={busy}
                     onClick={() => void updateStatus("COMPLETED")}
                   >
@@ -479,7 +483,7 @@ export function FundraiserDetailPage() {
                 ) : null}
                 {campaign.status === "ACTIVE" || campaign.status === "PAUSED" ? (
                   <button
-                    className="help-action help-action--danger"
+                    className="help-action hooma-outline-control hooma-action hooma-outline-control--danger"
                     disabled={busy}
                     onClick={() => void updateStatus("CANCELLED")}
                   >
@@ -497,7 +501,7 @@ export function FundraiserDetailPage() {
                   />
                 </label>
                 <button
-                  className="help-action"
+                  className="help-action hooma-outline-control hooma-action"
                   disabled={busy || !coverFile}
                   onClick={() => void updateCover()}
                 >
@@ -505,7 +509,7 @@ export function FundraiserDetailPage() {
                 </button>
                 {campaign.cover ? (
                   <button
-                    className="help-action"
+                    className="help-action hooma-outline-control hooma-action"
                     disabled={busy}
                     onClick={() => void removeCover()}
                   >
@@ -555,7 +559,11 @@ export function FundraiserDetailPage() {
                   onChange={(event) => setUpdateBody(event.target.value)}
                 />
               </label>
-              <button className="help-action help-action--primary" type="submit" disabled={busy}>
+              <button
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+                type="submit"
+                disabled={busy}
+              >
                 Publish update
               </button>
             </form>
@@ -644,7 +652,7 @@ function ContributionReview({
           </label>
           {contribution.status === "PENDING" ? (
             <button
-              className="help-action help-action--primary"
+              className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
               name="action"
               value="confirm"
               disabled={busy}
@@ -652,7 +660,12 @@ function ContributionReview({
               Confirm received
             </button>
           ) : null}
-          <button className="help-action" name="action" value="void" disabled={busy}>
+          <button
+            className="help-action hooma-outline-control hooma-action"
+            name="action"
+            value="void"
+            disabled={busy}
+          >
             Void contribution
           </button>
         </form>

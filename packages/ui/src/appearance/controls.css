@@ -6,17 +6,39 @@
   min-inline-size: 0;
   min-block-size: var(--hooma-ui-touch-target);
   padding: 8px 12px;
-  border: 1px solid var(--hooma-palette-outline);
+  border: 1px solid var(--hooma-action-border, var(--hooma-palette-outline));
   border-radius: 999px;
   background: transparent;
-  color: var(--hooma-palette-text);
+  color: var(--hooma-action-ink, var(--hooma-palette-text));
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 160ms ease;
+}
+
+/* Apply the standard action geometry without changing Settings' pill layout. */
+.hooma-outline-control.hooma-action {
+  border-radius: var(--hooma-ui-radius-control);
+  font-weight: 700;
+}
+
+.hooma-outline-control--primary {
+  --hooma-action-border: var(--hooma-palette-accent);
+  --hooma-action-hover: var(--hooma-palette-focus);
+}
+
+.hooma-outline-control--danger {
+  --hooma-action-border: var(--hooma-palette-danger);
+  --hooma-action-hover: var(--hooma-palette-danger);
+  --hooma-action-ink: var(--hooma-palette-danger);
+}
+
+.hooma-outline-control--quiet {
+  --hooma-action-ink: var(--hooma-palette-muted);
 }
 
 .hooma-outline-control svg {
@@ -25,7 +47,14 @@
   flex: none;
 }
 
-.hooma-outline-control:not(:disabled):hover,
+.hooma-outline-control:not(:disabled):not([aria-disabled="true"]):hover {
+  border-color: var(--hooma-action-hover, var(--hooma-palette-accent));
+}
+
+.hooma-outline-control:not(:disabled):not([aria-disabled="true"]):active {
+  border-color: var(--hooma-palette-focus);
+}
+
 .hooma-outline-control[aria-checked="true"],
 .hooma-outline-control[aria-pressed="true"],
 .hooma-outline-control[aria-selected="true"] {
@@ -43,8 +72,10 @@
   outline-offset: 2px;
 }
 
-.hooma-outline-control:disabled {
-  opacity: 0.55;
+.hooma-outline-control:is(:disabled, [aria-disabled="true"]) {
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   cursor: not-allowed;
 }
 

@@ -8,6 +8,7 @@
   --hooma-palette-outline: #707973;
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
+  --hooma-palette-danger: #ff9494;
   --hooma-palette-sport: #00261b;
   --hooma-field-fill: var(--hooma-palette-canvas);
   --hooma-field-ink: var(--hooma-palette-text);
@@ -24,6 +25,7 @@
   --hooma-palette-outline: #778577;
   --hooma-palette-accent: #286442;
   --hooma-palette-focus: #0862b5;
+  --hooma-palette-danger: #9d2929;
   --hooma-palette-sport: var(--hooma-palette-raised);
 }
 

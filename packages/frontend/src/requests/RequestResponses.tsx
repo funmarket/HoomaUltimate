@@ -67,7 +67,7 @@ export function RequestResponses({
                 <div className="request-action-row">
                   <button
                     type="button"
-                    className="help-action help-action--primary"
+                    className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                     disabled={Boolean(pendingAction)}
                     onClick={() => onAccept(response.id)}
                   >
@@ -75,7 +75,7 @@ export function RequestResponses({
                   </button>
                   <button
                     type="button"
-                    className="help-action help-action--quiet"
+                    className="help-action hooma-outline-control hooma-action hooma-outline-control--quiet"
                     disabled={Boolean(pendingAction)}
                     onClick={() => onDecline(response.id)}
                   >
@@ -87,7 +87,7 @@ export function RequestResponses({
                 <div className="request-action-row">
                   <button
                     type="button"
-                    className="help-action help-action--quiet"
+                    className="help-action hooma-outline-control hooma-action hooma-outline-control--quiet"
                     disabled={Boolean(pendingAction)}
                     onClick={() => onWithdraw(response.id)}
                   >

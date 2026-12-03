@@ -211,7 +211,7 @@ export function RequestCard({
             </div>
           ) : null}
           <a
-            className="help-action help-action--primary"
+            className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
             href={`/requests/${encodeURIComponent(item.id)}`}
           >
             View full Request
