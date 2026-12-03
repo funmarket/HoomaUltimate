@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { PlaceService } from "../apps/api/src/modules/places/application/place.service.js";
 import { PrismaPlaceRepository } from "../apps/api/src/modules/places/infrastructure/prisma-place.repository.js";
 import { PrismaPitchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
@@ -52,11 +53,34 @@ test("original Pitch publishers can edit only before another active owner and Pl
     },
   });
 
+  const menu = await db.placeMenuItem.create({
+    data: { placeId: fanhub.id, name: "Tea", price: 2.5, currency: "TND", sortOrder: 0 },
+  });
+  const placeService = new PlaceService(
+    repository,
+    {
+      isPlatformAdmin: async (userId) => userId === admin.id,
+      async requirePlatformAdmin() {},
+      can: async () => false,
+      async requireCapability() {},
+    },
+    { resolve: async (value) => value },
+  );
+  const readMenu = () => db.placeMenuItem.findMany({ where: { placeId: fanhub.id } });
+
   try {
+    const unsupported = { description: "An edit must not be applied", menuItems: [] };
+    for (const userId of [publisher.id, admin.id]) {
+      await assert.rejects(placeService.updatePitchListing(userId, fanhub.id, unsupported), {
+        name: "ZodError",
+      });
+    }
+    assert.deepEqual(await readMenu(), [menu]);
+
     for (const place of places) {
       assert.equal(await repository.canEditPitchListing(place.id, publisher.id), true);
       assert.equal(await repository.canEditPitchListing(place.id, unrelated.id), false);
-      const updated = await repository.updatePitchListing(place.id, publisher.id, {
+      const updated = await placeService.updatePitchListing(publisher.id, place.id, {
         description: `Edited by publisher ${place.submissionOrigin}`,
       });
       assert.equal(updated?.description, `Edited by publisher ${place.submissionOrigin}`);
@@ -113,10 +137,15 @@ test("original Pitch publishers can edit only before another active owner and Pl
       await repository.updatePitchListing(fanhub.id, publisher.id, { name: "Unauthorized" }),
       null,
     );
-    const ownerUpdate = await repository.updatePitchListing(fanhub.id, verifiedOwner.id, {
+    const ownerUpdate = await placeService.updatePitchListing(verifiedOwner.id, fanhub.id, {
       description: "Verified owner update",
     });
     assert.equal(ownerUpdate?.description, "Verified owner update");
+    const adminUpdate = await placeService.updatePitchListing(admin.id, fanhub.id, {
+      description: "Platform Admin update",
+    });
+    assert.equal(adminUpdate?.description, "Platform Admin update");
+    assert.deepEqual(await readMenu(), [menu]);
     assert.deepEqual(
       await db.placeImage.findMany({ where: { placeId: fanhub.id }, select: { id: true } }),
       [{ id: image.id }],
@@ -130,6 +159,19 @@ test("original Pitch publishers can edit only before another active owner and Pl
       suggestedByUserId: publisher.id,
       moderationStatus: "APPROVED",
     });
+
+    await placeService.update(verifiedOwner.id, fanhub.id, {
+      menuItems: [{ name: "Water", price: 1.5, currency: "TND" }],
+    });
+    const updatedMenu = await readMenu();
+    assert.deepEqual(
+      updatedMenu.map(({ name, price, currency }) => ({
+        name,
+        price: price.toNumber(),
+        currency,
+      })),
+      [{ name: "Water", price: 1.5, currency: "TND" }],
+    );
   } finally {
     await db.auditLog.deleteMany({
       where: {

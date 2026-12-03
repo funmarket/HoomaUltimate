@@ -1,4 +1,8 @@
-import { placeUpdateSchema, placeVenueLocationUpdateSchema } from "@hooma/contracts/places";
+import {
+  placePitchListingUpdateSchema,
+  placeUpdateSchema,
+  placeVenueLocationUpdateSchema,
+} from "@hooma/contracts/places";
 import type {
   PlaceOwnershipClaimInput,
   PlaceSuggestionInput,
@@ -64,7 +68,7 @@ export class PlaceService {
   }
 
   async updatePitchListing(userId: string, placeId: string, input: PlaceUpdateInput) {
-    const metadata = placeUpdateSchema.parse(input);
+    const metadata = placePitchListingUpdateSchema.parse(input);
     if (await this.platformAdmin.isPlatformAdmin(userId))
       return this.update(userId, placeId, metadata);
     try {

@@ -4,6 +4,7 @@ import {
   placeExternalImageInputSchema,
   placeImageOrderSchema,
   placeOwnershipClaimSchema,
+  placePitchListingUpdateSchema,
   placeSuggestionSchema,
   placeUpdateSchema,
   placeVenueLocationUpdateSchema,
@@ -50,7 +51,7 @@ export function createPlacesMemberRouter(service: PlaceService, media: PlaceMedi
         await service.updatePitchListing(
           getAuth(request).userId,
           String(request.params.placeId),
-          placeUpdateSchema.parse(request.body),
+          placePitchListingUpdateSchema.parse(request.body),
         ),
       );
     }),

@@ -55,7 +55,7 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
     description: "Before edit",
     category: "SPORTS_VENUE",
     email: null,
-    menuItems: [],
+    menuItems: [{ id: "menu-a", name: "Tea", price: 2.5, currency: "TND" }],
     submissionOrigin: "FANHUB",
     moderationStatus: "APPROVED",
     archivedAt: null,
@@ -116,6 +116,10 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
     assert.equal(
       update.body && typeof update.body === "object" && "description" in update.body,
       true,
+    );
+    assert.equal(
+      update.body && typeof update.body === "object" && "menuItems" in update.body,
+      false,
     );
     assert.equal(
       update.body && typeof update.body === "object" && "imageUrls" in update.body,
