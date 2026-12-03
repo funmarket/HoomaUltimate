@@ -163,7 +163,7 @@ export function PitchAddPage() {
 
   return (
     <div className="hooma-lane--content">
-      <section className="place-page place-form-page pitch-form-page">
+      <section className="place-page place-form-page pitch-form-page hooma-canvas-fields">
         <header className="place-page__header place-form-page__header">
           <div>
             <p className="eyebrow">ADD A PITCH</p>

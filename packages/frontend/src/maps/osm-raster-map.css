@@ -16,11 +16,14 @@
   min-height: 48px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--app-line-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 12px;
-  background: var(--app-surface);
-  color: var(--app-text-strong);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
+}
+.osm-location-picker__field input::placeholder {
+  color: var(--hooma-field-hint);
 }
 .osm-location-picker__search {
   display: flex;

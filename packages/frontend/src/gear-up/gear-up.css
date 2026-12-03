@@ -103,7 +103,7 @@
 
 .gear-up-discovery-mode__option.is-active {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
-  color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-text-on-accent-surface);
   background: color-mix(in srgb, var(--hooma-ui-accent) 6%, var(--hooma-ui-surface));
 }
 
@@ -171,7 +171,7 @@
 
 .gear-up-chip.is-active {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 55%, transparent);
-  color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-text-on-accent-surface);
   background: color-mix(in srgb, var(--hooma-ui-accent) 8%, var(--hooma-ui-surface));
 }
 
@@ -180,9 +180,9 @@
   display: flex;
   align-items: center;
   padding: 0 14px;
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-ui-surface);
+  background: var(--hooma-field-fill);
 }
 
 .gear-up-search input {
@@ -190,14 +190,14 @@
   min-width: 0;
   border: 0;
   outline: 0;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-field-ink);
   background: transparent;
   font: inherit;
   font-size: var(--hooma-ui-body);
 }
 
 .gear-up-search input::placeholder {
-  color: var(--hooma-ui-text-placeholder);
+  color: var(--hooma-field-hint);
 }
 
 .gear-up-location-filters {
@@ -213,9 +213,9 @@
   align-items: center;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-ui-surface);
+  background: var(--hooma-field-fill);
 }
 
 .gear-up-location-filters span {
@@ -228,10 +228,16 @@
   min-width: 0;
   width: 100%;
   border: 0;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-field-ink);
   background: transparent;
   font: inherit;
   font-size: var(--hooma-ui-meta);
+}
+
+.gear-up-search:focus-within,
+.gear-up-location-filters label:focus-within {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 .gear-up-results {

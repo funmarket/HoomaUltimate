@@ -293,30 +293,19 @@
   margin-top: 20px;
 }
 .hooma-settings-option {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  border: 1px solid var(--hooma-border);
-  border-radius: 16px;
-  padding: 16px;
-  background: var(--hooma-surface);
-  color: var(--hooma-text);
-  text-align: left;
-  cursor: pointer;
+  padding: 12px 16px;
+  text-align: start;
 }
 .hooma-settings-option > span:first-child {
   display: grid;
   gap: 5px;
 }
 .hooma-settings-option small {
-  color: var(--hooma-muted);
-}
-.hooma-settings-option[aria-checked="true"] {
-  outline: 1px solid var(--hooma-gold);
+  color: var(--hooma-palette-muted);
 }
 .hooma-settings-option__check {
-  color: var(--hooma-accent);
+  color: var(--hooma-palette-accent);
   font-weight: 900;
 }
 

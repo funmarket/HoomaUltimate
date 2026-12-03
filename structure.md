@@ -211,6 +211,12 @@ Typed fixtures/builders and disposable infrastructure helpers for real tests.
 
 Platform-neutral components, tokens, and governed shared assets. No feature business state.
 
+Shared appearance palette roles and control/surface styles live under `packages/ui/src/appearance`.
+The canonical Web bootstrap owns stored preference, first paint and browser chrome;
+Settings calls the same controller rather than resolving a second palette. Existing dark/light
+scheme attributes remain stable for unmigrated feature styles. The legacy Light stylesheet is
+loaded in its existing position until a consumer has moved to the shared role styles.
+
 ---
 
 ## 5. Backend domain structure and dependency direction

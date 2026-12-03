@@ -30,10 +30,15 @@ test("Requests consumes the canonical outline without legacy gold container effe
 });
 
 test("Requests primary interaction state uses remix green without filled-green buttons", () => {
-  assert.ok(requestsCss.includes(".help-action--primary"));
-  assert.ok(requestsCss.includes("border-color: var(--hooma-ui-accent);"));
-  assert.ok(requestsCss.includes("color: var(--hooma-ui-accent);"));
-  assert.equal(requestsCss.includes("background: var(--hooma-ui-accent);"), false);
+  const css = readFileSync("packages/ui/src/appearance/controls.css", "utf8");
+  const page = readFileSync("packages/frontend/src/requests/RequestsPage.tsx", "utf8");
+  assert.match(page, /hooma-outline-control--primary requests-page__create-action/);
+  assert.match(
+    css,
+    /\.hooma-outline-control--primary \{[^}]*--hooma-action-border: var\(--hooma-palette-accent\);/,
+  );
+  assert.match(css, /\.hooma-outline-control \{[^}]*background: transparent;/);
+  assert.doesNotMatch(requestsCss, /\.help-action--primary/);
 });
 
 test("Requests fits all three Help tabs in one responsive mobile row", () => {

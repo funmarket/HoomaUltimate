@@ -84,7 +84,11 @@ export function AuthApp() {
           <p className="eyebrow">SIGNED IN</p>
           <h2>{me.presentation.displayName}</h2>
           <p>@{me.presentation.username}</p>
-          <button type="button" onClick={() => void signOut()}>
+          <button
+            className="hooma-outline-control hooma-action"
+            type="button"
+            onClick={() => void signOut()}
+          >
             Sign out
           </button>
           {visibleError ? <p className="error">{visibleError}</p> : null}
@@ -97,10 +101,16 @@ export function AuthApp() {
     <div className="hooma-lane--content">
       <section className="auth-card">
         <div className="auth-tabs">
-          <button type="button" aria-pressed={mode === "login"} onClick={() => selectMode("login")}>
+          <button
+            className="hooma-outline-control hooma-action"
+            type="button"
+            aria-pressed={mode === "login"}
+            onClick={() => selectMode("login")}
+          >
             Sign in
           </button>
           <button
+            className="hooma-outline-control hooma-action"
             type="button"
             aria-pressed={mode === "register"}
             onClick={() => selectMode("register")}
@@ -158,8 +168,13 @@ function LoginForm({ onSuccess, onError, onRecover }: LoginFormCallbacks) {
         Password
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
-      <button type="submit">Sign in</button>
-      <button type="button" onClick={onRecover}>
+      <button
+        className="hooma-outline-control hooma-action hooma-outline-control--primary"
+        type="submit"
+      >
+        Sign in
+      </button>
+      <button className="hooma-outline-control hooma-action" type="button" onClick={onRecover}>
         Forgot password?
       </button>
     </form>
@@ -241,7 +256,11 @@ function PasswordRecoveryForm({
             Login username
             <input name="loginUsername" autoComplete="username" required />
           </label>
-          <button type="submit" disabled={busy}>
+          <button
+            className="hooma-outline-control hooma-action hooma-outline-control--primary"
+            type="submit"
+            disabled={busy}
+          >
             {busy ? "Sending…" : "Send recovery code"}
           </button>
         </form>
@@ -279,12 +298,21 @@ function PasswordRecoveryForm({
               required
             />
           </label>
-          <button type="submit" disabled={busy}>
+          <button
+            className="hooma-outline-control hooma-action hooma-outline-control--primary"
+            type="submit"
+            disabled={busy}
+          >
             {busy ? "Resetting…" : "Reset password"}
           </button>
         </form>
       )}
-      <button type="button" onClick={onCancel} disabled={busy}>
+      <button
+        className="hooma-outline-control hooma-action"
+        type="button"
+        onClick={onCancel}
+        disabled={busy}
+      >
         Back to sign in
       </button>
     </>
@@ -363,6 +391,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
       </label>
       <GamerSignupFields onboarding={gamerOnboarding} />
       <button
+        className="hooma-outline-control hooma-action hooma-outline-control--primary"
         type="submit"
         disabled={
           submitting ||

@@ -202,7 +202,12 @@ test("Light converted cards override Dark-only body copy", async () => {
 test("Light action labels use accessible HOOMA green pairings", async () => {
   const light = await readFile(lightCss, "utf8");
 
-  assert.match(light, /\.hooma-form__submit[\s\S]*background:\s*#2f6f3e;[\s\S]*color:\s*#ffffff/);
+  assert.doesNotMatch(light, /\.hooma-form__submit/);
+  const forms = await readFile(
+    new URL("../packages/frontend/src/places/PlaceForm.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(forms, /hooma-outline-control hooma-action hooma-outline-control--primary/);
   assert.match(
     light,
     /\.profile-edit-form button[\s\S]*border-color:\s*#2f6f3e;[\s\S]*color:\s*#245c33/,
@@ -330,8 +335,13 @@ test("Light Mode converts shell chrome and every major domain owner to light sur
 test("Light Mode fixes the exact Play and HOOMA regressions", async () => {
   const css = await readFile(lightCss, "utf8");
 
-  assert.match(css, /\.play-page \.play-view-tabs[\s\S]*background:\s*#efefef/);
-  assert.match(css, /\.play-page \.play-view-tab\.is-active[\s\S]*background:\s*#2f6f3e/);
+  assert.match(css, /\.play-page \.play-view-tab\.is-active \{[^}]*background: #2f6f3e/);
+  const controls = await readFile(
+    new URL("../packages/ui/src/appearance/controls.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(controls, /\.hooma-outline-control \{[^}]*background:\s*transparent/);
+  assert.match(controls, /\.hooma-outline-control\[aria-selected="true"\]/);
   assert.match(css, /\.play-looking-options button[\s\S]*background:\s*#efefef/);
   assert.match(css, /\.pickup-match-card-meta__going[\s\S]*color:\s*#65676b !important/);
   assert.match(css, /\.play-event-card__ball[\s\S]*color:\s*#8a6500 !important/);

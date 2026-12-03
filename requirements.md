@@ -267,6 +267,25 @@ The product-owner-approved app-wide visual foundation is canonical here. New or 
 - normal mobile baselines use 24px page titles, 20px section titles, 17px card titles, 16px body text, 14px metadata, 12px eyebrows/readability floor, 48px controls/touch targets, 18px card radius, and 14px control radius;
 - pages may scroll vertically and repeatable rails may scroll horizontally; meaningful copy, controls, and cards must not be shrunk merely to fit one viewport.
 
+The shared appearance selector exposes System (HOOMA's black default, independent of the device),
+white Light, EVOLVE Green, Pillars Dark and Carbon Dark. The standalone Pitch Black / Gold
+selection is retired; a saved legacy dark choice falls back to System. Palettes supply color roles,
+not different layouts, content or application behavior. Standard shared actions use a transparent
+interior, a thin outline and visible keyboard focus; selected controls have a cue other than color
+alone. Accent outlines identify primary actions; secondary actions use a neutral outline, and
+dangerous actions use the semantic danger outline and label. Disabled actions use a readable
+muted label and raised neutral fill rather than reducing the entire control's opacity. Shared
+actions preserve native button/link behavior, and existing grouped Teams and Play navigation
+remains intentionally distinct. Editable search and form controls use the page canvas with paired text, hint and border
+roles, even inside a raised or colored surface. A compound search field paints its canvas on the
+wrapper so its input and icon share one visible field. Use flat surfaces and keep the existing
+48px phone target. The Teams discovery search panel
+keeps its original layout and uses a football-green surface in dark appearances and a raised
+neutral in Light. Its fields use the page canvas, not the panel color. Teams keeps its grouped
+rectangular tabs and Play keeps its original grouped pill tabs. EVOLVE Green uses white labels
+on green-tinted active controls, with green reserved for their accent and selected state. Retire
+legacy Light overrides only when the shared treatment replaces them.
+
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 
 ## 3.4 Telegram experience
@@ -1013,6 +1032,10 @@ Ride is explicitly authorized for a durable Rides-owned domain, persistence, API
 Ride compensation terms are advertised Ride terms only. A Ride can be advertised as `FREE` or `CASH`. Driver offers can advertise `FREE` or `CASH` with an integer minor-unit amount, ISO currency and basis such as per-seat or total. Passenger requests can advertise no cash offer (`FREE`) or a `CASH` offer with integer minor-unit amount and ISO currency. Human-entered Ride cash amounts must convert to integer minor units through a shared supported-currency exponent source; the current supported cash currency list is `TND`, `EUR` and `USD`, and `TND` uses three decimal minor-unit precision. Ride compensation terms must not create payment intents, checkout, settlement, wallet, card, provider callback, paid-status or payment-received state. Payment execution belongs to the separately governed Payments domain if implemented.
 
 A Ride destination must use exactly one destination strategy: an owning Event reference, a canonical Place reference, or a Ride-owned custom destination label. Event and Place presentation must be read from their owning domains through narrow reference readers and must not be duplicated into Ride as canonical Event or Place truth.
+
+Ride request and offer forms preserve their existing control layout. Secondary location actions and
+Ride Type and compensation choices use paired shared palette colors, including selected,
+keyboard-focus and Light states.
 
 Ride frontend starts at `/rides`, with Ride-owned child routes for creating Ride Requests and browsing/creating/detailing Ride Offers. Opening Ride must not load Requests, FundMe or Payments behavior, and Ride request/offer actions must use the Rides API rather than fake frontend-only matching or booking state.
 

@@ -323,6 +323,28 @@
   opacity: 0.58;
 }
 
+/* Text and fill must use the same appearance, even on Light form panels. */
+.ride-form-page .ride-button:not(.ride-button--primary) {
+  border-color: var(--hooma-palette-outline);
+  background: transparent;
+  color: var(--hooma-palette-text);
+}
+
+.ride-form-page .ride-button:not(.ride-button--primary) :is(svg, img) {
+  color: currentColor;
+}
+
+.ride-form-page .ride-button:not(.ride-button--primary):hover {
+  border-color: var(--hooma-palette-accent);
+  box-shadow: none;
+}
+
+.ride-form-page .ride-button:not(.ride-button--primary):focus-visible,
+.ride-segmented__option:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
 .ride-form__grid,
 .ride-form__destination,
 .ride-actions,
@@ -373,10 +395,10 @@
   min-height: 48px;
   align-content: center;
   gap: 4px;
-  border: 1px solid color-mix(in srgb, var(--ride-text-strong) 18%, transparent);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--ride-surface) 70%, black 30%);
-  color: var(--ride-text);
+  background: var(--hooma-palette-canvas);
+  color: var(--hooma-palette-text);
   font: inherit;
   font-weight: 760;
   padding: 10px 12px;
@@ -385,22 +407,26 @@
 
 .ride-segmented__option[aria-pressed="true"],
 .ride-segmented__option[aria-checked="true"] {
-  border-color: var(--ride-gold);
-  color: var(--ride-text-strong);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ride-gold) 22%, transparent);
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-raised);
+  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
 }
 
 .ride-segmented__option strong {
-  color: var(--ride-lime);
   font-size: 0.92rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .ride-segmented__option span {
-  color: var(--ride-text-muted);
+  color: var(--hooma-palette-muted);
   font-size: 0.8rem;
   font-weight: 650;
+}
+
+[data-appearance="evolve-green"]
+  .ride-segmented__option:is([aria-pressed="true"], [aria-checked="true"]) {
+  color: var(--hooma-ui-text-on-accent-surface);
 }
 
 .ride-audience-choice {
@@ -528,16 +554,20 @@
 .ride-field select,
 .ride-field textarea {
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--ride-text-strong) 18%, transparent);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--ride-surface) 80%, black 20%);
-  color: var(--ride-text-strong);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
   padding: 12px 14px;
 }
 
 .ride-field textarea {
   resize: vertical;
+}
+
+.ride-field :is(input, textarea)::placeholder {
+  color: var(--hooma-field-hint);
 }
 
 .ride-offer-card,
@@ -780,6 +810,12 @@
 }
 
 @media (max-width: 360px) {
+  .ride-form-page,
+  .ride-form-page :is(.ride-form, .ride-form-section) {
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .page-banner__actions--ride {
     gap: 10px;
     padding-inline: 10px;

@@ -189,6 +189,7 @@ export function TeamsPage() {
         <nav className="teams-tabs" aria-label="Teams sections">
           <button
             className={tab === "discover" ? "teams-tab active" : "teams-tab"}
+            aria-pressed={tab === "discover"}
             type="button"
             onClick={() => setTab("discover")}
           >
@@ -196,6 +197,7 @@ export function TeamsPage() {
           </button>
           <button
             className={tab === "mine" ? "teams-tab active" : "teams-tab"}
+            aria-pressed={tab === "mine"}
             type="button"
             onClick={() => setTab("mine")}
           >
@@ -203,6 +205,7 @@ export function TeamsPage() {
           </button>
           <button
             className={tab === "requests" ? "teams-tab active" : "teams-tab"}
+            aria-pressed={tab === "requests"}
             type="button"
             onClick={() => setTab("requests")}
           >
@@ -210,6 +213,7 @@ export function TeamsPage() {
           </button>
           <button
             className={tab === "games" ? "teams-tab active" : "teams-tab"}
+            aria-pressed={tab === "games"}
             type="button"
             onClick={() => setTab("games")}
           >

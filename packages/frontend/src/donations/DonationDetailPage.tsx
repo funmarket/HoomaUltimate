@@ -266,7 +266,10 @@ export function DonationDetailPage({ donationId }: { readonly donationId: string
                     onChange={(event) => setClaimMessage(event.target.value)}
                   />
                 </label>
-                <button disabled={busy} className="help-action help-action--primary">
+                <button
+                  disabled={busy}
+                  className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+                >
                   Send private claim
                 </button>
               </form>

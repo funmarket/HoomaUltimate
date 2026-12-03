@@ -277,7 +277,10 @@ export function RequestCreatePage() {
             <h1>Create a Request</h1>
             <p className="muted">An HOOMA account is required to publish a Request.</p>
             {href ? (
-              <a className="help-action help-action--primary" href={href}>
+              <a
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
+                href={href}
+              >
                 Sign in to continue
               </a>
             ) : null}
@@ -308,7 +311,7 @@ export function RequestCreatePage() {
             <div className="request-action-row">
               {mediaError ? (
                 <button
-                  className="help-action"
+                  className="help-action hooma-outline-control hooma-action"
                   type="button"
                   disabled={saving}
                   onClick={() => void retryImage()}
@@ -317,12 +320,15 @@ export function RequestCreatePage() {
                 </button>
               ) : null}
               <a
-                className="help-action help-action--primary"
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                 href={`/requests/${encodeURIComponent(createdId)}`}
               >
                 View Request
               </a>
-              <a className="help-action help-action--quiet" href={returnHref}>
+              <a
+                className="help-action hooma-outline-control hooma-action hooma-outline-control--quiet"
+                href={returnHref}
+              >
                 {returnLabel}
               </a>
             </div>
@@ -759,14 +765,17 @@ export function RequestCreatePage() {
 
               <div className="request-form__actions">
                 <button
-                  className="help-action help-action--primary"
+                  className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                   type="submit"
                   disabled={saving}
                 >
                   <PlusIcon />
                   <span>{saving ? "Publishing…" : "Publish Request"}</span>
                 </button>
-                <a className="help-action help-action--quiet" href={returnHref}>
+                <a
+                  className="help-action hooma-outline-control hooma-action hooma-outline-control--quiet"
+                  href={returnHref}
+                >
                   Cancel
                 </a>
               </div>

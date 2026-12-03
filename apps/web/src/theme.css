@@ -171,10 +171,6 @@ body {
   background: #000000;
 }
 
-:root[data-theme="light"] body {
-  background: #f0f2f5;
-}
-
 h1,
 .type-title {
   font-size: var(--type-title);

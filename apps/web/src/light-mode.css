@@ -9,32 +9,34 @@
 /* Application canvas, shared surfaces, controls and feedback. */
 :root[data-theme="light"] {
   color: #262626;
-  background: #f0f2f5;
+  background: var(--hooma-palette-canvas);
 }
 
 :root[data-theme="light"] body {
   color: #262626;
-  background: #f0f2f5;
+  background: var(--hooma-palette-canvas);
 }
 
-:root[data-theme="light"] :is(.panel, .state-card, .auth-card, .control-room) {
+:root[data-theme="light"]
+  :is(.panel:where(:not(.teams-filter-bar)), .state-card, .auth-card, .control-room) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="light"] :is(input, select, textarea) {
-  border-color: #dbdbdb;
-  background: #ffffff;
-  color: #050505;
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
 }
 
-:root[data-theme="light"] :is(input, textarea)::placeholder {
-  color: #65676b;
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), textarea)::placeholder {
+  color: var(--hooma-field-hint);
 }
 
-:root[data-theme="light"] :is(input, select, textarea):focus-visible {
+:root[data-theme="light"]
+  :is(input:where(:not(.teams-filter-bar input)), select, textarea):focus-visible {
   border-color: #0866ff;
   outline-color: #0866ff;
 }
@@ -53,13 +55,13 @@
 
 :root[data-theme="light"]
   :is(
-    .auth-card button,
+    .auth-card button:where(:not(.hooma-outline-control)),
     .control-room button,
     .admin-link,
     .event-form__primary-action,
     .event-actions button,
     .chat-compose button,
-    .panel > button
+    .panel > button:where(:not(.hooma-outline-control))
   ) {
   border-color: #2f6f3e;
   background: #2f6f3e;
@@ -563,7 +565,14 @@
 
 :root[data-theme="light"]
   .teams-page
-  :is(.panel, .team-card, .team-section, .team-form, .team-offer-card, .coach-control-room) {
+  :is(
+    .panel:where(:not(.teams-filter-bar)),
+    .team-card,
+    .team-section,
+    .team-form,
+    .team-offer-card,
+    .coach-control-room
+  ) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
@@ -587,18 +596,27 @@
 }
 
 :root[data-theme="light"]
-  :is(.teams-page .field span, .team-card p, .team-section p, .team-discovery-card-pro p) {
+  :is(
+    .teams-page .field:where(:not(.teams-filter-bar .field)) span,
+    .team-card p,
+    .team-section p,
+    .team-discovery-card-pro p
+  ) {
   color: #65676b;
 }
 
 :root[data-theme="light"]
-  :is(.teams-page input, .teams-page select, .teams-tab, .teams-filter-chip) {
+  :is(
+    .teams-page input:where(:not(.teams-filter-bar input)),
+    .teams-page select,
+    .teams-filter-chip
+  ) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
 }
 
-:root[data-theme="light"] :is(.teams-tab.active, .teams-filter-chip.active) {
+:root[data-theme="light"] .teams-filter-chip.active {
   border-color: #2f6f3e;
   background: #eaf5ed;
   color: #245c33;
@@ -735,7 +753,15 @@
 
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  :is(input, select, textarea, button:not(.primary)) {
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"]
+  :is(.pitch-page, .pitch-detail-page, .game-location)
+  button:where(:not(.primary, .hooma-outline-control)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -775,18 +801,16 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="light"]
-  .requests-page
-  :is(input, select, textarea, .help-filter, .help-action:not(.help-action--primary)) {
+:root[data-theme="light"] .requests-page :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"] .requests-page .help-filter {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
-}
-
-:root[data-theme="light"] .requests-page .help-action--primary {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
 }
 
 /* Gear Up. */
@@ -890,7 +914,15 @@
 
 :root[data-theme="light"]
   :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
-  :is(input, select, textarea, button:not(.primary)) {
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"]
+  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
+  button:where(:not(.primary, .hooma-outline-control)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -1008,16 +1040,9 @@
     .pitch-form-page .hooma-field select,
     .pitch-form-page .hooma-field textarea
   ) {
-  border-color: #dbdbdb;
-  background: #ffffff;
-  color: #050505;
-}
-
-:root[data-theme="light"]
-  :is(.pitch-form-page .hooma-form__submit, .pitch-form-page .hooma-form__secondary-action) {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
 }
 
 :root[data-theme="light"]
@@ -1056,22 +1081,9 @@
   color: #0866ff;
 }
 
-:root[data-theme="light"]
-  :is(.requests-page__create-action, .requests-page__create-action:hover:not(:disabled)) {
-  border-color: #15803d;
-  background: #e9fbf0;
-  color: #15803d;
-}
-
 /* Communities and membership. Images may supply their own backgrounds; their
  * empty and form states are always light. */
-:root[data-theme="light"]
-  :is(
-    .hooma-create-form input,
-    .hooma-create-form textarea,
-    .hooma-privacy-choice label,
-    .hooma-member-add input
-  ) {
+:root[data-theme="light"] :is(.hooma-privacy-choice label, .hooma-member-add input) {
   border-color: #dbdbdb;
   background-color: #ffffff;
   color: #050505;
@@ -1405,11 +1417,6 @@
   color: #a33c00;
 }
 
-/* Keep each appearance choice visibly bounded on the white Settings surface. */
-:root[data-theme="light"] .hooma-settings-option {
-  border-color: #8a8d91;
-}
-
 /* Navigation icons inherit each Light action's readable active/inactive color. */
 :root[data-theme="light"] .watch-section-action__icon {
   color: currentcolor;
@@ -1419,7 +1426,7 @@
   color: #65676b;
 }
 
-:root[data-theme="light"] :is(.help-tab.is-active, .help-action--primary) svg {
+:root[data-theme="light"] .help-tab.is-active svg {
   color: currentcolor;
 }
 
@@ -1863,13 +1870,7 @@
   color: #b91c1c;
 }
 
-/* Shared forms and Profile actions use readable HOOMA green pairings. */
-:root[data-theme="light"] .hooma-form__submit {
-  border-color: #2f6f3e;
-  background: #2f6f3e;
-  color: #ffffff;
-}
-
+/* Profile actions use readable HOOMA green pairings. */
 :root[data-theme="light"]
   :is(.profile-edit-form button, .public-profile-contact button, .profile-gamer-note a) {
   border-color: #2f6f3e;

@@ -435,7 +435,11 @@ export function WatchEventForm({
         </label>
       </section>
 
-      <button className="hooma-form__submit" type="submit" disabled={pending}>
+      <button
+        className="hooma-outline-control hooma-action hooma-outline-control--primary"
+        type="submit"
+        disabled={pending}
+      >
         {pending ? "Saving…" : submitLabel}
       </button>
     </form>
