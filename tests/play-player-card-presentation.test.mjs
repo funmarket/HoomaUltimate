@@ -46,3 +46,29 @@ test("Play player cards route to the canonical profile and use real React-owned 
     /router\.use\(\s*"\/profiles",\s*createIdentityProfilePublicRouter\(container\.identityService,\s*container\.avatarService\)/,
   );
 });
+
+test("Play controls, player cards, and formation chrome use the same palette in every theme", async () => {
+  const [page, listing, formation] = await Promise.all(
+    ["play.css", "play-player-listing.css", "formation-builder-pitch.css"].map((style) =>
+      read(`packages/frontend/src/events/${style}`),
+    ),
+  );
+  for (const stylesheet of [page, listing, formation]) {
+    assert.doesNotMatch(stylesheet, /\[(?:data-theme|data-appearance)\b|--hooma-paper-/);
+  }
+
+  assert.match(page, /\.play-view-tabs\s*\{[^}]*border-radius:\s*999px/s);
+  assert.match(
+    page,
+    /\.play-view-tab\.is-active\s*\{[^}]*var\(--hooma-palette-accent\)[^}]*color:\s*var\(--hooma-palette-text\)/s,
+  );
+  assert.match(
+    listing,
+    /\.play-looking-options button\[aria-pressed="true"\]\s*\{[^}]*var\(--hooma-palette-accent\)[^}]*color:\s*var\(--hooma-palette-text\)/s,
+  );
+  assert.match(
+    listing,
+    /\.play-team-offer textarea\s*\{[^}]*background:\s*var\(--hooma-field-fill\);[^}]*color:\s*var\(--hooma-field-ink\)/s,
+  );
+  assert.match(formation, /\.formation-pitch--stadium\s*\{[^}]*#010201/s);
+});

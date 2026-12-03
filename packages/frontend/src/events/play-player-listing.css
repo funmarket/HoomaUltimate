@@ -3,10 +3,10 @@
   display: inline-flex;
   align-items: center;
   padding: 0 16px;
-  border: 2px solid var(--app-positive, #b8ff2a);
+  border: 2px solid var(--hooma-palette-accent);
   border-radius: 999px;
-  background: #070808;
-  color: var(--app-positive, #b8ff2a);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
@@ -17,9 +17,10 @@
   display: grid;
   gap: 14px;
   padding: 16px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 18px;
-  background: var(--app-surface, #121212);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
 .play-player-editor > div:first-child {
@@ -41,19 +42,19 @@
 
 .play-looking-options button {
   min-height: 44px;
-  border: 1.5px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1.5px solid var(--hooma-palette-outline);
   border-radius: 999px;
-  background: var(--hooma-paper-subtle, #070808);
-  color: var(--hooma-paper-text-strong, var(--app-text, #f4f1ea));
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
 }
 
 .play-looking-options button[aria-pressed="true"] {
-  border-color: var(--hooma-paper-accent, var(--app-positive, #b8ff2a));
-  background: var(--hooma-paper-accent, var(--app-positive, #b8ff2a));
-  color: var(--hooma-paper-on-accent, #10110f);
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
 }
 
 .play-player-editor-actions {
@@ -78,8 +79,11 @@
 }
 
 .play-action:disabled {
-  opacity: 0.55;
-  cursor: default;
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
 }
 
 .play-action--block {
@@ -89,35 +93,35 @@
 .play-action--commit,
 .play-player-editor-actions .button:not(.secondary),
 .play-mine .team-offer-request__actions .button:not(.secondary) {
-  border: 0;
-  background: var(--app-positive, #b8ff2a);
-  color: #10110f;
+  border: 1px solid var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
 }
 
 .play-action--primary {
-  border: 2px solid var(--app-positive, #b8ff2a);
-  background: #070808;
-  color: var(--app-positive, #b8ff2a);
+  border: 2px solid var(--hooma-palette-accent);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
 .play-action--secondary,
 .play-player-editor-actions .button.secondary {
-  border: 1.5px solid var(--app-gold, #e8c36a);
+  border: 1.5px solid var(--hooma-palette-outline);
   background: transparent;
-  color: var(--app-text, #f4f1ea);
+  color: var(--hooma-palette-text);
 }
 
 .play-action--danger,
 .play-mine .team-offer-request__actions .button.secondary {
-  border: 1.5px solid var(--app-danger, #ff6b61);
+  border: 1.5px solid var(--hooma-palette-danger);
   background: transparent;
-  color: var(--app-danger, #ff6b61);
+  color: var(--hooma-palette-danger);
 }
 
 .play-action--quiet {
   border: 0;
   background: transparent;
-  color: var(--app-text-secondary, #c8c3b8);
+  color: var(--hooma-palette-muted);
 }
 
 .play-player-list {
@@ -139,10 +143,10 @@
   gap: 12px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 18px;
-  background: var(--app-surface, #121212);
-  color: var(--app-text, #f4f1ea);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
 .play-player-card__profile-link {
@@ -156,7 +160,7 @@
 }
 
 .play-player-card__profile-link:focus-visible {
-  outline: 2px solid var(--app-positive, #b8ff2a);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
 
@@ -169,7 +173,7 @@
   place-items: center;
   border-radius: 50%;
   background: #1a1a1a;
-  color: var(--app-text-strong, #f4f1ea);
+  color: var(--hooma-on-artwork);
   font-size: 22px;
   font-weight: 800;
 }
@@ -246,7 +250,7 @@
   min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
-  background: #070808;
+  background: var(--hooma-palette-surface);
   font: inherit;
   font-size: 13px;
   font-weight: 800;
@@ -255,18 +259,34 @@
 }
 
 .play-player-card__action--invite {
-  border: 2px solid var(--app-positive, #b8ff2a);
-  color: var(--app-positive, #b8ff2a);
+  border: 2px solid var(--hooma-palette-accent);
+  color: var(--hooma-palette-text);
 }
 
 .play-player-card__action--offer {
-  border: 1.5px solid var(--app-gold, #e8c36a);
-  color: var(--app-gold, #e8c36a);
+  border: 1.5px solid var(--hooma-palette-outline);
+  color: var(--hooma-palette-text);
 }
 
 .play-player-card__action:disabled {
-  opacity: 0.55;
-  cursor: default;
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
+}
+
+.play-player-card__action:not(:disabled):hover {
+  background: var(--hooma-palette-raised);
+}
+
+.play-looking-options button:focus-visible,
+.play-player-publish:focus-visible,
+.play-action:focus-visible,
+.play-player-card__action:focus-visible,
+.play-sheet__choice:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 .play-sheet,
@@ -274,9 +294,10 @@
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 18px;
-  background: var(--app-surface, #121212);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
 .play-sheet h3,
@@ -297,10 +318,10 @@
   width: 100%;
   margin-top: 6px;
   padding: 12px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 12px;
-  background: #070808;
-  color: var(--app-text, #f4f1ea);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
 }
 
@@ -325,10 +346,10 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
-  background: #070808;
-  color: var(--app-text, #f4f1ea);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
   text-align: left;
   font: inherit;
   cursor: pointer;
@@ -340,54 +361,9 @@
 }
 
 .play-sheet__choice.is-selected {
-  border-color: var(--hooma-paper-people-blue, var(--app-positive, #b8ff2a));
-  box-shadow: inset 0 0 0 1px var(--app-positive, #b8ff2a);
-}
-
-.play-page .play-view-tabs,
-.play-page .play-view-tabs--three {
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-  border-radius: 999px;
-  overflow: visible;
-  background: #0b0c09;
-}
-
-.play-page .play-view-tab {
-  min-height: 44px;
-  border: 0;
-  border-right: 0;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
-.play-page .play-view-tab.is-active {
-  background: var(--app-positive, #b8ff2a);
-  color: #10110f;
-}
-
-.play-page .play-hero-pro__action {
-  border: 2px solid var(--app-positive, #b8ff2a);
-  background: #070808;
-  color: var(--app-positive, #b8ff2a);
-  font-weight: 800;
-}
-
-.play-page .play-hero-pro__action svg {
-  color: currentColor;
-}
-
-.play-page .pickup-match-card-pro {
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-  border-radius: 18px;
-  background: var(--app-surface, #121212);
-}
-
-.play-page .pickup-match-card-top > span {
-  color: var(--app-positive, #b8ff2a);
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
 }
 
 .play-page .pickup-match-card-cta {
@@ -398,9 +374,10 @@
   display: grid;
   gap: 10px;
   padding: 16px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 18px;
-  background: var(--app-surface, #121212);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
 .play-mine-heading {
@@ -418,10 +395,10 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
-  background: var(--app-surface, #121212);
-  color: inherit;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   text-decoration: none;
 }
 
@@ -458,70 +435,4 @@
   .play-player-card__action {
     align-self: center;
   }
-}
-
-/* Theme colors for this component’s existing surfaces and states. */
-
-:root[data-theme="light"]
-  :is(
-    .play-player-editor,
-    .play-player-card,
-    .play-sheet,
-    .play-team-offer,
-    .play-mine-listing,
-    .play-mine-game,
-    .play-page .pickup-match-card-pro,
-    .play-event-card__management,
-    .formation-builder__panel
-  ) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-
-:root[data-theme="light"] .play-looking-options button {
-  border-color: var(--app-outline);
-}
-
-:root[data-theme="light"]
-  :is(
-    .play-action--commit,
-    .play-action--primary,
-    .play-player-publish,
-    .play-player-card__action--invite
-  ) {
-  border-color: var(--app-accent);
-  background: var(--app-accent);
-  color: var(--hooma-paper-on-accent);
-}
-
-:root[data-theme="light"]
-  :is(
-    .play-player-card__action--offer,
-    .play-sheet__choice,
-    .play-sheet textarea,
-    .play-team-offer select,
-    .play-team-offer textarea,
-    .formation-toolbar input,
-    .formation-format-picker button
-  ) {
-  border-color: var(--app-outline);
-  background: var(--app-subtle);
-  color: var(--app-text-strong);
-}
-
-:root[data-theme="light"] .play-sheet__choice.is-selected {
-  background: var(--hooma-paper-selection);
-  color: var(--app-people-blue);
-}
-
-:root[data-theme="light"]
-  :is(
-    .play-player-card__action--button:not(:disabled):hover,
-    .play-player-card__action--button:not(:disabled):focus-visible
-  ) {
-  border-color: var(--app-people-blue);
-  background: var(--hooma-paper-selection);
-  color: var(--app-people-blue);
 }

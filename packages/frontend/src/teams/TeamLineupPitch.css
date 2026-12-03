@@ -17,7 +17,7 @@
   min-height: 72px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--hooma-ui-outline);
-  background: rgba(11, 12, 10, 0.96);
+  background: var(--hooma-palette-surface);
 }
 
 .team-lineup-identity {
@@ -117,7 +117,7 @@
   gap: 4px;
   min-width: 72px;
   transform: translate(-50%, -50%);
-  color: var(--hooma-ui-text);
+  color: var(--hooma-on-artwork);
   text-align: center;
 }
 
@@ -132,7 +132,7 @@
   border: 1px solid rgba(190, 180, 145, 0.3);
   border-radius: 999px;
   background: rgba(14, 15, 13, 0.96);
-  color: var(--hooma-ui-text);
+  color: var(--hooma-on-artwork);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
@@ -168,7 +168,7 @@
 .team-lineup-nameplate small {
   max-width: 88px;
   overflow: hidden;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-on-artwork);
   font-size: var(--hooma-ui-readable-min);
   font-weight: 800;
   text-overflow: ellipsis;
@@ -176,7 +176,7 @@
 }
 
 .team-lineup-nameplate em {
-  color: var(--hooma-ui-text-meta);
+  color: #c7c7c7;
   font-size: var(--hooma-ui-readable-min);
   font-style: normal;
   font-weight: 700;
@@ -193,7 +193,7 @@
 }
 
 .team-lineup-player--unresolved .team-lineup-nameplate small {
-  color: var(--hooma-ui-text-description);
+  color: var(--hooma-on-artwork);
 }
 
 .team-lineup-empty {
@@ -217,20 +217,20 @@
   margin-bottom: 4px;
   border: 1px solid var(--hooma-ui-outline);
   border-radius: 50%;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-on-artwork);
   background: rgba(14, 15, 13, 0.9);
   font-size: var(--hooma-ui-card-title);
   font-weight: 800;
 }
 
 .team-lineup-empty strong {
-  color: var(--hooma-ui-text);
+  color: var(--hooma-on-artwork);
   font-size: var(--hooma-ui-body);
 }
 
 .team-lineup-empty small {
   max-width: 368px;
-  color: var(--hooma-ui-text-description);
+  color: var(--hooma-on-artwork);
   font-size: var(--hooma-ui-meta);
   line-height: 1.5;
 }
@@ -261,9 +261,11 @@
 }
 
 .team-lineup-manager .format-chip.active {
-  border-color: var(--hooma-ui-accent);
-  background: #090a08;
-  color: var(--hooma-ui-accent);
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .team-lineup-manager .slot-card {

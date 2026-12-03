@@ -286,10 +286,10 @@ test("Teams member surfaces use the selected palette without changing the groupe
   assert.match(page, /className="member-gate teams-member-surface"/);
   assert.match(
     css,
-    /\.teams-member-surface:is\(\.panel, \.member-gate\) \{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
+    /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
   );
   assert.match(
     css,
-    /\.teams-member-surface :is\(\.challenge-card, \.team-game-card, \.team-discovery-card-pro\) \{[^}]*background: var\(--hooma-palette-raised\)/,
+    /\.challenge-card,\s*\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/,
   );
 });

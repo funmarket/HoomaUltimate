@@ -1,11 +1,11 @@
 .teams-page,
 .team-profile-page {
-  --teams-cream: #f2ead7;
-  --teams-muted: #bfb59a;
-  --teams-line: #403927;
-  --teams-panel: #151510;
-  --teams-gold: #b59b57;
-  --teams-lime: #c4dc43;
+  --teams-text: var(--hooma-palette-text);
+  --teams-muted: var(--hooma-palette-muted);
+  --teams-line: var(--hooma-palette-outline);
+  --teams-panel: var(--hooma-palette-surface);
+  --teams-gold: var(--app-gold);
+  --teams-accent: var(--hooma-palette-accent);
   display: grid;
   gap: 20px;
 }
@@ -16,11 +16,10 @@
 .teams-page .member-gate,
 .team-profile-page .state-card {
   border: 1px solid var(--teams-line);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
-    var(--teams-panel);
+  background: var(--teams-panel);
+  color: var(--teams-text);
   border-radius: 22px;
-  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--app-elevate);
 }
 
 .teams-page .panel,
@@ -57,19 +56,22 @@
   align-items: center;
   justify-content: center;
   padding: 12px 18px;
-  background: var(--teams-cream);
-  color: #080808;
+  border-color: var(--teams-accent);
+  background: transparent;
+  color: var(--teams-text);
   cursor: pointer;
 }
 .teams-page .button.secondary,
 .team-profile-page .button.secondary {
   background: transparent;
-  color: var(--teams-cream);
-  border-color: rgba(244, 239, 226, 0.28);
+  color: var(--teams-text);
+  border-color: var(--teams-line);
 }
 .teams-page .button:disabled,
 .team-profile-page .button:disabled {
-  opacity: 0.45;
+  background: var(--hooma-palette-raised);
+  color: var(--teams-muted);
+  border-color: var(--teams-line);
   cursor: not-allowed;
 }
 
@@ -82,7 +84,7 @@
 .team-profile-page .field span {
   font-size: 13px;
   font-weight: 800;
-  color: #d8d0c1;
+  color: var(--teams-muted);
 }
 .teams-page input,
 .teams-page select,
@@ -90,20 +92,18 @@
 .team-profile-page select,
 .team-profile-page textarea {
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #080808;
-  color: var(--teams-cream);
+  border: 1px solid var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   border-radius: 12px;
   padding: 12px 13px;
-  outline: none;
 }
 .teams-page input:focus,
 .teams-page select:focus,
 .team-profile-page input:focus,
 .team-profile-page select:focus,
 .team-profile-page textarea:focus {
-  border-color: rgba(201, 154, 72, 0.75);
-  box-shadow: 0 0 0 3px rgba(201, 154, 72, 0.08);
+  border-color: var(--hooma-palette-focus);
 }
 .teams-page .inline-form {
   display: grid;
@@ -117,15 +117,15 @@
   border-radius: 12px;
 }
 .teams-page .success-box {
-  background: rgba(196, 220, 67, 0.06);
-  border: 1px solid rgba(196, 220, 67, 0.25);
-  color: #e7ff8a;
+  background: color-mix(in srgb, var(--app-positive) 8%, var(--teams-panel));
+  border: 1px solid var(--app-positive);
+  color: var(--app-positive);
 }
 .teams-page .error-box,
 .team-profile-page .error-box {
-  background: rgba(255, 70, 60, 0.08);
-  border: 1px solid rgba(255, 70, 60, 0.28);
-  color: #ffaca6;
+  background: color-mix(in srgb, var(--hooma-palette-danger) 8%, var(--teams-panel));
+  border: 1px solid var(--hooma-palette-danger);
+  color: var(--hooma-palette-danger);
 }
 
 .teams-tabs {
@@ -147,6 +147,8 @@
   cursor: pointer;
 }
 .teams-tab.active {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
   box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
@@ -215,10 +217,11 @@
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
   padding: 18px;
-  border: 1px solid rgba(232, 221, 196, 0.18);
+  border: 1px solid var(--teams-line);
   border-radius: 18px;
-  background: linear-gradient(145deg, #0e100d, #080907);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+  background: var(--hooma-palette-raised);
+  color: var(--teams-text);
+  box-shadow: var(--app-elevate);
 }
 .team-discovery-badge {
   width: 96px;
@@ -227,8 +230,8 @@
   place-items: center;
   overflow: hidden;
   align-self: center;
-  background: radial-gradient(circle, rgba(201, 154, 72, 0.15), transparent 64%);
-  color: #efcf8f;
+  background: var(--teams-panel);
+  color: var(--teams-muted);
   font-family: Georgia, serif;
   font-size: 25px;
   font-weight: 900;
@@ -254,22 +257,22 @@
   font-size: 13px;
 }
 .team-discovery-heading > span {
-  color: var(--teams-lime);
+  color: var(--teams-accent);
   font-size: 11px;
   font-weight: 850;
 }
 .team-discovery-motto {
   margin: 10px 0;
-  color: #c8c0b1;
+  color: var(--teams-muted);
   font-size: 14px;
 }
 .team-discovery-meta {
   margin-top: 8px;
-  color: #d4d0c7;
+  color: var(--teams-muted);
   font-size: 13px;
 }
 .team-discovery-meta b {
-  color: var(--teams-lime);
+  color: var(--teams-accent);
 }
 .team-discovery-actions {
   display: grid;
@@ -281,17 +284,21 @@
   min-height: 42px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(201, 154, 72, 0.42);
+  border: 1px solid var(--teams-line);
   border-radius: 10px;
-  background: var(--hooma-paper-surface, #090a08);
-  color: var(--hooma-paper-text, var(--teams-cream));
+  background: transparent;
+  color: var(--teams-text);
   font-size: 13px;
   font-weight: 900;
   text-decoration: none;
 }
 .team-discovery-actions a.primary {
-  border-color: rgba(196, 220, 67, 0.5);
-  background: linear-gradient(180deg, rgba(72, 95, 16, 0.86), rgba(26, 38, 4, 0.92));
+  border-color: var(--hooma-palette-accent);
+}
+.team-discovery-actions :is(a, button):focus-visible,
+:is(.teams-page, .team-profile-page) :is(.button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 .teams-load-more {
   justify-self: center;
@@ -325,7 +332,8 @@
   padding: 18px;
   border: 1px solid var(--teams-line);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--hooma-palette-raised);
+  color: var(--teams-text);
 }
 .challenge-card h3,
 .team-game-card h3 {
@@ -346,7 +354,7 @@
   text-align: center;
   font-family: Georgia, serif;
   font-size: 24px;
-  color: #efd29a;
+  color: var(--teams-accent);
 }
 .team-game-card em {
   font-style: normal;
@@ -371,16 +379,20 @@
   flex: 1;
 }
 .team-profile-hero h1 {
+  color: var(--hooma-on-artwork);
   font-family: Georgia, serif;
   font-size: clamp(38px, 7vw, 66px);
   margin: 4px 0 8px;
 }
 .team-profile-hero p {
-  color: var(--teams-muted);
+  color: var(--hooma-on-artwork);
   margin: 0 0 8px;
 }
+.team-profile-hero .eyebrow {
+  color: #f3cf72;
+}
 .team-profile-hero small {
-  color: #c8b88f;
+  color: var(--hooma-on-artwork);
 }
 .team-profile-badge {
   width: 112px;
@@ -407,6 +419,10 @@
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+/* A solid palette surface keeps button labels readable over the team artwork. */
+.team-profile-actions :is(.button, .button.secondary) {
+  background: var(--hooma-palette-surface);
 }
 .team-profile-grid {
   display: grid;
@@ -437,18 +453,18 @@
 }
 .team-profile-page .chip {
   padding: 7px 10px;
-  background: var(--hooma-paper-subtle, rgba(255, 255, 255, 0.05));
-  border-color: var(--hooma-paper-outline, var(--teams-line));
-  color: var(--hooma-paper-text, var(--teams-cream));
+  background: var(--hooma-palette-raised);
+  border-color: var(--teams-line);
+  color: var(--teams-text);
   font-size: 12px;
 }
 .team-profile-page .chip.selected {
-  border-color: var(--hooma-paper-accent, var(--teams-lime));
-  background: var(--hooma-paper-accent-soft, rgba(196, 220, 67, 0.09));
+  border-color: var(--teams-accent);
+  background: color-mix(in srgb, var(--teams-accent) 12%, var(--teams-panel));
 }
 .team-profile-page .chip.gold {
-  border-color: var(--hooma-paper-gold, var(--teams-gold));
-  color: #f0c978;
+  border-color: var(--teams-gold);
+  color: var(--teams-gold);
 }
 .team-community-note {
   display: flex;
@@ -548,232 +564,7 @@
   }
 }
 
-/* Theme colors for this component’s existing surfaces and states. */
-
-:root[data-theme="light"] .teams-page {
-  --teams-cream: var(--app-text-strong);
-  --teams-muted: var(--app-text-secondary);
-  --teams-line: var(--app-outline);
-  --teams-panel: var(--hooma-palette-surface);
-  --teams-gold: var(--app-gold);
-  --teams-lime: var(--app-accent);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"]
-  .teams-page
-  :is(
-    .panel:where(:not(.teams-filter-bar, .teams-member-surface)),
-    .team-card,
-    .team-section,
-    .team-form,
-    .team-offer-card,
-    .coach-control-room
-  ) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-
-:root[data-theme="light"] .teams-page .button:not(.secondary) {
-  border-color: var(--app-accent);
-  background: var(--app-accent);
-  color: var(--hooma-paper-on-accent);
-}
-
-:root[data-theme="light"] .teams-page .button.secondary {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .teams-page .team-discovery-meta,
-:root[data-theme="light"]
-  :is(
-    .teams-page .field:where(:not(.teams-filter-bar .field)) span,
-    .team-card p,
-    .team-section p,
-    .team-discovery-card-pro p
-  ) {
-  color: var(--app-text-secondary);
-}
-
-:root[data-theme="light"]
-  :is(
-    .teams-page input:where(:not(.teams-filter-bar input)),
-    .teams-page select,
-    .teams-filter-chip
-  ) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .teams-filter-chip.active {
-  border-color: var(--app-accent);
-  background: var(--app-accent-soft);
-  color: var(--app-accent-hover);
-}
-
-:root[data-theme="light"] .team-discovery-card-pro:where(:not(.teams-member-surface *)),
-:root[data-theme="light"] .team-offer-request {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-
-:root[data-theme="light"] .team-discovery-card-pro:where(:not(.teams-member-surface *)):hover {
-  border-color: var(--app-people-blue);
-  background: #f7faff;
-}
-
-:root[data-theme="light"] .team-lineup-header {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-}
-
-:root[data-theme="light"] .team-lineup-manager .format-chip.active {
-  border-color: var(--app-people-blue);
-  background: var(--hooma-paper-selection);
-  color: var(--app-people-blue);
-}
-
-:root[data-theme="light"] .team-discovery-actions a {
-  border-color: var(--app-outline);
-}
-
-:root[data-theme="light"] .team-profile-page {
-  --teams-cream: var(--app-text-strong);
-  --teams-muted: var(--app-text-secondary);
-  --teams-line: var(--app-outline);
-  --teams-panel: var(--hooma-palette-surface);
-  --teams-gold: var(--app-gold);
-  --teams-lime: var(--app-accent);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .team-profile-page :is(.panel, .state-card) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .team-profile-page :is(.panel, .state-card) :is(h1, h2, h3, strong) {
-  color: var(--app-text-strong);
-}
-
-:root[data-theme="light"] .team-profile-page :is(.panel, .state-card) :is(p, .muted, small),
-:root[data-theme="light"] .team-profile-page :is(.muted, .team-player-identity small) {
-  color: var(--app-text-secondary);
-}
-
-:root[data-theme="light"] .team-profile-page .button:not(.secondary) {
-  border-color: var(--app-accent);
-  background: var(--app-accent);
-  color: var(--hooma-paper-on-accent);
-}
-
-:root[data-theme="light"] .team-profile-page .button.secondary {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .team-profile-page .chip.selected {
-  color: var(--app-accent-hover);
-}
-
-:root[data-theme="light"] .team-profile-page .chip.gold {
-  background: #fff8e5;
-  color: #705000;
-}
-
-:root[data-theme="light"] .team-profile-hero :is(h1, p, small) {
-  color: var(--hooma-paper-artwork-text);
-}
-
-:root[data-theme="light"] .team-profile-hero .eyebrow {
-  color: #f3cf72;
-}
-
-:root[data-theme="light"]
-  :is(.team-discovery-motto, .team-discovery-meta, .team-offer-request__message) {
-  color: var(--app-text);
-}
-
-:root[data-theme="light"]
-  :is(.team-discovery-badge, .team-game-card > strong, .team-offer-request__team span) {
-  color: var(--app-text-secondary);
-}
-
-:root[data-theme="light"]
-  .team-lineup-field
-  :is(
-    .team-lineup-player,
-    .team-lineup-avatar,
-    .team-lineup-nameplate,
-    .team-lineup-nameplate small,
-    .team-lineup-empty,
-    .team-lineup-empty-mark,
-    .team-lineup-empty strong
-  ) {
-  color: var(--hooma-paper-artwork-text);
-}
-
-:root[data-theme="light"]
-  .team-lineup-field
-  :is(.team-lineup-nameplate em, .team-lineup-empty small) {
-  color: #c7c7c7;
-}
-
 /* Member tabs keep their existing layouts and media. Only their UI surfaces use the palette. */
 .teams-page .teams-member-surface:is(.panel, .member-gate) {
-  --teams-cream: var(--hooma-palette-text);
-  --teams-muted: var(--hooma-palette-muted);
-  --teams-line: var(--hooma-palette-outline);
-  --teams-panel: var(--hooma-palette-surface);
-  --teams-gold: var(--hooma-palette-accent);
-  --teams-lime: var(--hooma-palette-accent);
-  background: var(--teams-panel);
-  border-color: var(--teams-line);
-  color: var(--teams-cream);
   box-shadow: none;
-}
-
-.teams-member-surface :is(.challenge-card, .team-game-card, .team-discovery-card-pro) {
-  border-color: var(--teams-line);
-  background: var(--hooma-palette-raised);
-  color: var(--teams-cream);
-  box-shadow: none;
-}
-
-.teams-member-surface :is(.eyebrow, .team-game-card > strong) {
-  color: var(--teams-gold);
-}
-
-.teams-member-surface :is(h2, h3) {
-  color: var(--teams-cream);
-}
-
-.teams-member-surface :is(.team-discovery-motto, .team-discovery-meta) {
-  color: var(--teams-muted);
-}
-
-.teams-member-surface .team-game-pitch-link,
-.teams-member-surface .team-discovery-actions a {
-  border-color: var(--teams-line);
-  background: transparent;
-  color: var(--teams-cream);
-}
-
-.teams-member-surface .team-discovery-actions a.primary,
-.teams-member-surface :is(.team-game-pitch-link, .team-discovery-actions a):hover {
-  border-color: var(--teams-gold);
-}
-
-.teams-member-surface :is(.team-game-pitch-link, .team-discovery-actions a):focus-visible {
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: 2px;
 }
