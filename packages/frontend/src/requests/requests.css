@@ -68,10 +68,10 @@
   justify-content: center;
   gap: clamp(4px, 1.4vw, 9px);
   padding-inline: clamp(4px, 1.5vw, 12px);
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: var(--hooma-ui-radius-control);
-  background: #090a08;
-  color: var(--hooma-ui-text-secondary);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-size: 16px;
   font-weight: 650;
   text-decoration: none;
@@ -92,10 +92,15 @@
   color: var(--hooma-ui-text);
 }
 
-.help-tab.is-active {
-  border-color: #aef02f;
-  background: #090a08;
-  color: #aef02f;
+.help-tab.is-active,
+.request-root-switch button[aria-pressed="true"],
+.request-create-root-switch button[aria-pressed="true"],
+.request-quick-rail button.is-active {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* --- actions ---------------------------------------------------------- */
@@ -114,7 +119,7 @@
 .request-form select:focus-visible,
 .request-form textarea:focus-visible,
 .request-response-panel textarea:focus-visible {
-  outline: 2px solid var(--hooma-ui-accent);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
 }
 
@@ -135,10 +140,10 @@
 .request-root-switch button,
 .request-quick-rail button {
   min-height: 48px;
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: var(--hooma-ui-radius-control);
-  background: #090a08;
-  color: var(--hooma-ui-text-secondary);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font: inherit;
   font-size: var(--hooma-ui-body);
   font-weight: 700;
@@ -148,12 +153,6 @@
 .request-root-switch button {
   min-height: 54px;
   font-size: 16px;
-}
-
-.request-root-switch button[aria-pressed="true"] {
-  border-color: #ffae42;
-  background: #090a08;
-  color: #ffae42;
 }
 
 .request-search-row {
@@ -203,12 +202,6 @@
   padding-inline: 18px;
   font-size: 16px;
   white-space: nowrap;
-}
-
-.request-quick-rail button.is-active {
-  border-color: var(--hooma-ui-accent);
-  background: #090a08;
-  color: var(--hooma-ui-accent);
 }
 
 .request-filters {
@@ -935,25 +928,19 @@
 
 .request-create-root-switch button {
   min-height: 52px;
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: var(--hooma-ui-radius-control);
   padding: 0 16px;
-  background: #090a08;
-  color: var(--hooma-ui-text);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font: inherit;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.request-create-root-switch button[aria-pressed="true"] {
-  border-color: #ffae42;
-  background: #090a08;
-  color: #ffae42;
-}
-
 .request-create-root-switch button:focus-visible {
-  outline: 2px solid var(--hooma-ui-accent);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
 
@@ -1146,10 +1133,6 @@
 
 :root[data-theme="light"]
   :is(
-    .help-tab,
-    .request-root-switch button,
-    .request-quick-rail button,
-    .request-create-root-switch button,
     .request-field__control,
     .request-form input,
     .request-form select,
@@ -1159,17 +1142,6 @@
   border-color: var(--app-outline);
   background: var(--hooma-palette-surface);
   color: var(--app-text);
-}
-
-:root[data-theme="light"]
-  :is(
-    .help-tab[aria-selected="true"],
-    .request-root-switch button[aria-pressed="true"],
-    .request-create-root-switch button[aria-pressed="true"]
-  ) {
-  border-color: var(--app-people-blue);
-  background: var(--hooma-paper-selection);
-  color: var(--app-people-blue);
 }
 
 :root[data-theme="light"] .requests-page svg {

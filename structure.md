@@ -215,9 +215,10 @@ Shared appearance palette roles and control/surface styles live under `packages/
 The canonical Web bootstrap owns stored preference, first paint and browser chrome;
 Settings calls the same controller rather than resolving a second palette. Existing dark/light
 scheme attributes remain stable. Shared role values are resolved once from the palette. Existing
-component styles consume those roles and own any surface-specific color exceptions; no standalone
-Light stylesheet can override unrelated features. The Pitch appearance rules are separate from its
-locked presentation cascade and banner artwork stays owned by its media domain.
+component styles must consume those roles without testing the active theme for ordinary UI.
+Keep context-specific presentation (for example, text painted directly over loaded artwork)
+separate from palette selection. The locked Pitch presentation cascade and banner/media ownership
+are not part of a shared-control migration.
 
 ---
 

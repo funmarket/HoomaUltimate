@@ -1,25 +1,5 @@
-.hooma-visibility-chip {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  border: 1px solid rgba(196, 220, 67, 0.42);
-  border-radius: 999px;
-  padding: 5px 9px;
-  background: rgba(7, 8, 8, 0.76);
-  color: var(--hooma-lime, #c4dc43);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-}
-
 .hooma-card-media {
   position: relative;
-}
-
-.hooma-card-media > .hooma-visibility-chip {
-  position: absolute;
-  top: 12px;
-  right: 12px;
 }
 
 .hooma-privacy-choice {
@@ -44,17 +24,17 @@
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
   padding: 13px;
-  background: rgba(3, 4, 4, 0.7);
+  background: var(--hooma-palette-raised);
   cursor: pointer;
 }
 
 .hooma-privacy-choice label:has(input:checked),
 .hooma-privacy-choice label.is-selected:has(input:checked) {
-  border-color: rgba(196, 220, 67, 0.65);
-  background: rgba(196, 220, 67, 0.08);
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 10%, var(--hooma-palette-surface));
 }
 
 .hooma-privacy-choice input {
@@ -115,17 +95,17 @@
 
 .hooma-member-add input {
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 12px;
   padding: 12px 13px;
-  background: rgba(3, 4, 4, 0.92);
-  color: var(--hooma-cream, #f2ead7);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
   outline: none;
 }
 
 .hooma-member-add input:focus {
-  border-color: var(--hooma-gold, #b59b57);
+  border-color: var(--hooma-palette-focus);
   box-shadow: 0 0 0 3px rgba(181, 155, 87, 0.08);
 }
 
@@ -140,7 +120,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 12px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--hooma-palette-outline);
 }
 
 .hooma-request-actions {
@@ -167,34 +147,4 @@
   .hooma-request-actions .button {
     flex: 1 1 0;
   }
-}
-
-/* Theme colors for this component’s existing surfaces and states. */
-
-:root[data-theme="light"] .hooma-member-row {
-  border-color: var(--app-line);
-}
-
-:root[data-theme="light"] .hooma-member-identity strong {
-  color: var(--app-text-strong);
-}
-
-:root[data-theme="light"] .hooma-member-identity small {
-  color: var(--app-text-secondary);
-}
-
-:root[data-theme="light"] :is(.hooma-page, .hooma-detail-page) .hooma-member-avatar,
-:root[data-theme="light"] .hooma-visibility-indicator {
-  color: var(--hooma-paper-artwork-text);
-}
-
-:root[data-theme="light"] .hooma-member-controls button {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-}
-
-:root[data-theme="light"] .hooma-member-controls button.danger {
-  border-color: rgba(220, 38, 38, 0.28);
-  color: var(--hooma-paper-danger);
 }

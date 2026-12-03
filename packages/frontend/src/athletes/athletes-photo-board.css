@@ -8,7 +8,7 @@
 
 .athletes-photo-board__heading p {
   margin: 0.35rem 0 0;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--hooma-palette-muted);
   font-size: 0.84rem;
   line-height: 1.45;
 }
@@ -29,7 +29,7 @@
 }
 
 .athletes-photo-board__upload:focus-within {
-  outline: 2px solid var(--athletes-lime);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
 }
 
@@ -42,13 +42,13 @@
   padding: 1rem;
   border: 1px dashed var(--athletes-border-strong);
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.018);
-  color: rgba(255, 255, 255, 0.58);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   text-align: center;
 }
 
 .athletes-photo-board__empty strong {
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--hooma-palette-text);
 }
 
 .athletes-photo-board__grid {

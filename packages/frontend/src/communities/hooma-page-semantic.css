@@ -2,14 +2,14 @@
   --hooma-page-positive: var(--app-positive, #a3e635);
   --hooma-page-people: var(--app-people-blue, #58bfff);
   --hooma-page-warning: var(--app-warning, #ff913d);
-  --hooma-page-text: var(--app-text, #f4f1ea);
-  --hooma-page-text-strong: var(--app-text-strong, #f4f1ea);
-  --hooma-page-muted: var(--app-text-secondary, #a9b0a3);
+  --hooma-page-text: var(--hooma-palette-text);
+  --hooma-page-text-strong: var(--hooma-palette-text);
+  --hooma-page-muted: var(--hooma-palette-muted);
   --hooma-page-accent: var(--app-gold, #e8c36a);
-  --hooma-page-surface: #111510;
-  --hooma-page-surface-raised: #171d15;
-  --hooma-page-border: rgba(255, 255, 255, 0.105);
-  --hooma-page-border-strong: rgba(255, 255, 255, 0.17);
+  --hooma-page-surface: var(--hooma-palette-surface);
+  --hooma-page-surface-raised: var(--hooma-palette-raised);
+  --hooma-page-border: var(--hooma-palette-outline);
+  --hooma-page-border-strong: var(--hooma-palette-outline);
 
   gap: 0.9rem;
 }
@@ -21,13 +21,9 @@
 .hooma-page .hooma-discovery-card {
   border: 1px solid var(--hooma-page-border);
   border-radius: 1.35rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
-    rgba(13, 14, 16, 0.92);
+  background: var(--hooma-palette-surface);
   color: var(--hooma-page-text);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 16px 32px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--app-elevate);
 }
 
 .hooma-page .panel {
@@ -54,7 +50,7 @@
 .hooma-page p,
 .hooma-page p.muted,
 .hooma-page span.muted {
-  color: #f7f7f7;
+  color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
 }
 
@@ -88,7 +84,7 @@
 }
 
 .hooma-page .hooma-create-callout span {
-  color: #f7f7f7;
+  color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
 }
 
@@ -98,33 +94,21 @@
 
 .hooma-page .button,
 .hooma-page .hooma-create-action {
-  border-color: color-mix(in srgb, var(--hooma-page-positive) 72%, transparent);
+  border-color: var(--hooma-palette-accent);
   border-radius: 1.05rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.018)),
-    rgba(9, 10, 11, 0.94);
+  background: transparent;
   color: var(--hooma-page-text-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 2px 0 color-mix(in srgb, var(--hooma-page-positive) 32%, transparent),
-    0 8px 18px rgba(0, 0, 0, 0.24);
 }
 
 .hooma-page .button:hover,
 .hooma-page .hooma-create-action:hover {
-  border-color: var(--hooma-page-positive);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.08),
-      color-mix(in srgb, var(--hooma-page-positive) 7%, transparent)
-    ),
-    rgba(9, 10, 11, 0.96);
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-raised);
 }
 
 .hooma-page .button:focus-visible,
 .hooma-page button:focus-visible {
-  outline: 2px solid var(--hooma-page-positive);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
 }
 
@@ -137,7 +121,7 @@
 .hooma-page .hooma-community-row {
   min-height: 4rem;
   padding: 0.8rem 0;
-  border-top-color: rgba(255, 255, 255, 0.075);
+  border-top-color: var(--hooma-palette-outline);
 }
 
 .hooma-page .hooma-community-row strong {
@@ -159,13 +143,13 @@
 /* Availability is positive; restricted/private visibility is caution. */
 .hooma-page .hooma-visibility-indicator.is-public {
   border-color: color-mix(in srgb, var(--hooma-page-positive) 42%, transparent);
-  background: color-mix(in srgb, var(--hooma-page-positive) 8%, rgba(5, 6, 6, 0.84));
+  background: var(--hooma-palette-surface);
   color: var(--hooma-page-positive);
 }
 
 .hooma-page .hooma-visibility-indicator.is-private {
   border-color: color-mix(in srgb, var(--hooma-page-warning) 42%, transparent);
-  background: color-mix(in srgb, var(--hooma-page-warning) 7%, rgba(5, 6, 6, 0.84));
+  background: var(--hooma-palette-surface);
   color: var(--hooma-page-warning);
 }
 
@@ -176,23 +160,11 @@
 
 .hooma-page .hooma-discovery-card {
   border-color: var(--hooma-page-border);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.018)),
-    rgba(12, 13, 15, 0.94);
+  background: var(--hooma-palette-raised);
 }
 
 .hooma-page .hooma-discovery-card:hover {
   border-color: var(--hooma-page-border-strong);
-}
-
-.hooma-page .hooma-card-media {
-  background:
-    radial-gradient(
-      circle at 18% 20%,
-      color-mix(in srgb, var(--hooma-page-positive) 8%, transparent),
-      transparent 28%
-    ),
-    linear-gradient(135deg, #151816, #090a0a);
 }
 
 .hooma-page .hooma-card-copy {
@@ -207,7 +179,7 @@
 }
 
 .hooma-page .hooma-card-copy p {
-  color: #f7f7f7;
+  color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
 }
 
@@ -230,12 +202,8 @@
   gap: 0.65rem;
   padding: 1rem;
   border-radius: 1.35rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
-    rgba(13, 14, 16, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 16px 32px rgba(0, 0, 0, 0.22);
+  background: var(--hooma-palette-surface);
+  box-shadow: var(--app-elevate);
 }
 
 .hooma-page .hooma-domain-links > .eyebrow {
@@ -246,12 +214,8 @@
   min-height: 4.5rem;
   border-color: var(--hooma-page-border);
   border-radius: 1rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
-    rgba(8, 9, 10, 0.78);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 5px 0 #050605;
+  background: var(--hooma-palette-raised);
+  box-shadow: var(--app-elevate);
 }
 
 .hooma-page .hooma-domain-card::before,

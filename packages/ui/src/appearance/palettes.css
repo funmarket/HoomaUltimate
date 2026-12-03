@@ -10,6 +10,7 @@
   --hooma-palette-focus: #b4ddff;
   --hooma-palette-danger: #ff9494;
   --hooma-palette-sport: #00261b;
+  --hooma-on-artwork: #f7f7f7;
   --hooma-field-fill: var(--hooma-palette-canvas);
   --hooma-field-ink: var(--hooma-palette-text);
   --hooma-field-hint: var(--hooma-palette-muted);
@@ -107,8 +108,4 @@
   --hooma-chrome-text: var(--hooma-palette-text);
   --hooma-chrome-muted: var(--hooma-palette-muted);
   --hooma-chrome-border: var(--hooma-palette-outline);
-}
-
-:root[data-theme="dark"]:not([data-appearance="system"]) body {
-  background: var(--hooma-palette-canvas);
 }

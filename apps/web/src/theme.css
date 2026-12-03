@@ -146,37 +146,15 @@
 
 html {
   min-height: 100%;
-  background: var(--hooma-paper-canvas, var(--app-bg));
+  background: var(--hooma-palette-canvas);
 }
 
 body {
   min-height: 100vh;
   color: var(--app-text);
-  background: var(
-    --hooma-paper-canvas,
-    radial-gradient(
-      circle at 92% 4%,
-      color-mix(in srgb, var(--app-lime) 8%, transparent),
-      transparent 26rem
-    ),
-    radial-gradient(
-      circle at 4% 34%,
-      color-mix(in srgb, var(--app-gold) 9%, transparent),
-      transparent 30rem
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--app-bg-raised) 54%, var(--app-bg)),
-      var(--app-bg) 42%
-    )
-  );
-  background-attachment: fixed;
+  background: var(--hooma-palette-canvas);
   font-size: var(--hooma-ui-body);
   line-height: 1.5;
-}
-
-:root[data-appearance="system"][data-theme="dark"] body {
-  background: #000000;
 }
 
 h1,
@@ -239,12 +217,4 @@ small,
   border-color: color-mix(in srgb, var(--app-positive) 42%, transparent);
   background: color-mix(in srgb, var(--app-positive) 7%, var(--app-surface));
   color: var(--app-positive);
-}
-
-/*
-   Theme colors for this component’s existing surfaces and states.
-   */
-
-:root[data-theme="light"] .home-gateway-section-label {
-  color: var(--app-gold);
 }

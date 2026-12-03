@@ -21,7 +21,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 13px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--hooma-palette-outline);
 }
 
 .hooma-member-identity {
@@ -45,7 +45,7 @@
   display: grid;
   place-items: center;
   background: #0a0b0b;
-  color: #f2ead7;
+  color: var(--hooma-on-artwork);
   font:
     800 13px Georgia,
     serif;
@@ -58,14 +58,14 @@
 }
 
 .hooma-member-identity strong {
-  color: #f2ead7;
+  color: var(--hooma-palette-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hooma-member-identity small {
-  color: #bfb59a;
+  color: var(--hooma-palette-muted);
 }
 
 .hooma-member-controls {
@@ -78,10 +78,10 @@
 
 .hooma-member-controls button {
   min-height: 34px;
-  border: 1px solid rgba(242, 234, 215, 0.22);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
   background: transparent;
-  color: #f2ead7;
+  color: var(--hooma-palette-text);
   padding: 7px 10px;
   font: inherit;
   font-size: 12px;
@@ -91,17 +91,19 @@
 
 .hooma-member-controls button:hover,
 .hooma-member-controls button:focus-visible {
-  border-color: #b59b57;
+  border-color: var(--hooma-palette-focus);
 }
 
 .hooma-member-controls button.danger {
-  border-color: rgba(255, 150, 128, 0.35);
-  color: #ffc0b1;
+  border-color: var(--hooma-palette-danger);
+  color: var(--hooma-palette-danger);
 }
 
 .hooma-member-controls button:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
 }
 
 @media (max-width: 620px) {

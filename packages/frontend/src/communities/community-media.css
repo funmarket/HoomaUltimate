@@ -8,7 +8,7 @@
   border: 1px solid rgba(242, 234, 215, 0.55);
   border-radius: 18px;
   background: rgba(7, 8, 8, 0.86);
-  color: var(--hooma-cream, #f2ead7);
+  color: var(--hooma-on-artwork);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
@@ -29,12 +29,4 @@
   font:
     800 22px Georgia,
     serif;
-}
-
-/* Theme colors for this component’s existing surfaces and states. */
-
-:root[data-theme="light"] .hooma-card-logo .hooma-community-logo-fallback,
-:root[data-theme="light"] .hooma-preview-logo .hooma-community-logo-fallback,
-:root[data-theme="light"] .hooma-hq-logo .hooma-community-logo-fallback {
-  color: var(--hooma-paper-artwork-text);
 }

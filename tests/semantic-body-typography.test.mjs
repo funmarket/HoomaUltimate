@@ -57,15 +57,13 @@ for (const [path, selector] of [
   test(`${selector} uses semantic body typography without competing declarations`, () => {
     const rule = declarations(path, selector, "font-size");
     assert.equal(rule.get("font-size"), "var(--hooma-ui-body)");
-    const state = selector === "p.hooma-now__state" || selector === ".hooma-now__state--error p";
-    assert.equal(rule.get("color"), state ? "var(--now-state-ink, #f7f7f7)" : "#f7f7f7");
-    if (state) {
-      const role = selector === "p.hooma-now__state" ? "text" : "text-secondary";
-      assert.equal(
-        declarations(path, selector, "--now-state-ink").get("--now-state-ink"),
-        `var(--hooma-paper-${role}, #f7f7f7)`,
-      );
-    }
+    const ink =
+      path === watch
+        ? "#f7f7f7"
+        : path === athletes
+          ? "var(--hooma-palette-text)"
+          : "var(--hooma-palette-muted)";
+    assert.equal(rule.get("color"), ink);
     for (const property of ["font-size", "color"]) {
       let owners = 0;
       for (const candidate of stylesheet(path)) {

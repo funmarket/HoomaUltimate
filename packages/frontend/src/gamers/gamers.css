@@ -687,33 +687,34 @@
   margin: 0;
   justify-content: space-between;
   padding: 14px 18px;
-  border: 1px solid rgba(183, 230, 61, 0.72);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 3px 12px 3px 12px;
-  background: var(--gamers-lime);
-  color: #071006;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  box-shadow:
-    inset 0 0 16px rgba(255, 255, 255, 0.13),
-    0 0 14px rgba(183, 230, 61, 0.12);
+}
+.gamer-challenge-button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 .gamer-challenge-button::after {
   content: ">>>";
-  color: #071006;
+  color: currentColor;
   font-size: 12px;
   letter-spacing: -0.02em;
 }
 .gamers-page .gamer-challenge-button:disabled {
   opacity: 1;
-  border-color: rgba(216, 199, 90, 0.32);
-  background: #070907;
-  color: #e4d98d;
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   box-shadow: none;
-  cursor: default;
+  cursor: not-allowed;
 }
 .gamer-challenge-button:disabled::after {
   content: "• • •";
-  color: #e4d98d;
+  color: currentColor;
 }
 
 .gamer-whistle-panel {

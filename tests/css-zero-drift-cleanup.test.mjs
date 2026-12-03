@@ -67,7 +67,7 @@ test("explicit dark inherits the identical root app palette instead of redeclari
   assert.doesNotMatch(theme, /:root\[data-appearance="dark"\]\s*\{/);
 });
 
-test("zero-drift cleanup keeps light and System-dark overrides intact", async () => {
+test("Light and System keep their palette roles without a body override", async () => {
   const theme = await readFile(themeStyles, "utf8");
 
   assert.match(theme, /:root\[data-theme="light"\]\s*\{[\s\S]*--app-bg:\s*#f0f2f5/);
@@ -75,8 +75,6 @@ test("zero-drift cleanup keeps light and System-dark overrides intact", async ()
     theme,
     /:root\[data-appearance="system"\]\[data-theme="dark"\]\s*\{[\s\S]*--app-bg:\s*#000000/,
   );
-  assert.match(
-    theme,
-    /:root\[data-appearance="system"\]\[data-theme="dark"\] body\s*\{\s*background:\s*#000000/,
-  );
+  assert.match(theme, /body\s*\{[^}]*background:\s*var\(--hooma-palette-canvas\)/);
+  assert.doesNotMatch(theme, /:root\[data-appearance="system"\]\[data-theme="dark"\] body/);
 });

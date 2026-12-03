@@ -187,27 +187,33 @@ nav {
 .auth-card input {
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
-  background: var(--app-bg-raised);
-  color: var(--app-text);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   padding: 11px 12px;
   font-size: var(--type-body);
 }
 .auth-card button:where(:not(.hooma-outline-control)) {
-  border: 1px solid var(--app-gold-dim);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 999px;
-  background: var(--app-lime);
-  color: #12120f;
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-weight: 800;
   padding: 10px 14px;
   cursor: pointer;
   font-size: var(--type-body);
+}
+.auth-card a {
+  color: var(--hooma-palette-accent);
+}
+.auth-card a:hover {
+  color: var(--hooma-palette-focus);
 }
 .auth-tabs {
   display: flex;
   gap: 8px;
 }
 .error {
-  color: #ffb4a8;
+  color: var(--hooma-palette-danger);
 }
 .auth-card dl {
   display: grid;
@@ -331,8 +337,9 @@ nav a {
   width: fit-content;
   padding: 10px 14px;
   border-radius: 999px;
-  background: var(--app-lime);
-  color: #111;
+  border: 1px solid var(--hooma-palette-accent);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-weight: 800;
   text-decoration: none;
 }
@@ -371,10 +378,10 @@ nav a {
   font-size: var(--type-body);
 }
 .control-room button {
-  border: 1px solid var(--app-gold-dim);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 999px;
-  background: var(--app-lime);
-  color: #12120f;
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-weight: 800;
   padding: 9px 12px;
   cursor: pointer;
@@ -526,8 +533,8 @@ nav a {
 .chat-compose input {
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
-  background: var(--app-bg-raised);
-  color: var(--app-text);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   padding: 10px 11px;
   font-size: var(--type-body);
 }
@@ -535,10 +542,10 @@ nav a {
 .event-actions button,
 .chat-compose button,
 .panel > button:where(:not(.hooma-outline-control)) {
-  border: 1px solid color-mix(in srgb, var(--app-lime) 34%, transparent);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--app-lime) 8%, transparent);
-  color: var(--app-lime);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-weight: 800;
   padding: 10px 14px;
   cursor: pointer;
@@ -548,14 +555,16 @@ nav a {
 .event-actions button:hover,
 .chat-compose button:hover,
 .panel > button:where(:not(.hooma-outline-control)):hover {
-  background: color-mix(in srgb, var(--app-lime) 13%, transparent);
+  background: var(--hooma-palette-raised);
 }
 .event-form__primary-action:disabled,
 .event-actions button:disabled,
 .chat-compose button:disabled,
 .panel > button:where(:not(.hooma-outline-control)):disabled {
-  cursor: default;
-  opacity: 0.58;
+  cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  border-color: var(--hooma-palette-outline);
+  color: var(--hooma-palette-muted);
 }
 .form-grid {
   display: grid;
@@ -620,49 +629,4 @@ nav a {
   .event-card > div:last-child {
     text-align: left;
   }
-}
-/* Theme colors for this component’s existing surfaces and states. */
-:root[data-theme="light"]
-  :is(
-    .panel:where(:not(.teams-filter-bar, .teams-member-surface)),
-    .state-card,
-    .auth-card,
-    .control-room
-  ) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-:root[data-theme="light"]
-  :is(
-    .auth-card button:where(:not(.hooma-outline-control)),
-    .control-room button,
-    .admin-link,
-    .event-form__primary-action,
-    .event-actions button,
-    .chat-compose button,
-    .panel > button:where(:not(.hooma-outline-control))
-  ) {
-  border-color: var(--app-accent);
-  background: var(--app-accent);
-  color: var(--hooma-paper-on-accent);
-}
-:root[data-theme="light"]
-  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .member-gate, .community-membership) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-:root[data-theme="light"]
-  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
-  button:where(:not(.primary, .hooma-outline-control)) {
-  border-color: var(--app-outline);
-  background: var(--app-subtle);
-  color: var(--app-text-strong);
-}
-
-:root[data-theme="light"] .error {
-  color: var(--hooma-paper-danger);
 }
