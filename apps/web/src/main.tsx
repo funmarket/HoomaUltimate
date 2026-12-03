@@ -21,7 +21,6 @@ import "./entity-lifecycle.css";
 import "./account/account.css";
 import "./profile/profile.css";
 import "./telegram/runtime.css";
-import "./light-mode.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

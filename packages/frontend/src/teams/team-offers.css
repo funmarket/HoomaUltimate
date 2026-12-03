@@ -13,8 +13,9 @@
 
 .play-player-card__action--button:not(:disabled):hover,
 .play-player-card__action--button:not(:disabled):focus-visible {
-  border-color: #e4c55c;
-  background: linear-gradient(90deg, rgba(118, 88, 12, 0.58), rgba(18, 14, 5, 0.9));
+  border-color: var(--hooma-palette-focus);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
 }
 
 .play-player-card__action--button:disabled {
@@ -25,7 +26,7 @@
 .play-team-offer {
   display: grid;
   gap: 14px;
-  border-color: rgba(218, 177, 65, 0.42);
+  border-color: var(--hooma-palette-outline);
 }
 
 .play-team-offer > div:first-child {
@@ -41,7 +42,7 @@
 .play-team-offer label {
   display: grid;
   gap: 7px;
-  color: #f2ead7;
+  color: var(--hooma-palette-muted);
   font-size: 13px;
   font-weight: 800;
 }
@@ -49,10 +50,10 @@
 .play-team-offer select,
 .play-team-offer textarea {
   width: 100%;
-  border: 1px solid #6f613c;
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 10px;
-  background: #10110e;
-  color: #f2ead7;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   padding: 11px 12px;
   font: inherit;
 }
@@ -72,9 +73,9 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid rgba(218, 177, 65, 0.4);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 12px;
-  background: rgba(33, 27, 10, 0.42);
+  background: var(--hooma-palette-raised);
 }
 
 .team-offer-request__team {
@@ -97,12 +98,12 @@
 }
 
 .team-offer-request__team span {
-  color: #bfb59a;
+  color: var(--hooma-palette-muted);
   font-size: 13px;
 }
 
 .team-offer-request__message {
-  color: #e8dfc9;
+  color: var(--hooma-palette-text);
   line-height: 1.5;
 }
 

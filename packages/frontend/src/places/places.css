@@ -680,7 +680,7 @@
 
 .place-owner-tools button {
   border-color: color-mix(in srgb, #d65454 55%, var(--app-line));
-  color: #ef8f8f;
+  color: var(--hooma-paper-danger, #ef8f8f);
 }
 
 .place-claim-toggle {
@@ -1158,4 +1158,30 @@
 .pitch-photo-manager input[type="url"] {
   box-sizing: border-box;
   width: 100%;
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] :is(.place-page, .place-detail-page) {
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(.place-page, .place-detail-page)
+  :is(.panel, .place-card, .place-detail-card, .place-source-tabs) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] :is(.place-primary-link, .place-detail-actions a) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] .place-owner-tools button {
+  border-color: rgba(185, 28, 28, 0.28);
+  background: var(--hooma-paper-danger-fill);
 }

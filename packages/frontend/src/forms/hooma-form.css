@@ -228,3 +228,13 @@
     border-radius: 20px;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"]
+  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}

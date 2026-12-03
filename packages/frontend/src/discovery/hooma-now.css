@@ -1,14 +1,10 @@
 .hooma-now {
   margin-top: clamp(34px, 8vw, 58px);
   padding: clamp(18px, 4vw, 28px);
-  border: 1px solid rgba(190, 150, 72, 0.42);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 26px;
-  background:
-    radial-gradient(circle at 92% 0%, rgba(135, 255, 27, 0.11), transparent 34%),
-    linear-gradient(180deg, rgba(17, 20, 10, 0.97), rgba(7, 8, 6, 0.98));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 20px 48px rgba(0, 0, 0, 0.26);
+  background: var(--hooma-palette-surface);
+  box-shadow: var(--app-elevate);
 }
 
 .hooma-now__header {
@@ -21,7 +17,7 @@
 
 .hooma-now__eyebrow {
   margin: 0 0 5px;
-  color: #9cff18;
+  color: var(--hooma-palette-accent);
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.16em;
@@ -30,7 +26,7 @@
 
 .hooma-now__title {
   margin: 0;
-  color: #f4ead3;
+  color: var(--hooma-palette-text);
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(28px, 8vw, 42px);
   line-height: 0.98;
@@ -40,7 +36,7 @@
 .hooma-now__intro {
   max-width: 34rem;
   margin: 9px 0 0;
-  color: #f7f7f7;
+  color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
   line-height: 1.45;
 }
@@ -52,10 +48,10 @@
   gap: 7px;
   margin-top: 4px;
   padding: 8px 11px;
-  border: 1px solid rgba(153, 255, 24, 0.34);
+  border: 1px solid color-mix(in srgb, var(--app-positive) 45%, transparent);
   border-radius: 999px;
-  color: #a2ff27;
-  background: rgba(130, 255, 14, 0.045);
+  color: var(--app-positive);
+  background: color-mix(in srgb, var(--app-positive) 8%, transparent);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.11em;
@@ -76,21 +72,19 @@
 }
 
 .hooma-now-card {
-  --now-accent: #d8b56a;
+  --now-accent: var(--hooma-palette-accent);
 
   position: relative;
   display: grid;
   grid-template-columns: 5px minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(199, 163, 88, 0.34);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 18px;
-  background: linear-gradient(145deg, rgba(18, 18, 14, 0.98), rgba(6, 7, 5, 0.98));
-  color: #f5efe0;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
   text-decoration: none;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 12px 28px rgba(0, 0, 0, 0.24);
+  box-shadow: var(--app-elevate);
   transition:
     transform 140ms ease,
     border-color 140ms ease,
@@ -98,23 +92,23 @@
 }
 
 .hooma-now-card[data-tone="green"] {
-  --now-accent: #99ff18;
+  --now-accent: var(--app-positive);
 }
 
 .hooma-now-card[data-tone="orange"] {
-  --now-accent: #ff9d2e;
+  --now-accent: var(--app-warning);
 }
 
 .hooma-now-card:hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--now-accent) 55%, #7f6a3d);
+  border-color: color-mix(in srgb, var(--now-accent) 55%, var(--hooma-palette-outline));
 }
 
 .hooma-now-card:focus-visible,
 .hooma-now-card__cta-button:focus-visible,
 .hooma-now-ride-detail__whistle input:focus-visible,
 .hooma-now-ride-detail__whistle button:focus-visible {
-  outline: 2px solid var(--now-accent);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
 }
 
@@ -145,7 +139,7 @@
 .hooma-now-card__source {
   min-width: 0;
   overflow: hidden;
-  color: #b9aa87;
+  color: var(--hooma-palette-muted);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -183,7 +177,7 @@
 
 .hooma-now-card__title {
   margin: 0;
-  color: #fffaf0;
+  color: var(--hooma-palette-text);
   font-size: clamp(18px, 4.8vw, 23px);
   line-height: 1.05;
   letter-spacing: -0.025em;
@@ -191,7 +185,7 @@
 
 .hooma-now-card__summary {
   margin: 6px 0 0;
-  color: #a9a69c;
+  color: var(--hooma-palette-muted);
   font-size: 14px;
   line-height: 1.35;
 }
@@ -201,7 +195,7 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 12px;
-  color: #d9cfba;
+  color: var(--hooma-palette-muted);
   font-size: 13px;
 }
 
@@ -217,7 +211,7 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 10px;
-  color: #d9cfba;
+  color: var(--hooma-palette-muted);
   font-size: 12px;
 }
 
@@ -265,7 +259,7 @@
   flex: 0 0 46px;
   border: 1px solid color-mix(in srgb, var(--now-accent) 42%, transparent);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--hooma-palette-raised);
 }
 
 .hooma-now-ride-detail__requester img {
@@ -287,7 +281,7 @@
 }
 
 .hooma-now-ride-detail__requester small {
-  color: #9c9a91;
+  color: var(--hooma-palette-muted);
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.12em;
@@ -295,7 +289,7 @@
 
 .hooma-now-ride-detail__requester strong {
   overflow-wrap: anywhere;
-  color: #fffaf0;
+  color: var(--hooma-palette-text);
 }
 
 .hooma-now-ride-detail__requester a {
@@ -314,14 +308,14 @@
 
 .hooma-now-ride-detail__facts > div {
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--hooma-palette-surface);
   padding: 9px 10px;
 }
 
 .hooma-now-ride-detail__facts dt {
-  color: #8e8b82;
+  color: var(--hooma-palette-muted);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -331,24 +325,24 @@
 .hooma-now-ride-detail__facts dd {
   margin: 3px 0 0;
   overflow-wrap: anywhere;
-  color: #eee6d5;
+  color: var(--hooma-palette-text);
   font-size: 13px;
 }
 
 .hooma-now-ride-detail__note,
 .hooma-now-ride-detail__state {
   margin: 0;
-  color: #c8c2b5;
+  color: var(--hooma-palette-muted);
   font-size: 13px;
   line-height: 1.4;
 }
 
 .hooma-now-ride-detail__state.is-error {
-  color: #ffb6a6;
+  color: var(--hooma-palette-danger);
 }
 
 .hooma-now-ride-detail__state.is-success {
-  color: #adff4a;
+  color: var(--app-positive);
 }
 
 .hooma-now-ride-detail__whistle,
@@ -358,7 +352,7 @@
 }
 
 .hooma-now-ride-detail__whistle label > span {
-  color: #eee6d5;
+  color: var(--hooma-palette-text);
   font-size: 13px;
   font-weight: 800;
 }
@@ -372,10 +366,10 @@
 .hooma-now-ride-detail__whistle input {
   min-width: 0;
   min-height: 46px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 13px;
-  background: rgba(0, 0, 0, 0.28);
-  color: #fffaf0;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   padding: 10px 12px;
   font: inherit;
 }
@@ -385,25 +379,25 @@
 }
 
 .hooma-now-ride-detail__whistle > small {
-  color: #8e8b82;
+  color: var(--hooma-palette-muted);
   text-align: right;
 }
 
 .hooma-now-ride-detail__whistle > small.is-over {
-  color: #ff9d7a;
+  color: var(--hooma-palette-danger);
 }
 
 .hooma-now__state {
   margin: 0;
   padding: 22px 16px;
-  border: 1px dashed rgba(190, 150, 72, 0.28);
+  border: 1px dashed var(--hooma-palette-outline);
   border-radius: 16px;
   text-align: center;
 }
 
 p.hooma-now__state,
 .hooma-now__state--error p {
-  color: #f7f7f7;
+  color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
 }
 
@@ -414,10 +408,10 @@ p.hooma-now__state,
 .hooma-now__state--error button {
   min-height: 42px;
   padding: 0 16px;
-  border: 1px solid rgba(153, 255, 24, 0.45);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 999px;
-  background: rgba(153, 255, 24, 0.08);
-  color: #a2ff27;
+  background: transparent;
+  color: var(--hooma-palette-text);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -425,7 +419,7 @@ p.hooma-now__state,
 
 .hooma-now__refresh-warning {
   margin: 12px 0 0;
-  color: #d7a45f;
+  color: var(--app-warning);
   font-size: 12px;
   text-align: center;
 }

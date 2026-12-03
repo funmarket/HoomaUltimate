@@ -14,7 +14,7 @@
   max-width: 980px;
   margin-inline: auto;
   padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
-  color: var(--ride-text);
+  color: var(--hooma-paper-text, var(--ride-text));
 }
 
 .ride-section-header,
@@ -830,4 +830,53 @@
   .ride-feature-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .ride-page {
+  --ride-bg: var(--app-bg);
+  --ride-surface: var(--hooma-palette-surface);
+  --ride-text: var(--app-text);
+  --ride-text-strong: var(--app-text-strong);
+  --ride-text-muted: var(--app-text-secondary);
+  --ride-gold: var(--app-gold);
+  --ride-gold-dim: var(--app-gold-dim);
+  --ride-lime: var(--app-accent);
+  --ride-sky-silver: var(--hooma-paper-navigation);
+}
+
+:root[data-theme="light"]
+  .ride-page
+  :is(.ride-card, .ride-panel, .ride-form, .ride-summary, .ride-offer-card, .ride-request-card) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .ride-page :is(.ride-button--primary, .ride-page-banner-action) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] .ride-section-header,
+:root[data-theme="light"] .ride-privacy-chip,
+:root[data-theme="light"] .ride-feature-card,
+:root[data-theme="light"] .ride-gateway-card,
+:root[data-theme="light"] .ride-form-section,
+:root[data-theme="light"] .ride-recent-card,
+:root[data-theme="light"] .ride-compensation,
+:root[data-theme="light"] .ride-empty-state {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .ride-feature-card:hover,
+:root[data-theme="light"] .ride-gateway-card:hover {
+  border-color: var(--app-people-blue);
+  background: #f7faff;
 }

@@ -80,3 +80,12 @@
     bottom: 1rem;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .page-banner-placement {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}

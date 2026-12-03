@@ -351,3 +351,19 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .watch-event-detail__action {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .watch-event-detail {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}

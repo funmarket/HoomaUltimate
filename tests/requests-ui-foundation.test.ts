@@ -50,10 +50,13 @@ test("Requests fits all three Help tabs in one responsive mobile row", () => {
 
 test("Requests ordinary SVG icons use Brilliant Silver with semantic exceptions", () => {
   assert.match(requestsCss, /\.requests-page svg\s*\{[^}]*color:\s*#a9b0b4;/s);
-  assert.match(requestsCss, /\.help-tab\.is-active\s*\{[^}]*color:\s*#aef02f;/s);
   assert.match(
     requestsCss,
-    /\.request-root-switch button\[aria-pressed="true"\]\s*\{[^}]*color:\s*#ffae42;/s,
+    /\.help-tab\.is-active,[^\{]*\{[^}]*border-color:\s*var\(--hooma-palette-accent\)/s,
+  );
+  assert.match(
+    requestsCss,
+    /\.request-root-switch button\[aria-pressed="true"\],[^\{]*\{[^}]*color:\s*var\(--hooma-palette-text\)/s,
   );
 });
 

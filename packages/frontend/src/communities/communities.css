@@ -1,12 +1,12 @@
 .hooma-page,
 .hooma-create-page,
 .hooma-detail-page {
-  --hooma-cream: #f2ead7;
-  --hooma-muted: #bfb59a;
-  --hooma-line: #403927;
-  --hooma-panel: rgba(17, 17, 15, 0.9);
-  --hooma-gold: #b59b57;
-  --hooma-lime: #c4dc43;
+  --hooma-cream: var(--hooma-palette-text);
+  --hooma-muted: var(--hooma-palette-muted);
+  --hooma-line: var(--hooma-palette-outline);
+  --hooma-panel: var(--hooma-palette-surface);
+  --hooma-gold: var(--app-gold);
+  --hooma-lime: var(--hooma-palette-accent);
   display: grid;
   gap: 20px;
 }
@@ -19,11 +19,9 @@
 .hooma-detail-page .state-card,
 .hooma-discovery-card {
   border: 1px solid var(--hooma-line);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
-    var(--hooma-panel);
+  background: var(--hooma-panel);
   border-radius: 22px;
-  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.24);
+  box-shadow: var(--app-elevate);
 }
 
 .hooma-page .panel,
@@ -64,7 +62,7 @@
 .hooma-create-preview h1,
 .hooma-hq-hero h1 {
   margin: 4px 0 8px;
-  color: var(--hooma-cream);
+  color: var(--hooma-hero-ink, var(--hooma-cream));
   font-size: clamp(38px, 9vw, 70px);
   line-height: 0.95;
   letter-spacing: 0.035em;
@@ -113,7 +111,7 @@
   gap: 4px;
 }
 .hooma-create-form .field span {
-  color: #d8d0c1;
+  color: var(--hooma-palette-muted);
   font-size: 13px;
   font-weight: 800;
 }
@@ -139,7 +137,7 @@
   font-size: 20px;
 }
 .hooma-create-callout span {
-  color: #e2dac8;
+  color: var(--hooma-palette-muted);
   font-weight: 700;
 }
 .hooma-create-callout small {
@@ -164,7 +162,7 @@
   gap: 14px;
   padding: 14px 0;
   border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--hooma-palette-outline);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -227,7 +225,7 @@
   object-fit: cover;
   display: grid;
   place-items: center;
-  color: var(--hooma-cream);
+  color: var(--hooma-on-artwork);
   font:
     800 22px Georgia,
     serif;
@@ -239,16 +237,16 @@
   flex: 0 0 36px;
   display: inline-grid;
   place-items: center;
-  border: 1px solid rgba(242, 234, 215, 0.3);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 50%;
-  background: rgba(5, 6, 6, 0.84);
-  color: var(--hooma-cream);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  box-shadow: var(--app-elevate);
   line-height: 1;
 }
 .hooma-visibility-indicator.is-private {
-  border-color: rgba(181, 155, 87, 0.5);
-  color: #d8c584;
+  border-color: var(--hooma-palette-outline);
+  color: var(--app-warning);
 }
 .hooma-visibility-indicator svg {
   width: 19px;
@@ -264,7 +262,7 @@
   font-size: 22px;
 }
 .hooma-card-copy p {
-  color: #ddd3bf;
+  color: var(--hooma-palette-muted);
   line-height: 1.5;
   margin: 0 0 14px;
 }
@@ -278,11 +276,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 999px;
   padding: 12px 18px;
-  background: var(--hooma-lime);
-  color: #080808;
+  background: transparent;
+  color: var(--hooma-palette-text);
   font-weight: 900;
   text-decoration: none;
   cursor: pointer;
@@ -292,21 +290,23 @@
 .hooma-detail-page .button.secondary {
   background: transparent;
   color: var(--hooma-cream);
-  border-color: rgba(244, 239, 226, 0.28);
+  border-color: var(--hooma-palette-outline);
 }
 .hooma-page .button:disabled,
 .hooma-create-page .button:disabled,
 .hooma-detail-page .button:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
 }
 
 .hooma-create-preview,
 .hooma-hq-hero {
+  --hooma-hero-ink: var(--hooma-palette-text);
+  --hooma-hero-muted: var(--hooma-palette-muted);
   min-height: 280px;
-  background:
-    radial-gradient(circle at 80% 18%, rgba(196, 220, 67, 0.12), transparent 24%),
-    linear-gradient(135deg, #16160f 0%, #070808 62%, #121109 100%);
+  background: var(--hooma-palette-surface);
   background-size: cover;
   background-position: center;
   display: flex;
@@ -314,6 +314,11 @@
   gap: 18px;
   position: relative;
   overflow: hidden;
+}
+
+:is(.hooma-create-preview, .hooma-hq-hero)[style] {
+  --hooma-hero-ink: var(--hooma-on-artwork);
+  --hooma-hero-muted: var(--hooma-on-artwork);
 }
 .hooma-create-preview::after,
 .hooma-hq-hero::after {
@@ -347,7 +352,7 @@
 .hooma-hq-copy p {
   margin: 0;
   max-width: 650px;
-  color: #d9cfba;
+  color: var(--hooma-hero-muted);
   line-height: 1.55;
 }
 .hooma-create-preview .hooma-visibility-indicator {
@@ -395,8 +400,8 @@
   margin-top: 16px;
 }
 .hooma-hq-meta > span:not(.hooma-role-chip):not(.hooma-visibility-indicator) {
-  color: #e7dec9;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--hooma-hero-muted);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
   padding: 6px 10px;
   font-size: 12px;
@@ -413,7 +418,7 @@
   min-height: 210px;
 }
 .hooma-hq-module p {
-  color: #d1c7b3;
+  color: var(--hooma-palette-muted);
   line-height: 1.55;
 }
 .hooma-module-links {
@@ -424,7 +429,7 @@
 }
 .hooma-module-links a {
   color: var(--hooma-cream);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
   padding: 8px 11px;
   text-decoration: none;
@@ -433,10 +438,7 @@
 }
 .whistle-module {
   position: relative;
-  background:
-    radial-gradient(circle at 88% 10%, rgba(196, 220, 67, 0.12), transparent 34%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)),
-    rgba(17, 17, 15, 0.92) !important;
+  background: var(--hooma-palette-surface);
 }
 .whistle-module.is-locked {
   opacity: 0.78;

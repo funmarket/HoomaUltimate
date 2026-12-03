@@ -64,11 +64,8 @@ test("Play keeps four section tabs aligned in one row on phones", async () => {
     /\.play-view-tabs--three\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
   );
 
-  const listingTabRule = playerListingCss.match(
-    /\.play-page \.play-view-tabs,\s*\.play-page \.play-view-tabs--three\s*\{([^}]*)\}/,
-  )?.[1];
-  assert.ok(listingTabRule, "existing Play pill presentation must remain");
-  assert.doesNotMatch(listingTabRule, /(?:display|grid-template-columns)\s*:/);
+  assert.match(playCss, /\.play-view-tabs\s*\{[^}]*border-radius:\s*999px;/);
+  assert.doesNotMatch(playerListingCss, /\.play-view-tabs[^{}]*\{/);
 });
 
 test("Play detail and Open Matches use the authenticated Play API authority", async () => {

@@ -1,14 +1,13 @@
 .athletes-page {
-  --athletes-yellow: #f3cf62;
-  --athletes-yellow-strong: #ffd85f;
-  --athletes-orange: #ff913d;
-  --athletes-lime: #a3e635;
-  --athletes-danger: #ff6b61;
-  --athletes-surface: rgba(255, 255, 255, 0.035);
-  --athletes-surface-raised: rgba(255, 255, 255, 0.055);
-  --athletes-border: rgba(255, 255, 255, 0.105);
-  --athletes-border-strong: rgba(255, 255, 255, 0.17);
-  --athletes-shadow: 0 16px 32px rgba(0, 0, 0, 0.22);
+  --athletes-yellow: var(--app-gold);
+  --athletes-yellow-strong: var(--app-gold);
+  --athletes-orange: var(--app-warning);
+  --athletes-lime: var(--hooma-palette-accent);
+  --athletes-danger: var(--hooma-palette-danger);
+  --athletes-surface: var(--hooma-palette-surface);
+  --athletes-surface-raised: var(--hooma-palette-raised);
+  --athletes-border: var(--hooma-palette-outline);
+  --athletes-border-strong: var(--hooma-palette-outline);
   --athletes-motif: linear-gradient(135deg, rgba(243, 207, 98, 0.07), transparent 58%);
 
   display: flex;
@@ -30,12 +29,8 @@
   overflow: hidden;
   border: 1px solid var(--athletes-border);
   border-radius: 1.35rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018)),
-    rgba(13, 14, 16, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    var(--athletes-shadow);
+  background: var(--athletes-surface);
+  box-shadow: var(--app-elevate);
 }
 
 .athletes-page .eyebrow,
@@ -78,7 +73,7 @@
 .athletes-hero h1 {
   max-width: 13ch;
   margin: 0.35rem 0 0.7rem;
-  color: #fffaf0;
+  color: var(--hooma-palette-text);
   font-size: clamp(2.25rem, 11vw, 4.5rem);
   line-height: 0.93;
   letter-spacing: -0.055em;
@@ -87,14 +82,14 @@
 
 .athletes-hero--create h1,
 .athletes-hero--detail h1 {
-  color: var(--athletes-yellow-strong);
+  color: var(--hooma-palette-text);
   font-size: clamp(2rem, 9.5vw, 3.35rem);
 }
 
 .athletes-hero p {
   max-width: 34rem;
   margin: 0;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--hooma-palette-muted);
   font-size: 0.98rem;
   line-height: 1.55;
 }
@@ -113,7 +108,6 @@
 
 .athletes-page .athletes-action {
   --athletes-action-accent: var(--athletes-lime);
-  --athletes-action-soft: rgba(163, 230, 53, 0.09);
 
   display: inline-flex;
   min-height: 3.05rem;
@@ -125,14 +119,9 @@
   padding: 0.72rem 1rem;
   border: 1px solid color-mix(in srgb, var(--athletes-action-accent) 72%, transparent);
   border-radius: 1.05rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.018)),
-    rgba(9, 10, 11, 0.94);
-  color: rgba(255, 255, 255, 0.95);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 2px 0 color-mix(in srgb, var(--athletes-action-accent) 32%, transparent),
-    0 8px 18px rgba(0, 0, 0, 0.24);
+  background: transparent;
+  color: var(--hooma-palette-text);
+  box-shadow: none;
   font: inherit;
   font-weight: 780;
   line-height: 1.15;
@@ -152,9 +141,8 @@
 }
 
 .athletes-page .athletes-action--secondary {
-  --athletes-action-accent: var(--athletes-yellow);
-  --athletes-action-soft: rgba(243, 207, 98, 0.065);
-  color: rgba(255, 255, 255, 0.86);
+  --athletes-action-accent: var(--hooma-palette-outline);
+  color: var(--hooma-palette-text);
 }
 
 .athletes-page .athletes-action--attention {
@@ -171,17 +159,12 @@
 
 .athletes-page .athletes-action:hover {
   border-color: var(--athletes-action-accent);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), var(--athletes-action-soft)),
-    rgba(9, 10, 11, 0.96);
+  background: var(--hooma-palette-raised);
 }
 
 .athletes-page .athletes-action:active {
   transform: translateY(1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 1px 0 color-mix(in srgb, var(--athletes-action-accent) 24%, transparent),
-    0 4px 10px rgba(0, 0, 0, 0.22);
+  box-shadow: none;
 }
 
 .athletes-page .athletes-action:focus-visible,
@@ -192,14 +175,16 @@
 .athletes-page input:focus-visible,
 .athletes-page textarea:focus-visible,
 .athletes-page .athletes-choice-option:focus-within {
-  outline: 2px solid var(--athletes-lime);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
 }
 
 .athletes-page .athletes-action:disabled {
-  opacity: 0.48;
   cursor: not-allowed;
   transform: none;
+  color: var(--hooma-palette-muted);
+  background: var(--hooma-palette-raised);
+  border-color: var(--hooma-palette-outline);
 }
 
 .athletes-action__icon {
@@ -226,7 +211,7 @@
 }
 
 .athletes-section-heading__hint {
-  color: rgba(255, 145, 61, 0.85);
+  color: var(--app-warning);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -267,25 +252,14 @@
   white-space: nowrap;
   border: 1px solid var(--athletes-border-strong);
   border-radius: 0.95rem;
-  background: rgba(255, 255, 255, 0.025);
-  color: rgba(255, 255, 255, 0.73);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   padding: 0.58rem 0.85rem;
   font: inherit;
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.athletes-sport-chips button.is-active {
-  border-color: rgba(243, 207, 98, 0.75);
-  background:
-    linear-gradient(180deg, rgba(243, 207, 98, 0.08), rgba(255, 145, 61, 0.025)),
-    rgba(255, 255, 255, 0.025);
-  color: var(--athletes-yellow-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 2px 0 rgba(243, 207, 98, 0.12);
 }
 
 .athletes-grid {
@@ -307,13 +281,9 @@
   padding: 1.05rem;
   border: 1px solid var(--athletes-border);
   border-radius: 1.35rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.018)),
-    rgba(12, 13, 15, 0.94);
+  background: var(--athletes-surface-raised);
   color: inherit;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 10px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--app-elevate);
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -342,7 +312,7 @@
 .athletes-card h2 {
   max-width: 16ch;
   margin: 0.1rem 0 0;
-  color: #fff8e7;
+  color: var(--hooma-palette-text);
   font-size: clamp(1.45rem, 6.3vw, 2rem);
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -351,7 +321,7 @@
 .athletes-card p {
   max-width: 34rem;
   margin: 0;
-  color: #f7f7f7;
+  color: var(--hooma-palette-text);
   font-size: var(--hooma-ui-body);
   line-height: 1.45;
 }
@@ -371,14 +341,14 @@
   width: 100%;
   margin-top: auto;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-top: 1px solid var(--hooma-palette-outline);
   display: grid;
   gap: 0.2rem;
 }
 
 .athletes-card__footer small,
 .athletes-card__footer span {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--hooma-palette-muted);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
@@ -396,7 +366,7 @@
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--hooma-palette-accent);
   text-decoration: none;
 }
 
@@ -427,7 +397,7 @@
   flex-wrap: wrap;
   gap: 0.45rem 0.9rem;
   margin-top: 0.9rem;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--hooma-palette-muted);
   font-size: 0.84rem;
 }
 
@@ -473,7 +443,7 @@
 }
 
 .athletes-page .athletes-field > span {
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--hooma-palette-muted);
   font-size: 0.82rem;
   font-weight: 760;
 }
@@ -483,10 +453,10 @@
 .athletes-inline-form input {
   width: 100%;
   min-height: 3rem;
-  border: 1px solid var(--athletes-border-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 1rem;
-  background: rgba(0, 0, 0, 0.22);
-  color: rgba(255, 255, 255, 0.94);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
 }
 
@@ -498,14 +468,14 @@
 .athletes-page .athletes-field input::placeholder,
 .athletes-page .athletes-field textarea::placeholder,
 .athletes-inline-form input::placeholder {
-  color: rgba(255, 255, 255, 0.34);
+  color: var(--hooma-field-hint);
 }
 
 .athletes-page .athletes-field input:focus,
 .athletes-page .athletes-field textarea:focus,
 .athletes-inline-form input:focus {
-  border-color: rgba(163, 230, 53, 0.62);
-  background: rgba(163, 230, 53, 0.025);
+  border-color: var(--hooma-palette-focus);
+  background: var(--hooma-field-fill);
 }
 
 .athletes-sport-picker,
@@ -544,10 +514,8 @@
   padding: 0.8rem;
   border: 1px solid var(--athletes-border);
   border-radius: 1rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
-    rgba(8, 9, 10, 0.78);
-  color: rgba(255, 255, 255, 0.72);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   font-size: 0.88rem;
   font-weight: 800;
   cursor: pointer;
@@ -571,17 +539,6 @@
   background: var(--athletes-motif);
 }
 
-.athletes-sport-option.is-selected {
-  border-color: rgba(243, 207, 98, 0.68);
-  background:
-    linear-gradient(180deg, rgba(243, 207, 98, 0.07), rgba(255, 145, 61, 0.018)),
-    rgba(8, 9, 10, 0.9);
-  color: var(--athletes-yellow-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 2px 0 rgba(243, 207, 98, 0.12);
-}
-
 .athletes-page .athletes-choice-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -596,11 +553,11 @@
   min-width: 0;
   min-height: 4.25rem;
   padding: 0.8rem;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--hooma-palette-muted);
   cursor: pointer;
   border: 1px solid var(--athletes-border);
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.018);
+  background: var(--hooma-palette-raised);
   box-shadow: none;
 }
 
@@ -619,20 +576,12 @@
   gap: 0.15rem;
 }
 
-.athletes-page .athletes-choice-option.is-selected {
-  border-color: rgba(243, 207, 98, 0.58);
-  background: linear-gradient(180deg, rgba(243, 207, 98, 0.055), rgba(255, 145, 61, 0.018));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    0 2px 0 rgba(243, 207, 98, 0.09);
-}
-
 .athletes-create-page .athletes-choice-grid strong {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--hooma-palette-text);
 }
 
 .athletes-create-page .athletes-choice-grid small {
-  color: rgba(255, 255, 255, 0.48);
+  color: var(--hooma-palette-muted);
 }
 
 .athletes-page .athletes-form-actions {
@@ -660,8 +609,8 @@
   width: fit-content;
   border: 1px solid var(--athletes-border-strong);
   border-radius: 0.8rem;
-  background: rgba(255, 255, 255, 0.025);
-  color: rgba(255, 255, 255, 0.7);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   padding: 0.38rem 0.58rem;
   font-size: 0.72rem;
   font-weight: 800;
@@ -694,7 +643,7 @@
   gap: 0.75rem;
   align-items: center;
   padding: 0.8rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-top: 1px solid var(--hooma-palette-outline);
 }
 
 .athletes-member-row:first-child {
@@ -712,7 +661,7 @@
 }
 
 .athletes-member-row small {
-  color: rgba(255, 255, 255, 0.47);
+  color: var(--hooma-palette-muted);
   overflow-wrap: anywhere;
 }
 
@@ -748,8 +697,8 @@
   min-height: 2.65rem;
   border: 1px solid var(--athletes-border-strong);
   border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.025);
-  color: rgba(255, 255, 255, 0.82);
+  background: transparent;
+  color: var(--hooma-palette-text);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 780;
@@ -897,7 +846,7 @@
   gap: 0.25rem;
   border: 1px solid rgba(245, 230, 186, 0.16);
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--hooma-palette-raised);
   color: inherit;
   padding: 0.9rem;
 }
@@ -1036,10 +985,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(190, 180, 145, 0.22);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
-  background: #0b0c0a;
-  color: #f5f4ef;
+  background: transparent;
+  color: var(--hooma-palette-text);
   font: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -1049,12 +998,15 @@
 }
 
 .athletes-view-tab.is-active {
-  border-color: #aef02f;
-  color: #aef02f;
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-text);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .athletes-view-tab:focus-visible {
-  outline: 2px solid #a9b0b4;
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
 
@@ -1075,7 +1027,7 @@
 
 .athletes-requests__heading h2 {
   margin: 0.2rem 0 0;
-  color: #f5f4ef;
+  color: var(--hooma-palette-text);
   font-size: 20px;
 }
 

@@ -10,7 +10,8 @@
   gap: 14px;
   padding: 12px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--surface, #111) 94%, white 6%);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
 }
 
 .active-athlete-identity {
@@ -28,7 +29,7 @@
   flex: 0 0 44px;
   overflow: hidden;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--surface, #111) 82%, white 18%);
+  background: var(--hooma-palette-raised);
   font-weight: 800;
 }
 
@@ -63,7 +64,7 @@
 
 .active-athlete-profile span,
 .active-athlete-last-seen {
-  color: var(--muted, #9a9a9a);
+  color: var(--hooma-palette-text);
   font-size: 0.78rem;
 }
 

@@ -8,7 +8,7 @@
   border: 1px solid rgba(242, 234, 215, 0.55);
   border-radius: 18px;
   background: rgba(7, 8, 8, 0.86);
-  color: var(--hooma-cream, #f2ead7);
+  color: var(--hooma-on-artwork);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 

@@ -410,7 +410,7 @@
   place-items: center;
   padding: clamp(8px, 1.5cqw, 14px) clamp(5px, 0.9cqw, 9px);
   border-left: 2px dashed color-mix(in srgb, var(--watch-ticket-gold) 85%, #fff 8%);
-  color: var(--watch-ticket-gold);
+  color: var(--hooma-paper-gold-dim, var(--watch-ticket-gold));
   background:
     radial-gradient(circle at center, rgb(205 153 45 / 9%) 0 1px, transparent 1px 6px),
     linear-gradient(180deg, #111, #050505);
@@ -620,4 +620,48 @@
   .watch-ticket__photo-panel {
     width: calc(100% - 10px);
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .watch-page {
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  .watch-page
+  :is(.panel, .watch-card, .watch-section, .watch-event-card, .cultural-menu, .cultural-card) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .watch-page .watch-empty-state p {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .cultural-menu {
+  --watch-menu-gold: var(--app-gold);
+  --watch-menu-green: var(--app-accent);
+  --watch-menu-cream: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .watch-cultural-card__category {
+  border-color: rgba(138, 101, 0, 0.24);
+  background: #fff8e1;
+  color: var(--app-gold-dim);
+}
+
+:root[data-theme="light"] .watch-ticket__stub {
+  border-color: var(--app-gold);
+  background: #fff8e1;
+}
+
+:root[data-theme="light"] :is(.watch-ticket__stub::before, .watch-ticket__stub::after) {
+  background: var(--app-bg);
+}
+
+:root[data-theme="light"] .watch-section-action__icon {
+  color: currentcolor;
 }

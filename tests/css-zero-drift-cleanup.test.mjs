@@ -9,7 +9,10 @@ const themeStyles = new URL("../apps/web/src/theme.css", import.meta.url);
 test("canonical theme layer remains after legacy web styles", async () => {
   const source = await readFile(mainSource, "utf8");
   assert.ok(source.indexOf('import "./theme.css"') > source.indexOf('import "./styles.css"'));
-  assert.ok(source.indexOf('import "./light-mode.css"') > source.indexOf('import "./theme.css"'));
+  assert.ok(
+    source.indexOf('import "@hooma/ui/palettes.css"') > source.indexOf('import "./theme.css"'),
+  );
+  assert.doesNotMatch(source, /light-mode\.css/);
 });
 
 test("legacy web stylesheet does not redefine canonical title or caption sizes with hardcoded values", async () => {
@@ -64,7 +67,7 @@ test("explicit dark inherits the identical root app palette instead of redeclari
   assert.doesNotMatch(theme, /:root\[data-appearance="dark"\]\s*\{/);
 });
 
-test("zero-drift cleanup keeps light and System-dark overrides intact", async () => {
+test("Light and System keep their palette roles without a body override", async () => {
   const theme = await readFile(themeStyles, "utf8");
 
   assert.match(theme, /:root\[data-theme="light"\]\s*\{[\s\S]*--app-bg:\s*#f0f2f5/);
@@ -72,8 +75,6 @@ test("zero-drift cleanup keeps light and System-dark overrides intact", async ()
     theme,
     /:root\[data-appearance="system"\]\[data-theme="dark"\]\s*\{[\s\S]*--app-bg:\s*#000000/,
   );
-  assert.match(
-    theme,
-    /:root\[data-appearance="system"\]\[data-theme="dark"\] body\s*\{\s*background:\s*#000000/,
-  );
+  assert.match(theme, /body\s*\{[^}]*background:\s*var\(--hooma-palette-canvas\)/);
+  assert.doesNotMatch(theme, /:root\[data-appearance="system"\]\[data-theme="dark"\] body/);
 });

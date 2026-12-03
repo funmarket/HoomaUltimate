@@ -1,12 +1,11 @@
 .control-room {
-  --coach-action: #0bcf52;
-  --coach-action-hover: #10df5c;
-  --coach-ink: #07120a;
-  --coach-panel: #11140f;
-  --coach-panel-raised: #151912;
-  --coach-line: #3f452f;
-  --coach-cream: #f2ead7;
-  --coach-muted: #bfb59a;
+  --coach-action: var(--hooma-palette-accent);
+  --coach-action-hover: var(--hooma-palette-focus);
+  --coach-panel: var(--hooma-palette-surface);
+  --coach-panel-raised: var(--hooma-palette-raised);
+  --coach-line: var(--hooma-palette-outline);
+  --coach-cream: var(--hooma-palette-text);
+  --coach-muted: var(--hooma-palette-muted);
 }
 
 .control-room .control-room__section-title {
@@ -52,10 +51,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #16e962;
+  border: 1px solid var(--coach-action);
   border-radius: 10px;
-  background: var(--coach-action);
-  color: var(--coach-ink);
+  background: transparent;
+  color: var(--coach-cream);
   font: inherit;
   font-weight: 900;
   text-decoration: none;
@@ -68,8 +67,8 @@
 
 .control-room .coach-primary-action:hover,
 .control-room .coach-primary-action:focus-visible {
-  border-color: #55ff8e;
-  background: var(--coach-action-hover);
+  border-color: var(--coach-action-hover);
+  background: var(--coach-panel-raised);
 }
 
 .control-room .coach-primary-action:active {
@@ -77,7 +76,9 @@
 }
 
 .control-room .coach-primary-action:disabled {
-  opacity: 0.55;
+  color: var(--coach-muted);
+  border-color: var(--coach-line);
+  background: var(--coach-panel-raised);
   cursor: not-allowed;
 }
 

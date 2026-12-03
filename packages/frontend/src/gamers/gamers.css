@@ -13,7 +13,7 @@
   --gamers-danger: #ff7169;
   display: grid;
   gap: 20px;
-  color: var(--gamers-text);
+  color: var(--hooma-paper-text, var(--gamers-text));
 }
 
 .gamers-page .panel,
@@ -82,7 +82,7 @@
   gap: 7px;
 }
 .gamers-page .field span {
-  color: #d8ded9;
+  color: var(--hooma-paper-text, #d8ded9);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -109,12 +109,12 @@
 .gamers-page .success-box {
   border: 1px solid rgba(183, 230, 61, 0.24);
   background: rgba(183, 230, 61, 0.07);
-  color: #dfff8c;
+  color: var(--hooma-paper-positive, #dfff8c);
 }
 .gamers-page .error-box {
   border: 1px solid rgba(255, 113, 105, 0.28);
-  background: rgba(255, 113, 105, 0.07);
-  color: #ffaaa5;
+  background: var(--hooma-paper-danger-fill, rgba(255, 113, 105, 0.07));
+  color: var(--hooma-paper-danger, #ffaaa5);
 }
 
 .gamers-hero,
@@ -180,13 +180,13 @@
   z-index: 2;
   width: fit-content;
   margin-bottom: 16px;
-  color: #c9d0cb;
+  color: var(--hooma-paper-accent-hover, #c9d0cb);
   font-size: 12px;
   font-weight: 850;
   text-decoration: none;
 }
 .gamer-back-link:hover {
-  color: var(--gamers-lime);
+  color: var(--hooma-paper-accent, var(--gamers-lime));
 }
 
 .gamers-section {
@@ -315,8 +315,11 @@
   border-right: 0;
 }
 .gamer-hub-tab.active {
-  background: linear-gradient(180deg, rgba(183, 230, 61, 0.13), rgba(183, 230, 61, 0.035));
-  color: #eaffaf;
+  background: var(
+    --hooma-paper-accent-soft,
+    linear-gradient(180deg, rgba(183, 230, 61, 0.13), rgba(183, 230, 61, 0.035))
+  );
+  color: var(--hooma-paper-accent-hover, #eaffaf);
   box-shadow: inset 0 -2px var(--gamers-lime);
 }
 .gamer-hub-tab.disabled {
@@ -684,33 +687,34 @@
   margin: 0;
   justify-content: space-between;
   padding: 14px 18px;
-  border: 1px solid rgba(183, 230, 61, 0.72);
+  border: 1px solid var(--hooma-palette-accent);
   border-radius: 3px 12px 3px 12px;
-  background: var(--gamers-lime);
-  color: #071006;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  box-shadow:
-    inset 0 0 16px rgba(255, 255, 255, 0.13),
-    0 0 14px rgba(183, 230, 61, 0.12);
+}
+.gamer-challenge-button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 .gamer-challenge-button::after {
   content: ">>>";
-  color: #071006;
+  color: currentColor;
   font-size: 12px;
   letter-spacing: -0.02em;
 }
 .gamers-page .gamer-challenge-button:disabled {
   opacity: 1;
-  border-color: rgba(216, 199, 90, 0.32);
-  background: #070907;
-  color: #e4d98d;
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
   box-shadow: none;
-  cursor: default;
+  cursor: not-allowed;
 }
 .gamer-challenge-button:disabled::after {
   content: "• • •";
-  color: #e4d98d;
+  color: currentColor;
 }
 
 .gamer-whistle-panel {
@@ -832,8 +836,8 @@
   padding: 8px 9px;
   border: 1px solid rgba(255, 113, 105, 0.24);
   border-radius: 6px;
-  background: rgba(255, 113, 105, 0.06);
-  color: #ffaaa5;
+  background: var(--hooma-paper-danger-fill, rgba(255, 113, 105, 0.06));
+  color: var(--hooma-paper-danger, #ffaaa5);
   font-size: 10px;
 }
 
@@ -1055,4 +1059,121 @@
   .gamer-match-participant:last-child {
     text-align: left;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .gamers-page {
+  --gamers-bg: var(--app-bg);
+  --gamers-panel: var(--hooma-palette-surface);
+  --gamers-panel-strong: var(--app-subtle);
+  --gamers-line: var(--app-outline);
+  --gamers-line-soft: var(--app-line);
+  --gamers-text: var(--app-text-strong);
+  --gamers-muted: var(--app-text-secondary);
+  --gamers-lime: var(--app-accent);
+  --gamers-lime-soft: var(--app-accent-soft);
+  --gamers-cyan: var(--app-people-blue);
+  --gamers-violet: #6d28d9;
+  --gamers-danger: #dc2626;
+  background: var(--app-bg);
+}
+
+:root[data-theme="light"]
+  .gamers-page
+  :is(.gamers-panel, .gamer-card, .gamers-home-card, .ea-fc-match-bridge, .gamer-match-card) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .gamers-page .gamers-home-tabs button {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .gamers-page .error-box {
+  border-color: rgba(185, 28, 28, 0.28);
+}
+
+:root[data-theme="light"] .gamer-game-card,
+:root[data-theme="light"] .gamer-hub-tabs,
+:root[data-theme="light"] .gamer-challenger-card,
+:root[data-theme="light"] .gamer-whistle-panel,
+:root[data-theme="light"] .gamers-home-tabs,
+:root[data-theme="light"] .gamer-setup-modal {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .gamer-challenger-card::before {
+  border-color: var(--app-line);
+  background: #f7faff;
+}
+
+:root[data-theme="light"] :is(.gamer-whistle-button, .gamer-whistle-panel-heading > button) {
+  border-color: rgba(109, 40, 217, 0.24);
+  background: #f5f3ff;
+  color: #6d28d9;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .gamer-setup-modal-heading > button {
+  border-color: rgba(109, 40, 217, 0.24);
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+:root[data-theme="light"] .gamer-modal-backdrop {
+  background: rgba(5, 5, 5, 0.48);
+}
+
+:root[data-theme="light"] .gamer-hub-tab.active {
+  box-shadow: inset 0 -2px #2f6f3e;
+}
+
+:root[data-theme="light"] .gamers-home-tabs button.active {
+  background: var(--app-accent-soft);
+  color: var(--app-accent-hover);
+  box-shadow: inset 0 -2px #2f6f3e;
+}
+
+:root[data-theme="light"]
+  :is(
+    .gamer-open-toggle strong,
+    .gamer-handle,
+    .gamer-challenger-copy h3,
+    .gamer-whistle-panel-heading strong,
+    .gamer-match-versus strong
+  ) {
+  color: var(--app-text-strong);
+  text-shadow: none;
+}
+
+:root[data-theme="light"]
+  :is(
+    .gamer-challenger-card .muted,
+    .gamer-whistle-feed > small,
+    .gamer-whistle-message p,
+    .gamer-whistle-composer > small,
+    .gamer-match-versus small,
+    .gamer-match-note,
+    .gamer-match-versus b
+  ) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .gamer-card-portrait-panel :is(.gamer-open-badge, .gamer-closed-badge) {
+  color: var(--hooma-paper-artwork-text);
+}
+
+:root[data-theme="light"] .gamer-whistle-error {
+  border-color: rgba(185, 28, 28, 0.28);
+}
+
+:root[data-theme="light"] .gamers-page .success-box {
+  border-color: rgba(21, 128, 61, 0.28);
+  background: #dcfce7;
 }

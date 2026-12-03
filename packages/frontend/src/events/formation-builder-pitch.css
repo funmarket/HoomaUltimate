@@ -13,7 +13,7 @@
 .formation-toolbar--builder > label:first-child {
   display: grid;
   gap: 7px;
-  color: rgba(246, 243, 232, 0.72);
+  color: var(--hooma-palette-muted);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -24,10 +24,10 @@
 .formation-toolbar--builder > label:first-child input {
   width: 100%;
   min-height: 48px;
-  border: 1px solid rgba(238, 191, 4, 0.34);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 14px;
-  color: #f8f6ef;
-  background: linear-gradient(180deg, rgba(24, 25, 22, 0.98), rgba(9, 10, 8, 0.98));
+  color: var(--hooma-field-ink);
+  background: var(--hooma-field-fill);
   font: inherit;
   font-size: 0.98rem;
   font-weight: 800;
@@ -37,12 +37,11 @@
   --formation-accent: #31f56f;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--formation-accent) 26%, rgba(238, 191, 4, 0.28));
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(14, 15, 13, 0.98), rgba(4, 5, 4, 0.99));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 24px 60px rgba(0, 0, 0, 0.34);
+  background: var(--hooma-palette-surface);
+  box-shadow: var(--app-elevate);
+  color: var(--hooma-palette-text);
 }
 
 .formation-team__heading {
@@ -51,28 +50,28 @@
   align-items: center;
   gap: 12px;
   padding: 18px 18px 15px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--hooma-palette-outline);
 }
 
 .formation-team__heading h2 {
   margin: 0;
-  color: #f7f5ef;
+  color: var(--hooma-palette-text);
   font-size: 1rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .formation-team__heading > span {
-  color: var(--formation-accent);
+  color: var(--hooma-palette-accent);
   font-size: 0.95rem;
   font-weight: 950;
 }
 
 .formation-team__heading small {
   padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, var(--formation-accent) 42%, transparent);
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--hooma-palette-muted);
   font-size: 0.68rem;
   font-weight: 900;
 }
@@ -408,11 +407,10 @@
   width: 82px;
   min-height: 26px;
   padding: 2px 5px;
-  border: 1px solid color-mix(in srgb, var(--formation-accent) 38%, rgba(255, 255, 255, 0.12));
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 8px;
-  color: rgba(255, 255, 255, 0.9);
-  background: rgba(4, 9, 6, 0.92);
-  box-shadow: 0 4px 9px rgba(0, 0, 0, 0.3);
+  color: var(--hooma-field-ink);
+  background: var(--hooma-field-fill);
   font-size: 0.64rem;
   font-weight: 750;
 }
@@ -428,8 +426,8 @@
   display: grid;
   gap: 12px;
   padding: 15px 16px 17px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  background: linear-gradient(180deg, rgba(6, 8, 6, 0.98), rgba(2, 3, 2, 1));
+  border-top: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
 }
 
 .formation-bench__header {
@@ -440,12 +438,12 @@
 }
 
 .formation-bench__header strong {
-  color: #f7f5ef;
+  color: var(--hooma-palette-text);
   font-size: 0.9rem;
 }
 
 .formation-bench__header span {
-  color: rgba(246, 243, 232, 0.6);
+  color: var(--hooma-palette-muted);
   font-size: 0.75rem;
 }
 
@@ -466,7 +464,7 @@
   gap: 5px;
   padding: 0;
   border: 0;
-  color: #f7f5ef;
+  color: var(--hooma-palette-text);
   background: transparent;
   font: inherit;
 }
@@ -483,6 +481,7 @@
   box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
   font-size: 0.7rem;
   font-weight: 900;
+  color: var(--hooma-on-artwork);
 }
 
 .formation-bench-player > span:last-child {
@@ -497,7 +496,7 @@
 
 .formation-bench__hint {
   margin: 0;
-  color: rgba(246, 243, 232, 0.54);
+  color: var(--hooma-palette-muted);
   font-size: 0.72rem;
   line-height: 1.45;
 }

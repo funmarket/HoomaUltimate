@@ -33,10 +33,10 @@ test("Team settings use the existing Team update API on a dedicated route", asyn
   assert.match(routes, /<TeamEditPage teamId=/);
 });
 
-test("Coach primary actions use the approved green and stronger Team management heading", async () => {
+test("Coach primary actions use the shared accent and stronger Team management heading", async () => {
   const css = await readFile(styles, "utf8");
 
-  assert.match(css, /--coach-action:\s*#0bcf52/);
+  assert.match(css, /--coach-action:\s*var\(--hooma-palette-accent\)/);
   assert.match(css, /control-room__section-title[\s\S]*font-size:\s*25px/);
-  assert.match(css, /coach-primary-action[\s\S]*background:\s*var\(--coach-action\)/);
+  assert.match(css, /coach-primary-action[\s\S]*background:\s*transparent/);
 });

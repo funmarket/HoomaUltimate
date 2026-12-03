@@ -79,12 +79,37 @@
   cursor: not-allowed;
 }
 
-/* Opt-in for existing form layouts whose feature stylesheet is retained. */
-:root[data-theme]
-  .hooma-canvas-fields
+/* Native text controls share palette defaults. Feature layouts can opt in to
+   the same paint where a compound field owns its own styling. */
+:where(
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="color"],
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="image"]
+  ),
+  select,
+  textarea
+),
+.hooma-canvas-fields
   :is(
     input:where(
-      :not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"])
+      :not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="file"],
+        [type="range"],
+        [type="color"],
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="image"]
+      )
     ),
     select,
     textarea
@@ -94,11 +119,13 @@
   color: var(--hooma-field-ink);
 }
 
-:root[data-theme] .hooma-canvas-fields :is(input, textarea)::placeholder {
+:where(input, textarea)::placeholder,
+.hooma-canvas-fields :is(input, textarea)::placeholder {
   color: var(--hooma-field-hint);
 }
 
-:root[data-theme] .hooma-canvas-fields :is(input, select, textarea):focus-visible {
+:where(input, select, textarea):focus-visible,
+.hooma-canvas-fields :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }

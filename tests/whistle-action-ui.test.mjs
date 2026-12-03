@@ -25,14 +25,47 @@ test("Direct user and Gamer direct Whistle reuse the same canonical action", () 
   assert.match(gamer, /<WhistleAction[\s\S]*trailing=\{`\$\{feed\.remainingToday\}\/11`\}/);
 });
 
-test("Whistle action owns a recognizable transparent lime-outlined identity", () => {
+function declarations(selector) {
+  const escaped = selector.replace(/[.*+?^$${}()|[\]\\]/g, "\\$&");
+  const block = css.match(new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, "m"))?.[1];
+  assert.ok(block, `missing Whistle CSS selector: ${selector}`);
+  return block;
+}
+
+test("Whistle actions use one transparent outlined control with paired appearance roles", () => {
   assert.match(action, /className=\{`whistle-action/);
   assert.match(action, /whistle-action__signal/);
-  assert.match(css, /\.whistle-action\.whistle-action \{/);
-  assert.match(css, /min-height: 46px/);
-  assert.match(css, /border: 1px solid rgba\(196, 220, 67, 0\.78\)/);
-  assert.match(css, /border-radius: 999px/);
-  assert.match(css, /text-transform: uppercase/);
+  const base = declarations(".whistle-action.whistle-action");
+  assert.match(base, /min-height: 46px/);
+  assert.match(base, /border: 1px solid var\(--hooma-palette-accent\)/);
+  assert.match(base, /border-radius: 999px/);
+  assert.match(base, /background: transparent/);
+  assert.match(base, /color: var\(--hooma-palette-text\)/);
+  assert.match(declarations(".whistle-action__label"), /color: inherit/);
+  assert.match(declarations(".whistle-action__trailing"), /color: inherit/);
+  assert.match(declarations(".whistle-action__label"), /text-transform: uppercase/);
+
+  const disabled = declarations(".whistle-action.whistle-action:disabled");
+  assert.match(disabled, /background: var\(--hooma-palette-raised\)/);
+  assert.match(disabled, /color: var\(--hooma-palette-muted\)/);
+  assert.doesNotMatch(disabled, /opacity/);
+  assert.match(css, /outline: 2px solid var\(--hooma-palette-focus\)/);
+});
+
+test("Whistle rooms and fields consume the shared palette without scheme switches", () => {
+  assert.doesNotMatch(css, /data-theme|data-appearance|--hooma-paper-/);
+  const boardStyle = declarations(".panel.hooma-whistle-board");
+  assert.match(boardStyle, /background: var\(--hooma-palette-surface\)/);
+  assert.match(boardStyle, /color: var\(--hooma-palette-text\)/);
+  const field = declarations(".whistle-input-row input");
+  assert.match(field, /border: 1px solid var\(--hooma-field-outline\)/);
+  assert.match(field, /background: var\(--hooma-field-fill\)/);
+  assert.match(field, /color: var\(--hooma-field-ink\)/);
+  assert.match(
+    declarations(".whistle-message .whistle-message__body"),
+    /color: var\(--hooma-palette-text\)/,
+  );
+  assert.match(declarations(".whistle-room-state"), /color: var\(--hooma-palette-muted\)/);
 });
 
 test("all Whistle conversations use one compact scrollable room instead of message cards", () => {

@@ -192,3 +192,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Theme colors for this component’s existing surfaces and states. */
+:root[data-theme="light"]
+  :is(
+    .donations-filters input,
+    .donations-filters select,
+    .donations-form input,
+    .donations-form textarea,
+    .donations-form select,
+    .donation-claim-form input,
+    .donation-claim-form textarea,
+    .donation-photo-add input
+  ) {
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+}

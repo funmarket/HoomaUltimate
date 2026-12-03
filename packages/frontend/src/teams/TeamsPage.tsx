@@ -166,13 +166,13 @@ export function TeamsPage() {
   const signInHref = authenticationHref("/teams");
   const memberGate = (
     <div className="hooma-lane--content">
-      <div className="member-gate">
+      <div className="member-gate teams-member-surface">
         <strong>Sign in to use this Team section.</strong>
         <span className="muted">
           Discover stays public. Member sections require authentication.
         </span>
         {signInHref ? (
-          <a className="button secondary" href={signInHref}>
+          <a className="hooma-outline-control hooma-action" href={signInHref}>
             Sign in
           </a>
         ) : (
@@ -335,7 +335,7 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel">
+            <section className="panel teams-member-surface">
               <span className="eyebrow">MY TEAMS</span>
               <div className="teams-section-heading">
                 <div>
@@ -373,7 +373,7 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel">
+            <section className="panel teams-member-surface">
               <span className="eyebrow">COACH CONTROL ROOM</span>
               <div className="teams-section-heading">
                 <div>
@@ -382,7 +382,7 @@ export function TeamsPage() {
                     Incoming and outgoing challenge requests for Teams you are authorized to manage.
                   </p>
                 </div>
-                <a className="button secondary" href="/teams/control">
+                <a className="hooma-outline-control hooma-action" href="/teams/control">
                   Open Control Room
                 </a>
               </div>
@@ -423,7 +423,7 @@ export function TeamsPage() {
                           {incomingChallenge ? (
                             <>
                               <button
-                                className="button"
+                                className="hooma-outline-control hooma-action hooma-outline-control--primary"
                                 type="button"
                                 disabled={actingChallengeId === challenge.id}
                                 onClick={() => void respondToChallenge(challenge.id, "accept")}
@@ -431,7 +431,7 @@ export function TeamsPage() {
                                 Accept
                               </button>
                               <button
-                                className="button secondary"
+                                className="hooma-outline-control hooma-action"
                                 type="button"
                                 disabled={actingChallengeId === challenge.id}
                                 onClick={() => void respondToChallenge(challenge.id, "decline")}
@@ -442,7 +442,7 @@ export function TeamsPage() {
                           ) : null}
                           {outgoingChallenge ? (
                             <button
-                              className="button secondary"
+                              className="hooma-outline-control hooma-action"
                               type="button"
                               disabled={actingChallengeId === challenge.id}
                               onClick={() => void respondToChallenge(challenge.id, "cancel")}
@@ -466,7 +466,7 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel">
+            <section className="panel teams-member-surface">
               <span className="eyebrow">MATCHDAY</span>
               <div className="teams-section-heading">
                 <div>
@@ -476,7 +476,7 @@ export function TeamsPage() {
                     details.
                   </p>
                 </div>
-                <a className="button secondary" href="/teams/control">
+                <a className="hooma-outline-control hooma-action" href="/teams/control">
                   Open Control Room
                 </a>
               </div>

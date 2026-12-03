@@ -26,9 +26,11 @@
 }
 
 .admin-workbench {
-  background:
+  background: var(
+    --hooma-paper-bg,
     radial-gradient(circle at 20% 0%, rgb(124 58 237 / 0.18), transparent 32rem),
-    radial-gradient(circle at 85% 12%, rgb(34 211 238 / 0.1), transparent 26rem);
+    radial-gradient(circle at 85% 12%, rgb(34 211 238 / 0.1), transparent 26rem)
+  );
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
@@ -820,4 +822,86 @@
   .admin-capability-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .admin-control-room {
+  --admin-bg: var(--app-bg);
+  --admin-panel: var(--hooma-palette-surface);
+  --admin-panel-strong: var(--app-subtle);
+  --admin-border: var(--app-outline);
+  --admin-border-soft: var(--app-line);
+  --admin-glow: var(--app-elevate);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  .admin-control-room
+  :is(
+    .admin-panel,
+    .admin-surface,
+    .admin-data-panel,
+    .admin-command-bar,
+    .admin-table-row,
+    .admin-select-menu,
+    .page-banner-manager
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"]
+  .admin-control-room
+  :is(input, select, textarea, .admin-select-trigger, .admin-ghost-action) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .admin-control-room .admin-primary-action {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"]
+  :is(
+    .admin-navigation,
+    .admin-nav-item,
+    .admin-navigation a,
+    .admin-navigation-disabled,
+    .admin-attention-card,
+    .admin-section-map-card,
+    .admin-snapshot dl div,
+    .admin-data-row,
+    .admin-review-row,
+    .admin-manager-list article,
+    .admin-audit-list article,
+    .admin-entity-detail,
+    .admin-sanction-card,
+    .admin-sanction-history li,
+    .admin-chip,
+    .admin-filter-toolbar,
+    .admin-manager-lookup,
+    .admin-capability-row,
+    .admin-table-header
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: none;
+}
+
+:root[data-theme="light"]
+  :is(
+    .page-banner-editor input:not([type="checkbox"]),
+    .page-banner-editor select,
+    .page-banner-delete-form textarea
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
 }

@@ -234,7 +234,7 @@ test("verified search and form owners use the same canvas rather than their encl
       /className="[^"]* hooma-canvas-fields"/,
     );
   }
-  const light = read("apps/web/src/light-mode.css");
+  const light = read("packages/frontend/src/requests/requests.css");
   assert.match(
     light,
     /\.requests-page :is\(input, select, textarea\) \{[^}]*background: var\(--hooma-field-fill\);/,
@@ -271,4 +271,25 @@ test("legacy panel rules do not repaint opted-in shared actions", () => {
   for (const state of ["", ":hover", ":disabled"]) {
     assert.ok(css.includes(`.panel > button:where(:not(.hooma-outline-control))${state} {`));
   }
+});
+
+test("Teams member surfaces use the selected palette without changing the grouped tabs", () => {
+  const page = readFileSync(
+    new URL("../packages/frontend/src/teams/TeamsPage.tsx", import.meta.url),
+    "utf8",
+  );
+  const css = readFileSync(
+    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    "utf8",
+  );
+  assert.equal((page.match(/className="panel teams-member-surface"/g) ?? []).length, 3);
+  assert.match(page, /className="member-gate teams-member-surface"/);
+  assert.match(
+    css,
+    /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
+  );
+  assert.match(
+    css,
+    /\.challenge-card,\s*\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/,
+  );
 });

@@ -26,10 +26,13 @@ test("System dark uses a true black application background", async () => {
     css,
     /:root\[data-appearance="system"\]\[data-theme="dark"\][\s\S]*--app-bg:\s*#000000/,
   );
-  assert.match(
-    css,
-    /:root\[data-appearance="system"\]\[data-theme="dark"\] body[\s\S]*background:\s*#000000/,
+  const bootstrap = await readFile(
+    new URL("../apps/web/public/hooma-appearance.js", import.meta.url),
+    "utf8",
   );
+  assert.match(bootstrap, /value: "system"[^}]*canvas: "#000000"/);
+  assert.match(bootstrap, /setProperty\("--hooma-palette-canvas", choice.canvas\)/);
+  assert.match(css, /body\s*\{[^}]*background:\s*var\(--hooma-palette-canvas\)/);
 });
 
 test("canonical typography scale matches the approved readable sizes", async () => {

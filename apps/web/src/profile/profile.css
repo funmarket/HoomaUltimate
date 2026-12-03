@@ -33,7 +33,10 @@
   border-radius: 999px;
   background: transparent;
   color: #b8ff2a;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-weight: 500;
   padding: 10px 14px;
   cursor: pointer;
@@ -99,7 +102,10 @@
   border-radius: 999px;
   background: transparent;
   color: #22e35a;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -279,7 +285,7 @@
 
 .public-profile-bio {
   margin: 0;
-  color: #e8e8e8;
+  color: var(--hooma-paper-text-secondary, #e8e8e8);
   line-height: 1.5;
 }
 
@@ -314,7 +320,10 @@
   border: 1px solid #22e35a;
   border-radius: 999px;
   color: #22e35a;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.06em;
@@ -352,7 +361,10 @@
   border-radius: 999px;
   background: transparent;
   color: #b8ff2a;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 15px;
   font-weight: 500;
 }
@@ -380,4 +392,32 @@
   .hooma-passport-card__ovr {
     font-size: 56px;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] :is(.public-profile-page, .profile-page) {
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] :is(.public-profile-team-list a, .public-profile-contact, .profile-form),
+:root[data-theme="light"]
+  :is(
+    .profile-edit-form input,
+    .profile-edit-form select,
+    .profile-edit-form textarea,
+    .profile-identity-options label,
+    .profile-position-options label,
+    .profile-gamer-note,
+    .profile-inline-state
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  :is(.profile-edit-form button, .public-profile-contact button, .profile-gamer-note a) {
+  border-color: var(--app-accent);
+  color: var(--app-accent-hover);
 }
