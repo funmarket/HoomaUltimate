@@ -1,7 +1,7 @@
 {
   "routes": [
     {
-      "src": "^(/api/public/v1/(?:auth/session|teams(?:/[^/]+)?|play/player-listings|banners/[^?]+)|/api/v1/play/open-matches)$",
+      "src": "^(/api/public/v1/(?:auth/session|teams(?:/[^/]+)?|play/player-listings|gear-up(?:/products)?|banners/[^?]+)|/api/v1/play/open-matches)$",
       "methods": [
         "GET",
         "HEAD"

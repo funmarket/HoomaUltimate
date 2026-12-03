@@ -9,6 +9,7 @@
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
   --hooma-palette-sport: #00261b;
+  --hooma-ui-text-on-accent-surface: var(--hooma-ui-accent);
 }
 
 :root[data-theme="light"] {
@@ -19,7 +20,7 @@
   --hooma-palette-outline: #778577;
   --hooma-palette-accent: #286442;
   --hooma-palette-focus: #0862b5;
-  --hooma-palette-sport: var(--hooma-palette-surface);
+  --hooma-palette-sport: var(--hooma-palette-raised);
 }
 
 :root[data-appearance="evolve-green"] {
@@ -29,6 +30,7 @@
   --hooma-palette-muted: #a7b8ad;
   --hooma-palette-outline: #65796a;
   --hooma-palette-accent: #75e4a1;
+  --hooma-ui-text-on-accent-surface: #ffffff;
 }
 
 :root[data-appearance="pillars-dark"] {

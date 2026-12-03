@@ -273,8 +273,11 @@ selection is retired; a saved legacy dark choice falls back to System. Palettes 
 not different layouts, content or application behavior. Standard shared actions use a transparent
 interior, a thin outline and visible keyboard focus; selected controls have a cue other than color
 alone. Use flat surfaces and keep the existing 48px phone target. The Teams discovery search panel
-is the single football-green surface exception in the initial shared-control scope; Play has no
-separate palette. Retire legacy Light overrides only when the shared treatment replaces them.
+keeps its original layout and uses a football-green surface in dark appearances and a raised
+neutral in Light. Its fields use the page canvas, not the panel color. Teams keeps its grouped
+rectangular tabs and Play keeps its original grouped pill tabs. EVOLVE Green uses white labels
+on green-tinted active controls, with green reserved for their accent and selected state. Retire
+legacy Light overrides only when the shared treatment replaces them.
 
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 
