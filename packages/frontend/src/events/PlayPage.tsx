@@ -366,7 +366,7 @@ export function PlayPage() {
           aria-label="Play sections"
         >
           <button
-            className="play-view-tab hooma-outline-control"
+            className="play-view-tab hooma-outline-control hooma-outline-control--compact"
             type="button"
             role="tab"
             aria-selected={activeView === "games"}
@@ -375,7 +375,7 @@ export function PlayPage() {
             Games
           </button>
           <button
-            className="play-view-tab hooma-outline-control"
+            className="play-view-tab hooma-outline-control hooma-outline-control--compact"
             type="button"
             role="tab"
             aria-selected={activeView === "players"}
@@ -384,7 +384,7 @@ export function PlayPage() {
             Players
           </button>
           <button
-            className="play-view-tab hooma-outline-control"
+            className="play-view-tab hooma-outline-control hooma-outline-control--compact"
             type="button"
             role="tab"
             aria-selected={activeView === "requests"}
@@ -393,7 +393,7 @@ export function PlayPage() {
             Requests
           </button>
           <button
-            className="play-view-tab hooma-outline-control"
+            className="play-view-tab hooma-outline-control hooma-outline-control--compact"
             type="button"
             role="tab"
             aria-selected={activeView === "mine"}

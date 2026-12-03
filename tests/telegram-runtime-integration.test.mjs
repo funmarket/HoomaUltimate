@@ -11,7 +11,7 @@ test("Telegram runtime reacts to viewport and safe-area changes without overridi
     read("apps/web/src/app/router/HoomaRouter.tsx"),
     read("apps/web/src/telegram/runtime.css"),
     read("apps/web/src/main.tsx"),
-    read("apps/web/src/settings/theme.ts"),
+    read("apps/web/public/hooma-appearance.js"),
   ]);
 
   for (const eventName of [
@@ -38,8 +38,8 @@ test("Telegram runtime reacts to viewport and safe-area changes without overridi
   assert.match(shell, /useEffect\(\(\) => runtime\.connect\(\), \[runtime\]\)/);
   assert.match(router, /createTelegramRuntime\(\)/);
   assert.match(main, /\.\/telegram\/runtime\.css/);
-  assert.doesNotMatch(theme, /telegramColorScheme\(\)/);
-  assert.match(theme, /mode === "system" \? "dark" : mode/);
+  assert.doesNotMatch(theme, /telegramColorScheme|matchMedia|window\.Telegram/);
+  assert.match(theme, /value: "system",[\s\S]*?scheme: "dark",[\s\S]*?canvas: "#000000"/);
 
   assert.match(runtimeCss, /min-height: var\(--hooma-viewport-height\)/);
   assert.match(runtimeCss, /data-telegram-runtime="active"/);

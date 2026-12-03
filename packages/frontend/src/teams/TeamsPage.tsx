@@ -188,7 +188,7 @@ export function TeamsPage() {
       <div className="hooma-lane--nav">
         <nav className="teams-tabs" aria-label="Teams sections">
           <button
-            className="hooma-outline-control teams-tab"
+            className="teams-tab hooma-outline-control hooma-outline-control--compact"
             aria-pressed={tab === "discover"}
             type="button"
             onClick={() => setTab("discover")}
@@ -196,7 +196,7 @@ export function TeamsPage() {
             Discover
           </button>
           <button
-            className="hooma-outline-control teams-tab"
+            className="teams-tab hooma-outline-control hooma-outline-control--compact"
             aria-pressed={tab === "mine"}
             type="button"
             onClick={() => setTab("mine")}
@@ -204,7 +204,7 @@ export function TeamsPage() {
             My Teams
           </button>
           <button
-            className="hooma-outline-control teams-tab"
+            className="teams-tab hooma-outline-control hooma-outline-control--compact"
             aria-pressed={tab === "requests"}
             type="button"
             onClick={() => setTab("requests")}
@@ -212,7 +212,7 @@ export function TeamsPage() {
             Requests {pendingIncomingCount ? <b>{pendingIncomingCount}</b> : null}
           </button>
           <button
-            className="hooma-outline-control teams-tab"
+            className="teams-tab hooma-outline-control hooma-outline-control--compact"
             aria-pressed={tab === "games"}
             type="button"
             onClick={() => setTab("games")}

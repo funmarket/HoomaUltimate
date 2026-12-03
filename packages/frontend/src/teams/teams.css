@@ -465,9 +465,6 @@
 }
 
 @media (max-width: 560px) {
-  .teams-tab {
-    padding-inline: 3px;
-  }
   .teams-filter-bar,
   .team-create-panel {
     grid-template-columns: 1fr;
