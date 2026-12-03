@@ -275,19 +275,21 @@ test("picker search does not nest forms or submit its containing Ride form", asy
 
 test("Request owner data and controls load independently of successful public detail", async () => {
   const previousFetch = globalThis.fetch;
+  const now = Date.now();
+  const createdAt = new Date(now).toISOString();
   const publicRequest = {
     id: "request-1",
     context: "GENERAL",
     status: "OPEN",
     destination: { type: "CUSTOM", label: "Tunis" },
     pickupAreaLabel: "Central Tunis",
-    desiredDepartureAt: "2026-12-02T12:00:00.000Z",
+    desiredDepartureAt: new Date(now + 60 * 60_000).toISOString(),
     passengerCount: 1,
     compensationTerms: { type: "FREE" },
     note: null,
-    expiresAt: "2026-12-03T12:00:00.000Z",
-    createdAt: "2026-12-01T12:00:00.000Z",
-    updatedAt: "2026-12-01T12:00:00.000Z",
+    expiresAt: new Date(now + 120 * 60_000).toISOString(),
+    createdAt,
+    updatedAt: createdAt,
   };
   const ownerRequest = {
     ...publicRequest,
