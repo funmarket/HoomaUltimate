@@ -119,7 +119,8 @@ test("shared palette text and outlines contrast against the canvas, card and foo
     const selector = value === "light" ? 'data-theme="light"' : `data-appearance="${value}"`;
     const block = css.split(`[${selector}] {`)[1]?.split("}")[0] ?? "";
     const palette = { ...neutral, ...roles(block) };
-    const sport = value === "light" ? palette.surface : palette.sport;
+    const sport = value === "light" ? palette.raised : palette.sport;
+    assert.notEqual(sport, canvas, `${value}: fields must differ from the football panel`);
     for (const background of [canvas, palette.surface, sport]) {
       for (const [role, minimum] of [
         ["text", 4.5],
@@ -133,5 +134,43 @@ test("shared palette text and outlines contrast against the canvas, card and foo
         );
       }
     }
+  }
+});
+
+test("Teams keeps grouped tabs and uses the page canvas for its original filter fields", () => {
+  const css = readFileSync(
+    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(css, /\.teams-tabs \{[^}]*padding: 7px;[^}]*border-radius: 16px;/);
+  assert.match(css, /\.teams-tab \{[^}]*border: 0;[^}]*border-radius: 11px;/);
+  assert.match(
+    css,
+    /\.teams-page \.teams-filter-bar\.panel \{[^}]*background: var\(--hooma-palette-sport\);/,
+  );
+  assert.match(
+    css,
+    /\.teams-page \.teams-filter-bar input \{[^}]*background: var\(--hooma-palette-canvas\);/,
+  );
+});
+
+test("Gear Up uses the shared white-on-green role for selected labels", () => {
+  const palette = readFileSync(
+    new URL("../packages/ui/src/appearance/palettes.css", import.meta.url),
+    "utf8",
+  );
+  const gear = readFileSync(
+    new URL("../packages/frontend/src/gear-up/gear-up.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    palette,
+    /data-appearance="evolve-green"\] \{[^}]*--hooma-ui-text-on-accent-surface: #ffffff;/,
+  );
+  for (const selector of [".gear-up-discovery-mode__option.is-active", ".gear-up-chip.is-active"]) {
+    assert.match(
+      gear.split(`${selector} {`)[1].split("}")[0],
+      /color: var\(--hooma-ui-text-on-accent-surface\);/,
+    );
   }
 });

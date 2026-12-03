@@ -344,6 +344,31 @@
   box-shadow: inset 0 0 0 1px var(--app-positive, #b8ff2a);
 }
 
+.play-page .play-view-tabs,
+.play-page .play-view-tabs--three {
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border-radius: 999px;
+  overflow: visible;
+  background: #0b0c09;
+}
+
+.play-page .play-view-tab {
+  min-height: 44px;
+  border: 0;
+  border-right: 0;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.play-page .play-view-tab.is-active {
+  background: var(--app-positive, #b8ff2a);
+  color: #10110f;
+}
+
 .play-page .play-hero-pro__action {
   border: 2px solid var(--app-positive, #b8ff2a);
   background: #070808;

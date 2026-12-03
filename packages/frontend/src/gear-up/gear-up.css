@@ -103,7 +103,7 @@
 
 .gear-up-discovery-mode__option.is-active {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
-  color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-text-on-accent-surface);
   background: color-mix(in srgb, var(--hooma-ui-accent) 6%, var(--hooma-ui-surface));
 }
 
@@ -171,7 +171,7 @@
 
 .gear-up-chip.is-active {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 55%, transparent);
-  color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-text-on-accent-surface);
   background: color-mix(in srgb, var(--hooma-ui-accent) 8%, var(--hooma-ui-surface));
 }
 

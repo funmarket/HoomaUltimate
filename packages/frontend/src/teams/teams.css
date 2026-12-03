@@ -78,13 +78,13 @@
   display: grid;
   gap: 7px;
 }
-.teams-page .field span:not(.hooma-field-label),
+.teams-page .field span,
 .team-profile-page .field span {
   font-size: 13px;
   font-weight: 800;
   color: #d8d0c1;
 }
-.teams-page input:not(.hooma-control-input),
+.teams-page input,
 .teams-page select,
 .team-profile-page input,
 .team-profile-page select,
@@ -97,7 +97,7 @@
   padding: 12px 13px;
   outline: none;
 }
-.teams-page input:not(.hooma-control-input):focus,
+.teams-page input:focus,
 .teams-page select:focus,
 .team-profile-page input:focus,
 .team-profile-page select:focus,
@@ -132,28 +132,68 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 8px;
+  padding: 7px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-canvas);
 }
 .teams-tab {
-  flex-wrap: wrap;
-  gap: 4px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--hooma-palette-muted);
+  font-weight: 900;
+  cursor: pointer;
+}
+.teams-tab.active {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
+}
+.teams-tab:focus-visible,
+.teams-page .teams-filter-bar input:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
 }
 .teams-tab b {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
   height: 20px;
+  margin-left: 6px;
   padding: 0 5px;
   border-radius: 999px;
-  border: 1px solid currentColor;
-  color: inherit;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-canvas);
   font-size: 11px;
 }
 
 .teams-filter-bar {
   display: grid;
-  padding: clamp(18px, 3vw, 30px);
   grid-template-columns: 2fr 1fr 1fr;
   gap: 12px;
+}
+/* Preserve the existing panel and input geometry; only swap their visual roles. */
+.teams-page .teams-filter-bar.panel {
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-sport);
+  color: var(--hooma-palette-text);
+}
+.teams-page .teams-filter-bar .field span {
+  color: var(--hooma-palette-text);
+}
+.teams-page .teams-filter-bar input {
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-canvas);
+  color: var(--hooma-palette-text);
+}
+.teams-page .teams-filter-bar input::placeholder {
+  color: var(--hooma-palette-muted);
+}
+.teams-page .teams-filter-bar input:focus {
+  border-color: var(--hooma-palette-focus);
+  box-shadow: none;
 }
 .team-create-panel {
   grid-template-columns:
@@ -465,6 +505,9 @@
 }
 
 @media (max-width: 560px) {
+  .teams-tab {
+    font-size: 12px;
+  }
   .teams-filter-bar,
   .team-create-panel {
     grid-template-columns: 1fr;

@@ -330,7 +330,7 @@ test("Light Mode converts shell chrome and every major domain owner to light sur
 test("Light Mode fixes the exact Play and HOOMA regressions", async () => {
   const css = await readFile(lightCss, "utf8");
 
-  assert.doesNotMatch(css, /\.play-page \.play-view-tab/);
+  assert.match(css, /\.play-page \.play-view-tab\.is-active \{[^}]*background: #2f6f3e/);
   const controls = await readFile(
     new URL("../packages/ui/src/appearance/controls.css", import.meta.url),
     "utf8",

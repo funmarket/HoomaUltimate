@@ -17,24 +17,26 @@
   background: var(--hooma-palette-canvas);
 }
 
-:root[data-theme="light"] :is(.panel, .state-card, .auth-card, .control-room) {
+:root[data-theme="light"]
+  :is(.panel:where(:not(.teams-filter-bar)), .state-card, .auth-card, .control-room) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="light"] :is(input:not(.hooma-control-input), select, textarea) {
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), select, textarea) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #050505;
 }
 
-:root[data-theme="light"] :is(input:not(.hooma-control-input), textarea)::placeholder {
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), textarea)::placeholder {
   color: #65676b;
 }
 
-:root[data-theme="light"] :is(input:not(.hooma-control-input), select, textarea):focus-visible {
+:root[data-theme="light"]
+  :is(input:where(:not(.teams-filter-bar input)), select, textarea):focus-visible {
   border-color: #0866ff;
   outline-color: #0866ff;
 }
@@ -225,6 +227,23 @@
 /* Play, availability, events and formation. */
 :root[data-theme="light"] .play-page {
   color: #262626;
+}
+
+:root[data-theme="light"] .play-page .play-view-tabs {
+  border-color: #dbdbdb;
+  background: #efefef;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+
+:root[data-theme="light"] .play-page .play-view-tab {
+  border-color: transparent;
+  color: #65676b;
+}
+
+:root[data-theme="light"] .play-page .play-view-tab.is-active {
+  background: #2f6f3e;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 :root[data-theme="light"] :is(.page-banner__action--play, .play-page .play-hero-pro__action) {
@@ -546,7 +565,14 @@
 
 :root[data-theme="light"]
   .teams-page
-  :is(.panel, .team-card, .team-section, .team-form, .team-offer-card, .coach-control-room) {
+  :is(
+    .panel:where(:not(.teams-filter-bar)),
+    .team-card,
+    .team-section,
+    .team-form,
+    .team-offer-card,
+    .coach-control-room
+  ) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;
@@ -571,7 +597,7 @@
 
 :root[data-theme="light"]
   :is(
-    .teams-page .field span:not(.hooma-field-label),
+    .teams-page .field:where(:not(.teams-filter-bar .field)) span,
     .team-card p,
     .team-section p,
     .team-discovery-card-pro p
@@ -580,7 +606,11 @@
 }
 
 :root[data-theme="light"]
-  :is(.teams-page input:not(.hooma-control-input), .teams-page select, .teams-filter-chip) {
+  :is(
+    .teams-page input:where(:not(.teams-filter-bar input)),
+    .teams-page select,
+    .teams-filter-chip
+  ) {
   border-color: #dbdbdb;
   background: #ffffff;
   color: #262626;

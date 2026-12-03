@@ -188,7 +188,7 @@ export function TeamsPage() {
       <div className="hooma-lane--nav">
         <nav className="teams-tabs" aria-label="Teams sections">
           <button
-            className="teams-tab hooma-outline-control hooma-outline-control--compact"
+            className={tab === "discover" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "discover"}
             type="button"
             onClick={() => setTab("discover")}
@@ -196,7 +196,7 @@ export function TeamsPage() {
             Discover
           </button>
           <button
-            className="teams-tab hooma-outline-control hooma-outline-control--compact"
+            className={tab === "mine" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "mine"}
             type="button"
             onClick={() => setTab("mine")}
@@ -204,7 +204,7 @@ export function TeamsPage() {
             My Teams
           </button>
           <button
-            className="teams-tab hooma-outline-control hooma-outline-control--compact"
+            className={tab === "requests" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "requests"}
             type="button"
             onClick={() => setTab("requests")}
@@ -212,7 +212,7 @@ export function TeamsPage() {
             Requests {pendingIncomingCount ? <b>{pendingIncomingCount}</b> : null}
           </button>
           <button
-            className="teams-tab hooma-outline-control hooma-outline-control--compact"
+            className={tab === "games" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "games"}
             type="button"
             onClick={() => setTab("games")}
@@ -236,29 +236,26 @@ export function TeamsPage() {
       {tab === "discover" ? (
         <>
           <div className="hooma-lane--content">
-            <section className="teams-filter-bar hooma-surface" data-surface="football">
+            <section className="teams-filter-bar panel">
               <label className="field">
-                <span className="hooma-field-label">Search</span>
+                <span>Search</span>
                 <input
-                  className="hooma-control-input"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Team, city or houma"
                 />
               </label>
               <label className="field">
-                <span className="hooma-field-label">City</span>
+                <span>City</span>
                 <input
-                  className="hooma-control-input"
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
                   placeholder="Any city"
                 />
               </label>
               <label className="field">
-                <span className="hooma-field-label">Houma</span>
+                <span>Houma</span>
                 <input
-                  className="hooma-control-input"
                   value={houma}
                   onChange={(event) => setHouma(event.target.value)}
                   placeholder="Any houma"

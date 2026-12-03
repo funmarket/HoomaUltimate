@@ -19,11 +19,6 @@
   transition: border-color 160ms ease;
 }
 
-.hooma-outline-control--compact {
-  padding-inline: 3px;
-  font-size: 0.8125rem;
-}
-
 .hooma-outline-control svg {
   inline-size: 18px;
   block-size: 18px;
@@ -43,8 +38,7 @@
   text-underline-offset: 0.2em;
 }
 
-.hooma-outline-control:focus-visible,
-.hooma-control-input:focus-visible {
+.hooma-outline-control:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
@@ -52,34 +46,6 @@
 .hooma-outline-control:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.hooma-surface {
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-card);
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
-}
-
-.hooma-surface[data-surface="football"] {
-  background: var(--hooma-palette-sport);
-}
-
-.hooma-control-input {
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: var(--hooma-ui-touch-target);
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  background: transparent;
-  color: var(--hooma-palette-text);
-  padding: 8px 12px;
-  font: inherit;
-}
-
-.hooma-control-input::placeholder,
-.hooma-field-label {
-  color: var(--hooma-palette-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
