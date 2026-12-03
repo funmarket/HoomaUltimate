@@ -31,6 +31,8 @@ export function PitchPlaceAvailability({
   const [loadingDay, setLoadingDay] = useState(false);
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [error, setError] = useState("");
+  const visibleMonthData =
+    monthData?.resourceId === resourceId && monthData.month === month ? monthData : null;
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -136,7 +138,7 @@ export function PitchPlaceAvailability({
         <PitchCalendarMonthGrid
           audience="CUSTOMER"
           month={month}
-          monthData={monthData}
+          monthData={visibleMonthData}
           selectedDate={date}
           today={today}
           loading={loadingMonth}

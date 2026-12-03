@@ -113,6 +113,135 @@ test("public Pitch detail shows server availability and resource rates for its e
   }
 });
 
+test("switching fields hides the previous month's availability until the selected field loads", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch/place-1",
+  });
+  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  const monthRequests: string[] = [];
+  let resolveSecondMonth!: (response: Response) => void;
+  const secondMonthResponse = new Promise<Response>((resolve) => (resolveSecondMonth = resolve));
+  let cleanupRendered: (() => void) | undefined;
+  let secondMonthResolved = false;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  const { pitchCalendarMonth, pitchCalendarToday } =
+    await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
+  const date = pitchCalendarToday("Africa/Tunis");
+  const month = pitchCalendarMonth(date);
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/calendar/month")) {
+      monthRequests.push(url.pathname);
+      if (url.pathname.includes("/field-2/")) {
+        return secondMonthResponse;
+      }
+      return Response.json({
+        resourceId: "field-1",
+        resourceName: "North field",
+        month,
+        timeZone: "Africa/Tunis",
+        days: [{ date, status: "AVAILABLE", availableCount: 1 }],
+      });
+    }
+    if (url.pathname.endsWith("/calendar/day")) {
+      const resourceId = url.pathname.includes("/field-2/") ? "field-2" : "field-1";
+      return Response.json({
+        resourceId,
+        resourceName: resourceId === "field-2" ? "Indoor field" : "North field",
+        date,
+        timeZone: "Africa/Tunis",
+        slots: [],
+      });
+    }
+    return Response.json({ items: [], nextCursor: null });
+  }) as typeof fetch;
+
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    cleanupRendered = cleanup;
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchPlaceAvailability } =
+      await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(PitchPlaceAvailability, {
+          placeId: "place-1",
+          timeZone: "Africa/Tunis",
+          resources: [
+            { resourceId: "field-1", name: "North field" },
+            { resourceId: "field-2", name: "Indoor field" },
+          ],
+        }),
+      ),
+    );
+
+    const oldFieldAvailability = /available, 1 available/;
+    await waitFor(() => assert.ok(view.getByRole("button", { name: oldFieldAvailability })));
+    fireEvent.change(view.getByRole("combobox", { name: "Select field" }), {
+      target: { value: "field-2" },
+    });
+    await waitFor(() => assert.ok(monthRequests.some((path) => path.includes("/field-2/"))));
+    const staleAvailabilityVisible =
+      view.queryByRole("button", {
+        name: oldFieldAvailability,
+      }) !== null;
+
+    resolveSecondMonth(
+      Response.json({
+        resourceId: "field-2",
+        resourceName: "Indoor field",
+        month,
+        timeZone: "Africa/Tunis",
+        days: [{ date, status: "CLOSED", availableCount: 0 }],
+      }),
+    );
+    secondMonthResolved = true;
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /closed, 0 available/ })));
+    assert.equal(staleAvailabilityVisible, false);
+  } finally {
+    if (!secondMonthResolved) {
+      resolveSecondMonth(
+        Response.json({
+          resourceId: "field-2",
+          resourceName: "Indoor field",
+          month,
+          timeZone: "Africa/Tunis",
+          days: [{ date, status: "CLOSED", availableCount: 0 }],
+        }),
+      );
+    }
+    cleanupRendered?.();
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
 function availableSlot(date: string) {
   return {
     resourceId: "field-1",
