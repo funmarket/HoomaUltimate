@@ -87,3 +87,51 @@ test("Settings and first paint share one resolver", () => {
   );
   assert.match(read("../apps/web/src/settings/theme.ts"), /window\.hoomaAppearance\?\.set\(mode\)/);
 });
+
+test("shared palette text and outlines contrast against the canvas, card and football panel", () => {
+  const css = readFileSync(
+    new URL("../packages/ui/src/appearance/palettes.css", import.meta.url),
+    "utf8",
+  );
+  const roles = (block) =>
+    Object.fromEntries(
+      [...block.matchAll(/--hooma-palette-([a-z]+):\s*(#[a-f\d]{6})/g)].map(([, key, hex]) => [
+        key,
+        hex,
+      ]),
+    );
+  const neutral = roles(css.match(/:root\s*\{([^}]+)\}/)[1]);
+  const luminance = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .reduce((sum, channel, i) => {
+        const value = Number.parseInt(channel, 16) / 255;
+        const srgb = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        return sum + srgb * [0.2126, 0.7152, 0.0722][i];
+      }, 0);
+  const contrast = (a, b) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  for (const { value, canvas } of boot().controller.choices) {
+    const selector = value === "light" ? 'data-theme="light"' : `data-appearance="${value}"`;
+    const block = css.split(`[${selector}] {`)[1]?.split("}")[0] ?? "";
+    const palette = { ...neutral, ...roles(block) };
+    const sport = value === "light" ? palette.surface : palette.sport;
+    for (const background of [canvas, palette.surface, sport]) {
+      for (const [role, minimum] of [
+        ["text", 4.5],
+        ["muted", 4.5],
+        ["outline", 3],
+        ["accent", 3],
+      ]) {
+        assert.ok(
+          contrast(palette[role], background) >= minimum,
+          `${value}: ${role} on ${background}`,
+        );
+      }
+    }
+  }
+});
