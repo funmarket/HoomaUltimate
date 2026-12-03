@@ -104,6 +104,8 @@ export const pitchAvailableSlotSchema = z
         latitude: z.number().nullable(),
         longitude: z.number().nullable(),
         submissionOrigin: placeSubmissionOriginSchema.nullable(),
+        directorySource: placeSubmissionOriginSchema.nullable(),
+        hasActiveVerifiedOwnership: z.boolean(),
       })
       .strict(),
   })

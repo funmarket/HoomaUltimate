@@ -1,5 +1,6 @@
 import type {
   PitchApplicationInput,
+  PitchListingSummaryUpdateInput,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
   PitchRentalCurrency,
@@ -9,6 +10,8 @@ import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
+import { lockPitchListingEditor } from "../../places/boundary/place-ownership-lifecycle.persistence.js";
+import { pitchDirectorySource } from "@hooma/domain/pitch";
 import {
   canonicalPlaceSelect,
   canonicalPlaceSummary,
@@ -20,6 +23,7 @@ import type {
   PendingPitchReview,
   PitchModerationDecision,
   PitchProfileUpdateOutcome,
+  PitchListingSummaryUpdateOutcome,
   PitchRepository,
   PitchRevisionSubmissionOutcome,
   PitchReviewTarget,
@@ -41,7 +45,16 @@ const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   },
-  place: { select: canonicalPlaceSelect },
+  place: {
+    select: {
+      ...canonicalPlaceSelect,
+      ownerships: {
+        where: { revokedAt: null },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  },
 });
 
 type PitchRow = Prisma.PlaceCapabilityGetPayload<{ select: typeof pitchSelect }>;
@@ -54,6 +67,7 @@ function pitchRentalCurrency(value: string | null): PitchRentalCurrency | null {
 function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch | null {
   const currency = pitchRentalCurrency(row.currency);
   if (row.hourlyRateMinor === null || currency === null) return null;
+  const hasActiveVerifiedOwnership = row.place.ownerships.length > 0;
   const resourceRates = row.pitchResources.flatMap((resource) => {
     const resourceCurrency = pitchRentalCurrency(resource.currency);
     return resource.baseRateMinor === null || resourceCurrency === null
@@ -80,6 +94,8 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
       : null;
   return {
     id: row.id,
+    directorySource: pitchDirectorySource(row.place.submissionOrigin, hasActiveVerifiedOwnership),
+    hasActiveVerifiedOwnership,
     summary: row.summary,
     hourlyRateMinor: row.hourlyRateMinor,
     currency,
@@ -365,6 +381,53 @@ export class PrismaPitchRepository implements PitchRepository {
           approvedAt: profile.reviewedAt?.toISOString() ?? null,
         },
       };
+    });
+  }
+
+  async updateListingSummary(
+    userId: string,
+    placeId: string,
+    input: PitchListingSummaryUpdateInput,
+  ): Promise<PitchListingSummaryUpdateOutcome> {
+    return this.db.$transaction(async (tx): Promise<PitchListingSummaryUpdateOutcome> => {
+      if (!(await lockPitchListingEditor(tx, placeId, userId))) {
+        return { kind: "EDITOR_REQUIRED" };
+      }
+      const current = await tx.placeCapability.findFirst({
+        where: {
+          placeId,
+          kind: "PITCH",
+          status: "APPROVED",
+          place: { moderationStatus: "APPROVED", archivedAt: null },
+        },
+        select: { id: true, summary: true },
+      });
+      if (!current) return { kind: "APPROVED_PITCH_REQUIRED" };
+      const pendingApplications = await tx.placeCapabilityApplication.count({
+        where: { placeId, kind: "PITCH", status: "PENDING" },
+      });
+      if (pendingApplications > 0) return { kind: "REVIEW_PENDING" };
+
+      const updated = await tx.placeCapability.update({
+        where: { id: current.id },
+        data: { summary: input.summary },
+        select: { id: true, summary: true },
+      });
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: userId,
+          action: "PITCH_LISTING_SUMMARY_UPDATED",
+          entityType: "PlaceCapability",
+          entityId: updated.id,
+          metadata: {
+            placeId,
+            before: { summary: current.summary },
+            after: { summary: updated.summary },
+          },
+        },
+        tx,
+      );
+      return { kind: "UPDATED", summary: updated.summary ?? input.summary };
     });
   }
 

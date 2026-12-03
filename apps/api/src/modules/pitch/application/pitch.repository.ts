@@ -2,6 +2,7 @@ import type {
   PitchApplicationInput,
   PitchManagementState,
   PitchOperationalProfileUpdateInput,
+  PitchListingSummaryUpdateInput,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
   PitchRentalCurrency,
@@ -44,6 +45,12 @@ export type PitchProfileUpdateOutcome =
   | { readonly kind: "APPROVED_PITCH_REQUIRED" }
   | { readonly kind: "REVIEW_PENDING" };
 
+export type PitchListingSummaryUpdateOutcome =
+  | { readonly kind: "UPDATED"; readonly summary: string }
+  | { readonly kind: "EDITOR_REQUIRED" }
+  | { readonly kind: "APPROVED_PITCH_REQUIRED" }
+  | { readonly kind: "REVIEW_PENDING" };
+
 export type PitchRevisionSubmissionOutcome =
   | { readonly kind: "CREATED"; readonly id: string; readonly status: string }
   | { readonly kind: "OWNER_REQUIRED" }
@@ -70,6 +77,11 @@ export interface PitchRepository {
     placeId: string,
     input: PitchOperationalProfileUpdateInput,
   ): Promise<PitchProfileUpdateOutcome>;
+  updateListingSummary(
+    userId: string,
+    placeId: string,
+    input: PitchListingSummaryUpdateInput,
+  ): Promise<PitchListingSummaryUpdateOutcome>;
   pending(): Promise<readonly PendingPitchReview[]>;
   pendingInitialPlaceIds(): Promise<readonly string[]>;
   review(

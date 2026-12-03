@@ -823,6 +823,10 @@ Pitch is a permanent standalone route/product and a current Home gateway.
 
 Pitch submission provenance is explicit and immutable. A new Pitch submission carries `OWNER` or `FANHUB` provenance on the canonical Place; provenance does not itself grant management authority. A new `OWNER` submission creates one pending canonical ownership claim for the submitter but no verified ownership, while a new `FANHUB` submission creates no ownership claim and remains available to the explicit claim-later flow. Canonical duplicate detection reuses the existing Place without rewriting its provenance or silently creating verified ownership/authority, and later ownership approval does not rewrite the original submission provenance.
 
+Current Pitch directory classification is derived, not persisted: an active verified Place owner places the Pitch in By Owner; otherwise the original `submissionOrigin` determines FanHub or By Owner, with unknown provenance remaining Source pending. Active ownership never changes `submissionOrigin` or `suggestedByUserId`, and the By Owner origin alone never displays a verified-owner badge. Directory, detail and availability projections use the same effective classification. If every active ownership is revoked, the original classification returns.
+
+With no active verified owner, the original publisher may edit public Place details and the Pitch listing summary for their own approved Pitch, whether the original submission was FanHub or By Owner. This is a narrow server-authorized Pitch listing permission and remains available after approval. It does not grant resource, rate, schedule, booking, private booking-detail or payment-confirmation rights. When another active verified owner exists, only that owner controls the public listing; historical publisher attribution remains. Platform Admin permissions remain unchanged. Place identity and gallery media stay under existing Places APIs and Global Media lifecycle.
+
 Requirements include:
 
 - `/pitch` permanent route;
@@ -830,7 +834,7 @@ Requirements include:
 - Pitch owns its submission provenance, rental pricing and result orchestration while reusing the canonical Place form/media and Places-owned ownership-claim boundaries;
 - the canonical Place owns nullable `countryCode` and IANA `timezone` physical-venue facts. Existing rows are not backfilled or guessed; verified owners set these values through Pitch management before schedules and availability can become active. Places owns persistence, validation, authorization and audit; Pitch owns all schedule and booking behavior;
 - when a Pitch submission matches an existing approved Place, preserve that one Place and its provenance. An owner claim starts at the canonical Place route; after ownership is verified, the existing Pitch management/application flow can request Pitch capability review. Duplicate detection never grants ownership or creates an unreviewed Pitch capability;
-- after a Pitch capability is approved, an active verified Place owner can directly update its current Pitch summary and hourly price/currency. This save is authorized server-side and audited; Platform Admin profile access remains view-only;
+- after a Pitch capability is approved, the original publisher may update only the public listing summary and Places metadata before an active verified owner exists; an active verified Place owner retains the existing operational profile and rate management. These permissions are server-authorized and audited, and do not grant a publisher resource or booking authority;
 - first-time Pitch capability onboarding remains subject to App Admin review. Existing pending/approved/rejected application rows and moderation history are retained and remain reviewable. A direct operational save is rejected while that Place has a pending Pitch application, so an older queued review cannot overwrite a newer owner save;
 - Pitch discovery;
 - canonical Place relationship;
@@ -840,6 +844,8 @@ Requirements include:
 - approved/rejected/pending state;
 - Places `PITCH` tab reads the same underlying approved Pitch data;
 - no duplicate Pitch venue database.
+
+Pitch customer availability uses a venue-local month calendar and field selector. The public month projection exposes only date-level availability (`AVAILABLE`, `FULL`, `UNAVAILABLE`, `CLOSED`) and the count of currently open slots. It never exposes booking IDs, customer identities, payment method/status, block reasons, or reservation records. Selected-day time slots and rates come from the current Pitch availability search; the customer enters the existing quote and reservation flow, which continues to recalculate and require explicit booking confirmation. The Pitch Owner Calendar retains its authorized payment, booking-detail and block actions.
 
 Pitch owns resource schedules, availability, reservations, booking payment method/status, and owner receipt confirmation. Customers may select Cash or payment by phone and settle directly with the verified Place owner outside HOOMA; Pitch does not execute or process those payments. Paid reservations begin `UNPAID`; only the server-authorized verified owner may mark an eligible booking `PAID`. Customers cannot confirm their own payment. The transition is audited and customer notification uses the existing booking notification boundary. Free bookings use `NOT_REQUIRED`.
 

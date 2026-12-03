@@ -31,6 +31,8 @@ const candidate: PitchSearchCandidate = {
     latitude: 36.8,
     longitude: 10.18,
     submissionOrigin: "OWNER",
+    directorySource: "OWNER",
+    hasActiveVerifiedOwnership: false,
   },
 };
 

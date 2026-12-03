@@ -5,6 +5,24 @@ export const pitchOwnerCalendarMonthQuerySchema = z
   .object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
   .strict();
 
+export const pitchPublicCalendarDaySchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    status: z.enum(["AVAILABLE", "FULL", "UNAVAILABLE", "CLOSED"]),
+    availableCount: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const pitchPublicCalendarMonthSchema = z
+  .object({
+    resourceId: z.string().min(1),
+    resourceName: z.string().min(1),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    timeZone: z.string().min(1).nullable(),
+    days: z.array(pitchPublicCalendarDaySchema).max(31),
+  })
+  .strict();
+
 export const pitchOwnerCalendarDayQuerySchema = z
   .object({ date: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/) })
   .strict()
@@ -116,6 +134,10 @@ export const pitchOwnerCalendarDaySchema = z
   .strict();
 
 export type PitchOwnerCalendarMonth = z.infer<typeof pitchOwnerCalendarMonthSchema>;
+
+export type PitchPublicCalendarMonth = z.infer<typeof pitchPublicCalendarMonthSchema>;
+
+export type PitchPublicCalendarDay = z.infer<typeof pitchPublicCalendarDaySchema>;
 
 export type PitchOwnerCalendarDay = z.infer<typeof pitchOwnerCalendarDaySchema>;
 

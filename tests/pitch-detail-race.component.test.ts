@@ -25,9 +25,11 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-function pitch(placeId: string, name: string) {
+function pitch(placeId: string, name: string, hasActiveVerifiedOwnership = false) {
   return {
     id: `pitch-${placeId}`,
+    directorySource: "OWNER",
+    hasActiveVerifiedOwnership,
     summary: null,
     hourlyRateMinor: 5000,
     currency: "TND",
@@ -55,10 +57,10 @@ function pitch(placeId: string, name: string) {
   };
 }
 
-async function setup(fetcher: typeof fetch) {
+async function setup(fetcher: typeof fetch, url = "http://localhost/pitch/place-a") {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch/place-a",
+    url,
   });
   const globals = [
     "window",
@@ -119,6 +121,81 @@ async function setup(fetcher: typeof fetch) {
   };
 }
 
+test("active verified venue ownership suppresses claim UI for unrelated viewers and ?claim=1", async () => {
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/api/public/v1/pitch/place-a")
+      return Response.json(pitch("place-a", "Pitch A", true));
+    if (url.pathname === "/api/public/v1/places/place-a/ownership-status")
+      return Response.json({ verified: false });
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({ code: "PITCH_LISTING_EDIT_FORBIDDEN" }, { status: 403 });
+    if (url.pathname.endsWith("/pitch/search"))
+      return Response.json({ items: [], nextCursor: null });
+    return Response.json({ ok: true });
+  }) as typeof fetch;
+  const page = await setup(fetcher, "http://localhost/pitch/place-a?claim=1");
+
+  try {
+    await page.view.findByRole("heading", { level: 1, name: "Pitch A" });
+    assert.equal(page.view.queryByRole("button", { name: "Own this pitch?" }), null);
+    assert.equal(page.view.queryByRole("heading", { name: "CLAIM THIS PITCH" }), null);
+    assert.equal(page.view.container.querySelector(".pitch-claim-form"), null);
+    assert.equal(page.view.queryByRole("link", { name: "Manage pitch" }), null);
+  } finally {
+    page.cleanup();
+  }
+});
+
+test("an authorized original publisher receives the narrowly scoped Edit Pitch action", async () => {
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/api/public/v1/pitch/place-a")
+      return Response.json(pitch("place-a", "Pitch A"));
+    if (url.pathname.endsWith("/ownership-status")) return Response.json({ verified: false });
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({
+        place: {
+          id: "place-a",
+          slug: "place-a",
+          name: "Pitch A",
+          address: "1 Field Road",
+          city: "Tunis",
+          houma: "Centre",
+          countryCode: "TN",
+          timezone: "Africa/Tunis",
+          latitude: null,
+          longitude: null,
+          phone: null,
+          websiteUrl: null,
+          imageUrl: null,
+          images: [],
+          description: null,
+          category: "SPORTS_VENUE",
+          email: null,
+          menuItems: [],
+          submissionOrigin: "FANHUB",
+          moderationStatus: "APPROVED",
+          archivedAt: null,
+        },
+        role: "ORIGINAL_PUBLISHER",
+        summary: "Pitch A public summary.",
+      });
+    if (url.pathname.endsWith("/pitch/search"))
+      return Response.json({ items: [], nextCursor: null });
+    return Response.json({ ok: true });
+  }) as typeof fetch;
+  const page = await setup(fetcher);
+
+  try {
+    await page.view.findByRole("heading", { level: 1, name: "Pitch A" });
+    const edit = page.view.getByRole("link", { name: "Edit Pitch" });
+    assert.equal(edit.getAttribute("href"), "/pitch/edit?placeId=place-a");
+  } finally {
+    page.cleanup();
+  }
+});
+
 test("a delayed previous venue response and ownership result cannot replace the current venue", async () => {
   const previousPitch = deferred<Response>();
   const previousOwnership = deferred<Response>();
@@ -129,10 +206,14 @@ test("a delayed previous venue response and ownership result cannot replace the 
     if (url.pathname === "/api/public/v1/pitch/place-a") return previousPitch.promise;
     if (url.pathname === "/api/public/v1/places/place-a/ownership-status")
       return previousOwnership.promise;
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({ code: "PITCH_LISTING_EDIT_FORBIDDEN" }, { status: 403 });
     if (url.pathname === "/api/public/v1/pitch/place-b")
       return Response.json(pitch("place-b", "Pitch B"));
     if (url.pathname === "/api/public/v1/places/place-b/ownership-status")
       return Response.json({ verified: false });
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({ code: "PITCH_LISTING_EDIT_FORBIDDEN" }, { status: 403 });
     if (url.pathname.endsWith("/pitch/search"))
       return Response.json({ items: [], nextCursor: null });
     return Response.json({ ok: true });
@@ -172,6 +253,8 @@ test("an obsolete venue completion cannot end the current venue loading state", 
     if (url.pathname === "/api/public/v1/pitch/place-b") return currentPitch.promise;
     if (url.pathname === "/api/public/v1/places/place-b/ownership-status")
       return Response.json({ verified: false });
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({ code: "PITCH_LISTING_EDIT_FORBIDDEN" }, { status: 403 });
     if (url.pathname.endsWith("/pitch/search"))
       return Response.json({ items: [], nextCursor: null });
     return Response.json({ ok: true });
@@ -233,13 +316,15 @@ test("a delayed old-place failure cannot replace the current place error", async
 
 test("a claim submitted for the old venue cannot change the new venue state", async () => {
   const claimResponse = deferred<Response>();
-  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetcher = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname === "/api/public/v1/pitch/place-a")
       return Response.json(pitch("place-a", "Pitch A"));
     if (url.pathname === "/api/public/v1/pitch/place-b")
       return Response.json(pitch("place-b", "Pitch B"));
     if (url.pathname.endsWith("/ownership-status")) return Response.json({ verified: false });
+    if (url.pathname.endsWith("/listing-editor"))
+      return Response.json({ code: "PITCH_LISTING_EDIT_FORBIDDEN" }, { status: 403 });
     if (url.pathname === "/api/v1/places/place-a/ownership-claims") return claimResponse.promise;
     if (url.pathname.endsWith("/pitch/search"))
       return Response.json({ items: [], nextCursor: null });

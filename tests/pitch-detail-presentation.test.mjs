@@ -42,6 +42,7 @@ test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   assert.match(detail, /aria-label="Pitch sections"/);
   assert.match(detail, /Own this pitch\?/);
   assert.match(detail, /CLAIM THIS PITCH/);
+  assert.match(detail, /!hasActiveVerifiedOwnership/);
   assert.doesNotMatch(detail, /Back to Watch|Upcoming Watch events|WatchTicket|CulturalEventCard/);
 });
 

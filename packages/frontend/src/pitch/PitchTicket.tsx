@@ -31,6 +31,12 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
     : formatPitchHourlyRate(item.hourlyRateMinor, item.currency);
   const rateCurrency = hasResources ? (resourceStartingRate?.currency ?? "") : item.currency;
   const contact = item.place.phone || item.place.email || "Contact venue";
+  const ownershipLabel =
+    item.directorySource !== "OWNER"
+      ? null
+      : item.hasActiveVerifiedOwnership
+        ? "Verified owner"
+        : "Owner submission · not verified";
 
   function showNextImage() {
     setImageIndex((current) => (current + 1 < images.length ? current + 1 : images.length));
@@ -57,6 +63,11 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                   />
                 </div>
                 <p className="pitch-ticket__location">{locationLabel(item)}</p>
+                {ownershipLabel ? (
+                  <p className="pitch-ticket__ownership" aria-label="Ownership status">
+                    {ownershipLabel}
+                  </p>
+                ) : null}
               </div>
 
               <div className="pitch-ticket__rate">

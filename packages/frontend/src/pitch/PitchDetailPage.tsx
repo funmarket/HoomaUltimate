@@ -26,8 +26,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [item, setItem] = useState<PublicPitch | null>(null);
   const [loading, setLoading] = useState(true);
   const [verifiedOwner, setVerifiedOwner] = useState(false);
+  const [canEditListing, setCanEditListing] = useState(false);
   const claimRequested = new URLSearchParams(window.location.search).get("claim") === "1";
-  const [claimOpen, setClaimOpen] = useState(claimRequested);
+  const [claimOpen, setClaimOpen] = useState(false);
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -43,7 +44,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     setLoading(true);
     setItem(null);
     setVerifiedOwner(false);
-    setClaimOpen(claimRequested);
+    setCanEditListing(false);
+    setClaimOpen(false);
     setClaimPending(false);
     setMessage("");
     setError("");
@@ -51,7 +53,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     void pitchApi
       .get(placeId)
       .then((pitch) => {
-        if (isCurrentRequest()) setItem(pitch);
+        if (!isCurrentRequest()) return;
+        setItem(pitch);
+        setClaimOpen(claimRequested && !pitch.hasActiveVerifiedOwnership);
       })
       .catch((reason) => {
         if (!isCurrentRequest()) return;
@@ -70,6 +74,15 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       .catch((reason) => {
         if (!isCurrentRequest()) return;
         if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
+      });
+
+    void pitchApi
+      .getListingEditor(placeId)
+      .then(() => {
+        if (isCurrentRequest()) setCanEditListing(true);
+      })
+      .catch(() => {
+        if (isCurrentRequest()) setCanEditListing(false);
       });
 
     return () => {
@@ -138,6 +151,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
   const place = currentItem.place;
   const hasResources = (currentItem.resourcePricing?.activeResourceCount ?? 0) > 0;
+  const hasActiveVerifiedOwnership = currentItem.hasActiveVerifiedOwnership;
   const startingRate = currentItem.resourcePricing?.startingRate;
   const rate = hasResources
     ? startingRate
@@ -174,6 +188,14 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               href={`/pitch/manage?placeId=${encodeURIComponent(place.id)}`}
             >
               Manage pitch
+            </a>
+          ) : null}
+          {canEditListing ? (
+            <a
+              className="pitch-owner-link pitch-owner-link--toolbar"
+              href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}
+            >
+              Edit Pitch
             </a>
           ) : null}
         </div>
@@ -299,7 +321,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               Contact venue
             </a>
           ) : null}
-          {!verifiedOwner ? (
+          {!hasActiveVerifiedOwnership ? (
             <button
               className="pitch-detail-action pitch-detail-action--secondary"
               type="button"
@@ -315,7 +337,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         <PlaceLocationMap place={place} />
       </div>
 
-      {claimOpen && !verifiedOwner ? (
+      {claimOpen && !hasActiveVerifiedOwnership ? (
         <div className="hooma-lane--content">
           <form className="panel pitch-claim-form" onSubmit={(event) => void claim(event)}>
             <div>

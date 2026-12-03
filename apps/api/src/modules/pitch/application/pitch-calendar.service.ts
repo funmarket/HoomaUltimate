@@ -4,6 +4,7 @@ import {
   type PitchOwnerCalendarDay,
   type PitchOwnerCalendarMonth,
   type PitchOwnerCalendarSlot,
+  type PitchPublicCalendarMonth,
 } from "@hooma/contracts/pitch";
 import type { PitchCalendarRepository, PitchCalendarSource } from "./pitch-calendar.repository.js";
 import { PitchCalendarError } from "./pitch-calendar.error.js";
@@ -180,6 +181,57 @@ function buildDay(
 
 export class PitchCalendarService {
   constructor(private readonly repository: PitchCalendarRepository) {}
+
+  async getPublicMonth(
+    placeId: string,
+    resourceId: string,
+    input: unknown,
+  ): Promise<PitchPublicCalendarMonth> {
+    const { month } = pitchOwnerCalendarMonthQuerySchema.parse(input);
+    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
+    if (!source) {
+      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    }
+    const dates = datesInMonth(month);
+    const range = monthQueryRange(month);
+    const events = await this.repository.listPublicCalendarConflicts(
+      resourceId,
+      range.startsAt,
+      range.endsAt,
+    );
+    const canBook = bookability(source).bookable;
+    const days: PitchPublicCalendarMonth["days"] = dates.map((date) => {
+      const schedule = scheduleForDate(source, date);
+      const intervals = intervalsForDate(source, date);
+      if (!schedule.length) return { date, status: "CLOSED" as const, availableCount: 0 };
+      if (!canBook) return { date, status: "UNAVAILABLE" as const, availableCount: 0 };
+      let availableCount = 0;
+      let bookingCount = 0;
+      let blockedCount = 0;
+      for (const interval of intervals) {
+        if (events.bookings.some((booking) => overlaps(interval, booking))) {
+          bookingCount += 1;
+        } else if (events.blocks.some((block) => overlaps(interval, block))) {
+          blockedCount += 1;
+        } else {
+          availableCount += 1;
+        }
+      }
+      const status = availableCount
+        ? "AVAILABLE"
+        : intervals.length > 0 && bookingCount === intervals.length && blockedCount === 0
+          ? "FULL"
+          : "UNAVAILABLE";
+      return { date, status, availableCount };
+    });
+    return {
+      resourceId,
+      resourceName: source.resourceName,
+      month,
+      timeZone: source.timeZone,
+      days,
+    };
+  }
 
   async getMonth(
     userId: string,

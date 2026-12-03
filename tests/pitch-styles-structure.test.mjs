@@ -36,9 +36,21 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 8);
+  assert.equal(pitchImports.length, 9);
   assert.equal(detailImports.length, 1);
-  assert.ok(pitchImports.every((path) => /^\.\/pitch-[a-z-]+\.css$/.test(path)));
+  assert.deepEqual(pitchImports.slice(0, 6), [
+    "./pitch-layout.css",
+    "./pitch-search-discovery.css",
+    "./pitch-detail-cards.css",
+    "./pitch-resource-management.css",
+    "./pitch-claims-and-place-details.css",
+    "./pitch-directory-submission.css",
+  ]);
+  assert.deepEqual(pitchImports.slice(6), [
+    "./pitch-calendar.css",
+    "./pitch-booking-operations.css",
+    "./pitch-correction-ui.css",
+  ]);
   assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
   assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
   assert.ok(
@@ -48,7 +60,7 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
   assert.doesNotMatch(frontendIndex, /pitch-bookings\.css/);
 
   const roots = [
-    postcss.parse(await readPitchCss(pitchEntry)),
+    postcss.parse(await readPitchCss(pitchEntry, ["./pitch-correction-ui.css"])),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));

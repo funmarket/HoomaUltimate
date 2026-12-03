@@ -43,6 +43,18 @@ export function createPlacesPublicRouter(service: PlaceService, media: PlaceMedi
 
 export function createPlacesMemberRouter(service: PlaceService, media: PlaceMediaService): Router {
   const router = Router();
+  router.patch(
+    "/:placeId/pitch-listing",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.updatePitchListing(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          placeUpdateSchema.parse(request.body),
+        ),
+      );
+    }),
+  );
   router.post(
     "/:placeId/images/external",
     asyncHandler(async (request, response) => {

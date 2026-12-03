@@ -29,6 +29,8 @@ export type PitchSearchCandidate = {
     readonly latitude: number | null;
     readonly longitude: number | null;
     readonly submissionOrigin: "OWNER" | "FANHUB" | null;
+    readonly directorySource: "OWNER" | "FANHUB" | null;
+    readonly hasActiveVerifiedOwnership: boolean;
   };
 };
 

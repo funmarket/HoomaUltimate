@@ -253,9 +253,9 @@ export function PitchPage() {
 
   const grouped = useMemo(
     () => ({
-      OWNER: items.filter((item) => item.place.submissionOrigin === "OWNER"),
-      FANHUB: items.filter((item) => item.place.submissionOrigin === "FANHUB"),
-      LEGACY: items.filter((item) => item.place.submissionOrigin == null),
+      OWNER: items.filter((item) => item.directorySource === "OWNER"),
+      FANHUB: items.filter((item) => item.directorySource === "FANHUB"),
+      LEGACY: items.filter((item) => item.directorySource == null),
     }),
     [items],
   );
@@ -264,7 +264,7 @@ export function PitchPage() {
 
   const sourceSummary =
     activeSource === "OWNER"
-      ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} from owners`
+      ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} in By Owner`
       : activeSource === "FANHUB"
         ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} from FanHub`
         : `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} with source pending`;

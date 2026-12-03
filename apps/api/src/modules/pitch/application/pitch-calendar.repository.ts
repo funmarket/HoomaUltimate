@@ -17,6 +17,8 @@ export type PitchCalendarBlock = {
   readonly reason: string | null;
 };
 
+export type PitchCalendarConflictWindow = Pick<PitchCalendarBlock, "startsAt" | "endsAt">;
+
 export type PitchCalendarSource = {
   readonly resourceId: string;
   readonly resourceName: string;
@@ -30,11 +32,23 @@ export type PitchCalendarSource = {
 };
 
 export interface PitchCalendarRepository {
+  findPublicCalendarSource(
+    placeId: string,
+    resourceId: string,
+  ): Promise<PitchCalendarSource | null>;
   findOwnerCalendarSource(
     userId: string,
     placeId: string,
     resourceId: string,
   ): Promise<PitchCalendarSource | null>;
+  listPublicCalendarConflicts(
+    resourceId: string,
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<{
+    readonly bookings: readonly PitchCalendarConflictWindow[];
+    readonly blocks: readonly PitchCalendarConflictWindow[];
+  }>;
   listCalendarEvents(
     resourceId: string,
     startsAt: Date,

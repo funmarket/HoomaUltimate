@@ -20,10 +20,23 @@ test("public Pitch detail shows server availability and resource rates for its e
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
+  const { pitchCalendarMonth, pitchCalendarToday } =
+    await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
+  const date = pitchCalendarToday("Africa/Tunis");
+  const month = pitchCalendarMonth(date);
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
-    return Response.json({ items: [availableSlot()], nextCursor: null });
+    if (url.pathname.endsWith("/calendar/month")) {
+      return Response.json({
+        resourceId: "field-1",
+        resourceName: "North field",
+        month,
+        timeZone: "Africa/Tunis",
+        days: [{ date, status: "AVAILABLE", availableCount: 1 }],
+      });
+    }
+    return Response.json({ items: [availableSlot(date)], nextCursor: null });
   }) as typeof fetch;
 
   try {
@@ -41,15 +54,23 @@ test("public Pitch detail shows server availability and resource rates for its e
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchPlaceAvailability, { placeId: "place-1" }),
+        React.createElement(PitchPlaceAvailability, {
+          placeId: "place-1",
+          timeZone: "Africa/Tunis",
+          resources: [{ resourceId: "field-1", name: "North field" }],
+        }),
       ),
     );
 
-    await waitFor(() => assert.ok(view.getByText(/North field/)));
+    await waitFor(() => assert.ok(view.getByText(/North field · Centre · Tunis/)));
     assert.ok(view.getByText(/12 TND \/ hour/));
-    assert.ok(requests[0]?.includes("placeId=place-1"));
-    fireEvent.change(view.getByLabelText("Date"), { target: { value: "2030-07-01" } });
-    await waitFor(() => assert.ok(requests.some((path) => path.includes("date=2030-07-01"))));
+    assert.ok(requests.some((path) => path.includes("placeId=place-1")));
+    assert.ok(requests.some((path) => path.includes(`date=${date}`)));
+    assert.ok(requests.some((path) => path.includes(`/calendar/month?month=${month}`)));
+    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    await waitFor(() =>
+      assert.ok(requests.some((path) => path.includes("/calendar/month?month="))),
+    );
     assert.equal(view.queryByRole("button", { name: /reserve/i }), null);
     cleanup();
   } finally {
@@ -64,7 +85,7 @@ test("public Pitch detail shows server availability and resource rates for its e
   }
 });
 
-function availableSlot() {
+function availableSlot(date: string) {
   return {
     resourceId: "field-1",
     resourceName: "North field",
@@ -73,8 +94,8 @@ function availableSlot() {
     environment: "OUTDOOR",
     floodlit: true,
     slotDurationMinutes: 60,
-    startsAt: "2030-06-12T18:00:00.000Z",
-    endsAt: "2030-06-12T19:00:00.000Z",
+    startsAt: `${date}T18:00:00.000Z`,
+    endsAt: `${date}T19:00:00.000Z`,
     localStart: "18:00",
     localEnd: "19:00",
     timeZone: "Africa/Tunis",

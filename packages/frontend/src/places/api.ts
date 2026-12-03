@@ -79,6 +79,15 @@ export function createPlacesApi(transport: HoomaTransport) {
           { method: "PATCH", body: JSON.stringify(input) },
         ),
       ),
+    updatePitchListing: async (placeId: string, input: PlaceUpdateInput) =>
+      normalizePlaceMedia(
+        transport,
+        await request<ManagedPlaceSummary>(
+          transport,
+          `/api/v1/places/${encodeURIComponent(placeId)}/pitch-listing`,
+          { method: "PATCH", body: JSON.stringify(input) },
+        ),
+      ),
     updateVenueLocation: (placeId: string, input: PlaceVenueLocationUpdateInput) =>
       request<Pick<PublicPlaceSummary, "countryCode" | "timezone">>(
         transport,

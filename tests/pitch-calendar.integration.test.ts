@@ -104,6 +104,18 @@ test("Pitch calendar is owner-authorized and reflects opening hours bookings and
     const blocked = day.slots.find((slot) => slot.status === "BLOCKED");
     assert.equal(blocked?.status === "BLOCKED" ? blocked.blockId : null, block.id);
     assert.equal(reserved?.status === "RESERVED" ? reserved.paymentStatus : null, "UNPAID");
+    const publicMonth = await service.getPublicMonth(place.id, resource.id, { month: "2032-03" });
+    assert.deepEqual(
+      publicMonth.days.find((day) => day.date === "2032-03-01"),
+      {
+        date: "2032-03-01",
+        status: "AVAILABLE",
+        availableCount: 1,
+      },
+    );
+    assert.equal(JSON.stringify(publicMonth).includes(booking.id), false);
+    assert.equal(JSON.stringify(publicMonth).includes("UNPAID"), false);
+    assert.equal(JSON.stringify(publicMonth).includes("MAINTENANCE"), false);
     await assert.rejects(
       service.getMonth(unrelated.id, place.id, resource.id, { month: "2032-03" }),
       (error: unknown) =>

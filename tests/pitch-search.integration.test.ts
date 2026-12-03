@@ -145,3 +145,93 @@ test("public Pitch availability reads approved resources, schedules, blocks, and
     await db.user.deleteMany({ where: { id: { in: [owner.id, admin.id] } } });
   }
 });
+
+test("Pitch search classification follows active Places ownership while preserving submission provenance", async () => {
+  const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const publisher = await db.user.create({ data: {} });
+  const admin = await db.user.create({ data: {} });
+  const place = await db.place.create({
+    data: {
+      slug: `pitch-source-${suffix}`,
+      name: `Pitch Source ${suffix}`,
+      address: "10 Provenance Road",
+      city: `Source-${suffix}`,
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      submissionOrigin: "FANHUB",
+      suggestedByUserId: publisher.id,
+      moderationStatus: "APPROVED",
+      capabilities: {
+        create: {
+          kind: "PITCH",
+          status: "APPROVED",
+          hourlyRateMinor: 5000,
+          currency: "TND",
+          reviewedByUserId: admin.id,
+        },
+      },
+    },
+    include: { capabilities: true },
+  });
+  const resource = await db.pitchResource.create({
+    data: {
+      pitchCapabilityId: place.capabilities[0]!.id,
+      name: "Provenance field",
+      format: "FIVE_V_FIVE",
+      surfaceType: "ARTIFICIAL_TURF",
+      environment: "OUTDOOR",
+      floodlit: false,
+      slotDurationMinutes: 60,
+      baseRateMinor: 5000,
+      currency: "TND",
+    },
+  });
+  try {
+    await db.pitchResourceSchedule.create({
+      data: { resourceId: resource.id, weekday: "MONDAY", startMinute: 540, endMinute: 600 },
+    });
+    const service = new PitchSearchService(new PrismaPitchSearchRepository(db));
+    const query = (source: "OWNER" | "FANHUB") =>
+      pitchAvailabilitySearchQuerySchema.parse({
+        date: "2030-03-04",
+        placeId: place.id,
+        source,
+      });
+
+    const beforeApproval = await service.search(query("FANHUB"));
+    assert.equal(beforeApproval.items[0]?.place.directorySource, "FANHUB");
+    assert.equal(beforeApproval.items[0]?.place.hasActiveVerifiedOwnership, false);
+    assert.deepEqual((await service.search(query("OWNER"))).items, []);
+
+    const ownership = await db.placeOwnership.create({
+      data: { placeId: place.id, userId: publisher.id, verifiedByUserId: admin.id },
+    });
+    const afterApproval = await service.search(query("OWNER"));
+    assert.equal(afterApproval.items[0]?.place.directorySource, "OWNER");
+    assert.equal(afterApproval.items[0]?.place.hasActiveVerifiedOwnership, true);
+    assert.deepEqual((await service.search(query("FANHUB"))).items, []);
+    assert.equal(
+      (
+        await db.place.findUniqueOrThrow({
+          where: { id: place.id },
+          select: { submissionOrigin: true },
+        })
+      ).submissionOrigin,
+      "FANHUB",
+    );
+
+    await db.placeOwnership.update({
+      where: { id: ownership.id },
+      data: { revokedAt: new Date() },
+    });
+    const afterRevocation = await service.search(query("FANHUB"));
+    assert.equal(afterRevocation.items[0]?.place.directorySource, "FANHUB");
+    assert.equal(afterRevocation.items[0]?.place.hasActiveVerifiedOwnership, false);
+    assert.deepEqual((await service.search(query("OWNER"))).items, []);
+  } finally {
+    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
+    await db.pitchResource.delete({ where: { id: resource.id } });
+    await db.place.delete({ where: { id: place.id } });
+    await db.user.deleteMany({ where: { id: { in: [publisher.id, admin.id] } } });
+  }
+});

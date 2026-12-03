@@ -31,6 +31,10 @@ import {
   suggestCanonicalPlace,
 } from "../boundary/canonical-place.persistence.js";
 import { lockActiveVerifiedPlaceOwner } from "../boundary/pitch-owner-authority.persistence.js";
+import {
+  lockApprovedPlaceOwnershipLifecycle,
+  lockPitchListingEditor,
+} from "../boundary/place-ownership-lifecycle.persistence.js";
 
 type PlaceIdentityInput = Pick<
   PlaceSuggestionInput,
@@ -123,76 +127,116 @@ export class PrismaPlaceRepository implements PlaceRepository {
     return place.moderationStatus === "PENDING";
   }
 
-  async update(placeId: string, input: PlaceUpdateInput): Promise<ManagedPlaceSummary> {
-    return this.db.$transaction(async (tx) => {
-      const current = await tx.place.findUniqueOrThrow({
-        where: { id: placeId },
-        select: {
-          name: true,
-          address: true,
-          phone: true,
-          websiteUrl: true,
-          latitude: true,
-          longitude: true,
-        },
-      });
-      const identity: PlaceIdentityInput = {
-        name: input.name ?? current.name,
-        address: input.address ?? current.address,
-        phone: input.phone === undefined ? current.phone : input.phone,
-        websiteUrl: input.websiteUrl === undefined ? current.websiteUrl : input.websiteUrl,
-        latitude:
-          input.latitude === undefined ? (current.latitude?.toNumber() ?? null) : input.latitude,
-        longitude:
-          input.longitude === undefined ? (current.longitude?.toNumber() ?? null) : input.longitude,
-      };
-      const identityChanged =
-        identity.name !== current.name ||
-        identity.address !== current.address ||
-        identity.phone !== current.phone ||
-        identity.websiteUrl !== current.websiteUrl ||
-        identity.latitude !== (current.latitude?.toNumber() ?? null) ||
-        identity.longitude !== (current.longitude?.toNumber() ?? null);
-      if (identityChanged) {
-        await lockCanonicalPlaceIdentity(tx, identity);
-        if (await findCanonicalPlaceDuplicate(tx, identity, placeId)) {
-          throw new Error("PLACE_ALREADY_EXISTS");
-        }
-      }
-
-      if (input.menuItems !== undefined) {
-        await tx.placeMenuItem.deleteMany({ where: { placeId } });
-      }
-      const place = await tx.place.update({
-        where: { id: placeId },
-        data: {
-          ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.address !== undefined ? { address: input.address } : {}),
-          ...(input.city !== undefined ? { city: input.city } : {}),
-          ...(input.houma !== undefined ? { houma: input.houma } : {}),
-          ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
-          ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
-          ...(input.phone !== undefined ? { phone: input.phone } : {}),
-          ...(input.websiteUrl !== undefined ? { websiteUrl: input.websiteUrl } : {}),
-          ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.category !== undefined ? { category: input.category } : {}),
-          ...(input.email !== undefined ? { email: input.email } : {}),
-          ...(input.menuItems !== undefined
-            ? { menuItems: { create: menuCreate(input.menuItems) } }
-            : {}),
-        },
-        select: { ...canonicalPlaceSelect, moderationStatus: true, archivedAt: true },
-      });
-      const images = await tx.placeImage.findMany({
-        where: { placeId },
-        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-      });
-      return {
-        ...canonicalPlaceSummary(place, images),
-        moderationStatus: place.moderationStatus,
-        archivedAt: place.archivedAt?.toISOString() ?? null,
-      };
+  async canEditPitchListing(placeId: string, userId: string): Promise<boolean> {
+    const place = await this.db.place.findFirst({
+      where: {
+        id: placeId,
+        moderationStatus: "APPROVED",
+        archivedAt: null,
+        capabilities: { some: { kind: "PITCH", status: "APPROVED" } },
+      },
+      select: {
+        suggestedByUserId: true,
+        submissionOrigin: true,
+        ownerships: { where: { revokedAt: null }, select: { userId: true } },
+      },
     });
+    if (!place) return false;
+    if (place.ownerships.some((ownership) => ownership.userId === userId)) return true;
+    if (place.ownerships.length) return false;
+    return (
+      place.suggestedByUserId === userId &&
+      (place.submissionOrigin === "OWNER" || place.submissionOrigin === "FANHUB")
+    );
+  }
+
+  async update(placeId: string, input: PlaceUpdateInput): Promise<ManagedPlaceSummary> {
+    return this.db.$transaction((tx) => this.updatePlaceInTransaction(tx, placeId, input));
+  }
+
+  async updatePitchListing(
+    placeId: string,
+    userId: string,
+    input: PlaceUpdateInput,
+  ): Promise<ManagedPlaceSummary | null> {
+    return this.db.$transaction(async (tx) => {
+      if (!(await lockPitchListingEditor(tx, placeId, userId))) return null;
+      return this.updatePlaceInTransaction(tx, placeId, input);
+    });
+  }
+
+  private async updatePlaceInTransaction(
+    tx: Prisma.TransactionClient,
+    placeId: string,
+    input: PlaceUpdateInput,
+  ): Promise<ManagedPlaceSummary> {
+    const current = await tx.place.findUniqueOrThrow({
+      where: { id: placeId },
+      select: {
+        name: true,
+        address: true,
+        phone: true,
+        websiteUrl: true,
+        latitude: true,
+        longitude: true,
+      },
+    });
+    const identity: PlaceIdentityInput = {
+      name: input.name ?? current.name,
+      address: input.address ?? current.address,
+      phone: input.phone === undefined ? current.phone : input.phone,
+      websiteUrl: input.websiteUrl === undefined ? current.websiteUrl : input.websiteUrl,
+      latitude:
+        input.latitude === undefined ? (current.latitude?.toNumber() ?? null) : input.latitude,
+      longitude:
+        input.longitude === undefined ? (current.longitude?.toNumber() ?? null) : input.longitude,
+    };
+    const identityChanged =
+      identity.name !== current.name ||
+      identity.address !== current.address ||
+      identity.phone !== current.phone ||
+      identity.websiteUrl !== current.websiteUrl ||
+      identity.latitude !== (current.latitude?.toNumber() ?? null) ||
+      identity.longitude !== (current.longitude?.toNumber() ?? null);
+    if (identityChanged) {
+      await lockCanonicalPlaceIdentity(tx, identity);
+      if (await findCanonicalPlaceDuplicate(tx, identity, placeId)) {
+        throw new Error("PLACE_ALREADY_EXISTS");
+      }
+    }
+
+    if (input.menuItems !== undefined) {
+      await tx.placeMenuItem.deleteMany({ where: { placeId } });
+    }
+    const place = await tx.place.update({
+      where: { id: placeId },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.address !== undefined ? { address: input.address } : {}),
+        ...(input.city !== undefined ? { city: input.city } : {}),
+        ...(input.houma !== undefined ? { houma: input.houma } : {}),
+        ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+        ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.websiteUrl !== undefined ? { websiteUrl: input.websiteUrl } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.category !== undefined ? { category: input.category } : {}),
+        ...(input.email !== undefined ? { email: input.email } : {}),
+        ...(input.menuItems !== undefined
+          ? { menuItems: { create: menuCreate(input.menuItems) } }
+          : {}),
+      },
+      select: { ...canonicalPlaceSelect, moderationStatus: true, archivedAt: true },
+    });
+    const images = await tx.placeImage.findMany({
+      where: { placeId },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    return {
+      ...canonicalPlaceSummary(place, images),
+      moderationStatus: place.moderationStatus,
+      archivedAt: place.archivedAt?.toISOString() ?? null,
+    };
   }
 
   async updateVenueLocation(
@@ -636,6 +680,12 @@ export class PrismaPlaceRepository implements PlaceRepository {
         select: { placeId: true, claimantUserId: true },
       });
       if (!claim) return false;
+      if (!(await lockApprovedPlaceOwnershipLifecycle(tx, claim.placeId))) return false;
+      const currentClaim = await tx.placeOwnershipClaim.findFirst({
+        where: { id: claimId, status: "PENDING", placeId: claim.placeId },
+        select: { claimantUserId: true },
+      });
+      if (!currentClaim) return false;
       const reviewedAt = new Date();
       const result = await tx.placeOwnershipClaim.updateMany({
         where: { id: claimId, status: "PENDING" },
@@ -650,11 +700,11 @@ export class PrismaPlaceRepository implements PlaceRepository {
       if (status === "APPROVED") {
         await tx.placeOwnership.upsert({
           where: {
-            placeId_userId: { placeId: claim.placeId, userId: claim.claimantUserId },
+            placeId_userId: { placeId: claim.placeId, userId: currentClaim.claimantUserId },
           },
           create: {
             placeId: claim.placeId,
-            userId: claim.claimantUserId,
+            userId: currentClaim.claimantUserId,
             verifiedByUserId: actorUserId,
             verifiedAt: reviewedAt,
           },

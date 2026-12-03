@@ -61,6 +61,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       container.approvedPitchReader,
       container.pitchSearchService,
       container.pitchBookingService,
+      container.pitchCalendarService,
     ),
   );
   router.use(createPageBannerPublicRouter(container.pageBannerService));

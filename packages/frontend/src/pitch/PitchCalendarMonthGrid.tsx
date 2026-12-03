@@ -1,4 +1,4 @@
-import type { PitchOwnerCalendarMonth } from "@hooma/contracts/pitch";
+import type { PitchOwnerCalendarMonth, PitchPublicCalendarMonth } from "@hooma/contracts/pitch";
 import {
   pitchCalendarDateLabel,
   pitchCalendarMonthCells,
@@ -7,7 +7,8 @@ import {
 
 type Props = {
   readonly month: string;
-  readonly monthData: PitchOwnerCalendarMonth | null;
+  readonly monthData: PitchOwnerCalendarMonth | PitchPublicCalendarMonth | null;
+  readonly audience?: "OWNER" | "CUSTOMER";
   readonly selectedDate: string;
   readonly today: string;
   readonly loading: boolean;
@@ -25,6 +26,7 @@ function dateNumber(date: string) {
 export function PitchCalendarMonthGrid({
   month,
   monthData,
+  audience = "OWNER",
   selectedDate,
   today,
   loading,
@@ -67,22 +69,37 @@ export function PitchCalendarMonthGrid({
           <i className="is-available" />
           Available
         </span>
-        <span>
-          <i className="is-unpaid" />
-          Reserved · unpaid
-        </span>
-        <span>
-          <i className="is-paid" />
-          Reserved · paid
-        </span>
-        <span>
-          <i className="is-blocked" />
-          Closed or blocked
-        </span>
-        <span>
-          <i className="is-free" />
-          Confirmed free
-        </span>
+        {audience === "OWNER" ? (
+          <>
+            <span>
+              <i className="is-unpaid" />
+              Reserved · unpaid
+            </span>
+            <span>
+              <i className="is-paid" />
+              Reserved · paid
+            </span>
+            <span>
+              <i className="is-blocked" />
+              Closed or blocked
+            </span>
+            <span>
+              <i className="is-free" />
+              Confirmed free
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              <i className="is-paid" />
+              Fully reserved
+            </span>
+            <span>
+              <i className="is-blocked" />
+              Unavailable or closed
+            </span>
+          </>
+        )}
       </div>
       <div
         className="pitch-owner-calendar__grid"
@@ -105,28 +122,43 @@ export function PitchCalendarMonthGrid({
             );
           const summary = summaries.get(date);
           const selected = selectedDate === date;
-          const count = summary
-            ? summary.availableCount +
-              summary.reservedCount +
-              summary.confirmedFreeCount +
-              summary.completedCount +
-              summary.blockedCount
-            : 0;
-          const markers = summary
+          const ownerDay = summary && "reservedCount" in summary ? summary : null;
+          const publicDay = summary && "status" in summary ? summary : null;
+          const count = ownerDay
+            ? ownerDay.availableCount +
+              ownerDay.reservedCount +
+              ownerDay.confirmedFreeCount +
+              ownerDay.completedCount +
+              ownerDay.blockedCount
+            : (publicDay?.availableCount ?? 0);
+          const markers = ownerDay
             ? [
-                ...(summary.availableCount ? ["is-available"] : []),
-                ...(summary.reservedUnpaidCount ? ["is-unpaid"] : []),
-                ...(summary.reservedPaidCount ? ["is-paid"] : []),
-                ...(summary.confirmedFreeCount || summary.completedCount ? ["is-free"] : []),
-                ...(summary.blockedCount || summary.closed ? ["is-blocked"] : []),
+                ...(ownerDay.availableCount ? ["is-available"] : []),
+                ...(ownerDay.reservedUnpaidCount ? ["is-unpaid"] : []),
+                ...(ownerDay.reservedPaidCount ? ["is-paid"] : []),
+                ...(ownerDay.confirmedFreeCount || ownerDay.completedCount ? ["is-free"] : []),
+                ...(ownerDay.blockedCount || ownerDay.closed ? ["is-blocked"] : []),
               ]
-            : ["is-closed"];
+            : publicDay
+              ? [
+                  ...(publicDay.status === "AVAILABLE" ? ["is-available"] : []),
+                  ...(publicDay.status === "FULL" ? ["is-paid"] : []),
+                  ...(publicDay.status === "UNAVAILABLE" || publicDay.status === "CLOSED"
+                    ? ["is-blocked"]
+                    : []),
+                ]
+              : ["is-closed"];
+          const label = ownerDay
+            ? `${pitchCalendarDateLabel(date)}, ${ownerDay.availableCount} available, ${ownerDay.reservedUnpaidCount} reserved unpaid, ${ownerDay.reservedPaidCount} reserved paid, ${ownerDay.confirmedFreeCount} confirmed free, ${ownerDay.completedCount} completed, ${ownerDay.blockedCount} blocked${ownerDay.closed ? ", closed" : ""}`
+            : publicDay
+              ? `${pitchCalendarDateLabel(date)}, ${publicDay.status.toLowerCase()}, ${publicDay.availableCount} available`
+              : `${pitchCalendarDateLabel(date)}, loading details`;
           return (
             <div className="pitch-owner-calendar__cell" key={date}>
               <button
                 type="button"
                 className={`pitch-owner-calendar__day ${selected ? "is-selected" : ""} ${date === today ? "is-today" : ""}`}
-                aria-label={`${pitchCalendarDateLabel(date)}${summary ? `, ${summary.availableCount} available, ${summary.reservedUnpaidCount} reserved unpaid, ${summary.reservedPaidCount} reserved paid, ${summary.confirmedFreeCount} confirmed free, ${summary.completedCount} completed, ${summary.blockedCount} blocked${summary.closed ? ", closed" : ""}` : ", loading details"}`}
+                aria-label={label}
                 aria-pressed={selected}
                 onClick={() => onSelectDate(date)}
                 disabled={loading}
@@ -138,7 +170,21 @@ export function PitchCalendarMonthGrid({
                   ))}
                 </span>
                 <small>
-                  {summary ? (count ? `${count} slots` : summary.closed ? "Closed" : "—") : " "}
+                  {ownerDay
+                    ? count
+                      ? `${count} slots`
+                      : ownerDay.closed
+                        ? "Closed"
+                        : "—"
+                    : publicDay
+                      ? publicDay.availableCount
+                        ? `${publicDay.availableCount} open`
+                        : publicDay.status === "FULL"
+                          ? "Full"
+                          : publicDay.status === "CLOSED"
+                            ? "Closed"
+                            : "Unavailable"
+                      : " "}
                 </small>
               </button>
             </div>

@@ -46,6 +46,10 @@ export const pitchApplicationSchema = z.object({
 
 export const pitchOperationalProfileUpdateSchema = pitchApplicationSchema;
 
+export const pitchListingSummaryUpdateSchema = z
+  .object({ summary: pitchApplicationSchema.shape.summary })
+  .strict();
+
 export type PitchCapabilityKind = z.infer<typeof pitchCapabilityKindSchema>;
 
 export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
@@ -64,8 +68,20 @@ export type PitchOperationalProfileUpdateInput = z.infer<
   typeof pitchOperationalProfileUpdateSchema
 >;
 
+export type PitchListingSummaryUpdateInput = z.infer<typeof pitchListingSummaryUpdateSchema>;
+
+export type PitchListingEditorRole = "ORIGINAL_PUBLISHER" | "VERIFIED_OWNER" | "PLATFORM_ADMIN";
+
+export interface PitchListingEditorState {
+  readonly place: PublicPlaceSummary;
+  readonly role: PitchListingEditorRole;
+  readonly summary: string | null;
+}
+
 export interface PublicPitch {
   readonly id: string;
+  readonly directorySource: "OWNER" | "FANHUB" | null;
+  readonly hasActiveVerifiedOwnership: boolean;
   readonly summary: string | null;
   readonly hourlyRateMinor: number;
   readonly currency: PitchRentalCurrency;

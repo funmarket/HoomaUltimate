@@ -1,0 +1,39 @@
+.pitch-place-availability__heading {
+  align-items: center;
+}
+
+.pitch-customer-calendar__selected {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hooma-ui-outline);
+}
+
+.pitch-customer-calendar__selected h3 {
+  margin: 0;
+  color: var(--hooma-ui-text);
+}
+
+.pitch-place-availability .pitch-availability-watch {
+  margin-top: 4px;
+}
+
+.pitch-availability-card__book-link {
+  display: inline-flex;
+  min-height: var(--hooma-ui-touch-target);
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--hooma-ui-accent);
+  border-radius: var(--hooma-ui-radius-control);
+  color: var(--hooma-ui-accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.pitch-ticket__ownership {
+  color: var(--app-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+}

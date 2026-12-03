@@ -5,6 +5,18 @@ import { PitchCalendarService } from "../apps/api/src/modules/pitch/application/
 
 function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCalendarRepository {
   return {
+    findPublicCalendarSource: async () => ({
+      resourceId: "field-1",
+      resourceName: "North field",
+      slotDurationMinutes: 60,
+      baseRateMinor: 12_000,
+      currency: "TND",
+      resourceArchived: false,
+      pitchApproved: true,
+      timeZone: "America/New_York",
+      schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
+    }),
+    listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
     findOwnerCalendarSource: async () => ({
       resourceId: "field-1",
       resourceName: "North field",

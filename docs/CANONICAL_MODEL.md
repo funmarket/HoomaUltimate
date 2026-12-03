@@ -1266,6 +1266,9 @@ Rules:
 - `PlaceCapabilityApplication(kind=PITCH)` contains Pitch-owned first-capability or historical review data only and must not duplicate Place contact; existing pending/approved/rejected rows and moderation metadata are immutable history;
 - a pending Pitch application blocks direct owner updates for that Place until review resolves; direct updates never create a parallel application or allow a stale pending review to overwrite a newer owner change;
 - public Pitch projection requires complete supported hourly pricing and never invents fallback pricing.
+- `submissionOrigin` and `suggestedByUserId` remain immutable provenance. The effective directory source is derived from active `PlaceOwnership` first and falls back to the original origin; a By Owner origin alone is not evidence of verified ownership. Directory, detail, and availability search use this same current-ownership projection;
+- before any active verified owner exists, Places permits the original publisher to edit public Place metadata, and Pitch permits that publisher to edit only the approved Pitch summary. Each domain enforces its own write under the Places-owned ownership-lifecycle row lock; publisher access does not grant Pitch resource, rate, schedule, booking, private booking read, or receipt authority. When another verified owner exists, publisher edits are rejected and attribution is retained;
+- public Pitch month calendar is an availability-only projection. It returns per-date open-slot count/status without booking IDs, customer, payment, or block-reason facts. Selected-day slot times/rates come from the existing availability search and must continue through the existing quote and booking command.
 
 `PitchBooking` is the single authority for Pitch reservation and manual receipt state. A positive
 server-quoted booking records one supported arrangement
