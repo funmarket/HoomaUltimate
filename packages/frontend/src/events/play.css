@@ -616,10 +616,6 @@
   .play-view-tabs--four {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-
-  .play-page .play-view-tabs--four .play-view-tab {
-    padding-inline: 3px;
-  }
 }
 
 @media (max-width: 520px) {

@@ -19,6 +19,11 @@
   transition: border-color 160ms ease;
 }
 
+.hooma-outline-control--compact {
+  padding-inline: 3px;
+  font-size: 0.8125rem;
+}
+
 .hooma-outline-control svg {
   inline-size: 18px;
   block-size: 18px;

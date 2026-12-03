@@ -61,7 +61,14 @@ test("Play keeps four section tabs aligned in one row on phones", async () => {
     playCss,
     /\.play-view-tabs--three\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
   );
-  assert.equal((page.match(/className="play-view-tab hooma-outline-control"/g) ?? []).length, 4);
+  assert.equal(
+    (
+      page.match(
+        /className="play-view-tab hooma-outline-control hooma-outline-control--compact"/g,
+      ) ?? []
+    ).length,
+    4,
+  );
   assert.match(controls, /min-block-size:\s*var\(--hooma-ui-touch-target\)/);
   assert.doesNotMatch(playerListingCss, /\.play-page \.play-view-tab/);
 });
