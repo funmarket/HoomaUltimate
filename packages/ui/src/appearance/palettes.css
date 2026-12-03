@@ -9,6 +9,10 @@
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
   --hooma-palette-sport: #00261b;
+  --hooma-field-fill: var(--hooma-palette-canvas);
+  --hooma-field-ink: var(--hooma-palette-text);
+  --hooma-field-hint: var(--hooma-palette-muted);
+  --hooma-field-outline: var(--hooma-palette-outline);
   --hooma-ui-text-on-accent-surface: var(--hooma-ui-accent);
 }
 

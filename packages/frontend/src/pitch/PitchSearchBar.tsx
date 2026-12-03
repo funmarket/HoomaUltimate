@@ -30,7 +30,11 @@ export function PitchSearchBar({
   }
 
   return (
-    <form className="pitch-search" onSubmit={submit} aria-label="Search pitch availability">
+    <form
+      className="pitch-search hooma-canvas-fields"
+      onSubmit={submit}
+      aria-label="Search pitch availability"
+    >
       <label>
         Location or Houma
         <input

@@ -26,13 +26,13 @@
 }
 
 :root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), select, textarea) {
-  border-color: #dbdbdb;
-  background: #ffffff;
-  color: #050505;
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
 }
 
 :root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), textarea)::placeholder {
-  color: #65676b;
+  color: var(--hooma-field-hint);
 }
 
 :root[data-theme="light"]
@@ -753,7 +753,15 @@
 
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  :is(input, select, textarea, button:not(.primary)) {
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"]
+  :is(.pitch-page, .pitch-detail-page, .game-location)
+  :is(button:not(.primary)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -793,9 +801,15 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
+:root[data-theme="light"] .requests-page :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
 :root[data-theme="light"]
   .requests-page
-  :is(input, select, textarea, .help-filter, .help-action:not(.help-action--primary)) {
+  :is(.help-filter, .help-action:not(.help-action--primary)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -908,7 +922,15 @@
 
 :root[data-theme="light"]
   :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
-  :is(input, select, textarea, button:not(.primary)) {
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"]
+  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
+  :is(button:not(.primary)) {
   border-color: #dbdbdb;
   background: #efefef;
   color: #050505;
@@ -1026,9 +1048,9 @@
     .pitch-form-page .hooma-field select,
     .pitch-form-page .hooma-field textarea
   ) {
-  border-color: #dbdbdb;
-  background: #ffffff;
-  color: #050505;
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
 }
 
 :root[data-theme="light"]
@@ -1083,13 +1105,7 @@
 
 /* Communities and membership. Images may supply their own backgrounds; their
  * empty and form states are always light. */
-:root[data-theme="light"]
-  :is(
-    .hooma-create-form input,
-    .hooma-create-form textarea,
-    .hooma-privacy-choice label,
-    .hooma-member-add input
-  ) {
+:root[data-theme="light"] :is(.hooma-privacy-choice label, .hooma-member-add input) {
   border-color: #dbdbdb;
   background-color: #ffffff;
   color: #050505;

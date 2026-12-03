@@ -86,11 +86,11 @@
   min-width: 0;
   min-height: 58px;
   padding: 14px 16px;
-  border: 1px solid var(--app-line-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 16px;
   outline: 0;
-  color: var(--app-text);
-  background: color-mix(in srgb, var(--app-surface) 92%, #000);
+  color: var(--hooma-field-ink);
+  background: var(--hooma-field-fill);
   font: inherit;
   font-size: 1rem;
   line-height: 1.35;
@@ -108,14 +108,15 @@
 .hooma-field select:focus,
 .hooma-field textarea:focus,
 .place-menu-editor input:focus {
-  border-color: var(--app-lime);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-lime) 16%, transparent);
+  border-color: var(--hooma-palette-focus);
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 1px;
 }
 
 .hooma-field input::placeholder,
 .hooma-field textarea::placeholder,
 .place-menu-editor input::placeholder {
-  color: var(--app-text-caption);
+  color: var(--hooma-field-hint);
 }
 
 .hooma-field small {

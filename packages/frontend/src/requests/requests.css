@@ -151,9 +151,9 @@
 
 .requests-page__create-action,
 .requests-page__create-action:hover:not(:disabled) {
-  border-color: #008000;
-  background: #090a08;
-  color: #008000;
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
 }
 
 .help-action--quiet {
@@ -341,11 +341,11 @@
   width: 100%;
   min-height: 52px;
   box-sizing: border-box;
-  border: 1px solid var(--hooma-ui-outline);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: var(--hooma-ui-radius-control);
   padding: 0 14px;
-  background: #090a08;
-  color: var(--hooma-ui-text);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
   font-size: 16px;
   font-weight: 500;
@@ -355,7 +355,7 @@
 .request-form input::placeholder,
 .request-form textarea::placeholder,
 .request-response-panel textarea::placeholder {
-  color: var(--hooma-ui-text-secondary);
+  color: var(--hooma-field-hint);
 }
 
 .request-field__control:disabled,

@@ -367,10 +367,10 @@ nav a {
 .control-room input,
 .control-room textarea {
   width: 100%;
-  border: 1px solid var(--app-line-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 10px;
-  background: var(--app-bg-raised);
-  color: var(--app-text);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   padding: 10px 11px;
   font-size: var(--type-body);
 }
