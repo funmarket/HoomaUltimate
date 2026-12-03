@@ -1,0 +1,23 @@
+{
+  "routes": [
+    {
+      "src": "^(/api/public/v1/(?:auth/session|teams(?:/[^/]+)?|play/player-listings|gear-up(?:/products)?|banners/[^?]+)|/api/v1/play/open-matches)$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://hooma-web-production.up.railway.app$1"
+    },
+    {
+      "src": "^/api(?:/.*)?$",
+      "status": 404
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/.*$",
+      "dest": "/index.html"
+    }
+  ]
+}
