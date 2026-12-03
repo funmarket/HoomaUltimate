@@ -20,6 +20,7 @@ const candidate: PitchSearchCandidate = {
   slotDurationMinutes: 60,
   baseRateMinor: 10_000,
   currency: "TND",
+  countryCode: "TN",
   timeZone: "Africa/Tunis",
   place: {
     id: "place-1",
@@ -31,6 +32,8 @@ const candidate: PitchSearchCandidate = {
     latitude: 36.8,
     longitude: 10.18,
     submissionOrigin: "OWNER",
+    directorySource: "OWNER",
+    hasActiveVerifiedOwnership: false,
   },
 };
 
@@ -84,6 +87,19 @@ function repository(overrides: Partial<PitchSearchRepository> = {}) {
 test("availability search validates bounded complete filters and real dates", () => {
   const base = { date: "2030-03-04" };
   assert.equal(pitchAvailabilitySearchQuerySchema.safeParse(base).success, true);
+  assert.equal(
+    pitchAvailabilitySearchQuerySchema.safeParse({ ...base, resourceId: "field-one" }).success,
+    true,
+    "selected-resource lookups are available without expanding the search page size",
+  );
+  assert.equal(
+    pitchAvailabilitySearchQuerySchema.safeParse({
+      ...base,
+      resourceId: "field-one",
+      cursor: "resource-next",
+    }).success,
+    false,
+  );
   assert.equal(
     pitchAvailabilitySearchQuerySchema.safeParse({ ...base, lat: "36.8" }).success,
     false,
@@ -175,5 +191,27 @@ test("availability search excludes slots occupied by active Pitch bookings", asy
   assert.deepEqual(
     result.items.map(({ localStart }) => localStart),
     ["10:00", "11:00"],
+  );
+});
+
+test("availability search excludes elapsed slots using the same start-time rule as quotes", async () => {
+  const { value } = repository({
+    async listActiveBlocks() {
+      return [];
+    },
+  });
+  const result = await new PitchSearchService(
+    value,
+    () => new Date("2030-03-04T09:30:00.000Z"),
+  ).search(
+    pitchAvailabilitySearchQuerySchema.parse({
+      date: "2030-03-04",
+      fromTime: "09:00",
+      toTime: "12:00",
+    }),
+  );
+  assert.deepEqual(
+    result.items.map(({ localStart }) => localStart),
+    ["11:00"],
   );
 });

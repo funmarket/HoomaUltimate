@@ -1,6 +1,7 @@
 import type {
   PitchApplicationInput,
   PitchManagementState,
+  PitchListingSummaryUpdateInput,
   PitchOperationalProfileUpdateInput,
 } from "@hooma/contracts/pitch";
 import type { PlatformAdminAccessPort } from "../../../application/platform-admin-access.port.js";
@@ -32,6 +33,55 @@ export class PitchOwnerService {
       verifiedOwnership,
       ...(await this.repository.getManagementState(placeId)),
     };
+  }
+
+  async getListingEditor(userId: string, placeId: string) {
+    const place = await this.places.getPublic(placeId);
+    const verifiedOwner = await this.places.isVerifiedOwner(placeId, userId);
+    const originalPublisher = await this.places.canEditPitchListing(placeId, userId);
+    const platformAdmin = await this.platformAdmin.isPlatformAdmin(userId);
+    if (!verifiedOwner && !originalPublisher && !platformAdmin) {
+      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+    }
+    const profile = (await this.repository.getManagementState(placeId)).approvedPitch;
+    if (!profile) throw new AppError(404, "PITCH_NOT_FOUND", "Approved Pitch not found");
+    return {
+      place,
+      role: verifiedOwner
+        ? "VERIFIED_OWNER"
+        : platformAdmin
+          ? "PLATFORM_ADMIN"
+          : "ORIGINAL_PUBLISHER",
+      summary: profile.summary,
+    } as const;
+  }
+
+  async updateListingSummary(
+    userId: string,
+    placeId: string,
+    input: PitchListingSummaryUpdateInput,
+  ) {
+    if (
+      (await this.platformAdmin.isPlatformAdmin(userId)) ||
+      !(await this.places.canEditPitchListing(placeId, userId))
+    ) {
+      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+    }
+    const result = await this.repository.updateListingSummary(userId, placeId, input);
+    if (result.kind === "EDITOR_REQUIRED") {
+      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+    }
+    if (result.kind === "APPROVED_PITCH_REQUIRED") {
+      throw new AppError(404, "PITCH_NOT_FOUND", "Approved Pitch not found");
+    }
+    if (result.kind === "REVIEW_PENDING") {
+      throw new AppError(
+        409,
+        "PITCH_REVIEW_PENDING",
+        "Resolve the existing Pitch application first",
+      );
+    }
+    return { summary: result.summary };
   }
 
   async submitRevision(userId: string, placeId: string, input: PitchApplicationInput) {

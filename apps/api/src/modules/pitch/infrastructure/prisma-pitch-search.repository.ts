@@ -5,6 +5,7 @@ import type {
 } from "@hooma/contracts/pitch";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { pitchDirectorySource } from "@hooma/domain/pitch";
 import type {
   PitchSearchBlock,
   PitchSearchCandidate,
@@ -31,12 +32,18 @@ const candidateSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
           slug: true,
           name: true,
           address: true,
+          countryCode: true,
           city: true,
           houma: true,
           timezone: true,
           latitude: true,
           longitude: true,
           submissionOrigin: true,
+          ownerships: {
+            where: { revokedAt: null },
+            select: { id: true },
+            take: 1,
+          },
         },
       },
     },
@@ -69,6 +76,26 @@ function locationBounds(query: PitchAvailabilitySearchQuery): Prisma.PlaceWhereI
   return { latitude, longitude: { gte: west, lte: east } };
 }
 
+function directorySourceWhere(
+  source: NonNullable<PitchAvailabilitySearchQuery["source"]>,
+): Prisma.PlaceWhereInput {
+  if (source === "OWNER") {
+    return {
+      OR: [
+        { ownerships: { some: { revokedAt: null } } },
+        {
+          submissionOrigin: "OWNER",
+          ownerships: { none: { revokedAt: null } },
+        },
+      ],
+    };
+  }
+  return {
+    submissionOrigin: "FANHUB",
+    ownerships: { none: { revokedAt: null } },
+  };
+}
+
 export class PrismaPitchSearchRepository implements PitchSearchRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -78,7 +105,7 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
       moderationStatus: "APPROVED",
       archivedAt: null,
       timezone: { not: null },
-      ...(query.source !== undefined ? { submissionOrigin: query.source } : {}),
+      ...(query.source !== undefined ? directorySourceWhere(query.source) : {}),
       ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
       ...(query.houma ? { houma: { contains: query.houma, mode: "insensitive" } } : {}),
       ...(query.q
@@ -100,7 +127,11 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
       ...(query.format ? { format: query.format } : {}),
       ...(query.surfaceType ? { surfaceType: query.surfaceType } : {}),
       ...(query.environment ? { environment: query.environment } : {}),
-      ...(query.cursor ? { id: { gt: query.cursor } } : {}),
+      ...(query.resourceId
+        ? { id: query.resourceId }
+        : query.cursor
+          ? { id: { gt: query.cursor } }
+          : {}),
     };
     const rows = await this.db.pitchResource.findMany({
       where,
@@ -113,6 +144,7 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
     const items: PitchSearchCandidate[] = selected.flatMap((row) => {
       const place = row.pitchCapability.place;
       if (!place.timezone) return [];
+      const hasActiveVerifiedOwnership = place.ownerships.length > 0;
       const currency = pitchRentalCurrencySchema.safeParse(row.currency);
       return [
         {
@@ -125,6 +157,7 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
           slotDurationMinutes: row.slotDurationMinutes,
           baseRateMinor: row.baseRateMinor,
           currency: currency.success ? currency.data : null,
+          countryCode: place.countryCode,
           timeZone: place.timezone,
           place: {
             id: place.id,
@@ -136,6 +169,11 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
             latitude: place.latitude === null ? null : Number(place.latitude),
             longitude: place.longitude === null ? null : Number(place.longitude),
             submissionOrigin: place.submissionOrigin,
+            directorySource: pitchDirectorySource(
+              place.submissionOrigin,
+              hasActiveVerifiedOwnership,
+            ),
+            hasActiveVerifiedOwnership,
           },
         },
       ];

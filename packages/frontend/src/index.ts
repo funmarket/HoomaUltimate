@@ -67,6 +67,7 @@ export * from "./places/PlacesPages";
 export * from "./places/PlaceEditPage";
 export * from "./platform-admin/api";
 export * from "./pitch/PitchDetailPage";
+export * from "./pitch/PitchListingEditPage";
 export * from "./pitch/PitchBookingDetailPage";
 export * from "./pitch/PitchMyBookingsPage";
 export * from "./pitch/PitchAddPage";

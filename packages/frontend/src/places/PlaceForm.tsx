@@ -138,13 +138,13 @@ export function PlaceForm(props: PlaceFormProps) {
       phone: optionalText("phone"),
       email: optionalText("email"),
       websiteUrl: optionalText("websiteUrl"),
-      menuItems,
     };
     if (props.metadataOnly) {
-      await props.onSubmit(metadata);
+      await props.onSubmit(showMenu ? { ...metadata, menuItems } : metadata);
     } else {
       await props.onSubmit({
         ...metadata,
+        menuItems,
         imageUrl: canonicalImages[0] ?? null,
         imageUrls: canonicalImages,
         imageFiles,

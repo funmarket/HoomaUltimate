@@ -26,7 +26,13 @@ export interface PlaceRepository {
   getApproved(placeId: string): Promise<PublicPlaceSummary | null>;
   getManaged(placeId: string): Promise<ManagedPlaceSummary | null>;
   canManage(placeId: string, userId: string): Promise<boolean>;
+  canEditPitchListing(placeId: string, userId: string): Promise<boolean>;
   update(placeId: string, input: PlaceUpdateInput): Promise<ManagedPlaceSummary>;
+  updatePitchListing(
+    placeId: string,
+    userId: string,
+    input: PlaceUpdateInput,
+  ): Promise<ManagedPlaceSummary | null>;
   updateVenueLocation(
     userId: string,
     placeId: string,

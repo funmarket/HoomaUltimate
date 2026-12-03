@@ -20,7 +20,9 @@ test("Pitch uses the canonical Place map below Contact venue and before claim wo
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
   assert.ok(page.indexOf("Contact venue") < page.indexOf("<PlaceLocationMap"));
-  assert.ok(page.indexOf("<PlaceLocationMap") < page.indexOf("{claimOpen && !verifiedOwner"));
+  assert.ok(
+    page.indexOf("<PlaceLocationMap") < page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
+  );
   assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
 });
 

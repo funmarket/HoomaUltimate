@@ -1,4 +1,8 @@
-import { placeUpdateSchema, placeVenueLocationUpdateSchema } from "@hooma/contracts/places";
+import {
+  placePitchListingUpdateSchema,
+  placeUpdateSchema,
+  placeVenueLocationUpdateSchema,
+} from "@hooma/contracts/places";
 import type {
   PlaceOwnershipClaimInput,
   PlaceSuggestionInput,
@@ -47,6 +51,36 @@ export class PlaceService {
     const metadata = placeUpdateSchema.parse(input);
     try {
       return await this.repository.update(placeId, metadata);
+    } catch (error) {
+      if (error instanceof Error && error.message === "PLACE_ALREADY_EXISTS") {
+        throw new AppError(
+          409,
+          "PLACE_ALREADY_EXISTS",
+          "Another canonical Place already matches this identity",
+        );
+      }
+      throw error;
+    }
+  }
+
+  canEditPitchListing(placeId: string, userId: string) {
+    return this.repository.canEditPitchListing(placeId, userId);
+  }
+
+  async updatePitchListing(userId: string, placeId: string, input: PlaceUpdateInput) {
+    const metadata = placePitchListingUpdateSchema.parse(input);
+    if (await this.platformAdmin.isPlatformAdmin(userId))
+      return this.update(userId, placeId, metadata);
+    try {
+      const updated = await this.repository.updatePitchListing(placeId, userId, metadata);
+      if (!updated) {
+        throw new AppError(
+          403,
+          "PITCH_LISTING_EDIT_FORBIDDEN",
+          "The original publisher may edit only before verified ownership is established",
+        );
+      }
+      return updated;
     } catch (error) {
       if (error instanceof Error && error.message === "PLACE_ALREADY_EXISTS") {
         throw new AppError(

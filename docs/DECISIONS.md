@@ -616,3 +616,46 @@ other product domains.
 
 **Reason:** Record the verified owner's manual receipt assertion within Pitch while keeping
 payment execution outside HOOMA and preserving one booking authority.
+
+## ADR-070 — Pitch effective ownership and listing-edit policy
+
+**Decision:** Preserve `Place.submissionOrigin` and `suggestedByUserId` as historical provenance. The
+directory source is a read projection: active verified Place ownership yields By Owner; without
+active ownership, original `OWNER` or `FANHUB` provenance is shown, and unknown history remains
+Source pending. Claim approval changes only the effective classification and active ownership
+authority. When the last active ownership is revoked, classification falls back to provenance.
+Submission origin alone never renders a verified-owner badge. Directory, detail and availability
+search share this projection. Active ownership suppresses Pitch claim invitations and prevents a
+claim query parameter from reopening that UI; existing Places claim and administrative review
+authority remains canonical.
+
+Before active verified ownership exists, the original publisher can edit public Place details and
+Pitch summary text for their approved Pitch, whether it began in FanHub or By Owner and regardless
+of approval timing. Places owns Place metadata and enforces the narrow permission transactionally;
+Pitch owns summary text and its audit. This does not grant publisher access to Pitch operations,
+resource rates, schedules, reservations, private booking details, or receipt confirmation. After a
+different user becomes active verified owner, that owner controls the listing and the publisher
+retains attribution only. If publisher and verified owner are the same user, existing owner
+permissions apply. Platform Admin authority and Global Media mechanics remain unchanged.
+
+**Reason:** Keep immutable submission history distinct from current ownership while allowing the
+person who created an unclaimed listing to correct its public facts without creating shared
+ownership, a second Place, or operational authority.
+
+## ADR-071 — Pitch public calendar uses privacy-safe availability projections
+
+**Decision:** The customer Pitch detail calendar uses a Pitch-owned public month projection with
+only per-date availability state and open-slot count, plus a selected-day schedule projection with
+`AVAILABLE`, `OCCUPIED`, `BLOCKED`, `ELAPSED`, `UNAVAILABLE`, and `CLOSED` states. Only available
+slots expose resolved hourly rate, complete slot price, and currency. Public responses expose no
+reservation identity, customer, payment state/method, or internal block reason. Both month and day
+projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy;
+resource-specific availability search reads the selected resource directly. Reserve links carry the
+selected venue, field, date, and time into the existing authoritative quote and booking flow, which
+still requires explicit customer confirmation. The owner calendar remains the authorized view for
+booking and payment operations and displays current hourly and full-slot prices for available slots;
+booked amounts remain their persisted quote snapshots. The shared calendar-grid presentation
+retains theme tokens and semantic status colors.
+
+**Reason:** Give customers useful field/date discovery without making owner calendar or private
+reservation facts public, and connect calendar selection to the existing booking authority.

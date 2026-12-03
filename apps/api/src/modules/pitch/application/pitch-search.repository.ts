@@ -18,6 +18,7 @@ export type PitchSearchCandidate = {
   readonly slotDurationMinutes: number;
   readonly baseRateMinor: number | null;
   readonly currency: PitchRentalCurrency | null;
+  readonly countryCode: string | null;
   readonly timeZone: string;
   readonly place: {
     readonly id: string;
@@ -29,6 +30,8 @@ export type PitchSearchCandidate = {
     readonly latitude: number | null;
     readonly longitude: number | null;
     readonly submissionOrigin: "OWNER" | "FANHUB" | null;
+    readonly directorySource: "OWNER" | "FANHUB" | null;
+    readonly hasActiveVerifiedOwnership: boolean;
   };
 };
 

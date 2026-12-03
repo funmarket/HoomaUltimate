@@ -35,6 +35,7 @@ import {
   HoomaFrontendProvider,
   HoomaPage,
   PitchDetailPage,
+  PitchListingEditPage,
   PitchBookingDetailPage,
   PitchMyBookingsPage,
   PitchAddPage,
@@ -349,6 +350,7 @@ function HoomaRoutes() {
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
               <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
+              <Route path="/pitch/edit" element={<PitchListingEditPage />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
               <Route path="/requests/new" element={<RequestCreatePage />} />
               <Route path="/requests" element={<RequestsPage tab="requests" />} />

@@ -2,6 +2,7 @@ import type { Router } from "express";
 import {
   pitchApplicationSchema,
   pitchOperationalProfileUpdateSchema,
+  pitchListingSummaryUpdateSchema,
   pitchPlaceSuggestionSchema,
 } from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -23,6 +24,26 @@ export function registerPitchProfileRoutes(
             pitchPlaceSuggestionSchema.parse(request.body),
           ),
         );
+    }),
+  );
+  router.get(
+    "/:placeId/listing-editor",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await owner.getListingEditor(getAuth(request).userId, String(request.params.placeId)),
+      );
+    }),
+  );
+  router.patch(
+    "/:placeId/listing-summary",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await owner.updateListingSummary(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          pitchListingSummaryUpdateSchema.parse(request.body),
+        ),
+      );
     }),
   );
   router.get(

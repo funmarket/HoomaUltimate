@@ -4,6 +4,8 @@ import {
   type PitchOwnerCalendarDay,
   type PitchOwnerCalendarMonth,
   type PitchOwnerCalendarSlot,
+  type PitchPublicCalendarSchedule,
+  type PitchPublicCalendarMonth,
 } from "@hooma/contracts/pitch";
 import type { PitchCalendarRepository, PitchCalendarSource } from "./pitch-calendar.repository.js";
 import { PitchCalendarError } from "./pitch-calendar.error.js";
@@ -11,6 +13,10 @@ import {
   expandPitchScheduleInterval,
   pitchVenueDateTimeFromInstant,
   pitchWeekdayForVenueDate,
+  calculatePitchRentalQuote,
+  resolvePitchRate,
+  type PitchRentalQuoteFacts,
+  type PitchRentalConflict,
 } from "@hooma/domain/pitch";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,7 +59,12 @@ function bookability(source: PitchCalendarSource): {
 } {
   if (source.resourceArchived) return { bookable: false, unavailableReason: "RESOURCE_ARCHIVED" };
   if (!source.pitchApproved) return { bookable: false, unavailableReason: "PITCH_NOT_APPROVED" };
-  if (!source.timeZone || source.baseRateMinor === null || !source.currency) {
+  if (
+    !source.countryCode ||
+    !source.timeZone ||
+    source.baseRateMinor === null ||
+    !source.currency
+  ) {
     return { bookable: false, unavailableReason: "SETUP_INCOMPLETE" };
   }
   return { bookable: true, unavailableReason: null };
@@ -89,6 +100,69 @@ function overlaps(left: { startsAt: Date; endsAt: Date }, right: { startsAt: Dat
   return left.startsAt < right.endsAt && right.startsAt < left.endsAt;
 }
 
+function quoteFacts(source: PitchCalendarSource): PitchRentalQuoteFacts | null {
+  if (!source.countryCode || !source.timeZone || !source.currency) return null;
+  return {
+    place: {
+      id: source.placeId,
+      countryCode: source.countryCode,
+      timeZone: source.timeZone,
+    },
+    resource: {
+      id: source.resourceId,
+      slotDurationMinutes: source.slotDurationMinutes,
+      baseRateMinor: source.baseRateMinor,
+      currency: source.currency,
+    },
+    schedules: source.schedules,
+    rateRules: source.rateRules,
+  };
+}
+
+function quoteInterval(
+  source: PitchCalendarSource,
+  interval: { readonly startsAt: Date; readonly endsAt: Date },
+  conflicts: readonly PitchRentalConflict[],
+  now: Date,
+) {
+  const facts = quoteFacts(source);
+  if (!facts) return null;
+  return calculatePitchRentalQuote(
+    facts,
+    {
+      startsAt: interval.startsAt.toISOString(),
+      durationMinutes: source.slotDurationMinutes,
+    },
+    conflicts,
+    now,
+  );
+}
+
+function localTimeLabel(date: Date, timeZone: string): string | null {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value;
+  const minute = parts.find((part) => part.type === "minute")?.value;
+  return hour && minute ? `${hour}:${minute}` : null;
+}
+
+function hourlyRateForInterval(source: PitchCalendarSource, interval: { startsAt: Date }) {
+  if (!source.timeZone) return null;
+  const local = pitchVenueDateTimeFromInstant(interval.startsAt, source.timeZone);
+  const weekday = local && pitchWeekdayForVenueDate(local.date);
+  if (!local || !weekday) return null;
+  return resolvePitchRate({
+    baseRateMinor: source.baseRateMinor,
+    rules: source.rateRules,
+    weekday,
+    localMinute: local.minute,
+  });
+}
+
 function eventTouchesDate(startsAt: Date, endsAt: Date, date: string, timeZone: string): boolean {
   const start = pitchVenueDateTimeFromInstant(startsAt, timeZone)?.date;
   const end = pitchVenueDateTimeFromInstant(new Date(endsAt.getTime() - 1), timeZone)?.date;
@@ -100,6 +174,7 @@ function buildDay(
   date: string,
   events: Awaited<ReturnType<PitchCalendarRepository["listCalendarEvents"]>>,
   canBook: boolean,
+  now: Date,
 ): PitchOwnerCalendarDay {
   const timezone = source.timeZone ?? "UTC";
   const schedule = scheduleForDate(source, date);
@@ -110,18 +185,39 @@ function buildDay(
   const blocks = events.blocks.filter((item) =>
     eventTouchesDate(item.startsAt, item.endsAt, date, timezone),
   );
-  const slots: PitchOwnerCalendarSlot[] = intervals.flatMap((interval) => {
-    if (!canBook) return [];
-    if (bookings.some((booking) => overlaps(interval, booking))) return [];
-    if (blocks.some((block) => overlaps(interval, block))) return [];
-    return [
-      {
-        status: "AVAILABLE",
-        startsAt: interval.startsAt.toISOString(),
-        endsAt: interval.endsAt.toISOString(),
-      },
-    ];
-  });
+  const slots: PitchOwnerCalendarSlot[] = [];
+  for (const interval of intervals) {
+    if (bookings.some((booking) => overlaps(interval, booking))) continue;
+    if (blocks.some((block) => overlaps(interval, block))) continue;
+    const common = {
+      startsAt: interval.startsAt.toISOString(),
+      endsAt: interval.endsAt.toISOString(),
+    };
+    if (!canBook) {
+      slots.push({ status: "UNAVAILABLE", ...common });
+      continue;
+    }
+    const outcome = quoteInterval(source, interval, [], now);
+    if (!outcome || outcome.kind !== "QUOTED") {
+      slots.push({
+        status: outcome?.kind === "TIME_PASSED" ? "ELAPSED" : "UNAVAILABLE",
+        ...common,
+      });
+      continue;
+    }
+    const hourlyRateMinor = hourlyRateForInterval(source, interval);
+    if (hourlyRateMinor === null) {
+      slots.push({ status: "UNAVAILABLE", ...common });
+      continue;
+    }
+    slots.push({
+      status: "AVAILABLE",
+      ...common,
+      hourlyRateMinor,
+      slotPriceMinor: outcome.quote.amountMinor,
+      currency: outcome.quote.currency,
+    });
+  }
   for (const booking of bookings) {
     const item: PitchOwnerCalendarSlot =
       booking.status === "COMPLETED"
@@ -178,8 +274,174 @@ function buildDay(
   };
 }
 
+function buildPublicDay(
+  source: PitchCalendarSource,
+  date: string,
+  conflicts: Awaited<ReturnType<PitchCalendarRepository["listPublicCalendarConflicts"]>>,
+  now: Date,
+): PitchPublicCalendarSchedule {
+  const timezone = source.timeZone;
+  const schedule = scheduleForDate(source, date);
+  const intervals = intervalsForDate(source, date);
+  if (!schedule.length) {
+    return {
+      resourceId: source.resourceId,
+      resourceName: source.resourceName,
+      date,
+      timeZone: timezone,
+      slots: [{ status: "CLOSED" }],
+    };
+  }
+  const slots: PitchPublicCalendarSchedule["slots"] = [];
+  for (const interval of intervals) {
+    if (!timezone) {
+      slots.push({ status: "UNAVAILABLE" });
+      continue;
+    }
+    const localStart = localTimeLabel(interval.startsAt, timezone);
+    const localEnd = localTimeLabel(interval.endsAt, timezone);
+    if (!localStart || !localEnd) {
+      slots.push({
+        status: "UNAVAILABLE",
+        startsAt: interval.startsAt.toISOString(),
+        endsAt: interval.endsAt.toISOString(),
+        durationMinutes: source.slotDurationMinutes,
+      });
+      continue;
+    }
+    const common = {
+      startsAt: interval.startsAt.toISOString(),
+      endsAt: interval.endsAt.toISOString(),
+      localStart,
+      localEnd,
+      durationMinutes: source.slotDurationMinutes,
+    };
+    if (!bookability(source).bookable) {
+      slots.push({ status: "UNAVAILABLE", ...common });
+      continue;
+    }
+    const booking = conflicts.bookings.find((item) => overlaps(interval, item));
+    if (booking) {
+      slots.push({ ...common, status: "OCCUPIED" });
+      continue;
+    }
+    const block = conflicts.blocks.find((item) => overlaps(interval, item));
+    if (block) {
+      slots.push({ ...common, status: "BLOCKED" });
+      continue;
+    }
+    const outcome = quoteInterval(source, interval, [], now);
+    if (outcome?.kind === "TIME_PASSED") {
+      slots.push({ ...common, status: "ELAPSED" });
+      continue;
+    }
+    if (!outcome || outcome.kind !== "QUOTED") {
+      slots.push({ ...common, status: "UNAVAILABLE" });
+      continue;
+    }
+    const hourlyRateMinor = hourlyRateForInterval(source, interval);
+    if (hourlyRateMinor === null) {
+      slots.push({ ...common, status: "UNAVAILABLE" });
+      continue;
+    }
+    slots.push({
+      ...common,
+      status: "AVAILABLE",
+      hourlyRateMinor,
+      slotPriceMinor: outcome.quote.amountMinor,
+      currency: outcome.quote.currency,
+    });
+  }
+  if (schedule.length && !timezone && !slots.length) slots.push({ status: "UNAVAILABLE" });
+  return {
+    resourceId: source.resourceId,
+    resourceName: source.resourceName,
+    date,
+    timeZone: timezone,
+    slots,
+  };
+}
+
 export class PitchCalendarService {
-  constructor(private readonly repository: PitchCalendarRepository) {}
+  constructor(
+    private readonly repository: PitchCalendarRepository,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async getPublicMonth(
+    placeId: string,
+    resourceId: string,
+    input: unknown,
+  ): Promise<PitchPublicCalendarMonth> {
+    const { month } = pitchOwnerCalendarMonthQuerySchema.parse(input);
+    const now = this.now();
+    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
+    if (!source) {
+      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    }
+    const dates = datesInMonth(month);
+    const range = monthQueryRange(month);
+    const events = await this.repository.listPublicCalendarConflicts(
+      resourceId,
+      range.startsAt,
+      range.endsAt,
+    );
+    const canBook = bookability(source).bookable;
+    const days: PitchPublicCalendarMonth["days"] = dates.map((date) => {
+      const schedule = scheduleForDate(source, date);
+      const intervals = intervalsForDate(source, date);
+      if (!schedule.length) return { date, status: "CLOSED" as const, availableCount: 0 };
+      if (!canBook) return { date, status: "UNAVAILABLE" as const, availableCount: 0 };
+      let availableCount = 0;
+      let bookingCount = 0;
+      let blockedCount = 0;
+      for (const interval of intervals) {
+        if (events.bookings.some((booking) => overlaps(interval, booking))) {
+          bookingCount += 1;
+        } else if (events.blocks.some((block) => overlaps(interval, block))) {
+          blockedCount += 1;
+        } else if (quoteInterval(source, interval, [], now)?.kind === "QUOTED") {
+          availableCount += 1;
+        }
+      }
+      const status = availableCount
+        ? "AVAILABLE"
+        : intervals.length > 0 && bookingCount === intervals.length && blockedCount === 0
+          ? "FULL"
+          : "UNAVAILABLE";
+      return { date, status, availableCount };
+    });
+    return {
+      resourceId,
+      resourceName: source.resourceName,
+      month,
+      timeZone: source.timeZone,
+      days,
+    };
+  }
+
+  async getPublicDay(
+    placeId: string,
+    resourceId: string,
+    input: unknown,
+  ): Promise<PitchPublicCalendarSchedule> {
+    const { date } = pitchOwnerCalendarDayQuerySchema.parse(input);
+    if (!validDate(date)) {
+      throw new PitchCalendarError(400, "INVALID_PITCH_CALENDAR_DATE", "Calendar date is invalid");
+    }
+    const now = this.now();
+    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
+    if (!source) {
+      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    }
+    const range = queryRange(date);
+    const conflicts = await this.repository.listPublicCalendarConflicts(
+      resourceId,
+      range.startsAt,
+      range.endsAt,
+    );
+    return buildPublicDay(source, date, conflicts, now);
+  }
 
   async getMonth(
     userId: string,
@@ -188,6 +450,7 @@ export class PitchCalendarService {
     input: unknown,
   ): Promise<PitchOwnerCalendarMonth> {
     const { month } = pitchOwnerCalendarMonthQuerySchema.parse(input);
+    const now = this.now();
     const source = await this.requireSource(userId, placeId, resourceId);
     const dates = datesInMonth(month);
     const range = monthQueryRange(month);
@@ -219,7 +482,7 @@ export class PitchCalendarService {
         }
         if (events.blocks.some((block) => overlaps(interval, block))) {
           blockedCount += 1;
-        } else if (state.bookable) {
+        } else if (state.bookable && quoteInterval(source, interval, [], now)?.kind === "QUOTED") {
           availableCount += 1;
         }
       }
@@ -256,6 +519,7 @@ export class PitchCalendarService {
     if (!validDate(date)) {
       throw new PitchCalendarError(400, "INVALID_PITCH_CALENDAR_DATE", "Calendar date is invalid");
     }
+    const now = this.now();
     const source = await this.requireSource(userId, placeId, resourceId);
     const range = queryRange(date);
     const events = await this.repository.listCalendarEvents(
@@ -263,7 +527,7 @@ export class PitchCalendarService {
       range.startsAt,
       range.endsAt,
     );
-    return buildDay(source, date, events, bookability(source).bookable);
+    return buildDay(source, date, events, bookability(source).bookable, now);
   }
 
   private async requireSource(userId: string, placeId: string, resourceId: string) {

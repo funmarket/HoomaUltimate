@@ -26,6 +26,7 @@ export const pitchAvailabilitySearchQuerySchema = z
   .object({
     source: placeSubmissionOriginSchema.optional(),
     placeId: z.string().trim().min(1).max(120).optional(),
+    resourceId: z.string().trim().min(1).max(120).optional(),
     q: z.string().trim().min(1).max(120).optional(),
     city: z.string().trim().min(1).max(100).optional(),
     houma: z.string().trim().min(1).max(100).optional(),
@@ -75,6 +76,13 @@ export const pitchAvailabilitySearchQuerySchema = z
         });
       }
     }
+    if (query.resourceId && query.cursor) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cursor"],
+        message: "A cursor cannot be combined with a selected resource",
+      });
+    }
   });
 
 export const pitchAvailableSlotSchema = z
@@ -104,6 +112,8 @@ export const pitchAvailableSlotSchema = z
         latitude: z.number().nullable(),
         longitude: z.number().nullable(),
         submissionOrigin: placeSubmissionOriginSchema.nullable(),
+        directorySource: placeSubmissionOriginSchema.nullable(),
+        hasActiveVerifiedOwnership: z.boolean(),
       })
       .strict(),
   })

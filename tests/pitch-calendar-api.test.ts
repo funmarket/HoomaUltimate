@@ -25,6 +25,32 @@ test("Pitch owner calendar API addresses one field and venue-local calendar peri
   }
 });
 
+test("Pitch customer calendar uses the public field availability endpoint", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  globalThis.fetch = async (input) => {
+    requests.push(String(input));
+    return Response.json({
+      resourceId: "field",
+      resourceName: "Field",
+      month: "2026-11",
+      timeZone: "Africa/Tunis",
+      days: [],
+    });
+  };
+  try {
+    const api = createPitchApi({ baseUrl: "http://api.test" });
+    await api.getPublicCalendarMonth("place/one", "field one", "2026-11");
+    await api.getPublicCalendarDay("place/one", "field one", "2026-11-30");
+    assert.deepEqual(requests, [
+      "http://api.test/api/public/v1/pitch/place%2Fone/resources/field%20one/calendar/month?month=2026-11",
+      "http://api.test/api/public/v1/pitch/place%2Fone/resources/field%20one/calendar/day?date=2026-11-30",
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Pitch block actions use the existing owner block routes and preserve the reason", async () => {
   const originalFetch = globalThis.fetch;
   const requests: { readonly url: string; readonly method: string; readonly body?: unknown }[] = [];

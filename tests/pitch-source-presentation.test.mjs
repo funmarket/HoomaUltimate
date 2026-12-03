@@ -7,15 +7,18 @@ function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("Pitch discovery exposes owner, FanHub, and source-pending provenance states", () => {
+test("Pitch discovery exposes current ownership-derived source states with honest status labels", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
+  const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
 
   assert.match(page, /By Owner/);
   assert.match(page, /FanHub/);
   assert.match(page, /Source pending/);
-  assert.match(page, /submissionOrigin === "OWNER"/);
-  assert.match(page, /submissionOrigin === "FANHUB"/);
-  assert.match(page, /submissionOrigin == null/);
+  assert.match(page, /directorySource === "OWNER"/);
+  assert.match(page, /directorySource === "FANHUB"/);
+  assert.match(page, /directorySource == null/);
+  assert.match(ticket, /Owner submission · not verified/);
+  assert.match(ticket, /Verified owner/);
   assert.match(page, /setActiveSource/);
 });
 

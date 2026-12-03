@@ -110,6 +110,8 @@ function isIanaTimeZone(value: string): boolean {
   }
 }
 
+export const placePitchListingUpdateSchema = placeUpdateSchema.omit({ menuItems: true });
+
 export const placeVenueLocationUpdateSchema = z
   .object({
     countryCode: z

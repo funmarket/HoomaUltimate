@@ -87,7 +87,14 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
             currency: "TND",
             paymentStatus: "PAID",
           },
-          { status: "AVAILABLE", startsAt: slotEnd, endsAt: `${today}T12:00:00.000Z` },
+          {
+            status: "AVAILABLE",
+            startsAt: slotEnd,
+            endsAt: `${today}T12:00:00.000Z`,
+            hourlyRateMinor: 35_000,
+            slotPriceMinor: 35_000,
+            currency: "TND",
+          },
           {
             status: "BLOCKED",
             blockId: "block-1",
@@ -175,6 +182,8 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
       assert.ok(view.getByRole("button", { name: /3 available, 1 reserved unpaid/ })),
     );
     assert.ok(view.getAllByText("Available").length >= 2);
+    assert.ok(view.getByText(/35 TND \/ hour/));
+    assert.ok(view.getByText(/Slot total: 35 TND/));
     assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
     assert.ok(view.getByText(/Blocked · maintenance/i));
     const reservationRows = view.getAllByRole("button", { name: /Show reservation details/ });

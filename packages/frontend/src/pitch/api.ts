@@ -8,8 +8,12 @@ import type {
   PitchAvailabilitySearchResult,
   PitchAvailabilityWatchCreateInput,
   PitchAvailabilityWatchSummary,
+  PitchListingEditorState,
+  PitchListingSummaryUpdateInput,
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
+  PitchPublicCalendarMonth,
+  PitchPublicCalendarSchedule,
   PitchManagementState,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
@@ -66,11 +70,34 @@ export function createPitchApi(transport: HoomaTransport) {
       );
       return { ...pitch, place: normalizePlaceMedia(transport, pitch.place) };
     },
+    getListingEditor: async (placeId: string) => {
+      const editor = await request<PitchListingEditorState>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/listing-editor`,
+      );
+      return { ...editor, place: normalizePlaceMedia(transport, editor.place) };
+    },
+    updateListingSummary: (placeId: string, input: PitchListingSummaryUpdateInput) =>
+      request<{ summary: string }>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/listing-summary`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
     getRentalQuote: (placeId: string, resourceId: string, input: PitchRentalQuoteRequest) =>
       request<PitchRentalQuote>(
         transport,
         `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
         { method: "POST", body: JSON.stringify(input) },
+      ),
+    getPublicCalendarMonth: (placeId: string, resourceId: string, month: string) =>
+      request<PitchPublicCalendarMonth>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/month?month=${encodeURIComponent(month)}`,
+      ),
+    getPublicCalendarDay: (placeId: string, resourceId: string, date: string) =>
+      request<PitchPublicCalendarSchedule>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/day?date=${encodeURIComponent(date)}`,
       ),
     createBooking: async (placeId: string, resourceId: string, input: PitchBookingCreateInput) => {
       try {
