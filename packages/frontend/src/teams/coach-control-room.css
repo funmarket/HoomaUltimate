@@ -176,3 +176,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .control-room {
+  --coach-action: var(--app-accent);
+  --coach-action-hover: var(--app-accent-hover);
+  --coach-ink: var(--hooma-palette-surface);
+  --coach-panel: var(--hooma-palette-surface);
+  --coach-panel-raised: var(--app-bg);
+  --coach-line: var(--app-outline);
+  --coach-cream: var(--app-text-strong);
+  --coach-muted: var(--app-text-secondary);
+}

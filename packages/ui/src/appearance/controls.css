@@ -108,3 +108,21 @@
     transition: none;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"] :is(input:where(:not(.teams-filter-bar input)), textarea)::placeholder {
+  color: var(--hooma-field-hint);
+}
+
+:root[data-theme="light"]
+  :is(input:where(:not(.teams-filter-bar input)), select, textarea):focus-visible {
+  border-color: var(--app-people-blue);
+  outline-color: var(--app-people-blue);
+}

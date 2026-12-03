@@ -102,3 +102,12 @@
     flex-direction: column;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .entity-danger-zone {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}

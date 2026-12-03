@@ -94,3 +94,18 @@
     justify-self: start;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .active-athlete-row {
+  background: #1f1f1f;
+  color: var(--hooma-paper-artwork-text);
+}
+
+:root[data-theme="light"] .active-athlete-row :is(strong, span, small) {
+  color: var(--hooma-paper-artwork-text);
+}
+
+:root[data-theme="light"] .active-athlete-row .active-athlete-last-seen {
+  color: #c7c7c7;
+}

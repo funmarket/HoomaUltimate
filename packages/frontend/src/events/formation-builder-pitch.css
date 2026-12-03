@@ -573,3 +573,18 @@
     transition: none;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"]
+  :is(
+    .formation-builder__selectors select,
+    .formation-toolbar--builder > label:first-child input,
+    .formation-slot--game > select,
+    .formation-slot select
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
+  box-shadow: none;
+}

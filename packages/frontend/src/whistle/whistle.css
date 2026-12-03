@@ -26,7 +26,7 @@
 }
 
 .whistle-quota strong {
-  color: #c4dc43;
+  color: var(--hooma-paper-accent-hover, #c4dc43);
   font-size: 15px;
 }
 
@@ -99,10 +99,12 @@
   padding: 7px 9px 7px 8px;
   border: 1px solid rgba(196, 220, 67, 0.78);
   border-radius: 999px;
-  background:
+  background: var(
+    --hooma-paper-selection,
     radial-gradient(circle at 16% 50%, rgba(196, 220, 67, 0.09), transparent 34%),
-    rgba(4, 5, 5, 0.82);
-  color: #d8ec70;
+    rgba(4, 5, 5, 0.82)
+  );
+  color: var(--hooma-paper-people-blue, #d8ec70);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     inset 0 0 18px rgba(196, 220, 67, 0.025),
@@ -133,7 +135,7 @@
 }
 
 .whistle-action__label {
-  color: #f3f7df;
+  color: var(--hooma-paper-accent-hover, #f3f7df);
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.09em;
@@ -246,8 +248,8 @@
   display: grid;
   place-items: center;
   border: 1px solid rgba(242, 234, 215, 0.18);
-  background: rgba(242, 234, 215, 0.055);
-  color: #f2ead7;
+  background: var(--hooma-paper-accent-soft, rgba(242, 234, 215, 0.055));
+  color: var(--hooma-paper-accent-hover, #f2ead7);
   font-size: 10px;
   font-weight: 900;
 }
@@ -310,7 +312,7 @@
 
 .whistle-message__body {
   margin: 0 !important;
-  color: #f5f0e5 !important;
+  color: var(--hooma-paper-text, #f5f0e5) !important;
   font-size: 14px;
   font-weight: 650;
   line-height: 1.42 !important;
@@ -399,4 +401,97 @@
     gap: 9px;
     padding-block: 9px;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] :is(.whistle-board, .whistle-composer, .whistle-card) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] :is(.whistle-input-row input, .whistle-card textarea) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .whistle-module,
+:root[data-theme="light"] .whistle-room {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .whistle-action.whistle-action {
+  border-color: rgba(8, 102, 255, 0.3);
+  box-shadow: none;
+}
+
+:root[data-theme="light"]
+  :is(.whistle-action.whistle-action:hover, .whistle-action.whistle-action:focus-visible) {
+  border-color: var(--app-people-blue);
+  background: #dbeafe;
+  box-shadow: 0 0 0 3px rgba(8, 102, 255, 0.1);
+}
+
+:root[data-theme="light"] :is(.whistle-room__older, .whistle-room__latest) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .hooma-whistle-board {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] .hooma-whistle-board :is(.whistle-heading h2, .whistle-rule) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  :is(
+    .whistle-composer label > span,
+    .whistle-composer small,
+    .whistle-room-state,
+    .whistle-empty
+  ) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .whistle-action.whistle-action {
+  border-color: rgba(47, 111, 62, 0.28);
+  background: var(--app-accent-soft);
+  color: var(--app-accent-hover);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] :is(.whistle-action__signal, .whistle-action__trailing, .whistle-quota) {
+  border-color: rgba(47, 111, 62, 0.24);
+  background: var(--hooma-palette-surface);
+  color: var(--app-accent-hover);
+}
+
+:root[data-theme="light"]
+  :is(.whistle-message__meta strong, .whistle-message__author, .whistle-empty strong) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  :is(.whistle-message__meta time, .whistle-composer small, .whistle-room-state) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .whistle-message {
+  border-color: var(--app-line);
+}
+
+:root[data-theme="light"] .whistle-message__avatar {
+  border-color: rgba(47, 111, 62, 0.28);
 }

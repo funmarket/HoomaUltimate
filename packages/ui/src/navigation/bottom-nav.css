@@ -41,7 +41,7 @@
   justify-content: center;
   gap: 2px;
   padding: 2px 1px 4px;
-  color: #f7f7f4;
+  color: var(--hooma-paper-text-secondary, #f7f7f4);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.1;
@@ -132,7 +132,7 @@
 }
 
 .hooma-bottom-nav__item--active {
-  color: #aaff00;
+  color: var(--hooma-paper-navigation, #aaff00);
 }
 
 .hooma-bottom-nav__item--active .hooma-bottom-nav__icon-shell {
@@ -199,4 +199,25 @@
   .hooma-bottom-nav__icon-shell {
     transition: none;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .hooma-bottom-nav {
+  border: 1px solid #dbdbdb;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+}
+
+:root[data-theme="light"] .hooma-bottom-nav__item:not(:first-child)::before {
+  background: linear-gradient(180deg, transparent, #e4e6eb, transparent);
+}
+
+:root[data-theme="light"] .hooma-bottom-nav__item--active .hooma-bottom-nav__icon-shell {
+  border-color: rgba(0, 95, 204, 0.22);
+  background: var(--hooma-paper-selection);
+}
+
+:root[data-theme="light"] .hooma-bottom-nav__item--active::after {
+  background: var(--hooma-paper-navigation);
 }

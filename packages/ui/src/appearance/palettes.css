@@ -27,6 +27,30 @@
   --hooma-palette-focus: #0862b5;
   --hooma-palette-danger: #9d2929;
   --hooma-palette-sport: var(--hooma-palette-raised);
+  --hooma-paper-selection: #e7f3ff;
+  --hooma-paper-danger: #b91c1c;
+  --hooma-paper-navigation: #005fcc;
+  --hooma-paper-warning: #a33c00;
+  --hooma-paper-artwork-text: #f7f7f7;
+  --hooma-paper-danger-fill: #fff1f2;
+  --hooma-paper-danger-edge: rgba(220, 38, 38, 0.28);
+  --hooma-paper-error: var(--app-danger);
+  --hooma-paper-on-accent: #ffffff;
+  --hooma-paper-accent: var(--app-accent);
+  --hooma-paper-accent-hover: var(--app-accent-hover);
+  --hooma-paper-accent-soft: var(--app-accent-soft);
+  --hooma-paper-bg: var(--app-bg);
+  --hooma-paper-gold: var(--app-gold);
+  --hooma-paper-gold-dim: var(--app-gold-dim);
+  --hooma-paper-outline: var(--app-outline);
+  --hooma-paper-people-blue: var(--app-people-blue);
+  --hooma-paper-positive: var(--app-positive);
+  --hooma-paper-subtle: var(--app-subtle);
+  --hooma-paper-surface: var(--hooma-palette-surface);
+  --hooma-paper-text: var(--app-text);
+  --hooma-paper-text-secondary: var(--app-text-secondary);
+  --hooma-paper-text-strong: var(--app-text-strong);
+  --hooma-paper-canvas: var(--hooma-palette-canvas);
 }
 
 :root[data-appearance="evolve-green"] {

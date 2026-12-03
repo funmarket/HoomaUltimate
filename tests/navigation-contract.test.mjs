@@ -55,7 +55,10 @@ test("fixed navigation consumes canonical NAV spacing while preserving its mecha
   }
   assert.match(nav, /bottom:\s*calc\(env\(safe-area-inset-bottom, 0px\) \+ 6px\)/);
   assert.match(css, /\.hooma-bottom-nav--hidden\s*\{[\s\S]*transform:\s*translateY/);
-  assert.match(css, /\.hooma-bottom-nav__item--active\s*\{[\s\S]*color:\s*#aaff00/);
+  assert.match(
+    css,
+    /\.hooma-bottom-nav__item--active\s*\{[\s\S]*color:\s*var\(--hooma-paper-navigation, #aaff00\)/,
+  );
   assert.match(css, /padding-bottom:\s*calc\(88px \+ env\(safe-area-inset-bottom, 0px\)\)/);
 });
 

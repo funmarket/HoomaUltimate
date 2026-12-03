@@ -621,3 +621,48 @@ nav a {
     text-align: left;
   }
 }
+/* Theme colors for this component’s existing surfaces and states. */
+:root[data-theme="light"]
+  :is(
+    .panel:where(:not(.teams-filter-bar, .teams-member-surface)),
+    .state-card,
+    .auth-card,
+    .control-room
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+:root[data-theme="light"]
+  :is(
+    .auth-card button:where(:not(.hooma-outline-control)),
+    .control-room button,
+    .admin-link,
+    .event-form__primary-action,
+    .event-actions button,
+    .chat-compose button,
+    .panel > button:where(:not(.hooma-outline-control))
+  ) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+:root[data-theme="light"]
+  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .member-gate, .community-membership) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+:root[data-theme="light"]
+  :is(.entity-lifecycle, .hooma-membership, .hooma-form, .community-membership)
+  button:where(:not(.primary, .hooma-outline-control)) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .error {
+  color: var(--hooma-paper-danger);
+}

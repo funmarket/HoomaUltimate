@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import postcss from "postcss";
 
 const mainSource = new URL("../apps/web/src/main.tsx", import.meta.url);
 const themeCss = new URL("../apps/web/src/theme.css", import.meta.url);
 const legacyCss = new URL("../apps/web/src/styles.css", import.meta.url);
 const accountCss = new URL("../apps/web/src/account/account.css", import.meta.url);
 const profileCss = new URL("../apps/web/src/profile/profile.css", import.meta.url);
-const lightCss = new URL("../apps/web/src/light-mode.css", import.meta.url);
 
 function contrastRatio(foreground, background) {
   const luminance = (hex) => {
@@ -36,9 +36,81 @@ async function cssFiles(directory) {
       directory.href.endsWith("/") ? directory : `${directory.href}/`,
     );
     if (entry.isDirectory()) files.push(...(await cssFiles(target)));
-    else if (entry.name.endsWith(".css") && entry.name !== "light-mode.css") files.push(target);
+    else if (entry.name.endsWith(".css")) files.push(target);
   }
   return files;
+}
+
+// Evaluate the authored Light rules across their owners. Resolve the same palette
+// custom properties that the browser sees, rather than assuming one override file.
+const lightSources = (async () => {
+  const root = new URL("../", import.meta.url);
+  const palette = await readFile(new URL("packages/ui/src/appearance/palettes.css", root), "utf8");
+  const theme = await readFile(themeCss, "utf8");
+  const values = new Map();
+  for (const css of [palette, theme]) {
+    for (const node of postcss.parse(css).nodes) {
+      if (node.type !== "rule" || ![":root", ':root[data-theme="light"]'].includes(node.selector))
+        continue;
+      node.walkDecls(/^--/, (d) => values.set(d.prop, d.value));
+    }
+  }
+  values.set("--hooma-palette-canvas", "#ffffff");
+  const resolve = (text, depth = 0) => {
+    if (depth > 12) return text;
+    const start = text.indexOf("var(");
+    if (start === -1) return text;
+    let nesting = 1;
+    let end = start + 4;
+    for (; end < text.length && nesting > 0; end++) {
+      if (text[end] === "(") nesting++;
+      if (text[end] === ")") nesting--;
+    }
+    if (nesting !== 0) return text;
+    const [name, ...fallback] = text.slice(start + 4, end - 1).split(",");
+    const value =
+      values.get(name.trim()) ?? (fallback.length ? fallback.join(",").trim() : undefined);
+    return (
+      text.slice(0, start) +
+      (value ? resolve(value, depth + 1) : text.slice(start, end)) +
+      resolve(text.slice(end), depth + 1)
+    );
+  };
+  const files = (
+    await Promise.all(
+      ["apps/web/src/", "packages/frontend/src/", "packages/ui/src/"].map((dir) =>
+        cssFiles(new URL(dir, root)),
+      ),
+    )
+  ).flat();
+  const out = [];
+  for (const file of files) {
+    postcss.parse(await readFile(file, "utf8")).walkRules((rule) => {
+      if (
+        !rule.selector.includes('[data-theme="light"]') &&
+        !rule.nodes.some((d) => d.type === "decl" && d.value.includes("var(--hooma-paper-"))
+      )
+        return;
+      const clone = rule.clone();
+      clone.walkDecls((d) => {
+        d.value = resolve(d.value);
+      });
+      out.push(clone.toString());
+    });
+  }
+  return out.join("\n");
+})();
+
+function assertLightRole(css, selector, prop, value) {
+  const matches = [];
+  postcss.parse(css).walkRules((rule) => {
+    if (!rule.selector.replace(/\s+/g, " ").includes(selector)) return;
+    rule.walkDecls(prop, (declaration) => matches.push(declaration.value));
+  });
+  assert.ok(
+    matches.includes(value),
+    `${selector} ${prop}: expected ${value}, saw ${matches.join(", ")}`,
+  );
 }
 
 test("Light appearance exposes the complete high-contrast HOOMA palette", async () => {
@@ -73,7 +145,7 @@ test("Light palette text and primary actions preserve readable contrast", () => 
 });
 
 test("Light converted Athletes surfaces own readable descendant colors", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.athletes-hero h1[\s\S]*color:\s*#050505/);
   assert.match(light, /\.athletes-hero p[\s\S]*color:\s*#65676b/);
@@ -85,7 +157,7 @@ test("Light converted Athletes surfaces own readable descendant colors", async (
 });
 
 test("Light Calendar event counts use dark amber on white day cells", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.athletes-calendar__grid button small\s*\{[^}]*color:\s*#705000/);
   assert.ok(contrastRatio("#705000", "#ffffff") >= 4.5);
@@ -93,7 +165,7 @@ test("Light Calendar event counts use dark amber on white day cells", async () =
 });
 
 test("Light retained dark athlete and lineup cards keep light foregrounds", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.active-athlete-row[\s\S]*background:\s*#1f1f1f;[\s\S]*color:\s*#f7f7f7/);
   assert.match(light, /\.active-athlete-row :is\(strong, span, small\)[\s\S]*color:\s*#f7f7f7/);
@@ -104,45 +176,40 @@ test("Light retained dark athlete and lineup cards keep light foregrounds", asyn
 });
 
 test("Light Whistle uses its real root and readable room controls", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.hooma-whistle-board[\s\S]*background:\s*#ffffff;[\s\S]*color:\s*#262626/);
   assert.match(light, /\.whistle-action__label[\s\S]*color:\s*#245c33/);
   assert.match(light, /\.whistle-message__body[\s\S]*color:\s*#262626 !important/);
   assert.match(light, /\.whistle-room-state[\s\S]*color:\s*#65676b/);
   assert.match(light, /\.whistle-quota strong\s*\{[^}]*color:\s*#245c33/);
-  assert.match(
-    light,
-    /\.whistle-message__avatar\s*\{[^}]*background:\s*#eaf5ed;[^}]*color:\s*#245c33/,
-  );
+  assertLightRole(light, ".whistle-message__avatar", "background", "#eaf5ed");
+  assertLightRole(light, ".whistle-message__avatar", "color", "#245c33");
   assert.ok(contrastRatio("#245c33", "#eaf5ed") >= 4.5);
 });
 
 test("Light retained dark Community fallbacks keep light foregrounds", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
-  assert.match(light, /\.hooma-member-avatar\s*\{[^}]*color:\s*#f7f7f7/);
-  assert.match(
-    light,
-    /\.hooma-card-logo \.hooma-community-logo-fallback,[\s\S]*\.hooma-hq-logo \.hooma-community-logo-fallback\s*\{[^}]*color:\s*#f7f7f7/,
-  );
-  assert.match(light, /\.hooma-visibility-indicator\s*\{[^}]*color:\s*#f7f7f7/);
+  assertLightRole(light, ".hooma-member-avatar", "color", "#f7f7f7");
+  for (const surface of [".hooma-card-logo", ".hooma-hq-logo"]) {
+    assertLightRole(light, `${surface} .hooma-community-logo-fallback`, "color", "#f7f7f7");
+  }
+  assertLightRole(light, ".hooma-visibility-indicator", "color", "#f7f7f7");
   assert.ok(contrastRatio("#f7f7f7", "#0a0b0b") >= 4.5);
   assert.ok(contrastRatio("#f7f7f7", "#070808") >= 4.5);
 });
 
 test("Light HOOMA Now Ride detail owns every white-surface descendant", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.hooma-now-card\s*\{[^}]*--now-accent:\s*#705000/);
   assert.match(light, /\.hooma-now-card\[data-tone="green"\]\s*\{[^}]*--now-accent:\s*#15803d/);
   assert.match(light, /\.hooma-now-card\[data-tone="orange"\]\s*\{[^}]*--now-accent:\s*#a33c00/);
   assert.match(light, /\.hooma-now-ride-detail__avatar\s*\{[^}]*background:\s*#f0f2f5/);
   assert.match(light, /\.hooma-now-ride-detail__requester small\s*\{[^}]*color:\s*#65676b/);
-  assert.match(
-    light,
-    /\.hooma-now-ride-detail__facts > div\s*\{[^}]*border-color:\s*#e4e6eb;[^}]*background:\s*#f0f2f5/,
-  );
+  assertLightRole(light, ".hooma-now-ride-detail__facts > div", "border-color", "#e4e6eb");
+  assertLightRole(light, ".hooma-now-ride-detail__facts > div", "background", "#f0f2f5");
   assert.match(light, /\.hooma-now-ride-detail__facts dt\s*\{[^}]*color:\s*#65676b/);
   assert.match(
     light,
@@ -163,20 +230,18 @@ test("Light HOOMA Now Ride detail owns every white-surface descendant", async ()
 });
 
 test("Light Gamers forms, success state and back link use readable pairings", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.gamers-page \.field span\s*\{[^}]*color:\s*#262626/);
-  assert.match(
-    light,
-    /\.gamers-page \.success-box\s*\{[^}]*background:\s*#dcfce7;[^}]*color:\s*#15803d/,
-  );
+  assertLightRole(light, ".gamers-page .success-box", "background", "#dcfce7");
+  assertLightRole(light, ".gamers-page .success-box", "color", "#15803d");
   assert.match(light, /\.gamer-back-link\s*\{[^}]*color:\s*#245c33/);
   assert.ok(contrastRatio("#15803d", "#dcfce7") >= 4.5);
   assert.ok(contrastRatio("#245c33", "#ffffff") >= 4.5);
 });
 
 test("Light converted cards override Dark-only body copy", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   for (const selector of [
     ".request-card__body > span",
@@ -200,7 +265,7 @@ test("Light converted cards override Dark-only body copy", async () => {
 });
 
 test("Light action labels use accessible HOOMA green pairings", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.doesNotMatch(light, /\.hooma-form__submit/);
   const forms = await readFile(
@@ -217,20 +282,20 @@ test("Light action labels use accessible HOOMA green pairings", async () => {
 });
 
 test("Light converted secondary panels do not retain pale Dark-only foregrounds", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.play-matchday-actions strong\s*\{[^}]*color:\s*#050505/);
-  assert.match(light, /\.play-matchday-actions span\s*\{[^}]*color:\s*#65676b/);
+  assertLightRole(light, ".play-matchday-actions span", "color", "#65676b");
   assert.match(light, /\.play-matchday-actions a::after\s*\{[^}]*color:\s*#245c33/);
   assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#050505/);
   assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#65676b/);
   assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#245c33/);
-  assert.match(light, /\.gamer-whistle-error\s*\{[^}]*color:\s*#b91c1c/);
+  assertLightRole(light, ".gamer-whistle-error", "color", "#b91c1c");
   assert.match(light, /\.place-owner-tools button\s*\{[^}]*color:\s*#b91c1c/);
 });
 
 test("Light Pitch toolbar uses strong foreground colors", async () => {
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
 
   assert.match(light, /\.pitch-back-link[\s\S]*color:\s*#245c33/);
   assert.match(light, /\.pitch-owner-link[\s\S]*color:\s*#245c33/);
@@ -249,14 +314,16 @@ test("Dark appearance remains owned by the unchanged root palette", async () => 
   assert.doesNotMatch(css, /:root\[data-appearance="dark"\]\s*\{/);
 });
 
-test("the complete Light Mode layer loads after every feature stylesheet", async () => {
+test("shared palettes load once without a feature-wide Light overlay", async () => {
   const source = await readFile(mainSource, "utf8");
-  const lightIndex = source.indexOf('import "./light-mode.css"');
-
-  assert.ok(lightIndex > source.indexOf('import "./theme.css"'));
-  assert.ok(lightIndex > source.indexOf('import "./account/account.css"'));
-  assert.ok(lightIndex > source.indexOf('import "./profile/profile.css"'));
-  assert.ok(lightIndex > source.indexOf('import "./telegram/runtime.css"'));
+  assert.doesNotMatch(source, /light-mode\.css/);
+  assert.ok(
+    source.indexOf('import "@hooma/ui/palettes.css"') > source.indexOf('import "./theme.css"'),
+  );
+  assert.ok(
+    source.indexOf('import "@hooma/ui/controls.css"') >
+      source.indexOf('import "@hooma/ui/palettes.css"'),
+  );
 });
 
 test("legacy global CSS does not own the application color scheme", async () => {
@@ -290,7 +357,7 @@ test("account chrome keeps its safe-area geometry while Light Mode changes only 
   const topbar = css.match(/\.hooma-topbar\s*\{([^{}]*)\}/)?.[1] ?? "";
 
   assert.match(root, /--hooma-chrome-bg:\s*#070808/);
-  assert.match(css, /\.hooma-topbar\s*\{[\s\S]*background:\s*var\(--hooma-chrome-bg\)/);
+  assert.match(topbar, /background:\s*var\(--hooma-paper-surface, var\(--hooma-chrome-bg\)\)/);
   assert.doesNotMatch(topbar, /--shell-inline|margin-inline/);
   assert.match(topbar, /padding-top:\s*max\(8px, env\(safe-area-inset-top, 0px\)\)/);
   assert.match(topbar, /padding-bottom:\s*10px/);
@@ -304,10 +371,7 @@ test("account chrome keeps its safe-area geometry while Light Mode changes only 
 });
 
 test("Light Mode converts shell chrome and every major domain owner to light surfaces", async () => {
-  const [account, light] = await Promise.all([
-    readFile(accountCss, "utf8"),
-    readFile(lightCss, "utf8"),
-  ]);
+  const [account, light] = await Promise.all([readFile(accountCss, "utf8"), lightSources]);
 
   assert.match(account, /--hooma-chrome-bg:\s*#070808/);
   assert.match(light, /\.hooma-topbar[\s\S]*background:\s*#ffffff/);
@@ -333,7 +397,7 @@ test("Light Mode converts shell chrome and every major domain owner to light sur
 });
 
 test("Light Mode fixes the exact Play and HOOMA regressions", async () => {
-  const css = await readFile(lightCss, "utf8");
+  const css = await lightSources;
 
   assert.match(css, /\.play-page \.play-view-tab\.is-active \{[^}]*background: #2f6f3e/);
   const controls = await readFile(
@@ -351,10 +415,7 @@ test("Light Mode fixes the exact Play and HOOMA regressions", async () => {
 });
 
 test("Light preserves the premium dark Passport card and stats treatment", async () => {
-  const [profile, light] = await Promise.all([
-    readFile(profileCss, "utf8"),
-    readFile(lightCss, "utf8"),
-  ]);
+  const [profile, light] = await Promise.all([readFile(profileCss, "utf8"), lightSources]);
 
   assert.doesNotMatch(profile, /\.public-profile-hero\b/);
   assert.match(profile, /\.hooma-passport-card\s*\{[\s\S]*background:\s*#070808/);
@@ -367,10 +428,7 @@ test("Light preserves the premium dark Passport card and stats treatment", async
 });
 
 test("Light shared section titles retain HOOMA gold", async () => {
-  const [theme, light] = await Promise.all([
-    readFile(themeCss, "utf8"),
-    readFile(lightCss, "utf8"),
-  ]);
+  const [theme, light] = await Promise.all([readFile(themeCss, "utf8"), lightSources]);
 
   assert.match(theme, /\.eyebrow\s*\{[^}]*color:\s*var\(--app-gold\)/);
   assert.match(theme, /:root\[data-theme="light"\][\s\S]*--app-gold:\s*#8a6500/);
@@ -379,7 +437,7 @@ test("Light shared section titles retain HOOMA gold", async () => {
 
 test("Light owns application surfaces while media artwork stays domain-owned", async () => {
   const root = new URL("../", import.meta.url);
-  const light = await readFile(lightCss, "utf8");
+  const light = await lightSources;
   const protectedMediaSurfaces = new Set([
     "gamer-disputes.css: .gamer-dispute-evidence-grid img, .gamer-dispute-proof-missing",
     "hooma-membership.css: .hooma-member-avatar",

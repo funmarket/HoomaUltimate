@@ -30,3 +30,11 @@
     800 22px Georgia,
     serif;
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .hooma-card-logo .hooma-community-logo-fallback,
+:root[data-theme="light"] .hooma-preview-logo .hooma-community-logo-fallback,
+:root[data-theme="light"] .hooma-hq-logo .hooma-community-logo-fallback {
+  color: var(--hooma-paper-artwork-text);
+}

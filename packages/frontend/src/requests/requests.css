@@ -5,7 +5,7 @@
   display: grid;
   gap: 24px;
   padding-bottom: 40px;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-paper-text, var(--hooma-ui-text));
   font-family: var(--font-ui), Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: var(--hooma-ui-body);
 }
@@ -967,7 +967,7 @@
 }
 
 .request-create-context strong {
-  color: #ffae42;
+  color: var(--hooma-paper-text-strong, #ffae42);
   font-size: 16px;
 }
 
@@ -1112,4 +1112,81 @@
   .request-card__meta {
     gap: 5px 9px;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"]
+  .requests-page
+  :is(.panel, .help-card, .request-card, .request-detail-card, .help-form, .help-response) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .requests-page :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme="light"] .requests-page .help-filter {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .request-create-context {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"]
+  :is(
+    .help-tab,
+    .request-root-switch button,
+    .request-quick-rail button,
+    .request-create-root-switch button,
+    .request-field__control,
+    .request-form input,
+    .request-form select,
+    .request-form textarea,
+    .request-response-panel textarea
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(
+    .help-tab[aria-selected="true"],
+    .request-root-switch button[aria-pressed="true"],
+    .request-create-root-switch button[aria-pressed="true"]
+  ) {
+  border-color: var(--app-people-blue);
+  background: var(--hooma-paper-selection);
+  color: var(--app-people-blue);
+}
+
+:root[data-theme="light"] .requests-page svg {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .help-tab.is-active svg {
+  color: currentcolor;
+}
+
+:root[data-theme="light"] .request-card__body > span,
+:root[data-theme="light"] .request-detail p,
+:root[data-theme="light"] .request-response p,
+:root[data-theme="light"] .request-detail__facts dd {
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] .request-create-context span {
+  color: var(--app-text-secondary);
 }

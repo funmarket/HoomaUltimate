@@ -168,3 +168,33 @@
     flex: 1 1 0;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .hooma-member-row {
+  border-color: var(--app-line);
+}
+
+:root[data-theme="light"] .hooma-member-identity strong {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .hooma-member-identity small {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] :is(.hooma-page, .hooma-detail-page) .hooma-member-avatar,
+:root[data-theme="light"] .hooma-visibility-indicator {
+  color: var(--hooma-paper-artwork-text);
+}
+
+:root[data-theme="light"] .hooma-member-controls button {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] .hooma-member-controls button.danger {
+  border-color: rgba(220, 38, 38, 0.28);
+  color: var(--hooma-paper-danger);
+}

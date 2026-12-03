@@ -283,8 +283,8 @@ wrapper so its input and icon share one visible field. Use flat surfaces and kee
 keeps its original layout and uses a football-green surface in dark appearances and a raised
 neutral in Light. Its fields use the page canvas, not the panel color. Teams keeps its grouped
 rectangular tabs and Play keeps its original grouped pill tabs. EVOLVE Green uses white labels
-on green-tinted active controls, with green reserved for their accent and selected state. Retire
-legacy Light overrides only when the shared treatment replaces them.
+on green-tinted active controls, with green reserved for their accent and selected state. All five modes use the shared palette and control styles. Each feature owns the remaining
+color exceptions for its own controls and surfaces; no legacy Light-only entry point is loaded.
 
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 

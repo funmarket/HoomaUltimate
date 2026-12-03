@@ -1,0 +1,78 @@
+/* Theme colors for this component’s existing surfaces and states. */
+:root[data-theme="light"] .pitch-page,
+:root[data-theme="light"] .pitch-detail-page,
+:root[data-theme="light"] .game-location {
+  color: var(--app-text);
+}
+:root[data-theme="light"] .pitch-page .pitch-directory-heading strong {
+  color: var(--app-text-strong);
+}
+:root[data-theme="light"] :is(.pitch-back-link, .pitch-owner-link) {
+  color: var(--app-accent-hover);
+}
+:root[data-theme="light"] .pitch-owner-link--toolbar {
+  border-color: var(--app-accent-hover);
+}
+:root[data-theme="light"]
+  :is(.pitch-page, .pitch-detail-page, .game-location)
+  :is(.panel, .pitch-card, .pitch-detail-card, .pitch-form, .game-location__panel) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+:root[data-theme="light"]
+  :is(.pitch-page, .pitch-detail-page, .game-location)
+  :is(input, select, textarea) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+:root[data-theme="light"]
+  :is(.pitch-page, .pitch-detail-page, .game-location)
+  button:where(:not(.primary, .hooma-outline-control)) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text-strong);
+}
+:root[data-theme="light"] .pitch-ticket__link,
+:root[data-theme="light"] .pitch-ticket__resource-strip,
+:root[data-theme="light"] .pitch-form-page .pitch-source-choice,
+:root[data-theme="light"] .pitch-form-page .hooma-form__section {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+:root[data-theme="light"] .pitch-ticket__stub {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+}
+:root[data-theme="light"] :is(.pitch-source-tab, .pitch-source-tab small) {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-text);
+}
+:root[data-theme="light"]
+  :is(
+    .pitch-form-page .hooma-field input,
+    .pitch-form-page .hooma-field select,
+    .pitch-form-page .hooma-field textarea
+  ) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+:root[data-theme="light"]
+  :is(.pitch-action--primary, .pitch-detail-action--primary, .pitch-detail-action--secondary) {
+  border-color: var(--app-people-blue);
+  background: var(--hooma-palette-surface);
+  color: var(--app-people-blue);
+}
+
+:root[data-theme="light"] .pitch-add-action {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+  box-shadow: none;
+}

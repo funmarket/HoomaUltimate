@@ -227,3 +227,59 @@
     width: auto;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"]
+  :is(.athletes-calendar__month-nav button, .athletes-calendar__grid button) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] .athletes-calendar__day,
+:root[data-theme="light"] .athletes-calendar__grid button span {
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] .athletes-calendar__grid button small {
+  color: #705000;
+}
+
+:root[data-theme="light"]
+  :is(
+    .athletes-calendar__heading p,
+    .athletes-calendar__form small,
+    .athletes-calendar__weekdays span,
+    .athletes-calendar__entry p,
+    .athletes-calendar__rsvp-button small,
+    .athletes-calendar__rsvp-summary,
+    .athletes-calendar__confirm span,
+    .athletes-photo-board__heading p,
+    .athletes-photo-board__state,
+    .athletes-photo-board__empty,
+    .athletes-direct-add__field > span
+  ) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"]
+  :is(
+    .athletes-calendar__entry,
+    .athletes-calendar__state,
+    .athletes-calendar__form,
+    .athletes-calendar__rsvp-button,
+    .athletes-direct-add summary
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(.athletes-calendar__rsvp-button.is-selected, .athletes-calendar__grid button.is-selected) {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+  color: var(--app-accent-hover);
+  box-shadow: none;
+}

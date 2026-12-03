@@ -378,7 +378,7 @@
 
 .athletes-card__footer small,
 .athletes-card__footer span {
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--hooma-paper-text-secondary, rgba(255, 255, 255, 0.52));
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
@@ -396,7 +396,7 @@
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--hooma-paper-accent-hover, rgba(255, 255, 255, 0.82));
   text-decoration: none;
 }
 
@@ -1092,4 +1092,136 @@
   .athletes-requests__heading .athletes-action {
     width: 100%;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .athletes-page {
+  --athletes-surface: var(--hooma-palette-surface);
+  --athletes-surface-raised: var(--app-subtle);
+  --athletes-border: var(--app-outline);
+  --athletes-border-strong: #ced0d4;
+  --athletes-shadow: var(--app-elevate);
+  --athletes-motif: none;
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  .athletes-page
+  :is(
+    .panel,
+    .athletes-card,
+    .athletes-control-card,
+    .athletes-calendar-card,
+    .athletes-photo-card,
+    .athletes-member-card
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .athletes-sport-chips button,
+:root[data-theme="light"] .athletes-view-tab,
+:root[data-theme="light"] .athletes-page .athletes-choice-option,
+:root[data-theme="light"] .athletes-page .athletes-field input,
+:root[data-theme="light"] .athletes-page .athletes-field textarea,
+:root[data-theme="light"] .athletes-inline-form input {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(.athletes-sport-chips button.is-active, .athletes-view-tab.is-active) {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+  color: var(--app-accent-hover);
+}
+
+:root[data-theme="light"]
+  :is(
+    .athletes-card h2,
+    .athletes-page .athletes-choice-grid strong,
+    .athletes-member-row strong,
+    .athletes-requests__heading h2
+  ) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  :is(
+    .athletes-card p,
+    .athletes-page .athletes-field > span,
+    .athletes-page .athletes-choice-grid small,
+    .athletes-member-row small,
+    .athletes-join-panel__status span,
+    .athletes-role,
+    .athletes-member-role
+  ) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .athletes-page .athletes-action--primary {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] .athletes-page .athletes-action__icon {
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] .athletes-page :is(.eyebrow, .athletes-sport) {
+  color: var(--app-gold);
+}
+
+:root[data-theme="light"] .athletes-page .athletes-section-heading__hint {
+  color: var(--hooma-paper-warning);
+}
+
+:root[data-theme="light"] :is(.athletes-page .athletes-action--secondary, .athletes-mini-action) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(.athletes-page .athletes-field input, .athletes-page .athletes-field textarea)::placeholder,
+:root[data-theme="light"] .athletes-inline-form input::placeholder {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .athletes-surface,
+:root[data-theme="light"] .athletes-sport-option,
+:root[data-theme="light"] .athletes-view-tab {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .athletes-sport-option:hover,
+:root[data-theme="light"] .athletes-view-tab:hover {
+  border-color: var(--app-people-blue);
+  background: #f7faff;
+}
+
+:root[data-theme="light"]
+  :is(.athletes-hero h1, .athletes-hero--create h1, .athletes-hero--detail h1) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] :is(.athletes-hero p, .athletes-hero__meta) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .athletes-photo-board__empty strong,
+:root[data-theme="light"] .athletes-direct-add summary {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .athletes-page .athletes-direct-add__form input::placeholder {
+  color: #8a8d91;
 }

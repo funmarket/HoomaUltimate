@@ -9,7 +9,10 @@ const themeStyles = new URL("../apps/web/src/theme.css", import.meta.url);
 test("canonical theme layer remains after legacy web styles", async () => {
   const source = await readFile(mainSource, "utf8");
   assert.ok(source.indexOf('import "./theme.css"') > source.indexOf('import "./styles.css"'));
-  assert.ok(source.indexOf('import "./light-mode.css"') > source.indexOf('import "./theme.css"'));
+  assert.ok(
+    source.indexOf('import "@hooma/ui/palettes.css"') > source.indexOf('import "./theme.css"'),
+  );
+  assert.doesNotMatch(source, /light-mode\.css/);
 });
 
 test("legacy web stylesheet does not redefine canonical title or caption sizes with hardcoded values", async () => {

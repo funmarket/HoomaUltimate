@@ -5,7 +5,7 @@
   display: grid;
   gap: var(--hooma-ui-section-gap);
   padding-bottom: 36px;
-  color: var(--hooma-ui-text);
+  color: var(--hooma-paper-text, var(--hooma-ui-text));
   background: var(--hooma-ui-bg);
 }
 
@@ -1089,4 +1089,15 @@
   .gear-up-product-detail__actions {
     grid-template-columns: 1fr;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"]
+  .gear-up-page
+  :is(.panel, .gear-up-card, .gear-up-product-card, .gear-up-shop-card, .gear-up-form) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
 }

@@ -241,8 +241,8 @@
   place-items: center;
   border: 1px solid rgba(242, 234, 215, 0.3);
   border-radius: 50%;
-  background: rgba(5, 6, 6, 0.84);
-  color: var(--hooma-cream);
+  background: var(--hooma-paper-surface, rgba(5, 6, 6, 0.84));
+  color: var(--hooma-paper-text-strong, var(--hooma-cream));
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
   line-height: 1;
 }
@@ -503,4 +503,180 @@
   .hooma-hq-logo {
     align-self: flex-start;
   }
+}
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] :is(.hooma-page, .hooma-create-page, .hooma-detail-page) {
+  --hooma-panel: var(--hooma-palette-surface);
+  --hooma-cream: var(--app-text-strong);
+  --hooma-muted: var(--app-text-secondary);
+  --hooma-line: var(--app-outline);
+  --hooma-gold: var(--app-gold);
+  --hooma-lime: var(--app-accent);
+  --hooma-page-positive: var(--app-positive);
+  --hooma-page-people: var(--app-people-blue);
+  --hooma-page-warning: #c2410c;
+  --hooma-page-text: var(--app-text);
+  --hooma-page-text-strong: var(--app-text-strong);
+  --hooma-page-muted: var(--app-text-secondary);
+  --hooma-page-accent: var(--app-gold);
+  --hooma-page-surface: var(--hooma-palette-surface);
+  --hooma-page-surface-raised: var(--app-subtle);
+  --hooma-page-border: var(--app-outline);
+  --hooma-page-border-strong: #ced0d4;
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  :is(.hooma-create-page, .hooma-detail-page)
+  :is(.panel, .state-card, .member-gate) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"] :is(.hooma-create-page, .hooma-detail-page) :is(h1, h2, h3, strong) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] :is(.hooma-create-page, .hooma-detail-page) :is(p, .muted, small) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"]
+  :is(.hooma-create-page, .hooma-detail-page)
+  :is(.button:not(.secondary), .hooma-create-action) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] :is(.hooma-create-page, .hooma-detail-page) .button.secondary {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme="light"]
+  .hooma-page
+  :is(.panel, .state-card, .member-gate, .hooma-discovery-card) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"]
+  .hooma-page
+  :is(.panel, .state-card, .member-gate, .hooma-discovery-card)
+  :is(h1, h2, h3, strong) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  .hooma-page
+  :is(.panel, .state-card, .member-gate, .hooma-discovery-card)
+  :is(p, .muted, small, span) {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-community-row {
+  border-color: var(--app-line);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-community-row div span {
+  color: var(--app-people-blue);
+}
+
+:root[data-theme="light"] .hooma-page .muted {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-role-chip {
+  border-color: rgba(8, 102, 255, 0.25);
+  background: var(--hooma-paper-selection);
+  color: var(--app-people-blue);
+}
+
+:root[data-theme="light"] :is(.hooma-page .button, .hooma-page .hooma-create-action) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-domain-card {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-domain-links {
+  --hooma-domain-surface: var(--hooma-palette-surface);
+  --hooma-domain-surface-raised: var(--hooma-palette-surface);
+  --hooma-domain-border: var(--app-outline);
+  --hooma-domain-border-strong: #ced0d4;
+  --hooma-domain-title: var(--app-gold);
+  --hooma-domain-text: var(--app-text);
+  --hooma-domain-muted: var(--app-text-secondary);
+  --hooma-domain-lime: var(--app-accent);
+  --hooma-domain-orange: #c2410c;
+  background: var(--hooma-palette-surface);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .hooma-page .hooma-domain-card::before,
+:root[data-theme="light"] .hooma-page .hooma-domain-card:first-of-type::before {
+  background: var(--app-accent);
+}
+
+:root[data-theme="light"] :is(.hooma-privacy-choice label, .hooma-member-add input) {
+  border-color: var(--app-outline);
+  background-color: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .hooma-visibility-indicator {
+  border-color: var(--app-outline);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme="light"] .hooma-visibility-chip {
+  border-color: rgba(8, 102, 255, 0.24);
+  background: var(--hooma-paper-selection);
+  color: var(--app-people-blue);
+}
+
+:root[data-theme="light"]
+  :is(.hooma-page, .hooma-create-page, .hooma-detail-page)
+  .button:disabled {
+  border-color: #ced0d4;
+  background: var(--app-line);
+  color: #4b4f56;
+}
+
+:root[data-theme="light"] :is(.hooma-create-preview, .hooma-hq-hero):not([style]) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"]
+  :is(.hooma-create-preview, .hooma-hq-hero):not([style])
+  :is(h1, h2, h3, strong) {
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] :is(.hooma-create-preview, .hooma-hq-hero):not([style]) p,
+:root[data-theme="light"] .hooma-create-form .field > span {
+  color: var(--app-text-secondary);
+}
+
+:root[data-theme="light"] :is(.hooma-create-preview, .hooma-hq-hero)[style],
+:root[data-theme="light"]
+  :is(.hooma-create-preview, .hooma-hq-hero)[style]
+  :is(h1, h2, h3, strong, p) {
+  color: var(--hooma-paper-on-accent);
 }

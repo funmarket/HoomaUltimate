@@ -595,17 +595,17 @@
   position: absolute;
   right: 18px;
   top: 50%;
-  color: #d8b461;
+  color: var(--hooma-paper-accent-hover, #d8b461);
   font-size: 28px;
   transform: translateY(-50%);
 }
 .play-matchday-actions strong {
-  color: #fff8e8;
+  color: var(--hooma-paper-text-strong, #fff8e8);
   font-weight: 900;
 }
 .play-matchday-actions span {
   max-width: calc(100% - 28px);
-  color: rgba(246, 243, 232, 0.68);
+  color: var(--hooma-paper-text-secondary, rgba(246, 243, 232, 0.68));
   font-size: 13px;
   line-height: 1.45;
 }
@@ -926,4 +926,81 @@
   .formation-slot {
     width: 72px;
   }
+}
+/* Theme colors for this component’s existing surfaces and states. */
+:root[data-theme="light"] .play-page {
+  color: var(--app-text);
+}
+:root[data-theme="light"] .play-page .play-view-tabs {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+:root[data-theme="light"] .play-page .play-view-tab {
+  border-color: transparent;
+  color: var(--app-text-secondary);
+}
+:root[data-theme="light"] .play-page .play-view-tab.is-active {
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+:root[data-theme="light"] :is(.page-banner__action--play, .play-page .play-hero-pro__action) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+}
+:root[data-theme="light"] .pickup-match-card-meta__going {
+  color: var(--app-text-secondary) !important;
+}
+:root[data-theme="light"] .pickup-match-card-meta__going strong {
+  color: var(--app-positive) !important;
+}
+:root[data-theme="light"] .play-event-card__ball {
+  color: var(--app-gold) !important;
+}
+:root[data-theme="light"]
+  :is(
+    .pickup-match-card-meta span,
+    .play-event-card__facts div,
+    .play-event-card__tagged-pitch,
+    .play-event-management-action,
+    .play-matchday-actions a,
+    .hooma-whistle-board--event,
+    .formation-team--game,
+    .formation-bench
+  ) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: none;
+}
+:root[data-theme="light"] .play-event-primary-action {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
+  box-shadow: none;
+}
+:root[data-theme="light"]
+  :is(
+    .pickup-match-card-top strong,
+    .pickup-match-card-cta span,
+    .play-event-card__facts strong,
+    .play-event-card__tagged-pitch strong,
+    .formation-team__heading h2,
+    .formation-bench__header strong,
+    .formation-bench-player
+  ) {
+  color: var(--app-text-strong);
+}
+:root[data-theme="light"]
+  :is(
+    .play-event-card__facts span,
+    .play-event-card__tagged-pitch small,
+    .play-event-card__tagged-pitch span,
+    .formation-team__heading small,
+    .formation-bench__header span,
+    .formation-bench__hint
+  ) {
+  color: var(--app-text-secondary);
 }

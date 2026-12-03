@@ -21,6 +21,7 @@ import "./maps/osm-raster-map.css";
 import "./places/place-source-tabs.css";
 import "./pitch/pitch.css";
 import "./pitch/pitch-detail.css";
+import "./pitch/pitch-appearance.css";
 import "./requests/requests.css";
 import "./donations/donations.css";
 import "./fundraising/fundraising.css";

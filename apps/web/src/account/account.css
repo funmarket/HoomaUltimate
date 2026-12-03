@@ -37,8 +37,8 @@
     calc(var(--hooma-content-safe-area-inset-right) + var(--hooma-ui-page-inline))
   );
   border-bottom: 1px solid color-mix(in srgb, var(--hooma-chrome-border) 72%, transparent);
-  background: var(--hooma-chrome-bg);
-  color: var(--hooma-chrome-text);
+  background: var(--hooma-paper-surface, var(--hooma-chrome-bg));
+  color: var(--hooma-paper-text-strong, var(--hooma-chrome-text));
 }
 
 .hooma-wordmark {
@@ -427,4 +427,50 @@
 .hooma-notification-item span {
   color: var(--hooma-chrome-muted);
   font-size: 13px;
+}
+/* Theme colors for this component’s existing surfaces and states. */
+:root[data-theme="light"] .auth-card a {
+  color: var(--app-accent);
+}
+:root[data-theme="light"] .auth-card a:hover {
+  color: var(--app-accent-hover);
+}
+:root[data-theme="light"] .hooma-topbar {
+  border-bottom-color: var(--app-outline);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+:root[data-theme="light"] :is(.hooma-profile-trigger, .hooma-notification-trigger) {
+  border-color: var(--app-outline);
+  background: var(--app-bg);
+  color: var(--app-text-strong);
+}
+:root[data-theme="light"] :is(.hooma-account-menu, .hooma-notification-popover) {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text-strong);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+}
+:root[data-theme="light"]
+  :is(
+    .hooma-account-menu__identity,
+    .hooma-account-menu__section,
+    .hooma-account-menu__signout,
+    .hooma-notification-popover header
+  ) {
+  border-color: var(--app-line);
+}
+:root[data-theme="light"]
+  :is(
+    .hooma-account-menu__identity:hover,
+    .hooma-account-menu__row:hover,
+    .hooma-account-menu__signout:hover,
+    .hooma-notification-item[data-unread="true"],
+    .hooma-notification-item:hover
+  ) {
+  background: var(--hooma-paper-selection);
+}
+:root[data-theme="light"] .hooma-account-menu__row-icon {
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  color: var(--app-people-blue);
 }

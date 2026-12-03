@@ -117,6 +117,12 @@
   --app-outline: #dbdbdb;
   --app-outline-gold: transparent;
   --app-elevate: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --hooma-chrome-bg: var(--hooma-palette-surface);
+  --hooma-chrome-surface: var(--app-bg);
+  --hooma-chrome-text: var(--app-text-strong);
+  --hooma-chrome-muted: var(--app-text-secondary);
+  --hooma-chrome-border: var(--app-outline);
+  --hooma-chrome-gold: var(--app-gold);
 }
 
 :root[data-appearance="system"][data-theme="dark"] {
@@ -140,13 +146,14 @@
 
 html {
   min-height: 100%;
-  background: var(--app-bg);
+  background: var(--hooma-paper-canvas, var(--app-bg));
 }
 
 body {
   min-height: 100vh;
   color: var(--app-text);
-  background:
+  background: var(
+    --hooma-paper-canvas,
     radial-gradient(
       circle at 92% 4%,
       color-mix(in srgb, var(--app-lime) 8%, transparent),
@@ -161,7 +168,8 @@ body {
       180deg,
       color-mix(in srgb, var(--app-bg-raised) 54%, var(--app-bg)),
       var(--app-bg) 42%
-    );
+    )
+  );
   background-attachment: fixed;
   font-size: var(--hooma-ui-body);
   line-height: 1.5;
@@ -231,4 +239,12 @@ small,
   border-color: color-mix(in srgb, var(--app-positive) 42%, transparent);
   background: color-mix(in srgb, var(--app-positive) 7%, var(--app-surface));
   color: var(--app-positive);
+}
+
+/*
+   Theme colors for this component’s existing surfaces and states.
+   */
+
+:root[data-theme="light"] .home-gateway-section-label {
+  color: var(--app-gold);
 }

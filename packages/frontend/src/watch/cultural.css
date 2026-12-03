@@ -49,20 +49,22 @@
 }
 
 :root[data-theme="light"] .watch-kind-tabs {
-  background: linear-gradient(145deg, #ffffff 0%, #f2efe7 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 88%),
-    inset 0 -1px 0 rgb(0 0 0 / 8%);
+  --watch-menu-gold: var(--app-gold);
+  --watch-menu-green: var(--app-accent);
+  --watch-menu-cream: var(--app-text-strong);
+  border-color: var(--app-outline);
+  background: var(--app-subtle);
+  box-shadow: inset 0 0 0 1px #ffffff;
 }
 
 :root[data-theme="light"] .watch-kind-tab {
-  color: #24251f;
-  background: #f4f2eb;
+  background: transparent;
+  color: var(--app-text-secondary);
 }
 
-:root[data-theme="light"] .watch-kind-tab.is-active {
-  color: #080a08;
-  background: var(--watch-menu-green);
+:root[data-theme="light"] :is(.watch-kind-tab.is-active, .watch-kind-tab[aria-pressed="true"]) {
+  background: var(--app-accent);
+  color: var(--hooma-paper-on-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

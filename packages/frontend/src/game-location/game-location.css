@@ -283,3 +283,18 @@
     flex-direction: column;
   }
 }
+
+/* Theme colors for this component’s existing surfaces and states. */
+
+:root[data-theme="light"] .game-location-picker,
+:root[data-theme="light"] .game-location-picker__result {
+  border-color: var(--app-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-elevate);
+}
+
+:root[data-theme="light"] .game-location-picker__result:hover {
+  border-color: var(--app-people-blue);
+  background: #f7faff;
+}
