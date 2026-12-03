@@ -233,19 +233,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       </div>
 
       <div className="hooma-lane--content">
-        <PitchPlaceAvailability
-          placeId={place.id}
-          timeZone={place.timezone}
-          resources={
-            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
-              resourceId,
-              name,
-            })) ?? []
-          }
-        />
-      </div>
-
-      <div className="hooma-lane--content">
         <div className="place-info-grid pitch-info-grid">
           <article>
             <div className="place-info-card__heading">
@@ -366,6 +353,19 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="error">{currentError}</p>
         </div>
       ) : null}
+
+      <div className="hooma-lane--content">
+        <PitchPlaceAvailability
+          placeId={place.id}
+          timeZone={place.timezone}
+          resources={
+            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
+              resourceId,
+              name,
+            })) ?? []
+          }
+        />
+      </div>
     </section>
   );
 }

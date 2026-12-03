@@ -10,7 +10,8 @@ export function pitchCalendarBookingPath(
     placeId,
     date: venueDate,
     fromTime: slot.localStart,
-    toTime: slot.localEnd,
+    // Search expresses the end of the selected venue date as 24:00.
+    toTime: slot.localEnd === "00:00" ? "24:00" : slot.localEnd,
     bookResource: resourceId,
     bookStartsAt: slot.startsAt,
   });

@@ -113,7 +113,13 @@ test("public Pitch detail shows server availability and resource rates for its e
   }
 });
 
-test("switching fields hides the previous month's availability until the selected field loads", async () => {
+test("switching fields hides the previous month's availability until the selected field loads", () =>
+  checkFieldChange(false));
+
+test("a late month failure preserves the selected day's schedule and Reserve link", () =>
+  checkFieldChange(true));
+
+async function checkFieldChange(monthFails: boolean) {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/place-1",
@@ -162,7 +168,19 @@ test("switching fields hides the previous month's availability until the selecte
         resourceName: resourceId === "field-2" ? "Indoor field" : "North field",
         date,
         timeZone: "Africa/Tunis",
-        slots: [],
+        slots: [
+          {
+            status: "AVAILABLE",
+            startsAt: `${date}T17:00:00.000Z`,
+            endsAt: `${date}T18:00:00.000Z`,
+            localStart: "18:00",
+            localEnd: "19:00",
+            durationMinutes: 60,
+            hourlyRateMinor: 12_000,
+            slotPriceMinor: 12_000,
+            currency: "TND",
+          },
+        ],
       });
     }
     return Response.json({ items: [], nextCursor: null });
@@ -206,17 +224,29 @@ test("switching fields hides the previous month's availability until the selecte
         name: oldFieldAvailability,
       }) !== null;
 
+    await view.findByLabelText("Indoor field schedule");
     resolveSecondMonth(
-      Response.json({
-        resourceId: "field-2",
-        resourceName: "Indoor field",
-        month,
-        timeZone: "Africa/Tunis",
-        days: [{ date, status: "CLOSED", availableCount: 0 }],
-      }),
+      monthFails
+        ? Response.json({ message: "Month unavailable" }, { status: 503 })
+        : Response.json({
+            resourceId: "field-2",
+            resourceName: "Indoor field",
+            month,
+            timeZone: "Africa/Tunis",
+            days: [{ date, status: "CLOSED", availableCount: 0 }],
+          }),
     );
     secondMonthResolved = true;
-    await waitFor(() => assert.ok(view.getByRole("button", { name: /closed, 0 available/ })));
+    if (monthFails) {
+      await waitFor(() => assert.ok(view.container.querySelector(".error")));
+      assert.ok(view.getByLabelText("Indoor field schedule"));
+      assert.match(
+        view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+        /bookResource=field-2/,
+      );
+    } else {
+      await waitFor(() => assert.ok(view.getByRole("button", { name: /closed, 0 available/ })));
+    }
     assert.equal(staleAvailabilityVisible, false);
   } finally {
     if (!secondMonthResolved) {
@@ -240,7 +270,7 @@ test("switching fields hides the previous month's availability until the selecte
     else Reflect.deleteProperty(globalThis, "React");
     dom.window.close();
   }
-});
+}
 
 function availableSlot(date: string) {
   return {

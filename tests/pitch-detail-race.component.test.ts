@@ -121,6 +121,35 @@ async function setup(fetcher: typeof fetch, url = "http://localhost/pitch/place-
   };
 }
 
+test("public Pitch detail puts the booking calendar after the description and gallery", async () => {
+  const venue = pitch("place-a", "Pitch A");
+  const page = await setup((async (input: RequestInfo | URL) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === "/api/public/v1/pitch/place-a")
+      return Response.json({
+        ...venue,
+        summary: "A floodlit football pitch.",
+        place: { ...venue.place, imageUrl: "https://example.test/pitch.jpg" },
+      });
+    if (pathname.endsWith("/ownership-status")) return Response.json({ verified: false });
+    return Response.json({ code: "NOT_FOUND" }, { status: 404 });
+  }) as typeof fetch);
+
+  try {
+    const description = await page.view.findByText("A floodlit football pitch.", {
+      selector: ".pitch-detail-hero__description",
+    });
+    const gallery = page.view.getByRole("region", { name: "Pitch A photos" });
+    const calendar = page.view.getByRole("region", { name: "Book your pitch" });
+    const following = page.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
+    assert.ok(description.compareDocumentPosition(gallery) & following);
+    assert.ok(gallery.compareDocumentPosition(calendar) & following);
+    assert.equal(calendar.parentElement?.nextElementSibling, null);
+  } finally {
+    page.cleanup();
+  }
+});
+
 test("active verified venue ownership suppresses claim UI for unrelated viewers and ?claim=1", async () => {
   const fetcher = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));

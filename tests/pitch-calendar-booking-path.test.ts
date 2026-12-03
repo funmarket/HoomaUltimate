@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PitchPublicCalendarTimedSlot } from "@hooma/contracts/pitch";
+import { parsePitchSearchFilters } from "../packages/frontend/src/pitch/pitch-search-state.js";
 import { pitchCalendarBookingPath } from "../packages/frontend/src/pitch/pitch-calendar-booking-path.js";
 
 test("customer calendar reserves through the existing place, date and field search context", () => {
@@ -28,4 +29,31 @@ test("customer calendar reserves through the existing place, date and field sear
   assert.equal(url.searchParams.get("toTime"), "11:00");
   assert.equal(url.searchParams.has("confirmed"), false);
   assert.equal(url.searchParams.has("paymentMethod"), false);
+});
+
+test("a slot ending at local midnight keeps its venue, date and exact booking selection", () => {
+  const venueDate = "2032-03-01";
+  const slot: Extract<PitchPublicCalendarTimedSlot, { status: "AVAILABLE" }> = {
+    status: "AVAILABLE",
+    startsAt: "2032-03-01T22:00:00.000Z",
+    endsAt: "2032-03-01T23:00:00.000Z",
+    localStart: "23:00",
+    localEnd: "00:00",
+    durationMinutes: 60,
+    hourlyRateMinor: 3500,
+    slotPriceMinor: 3500,
+    currency: "TND",
+  };
+  const url = new URL(
+    pitchCalendarBookingPath("cvenue2032", venueDate, "cfield2032", slot),
+    "https://hooma.test",
+  );
+  assert.deepEqual(parsePitchSearchFilters(url.search, "2032-02-01"), {
+    date: venueDate,
+    placeId: "cvenue2032",
+    fromTime: "23:00",
+    toTime: "24:00",
+  });
+  assert.equal(url.searchParams.get("bookResource"), "cfield2032");
+  assert.equal(url.searchParams.get("bookStartsAt"), slot.startsAt);
 });

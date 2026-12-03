@@ -30,9 +30,12 @@ export function PitchPlaceAvailability({
   const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
   const [loadingMonth, setLoadingMonth] = useState(false);
-  const [error, setError] = useState("");
+  const [monthError, setMonthError] = useState("");
+  const [dayError, setDayError] = useState("");
   const visibleMonthData =
     monthData?.resourceId === resourceId && monthData.month === month ? monthData : null;
+  const visibleDayData =
+    dayData?.resourceId === resourceId && dayData.date === date ? dayData : null;
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -41,7 +44,9 @@ export function PitchPlaceAvailability({
   }, [resourceId, resources]);
 
   useEffect(() => {
+    setMonthError("");
     if (!resourceId) {
+      setLoadingMonth(false);
       setMonthData(null);
       return;
     }
@@ -53,7 +58,9 @@ export function PitchPlaceAvailability({
         if (current) setMonthData(response);
       })
       .catch((reason) => {
-        if (current) setError(reason instanceof Error ? reason.message : "Unable to load calendar");
+        if (!current) return;
+        setMonthData(null);
+        setMonthError(reason instanceof Error ? reason.message : "Unable to load calendar");
       })
       .finally(() => {
         if (current) setLoadingMonth(false);
@@ -64,13 +71,14 @@ export function PitchPlaceAvailability({
   }, [api, month, placeId, resourceId]);
 
   useEffect(() => {
+    setDayError("");
     if (!resourceId) {
+      setLoadingDay(false);
       setDayData(null);
       return;
     }
     let current = true;
     setLoadingDay(true);
-    setError("");
     setDayData(null);
     void api
       .getPublicCalendarDay(placeId, resourceId, date)
@@ -79,7 +87,7 @@ export function PitchPlaceAvailability({
       })
       .catch((reason) => {
         if (current)
-          setError(reason instanceof Error ? reason.message : "Unable to load availability");
+          setDayError(reason instanceof Error ? reason.message : "Unable to load availability");
       })
       .finally(() => {
         if (current) setLoadingDay(false);
@@ -147,7 +155,11 @@ export function PitchPlaceAvailability({
           onSelectDate={selectDate}
         />
       ) : null}
-      {error ? <p className="error">{error}</p> : null}
+      {monthError ? (
+        <p className="error" role="status">
+          {monthError}
+        </p>
+      ) : null}
       <section className="pitch-customer-calendar__selected" aria-live="polite">
         <h3>
           {new Intl.DateTimeFormat(undefined, {
@@ -157,13 +169,15 @@ export function PitchPlaceAvailability({
             timeZone: "UTC",
           }).format(new Date(`${date}T12:00:00.000Z`))}
         </h3>
-        {!error ? (
+        {dayError ? (
+          <p className="error">{dayError}</p>
+        ) : (
           <PitchPublicCalendarDaySchedule
             placeId={placeId}
-            schedule={dayData}
+            schedule={visibleDayData}
             loading={loadingDay}
           />
-        ) : null}
+        )}
       </section>
       <PitchAvailabilityWatchForm placeId={placeId} resources={resources} timeZone={timeZone} />
     </section>
