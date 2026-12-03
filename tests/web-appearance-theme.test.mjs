@@ -121,7 +121,7 @@ test("shared palette text and outlines contrast against the canvas, card and foo
     const palette = { ...neutral, ...roles(block) };
     const sport = value === "light" ? palette.raised : palette.sport;
     assert.notEqual(sport, canvas, `${value}: fields must differ from the football panel`);
-    for (const background of [canvas, palette.surface, sport]) {
+    for (const background of [canvas, palette.surface, palette.raised, sport]) {
       for (const [role, minimum] of [
         ["text", 4.5],
         ["muted", 4.5],
@@ -173,4 +173,29 @@ test("Gear Up uses the shared white-on-green role for selected labels", () => {
       /color: var\(--hooma-ui-text-on-accent-surface\);/,
     );
   }
+});
+
+test("Ride form actions and selectors pair foregrounds and surfaces from the same appearance", () => {
+  const css = readFileSync(
+    new URL("../packages/frontend/src/rides/rides.css", import.meta.url),
+    "utf8",
+  );
+  const action = css
+    .split(".ride-form-page .ride-button:not(.ride-button--primary) {")[1]
+    ?.split("}")[0];
+  assert.match(action, /background: transparent;/);
+  assert.match(action, /color: var\(--hooma-palette-text\);/);
+
+  const option = css.split(".ride-segmented__option {")[1]?.split("}")[0];
+  assert.match(option, /background: var\(--hooma-palette-canvas\);/);
+  assert.match(option, /color: var\(--hooma-palette-text\);/);
+  assert.match(
+    css,
+    /\.ride-segmented__option\[aria-checked="true"\] \{[^}]*background: var\(--hooma-palette-raised\);/,
+  );
+  assert.match(css, /\.ride-segmented__option span \{[^}]*color: var\(--hooma-palette-muted\);/);
+  assert.match(
+    css,
+    /\.ride-segmented__option:focus-visible \{[^}]*outline: 2px solid var\(--hooma-palette-focus\);/,
+  );
 });
