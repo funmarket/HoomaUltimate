@@ -199,3 +199,48 @@ test("Ride form actions and selectors pair foregrounds and surfaces from the sam
     /\.ride-segmented__option:focus-visible \{[^}]*outline: 2px solid var\(--hooma-palette-focus\);/,
   );
 });
+
+test("verified search and form owners use the same canvas rather than their enclosing panel", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const palette = read("packages/ui/src/appearance/palettes.css");
+  for (const [role, source] of [
+    ["fill", "canvas"],
+    ["ink", "text"],
+    ["hint", "muted"],
+    ["outline", "outline"],
+  ]) {
+    assert.ok(palette.includes(`--hooma-field-${role}: var(--hooma-palette-${source});`));
+  }
+  for (const [owner, selector] of [
+    ["watch/watch.css", ".watch-search"],
+    ["gear-up/gear-up.css", ".gear-up-search"],
+    ["forms/hooma-form.css", ".place-menu-editor input"],
+    ["requests/requests.css", ".request-response-panel textarea"],
+    ["donations/donations.css", ".donations-filters select"],
+    ["rides/rides.css", ".ride-field textarea"],
+    ["maps/osm-raster-map.css", ".osm-location-picker__field input"],
+    ["communities/communities.css", ".hooma-create-form :is(input, select, textarea)"],
+  ]) {
+    const rule = read(`packages/frontend/src/${owner}`).split(`${selector} {`)[1]?.split("}")[0];
+    assert.ok(rule?.includes("background: var(--hooma-field-fill);"), owner);
+    assert.ok(rule?.includes("solid var(--hooma-field-outline);"), owner);
+  }
+  const shared = read("packages/ui/src/appearance/controls.css");
+  assert.match(shared, /\.hooma-canvas-fields[^{]+\{[^}]*background: var\(--hooma-field-fill\);/);
+  for (const file of ["PitchSearchBar.tsx", "PitchAddPage.tsx"]) {
+    assert.match(
+      read(`packages/frontend/src/pitch/${file}`),
+      /className="[^"]* hooma-canvas-fields"/,
+    );
+  }
+  const light = read("apps/web/src/light-mode.css");
+  assert.match(
+    light,
+    /\.requests-page :is\(input, select, textarea\) \{[^}]*background: var\(--hooma-field-fill\);/,
+  );
+  const requests = read("packages/frontend/src/requests/requests.css");
+  assert.match(
+    requests,
+    /\.requests-page__create-action:hover:not\(:disabled\) \{[^}]*background: var\(--hooma-palette-raised\);[^}]*color: var\(--hooma-palette-text\);/,
+  );
+});

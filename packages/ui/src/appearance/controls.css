@@ -48,6 +48,30 @@
   cursor: not-allowed;
 }
 
+/* Opt-in for existing form layouts whose feature stylesheet is retained. */
+:root[data-theme]
+  .hooma-canvas-fields
+  :is(
+    input:where(
+      :not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"])
+    ),
+    select,
+    textarea
+  ) {
+  border-color: var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+
+:root[data-theme] .hooma-canvas-fields :is(input, textarea)::placeholder {
+  color: var(--hooma-field-hint);
+}
+
+:root[data-theme] .hooma-canvas-fields :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hooma-outline-control {
     transition: none;

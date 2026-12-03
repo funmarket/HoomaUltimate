@@ -117,21 +117,22 @@
   font-size: 13px;
   font-weight: 800;
 }
-.hooma-create-form input,
-.hooma-create-form textarea {
+.hooma-create-form :is(input, select, textarea) {
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(3, 4, 4, 0.92);
-  color: var(--hooma-cream);
+  border: 1px solid var(--hooma-field-outline);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   border-radius: 12px;
   padding: 12px 13px;
-  outline: none;
   font: inherit;
 }
-.hooma-create-form input:focus,
-.hooma-create-form textarea:focus {
-  border-color: var(--hooma-gold);
-  box-shadow: 0 0 0 3px rgba(181, 155, 87, 0.08);
+.hooma-create-form :is(input, textarea)::placeholder {
+  color: var(--hooma-field-hint);
+}
+.hooma-create-form :is(input, select, textarea):focus-visible {
+  border-color: var(--hooma-palette-focus);
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 1px;
 }
 .hooma-create-callout strong {
   color: var(--hooma-cream);

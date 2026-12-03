@@ -554,16 +554,20 @@
 .ride-field select,
 .ride-field textarea {
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--ride-text-strong) 18%, transparent);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--ride-surface) 80%, black 20%);
-  color: var(--ride-text-strong);
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
   font: inherit;
   padding: 12px 14px;
 }
 
 .ride-field textarea {
   resize: vertical;
+}
+
+.ride-field :is(input, textarea)::placeholder {
+  color: var(--hooma-field-hint);
 }
 
 .ride-offer-card,

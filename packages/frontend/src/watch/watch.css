@@ -47,9 +47,9 @@
   align-items: center;
   gap: 12px;
   padding: 0 17px;
-  border: 1px solid var(--app-line-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 18px;
-  background: var(--app-surface);
+  background: var(--hooma-field-fill);
 }
 
 .watch-search svg {
@@ -63,13 +63,13 @@
   width: 100%;
   border: 0;
   outline: 0;
-  color: var(--app-text);
+  color: var(--hooma-field-ink);
   background: transparent;
   font: inherit;
 }
 
 .watch-search input::placeholder {
-  color: var(--app-text-caption);
+  color: var(--hooma-field-hint);
 }
 
 .watch-location-filters {
@@ -85,10 +85,10 @@
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  border: 1px solid var(--app-line-strong);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 15px;
   color: var(--app-lime);
-  background: var(--app-surface);
+  background: var(--hooma-field-fill);
   font-weight: 800;
 }
 
@@ -96,8 +96,14 @@
   min-width: 0;
   min-height: var(--hooma-ui-control-min-height, 48px);
   border: 0;
-  color: var(--app-text);
+  color: var(--hooma-field-ink);
   background: transparent;
+}
+
+.watch-search:focus-within,
+.watch-location-filters label:focus-within {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 .watch-ticket-list {
