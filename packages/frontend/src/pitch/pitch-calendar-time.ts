@@ -20,10 +20,21 @@ export function pitchCalendarMonth(date: string): string {
   return date.slice(0, 7);
 }
 
-export function shiftPitchCalendarMonth(month: string, amount: number): string {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year!, monthNumber! - 1 + amount, 1));
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
+export function shiftPitchCalendarDate(date: string, amount: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year!, month! - 1, day! + amount, 12));
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+}
+
+export function pitchCalendarWeekdayLabel(date: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00.000Z`));
+}
+
+export function pitchCalendarDayNumber(date: string): string {
+  return String(Number(date.slice(-2)));
 }
 
 export function pitchCalendarMonthLabel(month: string): string {
@@ -31,22 +42,6 @@ export function pitchCalendarMonthLabel(month: string): string {
   return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
     new Date(Date.UTC(year!, monthNumber! - 1, 15, 12)),
   );
-}
-
-export function pitchCalendarMonthCells(month: string): Array<string | null> {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const yearNumber = year!;
-  const monthIndex = monthNumber! - 1;
-  const days = new Date(Date.UTC(yearNumber, monthIndex + 1, 0)).getUTCDate();
-  const leading = new Date(Date.UTC(yearNumber, monthIndex, 1)).getUTCDay();
-  const cells: Array<string | null> = Array.from({ length: leading }, () => null);
-  for (let day = 1; day <= days; day += 1) {
-    cells.push(
-      `${yearNumber}-${String(monthNumber).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-    );
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
 }
 
 export function formatPitchCalendarTime(iso: string, timeZone: string | null): string {
