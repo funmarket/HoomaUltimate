@@ -243,45 +243,37 @@ try {
   await page.getByText("Not available yet.", { exact: true }).waitFor();
   assert.equal(await page.locator("form").count(), 0);
 
-  let unblock;
-  const blocking = new Promise((resolve) => {
-    unblock = resolve;
-  });
-  const pattern = "**/api/public/v1/rides/v2/offers?*";
-  await page.route(
-    pattern,
+  const partial = await context.newPage();
+  const legacyGate = Promise.withResolvers();
+  const currentGate = Promise.withResolvers();
+  let failCurrent = true;
+  // Start from a fresh page so prior offer reads cannot consume these intercepts.
+  await partial.route(
+    (url) => /^\/api\/public\/v1\/rides\/(?:v2\/)?offers$/.test(url.pathname),
     async (route) => {
-      await blocking;
-      await route.fulfill({
+      if (!new URL(route.request().url()).pathname.endsWith("/v2/offers")) {
+        await legacyGate.promise;
+        return route.continue();
+      }
+      if (!failCurrent) return route.continue();
+      await currentGate.promise;
+      return route.fulfill({
         status: 503,
         json: { error: { message: "Controlled offline response" } },
       });
     },
-    { times: 1 },
   );
-  let releaseLegacy;
-  const legacyGate = new Promise((resolve) => {
-    releaseLegacy = resolve;
-  });
-  // Loading is only shown before either source is ready. Hold both first reads,
-  // then release the genuine Legacy response while the V2 response is still delayed.
-  await page.route(
-    "**/api/public/v1/rides/offers?*",
-    async (route) => {
-      await legacyGate;
-      await route.continue();
-    },
-    { times: 1 },
-  );
-  await page.goto(base + "/rides");
-  await page.getByText("Loading Ride activity…").waitFor();
-  releaseLegacy();
-  await page.getByRole("link", { name: /Legacy stop/ }).waitFor();
-  unblock();
-  await page.getByRole("alert").filter({ hasText: "Controlled offline response" }).waitFor();
-  assert(await page.getByRole("link", { name: /Legacy stop/ }).isVisible());
-  await page.getByRole("button", { name: "Retry" }).click();
-  await page.getByText(/Test pickup area.*Review pitch/).waitFor();
+  await partial.goto(base + "/rides", { waitUntil: "domcontentloaded" });
+  await partial.getByText("Loading Ride activity…").waitFor();
+  legacyGate.resolve();
+  await partial.getByRole("link", { name: /Legacy stop/ }).waitFor();
+  currentGate.resolve();
+  await partial.getByRole("alert").filter({ hasText: "Controlled offline response" }).waitFor();
+  assert(await partial.getByRole("link", { name: /Legacy stop/ }).isVisible());
+  failCurrent = false;
+  await partial.getByRole("button", { name: "Retry" }).click();
+  await partial.getByText(/Test pickup area.*Review pitch/).waitFor();
+  await partial.close();
   await page.goto(base + "/rides/requests?view=activity&product=MATCHDAY_RIDE");
   await page.getByText("No active requests yet.").waitFor();
 
