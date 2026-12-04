@@ -431,12 +431,16 @@ export async function checkClosedRideEditing(env, page, journey, owner) {
   const { base, db } = env;
   const offer = journey.actor === "OFFER";
   const resource = offer ? "offers" : "requests";
-  await expectResponse(
-    await owner.request.post(base + "/api/v1/rides/" + resource + "/" + journey.id + "/cancel", {
-      headers: { origin: base },
-    }),
-    200,
+  await page.goto(base + detailPath(journey, journey.id), { waitUntil: "domcontentloaded" });
+  const cancelling = captureWrite(
+    page,
+    "POST",
+    memberRide + "/" + resource + "/" + journey.id + "/cancel",
   );
+  await page
+    .getByRole("button", { name: offer ? "Cancel Ride offer" : "Cancel request", exact: true })
+    .click();
+  await expectResponse(await cancelling, 200);
   await page.goto(
     base + detailPath(journey, journey.id).replace("?version=v2", "/edit?version=v2"),
     {
