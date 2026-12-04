@@ -172,38 +172,8 @@ export class PrismaEventRepository implements EventRepository {
     return { ...base, watchKind: cultural ? "CULTURAL" : "MATCH" };
   }
 
-  async canAccessPlay(eventId: string, userId: string): Promise<boolean> {
-    return Boolean(
-      await this.db.event.findFirst({
-        where: {
-          id: eventId,
-          type: "PLAY",
-          status: { in: ["PUBLISHED", "COMPLETED"] },
-          OR: [
-            { playDetails: { is: { visibility: "OPEN" } } },
-            { createdByUserId: userId },
-            {
-              community: {
-                is: {
-                  memberships: {
-                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                  },
-                },
-              },
-            },
-            {
-              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
-            },
-            {
-              playerInvites: {
-                some: { targetUserId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
-              },
-            },
-          ],
-        },
-        select: { id: true },
-      }),
-    );
+  canAccessPlay(eventId: string, userId: string) {
+    return canAccessPlay(this.db, eventId, userId);
   }
 
   getRsvp(eventId: string, userId: string) {
@@ -1008,4 +978,93 @@ function serializePublicEvent(
   return JSON.parse(
     JSON.stringify(output, (_key, value) => (typeof value === "bigint" ? value.toString() : value)),
   );
+}
+
+async function canAccessPlay(
+  db: Pick<Prisma.TransactionClient, "event">,
+  eventId: string,
+  userId: string,
+): Promise<boolean> {
+  return Boolean(
+    await db.event.findFirst({
+      where: {
+        id: eventId,
+        type: "PLAY",
+        status: { in: ["PUBLISHED", "COMPLETED"] },
+        OR: [
+          { playDetails: { is: { visibility: "OPEN" } } },
+          { createdByUserId: userId },
+          {
+            community: {
+              is: {
+                memberships: {
+                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+                },
+              },
+            },
+          },
+          {
+            rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+          },
+          {
+            playerInvites: {
+              some: { targetUserId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    }),
+  );
+}
+
+/** Transaction-scoped facts for a supplementary Match Day reference, not an Event projection. */
+export async function lockRideMatchReference(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  viewerUserId: string,
+) {
+  const [event] = await tx.$queryRaw<
+    {
+      eventId: string;
+      placeId: string | null;
+      type: "WATCH" | "PLAY";
+      status: string;
+      communityId: string | null;
+    }[]
+  >`
+    SELECT id AS "eventId", "placeId", "type", "status", "communityId"
+    FROM "Event" WHERE id = ${eventId} FOR SHARE
+  `;
+  if (!event) return null;
+  if (event.type !== "PLAY" || event.status !== "PUBLISHED") {
+    return {
+      eventId,
+      placeId: event.placeId,
+      status: event.status,
+      viewerCanAccess: event.type !== "PLAY",
+    };
+  }
+  // Lock existing entitlement rows before reading the Events-owned rule. A newly
+  // inserted entitlement can't make an otherwise denied mutation unsafe.
+  await tx.$queryRaw`SELECT "eventId" FROM "PlayEventDetails" WHERE "eventId" = ${eventId} FOR SHARE`;
+  if (event.communityId !== null) {
+    await tx.$queryRaw`
+      SELECT "userId" FROM "CommunityMembership"
+      WHERE "communityId" = ${event.communityId} AND "userId" = ${viewerUserId} FOR SHARE
+    `;
+  }
+  await tx.$queryRaw`
+    SELECT "userId" FROM "EventRsvp" WHERE "eventId" = ${eventId} AND "userId" = ${viewerUserId} FOR SHARE
+  `;
+  await tx.$queryRaw`
+    SELECT "targetUserId" FROM "EventPlayerInvite"
+    WHERE "eventId" = ${eventId} AND "targetUserId" = ${viewerUserId} FOR SHARE
+  `;
+  return {
+    eventId,
+    placeId: event.placeId,
+    status: event.status,
+    viewerCanAccess: await canAccessPlay(tx, eventId, viewerUserId),
+  };
 }
