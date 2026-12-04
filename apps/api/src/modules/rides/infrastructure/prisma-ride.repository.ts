@@ -1,4 +1,17 @@
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { legacyRideIdentitySchema } from "@hooma/contracts/ride-products";
+import {
+  readRideProductState,
+  rideCompensationData,
+  rideDestinationData,
+  rideProductStateSelect,
+  rideV2MutableProductData,
+} from "./prisma-ride-product-state.js";
+import {
+  applyRideV2TripPatch,
+  validateRideV2Trip,
+  type RideV2EligibilityFacts,
+} from "../domain/ride-product-policy.js";
 import { cashCurrencySchema } from "@hooma/contracts/money";
 import type {
   PublicRideOffer,
@@ -238,6 +251,7 @@ export class PrismaRideOfferRepository
     const now = new Date();
     const rows = await this.db.rideOffer.findMany({
       where: {
+        productId: null,
         status: { in: ["OPEN", "FULL"] },
         departureAt: { gt: input.from && input.from > now ? input.from : now },
         ...(input.context ? { context: input.context } : {}),
@@ -258,7 +272,7 @@ export class PrismaRideOfferRepository
 
   async listForDriver(driverUserId: string, input: RideMineListQuery): Promise<RideMineOfferList> {
     const rows = await this.db.rideOffer.findMany({
-      where: { driverUserId },
+      where: { productId: null, driverUserId },
       orderBy: [{ departureAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.offerCursor ? { cursor: { id: input.offerCursor }, skip: 1 } : {}),
@@ -286,6 +300,7 @@ export class PrismaRideOfferRepository
     const now = new Date();
     const row = await this.db.rideOffer.findFirst({
       where: {
+        productId: null,
         id: rideOfferId,
         status: { in: ["OPEN", "FULL"] },
         departureAt: { gt: now },
@@ -302,6 +317,7 @@ export class PrismaRideOfferRepository
   ): Promise<PublicRideOffer | null> {
     const row = await this.db.rideOffer.findFirst({
       where: {
+        productId: null,
         id: rideOfferId,
         OR: [
           { driverUserId: viewerUserId },
@@ -318,7 +334,7 @@ export class PrismaRideOfferRepository
     driverUserId: string,
   ): Promise<RideOfferForOwnerRecord | null> {
     const row = await this.db.rideOffer.findFirst({
-      where: { id: rideOfferId, driverUserId },
+      where: { productId: null, id: rideOfferId, driverUserId },
       select: ownerRideOfferSelect,
     });
 
@@ -328,6 +344,7 @@ export class PrismaRideOfferRepository
   async getPrivateOriginForViewer(rideOfferId: string, viewerUserId: string) {
     const row = await this.db.rideOffer.findFirst({
       where: {
+        productId: null,
         id: rideOfferId,
         OR: [
           { driverUserId: viewerUserId },
@@ -366,23 +383,81 @@ export class PrismaRideOfferRepository
         driverUserId,
         context: input.context ?? "MATCHDAY",
         ...rideDestinationData(input.destination),
-        originAreaLabel: input.originAreaLabel,
-        originLocationLabel: input.originLocation?.label ?? null,
-        originLatitude: input.originLocation?.latitude ?? null,
-        originLongitude: input.originLocation?.longitude ?? null,
-        departureAt: new Date(input.departureAt),
-        totalSeats: input.totalSeats,
-        ...offerCompensationData(input.compensationTerms ?? { type: "FREE" }),
-        vehicleMake: input.vehicleMake ?? null,
-        vehicleModel: input.vehicleModel ?? null,
-        vehicleColor: input.vehicleColor ?? null,
-        note: input.note ?? null,
-        waypoints: { create: waypointCreateData(input.waypoints ?? []) },
+        ...offerCreateFields(input),
+        ...rideCompensationData(input.compensationTerms ?? { type: "FREE" }),
       },
       select: ownerRideOfferSelect,
     });
 
     return serializeOwnerRideOffer(created);
+  }
+
+  /** Internal persistence only; no R05 HTTP caller supplies product state or facts. */
+  async createV2(
+    driverUserId: string,
+    input: Omit<RideOfferCreateInput, "context" | "destination" | "compensationTerms">,
+    productState: unknown,
+    facts: RideV2EligibilityFacts,
+  ) {
+    const trip = validateRideV2Trip(productState, facts);
+    if (trip.actor !== "OFFER") {
+      throw new RideError(
+        "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
+        "Product actor differs from repository",
+      );
+    }
+    return this.db.$transaction(async (tx) => {
+      const row = await tx.rideOffer.create({
+        data: {
+          driverUserId,
+          ...offerCreateFields(input),
+          context: null,
+          productId: trip.productId,
+          ...rideV2MutableProductData(trip),
+        },
+        select: rideProductStateSelect,
+      });
+      return readRideProductState(row, "OFFER");
+    });
+  }
+
+  async getProductStateForOwner(rideId: string, driverUserId: string) {
+    const row = await this.db.rideOffer.findFirst({
+      where: { id: rideId, driverUserId },
+      select: rideProductStateSelect,
+    });
+    return row ? readRideProductState(row, "OFFER") : null;
+  }
+
+  async updateV2Product(
+    rideId: string,
+    driverUserId: string,
+    patch: unknown,
+    facts: RideV2EligibilityFacts,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const locked = await lockRideOffer(tx, rideId, "v2");
+      if (
+        !locked ||
+        locked.driverUserId !== driverUserId ||
+        locked.departureAt <= new Date() ||
+        !["OPEN", "FULL"].includes(locked.status)
+      )
+        return null;
+      const row = await tx.rideOffer.findUniqueOrThrow({
+        where: { id: rideId },
+        select: rideProductStateSelect,
+      });
+      const current = readRideProductState(row, "OFFER");
+      if (current.kind !== "V2") return null;
+      const next = applyRideV2TripPatch(current.trip, patch, facts);
+      const updated = await tx.rideOffer.update({
+        where: { id: rideId },
+        data: rideV2MutableProductData(next),
+        select: rideProductStateSelect,
+      });
+      return readRideProductState(updated, "OFFER");
+    });
   }
 
   async update(
@@ -433,7 +508,7 @@ export class PrismaRideOfferRepository
           ...(input.totalSeats !== undefined ? { totalSeats: input.totalSeats } : {}),
           ...(input.context !== undefined ? { context: input.context } : {}),
           ...(input.compensationTerms !== undefined
-            ? offerCompensationData(input.compensationTerms)
+            ? rideCompensationData(input.compensationTerms)
             : {}),
           ...(input.vehicleMake !== undefined ? { vehicleMake: input.vehicleMake } : {}),
           ...(input.vehicleModel !== undefined ? { vehicleModel: input.vehicleModel } : {}),
@@ -541,7 +616,7 @@ export class PrismaRideOfferRepository
     input: RideMineListQuery,
   ): Promise<RideParticipationForPassengerList> {
     const rows = await this.db.rideParticipation.findMany({
-      where: { passengerUserId },
+      where: { passengerUserId, rideOffer: { productId: null } },
       orderBy: [{ requestedAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.participationCursor ? { cursor: { id: input.participationCursor }, skip: 1 } : {}),
@@ -558,8 +633,8 @@ export class PrismaRideOfferRepository
     rideOfferId: string,
     passengerUserId: string,
   ): Promise<RideParticipation | null> {
-    const row = await this.db.rideParticipation.findUnique({
-      where: { rideOfferId_passengerUserId: { rideOfferId, passengerUserId } },
+    const row = await this.db.rideParticipation.findFirst({
+      where: { rideOfferId, passengerUserId, rideOffer: { productId: null } },
       select: rideParticipationSelect,
     });
 
@@ -675,13 +750,16 @@ export class PrismaRideOfferRepository
           select: {
             status: true,
             passengerUserId: true,
-            rideOffer: { select: { driverUserId: true, status: true, departureAt: true } },
+            rideOffer: {
+              select: { driverUserId: true, status: true, departureAt: true, productId: true },
+            },
           },
         },
       },
     });
     if (
       !row ||
+      row.participation.rideOffer.productId !== null ||
       row.participation.status !== "ACCEPTED" ||
       !["OPEN", "FULL", "DEPARTED"].includes(row.participation.rideOffer.status) ||
       (["OPEN", "FULL"].includes(row.participation.rideOffer.status) &&
@@ -706,6 +784,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   async listPublic(input: RideRequestListInput): Promise<PublicRideRequestList> {
     const rows = await this.db.rideRequest.findMany({
       where: {
+        productId: null,
         audienceScope: "GLOBAL",
         status: "OPEN",
         ...(input.context ? { context: input.context } : {}),
@@ -736,6 +815,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
 
     const rows = await this.db.rideRequest.findMany({
       where: {
+        productId: null,
         audienceScope: "COMMUNITY",
         status: "OPEN",
         expiresAt: { gt: new Date() },
@@ -763,7 +843,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     input: RideMineListQuery,
   ): Promise<RideRequestForOwnerList> {
     const rows = await this.db.rideRequest.findMany({
-      where: { requesterUserId },
+      where: { productId: null, requesterUserId },
       orderBy: [{ desiredDepartureAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.requestCursor ? { cursor: { id: input.requestCursor }, skip: 1 } : {}),
@@ -779,6 +859,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   async getPublic(rideRequestId: string): Promise<PublicRideRequest | null> {
     const row = await this.db.rideRequest.findFirst({
       where: {
+        productId: null,
         id: rideRequestId,
         audienceScope: "GLOBAL",
         status: "OPEN",
@@ -803,6 +884,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     if (!viewerIsMember) return null;
     const row = await this.db.rideRequest.findFirst({
       where: {
+        productId: null,
         id: input.rideRequestId,
         audienceScope: "COMMUNITY",
         status: "OPEN",
@@ -827,6 +909,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   }) {
     const row = await this.db.rideRequest.findFirst({
       where: {
+        productId: null,
         id: input.rideRequestId,
         audienceScope: "COMMUNITY",
         status: "OPEN",
@@ -863,7 +946,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     requesterUserId: string,
   ): Promise<RideRequestForOwner | null> {
     const row = await this.db.rideRequest.findFirst({
-      where: { id: rideRequestId, requesterUserId },
+      where: { productId: null, id: rideRequestId, requesterUserId },
       select: ownerRideRequestSelect,
     });
 
@@ -881,24 +964,82 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           requesterUserId,
           context: input.context ?? "MATCHDAY",
           ...rideDestinationData(input.destination),
-          pickupAreaLabel: input.pickupAreaLabel,
-          pickupLocationLabel: input.pickupLocation?.label ?? null,
-          pickupLatitude: input.pickupLocation?.latitude ?? null,
-          pickupLongitude: input.pickupLocation?.longitude ?? null,
-          desiredDepartureAt: new Date(input.desiredDepartureAt),
-          passengerCount: input.passengerCount,
-          ...requestCompensationData(input.compensationTerms ?? { type: "FREE" }),
-          note: input.note ?? null,
-          expiresAt: new Date(input.expiresAt),
-          audienceScope: audience.scope,
-          communityAudiences: {
-            create: audience.communityIds.map((communityId) => ({ communityId })),
-          },
+          ...requestCreateFields(input, audience),
+          ...rideCompensationData(input.compensationTerms ?? { type: "FREE" }),
         },
         select: ownerRideRequestSelect,
       });
 
       return serializeOwnerRideRequest(created);
+    });
+  }
+
+  /** Internal persistence only; no R05 HTTP caller supplies product state or facts. */
+  async createV2(
+    requesterUserId: string,
+    input: Omit<RideRequestCreateInput, "context" | "destination" | "compensationTerms">,
+    productState: unknown,
+    facts: RideV2EligibilityFacts,
+  ) {
+    const trip = validateRideV2Trip(productState, facts);
+    if (trip.actor !== "REQUEST") {
+      throw new RideError(
+        "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
+        "Product actor differs from repository",
+      );
+    }
+    return this.db.$transaction(async (tx) => {
+      const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
+      const row = await tx.rideRequest.create({
+        data: {
+          requesterUserId,
+          ...requestCreateFields(input, audience),
+          context: null,
+          productId: trip.productId,
+          ...rideV2MutableProductData(trip),
+        },
+        select: rideProductStateSelect,
+      });
+      return readRideProductState(row, "REQUEST");
+    });
+  }
+
+  async getProductStateForOwner(rideId: string, requesterUserId: string) {
+    const row = await this.db.rideRequest.findFirst({
+      where: { id: rideId, requesterUserId },
+      select: rideProductStateSelect,
+    });
+    return row ? readRideProductState(row, "REQUEST") : null;
+  }
+
+  async updateV2Product(
+    rideId: string,
+    requesterUserId: string,
+    patch: unknown,
+    facts: RideV2EligibilityFacts,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const locked = await lockRideRequest(tx, rideId, "v2");
+      if (
+        !locked ||
+        locked.requesterUserId !== requesterUserId ||
+        locked.expiresAt <= new Date() ||
+        locked.status !== "OPEN"
+      )
+        return null;
+      const row = await tx.rideRequest.findUniqueOrThrow({
+        where: { id: rideId },
+        select: rideProductStateSelect,
+      });
+      const current = readRideProductState(row, "REQUEST");
+      if (current.kind !== "V2") return null;
+      const next = applyRideV2TripPatch(current.trip, patch, facts);
+      const updated = await tx.rideRequest.update({
+        where: { id: rideId },
+        data: rideV2MutableProductData(next),
+        select: rideProductStateSelect,
+      });
+      return readRideProductState(updated, "REQUEST");
     });
   }
 
@@ -940,7 +1081,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           ...(input.passengerCount !== undefined ? { passengerCount: input.passengerCount } : {}),
           ...(input.context !== undefined ? { context: input.context } : {}),
           ...(input.compensationTerms !== undefined
-            ? requestCompensationData(input.compensationTerms)
+            ? rideCompensationData(input.compensationTerms)
             : {}),
           ...(input.note !== undefined ? { note: input.note } : {}),
           ...(input.expiresAt !== undefined ? { expiresAt: new Date(input.expiresAt) } : {}),
@@ -984,68 +1125,41 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   }
 }
 
-function rideDestinationData(
-  destination: RideOfferCreateInput["destination"] | RideRequestCreateInput["destination"],
-): {
-  readonly eventId: string | null;
-  readonly destinationPlaceId: string | null;
-  readonly customDestinationLabel: string | null;
-  readonly customDestinationLatitude: number | null;
-  readonly customDestinationLongitude: number | null;
-} {
+function offerCreateFields(
+  input: Omit<RideOfferCreateInput, "context" | "destination" | "compensationTerms">,
+) {
   return {
-    eventId: destination.type === "EVENT" ? destination.eventId : null,
-    destinationPlaceId: destination.type === "PLACE" ? destination.placeId : null,
-    customDestinationLabel:
-      destination.type === "CUSTOM" ? destination.customDestinationLabel : null,
-    customDestinationLatitude:
-      destination.type === "CUSTOM" ? (destination.latitude ?? null) : null,
-    customDestinationLongitude:
-      destination.type === "CUSTOM" ? (destination.longitude ?? null) : null,
+    originAreaLabel: input.originAreaLabel,
+    originLocationLabel: input.originLocation?.label ?? null,
+    originLatitude: input.originLocation?.latitude ?? null,
+    originLongitude: input.originLocation?.longitude ?? null,
+    departureAt: new Date(input.departureAt),
+    totalSeats: input.totalSeats,
+    vehicleMake: input.vehicleMake ?? null,
+    vehicleModel: input.vehicleModel ?? null,
+    vehicleColor: input.vehicleColor ?? null,
+    note: input.note ?? null,
+    waypoints: { create: waypointCreateData(input.waypoints ?? []) },
   };
 }
 
-function offerCompensationData(input: NonNullable<RideOfferCreateInput["compensationTerms"]>): {
-  readonly compensationType: "FREE" | "CASH";
-  readonly compensationAmountMinor: number | null;
-  readonly compensationCurrency: string | null;
-  readonly compensationBasis: "PER_SEAT" | "TOTAL" | null;
-} {
-  if (input.type === "FREE") {
-    return {
-      compensationType: "FREE",
-      compensationAmountMinor: null,
-      compensationCurrency: null,
-      compensationBasis: null,
-    };
-  }
+function requestCreateFields(
+  input: Omit<RideRequestCreateInput, "context" | "destination" | "compensationTerms">,
+  audience: ResolvedRideRequestAudience,
+) {
   return {
-    compensationType: "CASH",
-    compensationAmountMinor: input.amountMinor,
-    compensationCurrency: input.currency,
-    compensationBasis: input.basis,
-  };
-}
-
-function requestCompensationData(input: NonNullable<RideRequestCreateInput["compensationTerms"]>): {
-  readonly compensationType: "FREE" | "CASH";
-  readonly compensationAmountMinor: number | null;
-  readonly compensationCurrency: string | null;
-  readonly compensationBasis: null;
-} {
-  if (input.type === "FREE") {
-    return {
-      compensationType: "FREE",
-      compensationAmountMinor: null,
-      compensationCurrency: null,
-      compensationBasis: null,
-    };
-  }
-  return {
-    compensationType: "CASH",
-    compensationAmountMinor: input.amountMinor,
-    compensationCurrency: input.currency,
-    compensationBasis: null,
+    pickupAreaLabel: input.pickupAreaLabel,
+    pickupLocationLabel: input.pickupLocation?.label ?? null,
+    pickupLatitude: input.pickupLocation?.latitude ?? null,
+    pickupLongitude: input.pickupLocation?.longitude ?? null,
+    desiredDepartureAt: new Date(input.desiredDepartureAt),
+    passengerCount: input.passengerCount,
+    note: input.note ?? null,
+    expiresAt: new Date(input.expiresAt),
+    audienceScope: audience.scope,
+    communityAudiences: {
+      create: audience.communityIds.map((communityId) => ({ communityId })),
+    },
   };
 }
 
@@ -1064,7 +1178,7 @@ function waypointCreateData(waypoints: NonNullable<RideOfferCreateInput["waypoin
 function serializePublicRideOffer(row: PublicRideOfferRow): PublicRideOffer {
   return {
     id: row.id,
-    context: row.context,
+    context: legacyRideIdentitySchema.parse({ id: row.id, context: row.context }).context,
     status: row.status,
     destination: rideDestinationSummary(row),
     originAreaLabel: row.originAreaLabel,
@@ -1086,7 +1200,7 @@ function serializePublicRideOffer(row: PublicRideOfferRow): PublicRideOffer {
 function serializeMineRideOffer(row: MineRideOfferRow, acceptedSeats: number): RideMineOffer {
   return {
     id: row.id,
-    context: row.context,
+    context: legacyRideIdentitySchema.parse({ id: row.id, context: row.context }).context,
     status: row.status,
     destination: rideDestinationSummary(row),
     originAreaLabel: row.originAreaLabel,
@@ -1123,7 +1237,7 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
 function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
   return {
     id: row.id,
-    context: row.context,
+    context: legacyRideIdentitySchema.parse({ id: row.id, context: row.context }).context,
     status: row.status,
     destination: rideRequestDestinationSummary(row),
     pickupAreaLabel: row.pickupAreaLabel,
@@ -1185,10 +1299,8 @@ function ownerDestinationLocation(row: {
 }
 
 function serializeCommunityRideRequest(row: PublicRideRequestRow): RideRequestCommunityFeedItem {
-  return {
-    ...serializePublicRideRequest(row),
-    href: `/rides?context=${encodeURIComponent(row.context)}`,
-  };
+  const request = serializePublicRideRequest(row);
+  return { ...request, href: `/rides?context=${encodeURIComponent(request.context)}` };
 }
 
 function serializeRideParticipation(row: RideParticipationRow): RideParticipation {
@@ -1215,12 +1327,13 @@ function serializeRideParticipationForPassenger(
 }
 
 function serializeOfferCompensation(row: {
-  readonly compensationType: "FREE" | "CASH";
+  readonly compensationType: "FREE" | "CASH" | "SPLIT_GAS";
   readonly compensationAmountMinor: number | null;
   readonly compensationCurrency: string | null;
   readonly compensationBasis: "PER_SEAT" | "TOTAL" | null;
 }): PublicRideOffer["compensationTerms"] {
   if (row.compensationType === "FREE") return { type: "FREE" };
+  if (row.compensationType !== "CASH") throw new Error("RIDE_LEGACY_COMPENSATION_INVALID");
   if (
     row.compensationAmountMinor === null ||
     row.compensationCurrency === null ||
@@ -1237,11 +1350,12 @@ function serializeOfferCompensation(row: {
 }
 
 function serializeRequestCompensation(row: {
-  readonly compensationType: "FREE" | "CASH";
+  readonly compensationType: "FREE" | "CASH" | "SPLIT_GAS";
   readonly compensationAmountMinor: number | null;
   readonly compensationCurrency: string | null;
 }): PublicRideRequest["compensationTerms"] {
   if (row.compensationType === "FREE") return { type: "FREE" };
+  if (row.compensationType !== "CASH") throw new Error("RIDE_LEGACY_COMPENSATION_INVALID");
   if (row.compensationAmountMinor === null || row.compensationCurrency === null) {
     throw new Error("RIDE_REQUEST_COMPENSATION_MISSING");
   }
@@ -1345,6 +1459,7 @@ function availableSeats(
 async function lockRideOffer(
   tx: Prisma.TransactionClient,
   rideOfferId: string,
+  version: "legacy" | "v2" = "legacy",
 ): Promise<{
   readonly id: string;
   readonly driverUserId: string;
@@ -1361,7 +1476,7 @@ async function lockRideOffer(
       departureAt: Date;
     }>
   >(
-    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "totalSeats" AS "totalSeats", "departureAt" AS "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "totalSeats" AS "totalSeats", "departureAt" AS "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} AND ${version === "legacy" ? Prisma.sql`"productId" IS NULL` : Prisma.sql`"productId" IS NOT NULL`} FOR UPDATE`,
   );
 
   return rows[0] ?? null;
@@ -1370,6 +1485,7 @@ async function lockRideOffer(
 async function lockRideRequest(
   tx: Prisma.TransactionClient,
   rideRequestId: string,
+  version: "legacy" | "v2" = "legacy",
 ): Promise<{
   readonly id: string;
   readonly requesterUserId: string;
@@ -1384,7 +1500,7 @@ async function lockRideRequest(
       expiresAt: Date;
     }>
   >(
-    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt" FROM "RideRequest" WHERE id = ${rideRequestId} AND ${version === "legacy" ? Prisma.sql`"productId" IS NULL` : Prisma.sql`"productId" IS NOT NULL`} FOR UPDATE`,
   );
   return rows[0] ?? null;
 }
