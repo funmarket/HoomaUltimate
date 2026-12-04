@@ -90,18 +90,16 @@ test("Home PageBanner route is statically imported so its first render is not ga
   assert.match(router, /<Route path="\/telegram" element=\{<HomePage \/>\} \/>/);
 });
 
-test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", () => {
+test("Ride retains its product grid and activity outside the optional RIDE_TOP PageBanner", () => {
   const source = readFileSync("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
   const banner = source.indexOf('placementId="RIDE_TOP"');
-  const actions = source.indexOf("<RidePageBannerActions copy={copy} />");
-  assert.ok(banner >= 0 && actions > banner);
-  assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
-  for (const label of ["Request a Ride", "Browse Offers", "Offer Seats"]) {
-    assert.ok(source.includes(label));
-  }
-  assert.ok(source.includes("href={`/rides/request${scopedQuery}`}"));
-  assert.ok(source.includes("href={`/rides/offers${scopedQuery}`}"));
-  assert.ok(source.includes("href={`/rides/offers/new${scopedQuery}`}"));
+  const heading = source.indexOf("Ride together.");
+  assert.ok(banner >= 0 && heading > banner);
+  assert.match(source.slice(banner, heading), /hooma-lane--content/);
+  assert.ok(source.indexOf("<RideFeatureGrid />") > heading);
+  assert.ok(source.indexOf("<RideActivity") > source.indexOf("<RideFeatureGrid />"));
+  assert.equal([...source.matchAll(/placementId="RIDE_TOP"/g)].length, 1);
+  assert.doesNotMatch(source, /RidePageBannerActions|fallback=|ride-banner-action/);
 });
 
 test("Athletes hub no longer owns a native hero or legacy delivery request", () => {

@@ -1,3 +1,4 @@
+import type { PublicRideV2Offer } from "@hooma/contracts/ride-products";
 import type {
   RideOfferCompensationTerms,
   RideRequestCompensationTerms,
@@ -5,7 +6,10 @@ import type {
 import { minorUnitsToAmountLabel } from "./ride-money";
 
 type RideCompensationBadgeProps = {
-  readonly terms: RideOfferCompensationTerms | RideRequestCompensationTerms;
+  readonly terms:
+    | RideOfferCompensationTerms
+    | RideRequestCompensationTerms
+    | PublicRideV2Offer["compensationTerms"];
   readonly mode?: "offer" | "request";
 };
 
@@ -15,7 +19,7 @@ export function RideCompensationBadge({ terms, mode = "offer" }: RideCompensatio
   }
 
   const suffix = "basis" in terms ? (terms.basis === "PER_SEAT" ? " / SEAT" : " TOTAL") : "";
-  const prefix = mode === "request" ? "OFFERING " : "";
+  const prefix = terms.type === "SPLIT_GAS" ? "FUEL " : mode === "request" ? "OFFERING " : "";
 
   return (
     <span className="ride-compensation">

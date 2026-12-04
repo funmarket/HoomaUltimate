@@ -6,3 +6,5 @@ export { RideOffersPage } from "./RideOffersPage";
 export { RideRequestsPage } from "./RideRequestsPage";
 export { RideRequestDetailPage } from "./RideRequestDetailPage";
 export { RideRequestCreatePage } from "./RideRequestCreatePage";
+export * from "./RideProductPages";
+export { legacyRideHubDestination } from "./ride-product-presentation";
