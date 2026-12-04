@@ -35,6 +35,8 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
     (resolve) => (resolveMutationRefreshStarted = resolve),
   );
   let mutationRefreshPending = false;
+  let finishBlock!: (response: Response) => void;
+  const blockWrites: unknown[] = [];
   let cleanupRenderedView: (() => void) | undefined;
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
@@ -46,8 +48,13 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/blocks") && init?.method === "POST") {
-      mutationRefreshPending = true;
-      return Response.json([]);
+      blockWrites.push(JSON.parse(String(init.body)));
+      return new Promise<Response>((resolve) => {
+        finishBlock = (response) => {
+          mutationRefreshPending = true;
+          resolve(response);
+        };
+      });
     }
     if (url.pathname.endsWith("/calendar/month")) {
       if (mutationRefreshPending) {
@@ -107,6 +114,18 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
     fireEvent.change(view.getByLabelText("Start time"), { target: { value: "10:00" } });
     fireEvent.change(view.getByLabelText("End time"), { target: { value: "11:00" } });
     fireEvent.click(view.getByRole("button", { name: "Record phone reservation" }));
+    assert.ok(
+      view.getByRole<HTMLButtonElement>("button", { name: "Add phone reservation or block" })
+        .disabled,
+    );
+    assert.ok(view.getByRole<HTMLButtonElement>("button", { name: "Saving…" }).disabled);
+    assert.equal(blockWrites.length, 1);
+    assert.deepEqual(blockWrites[0], {
+      startsAt: `${today}T09:00:00.000Z`,
+      endsAt: `${today}T10:00:00.000Z`,
+      reason: "PHONE_RESERVATION",
+    });
+    finishBlock(Response.json([], { status: 201 }));
     await mutationRefreshStarted;
     fireEvent.click(view.getByRole("button", { name: "Next month" }));
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });

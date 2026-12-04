@@ -45,14 +45,23 @@ export function PitchResourceManager({
   const [notice, setNotice] = useState("");
 
   const editor =
-    setupEditor && (!readOnly || setupEditor.editor === "pricing") ? setupEditor : null;
+    setupEditor &&
+    (!readOnly || setupEditor.editor === "pricing" || setupEditor.editor === "manage")
+      ? setupEditor
+      : null;
   const selected =
     editor && "resourceId" in editor
       ? resources.find((resource) => resource.id === editor.resourceId && !resource.archivedAt)
       : undefined;
+  function closeEditor() {
+    setArchivingId(null);
+    setError("");
+    onCloseEditor();
+  }
+
   function complete(message: string) {
     setNotice(message);
-    onCloseEditor();
+    closeEditor();
     onSetupChanged();
   }
 
@@ -70,14 +79,12 @@ export function PitchResourceManager({
   }
 
   async function archive(resourceId: string) {
-    if (readOnly || saving || editor || otherEditorOpen) return;
+    if (readOnly || saving || editor?.editor !== "manage" || otherEditorOpen) return;
     setSaving(true);
     setError("");
     try {
       await api.archiveResource(placeId, resourceId);
-      setArchivingId(null);
-      setNotice("Field archived. Its rental history remains.");
-      onSetupChanged();
+      complete("Field archived. Its rental history remains.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -111,7 +118,7 @@ export function PitchResourceManager({
           {notice}
         </p>
       ) : null}
-      {editor ? (
+      {editor && editor.editor !== "manage" ? (
         <PitchSetupEditorPanel
           key={"resourceId" in editor ? `${editor.editor}:${editor.resourceId}` : editor.editor}
           label={
@@ -125,7 +132,7 @@ export function PitchResourceManager({
           }
           readOnly={readOnly}
           saving={saving}
-          onClose={onCloseEditor}
+          onClose={closeEditor}
         >
           {editor.editor === "create" || (editor.editor === "field" && selected) ? (
             <PitchResourceFieldForm
@@ -162,9 +169,13 @@ export function PitchResourceManager({
           )}
         </PitchSetupEditorPanel>
       ) : null}
-      {!editor && !otherEditorOpen ? (
-        <details className="panel pitch-setup-disclosure">
-          <summary>Manage rentable fields</summary>
+      {editor?.editor === "manage" && !otherEditorOpen ? (
+        <PitchSetupEditorPanel
+          label={readOnly ? "View field rates" : "Add or archive fields"}
+          readOnly={readOnly}
+          saving={saving}
+          onClose={closeEditor}
+        >
           {loading ? <p role="status">Loading fields…</p> : null}
           {managedResources.status === "ready" && resources.length === 0 ? (
             <p className="muted">No rentable fields have been added to this Pitch.</p>
@@ -239,7 +250,7 @@ export function PitchResourceManager({
               </article>
             ))}
           </div>
-        </details>
+        </PitchSetupEditorPanel>
       ) : null}
     </div>
   );

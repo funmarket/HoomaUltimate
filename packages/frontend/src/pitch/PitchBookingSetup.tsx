@@ -6,7 +6,7 @@ import { formatPitchFieldFormat } from "./PitchResourceFieldForm";
 import type { PitchManagedResources } from "./usePitchManagedResources";
 
 export type PitchResourceEditorTarget =
-  | { readonly editor: "create" }
+  | { readonly editor: "create" | "manage" }
   | { readonly resourceId: string; readonly editor: "field" | "schedule" | "pricing" };
 
 export type PitchSetupEditorTarget = PitchResourceEditorTarget | { readonly editor: "venue" };
@@ -165,22 +165,20 @@ export function PitchBookingSetup({
                 ? uncheckedLabel
                 : field
                   ? `${field.name}${details ? ` · ${formatPitchFieldFormat(details.format)} · ${details.slotDurationMinutes} minutes` : ""}`
-                  : "Add a field"}
+                  : "Use Add or archive fields to add a field"}
             </span>
           </div>
-          <button
-            type="button"
-            className="pitch-setup-row__action"
-            disabled={editorOpen || !configurationKnown}
-            aria-label={field ? `Edit field ${field.name}` : "Add field"}
-            onClick={() =>
-              onOpenEditor(
-                field ? { resourceId: field.resourceId, editor: "field" } : { editor: "create" },
-              )
-            }
-          >
-            {field ? "Edit" : "Set up"}
-          </button>
+          {field ? (
+            <button
+              type="button"
+              className="pitch-setup-row__action"
+              disabled={editorOpen || !configurationKnown}
+              aria-label={`Edit field ${field.name}`}
+              onClick={() => onOpenEditor({ resourceId: field.resourceId, editor: "field" })}
+            >
+              Edit
+            </button>
+          ) : null}
         </li>
         <li data-ready={configurationKnown && fullSlot}>
           <div className="pitch-setup-row__copy">
@@ -235,6 +233,14 @@ export function PitchBookingSetup({
           </button>
         </li>
       </ol>
+      <button
+        type="button"
+        className="hooma-outline-control"
+        disabled={editorOpen || !configurationKnown}
+        onClick={() => onOpenEditor({ editor: "manage" })}
+      >
+        Add or archive fields
+      </button>
     </section>
   );
 }

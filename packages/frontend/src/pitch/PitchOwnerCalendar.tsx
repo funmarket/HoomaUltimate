@@ -87,8 +87,18 @@ export function PitchOwnerCalendar({
     Boolean(selectedResource?.archivedAt) ||
     monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
     dayData?.unavailableReason === "RESOURCE_ARCHIVED";
-  const canManageBlocks = Boolean(selectedResource && !isArchived);
-  const unavailableReason = isArchived ? "RESOURCE_ARCHIVED" : monthData?.unavailableReason;
+  const pitchNotApproved =
+    monthData?.unavailableReason === "PITCH_NOT_APPROVED" ||
+    dayData?.unavailableReason === "PITCH_NOT_APPROVED";
+  const canManageBlocks = Boolean(selectedResource && !isArchived && !pitchNotApproved);
+  // Offline operations do not require online hours or pricing. A saved venue
+  // zone is still required to convert a newly entered local time to an instant.
+  const canCreateBlock = canManageBlocks && Boolean(venueTimeZone);
+  const unavailableReason = isArchived
+    ? "RESOURCE_ARCHIVED"
+    : pitchNotApproved
+      ? "PITCH_NOT_APPROVED"
+      : (monthData?.unavailableReason ?? dayData?.unavailableReason);
   const viewRevision = useRef(0);
   const viewContext = useRef({
     placeId,
@@ -109,7 +119,7 @@ export function PitchOwnerCalendar({
       };
       if (scopeChanged) setExpandedBookingId(null);
     }
-    if (scopeChanged || !canManageBlocks) setBlockEditorPreset(null);
+    if (scopeChanged || !canCreateBlock) setBlockEditorPreset(null);
     if (
       selectedResource &&
       (selection?.id !== selectedResource.id || selection.placeId !== placeId)
@@ -121,7 +131,7 @@ export function PitchOwnerCalendar({
       });
     }
   }, [
-    canManageBlocks,
+    canCreateBlock,
     expandedBookingId,
     placeId,
     resourceId,
@@ -188,7 +198,7 @@ export function PitchOwnerCalendar({
   async function createBlock(submission: PitchScheduleBlockSubmission) {
     if (
       blockSaving ||
-      !canManageBlocks ||
+      !canCreateBlock ||
       !resources.some((item) => item.id === submission.resourceId && !item.archivedAt)
     )
       return;
@@ -229,7 +239,7 @@ export function PitchOwnerCalendar({
   }
 
   function openBlockEditor(slot?: AvailableSlot) {
-    if (!canManageBlocks) return;
+    if (!canCreateBlock || blockSaving) return;
     setBlockEditorPreset(slot ? { startsAt: slot.startsAt, endsAt: slot.endsAt } : {});
   }
 
@@ -301,12 +311,13 @@ export function PitchOwnerCalendar({
                 ? "This field is archived and cannot accept new bookings."
                 : unavailableReason === "PITCH_NOT_APPROVED"
                   ? "This Pitch is not currently approved for bookings."
-                  : "Complete the venue location and field pricing to take reservations."}
+                  : "Complete booking setup to take online reservations."}
             </p>
           ) : null}
           {!venueTimeZone ? (
             <p className="pitch-owner-calendar__notice">
-              Venue time zone is not configured; event times are shown in UTC.
+              Save the venue time zone before adding a phone reservation or block. Existing event
+              times are shown in UTC.
             </p>
           ) : null}
           <div className="pitch-owner-calendar__block-toolbar">
@@ -314,12 +325,12 @@ export function PitchOwnerCalendar({
               className="button button--secondary"
               type="button"
               onClick={() => openBlockEditor()}
-              disabled={blockSaving || !canManageBlocks || Boolean(unavailableReason)}
+              disabled={blockSaving || !canCreateBlock}
             >
               Add phone reservation or block
             </button>
           </div>
-          {blockEditorPreset && canManageBlocks ? (
+          {blockEditorPreset && canCreateBlock ? (
             <PitchScheduleBlockEditor
               key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
               resources={resources}
