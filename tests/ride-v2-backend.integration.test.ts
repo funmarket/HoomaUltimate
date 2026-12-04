@@ -646,4 +646,92 @@ test("R06 competing moderation and Event visibility changes cannot authorize a s
   );
   await json(eventResult, 403);
   assert.equal(await db.rideOffer.count({ where: { matchEventId: visible.id } }), 0);
+
+  const watch = await f.event(f.regular.id);
+  const watchResult = await compete(
+    "Place",
+    (tx) => tx.place.update({ where: { id: f.regular.id }, data: { archivedAt: new Date() } }),
+    () =>
+      f.call(path, f.owner, "POST", {
+        ...offerFields(),
+        productId: "MATCHDAY_RIDE",
+        destination: placeDestination(f.stadium.id),
+        matchEventId: watch.id,
+        compensationTerms: free,
+      }),
+  );
+  const watchError = await json(watchResult, 403);
+  assert.equal(watchError.error.code, "RIDE_MATCH_INACCESSIBLE");
+  assert.equal(await db.rideOffer.count({ where: { matchEventId: watch.id } }), 0);
+});
+
+test("R06 WATCH match references follow Events public venue visibility, not Community membership", async (t) => {
+  const f = await fixture(t);
+  const eventPublicPath = "/api/public/v1/events";
+  const ridePath = `${member}/v2/offers`;
+  const community = await db.community.create({
+    data: {
+      slug: randomUUID(),
+      name: "Private WATCH association fixture",
+      createdByUserId: f.outsider.userId,
+      visibility: "PRIVATE",
+      memberships: { create: { userId: f.outsider.userId, role: "FOUNDER" } },
+    },
+  });
+  f.communityIds.push(community.id);
+  const publicWatch = await f.event(f.pitch.id, {
+    communityId: community.id,
+    createdByUserId: f.outsider.userId,
+    watchDetails: { create: { teamOneName: "Fixture one", teamTwoName: "Fixture two" } },
+  });
+  const publicEvent = await json(await f.call(`${eventPublicPath}/${publicWatch.id}`), 200);
+  assert.equal(publicEvent.id, publicWatch.id);
+  const body = {
+    ...offerFields(),
+    productId: "MATCHDAY_RIDE",
+    destination: placeDestination(f.pitch.id),
+    matchEventId: publicWatch.id,
+    compensationTerms: free,
+  };
+  const created = await json(await f.call(ridePath, f.owner, "POST", body), 201);
+  assert.equal(created.trip.matchEventId, publicWatch.id);
+  const publicRide = await json(await f.call(`${publicApi}/v2/offers/${created.id}`), 200);
+  assert(!("matchEventId" in publicRide));
+
+  const hiddenPlaces = [
+    await f.place("web-hidden pending WATCH", { moderationStatus: "PENDING" }),
+    await f.place("web-hidden rejected WATCH", { moderationStatus: "REJECTED" }),
+    await f.place("web-hidden archived WATCH", { archivedAt: new Date() }),
+  ];
+  const hiddenWatch = [
+    ...(await Promise.all(hiddenPlaces.map((place) => f.event(place.id)))),
+    await f.event(f.regular.id, { placeId: null }),
+  ];
+  for (const event of hiddenWatch) {
+    await json(await f.call(`${eventPublicPath}/${event.id}`), 404);
+    const denied = await json(
+      await f.call(ridePath, f.owner, "POST", { ...body, matchEventId: event.id }),
+      403,
+    );
+    assert.equal(denied.error.code, "RIDE_MATCH_INACCESSIBLE");
+    const rejectedPatch = await json(
+      await f.call(`${ridePath}/${created.id}`, f.owner, "PATCH", {
+        matchEventId: event.id,
+        note: "Denied update must not persist",
+      }),
+      403,
+    );
+    assert.equal(rejectedPatch.error.code, "RIDE_MATCH_INACCESSIBLE");
+  }
+  const completed = await f.event(f.pitch.id, { status: "COMPLETED" });
+  await json(await f.call(`${eventPublicPath}/${completed.id}`), 200);
+  const notPublished = await json(
+    await f.call(ridePath, f.owner, "POST", { ...body, matchEventId: completed.id }),
+    400,
+  );
+  assert.equal(notPublished.error.code, "RIDE_MATCH_CONTEXT_INVALID");
+  const persisted = await db.rideOffer.findMany({ where: { driverUserId: f.owner.userId } });
+  assert.equal(persisted.length, 1);
+  assert.equal(persisted[0]?.matchEventId, publicWatch.id);
+  assert.equal(persisted[0]?.note, null);
 });

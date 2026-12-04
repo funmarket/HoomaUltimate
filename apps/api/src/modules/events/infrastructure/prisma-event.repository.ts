@@ -12,6 +12,12 @@ import type {
   EventRepository,
 } from "../application/event.repository.js";
 
+// WATCH visibility belongs to Events and is independent of Community membership.
+const publicWatchEventWhere = {
+  type: "WATCH",
+  place: { is: { moderationStatus: "APPROVED", archivedAt: null } },
+} as const satisfies Prisma.EventWhereInput;
+
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
   id: true,
   communityId: true,
@@ -76,8 +82,7 @@ export class PrismaEventRepository implements EventRepository {
     if (input.type === "PLAY") return { items: [], nextCursor: null };
     const rows = await this.db.event.findMany({
       where: {
-        type: "WATCH",
-        place: { is: { moderationStatus: "APPROVED", archivedAt: null } },
+        ...publicWatchEventWhere,
         status: "PUBLISHED",
         startsAt: { gte: input.from },
         ...(input.communityId ? { communityId: input.communityId } : {}),
@@ -112,13 +117,7 @@ export class PrismaEventRepository implements EventRepository {
       where: {
         id: eventId,
         status: { in: ["PUBLISHED", "COMPLETED"] },
-        OR: [
-          { type: "PLAY" },
-          {
-            type: "WATCH",
-            place: { is: { moderationStatus: "APPROVED", archivedAt: null } },
-          },
-        ],
+        OR: [{ type: "PLAY" }, publicWatchEventWhere],
       },
       select: publicEventSelect,
     });
@@ -1037,13 +1036,21 @@ export async function lockRideMatchReference(
     FROM "Event" WHERE id = ${eventId} FOR SHARE
   `;
   if (!event) return null;
-  if (event.type !== "PLAY" || event.status !== "PUBLISHED") {
-    return {
-      eventId,
-      placeId: event.placeId,
-      status: event.status,
-      viewerCanAccess: event.type !== "PLAY",
-    };
+  const reference = { eventId, placeId: event.placeId, status: event.status };
+  if (event.status !== "PUBLISHED") {
+    return { ...reference, viewerCanAccess: false };
+  }
+  if (event.type === "WATCH") {
+    if (event.placeId === null) return { ...reference, viewerCanAccess: false };
+
+    // Lock the Event's venue, not just the Ride's selected Place; they may
+    // differ. A moderation/archive change must not race the visibility check.
+    await tx.$queryRaw`SELECT id FROM "Place" WHERE id = ${event.placeId} FOR SHARE`;
+    const visible = await tx.event.findFirst({
+      where: { id: eventId, ...publicWatchEventWhere },
+      select: { id: true },
+    });
+    return { ...reference, viewerCanAccess: visible !== null };
   }
   // Lock existing entitlement rows before reading the Events-owned rule. A newly
   // inserted entitlement can't make an otherwise denied mutation unsafe.
@@ -1062,9 +1069,7 @@ export async function lockRideMatchReference(
     WHERE "eventId" = ${eventId} AND "targetUserId" = ${viewerUserId} FOR SHARE
   `;
   return {
-    eventId,
-    placeId: event.placeId,
-    status: event.status,
+    ...reference,
     viewerCanAccess: await canAccessPlay(tx, eventId, viewerUserId),
   };
 }
