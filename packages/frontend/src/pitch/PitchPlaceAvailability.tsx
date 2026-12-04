@@ -151,7 +151,7 @@ export function PitchPlaceAvailability({
           today={today}
           loading={loadingMonth}
           onMonthChange={selectMonth}
-          onToday={() => selectDate(today)}
+          onToday={() => selectDate(pitchCalendarToday(timeZone))}
           onSelectDate={selectDate}
         />
       ) : null}

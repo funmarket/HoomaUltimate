@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-test("public Pitch detail shows server availability and resource rates for its exact venue", async () => {
+test("public Pitch detail shows server availability and resource rates for its exact venue and resolves Today at click time", async (t) => {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/place-1",
@@ -22,6 +22,7 @@ test("public Pitch detail shows server availability and resource rates for its e
   }
   const { pitchCalendarMonth, pitchCalendarToday } =
     await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-30T22:59:00Z") });
   const date = pitchCalendarToday("Africa/Tunis");
   const month = pitchCalendarMonth(date);
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -37,6 +38,7 @@ test("public Pitch detail shows server availability and resource rates for its e
       });
     }
     if (url.pathname.endsWith("/calendar/day")) {
+      const date = url.searchParams.get("date")!;
       return Response.json({
         resourceId: "field-1",
         resourceName: "North field",
@@ -100,6 +102,24 @@ test("public Pitch detail shows server availability and resource rates for its e
       assert.ok(requests.some((path) => path.includes("/calendar/month?month="))),
     );
     assert.equal(view.queryByRole("button", { name: /reserve/i }), null);
+    fireEvent.click(view.getByRole("button", { name: "Previous month" }));
+    await waitFor(() =>
+      assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-01"))),
+    );
+    await view.findByRole("link", { name: "Reserve this time" });
+    t.mock.timers.setTime(new Date("2030-06-30T23:01:00Z").getTime());
+    const priorJulyReads = requests.filter((path) =>
+      path.endsWith("/calendar/day?date=2030-07-01"),
+    ).length;
+    fireEvent.click(view.getByRole("button", { name: "Today" }));
+    await waitFor(() =>
+      assert.equal(
+        requests.filter((path) => path.endsWith("/calendar/day?date=2030-07-01")).length,
+        priorJulyReads + 1,
+      ),
+    );
+    assert.equal(view.getByRole("button", { pressed: true }).textContent?.trim(), "1");
+    assert.ok(view.getByRole("button", { pressed: true }).classList.contains("is-today"));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -131,6 +151,7 @@ async function checkFieldChange(monthFails: boolean) {
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const monthRequests: string[] = [];
+  const dayRequests: URL[] = [];
   let resolveSecondMonth!: (response: Response) => void;
   const secondMonthResponse = new Promise<Response>((resolve) => (resolveSecondMonth = resolve));
   let cleanupRendered: (() => void) | undefined;
@@ -142,10 +163,11 @@ async function checkFieldChange(monthFails: boolean) {
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  const { pitchCalendarMonth, pitchCalendarToday } =
+  const { pitchCalendarDateLabel, pitchCalendarMonth, pitchCalendarToday } =
     await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
   const date = pitchCalendarToday("Africa/Tunis");
   const month = pitchCalendarMonth(date);
+  const nextDate = `${month}-${date.endsWith("-01") ? "02" : "01"}`;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/calendar/month")) {
@@ -162,6 +184,8 @@ async function checkFieldChange(monthFails: boolean) {
       });
     }
     if (url.pathname.endsWith("/calendar/day")) {
+      dayRequests.push(url);
+      const date = url.searchParams.get("date")!;
       const resourceId = url.pathname.includes("/field-2/") ? "field-2" : "field-1";
       return Response.json({
         resourceId,
@@ -225,6 +249,28 @@ async function checkFieldChange(monthFails: boolean) {
       }) !== null;
 
     await view.findByLabelText("Indoor field schedule");
+    if (monthFails) {
+      const pendingDate = view.getByRole("button", {
+        name: `${pitchCalendarDateLabel(nextDate)}, loading details`,
+      }) as HTMLButtonElement;
+      assert.equal(pendingDate.disabled, false);
+      assert.equal(pendingDate.querySelector(".pitch-owner-calendar__marker"), null);
+      fireEvent.click(pendingDate);
+      await waitFor(() =>
+        assert.ok(
+          dayRequests.some(
+            (url) =>
+              url.pathname.includes("/field-2/") && url.searchParams.get("date") === nextDate,
+          ),
+        ),
+      );
+      await waitFor(() =>
+        assert.match(
+          view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+          new RegExp(nextDate),
+        ),
+      );
+    }
     resolveSecondMonth(
       monthFails
         ? Response.json({ message: "Month unavailable" }, { status: 503 })
@@ -240,6 +286,11 @@ async function checkFieldChange(monthFails: boolean) {
     if (monthFails) {
       await waitFor(() => assert.ok(view.container.querySelector(".error")));
       assert.ok(view.getByLabelText("Indoor field schedule"));
+      const selected = view.getByRole("button", {
+        name: `${pitchCalendarDateLabel(nextDate)}, availability unknown`,
+        pressed: true,
+      });
+      assert.equal(selected.querySelector(".pitch-owner-calendar__marker"), null);
       assert.match(
         view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
         /bookResource=field-2/,
