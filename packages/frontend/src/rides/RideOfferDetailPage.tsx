@@ -14,6 +14,7 @@ import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { rideProductCopy } from "./ride-product-presentation";
+import { rideProductEditHref } from "./ride-product-form-navigation";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
@@ -602,6 +603,12 @@ export function RideOfferDetailPage({
             ) : null}
             {activeBeforeCutoff ? (
               <div className="ride-actions">
+                {version === "v2" ? (
+                  <a className="hooma-outline-control" href={rideProductEditHref("OFFER", offerId)}>
+                    Edit Ride offer
+                  </a>
+                ) : null}
+
                 <button
                   className="ride-button ride-button--primary"
                   type="button"

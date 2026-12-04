@@ -1,0 +1,47 @@
+.ride-product-fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: 14px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.ride-product-fields .ride-form-section {
+  min-inline-size: 0;
+  border-radius: var(--hooma-ui-radius-card);
+}
+
+.ride-product-fields .ride-form-section h2 {
+  margin: 0;
+}
+
+.ride-product-fields .ride-field {
+  min-inline-size: 0;
+}
+
+.ride-product-fields .ride-field :is(input, select, textarea) {
+  min-inline-size: 0;
+  min-block-size: var(--hooma-ui-touch-target);
+}
+
+.ride-product-fields .ride-field :is(input, select, textarea):focus-visible,
+.ride-product-fields .ride-audience-choice input:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.ride-product-fields small {
+  color: var(--hooma-palette-muted);
+  overflow-wrap: anywhere;
+}
+
+.ride-product-waypoint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ride-product-file-name {
+  overflow-wrap: anywhere;
+}

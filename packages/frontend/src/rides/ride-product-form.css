@@ -1,0 +1,36 @@
+.ride-product-form {
+  min-inline-size: 0;
+}
+
+.ride-product-form__section,
+.ride-product-form__review,
+.ride-product-form__review > div {
+  display: grid;
+  min-inline-size: 0;
+  gap: 10px;
+}
+
+.ride-product-form__section {
+  gap: 16px;
+}
+
+.ride-product-form__review {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+}
+
+.ride-product-form__review > div {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  overflow-wrap: anywhere;
+}
+
+.ride-product-form__review dt {
+  font-weight: 650;
+}
+
+.ride-product-form__review dd {
+  margin: 0;
+}

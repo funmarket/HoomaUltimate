@@ -61,6 +61,8 @@ import {
   RideProductPage,
   RideProductBrowsePage,
   RideProductDetailPage,
+  RideProductEditPage,
+  resolveRideProductRoute,
   legacyRideHubDestination,
   TeamDetailPage,
   TeamEditPage,
@@ -71,6 +73,7 @@ import {
 } from "@hooma/frontend";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
 import { HomePage } from "../../home/HomePage";
+import { RideFormAppearance } from "../../settings/RideFormAppearance";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
@@ -285,12 +288,32 @@ function RideOfferDetailRoute() {
 
 function RideOfferEditRoute() {
   const { offerId } = useParams();
-  return <RideOfferCreatePage offerId={requiredParam("offerId", offerId)} />;
+  const id = requiredParam("offerId", offerId);
+  const { search } = useLocation();
+  if (new URLSearchParams(search).get("version") === "v2") {
+    return (
+      <AuthenticatedRideForm>
+        {(account) => <RideProductEditPage key={`${account}:offer:${id}`} actor="OFFER" id={id} />}
+      </AuthenticatedRideForm>
+    );
+  }
+  return <RideOfferCreatePage offerId={id} />;
 }
 
 function RideRequestEditRoute() {
   const { requestId } = useParams();
-  return <RideRequestCreatePage requestId={requiredParam("requestId", requestId)} />;
+  const id = requiredParam("requestId", requestId);
+  const { search } = useLocation();
+  if (new URLSearchParams(search).get("version") === "v2") {
+    return (
+      <AuthenticatedRideForm>
+        {(account) => (
+          <RideProductEditPage key={`${account}:request:${id}`} actor="REQUEST" id={id} />
+        )}
+      </AuthenticatedRideForm>
+    );
+  }
+  return <RideRequestCreatePage requestId={id} />;
 }
 
 function RideRequestDetailRoute() {
@@ -324,13 +347,46 @@ function RideHubRoute() {
   );
 }
 
+function AuthenticatedRideForm({ children }: { children: (account: string) => React.ReactNode }) {
+  const location = useLocation();
+  const { authenticationHref } = useHoomaFrontend();
+  const { me, loading, error } = useAccount();
+  if (loading)
+    return (
+      <p role="status" className="status">
+        Loading account…
+      </p>
+    );
+  if (me)
+    return (
+      <>
+        <RideFormAppearance key={me.id} />
+        {children(me.id)}
+      </>
+    );
+  if (error)
+    return (
+      <p role="alert" className="status">
+        {error}
+      </p>
+    );
+  const href = authenticationHref(location.pathname + location.search);
+  return href ? <Navigate to={href} replace /> : <p className="status">Authentication required.</p>;
+}
+
 function RideProductRoute() {
   const { product } = useParams();
   const { search } = useLocation();
-  const actor = new URLSearchParams(search).getAll("actor");
-  return (
-    <RideProductPage product={product} actor={actor.length > 1 ? "invalid" : (actor[0] ?? null)} />
-  );
+  const actors = new URLSearchParams(search).getAll("actor");
+  const actor = actors.length > 1 ? "invalid" : (actors[0] ?? null);
+  if (resolveRideProductRoute(product, actor).kind === "actor") {
+    return (
+      <AuthenticatedRideForm>
+        {(account) => <RideProductPage key={account} product={product} actor={actor} />}
+      </AuthenticatedRideForm>
+    );
+  }
+  return <RideProductPage product={product} actor={actor} />;
 }
 
 function RideDiscoveryRoute({ side }: { side: "offers" | "requests" }) {

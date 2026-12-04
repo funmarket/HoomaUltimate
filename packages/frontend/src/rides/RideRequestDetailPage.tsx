@@ -5,6 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { rideProductCopy } from "./ride-product-presentation";
+import { rideProductEditHref } from "./ride-product-form-navigation";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -249,6 +250,14 @@ export function RideRequestDetailPage({
           ) : null}
           {isOwner ? (
             <div className="ride-actions">
+              {canEdit && version === "v2" ? (
+                <a
+                  className="hooma-outline-control"
+                  href={rideProductEditHref("REQUEST", requestId)}
+                >
+                  Edit Ride request
+                </a>
+              ) : null}
               {canEdit && version === "legacy" ? (
                 <>
                   <a

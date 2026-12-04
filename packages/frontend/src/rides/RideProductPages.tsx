@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { RideProductId } from "@hooma/contracts/ride-products";
 import { RideActivity, rideActivityBrowseHref } from "./RideActivity";
+import { RideProductCreatePage } from "./RideProductFormPage";
 import type { RideActivitySide } from "./ride-activity-data";
 import {
   resolveRideProductRoute,
@@ -48,36 +49,30 @@ export function RideProductPage({
       </RideBoundary>
     );
   }
+  if (route.kind === "actor") {
+    return <RideProductCreatePage product={route.product} actor={route.actor} />;
+  }
   return (
     <RideBoundary title={title}>
       <p>{description}</p>
-      {route.kind === "chooser" ? (
-        <div className="ride-hub__feed-controls">
-          {route.actors.map((value) => (
-            <Link className={control} key={value} to={rideProductHref(route.product, value)}>
-              {value === "OFFER" ? "Offer seats" : "Request a lift"}
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <>
-          <p>
-            {route.actor === "OFFER" ? "Offer seats" : "Request a lift"} with {title}. The new
-            posting form is not available yet.
-          </p>
-          <div className="ride-hub__feed-controls">
-            <Link
-              className={control}
-              to={rideActivityBrowseHref(
-                route.actor === "OFFER" ? "offers" : "requests",
-                route.product,
-              )}
-            >
-              Browse {route.actor === "OFFER" ? "offers" : "requests"} for {title}
-            </Link>
-          </div>
-        </>
-      )}
+      <div className="ride-hub__feed-controls">
+        {route.actors.map((value) => (
+          <Link className={control} key={value} to={rideProductHref(route.product, value)}>
+            {value === "OFFER" ? "Offer seats" : "Request a lift"}
+          </Link>
+        ))}
+      </div>
+      <div className="ride-hub__feed-controls">
+        {route.actors.map((value) => (
+          <Link
+            className={control}
+            key={value}
+            to={rideActivityBrowseHref(value === "OFFER" ? "offers" : "requests", route.product)}
+          >
+            Browse {value === "OFFER" ? "offers" : "requests"} for {title}
+          </Link>
+        ))}
+      </div>
     </RideBoundary>
   );
 }

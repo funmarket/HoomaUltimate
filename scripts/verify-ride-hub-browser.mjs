@@ -261,8 +261,12 @@ try {
   await page.goto(base + "/rides/matchday");
   await page.waitForURL("**/rides/product/MATCHDAY_RIDE");
   await page.getByRole("link", { name: "Offer seats" }).click();
-  await page.waitForURL("**/rides/product/MATCHDAY_RIDE?actor=OFFER");
-  assert.equal(await page.locator("form").count(), 0);
+  await page.waitForURL(
+    (url) =>
+      url.pathname === "/register" &&
+      url.searchParams.get("returnTo") === "/rides/product/MATCHDAY_RIDE?actor=OFFER",
+  );
+  await page.goto(base + "/rides/product/MATCHDAY_RIDE");
   await page.getByRole("link", { name: /Browse offers for Match Day/ }).click();
   await page.waitForURL("**/rides/offers?view=activity&product=MATCHDAY_RIDE");
   await page.getByText(/Review pitch/).waitFor();
@@ -538,6 +542,11 @@ try {
     };
     window.invokeFixtureTelegramBack = () => back?.();
   }, base);
+  const tgLogin = await tg.request.post(base + "/api/public/v1/auth/login", {
+    headers: { origin: base },
+    data: { loginUsername: process.env.R07_TEST_USERNAME, password: process.env.R07_TEST_PASSWORD },
+  });
+  assert.equal(tgLogin.status(), 200, await tgLogin.text());
   const tgPage = await tg.newPage();
   await rendered(tgPage, 393, "system", "telegram-compatible-393-system.png", "Split Gas");
   assert.equal(await tgPage.locator("html").getAttribute("data-telegram-runtime"), "active");
@@ -549,6 +558,7 @@ try {
   );
   await tgPage.getByRole("link", { name: /On My Way/ }).click();
   await tgPage.waitForURL("**/rides/product/ON_MY_WAY?actor=OFFER");
+  await tgPage.getByRole("heading", { name: "Create On My Way" }).waitFor();
   await tgPage.waitForFunction(() => document.documentElement.dataset.testBack === "shown");
   await tgPage.evaluate(() => window.invokeFixtureTelegramBack());
   await tgPage.waitForURL((url) => url.pathname.replace(/\/+$/, "") === "/rides");

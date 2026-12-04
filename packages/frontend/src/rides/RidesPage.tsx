@@ -7,4 +7,5 @@ export { RideRequestsPage } from "./RideRequestsPage";
 export { RideRequestDetailPage } from "./RideRequestDetailPage";
 export { RideRequestCreatePage } from "./RideRequestCreatePage";
 export * from "./RideProductPages";
-export { legacyRideHubDestination } from "./ride-product-presentation";
+export { RideProductEditPage } from "./RideProductFormPage";
+export { legacyRideHubDestination, resolveRideProductRoute } from "./ride-product-presentation";
