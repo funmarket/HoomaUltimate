@@ -40,6 +40,10 @@ class MarkerFake {
   addTo() {
     return this;
   }
+  remove() {
+    this.removed = true;
+    return this;
+  }
   on(name, callback) {
     this.handlers[name] = callback;
   }
@@ -92,47 +96,43 @@ const choose = async (view, method) =>
   });
 
 for (const method of ["click", "drag", "center", "gps"]) {
-  for (const upstream of ["reject", "null", "pending", "malformed"]) {
-    test(`map/GPS ${method} preserves entered description with ${upstream} reverse lookup`, async () => {
-      const committed = [];
-      Object.defineProperty(navigator, "geolocation", {
-        configurable: true,
-        value: {
-          getCurrentPosition(done) {
-            done({ coords: { latitude: 36, longitude: 10 } });
-          },
+  test(`${method} selection reverse-resolves and confirms the same coordinates`, async () => {
+    const committed = [];
+    const reversed = [];
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition(done) {
+          done({ coords: { latitude: 36, longitude: 10 } });
         },
-      });
-      const view = render(
-        React.createElement(OsmLocationPicker, {
-          initial: null,
-          initialLabel: "Entered destination",
-          preserveLabelOnMove: true,
-          labelMaxLength: 160,
-          searchLocations: async () => [],
-          reverseLocation: () =>
-            upstream === "reject"
-              ? Promise.reject(new Error("503"))
-              : upstream === "pending"
-                ? new Promise(() => {})
-                : Promise.resolve(upstream === "null" ? null : {}),
-          onConfirm: (point, label) => committed.push({ ...point, label }),
-          onCancel() {},
-        }),
-      );
-      try {
-        await choose(view, method);
-        assert.equal(view.getByText("Confirm location").disabled, false);
-        fireEvent.click(view.getByText("Confirm location"));
-        fireEvent.click(view.getByText("Confirm location"));
-        assert.deepEqual(committed, [
-          { latitude: 36, longitude: 10, label: "Entered destination" },
-        ]);
-      } finally {
-        cleanup();
-      }
+      },
     });
-  }
+    const view = render(
+      React.createElement(OsmLocationPicker, {
+        initial: null,
+        searchLocations: async () => [],
+        reverseLocation: async (latitude, longitude) => {
+          reversed.push({ latitude, longitude });
+          return { latitude, longitude, label: `Point ${latitude}, ${longitude}` };
+        },
+        onConfirm: (point, label) => committed.push({ ...point, label }),
+        onCancel() {},
+      }),
+    );
+    try {
+      await choose(view, method);
+      await waitFor(() =>
+        assert.equal(view.getByLabelText("Address or place").value, "Point 36, 10"),
+      );
+      assert.equal(view.getByText("Confirm location").disabled, false);
+      fireEvent.click(view.getByText("Confirm location"));
+      assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "Point 36, 10" }]);
+      assert.ok(reversed.length >= 1);
+      assert.deepEqual(reversed.at(-1), { latitude: 36, longitude: 10 });
+    } finally {
+      cleanup();
+    }
+  });
 }
 
 test("search results remain confirmable after map initialization fails and map error stays visible", async () => {
@@ -164,30 +164,137 @@ test("search results remain confirmable after map initialization fails and map e
   }
 });
 
-test("private moved points require a fresh explicit description and enforce its length", async () => {
+test("map selection resolves a readable address and confirms that address with its coordinates", async () => {
+  const reverseCalls = [];
+  const committed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => {
+        reverseCalls.push({ latitude, longitude });
+        return { latitude, longitude, label: "Tunis, Tunisia" };
+      },
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10.18, lat: 36.8 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Address or place").value, "Tunis, Tunisia"),
+    );
+    assert.deepEqual(reverseCalls, [{ latitude: 36.8, longitude: 10.18 }]);
+    assert.equal(view.queryByLabelText("Location description"), null);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(committed, [{ latitude: 36.8, longitude: 10.18, label: "Tunis, Tunisia" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("search opens with the entered address and selected result replaces the saved label and point", async () => {
+  const searched = [];
+  const committed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 36.8, longitude: 10.18 },
+      initialLabel: "Typed destination",
+      searchLocations: async (query) => {
+        searched.push(query);
+        return [{ latitude: 36.81, longitude: 10.19, label: "Resolved destination" }];
+      },
+      reverseLocation: async () => null,
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    const input = view.getByLabelText("Address or place");
+    assert.equal(input.value, "Typed destination");
+    fireEvent.click(view.getByText("Search"));
+    await view.findByText("Resolved destination");
+    fireEvent.click(view.getByText("Resolved destination"));
+    await waitFor(() => assert.equal(input.value, "Resolved destination"));
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(searched, ["Typed destination"]);
+    assert.deepEqual(committed, [
+      { latitude: 36.81, longitude: 10.19, label: "Resolved destination" },
+    ]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("private pickup selection uses the authenticated Ride reverse-location endpoint", async () => {
+  const previousFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async (input, init = {}) => {
+    requested.push({ url: String(input), init });
+    return Response.json({ latitude: 36.8, longitude: 10.18, label: "Private pickup address" });
+  };
+  let saved;
+  function Form() {
+    const [value, setValue] = React.useState(null);
+    saved = value;
+    return React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(RidePrivateLocationSelector, {
+        title: "Private pickup point",
+        value,
+        onChange: setValue,
+      }),
+    );
+  }
+  const before = maps.length;
+  const view = render(React.createElement(Form));
+  try {
+    fireEvent.click(view.getByText("Choose private pickup point"));
+    await view.findByLabelText("Address or place");
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.equal(typeof maps.at(-1).handlers.click, "function");
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10.18, lat: 36.8 } }));
+    await waitFor(() => assert.ok(requested.length));
+    assert.equal(requested[0].url, "http://localhost/api/v1/rides/locations/reverse");
+    assert.deepEqual(JSON.parse(requested[0].init.body), {
+      latitude: 36.8,
+      longitude: 10.18,
+    });
+    assert.equal(view.getByLabelText("Address or place").value, "Private pickup address");
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(saved, {
+      latitude: 36.8,
+      longitude: 10.18,
+      label: "Private pickup address",
+    });
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("private moved points use the reverse-resolved address instead of retaining a stale label", async () => {
   const committed = [];
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: { latitude: 1, longitude: 2 },
       initialLabel: "Old address",
       searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: "New address",
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
   );
   try {
     await choose(view, "click");
-    assert.equal(view.getByText("Confirm location").disabled, true);
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "A".repeat(241) },
-    });
-    assert.equal(view.getByText("Confirm location").disabled, true);
-    assert.match(view.getByRole("alert").textContent, /240/);
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "Beside the blue gate" },
-    });
+    await waitFor(() => assert.equal(view.getByLabelText("Address or place").value, "New address"));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "Beside the blue gate" }]);
+    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "New address" }]);
   } finally {
     cleanup();
   }
@@ -199,8 +306,12 @@ test("invalid coordinates never become confirmable and zero coordinates remain v
     React.createElement(OsmLocationPicker, {
       initial: null,
       initialLabel: "Description",
-      preserveLabelOnMove: true,
       searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: `Point ${latitude}, ${longitude}`,
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
@@ -209,8 +320,9 @@ test("invalid coordinates never become confirmable and zero coordinates remain v
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 91 } }));
     assert.equal(view.getByText("Confirm location").disabled, true);
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 0, lat: 0 } }));
+    await waitFor(() => assert.equal(view.getByLabelText("Address or place").value, "Point 0, 0"));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [{ latitude: 0, longitude: 0, label: "Description" }]);
+    assert.deepEqual(committed, [{ latitude: 0, longitude: 0, label: "Point 0, 0" }]);
   } finally {
     cleanup();
   }
@@ -295,9 +407,53 @@ test("private selector handles expired search authentication through the existin
   }
 });
 
+test("private point reverse lookup preserves authentication handling", async () => {
+  const previousFetch = globalThis.fetch;
+  let signIns = 0;
+  globalThis.fetch = async () =>
+    Response.json(
+      { error: { code: "AUTH_REQUIRED", message: "Sign in required" } },
+      { status: 401 },
+    );
+  const before = maps.length;
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      {
+        transport: {
+          baseUrl: "http://localhost",
+          onAuthenticationRequired() {
+            signIns++;
+          },
+        },
+      },
+      React.createElement(RidePrivateLocationSelector, {
+        title: "Private pickup",
+        value: null,
+        onChange() {},
+      }),
+    ),
+  );
+  try {
+    fireEvent.click(view.getByText("Choose private pickup"));
+    await view.findByLabelText("Address or place");
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() => assert.equal(signIns, 1));
+    assert.match(view.getByRole("alert").textContent, /Sign in required/);
+    assert.equal(view.getByText("Confirm location").disabled, true);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test("custom destination keeps its text, saves a point, and clears it when destination text changes", async () => {
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () => Response.json([]);
+  globalThis.fetch = async (input) =>
+    String(input).includes("locations/reverse")
+      ? Response.json({ latitude: 36, longitude: 10, label: "Resolved venue" })
+      : Response.json([]);
   let destination;
   function Form() {
     const [value, setValue] = React.useState({
@@ -318,8 +474,11 @@ test("custom destination keeps its text, saves a point, and clears it when desti
     fireEvent.click(view.getByText("Choose on map"));
     await view.findByText("Confirm location");
     await choose(view, "click");
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Address or place").value, "Resolved venue"),
+    );
     fireEvent.click(view.getByText("Confirm location"));
-    assert.equal(destination.customDestinationLabel, "Entered venue");
+    assert.equal(destination.customDestinationLabel, "Resolved venue");
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
     fireEvent.change(view.getByLabelText("Destination address or place"), {
       target: { value: "Different venue" },
@@ -348,6 +507,11 @@ test("search failure without WebGL remains visible and GPS still supplies a poin
       searchLocations: async () => {
         throw new Error("503");
       },
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: "Resolved current location",
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
@@ -358,11 +522,13 @@ test("search failure without WebGL remains visible and GPS still supplies a poin
     await view.findByText(/Address search is unavailable/);
     assert.ok(view.getByText(/Map unavailable/));
     fireEvent.click(view.getByText("Use current location"));
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "My chosen point" },
-    });
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Address or place").value, "Resolved current location"),
+    );
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [{ latitude: 0, longitude: 0, label: "My chosen point" }]);
+    assert.deepEqual(committed, [
+      { latitude: 0, longitude: 0, label: "Resolved current location" },
+    ]);
   } finally {
     mapFails = false;
     cleanup();
@@ -384,6 +550,11 @@ test("obsolete searches cannot replace a later GPS selection or survive unmount"
     React.createElement(OsmLocationPicker, {
       initial: null,
       searchLocations: () => pending.promise,
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: "GPS address",
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
@@ -392,15 +563,13 @@ test("obsolete searches cannot replace a later GPS selection or survive unmount"
     fireEvent.change(view.getByLabelText("Address or place"), { target: { value: "Find" } });
     fireEvent.click(view.getByText("Search"));
     fireEvent.click(view.getByText("Use current location"));
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "GPS description" },
-    });
     await act(async () =>
       pending.resolve([{ label: "Obsolete candidate", latitude: 1, longitude: 2 }]),
     );
     assert.equal(view.queryByRole("button", { name: "Obsolete candidate" }), null);
+    await waitFor(() => assert.equal(view.getByLabelText("Address or place").value, "GPS address"));
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "GPS description" }]);
+    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "GPS address" }]);
     view.unmount();
     assert.equal(maps.at(-1).removed, true);
   } finally {
@@ -408,7 +577,7 @@ test("obsolete searches cannot replace a later GPS selection or survive unmount"
   }
 });
 
-test("entering a description while GPS is pending does not discard the requested coordinates", async () => {
+test("editing the search query invalidates a pending GPS response", async () => {
   let finishGps;
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
@@ -423,25 +592,28 @@ test("entering a description while GPS is pending does not discard the requested
     React.createElement(OsmLocationPicker, {
       initial: null,
       searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: `GPS ${latitude}, ${longitude}`,
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
   );
   try {
     fireEvent.click(view.getByText("Use current location"));
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "By the gate" },
-    });
+    fireEvent.change(view.getByLabelText("Address or place"), { target: { value: "Tunis" } });
     act(() => finishGps({ coords: { latitude: 36, longitude: 10 } }));
-    assert.equal(view.getByText("Confirm location").disabled, false);
-    fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "By the gate" }]);
+    assert.equal(view.getByText("Confirm location").disabled, true);
+    assert.equal(view.getByLabelText("Address or place").value, "Tunis");
+    assert.deepEqual(committed, []);
   } finally {
     cleanup();
   }
 });
 
-test("a new private-point description entered during GPS selection is preserved", async () => {
+test("GPS reverse-resolves a replacement for a saved private point", async () => {
   let finishGps;
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
@@ -457,21 +629,24 @@ test("a new private-point description entered during GPS selection is preserved"
       initial: { latitude: 1, longitude: 2 },
       initialLabel: "Old private point",
       searchLocations: async () => [],
+      reverseLocation: async (latitude, longitude) => ({
+        latitude,
+        longitude,
+        label: "New private point",
+      }),
       onConfirm: (point, label) => committed.push({ ...point, label }),
       onCancel() {},
     }),
   );
   try {
     fireEvent.click(view.getByText("Use current location"));
-    fireEvent.change(view.getByLabelText("Location description"), {
-      target: { value: "New private point description" },
-    });
     act(() => finishGps({ coords: { latitude: 36, longitude: 10 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Address or place").value, "New private point"),
+    );
     assert.equal(view.getByText("Confirm location").disabled, false);
     fireEvent.click(view.getByText("Confirm location"));
-    assert.deepEqual(committed, [
-      { latitude: 36, longitude: 10, label: "New private point description" },
-    ]);
+    assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "New private point" }]);
   } finally {
     cleanup();
   }

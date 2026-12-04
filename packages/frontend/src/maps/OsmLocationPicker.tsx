@@ -20,18 +20,19 @@ function validPoint(point: MapPoint): boolean {
 export function OsmLocationPicker({
   initial,
   initialLabel,
-  preserveLabelOnMove = false,
-  labelMaxLength = 240,
   searchLocations,
+  reverseLocation,
   searchErrorMessage,
   onConfirm,
   onCancel,
 }: {
   readonly initial: MapPoint | null;
   readonly initialLabel?: string | null;
-  readonly preserveLabelOnMove?: boolean;
-  readonly labelMaxLength?: number;
   readonly searchLocations: (query: string) => Promise<readonly LocationSearchResult[]>;
+  readonly reverseLocation: (
+    latitude: number,
+    longitude: number,
+  ) => Promise<LocationSearchResult | null>;
   readonly searchErrorMessage?: (reason: unknown) => string;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
@@ -43,55 +44,78 @@ export function OsmLocationPicker({
   const activeRef = useRef(false);
   const selectionVersion = useRef(0);
   const confirmedVersion = useRef<number | null>(null);
-  const labelEditedSinceSelection = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(
     initial && validPoint(initial) ? initial : null,
   );
   const [label, setLabel] = useState(initialLabel ?? "");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialLabel ?? "");
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
+  const [resolving, setResolving] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
-  const labelTooLong = label.trim().length > labelMaxLength;
-  const canConfirm = point !== null && label.trim().length > 0 && !labelTooLong;
+  const canConfirm = point !== null && label.trim().length > 0 && !resolving;
 
-  // Selecting coordinates never calls a geocoder. Map presentation is optional.
   function selectPoint(next: MapPoint, candidateLabel?: string) {
     if (!activeRef.current) return;
     if (!validPoint(next)) {
       setError("Choose valid coordinates within the map's latitude range.");
       return;
     }
-    const longitude = ((((next.longitude + 180) % 360) + 360) % 360) - 180;
+    const longitude =
+      next.longitude >= -180 && next.longitude <= 180
+        ? next.longitude
+        : ((((next.longitude + 180) % 360) + 360) % 360) - 180;
     const normalized = { latitude: next.latitude, longitude };
-    selectionVersion.current++;
+    const version = ++selectionVersion.current;
     setPoint(normalized);
     setResults([]);
     setError("");
-    const moved =
-      point && (point.latitude !== normalized.latitude || point.longitude !== longitude);
-    const preserveEditedLabel = labelEditedSinceSelection.current;
+
     if (candidateLabel !== undefined) {
-      if (!preserveLabelOnMove || !label.trim()) setLabel(candidateLabel);
-    } else if (!preserveLabelOnMove && moved && !preserveEditedLabel) {
-      // A description of a saved/search-selected private point cannot silently
-      // become the description of a different point unless the user entered a
-      // new description while an asynchronous selection was pending.
+      setLabel(candidateLabel.trim());
+      setSearch(candidateLabel.trim());
+      setResolving(false);
+    } else {
       setLabel("");
+      setSearch("");
+      setResolving(true);
+      void reverseLocation(normalized.latitude, normalized.longitude)
+        .then((result) => {
+          if (!activeRef.current || version !== selectionVersion.current) return;
+          if (result && typeof result.label === "string" && result.label.trim()) {
+            const resolvedLabel = result.label.trim();
+            setLabel(resolvedLabel);
+            setSearch(resolvedLabel);
+          } else {
+            setError(
+              "Could not resolve this point to an address. Search for a place or try again.",
+            );
+          }
+        })
+        .catch((reason) => {
+          if (activeRef.current && version === selectionVersion.current)
+            setError(
+              searchErrorMessage?.(reason) ??
+                "Address lookup is unavailable. Search for a place or try again.",
+            );
+        })
+        .finally(() => {
+          if (activeRef.current && version === selectionVersion.current) setResolving(false);
+        });
     }
-    labelEditedSinceSelection.current = false;
+
     const map = mapRef.current;
     if (!map) return;
     if (!markerRef.current) {
       markerRef.current = new Marker({ draggable: true })
-        .setLngLat([longitude, next.latitude])
+        .setLngLat([longitude, normalized.latitude])
         .addTo(map);
       markerRef.current.on("dragend", () => {
         const position = markerRef.current?.getLngLat();
         if (position) selectRef.current?.({ longitude: position.lng, latitude: position.lat });
       });
-    } else markerRef.current.setLngLat([longitude, next.latitude]);
+    } else markerRef.current.setLngLat([longitude, normalized.latitude]);
   }
 
   useEffect(() => {
@@ -132,6 +156,7 @@ export function OsmLocationPicker({
         setMapReady(true);
       }
     } catch {
+      map?.remove();
       mapRef.current = null;
       setMapReady(false);
       setMapError("Map unavailable. You can still search for an address or use GPS.");
@@ -148,11 +173,22 @@ export function OsmLocationPicker({
 
   async function findLocations() {
     if (!activeRef.current) return;
+    const query = search.trim();
     setError("");
     setResults([]);
+    setPoint(null);
+    setLabel("");
+    markerRef.current?.remove();
+    markerRef.current = null;
     const version = ++selectionVersion.current;
+    setResolving(Boolean(query));
+    if (!query) {
+      setResolving(false);
+      setError("Enter an address or place to search.");
+      return;
+    }
     try {
-      const matches = await searchLocations(search.trim());
+      const matches = await searchLocations(query);
       if (!activeRef.current || version !== selectionVersion.current) return;
       if (
         !Array.isArray(matches) ||
@@ -176,6 +212,8 @@ export function OsmLocationPicker({
           searchErrorMessage?.(reason) ??
             "Address search is unavailable. You can still choose a map point or use GPS.",
         );
+    } finally {
+      if (activeRef.current && version === selectionVersion.current) setResolving(false);
     }
   }
 
@@ -183,6 +221,7 @@ export function OsmLocationPicker({
     if (!activeRef.current) return;
     setError("");
     const requestedVersion = ++selectionVersion.current;
+    setResolving(false);
     if (!navigator.geolocation) {
       setError("Current location is not available on this device.");
       return;
@@ -191,8 +230,11 @@ export function OsmLocationPicker({
       (position) => {
         if (!activeRef.current || requestedVersion !== selectionVersion.current) return;
         const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        if (validPoint(next))
-          mapRef.current?.flyTo({ center: [next.longitude, next.latitude], zoom: 16 });
+        if (!validPoint(next)) {
+          setError("Current location returned invalid coordinates. Choose a map point instead.");
+          return;
+        }
+        mapRef.current?.flyTo({ center: [next.longitude, next.latitude], zoom: 16 });
         selectRef.current?.(next);
       },
       () => {
@@ -207,10 +249,7 @@ export function OsmLocationPicker({
 
   return (
     <div className="osm-location-picker">
-      <p>
-        Choose a map point, use GPS, or search for an address. Then confirm the location and
-        description.
-      </p>
+      <p>Search an address or place, tap the map, or use GPS. Then confirm the location.</p>
       <div className="osm-location-picker__search">
         <label className="osm-location-picker__field">
           <span>Address or place</span>
@@ -221,6 +260,12 @@ export function OsmLocationPicker({
               selectionVersion.current++;
               setSearch(event.target.value);
               setResults([]);
+              setPoint(null);
+              setLabel("");
+              setResolving(false);
+              setError("");
+              markerRef.current?.remove();
+              markerRef.current = null;
             }}
             onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
               if (event.key === "Enter") {
@@ -230,7 +275,11 @@ export function OsmLocationPicker({
             }}
           />
         </label>
-        <button type="button" disabled={!search.trim()} onClick={() => void findLocations()}>
+        <button
+          type="button"
+          disabled={!search.trim() || resolving}
+          onClick={() => void findLocations()}
+        >
           Search
         </button>
       </div>
@@ -241,8 +290,8 @@ export function OsmLocationPicker({
               <button
                 type="button"
                 onClick={() => {
-                  selectRef.current?.(result, result.label);
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
+                  selectRef.current?.(result, result.label);
                 }}
               >
                 {result.label}
@@ -258,24 +307,6 @@ export function OsmLocationPicker({
         aria-label="Choose location on map"
       />
       {mapError ? <p role="alert">{mapError}</p> : null}
-      <label className="osm-location-picker__field">
-        <span>Location description</span>
-        <input
-          value={label}
-          maxLength={labelMaxLength}
-          onChange={(event) => {
-            confirmedVersion.current = null;
-            labelEditedSinceSelection.current = true;
-            setLabel(event.target.value);
-          }}
-        />
-      </label>
-      <p>
-        Describe the selected point in your own words. This description is not a verified address.
-      </p>
-      {labelTooLong ? (
-        <p role="alert">Use a description of {labelMaxLength} characters or fewer.</p>
-      ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="osm-location-picker__actions">
         <button type="button" className="osm-location-picker__button" onClick={useCurrentLocation}>

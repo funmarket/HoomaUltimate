@@ -42,6 +42,7 @@ export function RidePrivateLocationSelector({
             initial={value ? { latitude: value.latitude, longitude: value.longitude } : null}
             initialLabel={value?.label ?? null}
             searchLocations={api.searchLocations}
+            reverseLocation={api.reverseLocation}
             searchErrorMessage={(reason) =>
               protectedError(
                 reason,

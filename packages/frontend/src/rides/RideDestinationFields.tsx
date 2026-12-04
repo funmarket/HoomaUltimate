@@ -185,8 +185,7 @@ export function RideDestinationFields({
                 initial={destination.customDestinationLocation ?? null}
                 initialLabel={destination.customDestinationLabel}
                 searchLocations={rideApi.searchLocations}
-                preserveLabelOnMove
-                labelMaxLength={160}
+                reverseLocation={rideApi.reverseLocation}
                 searchErrorMessage={(reason) =>
                   protectedError(
                     reason,
