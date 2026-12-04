@@ -23,6 +23,39 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 const contexts = [];
+const pageErrors = [];
+const appConsoleErrors = [];
+const retiredArtworkRequests = [];
+const historyArtworkFailures = [];
+const retainedHistory = /^\/rides\/icons\/my-rides-(160|256)\.webp$/;
+async function newRideContext(options) {
+  const context = await browser.newContext(options);
+  contexts.push(context);
+  context.on("page", (page) => {
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (message) => {
+      // The scenario deliberately exercises HTTP errors and aborted banner requests.
+      // Static Ride artwork has its own network and decode assertions.
+      if (message.type() === "error" && !message.text().startsWith("Failed to load resource:"))
+        appConsoleErrors.push(message.text());
+    });
+  });
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin === base &&
+      (url.pathname === "/rides/on-my-way-banner.png" ||
+        (url.pathname.startsWith("/rides/icons/") && !retainedHistory.test(url.pathname)))
+    )
+      retiredArtworkRequests.push(url.pathname);
+  });
+  context.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.origin === base && retainedHistory.test(url.pathname) && response.status() >= 400)
+      historyArtworkFailures.push(`${response.status()} ${url.pathname}`);
+  });
+  return context;
+}
 const record = [];
 const titles = [
   "Match Day Ride",
@@ -168,8 +201,7 @@ async function rendered(page, width, appearance, file, expectedProduct = "Match 
 }
 try {
   for (const appearance of appearances) {
-    const context = await browser.newContext({ colorScheme: "dark" });
-    contexts.push(context);
+    const context = await newRideContext({ colorScheme: "dark" });
     await context.addInitScript(
       (value) => localStorage.setItem("hooma-web-appearance", value),
       appearance,
@@ -182,14 +214,11 @@ try {
       await rendered(page, 1440, appearance, "web-desktop-1440-carbon-dark.png");
     await context.close();
   }
-  const context = await browser.newContext({
+  const context = await newRideContext({
     viewport: { width: 390, height: 844 },
     colorScheme: "dark",
   });
-  contexts.push(context);
   const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(base + "/rides");
   await page.getByText(/Test pickup area.*Review pitch/).waitFor();
   await page.getByRole("link", { name: /Legacy stop/ }).click();
@@ -305,6 +334,10 @@ try {
   await page.goto(base + "/rides");
   await page.getByRole("link", { name: /My Rides/ }).click();
   await page.getByText("Legacy stop", { exact: false }).first().waitFor();
+  const historyIcon = page.locator(".ride-recent-card__avatar img").first();
+  await historyIcon.waitFor();
+  await historyIcon.evaluate((image) => image.decode());
+  assert(await historyIcon.evaluate((image) => image.naturalWidth > 0));
   await page.getByRole("button", { name: "Show Ride products" }).click();
   const productOffer = page.getByRole("article").filter({ hasText: "Review pitch" });
   await productOffer.getByText("Review pitch", { exact: true }).waitFor();
@@ -318,8 +351,7 @@ try {
   await page.getByRole("heading", { name: "Manage this Ride" }).waitFor();
   const offerDetailUrl = page.url();
   const offerPath = new URL(offerDetailUrl).pathname;
-  const passenger = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  contexts.push(passenger);
+  const passenger = await newRideContext({ viewport: { width: 390, height: 844 } });
   const signup = await passenger.request.post(base + "/api/public/v1/auth/register", {
     headers: { origin: base },
     data: {
@@ -358,8 +390,7 @@ try {
   await passengerPage.getByText("Disposable confidential meeting point", { exact: true }).waitFor();
   assert.equal(await passengerPage.getByRole("heading", { name: "Manage this Ride" }).count(), 0);
 
-  const guest = await browser.newContext();
-  contexts.push(guest);
+  const guest = await newRideContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(offerDetailUrl);
   await guestPage
@@ -386,16 +417,14 @@ try {
     path: join(root, "web-phone-390-activity-viewport.png"),
     animations: "disabled",
   });
-  assert.equal(errors.length, 0, errors.join("\n"));
   await context.close();
 
   const bannerArt = "**/api/public/v1/banners/RIDE_TOP/artwork/**";
   for (const width of [320, 390]) {
-    const mobile = await browser.newContext({
+    const mobile = await newRideContext({
       viewport: { width, height: 780 },
       colorScheme: "dark",
     });
-    contexts.push(mobile);
     const screen = await mobile.newPage();
     let releaseArtwork;
     const artworkGate = new Promise((resolve) => {
@@ -445,11 +474,10 @@ try {
     await screen.waitForFunction(() => !document.querySelector(".hooma-bottom-nav--hidden"));
     await mobile.close();
 
-    const unavailable = await browser.newContext({
+    const unavailable = await newRideContext({
       viewport: { width, height: 780 },
       colorScheme: "dark",
     });
-    contexts.push(unavailable);
     const failed = await unavailable.newPage();
     await failed.route(bannerArt, (route) => route.abort("failed"));
     const failedArtwork = failed.waitForEvent("requestfailed", (request) =>
@@ -471,11 +499,10 @@ try {
     });
   }
 
-  const tg = await browser.newContext({
+  const tg = await newRideContext({
     viewport: { width: 393, height: 780 },
     colorScheme: "dark",
   });
-  contexts.push(tg);
   await tg.addInitScript(() => {
     localStorage.setItem("hooma-web-appearance", "system");
     let back = null;
@@ -522,6 +549,14 @@ try {
   await tgPage.evaluate(() => window.invokeFixtureTelegramBack());
   await tgPage.waitForURL((url) => url.pathname.replace(/\/+$/, "") === "/rides");
   await tgPage.getByRole("heading", { name: "Ride together." }).waitFor();
+  assert.deepEqual(retiredArtworkRequests, []);
+  assert.deepEqual(historyArtworkFailures, []);
+  assert.deepEqual(pageErrors, []);
+  assert.deepEqual(appConsoleErrors, []);
+  record.push({
+    check: "No retired artwork requests or application errors; retained history artwork decoded",
+    result: "pass",
+  });
   console.log(
     "Behavior PASS: live Offers/Requests, legacy details, explicit product routes, reserved and invalid states, keyboard focus, rapid tab switching, live theme choice, browser and Telegram back, loading/error/retry, empty, authenticated My Rides, accepted passenger history and guest denial, managed banner loading/unavailable states and narrow scrolling.",
   );

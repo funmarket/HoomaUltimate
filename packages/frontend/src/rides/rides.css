@@ -41,38 +41,6 @@
   padding: clamp(16px, 4.5vw, 28px);
 }
 
-.ride-privacy-chip {
-  justify-self: center;
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  margin: 0 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--ride-gold-dim) 82%, transparent);
-  border-radius: 999px;
-  background: var(--ride-surface);
-  color: var(--ride-text-strong);
-  padding: 10px 14px;
-  font-size: 0.94rem;
-  font-weight: 650;
-  text-align: center;
-}
-
-.ride-privacy-chip svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  color: var(--ride-gold);
-}
-
-.ride-privacy-chip img {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 auto;
-  object-fit: contain;
-}
-
-.page-banner--ride p,
 .ride-section-header p,
 .ride-created p,
 .ride-home-panel p,
@@ -129,17 +97,6 @@
 
 .ride-home-panel .eyebrow {
   color: var(--ride-sky-silver);
-}
-
-.ride-gateway-card::before {
-  content: "";
-  position: absolute;
-  inset: 18px 18px auto auto;
-  width: 96px;
-  height: 96px;
-  border: 1px solid color-mix(in srgb, var(--ride-gold) 55%, transparent);
-  border-radius: 999px;
-  opacity: 0.5;
 }
 
 .ride-offer-card small,

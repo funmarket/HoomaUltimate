@@ -3,14 +3,3 @@
   border: 0;
   box-shadow: 0 22px 52px rgba(0, 0, 0, 0.3);
 }
-
-/* Keep the privacy message, but remove its separate pill/container. */
-.ride-page .ride-privacy-chip {
-  min-height: 0;
-  margin: 0 12px 14px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-  box-shadow: none;
-}

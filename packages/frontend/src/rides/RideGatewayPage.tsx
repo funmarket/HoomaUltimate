@@ -17,7 +17,7 @@ export function RidesPage(props: RideHubProps) {
 
 export function RideGatewayPage({ retired, initialSide, onSideChange }: RideHubProps) {
   return (
-    <section className="ride-page ride-gateway ride-hub" aria-label="Ride">
+    <section className="ride-page ride-hub" aria-label="Ride">
       <PageBanner placementId="RIDE_TOP" className="page-banner--ride" />
       <div className="hooma-lane--content ride-hub__content">
         <header>
