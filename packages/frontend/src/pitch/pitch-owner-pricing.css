@@ -8,7 +8,7 @@
 .pitch-owner-pricing__standard {
   padding: 14px;
   border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-control);
+  border-radius: var(--hooma-ui-radius-card);
   background: var(--hooma-palette-surface);
 }
 
@@ -19,7 +19,16 @@
   gap: 10px;
 }
 
-.pitch-owner-pricing__rate :is(input, select) {
+.pitch-owner-pricing :is(input, select) {
+  min-block-size: var(--hooma-ui-touch-target);
+  border-color: var(--hooma-field-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-paper-bg, var(--hooma-field-fill));
+  color: var(--hooma-field-ink);
+}
+
+.pitch-owner-pricing .hooma-outline-control,
+.pitch-owner-pricing .pitch-rate-form__advanced > summary {
   min-block-size: var(--hooma-ui-touch-target);
 }
 
@@ -52,6 +61,7 @@
 }
 
 .pitch-duration .pitch-duration__step {
+  border-radius: var(--hooma-ui-radius-control);
   min-inline-size: var(--hooma-ui-touch-target);
   min-block-size: var(--hooma-ui-touch-target);
   font-size: 1.125rem;

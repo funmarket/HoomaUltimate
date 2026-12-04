@@ -1,3 +1,13 @@
+.pitch-booking-setup.panel,
+.pitch-setup-editor.panel {
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+}
+
+.pitch-booking-setup > .pitch-detail-hero__eyebrow {
+  color: var(--app-gold);
+}
+
 .pitch-booking-setup {
   display: grid;
   gap: 0.625rem;
@@ -23,9 +33,9 @@
   align-items: center;
   gap: 0.625rem;
   padding: 0.625rem 0.75rem;
-  background: var(--hooma-ui-surface-raised);
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-raised);
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-card);
 }
 
 .pitch-booking-setup > ol > li::before {
@@ -34,8 +44,8 @@
   inline-size: 1.65rem;
   block-size: 1.65rem;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--hooma-ui-accent) 15%, transparent);
-  color: var(--hooma-ui-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 15%, transparent);
+  color: var(--hooma-palette-accent);
   content: counter(pitch-setup);
   font-size: 0.825rem;
   font-weight: 700;
@@ -64,8 +74,9 @@
   min-inline-size: var(--hooma-ui-touch-target);
   padding: 0.25rem 0.15rem;
   border: 0;
+  border-radius: var(--hooma-ui-radius-control);
   background: transparent;
-  color: var(--hooma-ui-accent);
+  color: var(--hooma-palette-accent);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
