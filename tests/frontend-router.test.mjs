@@ -18,10 +18,11 @@ test("Web routing is owned by the shared HoomaRouter instead of pathname switche
   assert.match(router, /path="\/requests\/fundme"/);
   assert.match(router, /path="\/fundme" element=\{<Navigate to="\/requests\/fundme" replace \/>}/);
   assert.match(router, /path="\/rides"/);
-  assert.match(router, /path="\/rides\/matchday"/);
-  assert.match(router, /<RidesPage context="MATCHDAY" \/>/);
-  assert.match(router, /path="\/rides\/anywhere"/);
-  assert.match(router, /<RidesPage context="GENERAL" \/>/);
+  assert.match(router, /path="\/rides\/matchday" element=\{<RideHubRoute \/>\}/);
+  assert.match(router, /path="\/rides\/anywhere" element=\{<RideHubRoute \/>\}/);
+  assert.match(router, /path="\/rides\/product\/:product" element=\{<RideProductRoute \/>\}/);
+  assert.match(router, /legacyRideHubDestination\(location.pathname, location.search\)/);
+  assert.doesNotMatch(router, /<RidesPage context=/);
   assert.match(router, /path="\/rides\/request"/);
   assert.match(router, /path="\/rides\/offers"/);
   assert.match(router, /path="\/rides\/offers\/new"/);

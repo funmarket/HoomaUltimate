@@ -97,6 +97,7 @@ async function renderWithDeferredInitial(kind: string) {
   });
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const { MemoryRouter } = await import("react-router-dom");
   const { cleanup, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const components = await Promise.all([
@@ -117,6 +118,7 @@ async function renderWithDeferredInitial(kind: string) {
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/api/public/v1/rides/v2/")) return json({ items: [], nextCursor: null });
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
@@ -148,7 +150,11 @@ async function renderWithDeferredInitial(kind: string) {
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(Component as React.ComponentType),
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(Component as React.ComponentType),
+      ),
     ),
   );
   return {

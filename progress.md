@@ -193,6 +193,8 @@ or Product Owner release approval.
 
 ### Ride
 
+- R07 replaces Ride homepage shortcuts with the seven-product hierarchy, a single live activity section, explicit product navigation and visible reserved states. Explicit Legacy posting links open the existing forms without translating product or actor selection. Current and legacy discovery keep separate retry state and cursors. Existing and versioned records remain distinguishable in details and My Rides. The seven product slots use approved Lucide outlines with shared appearance accents. Retired homepage CSS and static artwork were removed; My Rides keeps its two responsive history images. No V2 posting UI is activated in this slice.
+
 - R06 adds the authenticated canonical destination catalogue, explicit V2 HTTP commands, separate product-aware public/owner/Community reads, and transaction-scoped venue and match eligibility. The existing Ride map, participation, private-point, vehicle-photo and expiry paths are reused. Local HTTP tests use isolated PostgreSQL and Redis with synthetic venues, cover all seven actor/product combinations and real competing writes, and retain legacy reads. The UI redesign, R03 hosted stadium acceptance and A1 legacy disposition remain separate. R06 does not deploy or modify hosted data.
 
 - R05 adds forward-only V2 persistence and legacy compatibility, with no backfill, runtime activation, hosted database work, or visual changes. Isolated replay, a seven-row pre-R05 upgrade/restore comparison, and all seven supported product/actor round trips passed. See the canonical model for migration sequence and Railway merge implications. R03 staging acceptance and final legacy disposition are still open.

@@ -7,6 +7,11 @@
   --hooma-palette-muted: #b8b5ad;
   --hooma-palette-text-strong: var(--hooma-palette-text);
   --hooma-palette-info: #afcfe6;
+  --hooma-palette-icon-mint: #79d7aa;
+  --hooma-palette-icon-ice-blue: #91b8f2;
+  --hooma-palette-icon-champagne-gold: #e5c174;
+  --hooma-palette-icon-lavender: #c3a7ef;
+  --hooma-palette-icon-dusty-rose: #e5a3ba;
   --hooma-palette-outline: #707973;
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
@@ -27,6 +32,11 @@
   --hooma-palette-muted: #505b66;
   --hooma-palette-text-strong: #050505;
   --hooma-palette-info: #005fcc;
+  --hooma-palette-icon-mint: #137653;
+  --hooma-palette-icon-ice-blue: #295e96;
+  --hooma-palette-icon-champagne-gold: #80561c;
+  --hooma-palette-icon-lavender: #6e479a;
+  --hooma-palette-icon-dusty-rose: #993d5b;
   --hooma-palette-outline: #676d69;
   --hooma-palette-accent: #286442;
   --hooma-palette-focus: #0862b5;

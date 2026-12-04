@@ -116,12 +116,14 @@ test("Ride compensation fields are shared, mode-aware, and prevent stale cash su
   assert.doesNotMatch(compensationFields, /parseFloat|Math\.round\(.*\*|Number\(amount/);
 });
 
-test("Ride context journey is explicit and generic routes expose a selector", () => {
-  assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
-  assert.match(gatewayPage, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
-  assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
+test("Ride keeps legacy posting explicit and separate from the seven-product grid", () => {
+  assert.match(gatewayPage, /<RideFeatureGrid/);
+  assert.doesNotMatch(gatewayPage, /context=|RideContextSelector/);
+  assert.match(
+    gatewayPage,
+    /<details className="ride-hub__legacy-posting">[\s\S]*?Legacy posting[\s\S]*?to="\/rides\/offers\/new"[\s\S]*?to="\/rides\/request"[\s\S]*?<\/details>/,
+  );
+  assert.equal([...gatewayPage.matchAll(/to="\/rides\/(?:offers\/new|request)"/g)].length, 2);
   assert.match(offerCreatePage, /RideContextSelector/);
   assert.match(requestCreatePage, /RideContextSelector/);
   assert.match(
