@@ -193,6 +193,7 @@ or Product Owner release approval.
 
 ### Ride
 
+- R05 adds forward-only V2 persistence and legacy compatibility, with no backfill, runtime activation, hosted database work, or visual changes. Isolated replay, a seven-row pre-R05 upgrade/restore comparison, and all seven supported product/actor round trips passed. See the canonical model for migration sequence and Railway merge implications. R03 staging acceptance and final legacy disposition are still open.
 - R04 implements shared product contracts and deterministic product/effective-state validation only. The owner authorized this source work while R03's reviewed stadium catalogue staging acceptance remains pending. A1 legacy disposition is still open; no data was mapped, imported or migrated. Pick Me Up and Ride Service are unavailable. Persistence and runtime activation remain future gates.
 - R03 implements the Places-owned stadium review workflow and canonical football-venue eligibility boundary. It does not turn on Match Day venue selection or alter existing Ride or Pitch product mechanics. Real candidate deduplication, approval and any staging catalogue population remain separate; this change imports no venues.
 

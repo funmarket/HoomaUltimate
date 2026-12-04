@@ -61,6 +61,7 @@ export class PrismaRideReferenceReader
         const offer = await tx.rideOffer.findFirst({
           where: {
             id: offerId,
+            productId: null,
             status: { in: ["OPEN", "FULL"] },
             departureAt: { gt: new Date() },
           },

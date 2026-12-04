@@ -276,9 +276,20 @@ enum RideContext {
   GENERAL
 }
 
+enum RideProductId {
+  MATCHDAY_RIDE
+  HOOMA_RIDE
+  ON_MY_WAY
+  SPLIT_GAS
+  REQUEST_RIDE
+  PICK_ME_UP
+  RIDE_SERVICE
+}
+
 enum RideCompensationType {
   FREE
   CASH
+  SPLIT_GAS
 }
 
 enum RideCompensationBasis {
@@ -1077,6 +1088,8 @@ model Event {
   chatRoom        EventChatRoom?
   rideOffers      RideOffer[]      @relation("RideOfferDestinationEvent")
   rideRequests    RideRequest[]    @relation("RideRequestDestinationEvent")
+  matchRideOffers RideOffer[]      @relation("RideOfferMatchEvent")
+  matchRideRequests RideRequest[]  @relation("RideRequestMatchEvent")
 
   @@index([type, status, startsAt, id])
   @@index([communityId, type, status, startsAt])
@@ -1221,7 +1234,9 @@ model EventChatMessage {
 model RideOffer {
   id                     String                  @id @default(cuid())
   driverUserId           String
-  context                RideContext             @default(MATCHDAY)
+  context                RideContext?             @default(MATCHDAY)
+  productId              RideProductId?
+  matchEventId           String?
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
@@ -1246,6 +1261,7 @@ model RideOffer {
   updatedAt              DateTime                @updatedAt
   driver                 User                    @relation("RideOfferDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
   destinationEvent       Event?                  @relation("RideOfferDestinationEvent", fields: [eventId], references: [id], onDelete: Restrict)
+  matchEvent             Event?                  @relation("RideOfferMatchEvent", fields: [matchEventId], references: [id], onDelete: Restrict)
   destinationPlace       Place?                  @relation("RideOfferDestinationPlace", fields: [destinationPlaceId], references: [id], onDelete: Restrict)
   participations         RideParticipation[]
   waypoints              RideOfferWaypoint[]
@@ -1256,6 +1272,8 @@ model RideOffer {
   @@index([driverUserId, status, departureAt])
   @@index([eventId, status, departureAt])
   @@index([destinationPlaceId, status, departureAt])
+  @@index([productId, status, departureAt, id])
+  @@index([matchEventId])
 }
 
 model RideOfferVehiclePhoto {
@@ -1274,7 +1292,9 @@ model RideOfferVehiclePhoto {
 model RideRequest {
   id                     String            @id @default(cuid())
   requesterUserId        String
-  context                RideContext       @default(MATCHDAY)
+  context                RideContext?       @default(MATCHDAY)
+  productId              RideProductId?
+  matchEventId           String?
   eventId                String?
   destinationPlaceId     String?
   customDestinationLabel String?
@@ -1298,6 +1318,7 @@ model RideRequest {
   updatedAt              DateTime          @updatedAt
   requester              User              @relation("RideRequestRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
   destinationEvent       Event?            @relation("RideRequestDestinationEvent", fields: [eventId], references: [id], onDelete: Restrict)
+  matchEvent             Event?                  @relation("RideRequestMatchEvent", fields: [matchEventId], references: [id], onDelete: Restrict)
   destinationPlace       Place?            @relation("RideRequestDestinationPlace", fields: [destinationPlaceId], references: [id], onDelete: Restrict)
   communityAudiences     RideRequestCommunityAudience[]
 
@@ -1307,6 +1328,8 @@ model RideRequest {
   @@index([eventId, status, desiredDepartureAt])
   @@index([destinationPlaceId, status, desiredDepartureAt])
   @@index([expiresAt, status])
+  @@index([productId, status, desiredDepartureAt, id])
+  @@index([matchEventId])
 }
 
 model RideRequestCommunityAudience {

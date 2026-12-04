@@ -37,13 +37,13 @@ test("Ride My Rides member route derives actor identity from auth", () => {
   );
 });
 
-test("Ride My Rides repository queries stay Ride-owned and indexed actor fields", () => {
+test("Ride My Rides queries use indexed actor fields and exclude unshipped V2 rows", () => {
   assert.match(rideRepository, /listForDriver\(\s*driverUserId/);
-  assert.match(rideRepository, /where: \{ driverUserId \}/);
+  assert.match(rideRepository, /where: \{ productId: null, driverUserId \}/);
   assert.match(rideRepository, /listForRequester\(\s*requesterUserId/);
-  assert.match(rideRepository, /where: \{ requesterUserId \}/);
+  assert.match(rideRepository, /where: \{ productId: null, requesterUserId \}/);
   assert.match(rideRepository, /listForPassenger\(\s*passengerUserId/);
-  assert.match(rideRepository, /where: \{ passengerUserId \}/);
+  assert.match(rideRepository, /where: \{ passengerUserId, rideOffer: \{ productId: null \} \}/);
   assert.match(rideRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);
   assert.doesNotMatch(
     rideRepository,
