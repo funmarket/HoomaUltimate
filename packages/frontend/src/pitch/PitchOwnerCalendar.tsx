@@ -87,7 +87,12 @@ export function PitchOwnerCalendar({
     Boolean(selectedResource?.archivedAt) ||
     monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
     dayData?.unavailableReason === "RESOURCE_ARCHIVED";
-  const canManageBlocks = Boolean(selectedResource && !isArchived);
+  const canManageBlocks = Boolean(
+    selectedResource &&
+    !isArchived &&
+    monthData?.unavailableReason !== "PITCH_NOT_APPROVED" &&
+    dayData?.unavailableReason !== "PITCH_NOT_APPROVED",
+  );
   const unavailableReason = isArchived ? "RESOURCE_ARCHIVED" : monthData?.unavailableReason;
   const viewRevision = useRef(0);
   const viewContext = useRef({
@@ -314,7 +319,7 @@ export function PitchOwnerCalendar({
               className="button button--secondary"
               type="button"
               onClick={() => openBlockEditor()}
-              disabled={blockSaving || !canManageBlocks || Boolean(unavailableReason)}
+              disabled={blockSaving || !canManageBlocks}
             >
               Add phone reservation or block
             </button>

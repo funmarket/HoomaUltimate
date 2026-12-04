@@ -47,8 +47,8 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
       resourceId,
       resourceName,
       timeZone: "Africa/Tunis",
-      bookable: !archived,
-      unavailableReason: archived ? "RESOURCE_ARCHIVED" : null,
+      bookable: false,
+      unavailableReason: archived ? "RESOURCE_ARCHIVED" : "SETUP_INCOMPLETE",
     };
     return projection === "month"
       ? Response.json({ ...common, month: url.searchParams.get("month"), days: [] })
