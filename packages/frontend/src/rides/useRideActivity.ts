@@ -1,110 +1,164 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import {
   loadRideActivity,
   mergeRideActivity,
   rideActivityKey,
+  rideActivitySources,
   type RideActivityInput,
   type RideActivityPage,
+  type RideActivitySource,
 } from "./ride-activity-data";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 import { errorMessage } from "./ride-view-model";
 
-type State = {
-  key: string;
-  page: RideActivityPage | null;
-  busy: "initial" | "refresh" | "more" | null;
-  error: string;
+type Operation = { mode: "initial" | "refresh" | "more"; pages: number };
+type SourceState = {
+  page?: RideActivityPage;
+  depth: number;
+  operation?: Operation;
+  failure?: { message: string; operation: Operation };
 };
+type State = { key: string; sources: Record<RideActivitySource, SourceState> };
+
+function initialState(key: string): State {
+  return { key, sources: { product: { depth: 0 }, legacy: { depth: 0 } } };
+}
 
 export function useRideActivity({ side, limit, product }: RideActivityInput) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const key = rideActivityKey({ side, limit, ...(product ? { product } : {}) });
-  const [state, setState] = useState<State>({ key, page: null, busy: "initial", error: "" });
-  const generation = useRef(0);
-  const latest = useRef<RideActivityPage | null>(null);
-  const depth = useRef(1);
-  const pending = useRef<State["busy"]>(null);
+  const [state, setState] = useState(() => initialState(key));
+  const [, tickExpiry] = useReducer((tick: number) => tick + 1, 0);
+  const latest = useRef<State | null>(null);
+  const enabled = useMemo(
+    () => (product ? rideActivitySources.slice(0, 1) : rideActivitySources),
+    [product],
+  );
 
-  const load = useCallback(
-    async (mode: Exclude<State["busy"], null>) => {
-      if (mode === "more" && (!latest.current || pending.current)) return;
-      if (mode === "refresh" && pending.current === "refresh") return;
-      const token = ++generation.current;
-      const retained = latest.current;
-      const pages = mode === "refresh" ? depth.current + Number(pending.current === "more") : 1;
-      pending.current = mode;
-      setState({ key, page: retained, busy: mode, error: "" });
+  const updateSource = useCallback((source: RideActivitySource, next: SourceState) => {
+    if (!latest.current) return;
+    latest.current = {
+      ...latest.current,
+      sources: { ...latest.current.sources, [source]: next },
+    };
+    setState(latest.current);
+  }, []);
+
+  const loadSource = useCallback(
+    async (source: RideActivitySource, mode: Operation["mode"] | "retry"): Promise<void> => {
+      if (latest.current?.key !== key) return;
+      const retained = latest.current.sources[source];
+      if (mode === "more" && (retained.operation || retained.failure || !retained.page?.nextCursor))
+        return;
+      if (mode === "refresh" && retained.operation?.mode === "refresh") return;
+
+      let operation: Operation;
+      if (mode === "retry") {
+        if (retained.operation || !retained.failure) return;
+        operation = { ...retained.failure.operation };
+      } else {
+        operation = {
+          mode,
+          pages:
+            mode === "refresh"
+              ? Math.max(1, retained.depth + Number(retained.operation?.mode === "more"))
+              : 1,
+        };
+      }
+      updateSource(source, { ...retained, operation });
+      const isCurrent = () => latest.current?.sources[source].operation === operation;
+      const append = operation.mode === "more";
       try {
         const input = { side, limit, ...(product ? { product } : {}) };
         let page = await loadRideActivity(
           api,
           input,
-          mode === "more" ? retained?.cursor : undefined,
+          source,
+          append ? retained.page?.nextCursor : undefined,
         );
-        if (token !== generation.current) return;
-        let traversed = 1;
-        while (traversed < pages && (page.cursor.legacy || page.cursor.product)) {
-          const next = await loadRideActivity(api, input, page.cursor);
-          if (token !== generation.current) return;
-          page = { items: mergeRideActivity(page.items, next.items), cursor: next.cursor };
-          traversed++;
+        if (!isCurrent()) return;
+        let depth = 1;
+        while (depth < operation.pages && page.nextCursor) {
+          const next = await loadRideActivity(api, input, source, page.nextCursor);
+          if (!isCurrent()) return;
+          page = { items: mergeRideActivity(page.items, next.items), nextCursor: next.nextCursor };
+          depth++;
         }
-        page = {
-          ...page,
-          items: mergeRideActivity(mode === "more" ? (retained?.items ?? []) : [], page.items),
-        };
-        latest.current = page;
-        depth.current = mode === "more" ? depth.current + 1 : traversed;
-        setState({ key, page, busy: null, error: "" });
-      } catch (reason) {
-        if (token !== generation.current) return;
-        const page = retained
-          ? { ...retained, items: mergeRideActivity([], retained.items) }
-          : null;
-        latest.current = page;
-        setState({
-          key,
-          page,
-          busy: null,
-          error: errorMessage(reason, "Ride activity could not be loaded."),
+        updateSource(source, {
+          page: {
+            ...page,
+            items: mergeRideActivity(append ? (retained.page?.items ?? []) : [], page.items),
+          },
+          depth: append ? retained.depth + 1 : depth,
         });
-      } finally {
-        if (token === generation.current) pending.current = null;
+      } catch (reason) {
+        if (!isCurrent()) return;
+        updateSource(source, {
+          depth: retained.depth,
+          ...(retained.page ? { page: retained.page } : {}),
+          failure: {
+            message: errorMessage(reason, "Ride activity could not be loaded."),
+            operation,
+          },
+        });
       }
     },
-    [api, key, limit, product, side],
+    [api, key, limit, product, side, updateSource],
   );
 
+  const refresh = useCallback(() => {
+    for (const source of enabled) void loadSource(source, "refresh");
+  }, [enabled, loadSource]);
+
   useEffect(() => {
-    latest.current = null;
-    depth.current = 1;
-    pending.current = null;
-    void load("initial");
-    const stop = startRideLifecycleRefresh(() => load("refresh"));
+    latest.current = initialState(key);
+    for (const source of enabled) void loadSource(source, "initial");
+    const stop = startRideLifecycleRefresh(refresh);
     return () => {
-      generation.current++;
-      pending.current = null;
+      latest.current = null;
       stop();
     };
-  }, [load]);
+  }, [enabled, key, loadSource, refresh]);
 
-  const current = state.key === key ? state : { key, page: null, busy: "initial", error: "" };
+  const current = state.key === key ? state : initialState(key);
+  const sources = enabled.map((source) => ({ source, ...current.sources[source] }));
+  const items = mergeRideActivity(
+    [],
+    sources.flatMap(({ page }) => page?.items ?? []),
+  );
+  const delay = nextRideDiscoveryRefreshDelay(items.map((item) => item.expires));
   useEffect(() => {
-    const delay = nextRideDiscoveryRefreshDelay(
-      current.page?.items.map((item) => item.expires) ?? [],
-    );
     if (delay === null) return;
-    const timer = window.setTimeout(() => void load("refresh"), delay);
+    const timer = window.setTimeout(() => {
+      tickExpiry();
+      refresh();
+    }, delay);
     return () => window.clearTimeout(timer);
-  }, [current.page, load]);
+  }, [current.sources, delay, refresh]);
+
+  const available = sources.some(({ page }) => page);
+  const hasMore = sources.some(({ page, failure }) => !failure && page?.nextCursor);
+  const canLoadMore = sources.some(
+    ({ page, failure, operation }) => !failure && page?.nextCursor && !operation,
+  );
 
   return {
-    ...current,
-    retry: () => void load("refresh"),
-    more: () => void load("more"),
-    hasMore: Boolean(current.page?.cursor.product || current.page?.cursor.legacy),
+    items,
+    sources,
+    initial: !available && sources.every(({ failure }) => !failure),
+    settled: sources.every(({ page, failure, operation }) => (page || failure) && !operation),
+    available,
+    refreshing: sources.some(({ operation }) => operation?.mode === "refresh"),
+    loadingMore: sources.some(({ operation }) => operation?.mode === "more"),
+    hasMore,
+    canLoadMore,
+    refresh,
+    retry: (source: RideActivitySource) => void loadSource(source, "retry"),
+    more: () => {
+      for (const source of enabled) void loadSource(source, "more");
+    },
   };
 }

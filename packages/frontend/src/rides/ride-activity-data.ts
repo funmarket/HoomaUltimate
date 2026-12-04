@@ -21,8 +21,9 @@ export type RideActivityItem = {
   photoUrl?: string;
   terms: PublicRideV2Offer["compensationTerms"] | PublicRideV2Request["compensationTerms"];
 };
-type Cursor = { product: string | null; legacy: string | null };
-export type RideActivityPage = { items: RideActivityItem[]; cursor: Cursor };
+export const rideActivitySources = ["product", "legacy"] as const;
+export type RideActivitySource = (typeof rideActivitySources)[number];
+export type RideActivityPage = { items: RideActivityItem[]; nextCursor: string | null };
 export type RideActivityInput = { side: RideActivitySide; limit: number; product?: RideProductId };
 
 export function rideActivityKey(input: RideActivityInput) {
@@ -77,32 +78,26 @@ export function activityRequest(ride: PublicRideRequest | PublicRideV2Request): 
 export async function loadRideActivity(
   api: ReturnType<typeof createRideApi>,
   input: RideActivityInput,
-  cursor?: Cursor,
+  source: RideActivitySource,
+  cursor?: string | null,
 ): Promise<RideActivityPage> {
-  const query = { limit: input.limit, ...(input.product ? { product: input.product } : {}) };
-  const productQuery = { ...query, ...(cursor?.product ? { cursor: cursor.product } : {}) };
-  const legacyQuery = { limit: input.limit, ...(cursor?.legacy ? { cursor: cursor.legacy } : {}) };
-  const legacyEnabled = !input.product && cursor?.legacy !== null;
-  const productEnabled = cursor?.product !== null;
+  const query = { limit: input.limit, ...(cursor ? { cursor } : {}) };
+  const productQuery = { ...query, ...(input.product ? { product: input.product } : {}) };
   if (input.side === "offers") {
-    const [product, legacy] = await Promise.all([
-      productEnabled ? api.products.listOffers(productQuery) : null,
-      legacyEnabled ? api.listOffers(legacyQuery) : null,
-    ]);
+    const page = await (source === "product"
+      ? api.products.listOffers(productQuery)
+      : api.listOffers(query));
     return {
-      items: [...(product?.items ?? []), ...(legacy?.items ?? [])].map((offer) =>
-        activityOffer(offer, api.offerPhotoUrl),
-      ),
-      cursor: { product: product?.nextCursor ?? null, legacy: legacy?.nextCursor ?? null },
+      items: page.items.map((offer) => activityOffer(offer, api.offerPhotoUrl)),
+      nextCursor: page.nextCursor,
     };
   }
-  const [product, legacy] = await Promise.all([
-    productEnabled ? api.products.listRequests(productQuery) : null,
-    legacyEnabled ? api.listRequests(legacyQuery) : null,
-  ]);
+  const page = await (source === "product"
+    ? api.products.listRequests(productQuery)
+    : api.listRequests(query));
   return {
-    items: [...(product?.items ?? []), ...(legacy?.items ?? [])].map(activityRequest),
-    cursor: { product: product?.nextCursor ?? null, legacy: legacy?.nextCursor ?? null },
+    items: page.items.map(activityRequest),
+    nextCursor: page.nextCursor,
   };
 }
 

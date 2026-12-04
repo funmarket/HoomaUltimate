@@ -61,8 +61,12 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.match(rideGatewayPage, /<RideActivity/);
   assert.match(activity, /api\.products\.listOffers\(productQuery\)/);
   assert.match(activity, /api\.products\.listRequests\(productQuery\)/);
-  assert.match(activity, /api\.listOffers\(legacyQuery\)/);
-  assert.match(activity, /api\.listRequests\(legacyQuery\)/);
+  assert.match(activity, /api\.listOffers\(query\)/);
+  assert.match(activity, /api\.listRequests\(query\)/);
+  assert.match(
+    activity,
+    /const query = \{ limit: input\.limit, \.\.\.\(cursor \? \{ cursor \} : \{\}\) \}/,
+  );
   assert.match(rideOfferDetailPage, /getMyParticipation/);
   assert.match(rideOfferDetailPage, /getMeetingPoint/);
   assert.match(rideOfferDetailPage, /Request participation/);

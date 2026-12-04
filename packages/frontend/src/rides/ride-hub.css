@@ -137,3 +137,14 @@
 .ride-hub__activity-copy .ride-compensation {
   justify-self: start;
 }
+
+.ride-hub__legacy-posting > summary {
+  cursor: pointer;
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+.ride-hub__legacy-posting > p {
+  margin-block: 8px;
+  color: var(--hooma-palette-muted);
+}

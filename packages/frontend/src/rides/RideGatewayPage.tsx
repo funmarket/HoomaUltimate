@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { PageBanner } from "../page-banner/PageBanner";
 import { RideActivity } from "./RideActivity";
 import { RideFeatureGrid } from "./RideFeatureGrid";
-import { CalendarIcon } from "../ui/HoomaIcons";
+import { RideControlIcon } from "./RideControlIcon";
 import type { RideActivitySide } from "./ride-activity-data";
 
 interface RideHubProps {
@@ -23,8 +23,8 @@ export function RideGatewayPage({ retired, initialSide, onSideChange }: RideHubP
         <header>
           <div className="ride-hub__heading">
             <h1>Ride together.</h1>
-            <Link className="hooma-outline-control hooma-action" to="/rides/mine">
-              <CalendarIcon size={18} />
+            <Link className="hooma-outline-control" to="/rides/mine">
+              <RideControlIcon name="clock" />
               My Rides
             </Link>
           </div>
@@ -38,6 +38,23 @@ export function RideGatewayPage({ retired, initialSide, onSideChange }: RideHubP
           ) : null}
         </header>
         <RideFeatureGrid />
+        <details className="ride-hub__legacy-posting">
+          <summary className="hooma-outline-control">
+            <RideControlIcon name="plus" />
+            Legacy posting
+          </summary>
+          <p>
+            Use the existing forms to post a legacy ride. These forms do not create Ride products.
+          </p>
+          <div className="ride-hub__feed-controls">
+            <Link className="hooma-outline-control" to="/rides/offers/new">
+              Post a legacy offer
+            </Link>
+            <Link className="hooma-outline-control" to="/rides/request">
+              Post a legacy request
+            </Link>
+          </div>
+        </details>
         <RideActivity
           {...(initialSide ? { initialSide } : {})}
           {...(onSideChange ? { onSideChange } : {})}

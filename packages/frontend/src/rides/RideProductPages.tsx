@@ -1,23 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { RideProductId } from "@hooma/contracts/ride-products";
-import { useHoomaFrontend } from "../context";
-import { createRideApi } from "./api";
-import { RideActivity, RideActivitySummary, rideActivityBrowseHref } from "./RideActivity";
-import {
-  activityOffer,
-  activityRequest,
-  type RideActivityItem,
-  type RideActivitySide,
-} from "./ride-activity-data";
+import { RideActivity, rideActivityBrowseHref } from "./RideActivity";
+import type { RideActivitySide } from "./ride-activity-data";
 import {
   resolveRideProductRoute,
   rideProductCopy,
   rideProductHref,
 } from "./ride-product-presentation";
-import { errorMessage } from "./ride-view-model";
 
-const control = "hooma-outline-control hooma-action";
+const control = "hooma-outline-control";
 
 function RideBoundary({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -117,47 +108,4 @@ export function RideProductBrowsePage({
   );
 }
 
-export function RideProductDetailPage({ side, id }: { side: RideActivitySide; id: string }) {
-  const { transport } = useHoomaFrontend();
-  const api = useMemo(() => createRideApi(transport), [transport]);
-  const [retry, setRetry] = useState(0);
-  const key = `${side}:${id}:${retry}`;
-  const [result, setResult] = useState<{ key: string; item?: RideActivityItem; error?: string }>();
-  useEffect(() => {
-    let current = true;
-    const request =
-      side === "offers"
-        ? api.products.getOffer(id).then((offer) => activityOffer(offer, api.offerPhotoUrl))
-        : api.products.getRequest(id).then(activityRequest);
-    void request
-      .then((item) => {
-        if (current) setResult({ key, item });
-      })
-      .catch((reason) => {
-        if (current)
-          setResult({ key, error: errorMessage(reason, "This ride could not be loaded.") });
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, id, key, side]);
-  const accepted = result?.key === key ? result : undefined;
-  return (
-    <RideBoundary title={side === "offers" ? "Ride offer" : "Ride request"}>
-      {!accepted ? <p role="status">Loading ride…</p> : null}
-      {accepted?.error ? (
-        <>
-          <p role="alert">{accepted.error}</p>
-          <button type="button" className={control} onClick={() => setRetry((value) => value + 1)}>
-            Retry
-          </button>
-        </>
-      ) : null}
-      {accepted?.item ? (
-        <article className="ride-hub__activity-row">
-          <RideActivitySummary item={accepted.item} side={side} />
-        </article>
-      ) : null}
-    </RideBoundary>
-  );
-}
+export { RideProductDetailPage } from "./RideProductDetailPage";

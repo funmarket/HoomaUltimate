@@ -52,11 +52,13 @@ function contrast(a, b) {
     y = hue(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-async function rendered(page, width, appearance, file) {
+async function rendered(page, width, appearance, file, expectedProduct = "Match Day Ride") {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(base + "/rides", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Ride together." }).waitFor();
-  await page.locator(".ride-hub__activity-list").waitFor();
+  const activity = page.locator(".ride-hub__activity-list");
+  await activity.getByText("Legacy ride", { exact: true }).first().waitFor();
+  await activity.getByText(expectedProduct, { exact: true }).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".ride-hub").evaluate((el) => {
     const info = (x) => {
@@ -111,12 +113,13 @@ async function rendered(page, width, appearance, file) {
       p.height >= 48 && p.width >= 48 && p.left >= 0 && p.right <= width + 1,
       JSON.stringify(p),
     );
-    assert.equal(p.radius, "14px");
+    assert.equal(p.radius, "999px");
   }
   for (const p of metrics.labels) assert(contrast(p.color, p.background) >= 4.5, JSON.stringify(p));
   assert(metrics.sources.includes("Legacy ride"));
-  assert(metrics.sources.includes("Match Day Ride"));
-  assert.equal(await page.locator("[data-ride-icon-slot]").count(), 7);
+  assert(metrics.sources.includes(expectedProduct));
+  assert.equal(await page.locator("[data-ride-icon-slot]:empty").count(), 7);
+  await page.locator('[data-placement="RIDE_TOP"][data-state="ready"]').waitFor();
   assert.equal(await page.getByRole("link", { name: /My Rides/ }).count(), 1);
   assert(await page.getByRole("button", { name: /Pick Me Up/ }).isDisabled());
   assert(await page.getByRole("button", { name: /Offer Ride Services/ }).isDisabled());
@@ -182,9 +185,9 @@ try {
   await page.waitForURL("**/rides/requests?view=activity");
   await page.getByText(/Test rider area.*Review station/).click();
   await page.waitForURL("**/rides/requests/*?version=v2");
-  await page.getByRole("heading", { name: "Ride request" }).waitFor();
-  await page.getByText(/Test rider area.*Review station/).waitFor();
-  assert(!(await page.locator(".ride-hub").innerText()).includes("PRIVATE SAMPLE"));
+  await page.getByRole("heading", { name: "Review station" }).waitFor();
+  await page.getByText("Pickup area: Test rider area").waitFor();
+  assert(!(await page.locator("main").innerText()).includes("PRIVATE SAMPLE"));
   await page.goBack();
   await page.goBack();
   await page.getByRole("tab", { name: "Requests", selected: true }).waitFor();
@@ -226,6 +229,7 @@ try {
   await page.getByText("Loading Ride activity…").waitFor();
   unblock();
   await page.getByRole("alert").filter({ hasText: "Controlled offline response" }).waitFor();
+  assert(await page.getByRole("link", { name: /Legacy stop/ }).isVisible());
   await page.getByRole("button", { name: "Retry" }).click();
   await page.getByText(/Test pickup area.*Review pitch/).waitFor();
   await page.goto(base + "/rides/requests?view=activity&product=MATCHDAY_RIDE");
@@ -244,8 +248,93 @@ try {
   });
   assert.equal(login.status(), 200, await login.text());
   await page.goto(base + "/rides");
+  await page.getByText("Legacy posting", { exact: true }).click();
+  await page.getByRole("link", { name: "Post a legacy offer" }).click();
+  await page.waitForURL((url) => url.pathname === "/rides/offers/new" && url.search === "");
+  await page.getByRole("heading", { name: "Create a Ride offer" }).waitFor();
+  assert(await page.locator("form").isVisible());
+  await page.goBack();
+  if (!(await page.getByRole("link", { name: "Post a legacy request" }).isVisible()))
+    await page.getByText("Legacy posting", { exact: true }).click();
+  await page.getByRole("link", { name: "Post a legacy request" }).click();
+  await page.waitForURL((url) => url.pathname === "/rides/request" && url.search === "");
+  await page.getByRole("heading", { name: "Request a Ride" }).waitFor();
+  assert(await page.locator("form").isVisible());
+  await page.goto(base + "/rides");
   await page.getByRole("link", { name: /My Rides/ }).click();
   await page.getByText("Legacy stop", { exact: false }).first().waitFor();
+  await page.getByRole("button", { name: "Show Ride products" }).click();
+  const productOffer = page.getByRole("article").filter({ hasText: "Review pitch" });
+  await productOffer.getByText("Review pitch", { exact: true }).waitFor();
+  const productRequest = page.getByRole("article").filter({ hasText: "Review station" });
+  await productRequest.getByText("Review station", { exact: true }).waitFor();
+  const manageOffer = productOffer.getByRole("link", { name: "Manage offer", exact: true });
+  await manageOffer.click();
+  await page.waitForURL("**/rides/offers/*?version=v2");
+  await page.getByRole("heading", { name: "Review pitch" }).waitFor();
+  await page.getByText(/From Test pickup area/).waitFor();
+  await page.getByRole("heading", { name: "Manage this Ride" }).waitFor();
+  const offerDetailUrl = page.url();
+  const offerPath = new URL(offerDetailUrl).pathname;
+  const passenger = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  contexts.push(passenger);
+  const signup = await passenger.request.post(base + "/api/public/v1/auth/register", {
+    headers: { origin: base },
+    data: {
+      loginUsername: "r07passenger",
+      displayUsername: "r07passenger",
+      displayName: "Disposable Ride acceptance passenger",
+      password: process.env.R07_TEST_PASSWORD,
+    },
+  });
+  assert.equal(signup.status(), 201, await signup.text());
+  const memberOffer = base + "/api/v1" + offerPath;
+  const participation = await passenger.request.post(memberOffer + "/participations", {
+    headers: { origin: base },
+    data: { seatCount: 1 },
+  });
+  assert.equal(participation.status(), 201, await participation.text());
+  const participationPath = memberOffer + "/participations/" + (await participation.json()).id;
+  const accept = await context.request.post(participationPath + "/accept", {
+    headers: { origin: base },
+  });
+  assert.equal(accept.status(), 200, await accept.text());
+  const meeting = await context.request.put(participationPath + "/meeting-point", {
+    headers: { origin: base },
+    data: { label: "Disposable confidential meeting point", latitude: 36.4, longitude: 10.8 },
+  });
+  assert.equal(meeting.status(), 200, await meeting.text());
+  await page.getByRole("button", { name: "Confirm departure" }).click();
+  await page.getByText(/This Ride is closed/).waitFor();
+
+  const passengerPage = await passenger.newPage();
+  await passengerPage.goto(base + "/rides/mine");
+  await passengerPage.getByRole("button", { name: "Show Ride products" }).click();
+  await passengerPage.getByRole("link", { name: "View Ride participation" }).click();
+  await passengerPage.waitForURL(offerDetailUrl);
+  await passengerPage.getByText(/This Ride is closed/).waitFor();
+  await passengerPage.getByText("Disposable confidential meeting point", { exact: true }).waitFor();
+  assert.equal(await passengerPage.getByRole("heading", { name: "Manage this Ride" }).count(), 0);
+
+  const guest = await browser.newContext();
+  contexts.push(guest);
+  const guestPage = await guest.newPage();
+  await guestPage.goto(offerDetailUrl);
+  await guestPage
+    .getByText(/Ride offer not found|Ride offer could not be loaded/i)
+    .first()
+    .waitFor();
+  assert.equal(
+    await guestPage.getByText("Disposable confidential meeting point", { exact: true }).count(),
+    0,
+  );
+  assert.equal(await guestPage.getByRole("heading", { name: "Manage this Ride" }).count(), 0);
+  record.push({
+    check: "V2 owner departure, accepted passenger history/meeting point, guest denial",
+    result: "pass",
+  });
+  await guest.close();
+  await passenger.close();
   await page.goto(base + "/rides");
   await page
     .getByRole("heading", { name: "Ride activity" })
@@ -257,6 +346,88 @@ try {
   });
   assert.equal(errors.length, 0, errors.join("\n"));
   await context.close();
+
+  const bannerArt = "**/api/public/v1/banners/RIDE_TOP/artwork/**";
+  for (const width of [320, 390]) {
+    const mobile = await browser.newContext({
+      viewport: { width, height: 780 },
+      colorScheme: "dark",
+    });
+    contexts.push(mobile);
+    const screen = await mobile.newPage();
+    let releaseArtwork;
+    const artworkGate = new Promise((resolve) => {
+      releaseArtwork = resolve;
+    });
+    await screen.route(bannerArt, async (route) => {
+      await artworkGate;
+      await route.continue();
+    });
+    await screen.goto(base + "/rides", { waitUntil: "domcontentloaded" });
+    const banner = screen.locator('[data-placement="RIDE_TOP"]');
+    const heading = screen.getByRole("heading", { name: "Ride together." });
+    await heading.waitFor();
+    await banner.waitFor({ state: "attached" });
+    assert(!(await banner.isVisible()));
+    assert.equal(await banner.getAttribute("data-state"), "loading");
+    const loadingTop = (await heading.boundingBox()).y;
+    await screen.screenshot({ path: join(root, `web-${width}-banner-loading.png`) });
+    releaseArtwork();
+    await screen.getByRole("img", { name: "Disposable Ride banner QA artwork" }).waitFor();
+    assert.equal(await banner.getAttribute("data-state"), "ready");
+    assert((await heading.boundingBox()).y > loadingTop);
+    const nav = screen.locator(".hooma-bottom-nav");
+    assert.equal(await nav.evaluate((x) => getComputedStyle(x).position), "fixed");
+    await screen.screenshot({ path: join(root, `web-${width}-banner-ready.png`) });
+    const bottom = screen.getByRole("button", { name: "Refresh", exact: true });
+    await bottom.waitFor();
+    await screen.mouse.move(width / 2, 350);
+    for (let step = 0; step < 6; step++) {
+      await screen.mouse.wheel(0, 340);
+      await screen.waitForTimeout(70);
+      if (await bottom.evaluate((x) => x.getBoundingClientRect().bottom < innerHeight)) break;
+    }
+    await screen.waitForFunction(() => window.scrollY > 100);
+    assert(
+      await bottom.evaluate((x) => {
+        const r = x.getBoundingClientRect();
+        return (
+          r.top >= 0 &&
+          r.bottom <= innerHeight &&
+          x.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+        );
+      }),
+    );
+    await screen.screenshot({ path: join(root, `web-${width}-real-scroll.png`) });
+    await screen.mouse.wheel(0, -1400);
+    await screen.waitForFunction(() => !document.querySelector(".hooma-bottom-nav--hidden"));
+    await mobile.close();
+
+    const unavailable = await browser.newContext({
+      viewport: { width, height: 780 },
+      colorScheme: "dark",
+    });
+    contexts.push(unavailable);
+    const failed = await unavailable.newPage();
+    await failed.route(bannerArt, (route) => route.abort("failed"));
+    const failedArtwork = failed.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/banners/RIDE_TOP/artwork/"),
+    );
+    await failed.goto(base + "/rides", { waitUntil: "domcontentloaded" });
+    await failedArtwork;
+    const unavailableHeading = failed.getByRole("heading", { name: "Ride together." });
+    await unavailableHeading.waitFor();
+    await failed.locator('[data-placement="RIDE_TOP"]').waitFor({ state: "detached" });
+    assert(Math.abs((await unavailableHeading.boundingBox()).y - loadingTop) <= 1);
+    await failed.screenshot({ path: join(root, `web-${width}-banner-unavailable.png`) });
+    await unavailable.close();
+    record.push({
+      check:
+        "Managed RIDE_TOP real artwork, delayed loading, unavailable artwork, fixed navigation and real scroll",
+      width,
+      result: "pass",
+    });
+  }
 
   const tg = await browser.newContext({
     viewport: { width: 393, height: 780 },
@@ -295,7 +466,7 @@ try {
     window.invokeFixtureTelegramBack = () => back?.();
   });
   const tgPage = await tg.newPage();
-  await rendered(tgPage, 393, "system", "telegram-compatible-393-system.png");
+  await rendered(tgPage, 393, "system", "telegram-compatible-393-system.png", "Split Gas");
   assert.equal(await tgPage.locator("html").getAttribute("data-telegram-runtime"), "active");
   assert.equal(
     await tgPage
@@ -310,7 +481,7 @@ try {
   await tgPage.waitForURL((url) => url.pathname.replace(/\/+$/, "") === "/rides");
   await tgPage.getByRole("heading", { name: "Ride together." }).waitFor();
   console.log(
-    "Behavior PASS: live Offers/Requests, legacy details, explicit product routes, reserved and invalid states, keyboard focus, rapid tab switching, live theme choice, browser and Telegram back, loading/error/retry, empty, authenticated My Rides, private fields not rendered.",
+    "Behavior PASS: live Offers/Requests, legacy details, explicit product routes, reserved and invalid states, keyboard focus, rapid tab switching, live theme choice, browser and Telegram back, loading/error/retry, empty, authenticated My Rides, accepted passenger history and guest denial, managed banner loading/unavailable states and narrow scrolling.",
   );
 } finally {
   await writeFile(join(root, "browser-results.json"), JSON.stringify(record, null, 2));

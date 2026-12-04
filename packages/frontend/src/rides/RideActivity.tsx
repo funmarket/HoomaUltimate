@@ -9,7 +9,8 @@ import { useRideActivity } from "./useRideActivity";
 
 const sides = ["offers", "requests"] as const;
 const sideLabel = { offers: "Offers", requests: "Requests" } as const;
-const control = "hooma-outline-control hooma-action";
+const sourceLabel = { product: "Current rides", legacy: "Legacy rides" } as const;
+const control = "hooma-outline-control";
 
 export function rideActivityBrowseHref(side: RideActivitySide, product?: RideProductId) {
   const query = new URLSearchParams({ view: "activity", ...(product ? { product } : {}) });
@@ -52,7 +53,7 @@ export function RideActivity({
     tabs.current[next]?.focus();
   }
 
-  const items = feed.page?.items ?? [];
+  const { items } = feed;
   return (
     <section className="ride-hub__activity" aria-labelledby={`${instance}-title`}>
       <div className="ride-hub__heading">
@@ -90,19 +91,31 @@ export function RideActivity({
         id={`${instance}-feed`}
         role={browse ? undefined : "tabpanel"}
         aria-labelledby={browse ? undefined : `${instance}-${side}`}
-        aria-busy={feed.busy !== null}
+        aria-busy={feed.initial}
         className="ride-hub__feed"
       >
-        {feed.busy === "initial" ? <p role="status">Loading Ride activity…</p> : null}
-        {feed.error ? (
-          <div className="ride-hub__feedback">
-            <p role="alert">{feed.error}</p>
-            <button className={control} type="button" onClick={feed.retry}>
-              Retry
-            </button>
-          </div>
-        ) : null}
-        {feed.page && !items.length && !feed.error && !feed.busy ? (
+        {feed.initial ? <p role="status">Loading Ride activity…</p> : null}
+        {feed.sources.map(({ source, failure, operation }) =>
+          failure ? (
+            <div key={source} className="ride-hub__feedback">
+              <p role={operation ? "status" : "alert"} id={`${instance}-${source}-error`}>
+                {operation
+                  ? `Retrying ${sourceLabel[source].toLowerCase()}…`
+                  : `${sourceLabel[source]} are unavailable. ${failure.message}`}
+              </p>
+              <button
+                className={control}
+                type="button"
+                aria-describedby={`${instance}-${source}-error`}
+                onClick={() => feed.retry(source)}
+                disabled={Boolean(operation)}
+              >
+                Retry
+              </button>
+            </div>
+          ) : null,
+        )}
+        {!items.length && feed.settled && feed.sources.every(({ failure }) => !failure) ? (
           <p role="status">No active {side} yet.</p>
         ) : null}
         {items.length > 0 ? (
@@ -116,24 +129,24 @@ export function RideActivity({
             ))}
           </ul>
         ) : null}
-        {feed.page && !feed.error ? (
+        {feed.available ? (
           <div className="ride-hub__feed-controls">
             <button
               className={control}
               type="button"
-              onClick={feed.retry}
-              disabled={feed.busy !== null}
+              onClick={feed.refresh}
+              disabled={feed.refreshing}
             >
-              {feed.busy === "refresh" ? "Refreshing…" : "Refresh"}
+              {feed.refreshing ? "Refreshing…" : "Refresh"}
             </button>
             {browse && feed.hasMore ? (
               <button
                 className={control}
                 type="button"
                 onClick={feed.more}
-                disabled={feed.busy !== null}
+                disabled={!feed.canLoadMore}
               >
-                {feed.busy === "more" ? "Loading…" : "Load more"}
+                {feed.loadingMore && !feed.canLoadMore ? "Loading…" : "Load more"}
               </button>
             ) : null}
           </div>

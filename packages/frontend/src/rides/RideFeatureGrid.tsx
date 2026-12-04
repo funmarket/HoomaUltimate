@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { RideProductId } from "@hooma/contracts/ride-products";
-import { ChevronRightIcon } from "../ui/HoomaIcons";
+import { RideControlIcon } from "./RideControlIcon";
 import { rideProductCopy, rideProductEntryHref } from "./ride-product-presentation";
 
 const venueProducts = ["MATCHDAY_RIDE", "HOOMA_RIDE"] as const;
@@ -29,7 +29,7 @@ function RideProductTile({
         <small>{description}</small>
         {!href ? <small className="ride-hub__unavailable">Not available yet</small> : null}
       </span>
-      {!compact && href ? <ChevronRightIcon size={20} /> : null}
+      {!compact && href ? <RideControlIcon name="chevronRight" size={20} /> : null}
     </>
   );
   return href ? (
