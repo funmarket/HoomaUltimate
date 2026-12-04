@@ -72,7 +72,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
     if (
       !placeId ||
       !authorityReady ||
-      activeEditor ||
+      (activeEditor && activeEditor.editor !== "manage") ||
       (!canManagePitch && target.editor !== "pricing")
     )
       return;

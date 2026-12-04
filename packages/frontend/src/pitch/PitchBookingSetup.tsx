@@ -6,7 +6,7 @@ import { formatPitchFieldFormat } from "./PitchResourceFieldForm";
 import type { PitchManagedResources } from "./usePitchManagedResources";
 
 export type PitchResourceEditorTarget =
-  | { readonly editor: "create" }
+  | { readonly editor: "create" | "manage" }
   | { readonly resourceId: string; readonly editor: "field" | "schedule" | "pricing" };
 
 export type PitchSetupEditorTarget = PitchResourceEditorTarget | { readonly editor: "venue" };
@@ -235,6 +235,14 @@ export function PitchBookingSetup({
           </button>
         </li>
       </ol>
+      <button
+        type="button"
+        className="hooma-outline-control"
+        disabled={editorOpen || !authorityReady}
+        onClick={() => onOpenEditor({ editor: "manage" })}
+      >
+        Add or archive fields
+      </button>
     </section>
   );
 }
