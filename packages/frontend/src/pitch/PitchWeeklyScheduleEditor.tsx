@@ -41,6 +41,21 @@ function dayLabel(day: PitchWeekday) {
   return day[0] + day.slice(1).toLowerCase();
 }
 
+function slotPreview(period: OpeningPeriod, slotDurationMinutes: number) {
+  const start = minuteValue(period.start, false);
+  const end = minuteValue(period.end, true);
+  if (start === null || end === null || end <= start || slotDurationMinutes < 1) return null;
+  const minutes = end - start;
+  return {
+    slots: Math.floor(minutes / slotDurationMinutes),
+    unused: minutes % slotDurationMinutes,
+  };
+}
+
+function slotLabel(slots: number) {
+  return `${slots} full ${slots === 1 ? "slot" : "slots"}`;
+}
+
 function toEntries(draft: Draft) {
   const entries: PitchResourceScheduleEntry[] = [];
   for (const day of weekdays) {
@@ -80,6 +95,8 @@ export function PitchWeeklyScheduleEditor({
   const live = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [copySource, setCopySource] = useState<PitchWeekday>("MONDAY");
+  const [copyDestinations, setCopyDestinations] = useState<readonly PitchWeekday[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,15 +133,13 @@ export function PitchWeeklyScheduleEditor({
     setError("");
   }
 
-  function copyMonday() {
-    setDraft((current) => {
-      if (!current?.MONDAY?.length) return current;
-      return {
-        ...current,
-        ...Object.fromEntries(weekdays.slice(1, 6).map((day) => [day, current.MONDAY])),
-      };
+  function copyOpeningPeriods() {
+    if (!draft || !copyAllowed) return;
+    setDraft({
+      ...draft,
+      ...Object.fromEntries(copyDestinations.map((day) => [day, draft[copySource]])),
     });
-    setNotice("");
+    setNotice("Opening periods copied to the draft. Save to apply them.");
     setError("");
   }
 
@@ -162,7 +177,12 @@ export function PitchWeeklyScheduleEditor({
   }
 
   const total = draft ? weekdays.reduce((count, day) => count + (draft[day]?.length ?? 0), 0) : 0;
-  const copyCount = (draft?.MONDAY?.length ?? 0) * 6 + (draft?.SUNDAY?.length ?? 0);
+  const sourceCount = draft?.[copySource]?.length ?? 0;
+  const copyCount = copyDestinations.reduce(
+    (count, day) => count + sourceCount - (draft?.[day]?.length ?? 0),
+    total,
+  );
+  const copyAllowed = sourceCount > 0 && copyDestinations.length > 0 && copyCount <= maxWindows;
 
   return (
     <form
@@ -202,75 +222,153 @@ export function PitchWeeklyScheduleEditor({
           Retry opening hours
         </button>
       ) : null}
+      {draft ? (
+        <fieldset className="hooma-form__section pitch-opening-copy" disabled={saving}>
+          <legend>Copy opening periods</legend>
+          <label className="hooma-field">
+            <span>Copy from</span>
+            <select
+              value={copySource}
+              onChange={(event) => {
+                const day = event.currentTarget.value as PitchWeekday;
+                setCopySource(day);
+                setCopyDestinations((days) => days.filter((destination) => destination !== day));
+              }}
+            >
+              {weekdays.map((day) => (
+                <option key={day} value={day}>
+                  {dayLabel(day)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="pitch-opening-copy__destinations">
+            <legend>Copy to</legend>
+            {weekdays
+              .filter((day) => day !== copySource)
+              .map((day) => (
+                <label key={day}>
+                  <input
+                    type="checkbox"
+                    checked={copyDestinations.includes(day)}
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
+                      setCopyDestinations((days) =>
+                        checked
+                          ? [...days, day]
+                          : days.filter((destination) => destination !== day),
+                      );
+                    }}
+                  />
+                  {dayLabel(day)}
+                </label>
+              ))}
+          </fieldset>
+          <p className="muted">Copying replaces periods on the selected days in this draft.</p>
+          {copyCount > maxWindows ? (
+            <p className="muted">This copy would exceed {maxWindows} opening periods.</p>
+          ) : null}
+          <button
+            type="button"
+            className={action}
+            disabled={!copyAllowed}
+            onClick={copyOpeningPeriods}
+          >
+            Copy opening periods
+          </button>
+        </fieldset>
+      ) : null}
       {draft &&
         weekdays.map((day) => {
           const label = dayLabel(day);
           const periods = draft[day] ?? [];
+          const previews = periods.map((period) => slotPreview(period, slotDurationMinutes));
           return (
             <section key={day} className="hooma-form__section" aria-label={label}>
               <h5>
                 {label} · {periods.length ? "Open" : "Closed"}
               </h5>
-              {periods.map((period, index) => (
-                <div className="pitch-opening-period" key={index}>
-                  <label className="hooma-field">
-                    <span>Starts</span>
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      placeholder="07:30"
-                      maxLength={5}
-                      aria-label={`${label} period ${index + 1} starts`}
-                      value={period.start}
+              <label className="pitch-opening-day-toggle">
+                <input
+                  type="checkbox"
+                  checked={periods.length > 0}
+                  disabled={saving || (!periods.length && total >= maxWindows)}
+                  onChange={(event) => {
+                    const open = event.currentTarget.checked;
+                    editDay(day, () => (open ? [{ start: "", end: "" }] : []));
+                  }}
+                />
+                Open on {label}
+              </label>
+              {periods.map((period, index) => {
+                const preview = previews[index];
+                return (
+                  <div className="pitch-opening-period" key={index}>
+                    <label className="hooma-field">
+                      <span>Starts</span>
+                      <input
+                        type="text"
+                        autoComplete="off"
+                        placeholder="07:30"
+                        maxLength={5}
+                        aria-label={`${label} period ${index + 1} starts`}
+                        value={period.start}
+                        disabled={saving}
+                        onChange={(event) => {
+                          const start = event.currentTarget.value;
+                          editDay(day, (rows) =>
+                            rows.map((row, current) =>
+                              current === index ? { ...row, start } : row,
+                            ),
+                          );
+                        }}
+                      />
+                    </label>
+                    <label className="hooma-field">
+                      <span>Ends</span>
+                      <input
+                        type="text"
+                        autoComplete="off"
+                        placeholder="13:30"
+                        maxLength={5}
+                        aria-label={`${label} period ${index + 1} ends`}
+                        value={period.end}
+                        disabled={saving}
+                        onChange={(event) => {
+                          const end = event.currentTarget.value;
+                          editDay(day, (rows) =>
+                            rows.map((row, current) => (current === index ? { ...row, end } : row)),
+                          );
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={action}
+                      aria-label={`Remove ${label} period ${index + 1}`}
                       disabled={saving}
-                      onChange={(event) => {
-                        const start = event.currentTarget.value;
-                        editDay(day, (rows) =>
-                          rows.map((row, current) => (current === index ? { ...row, start } : row)),
-                        );
-                      }}
-                    />
-                  </label>
-                  <label className="hooma-field">
-                    <span>Ends</span>
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      placeholder="13:30"
-                      maxLength={5}
-                      aria-label={`${label} period ${index + 1} ends`}
-                      value={period.end}
-                      disabled={saving}
-                      onChange={(event) => {
-                        const end = event.currentTarget.value;
-                        editDay(day, (rows) =>
-                          rows.map((row, current) => (current === index ? { ...row, end } : row)),
-                        );
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className={action}
-                    aria-label={`Remove ${label} period ${index + 1}`}
-                    disabled={saving}
-                    onClick={() =>
-                      editDay(day, (rows) => rows.filter((_row, current) => current !== index))
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-              {periods.length > 0 ? (
-                <button
-                  type="button"
-                  className={action}
-                  disabled={saving}
-                  onClick={() => editDay(day, () => [])}
-                >
-                  Mark {label} closed
-                </button>
+                      onClick={() =>
+                        editDay(day, (rows) => rows.filter((_row, current) => current !== index))
+                      }
+                    >
+                      Remove
+                    </button>
+                    {preview ? (
+                      <p className="muted pitch-opening-period__preview">
+                        {slotLabel(preview.slots)}
+                        {preview.unused
+                          ? ` · ${preview.unused} unused ${preview.unused === 1 ? "minute" : "minutes"}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {periods.length > 1 && previews.every((preview) => preview !== null) ? (
+                <p className="muted">
+                  {slotLabel(previews.reduce((sum, preview) => sum + (preview?.slots ?? 0), 0))}{" "}
+                  total
+                </p>
               ) : null}
               <button
                 type="button"
@@ -289,14 +387,6 @@ export function PitchWeeklyScheduleEditor({
           <p className="muted">
             {total} of {maxWindows} opening periods.
           </p>
-          <button
-            type="button"
-            className={action}
-            disabled={saving || !draft.MONDAY?.length || copyCount > maxWindows}
-            onClick={copyMonday}
-          >
-            Copy Monday to Tuesday–Saturday
-          </button>
           <button
             type="submit"
             className={`${action} hooma-outline-control--primary`}

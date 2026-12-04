@@ -83,6 +83,8 @@ export interface PitchPublicResource {
   readonly resourceId: string;
   readonly name: string;
   readonly hasOpeningHours: boolean;
+  readonly hasCompleteSlot?: boolean;
+  readonly slotDurationMinutes?: number;
   readonly hasPrice: boolean;
 }
 

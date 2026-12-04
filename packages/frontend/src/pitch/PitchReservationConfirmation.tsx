@@ -32,8 +32,12 @@ export function PitchReservationConfirmation({
         <p className="pitch-availability-card__eyebrow">SERVER QUOTE</p>
         <h2 id="pitch-reservation-heading">Confirm this field reservation</h2>
         <p>
-          {slot.place.name} · {slot.resourceName} · {slot.localStart}–{slot.localEnd} (
-          {quote.timeZone})
+          {slot.place.name} · {slot.resourceName} ·{" "}
+          {new Intl.DateTimeFormat(undefined, {
+            dateStyle: "medium",
+            timeZone: quote.timeZone,
+          }).format(new Date(quote.startsAt))}{" "}
+          · {slot.localStart}–{slot.localEnd} ({quote.timeZone})
         </p>
         <p>
           Total for {quote.durationMinutes} minutes:{" "}

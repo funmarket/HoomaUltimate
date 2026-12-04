@@ -117,8 +117,22 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
     );
     const publicPitch = await new PrismaPitchRepository(db, audit).getApprovedByPlace(place.id);
     assert.deepEqual(publicPitch?.resources, [
-      { resourceId: resource.id, name: resource.name, hasOpeningHours: false, hasPrice: true },
-      { resourceId: unpriced.id, name: unpriced.name, hasOpeningHours: true, hasPrice: false },
+      {
+        resourceId: resource.id,
+        name: resource.name,
+        hasOpeningHours: false,
+        hasCompleteSlot: false,
+        slotDurationMinutes: resource.slotDurationMinutes,
+        hasPrice: true,
+      },
+      {
+        resourceId: unpriced.id,
+        name: unpriced.name,
+        hasOpeningHours: true,
+        hasCompleteSlot: true,
+        slotDurationMinutes: unpriced.slotDurationMinutes,
+        hasPrice: false,
+      },
     ]);
     assert.deepEqual(publicPitch?.resourcePricing, {
       activeResourceCount: 2,

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import type { PitchResourceScheduleEntry } from "../packages/contracts/src/pitch/schedules.js";
+import type {
+  PitchResourcePricingUpdateInput,
+  PitchResourceScheduleEntry,
+} from "@hooma/contracts/pitch";
 
 const resource = {
   id: "field-1",
@@ -66,27 +69,88 @@ async function withOwner(
 
 async function ownerHarness() {
   const React = await import("react");
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render, waitFor, within } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchResourceManager } =
     await import("../packages/frontend/src/pitch/PitchResourceManager.tsx");
+  const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
   const writes: PitchResourceScheduleEntry[][] = [];
+  const rateWrites: PitchResourcePricingUpdateInput[] = [];
+  let rates: PitchResourcePricingUpdateInput = { baseRateMinor: null, currency: null, rules: [] };
   const reads: string[] = [];
   let saved: PitchResourceScheduleEntry[] = [];
+  let savedSouth: PitchResourceScheduleEntry[] = [];
+  let managementView = false;
+  const south = {
+    ...resource,
+    id: "field-2",
+    name: "South field",
+    baseRateMinor: 30000,
+    currency: "TND",
+  };
   let refreshes = 0;
   let scheduleWriteRejected = false;
+  const place = {
+    id: "place-1",
+    name: "Tunis Football",
+    countryCode: "TN",
+    timezone: "Africa/Tunis",
+    images: [],
+  };
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(String(input)).pathname;
-    if (path === "/api/v1/pitch/place-1/resources") return Response.json([resource]);
-    if (path === "/api/v1/pitch/place-1/resources/field-1/rates") {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/api/v1/pitch/place-1/manage")
       return Response.json({
-        resourceId: "field-1",
-        baseRateMinor: null,
-        currency: null,
-        rules: [],
+        place,
+        verifiedOwnership: true,
+        pendingApplication: null,
+        latestRejectedApplication: null,
+        approvedPitch: {
+          id: "pitch-1",
+          summary: "Football",
+          hourlyRateMinor: 30000,
+          currency: "TND",
+        },
+      });
+    if (path === "/api/public/v1/pitch/place-1")
+      return Response.json({
+        place,
+        resources: [
+          {
+            resourceId: resource.id,
+            name: resource.name,
+            hasOpeningHours: saved.length > 0,
+            hasPrice: rates.baseRateMinor !== null,
+          },
+          {
+            resourceId: south.id,
+            name: south.name,
+            hasOpeningHours: savedSouth.length > 0,
+            hasPrice: true,
+          },
+        ],
+      });
+    if (path === "/api/v1/pitch/places/place-1/bookings")
+      return Response.json({ items: [], nextCursor: null });
+    if (path.endsWith("/calendar/month"))
+      return Response.json({ month: url.searchParams.get("month"), days: [] });
+    if (path.endsWith("/calendar/day"))
+      return Response.json({ date: url.searchParams.get("date"), slots: [] });
+    if (path === "/api/v1/pitch/place-1/resources")
+      return Response.json(managementView ? [resource, south] : [resource]);
+    if (path === "/api/v1/pitch/place-1/resources/field-1/rates") {
+      if (init?.method === "PUT") {
+        rates = JSON.parse(String(init.body)) as PitchResourcePricingUpdateInput;
+        rateWrites.push(rates);
+      }
+      return Response.json({
+        ...rates,
+        rules: rates.rules.map((rule, index) => ({ ...rule, id: `rule-${index}` })),
       });
     }
-    if (path !== "/api/v1/pitch/place-1/resources/field-1/schedule") {
+    const isSouth = path === "/api/v1/pitch/place-1/resources/field-2/schedule";
+    if (!isSouth && path !== "/api/v1/pitch/place-1/resources/field-1/schedule") {
       throw new Error(`Unexpected route: ${path}`);
     }
     if (init?.method === "PUT") {
@@ -97,10 +161,11 @@ async function ownerHarness() {
           { status: 409 },
         );
       }
-      saved = writes.at(-1)!;
+      if (isSouth) savedSouth = writes.at(-1)!;
+      else saved = writes.at(-1)!;
     } else reads.push(path);
     return Response.json(
-      saved.map((window, index) => ({
+      (isSouth ? savedSouth : saved).map((window, index) => ({
         ...window,
         id: `window-${index}`,
         createdAt: "2026-12-04T00:00:00.000Z",
@@ -113,11 +178,24 @@ async function ownerHarness() {
     cleanup,
     fireEvent,
     reads,
+    rateWrites,
     writes,
     waitFor,
+    within,
     refreshes: () => refreshes,
     rejectScheduleWrite: () => {
       scheduleWriteRejected = true;
+    },
+    showManage: () => {
+      managementView = true;
+      saved = [{ weekday: "MONDAY", startMinute: 450, endMinute: 810 }];
+      return render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(PitchManagePage),
+        ),
+      );
     },
     show: (readOnly = false) =>
       render(
@@ -138,6 +216,43 @@ async function ownerHarness() {
   };
 }
 
+test("setup actions open each exact field editor and only saved changes make that field ready", () =>
+  withOwner(async ({ showManage, fireEvent, reads, within }) => {
+    const view = showManage();
+    const setup = within(await view.findByRole("region", { name: "Set up your bookings" }));
+    await setup.findByText("North field: setup incomplete");
+    assert.ok(setup.getByText(/TN · Africa\/Tunis/));
+    fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-2" } });
+    assert.ok(setup.getByText("South field: setup incomplete"));
+    fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-1" } });
+    fireEvent.click(setup.getByRole("button", { name: "Set up pricing for North field" }));
+    const hourly = await view.findByLabelText("Standard hourly rate");
+    assert.equal(
+      document.activeElement,
+      view.getByRole("region", { name: "Pricing for North field" }),
+    );
+    assert.deepEqual(reads, []);
+    fireEvent.change(hourly, { target: { value: "0" } });
+    fireEvent.click(view.getByRole("button", { name: "Save rates" }));
+    await setup.findByText("North field: ready to accept bookings");
+
+    fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-2" } });
+    assert.ok(setup.getByText("South field: setup incomplete"));
+    fireEvent.click(setup.getByRole("button", { name: "Set up opening hours for South field" }));
+    const monday = await view.findByRole("button", { name: "Add Monday opening period" });
+    assert.equal(
+      document.activeElement,
+      view.getByRole("region", { name: "Opening hours for South field" }),
+    );
+    assert.deepEqual(reads, ["/api/v1/pitch/place-1/resources/field-2/schedule"]);
+    fireEvent.click(monday);
+    fireEvent.change(view.getByLabelText("Monday period 1 starts"), { target: { value: "07:30" } });
+    fireEvent.change(view.getByLabelText("Monday period 1 ends"), { target: { value: "13:30" } });
+    assert.ok(setup.getByText("South field: setup incomplete"));
+    fireEvent.click(view.getByRole("button", { name: "Save weekly opening hours" }));
+    await setup.findByText("South field: ready to accept bookings");
+  }));
+
 test("a verified Pitch owner can set recurring windows and read them back on remount", () =>
   withOwner(async ({ show, fireEvent, reads, writes, refreshes }) => {
     const view = show();
@@ -154,7 +269,32 @@ test("a verified Pitch owner can set recurring windows and read them back on rem
     assert.match(view.getByRole("alert").textContent ?? "", /cannot overlap/i);
     assert.equal(writes.length, 0);
     fireEvent.change(view.getByLabelText("Monday period 2 starts"), { target: { value: "16:00" } });
-    fireEvent.click(view.getByRole("button", { name: "Copy Monday to Tuesday–Saturday" }));
+    assert.ok(view.getByText("8 full slots total"));
+    fireEvent.click(view.getByRole("button", { name: "Add Wednesday opening period" }));
+    fireEvent.change(view.getByLabelText("Wednesday period 1 starts"), {
+      target: { value: "07:30" },
+    });
+    fireEvent.change(view.getByLabelText("Wednesday period 1 ends"), {
+      target: { value: "10:00" },
+    });
+    assert.ok(view.getByText("1 full slot · 60 unused minutes"));
+    fireEvent.click(view.getByLabelText("Open on Thursday"));
+    fireEvent.change(view.getByLabelText("Thursday period 1 starts"), {
+      target: { value: "08:00" },
+    });
+    fireEvent.change(view.getByLabelText("Thursday period 1 ends"), { target: { value: "09:00" } });
+    fireEvent.click(view.getByRole("button", { name: "Add Thursday opening period" }));
+    fireEvent.change(view.getByLabelText("Thursday period 2 starts"), {
+      target: { value: "12:00" },
+    });
+    fireEvent.change(view.getByLabelText("Thursday period 2 ends"), { target: { value: "13:00" } });
+    assert.ok(view.getByText("0 full slots total"));
+    fireEvent.click(view.getByLabelText("Open on Thursday"));
+    fireEvent.change(view.getByLabelText("Copy from"), { target: { value: "WEDNESDAY" } });
+    fireEvent.click(view.getByRole("checkbox", { name: "Sunday" }));
+    fireEvent.click(view.getByRole("checkbox", { name: "Saturday" }));
+    fireEvent.click(view.getByRole("button", { name: "Copy opening periods" }));
+    assert.equal(writes.length, 0);
     fireEvent.click(view.getByRole("button", { name: "Save weekly opening hours" }));
     await view.findByText("Weekly opening hours saved.");
     assert.equal(refreshes(), 1);
@@ -163,17 +303,20 @@ test("a verified Pitch owner can set recurring windows and read them back on rem
       { weekday: "MONDAY", startMinute: 450, endMinute: 810 },
       { weekday: "MONDAY", startMinute: 960, endMinute: 1320 },
     ]);
-    assert.equal(writes[0]?.length, 12);
-    assert.ok(writes[0]?.every(({ weekday }) => weekday !== "SUNDAY"));
+    assert.deepEqual(writes[0]?.slice(2), [
+      { weekday: "WEDNESDAY", startMinute: 450, endMinute: 600 },
+      { weekday: "SATURDAY", startMinute: 450, endMinute: 600 },
+      { weekday: "SUNDAY", startMinute: 450, endMinute: 600 },
+    ]);
 
     view.unmount();
     const reopened = show();
     fireEvent.click(await reopened.findByRole("button", { name: "Opening hours" }));
     assert.equal(
-      ((await reopened.findByLabelText("Saturday period 2 ends")) as HTMLInputElement).value,
-      "22:00",
+      ((await reopened.findByLabelText("Sunday period 1 ends")) as HTMLInputElement).value,
+      "10:00",
     );
-    assert.equal(reopened.queryByLabelText("Sunday period 1 starts"), null);
+    assert.equal(reopened.queryByLabelText("Tuesday period 1 starts"), null);
     assert.equal(reads.length, 2);
   }));
 
@@ -203,9 +346,67 @@ test("field pricing previews slot prices without treating zero as unconfigured",
   withOwner(async ({ show, fireEvent }) => {
     const view = show();
     fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
-    const hourly = await view.findByLabelText("Base hourly rate");
+    const hourly = await view.findByLabelText("Standard hourly rate");
     fireEvent.change(hourly, { target: { value: "60" } });
-    assert.match(view.getByText(/Estimated base price/).textContent ?? "", /90 TND/);
+    assert.match(view.getByText(/Estimated standard price/).textContent ?? "", /90 TND/);
     fireEvent.change(hourly, { target: { value: "0" } });
-    assert.match(view.getByText(/Estimated base price/).textContent ?? "", /0 TND/);
+    assert.match(view.getByText(/Estimated standard price/).textContent ?? "", /0 TND/);
+  }));
+
+test("blank rates never become zero and a collapsed peak rule stays saved", () =>
+  withOwner(async ({ show, fireEvent, rateWrites, waitFor }) => {
+    const view = show();
+    fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
+    const hourly = await view.findByLabelText("Standard hourly rate");
+    const form = view.getByRole("button", { name: "Save rates" }).closest("form")!;
+    fireEvent.submit(form);
+    assert.match(
+      (await view.findByRole("alert")).textContent ?? "",
+      /enter a standard hourly rate/i,
+    );
+    assert.equal(rateWrites.length, 0);
+
+    fireEvent.change(hourly, { target: { value: "12.3456" } });
+    fireEvent.submit(form);
+    assert.match(view.getByRole("alert").textContent ?? "", /3 decimal/i);
+    assert.equal(rateWrites.length, 0);
+
+    fireEvent.change(hourly, { target: { value: "12.345" } });
+    fireEvent.click(view.getByText("Advanced pricing"));
+    fireEvent.click(view.getByRole("button", { name: "Add peak window" }));
+    const peak = view.getByLabelText("Peak hourly rate");
+    assert.equal((peak as HTMLInputElement).value, "");
+    fireEvent.submit(form);
+    await waitFor(() => assert.equal(rateWrites.length, 1));
+    assert.deepEqual(rateWrites[0], { baseRateMinor: 12345, currency: "TND", rules: [] });
+    await waitFor(() =>
+      assert.equal(
+        view.getByRole("button", { name: "Save rates" }).hasAttribute("disabled"),
+        false,
+      ),
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Add peak window" }));
+    fireEvent.change(view.getByLabelText("Peak hourly rate"), { target: { value: "0" } });
+    fireEvent.change(hourly, { target: { value: "0" } });
+    fireEvent.submit(form);
+    await waitFor(() => assert.equal(rateWrites.length, 2));
+    assert.deepEqual(rateWrites[1], {
+      baseRateMinor: 0,
+      currency: "TND",
+      rules: [{ weekday: "MONDAY", startMinute: 1020, endMinute: 1320, priceMinor: 0 }],
+    });
+    await waitFor(() =>
+      assert.equal(
+        view.getByRole("button", { name: "Save rates" }).hasAttribute("disabled"),
+        false,
+      ),
+    );
+
+    fireEvent.click(view.getByText("Advanced pricing"));
+    assert.equal(view.getByText("Advanced pricing").closest("details")?.open, false);
+    fireEvent.change(hourly, { target: { value: "20" } });
+    fireEvent.submit(form);
+    await waitFor(() => assert.equal(rateWrites.length, 3));
+    assert.deepEqual(rateWrites[2], { ...rateWrites[1], baseRateMinor: 20000 });
   }));

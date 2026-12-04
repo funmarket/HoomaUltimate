@@ -1,9 +1,11 @@
 import {
   pitchOwnerCalendarDayQuerySchema,
   pitchOwnerCalendarMonthQuerySchema,
+  pitchPublicAvailabilityQuerySchema,
   type PitchOwnerCalendarDay,
   type PitchOwnerCalendarMonth,
   type PitchOwnerCalendarSlot,
+  type PitchPublicAvailability,
   type PitchPublicCalendarSchedule,
   type PitchPublicCalendarMonth,
 } from "@hooma/contracts/pitch";
@@ -38,6 +40,11 @@ function datesInMonth(month: string): string[] {
   const monthIndex = Number(monthText) - 1;
   const length = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   return Array.from({ length }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
+}
+
+function addDays(date: string, count: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + count)).toISOString().slice(0, 10);
 }
 
 function queryRange(date: string): { readonly startsAt: Date; readonly endsAt: Date } {
@@ -417,6 +424,64 @@ export class PitchCalendarService {
       month,
       timeZone: source.timeZone,
       days,
+    };
+  }
+
+  async getPublicAvailability(
+    placeId: string,
+    resourceId: string,
+    input: unknown,
+  ): Promise<PitchPublicAvailability> {
+    const { from, days } = pitchPublicAvailabilityQuerySchema.parse(input);
+    const now = this.now();
+    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
+    if (!source) {
+      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    }
+    const unavailableReason =
+      !source.countryCode || !source.timeZone
+        ? "MISSING_LOCATION"
+        : !source.schedules.length
+          ? "MISSING_OPENING_HOURS"
+          : !source.schedules.some(
+                (window) => window.endMinute - window.startMinute >= source.slotDurationMinutes,
+              )
+            ? "NO_COMPLETE_SLOT"
+            : source.baseRateMinor === null || !source.currency
+              ? "MISSING_PRICE"
+              : null;
+    const dates = Array.from({ length: days }, (_, index) => addDays(from, index));
+    const conflicts = await this.repository.listPublicCalendarConflicts(
+      resourceId,
+      queryRange(dates[0]!).startsAt,
+      queryRange(dates[dates.length - 1]!).endsAt,
+    );
+    return {
+      resourceId,
+      resourceName: source.resourceName,
+      timeZone: source.timeZone,
+      slotDurationMinutes: source.slotDurationMinutes,
+      bookable: unavailableReason === null,
+      unavailableReason,
+      days: dates.map((date) => ({
+        date,
+        slots: buildPublicDay(source, date, conflicts, now).slots.flatMap((slot) =>
+          slot.status === "AVAILABLE"
+            ? [
+                {
+                  startsAt: slot.startsAt,
+                  endsAt: slot.endsAt,
+                  localStart: slot.localStart,
+                  localEnd: slot.localEnd,
+                  durationMinutes: slot.durationMinutes,
+                  hourlyRateMinor: slot.hourlyRateMinor,
+                  slotPriceMinor: slot.slotPriceMinor,
+                  currency: slot.currency,
+                },
+              ]
+            : [],
+        ),
+      })),
     };
   }
 

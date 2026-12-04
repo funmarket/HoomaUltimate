@@ -20,7 +20,13 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
         value: key === "React" ? React : (dom.window as unknown as Record<string, unknown>)[key],
       });
     }
-    const { act, render, waitFor, cleanup: unmount } = await import("@testing-library/react");
+    const {
+      act,
+      fireEvent,
+      render,
+      within,
+      cleanup: unmount,
+    } = await import("@testing-library/react");
     cleanup = unmount;
     const { PitchBookingSetup } =
       await import("../packages/frontend/src/pitch/PitchBookingSetup.js");
@@ -28,12 +34,14 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
     const api = {
       get: () => new Promise<PublicPitch>((resolve) => reads.push(resolve)),
     } as unknown as PitchApi;
+    const requests: unknown[] = [];
     function state(locationReady: boolean, revision: number) {
       return React.createElement(PitchBookingSetup, {
         api,
         placeId: "venue-a",
         locationReady,
         revision,
+        onOpenEditor: (request: unknown) => requests.push(request),
       });
     }
     function result(resources: PublicPitch["resources"]) {
@@ -48,14 +56,47 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
     await act(async () =>
       reads[2]!(
         result([
-          { resourceId: "field-a", name: "Field A", hasOpeningHours: true, hasPrice: true },
-          { resourceId: "field-b", name: "Field B", hasOpeningHours: false, hasPrice: false },
+          { resourceId: "field-a", name: "Field A", hasOpeningHours: true, hasPrice: false },
+          { resourceId: "field-b", name: "Field B", hasOpeningHours: false, hasPrice: true },
         ]),
       ),
     );
     await act(async () => reads[1]!(result([])));
-    await waitFor(() => assert.equal(view.getByRole("status").textContent, "2 of 4 steps ready"));
-    assert.equal(view.getAllByText(/1 of 2 fields configured/).length, 2);
+    assert.match(view.getByRole("status").textContent ?? "", /Field A: setup incomplete/);
+    fireEvent.click(view.getByRole("button", { name: "Set up pricing for Field A" }));
+    fireEvent.change(view.getByLabelText("Selected field"), { target: { value: "field-b" } });
+    assert.match(view.getByRole("status").textContent ?? "", /Field B: setup incomplete/);
+    fireEvent.click(view.getByRole("button", { name: "Set up opening hours for Field B" }));
+    assert.deepEqual(requests, [
+      { resourceId: "field-a", editor: "pricing" },
+      { resourceId: "field-b", editor: "schedule" },
+    ]);
+
+    view.rerender(state(true, 3));
+    await act(async () =>
+      reads[3]!(
+        result([
+          { resourceId: "field-a", name: "Field A", hasOpeningHours: true, hasPrice: true },
+          { resourceId: "field-b", name: "Field B", hasOpeningHours: false, hasPrice: true },
+        ]),
+      ),
+    );
+    const setup = within(view.getByRole("region", { name: "Set up your bookings" }));
+    assert.equal((setup.getByLabelText("Selected field") as HTMLSelectElement).value, "field-b");
+    assert.match(setup.getByRole("status").textContent ?? "", /Field B: setup incomplete/);
+    fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-a" } });
+    assert.match(setup.getByRole("status").textContent ?? "", /Field A: ready to accept bookings/);
+    view.rerender(state(true, 4));
+    await act(async () =>
+      reads[4]!(
+        result([
+          { resourceId: "field-a", name: "Field A", hasOpeningHours: true, hasPrice: true },
+          { resourceId: "field-b", name: "Field B", hasOpeningHours: true, hasPrice: true },
+        ]),
+      ),
+    );
+    fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-b" } });
+    assert.match(setup.getByRole("status").textContent ?? "", /Field B: ready to accept bookings/);
     assert.equal(
       view.getByRole("link", { name: "Rentable fields" }).getAttribute("href"),
       "#pitch-rentable-fields",

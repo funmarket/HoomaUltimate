@@ -11,7 +11,7 @@ import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
-import { PitchBookingSetup } from "./PitchBookingSetup";
+import { PitchBookingSetup, type PitchSetupEditorTarget } from "./PitchBookingSetup";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (hourlyRateMinor === null || !isCashCurrency(currency)) {
@@ -28,6 +28,10 @@ export function PitchManagePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [setupRevision, setSetupRevision] = useState(0);
+  const [setupEditor, setSetupEditor] = useState<{
+    readonly placeId: string;
+    readonly target: PitchSetupEditorTarget;
+  } | null>(null);
   const refreshSetup = useCallback(() => setSetupRevision((previous) => previous + 1), []);
 
   const loadManagement = useCallback(async () => {
@@ -89,7 +93,13 @@ export function PitchManagePage() {
                 api={api}
                 placeId={management.place.id}
                 locationReady={locationReady}
+                locationLabel={
+                  locationReady
+                    ? `${management.place.countryCode} · ${management.place.timezone}`
+                    : null
+                }
                 revision={setupRevision}
+                onOpenEditor={(target) => setSetupEditor({ placeId: management.place.id, target })}
               />
             ) : null}
 
@@ -164,6 +174,9 @@ export function PitchManagePage() {
                 venueTimeZoneReady={locationReady}
                 venueTimeZone={management.place.timezone}
                 onSetupChanged={refreshSetup}
+                setupEditor={
+                  setupEditor?.placeId === management.place.id ? setupEditor.target : null
+                }
               />
             ) : null}
             {approved && management.verifiedOwnership ? (

@@ -10,6 +10,7 @@ import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 import { PitchWeeklyScheduleEditor } from "./PitchWeeklyScheduleEditor";
+import type { PitchSetupEditorTarget } from "./PitchBookingSetup";
 
 type Props = {
   readonly placeId: string;
@@ -17,6 +18,7 @@ type Props = {
   readonly venueTimeZoneReady: boolean;
   readonly venueTimeZone?: string | null;
   readonly onSetupChanged?: () => void;
+  readonly setupEditor?: PitchSetupEditorTarget | null;
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -64,6 +66,7 @@ export function PitchResourceManager({
   venueTimeZoneReady,
   venueTimeZone,
   onSetupChanged,
+  setupEditor,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -77,6 +80,9 @@ export function PitchResourceManager({
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
   const [scheduleResourceId, setScheduleResourceId] = useState<string | null>(null);
   const [scheduleSaving, setScheduleSaving] = useState(false);
+  const scheduleEditor = useRef<HTMLDivElement>(null);
+  const pricingEditor = useRef<HTMLDivElement>(null);
+  const openedFromSetup = useRef<PitchSetupEditorTarget | null>(null);
   const resourceRead = useRef(0);
   const currentPlace = useRef(placeId);
   currentPlace.current = placeId;
@@ -103,6 +109,35 @@ export function PitchResourceManager({
       resourceRead.current += 1;
     };
   }, [loadResources]);
+
+  useEffect(() => {
+    if (readOnly || !setupEditor || openedFromSetup.current === setupEditor || saving) return;
+    const { editor, resourceId } = setupEditor;
+    if (!resources.some((resource) => resource.id === resourceId && !resource.archivedAt)) return;
+    if (editor === "schedule" && (!venueTimeZoneReady || scheduleSaving)) return;
+    if (editor === "schedule" && scheduleResourceId !== resourceId) {
+      setScheduleResourceId(resourceId);
+      return;
+    }
+    if (editor === "pricing" && pricingResourceId !== resourceId) {
+      setPricingResourceId(resourceId);
+      return;
+    }
+    const panel = (editor === "schedule" ? scheduleEditor : pricingEditor).current;
+    if (panel) {
+      openedFromSetup.current = setupEditor;
+      panel.focus();
+    }
+  }, [
+    pricingResourceId,
+    readOnly,
+    resources,
+    saving,
+    scheduleResourceId,
+    scheduleSaving,
+    setupEditor,
+    venueTimeZoneReady,
+  ]);
 
   async function refreshSetup() {
     if (currentPlace.current !== placeId) return;
@@ -277,26 +312,41 @@ export function PitchResourceManager({
             !readOnly &&
             !resource.archivedAt &&
             venueTimeZoneReady ? (
-              <PitchWeeklyScheduleEditor
-                key={`${placeId}:${resource.id}`}
-                placeId={placeId}
-                resourceId={resource.id}
-                name={resource.name}
-                slotDurationMinutes={resource.slotDurationMinutes}
-                venueTimeZone={venueTimeZone ?? null}
-                onSaved={() => onSetupChanged?.()}
-                onSavingChange={setScheduleSaving}
-              />
+              <div
+                ref={scheduleEditor}
+                tabIndex={-1}
+                role="region"
+                aria-label={`Opening hours for ${resource.name}`}
+              >
+                <PitchWeeklyScheduleEditor
+                  key={`${placeId}:${resource.id}`}
+                  placeId={placeId}
+                  resourceId={resource.id}
+                  name={resource.name}
+                  slotDurationMinutes={resource.slotDurationMinutes}
+                  venueTimeZone={venueTimeZone ?? null}
+                  onSaved={() => onSetupChanged?.()}
+                  onSavingChange={setScheduleSaving}
+                />
+              </div>
             ) : null}
             {pricingResourceId === resource.id && !resource.archivedAt ? (
-              <PitchResourcePricingEditor
-                key={`${placeId}:${resource.id}`}
-                placeId={placeId}
-                resourceId={resource.id}
-                slotDurationMinutes={resource.slotDurationMinutes}
-                readOnly={readOnly}
-                onSaved={refreshSetup}
-              />
+              <div
+                ref={pricingEditor}
+                tabIndex={-1}
+                role="region"
+                aria-label={`Pricing for ${resource.name}`}
+              >
+                <PitchResourcePricingEditor
+                  key={`${placeId}:${resource.id}`}
+                  placeId={placeId}
+                  resourceId={resource.id}
+                  name={resource.name}
+                  slotDurationMinutes={resource.slotDurationMinutes}
+                  readOnly={readOnly}
+                  onSaved={refreshSetup}
+                />
+              </div>
             ) : null}
           </Fragment>
         ))}

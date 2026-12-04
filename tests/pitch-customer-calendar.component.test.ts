@@ -46,54 +46,33 @@ test("customer calendar shows only available times, then starts the existing boo
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     params.push(url.pathname + url.search);
-    if (url.pathname.endsWith("/calendar/month")) {
+    if (url.pathname.endsWith("/availability"))
       return Response.json({
         resourceId: "field-a",
         resourceName: "Field A · 5v5",
-        month,
         timeZone: "Africa/Tunis",
-        days: [{ date, status: "AVAILABLE", availableCount: 1 }],
+        slotDurationMinutes: 60,
+        bookable: true,
+        unavailableReason: null,
+        days: Array.from({ length: 7 }, (_, i) => ({
+          date: new Date(Date.parse(date + "T12:00Z") + i * 86400000).toISOString().slice(0, 10),
+          slots:
+            i === 0
+              ? [
+                  {
+                    startsAt,
+                    endsAt: `${date}T10:00:00.000Z`,
+                    localStart: "10:00",
+                    localEnd: "11:00",
+                    durationMinutes: 60,
+                    hourlyRateMinor: 80000,
+                    slotPriceMinor: 80000,
+                    currency: "TND",
+                  },
+                ]
+              : [],
+        })),
       });
-    }
-    if (url.pathname.endsWith("/calendar/day")) {
-      const requested = url.searchParams.get("date");
-      if (requested !== date) {
-        return Response.json({
-          resourceId: "field-a",
-          resourceName: "Field A · 5v5",
-          date: requested,
-          timeZone: "Africa/Tunis",
-          slots: [{ status: "CLOSED" }],
-        });
-      }
-      return Response.json({
-        resourceId: "field-a",
-        resourceName: "Field A · 5v5",
-        date,
-        timeZone: "Africa/Tunis",
-        slots: [
-          {
-            status: "OCCUPIED",
-            startsAt: `${date}T08:00:00.000Z`,
-            endsAt: `${date}T09:00:00.000Z`,
-            localStart: "09:00",
-            localEnd: "10:00",
-            durationMinutes: 60,
-          },
-          {
-            status: "AVAILABLE",
-            startsAt,
-            endsAt: `${date}T10:00:00.000Z`,
-            localStart: "10:00",
-            localEnd: "11:00",
-            durationMinutes: 60,
-            hourlyRateMinor: 35_000,
-            slotPriceMinor: 35_000,
-            currency: "TND",
-          },
-        ],
-      });
-    }
     return Response.json({});
   }) as typeof fetch;
 
@@ -123,16 +102,16 @@ test("customer calendar shows only available times, then starts the existing boo
   );
 
   try {
-    await view.findByRole("heading", { name: "Book your pitch" });
+    await view.findByRole("button", { name: "Book your pitch" });
+    fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
     await view.findByText("10:00–11:00");
     assert.ok(!view.queryByText("Reserved"), "Reserved times must not render on the public list");
     assert.ok(!view.queryByText("09:00–10:00"), "Occupied time range must not appear");
-    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    assert.equal(view.queryByRole("link", { name: "Next step" }), null);
     fireEvent.click(view.getByRole("button", { name: "Select 10:00–11:00" }));
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
-    assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
-    assert.ok(await view.findByText(/Slot total:.*TND/));
-    const reserve = await view.findByRole("link", { name: "Continue to reserve" });
+    assert.ok(view.getAllByText(/80 TND/).length);
+    const reserve = await view.findByRole("link", { name: "Next step" });
     const href = new URL(reserve.getAttribute("href")!, "http://localhost");
     assert.equal(href.pathname, "/pitch");
     assert.equal(href.searchParams.get("placeId"), "place-a");
@@ -141,13 +120,8 @@ test("customer calendar shows only available times, then starts the existing boo
     assert.equal(href.searchParams.get("bookStartsAt"), startsAt);
     assert.equal(href.searchParams.get("fromTime"), "10:00");
     assert.equal(href.searchParams.get("toTime"), "11:00");
-    assert.equal(
-      view.getByRole("combobox", { name: "Select field" }).hasAttribute("disabled"),
-      true,
-    );
-    await waitFor(() =>
-      assert.ok(params.some((value) => value.includes(`/calendar/month?month=${month}`))),
-    );
+    assert.equal(view.queryByRole("combobox", { name: "Select field" }), null);
+    assert.ok(params.some((value) => value.includes(`/availability?from=${date}&days=7`)));
     assert.equal(
       params.some((value) => value.includes("/quote") || value.includes("/bookings")),
       false,
@@ -156,14 +130,17 @@ test("customer calendar shows only available times, then starts the existing boo
       params.some((value) => value.includes("/pitch/search")),
       false,
     );
-    assert.ok(params.some((value) => value.includes("/calendar/day?date=")));
+    assert.equal(
+      params.some((value) => value.includes("/calendar/")),
+      false,
+    );
     const week = within(view.getByRole("group", { name: "Choose a rental date" }));
     fireEvent.click(week.getByRole("button", { name: /Saturday, June 8/ }));
-    assert.ok(await view.findByText("No times available for this day."));
-    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    assert.ok(await view.findByText("No available times. Try later dates."));
+    assert.equal(view.queryByRole("link", { name: "Next step" }), null);
     fireEvent.click(week.getByRole("button", { name: /Friday, June 7/ }));
     assert.ok(await view.findByRole("button", { name: "Select 10:00–11:00" }));
-    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    assert.equal(view.queryByRole("link", { name: "Next step" }), null);
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;

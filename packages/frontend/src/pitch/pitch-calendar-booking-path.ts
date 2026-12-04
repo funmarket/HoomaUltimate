@@ -7,6 +7,7 @@ export function pitchCalendarBookingPath(
   slot: Extract<PitchPublicCalendarTimedSlot, { readonly status: "AVAILABLE" }>,
 ): string {
   const params = new URLSearchParams({
+    calendarIntent: "1",
     placeId,
     date: venueDate,
     fromTime: slot.localStart,

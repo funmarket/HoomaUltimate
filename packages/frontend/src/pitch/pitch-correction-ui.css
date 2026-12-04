@@ -61,7 +61,7 @@
 
 .pitch-public-day-slot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px 12px;
   min-width: 0;
@@ -94,14 +94,15 @@
 
 .pitch-public-day-slot__pricing {
   grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   color: var(--app-text-secondary, #c8c3b8);
   font-size: 0.88em;
 }
 
 .pitch-public-day-slot__pricing strong {
   color: var(--app-text-strong, #f4f1ea);
-  text-align: right;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 420px) {
@@ -171,11 +172,6 @@
   color: var(--hooma-palette-text);
 }
 
-.pitch-rental-month summary {
-  cursor: pointer;
-  padding-block: 10px;
-}
-
 .pitch-public-day-slot:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
@@ -194,4 +190,160 @@
 
 .pitch-opening-period > button {
   padding-inline: 8px;
+}
+
+.pitch-public-day-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pitch-reservation-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  color: var(--app-text-secondary);
+}
+.pitch-reservation-progress [aria-current="step"] {
+  color: var(--hooma-ui-accent);
+  font-weight: 700;
+}
+.pitch-rental-week__day[data-empty="true"]:not([aria-pressed="true"]) {
+  color: var(--app-text-secondary);
+  border-style: dashed;
+}
+.pitch-rental-selection {
+  margin: 8px 0;
+  color: var(--app-text);
+}
+
+.pitch-place-availability > h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.pitch-place-availability > h2 small {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.pitch-rental-venue {
+  color: var(--hooma-ui-accent);
+  font-weight: 700;
+  margin: 8px 0;
+}
+.pitch-reservation-progress > li {
+  flex: 1;
+  border-top: 3px solid var(--hooma-ui-outline);
+  padding-top: 5px;
+}
+.pitch-reservation-progress > li[aria-current="step"] {
+  border-color: var(--hooma-ui-accent);
+}
+.pitch-public-day-slot__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pitch-slot-available {
+  inline-size: 7px;
+  block-size: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--app-positive);
+}
+.pitch-public-day-slot__pricing strong {
+  color: var(--app-positive);
+  font-size: 1rem;
+}
+.pitch-rental-continuation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  padding: 10px 12px;
+}
+.pitch-rental-selection {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pitch-booking-setup ol {
+  counter-reset: setup;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  padding: 0;
+}
+.pitch-booking-setup li {
+  counter-increment: setup;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 76px;
+  padding: 12px 12px 12px 48px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--app-surface);
+}
+.pitch-booking-setup li::before {
+  content: counter(setup);
+  position: absolute;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  color: var(--hooma-ui-accent);
+  background: var(--hooma-palette-raised);
+}
+.pitch-booking-setup li[data-ready="true"]::before {
+  content: "✓";
+  color: var(--app-positive);
+}
+.pitch-booking-setup li > button {
+  margin-inline-start: auto;
+}
+.pitch-opening-copy__destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pitch-opening-copy__destinations label,
+.pitch-opening-day-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hooma-ui-touch-target);
+}
+.pitch-opening-period__preview {
+  grid-column: 1 / -1;
+}
+.pitch-rate-form__advanced summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+
+.pitch-setup-row__copy {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 110px;
+  overflow-wrap: anywhere;
+}
+.pitch-setup-row__copy span {
+  color: var(--app-text-secondary);
+}
+.pitch-booking-setup li > a {
+  margin-inline-start: auto;
 }

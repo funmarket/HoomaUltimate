@@ -104,7 +104,9 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
     resources: row.pitchResources.map((resource) => ({
       resourceId: resource.id,
       name: resource.name,
-      hasOpeningHours: resource.schedules.some(
+      slotDurationMinutes: resource.slotDurationMinutes,
+      hasOpeningHours: resource.schedules.length > 0,
+      hasCompleteSlot: resource.schedules.some(
         ({ startMinute, endMinute }) => endMinute - startMinute >= resource.slotDurationMinutes,
       ),
       hasPrice: resource.baseRateMinor !== null && pitchRentalCurrency(resource.currency) !== null,

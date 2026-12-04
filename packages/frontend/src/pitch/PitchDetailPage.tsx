@@ -356,6 +356,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       <div className="hooma-lane--content">
         <PitchPlaceAvailability
+          key={placeId}
+          venueName={item?.place.name ?? ""}
           placeId={place.id}
           timeZone={place.timezone}
           resources={currentItem.resources}

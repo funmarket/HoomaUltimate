@@ -13,6 +13,7 @@ import type {
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
   PitchPublicCalendarMonth,
+  PitchPublicAvailability,
   PitchPublicCalendarSchedule,
   PitchManagementState,
   PitchPlaceSuggestionInput,
@@ -90,6 +91,11 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
         { method: "POST", body: JSON.stringify(input) },
+      ),
+    getPublicAvailability: (placeId: string, resourceId: string, from: string, days = 7) =>
+      request<PitchPublicAvailability>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/availability?from=${encodeURIComponent(from)}&days=${days}`,
       ),
     getPublicCalendarMonth: (placeId: string, resourceId: string, month: string) =>
       request<PitchPublicCalendarMonth>(

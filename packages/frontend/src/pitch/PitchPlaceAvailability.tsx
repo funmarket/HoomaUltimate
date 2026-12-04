@@ -1,229 +1,194 @@
 import { useEffect, useMemo, useState } from "react";
-import type {
-  PitchPublicCalendarMonth,
-  PitchPublicCalendarSchedule,
-  PitchPublicResource,
-} from "@hooma/contracts/pitch";
+import type { PitchPublicAvailability, PitchPublicResource } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
-import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
 import { PitchPublicCalendarDaySchedule } from "./PitchPublicCalendarDaySchedule";
 import { PitchRentalWeekPicker } from "./PitchRentalWeekPicker";
-import {
-  pitchCalendarMonth,
-  pitchCalendarToday,
-  shiftPitchCalendarMonth,
-} from "./pitch-calendar-time";
+import { pitchCalendarToday } from "./pitch-calendar-time";
 
 const NO_RESOURCES: readonly PitchPublicResource[] = [];
-
-function missingSetup(resource: PitchPublicResource, venueSetupComplete: boolean) {
-  if (!venueSetupComplete) return "The venue’s country or time zone has not been set.";
-  if (!resource.hasOpeningHours) return "Weekly opening hours have not been set.";
-  if (!resource.hasPrice) return "Field pricing has not been set.";
-  return null;
-}
 
 export function PitchPlaceAvailability({
   placeId,
   resources: inventory,
   timeZone = null,
   venueSetupComplete = Boolean(timeZone),
+  venueName,
 }: {
   readonly placeId: string;
   readonly resources?: readonly PitchPublicResource[];
   readonly timeZone?: string | null;
   readonly venueSetupComplete?: boolean;
+  readonly venueName?: string;
 }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const resources = inventory ?? NO_RESOURCES;
   const today = pitchCalendarToday(timeZone);
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState(today);
   const [date, setDate] = useState(today);
-  const [month, setMonth] = useState(() => pitchCalendarMonth(today));
   const [requestedResourceId, setResourceId] = useState<string | null>(null);
   const selectedResource =
-    resources.find((resource) => resource.resourceId === requestedResourceId) ??
-    resources.find((resource) => !missingSetup(resource, venueSetupComplete)) ??
+    resources.find((r) => r.resourceId === requestedResourceId) ??
+    resources.find((r) => r.hasOpeningHours && r.hasPrice && r.hasCompleteSlot !== false) ??
     resources[0];
   const resourceId = selectedResource?.resourceId ?? "";
-  const setupMessage = selectedResource ? missingSetup(selectedResource, venueSetupComplete) : null;
-  const readyResourceId = setupMessage ? "" : resourceId;
-  const [monthData, setMonthData] = useState<PitchPublicCalendarMonth | null>(null);
-  const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
-  const [loadingDay, setLoadingDay] = useState(false);
-  const [loadingMonth, setLoadingMonth] = useState(false);
-  const [monthError, setMonthError] = useState("");
-  const [dayError, setDayError] = useState("");
-  const visibleMonthData =
-    monthData?.resourceId === readyResourceId && monthData.month === month ? monthData : null;
-  const visibleDayData =
-    dayData?.resourceId === readyResourceId && dayData.date === date ? dayData : null;
-
+  const [revision, setRevision] = useState(0);
+  const identity = `${placeId}/${resourceId}/${from}/${revision}`;
+  const [read, setRead] = useState<{
+    identity: string;
+    data?: PitchPublicAvailability;
+    error?: boolean;
+  } | null>(null);
+  const current = read?.identity === identity ? read : null;
+  const data = current?.data;
   useEffect(() => {
-    setMonthError("");
-    if (!readyResourceId) {
-      setLoadingMonth(false);
-      setMonthData(null);
-      return;
-    }
-    let current = true;
-    setLoadingMonth(true);
-    void api
-      .getPublicCalendarMonth(placeId, readyResourceId, month)
-      .then((response) => {
-        if (current) setMonthData(response);
-      })
-      .catch((reason) => {
-        if (!current) return;
-        setMonthData(null);
-        setMonthError(reason instanceof Error ? reason.message : "Unable to load calendar");
-      })
-      .finally(() => {
-        if (current) setLoadingMonth(false);
-      });
+    if (!open || !resourceId) return;
+    let active = true;
+    void api.getPublicAvailability(placeId, resourceId, from).then(
+      (data) => {
+        if (!active) return;
+        setRead({ identity, data });
+        setDate((previous) =>
+          data.days.some((d) => d.date === previous && d.slots.length)
+            ? previous
+            : (data.days.find((d) => d.slots.length)?.date ?? data.days[0]?.date ?? from),
+        );
+      },
+      () => {
+        if (active) setRead({ identity, error: true });
+      },
+    );
     return () => {
-      current = false;
+      active = false;
     };
-  }, [api, month, placeId, readyResourceId]);
-
-  useEffect(() => {
-    setDayError("");
-    if (!readyResourceId) {
-      setLoadingDay(false);
-      setDayData(null);
-      return;
-    }
-    let current = true;
-    setLoadingDay(true);
-    setDayData(null);
-    void api
-      .getPublicCalendarDay(placeId, readyResourceId, date)
-      .then((response) => {
-        if (current) setDayData(response);
-      })
-      .catch((reason) => {
-        if (current)
-          setDayError(reason instanceof Error ? reason.message : "Unable to load availability");
-      })
-      .finally(() => {
-        if (current) setLoadingDay(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, date, placeId, readyResourceId]);
-
-  function selectDate(nextDate: string) {
-    setDate(nextDate);
-    setMonth(pitchCalendarMonth(nextDate));
-  }
-
-  function selectMonth(amount: number) {
-    const nextMonth = shiftPitchCalendarMonth(month, amount);
-    setMonth(nextMonth);
-    setDate(`${nextMonth}-01`);
-  }
-
-  const watchableResources = resources.filter(
-    (resource) => !missingSetup(resource, venueSetupComplete),
+  }, [api, open, placeId, resourceId, from, identity]);
+  const selectedDay = data?.days.find((d) => d.date === date);
+  const watchable = resources.filter(
+    (r) => venueSetupComplete && r.hasOpeningHours && r.hasPrice && r.hasCompleteSlot !== false,
   );
   return (
     <section
       className="panel pitch-place-availability"
       aria-labelledby="pitch-place-availability-heading"
     >
-      <div className="pitch-place-availability__heading">
-        <div>
-          <p className="pitch-detail-hero__eyebrow">PITCH · FIELD RESERVATIONS</p>
-          <h2 id="pitch-place-availability-heading">Book your pitch</h2>
-          <p className="muted">
-            Choose your field and date. Availability and rates come from the current venue schedule.
-          </p>
-        </div>
-      </div>
-      {resources.length > 0 ? (
-        <label className="pitch-owner-calendar__field">
-          Select field
-          <select
-            aria-label="Select field"
-            value={resourceId}
-            disabled={resources.length === 1}
-            onChange={(event) => setResourceId(event.currentTarget.value)}
-          >
-            {resources.map((resource) => (
-              <option key={resource.resourceId} value={resource.resourceId}>
-                {resource.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      {!inventory ? (
-        <p className="muted">Field information is temporarily unavailable.</p>
-      ) : resources.length === 0 ? (
-        <p className="muted">No rentable fields are currently available.</p>
-      ) : setupMessage ? (
-        <p className="muted" role="status">
-          Booking not set up yet. {setupMessage}
-        </p>
-      ) : null}
-      {readyResourceId ? (
+      <h2 id="pitch-place-availability-heading">
+        <button
+          type="button"
+          className="hooma-outline-control"
+          aria-label="Book your pitch"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+            setRevision((n) => n + 1);
+          }}
+        >
+          Book a pitch
+        </button>
+        {open ? <small>Step 1 of 3</small> : null}
+      </h2>
+      {open ? (
         <>
-          <PitchRentalWeekPicker
-            selectedDate={date}
-            today={today}
-            onSelect={selectDate}
-            onToday={() => selectDate(pitchCalendarToday(timeZone))}
-          />
-          <details className="pitch-rental-month">
-            <summary>Choose from month calendar</summary>
-            <PitchCalendarMonthGrid
-              audience="CUSTOMER"
-              month={month}
-              monthData={visibleMonthData}
-              selectedDate={date}
-              today={today}
-              loading={loadingMonth}
-              onMonthChange={selectMonth}
-              onSelectDate={selectDate}
-            />
-          </details>
-          {monthError ? (
-            <p className="error" role="status">
-              {monthError}
-            </p>
+          <ol className="pitch-reservation-progress" aria-label="Reservation steps">
+            <li aria-current="step">Choose time</li>
+            <li>Account</li>
+            <li>Confirm</li>
+          </ol>
+          {venueName ? <p className="pitch-rental-venue">{venueName}</p> : null}
+
+          {resources.length > 1 ? (
+            <label className="pitch-owner-calendar__field">
+              Select field
+              <select
+                aria-label="Select field"
+                value={resourceId}
+                onChange={(event) => setResourceId(event.currentTarget.value)}
+              >
+                {resources.map((r) => (
+                  <option key={r.resourceId} value={r.resourceId}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : selectedResource ? (
+            <h3>{selectedResource.name}</h3>
           ) : null}
-          <section className="pitch-customer-calendar__selected" aria-live="polite">
-            <h3>
-              {new Intl.DateTimeFormat(undefined, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                timeZone: "UTC",
-              }).format(new Date(`${date}T12:00:00.000Z`))}
-            </h3>
-            {dayError ? (
-              <p className="error" role="alert">
-                {dayError}
-              </p>
-            ) : (
-              <PitchPublicCalendarDaySchedule
-                key={`${placeId}/${readyResourceId}/${date}`}
-                placeId={placeId}
-                schedule={visibleDayData}
-                loading={loadingDay}
+          {!inventory ? (
+            <p>Field information is temporarily unavailable.</p>
+          ) : !resources.length ? (
+            <p>No rentable fields are currently available.</p>
+          ) : null}
+          {resourceId ? (
+            <>
+              {data ? <p className="muted">{data.slotDurationMinutes}-minute slots</p> : null}
+              <PitchRentalWeekPicker
+                selectedDate={date}
+                today={today}
+                from={from}
+                days={data?.days ?? []}
+                onSelect={setDate}
+                onRangeChange={(next) => {
+                  setFrom(next);
+                  setDate(next);
+                }}
+                onToday={() => {
+                  const next = pitchCalendarToday(timeZone);
+                  setFrom(next);
+                  setDate(next);
+                  setRevision((n) => n + 1);
+                }}
               />
-            )}
-          </section>
+              {current?.error ? (
+                <div role="alert">
+                  <p>Unable to load availability.</p>
+                  <button type="button" onClick={() => setRevision((n) => n + 1)}>
+                    Retry
+                  </button>
+                </div>
+              ) : !data ? (
+                <p role="status">Loading availability…</p>
+              ) : !data.bookable ? (
+                <p role="status">This field isn't open for online booking yet.</p>
+              ) : (
+                <section className="pitch-customer-calendar__selected" aria-live="polite">
+                  <h3>
+                    Available times ·{" "}
+                    {new Intl.DateTimeFormat(undefined, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "short",
+                      timeZone: "UTC",
+                    }).format(new Date(`${date}T12:00:00Z`))}
+                  </h3>
+                  <PitchPublicCalendarDaySchedule
+                    key={`${placeId}/${resourceId}/${date}`}
+                    placeId={placeId}
+                    loading={false}
+                    schedule={
+                      selectedDay
+                        ? {
+                            resourceId,
+                            resourceName: data.resourceName,
+                            date,
+                            timeZone: data.timeZone,
+                            slots: selectedDay.slots.map((slot) => ({
+                              ...slot,
+                              status: "AVAILABLE" as const,
+                            })),
+                          }
+                        : null
+                    }
+                  />
+                </section>
+              )}
+            </>
+          ) : null}
+          <PitchAvailabilityWatchForm placeId={placeId} resources={watchable} timeZone={timeZone} />
         </>
       ) : null}
-      <PitchAvailabilityWatchForm
-        placeId={placeId}
-        resources={watchableResources}
-        timeZone={timeZone}
-      />
     </section>
   );
 }

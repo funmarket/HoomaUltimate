@@ -17,8 +17,12 @@ type LocalDateTime = {
   readonly minute: number;
 };
 
-function localParts(instant: number, timeZone: string): LocalDateTime {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+// Intl formatter construction is expensive for dense one-minute schedules. Retain only
+// the last formatter (no schedule, availability, quote or user data is cached).
+let lastFormatter: { timeZone: string; formatter: Intl.DateTimeFormat } | undefined;
+function venueFormatter(timeZone: string): Intl.DateTimeFormat {
+  if (lastFormatter?.timeZone === timeZone) return lastFormatter.formatter;
+  const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     calendar: "gregory",
     numberingSystem: "latn",
@@ -28,7 +32,13 @@ function localParts(instant: number, timeZone: string): LocalDateTime {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date(instant));
+  });
+  lastFormatter = { timeZone, formatter };
+  return formatter;
+}
+
+function localParts(instant: number, timeZone: string): LocalDateTime {
+  const parts = venueFormatter(timeZone).formatToParts(new Date(instant));
   const value = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value);
   return {
@@ -114,7 +124,7 @@ function resolveLocalMinute(
   try {
     target = parseLocalDateTime(date, minute);
     if (!target) return null;
-    new Intl.DateTimeFormat("en", { timeZone }).format(0);
+    venueFormatter(timeZone);
   } catch {
     return null;
   }
