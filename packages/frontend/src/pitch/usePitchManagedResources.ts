@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { PitchResourceSummary } from "@hooma/contracts/pitch";
 import type { PitchApi } from "./api";
+import { HoomaApiError } from "../http";
 
 export type PitchManagedResources =
   | { readonly status: "loading" }
-  | { readonly status: "failed"; readonly message: string }
+  | { readonly status: "failed"; readonly message: string; readonly accessDenied: boolean }
   | { readonly status: "ready"; readonly items: readonly PitchResourceSummary[] };
 
 export function usePitchManagedResources(
@@ -30,7 +31,9 @@ export function usePitchManagedResources(
       (reason: unknown) => {
         if (current) {
           const message = protectedError(reason, "Unable to load Pitch fields");
-          setRead({ api, placeId, revision, result: { status: "failed", message } });
+          const accessDenied =
+            reason instanceof HoomaApiError && (reason.status === 401 || reason.status === 403);
+          setRead({ api, placeId, revision, result: { status: "failed", message, accessDenied } });
         }
       },
     );

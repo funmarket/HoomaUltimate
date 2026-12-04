@@ -68,6 +68,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
             archivedAt: null,
             pitchCapability: {
               placeId,
+              kind: "PITCH",
               status: "APPROVED",
               place: { moderationStatus: "APPROVED", archivedAt: null },
             },
@@ -98,6 +99,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
             id: resourceId,
             pitchCapability: {
               placeId,
+              kind: "PITCH",
               place: { ownerships: { some: { userId, revokedAt: null } } },
             },
           },

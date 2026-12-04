@@ -4,7 +4,11 @@ import type {
   PitchScheduleBlockCreateInput,
   PitchScheduleBlockReason,
 } from "@hooma/contracts/pitch";
-import { pitchCalendarClockInput, pitchVenueLocalDateTimeToIso } from "./pitch-calendar-time";
+import {
+  pitchCalendarClockInput,
+  pitchCalendarDateKey,
+  pitchVenueLocalDateTimeToIso,
+} from "./pitch-calendar-time";
 
 const REASONS: readonly [PitchScheduleBlockReason, string][] = [
   ["OWNER_BLOCK", "Owner unavailable"],
@@ -44,12 +48,27 @@ export function PitchScheduleBlockEditor({
   readonly onSave: (submission: PitchScheduleBlockSubmission) => void;
   readonly onCancel: () => void;
 }) {
-  const [startTime, setStartTime] = useState(() =>
-    initialStartsAt ? pitchCalendarClockInput(initialStartsAt, timeZone) : "",
+  const [preset] = useState(() =>
+    initialStartsAt && initialEndsAt
+      ? {
+          resourceId,
+          date,
+          timeZone,
+          startsAt: initialStartsAt,
+          endsAt: initialEndsAt,
+          startTime: pitchCalendarClockInput(initialStartsAt, timeZone),
+          endTime: pitchCalendarClockInput(initialEndsAt, timeZone),
+        }
+      : null,
   );
-  const [endTime, setEndTime] = useState(() =>
-    initialEndsAt ? pitchCalendarClockInput(initialEndsAt, timeZone) : "",
-  );
+  const [startTime, setStartTime] = useState(preset?.startTime ?? "");
+  const [endTime, setEndTime] = useState(preset?.endTime ?? "");
+  const useExactPreset =
+    preset?.resourceId === resourceId &&
+    preset.date === date &&
+    preset.timeZone === timeZone &&
+    preset.startTime === startTime &&
+    preset.endTime === endTime;
   const [reason, setReason] = useState<PitchScheduleBlockReason>("PHONE_RESERVATION");
   const [note, setNote] = useState("");
   const [validationError, setValidationError] = useState("");
@@ -57,8 +76,14 @@ export function PitchScheduleBlockEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError("");
-    const startsAt = pitchVenueLocalDateTimeToIso(`${date}T${startTime}`, timeZone);
-    const endsAt = pitchVenueLocalDateTimeToIso(`${date}T${endTime}`, timeZone);
+    // A calendar slot already identifies exact instants, including venue midnight
+    // and repeated clock times. Only manually changed inputs need reinterpretation.
+    const startsAt = useExactPreset
+      ? ({ kind: "OK", iso: preset.startsAt } as const)
+      : pitchVenueLocalDateTimeToIso(`${date}T${startTime}`, timeZone);
+    const endsAt = useExactPreset
+      ? ({ kind: "OK", iso: preset.endsAt } as const)
+      : pitchVenueLocalDateTimeToIso(`${date}T${endTime}`, timeZone);
     if (startsAt.kind === "NONEXISTENT" || endsAt.kind === "NONEXISTENT") {
       setValidationError("That time does not exist because of the venue's clock change.");
       return;
@@ -139,6 +164,9 @@ export function PitchScheduleBlockEditor({
             onChange={(event) => setEndTime(event.currentTarget.value)}
             required
           />
+          {useExactPreset && pitchCalendarDateKey(new Date(preset.endsAt), timeZone) !== date ? (
+            <small>Ends on the next day</small>
+          ) : null}
         </label>
       </div>
       <label>

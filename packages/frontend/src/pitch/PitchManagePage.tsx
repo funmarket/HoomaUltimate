@@ -41,7 +41,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [management, setManagement] = useState<PitchManagementState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [checkedApi, setCheckedApi] = useState<typeof api | null>(null);
   const [error, setError] = useState("");
   const [setupRevision, setSetupRevision] = useState(0);
   const [setupEditor, setSetupEditor] = useState<{
@@ -52,10 +52,30 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
   const [venueNotice, setVenueNotice] = useState("");
   const editorOpener = useRef<HTMLElement | null>(null);
   const managementRead = useRef(0);
-  const activeEditor = setupEditor?.placeId === placeId ? (setupEditor?.target ?? null) : null;
+  const managementChecked = checkedApi === api;
+  const approved = management?.approvedPitch ?? null;
+  const resources = usePitchManagedResources(
+    api,
+    managementChecked && approved ? (management?.place.id ?? null) : null,
+    setupRevision,
+    protectedError,
+  );
+  const resourceAccessDenied = resources.status === "failed" && resources.accessDenied;
+  const awaitingResources = Boolean(approved && resources.status === "loading");
+  const authorityReady = managementChecked && !resourceAccessDenied && !awaitingResources;
+  const ownerPanelsVisible = Boolean(management?.verifiedOwnership && !resourceAccessDenied);
+  const canManagePitch = authorityReady && ownerPanelsVisible;
+  const activeEditor =
+    authorityReady && setupEditor?.placeId === placeId ? (setupEditor?.target ?? null) : null;
 
   function openEditor(target: PitchSetupEditorTarget) {
-    if (!placeId || activeEditor) return;
+    if (
+      !placeId ||
+      !authorityReady ||
+      activeEditor ||
+      (!canManagePitch && target.editor !== "pricing")
+    )
+      return;
     editorOpener.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setVenueNotice("");
@@ -64,17 +84,18 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
 
   function closeEditor() {
     const opener = editorOpener.current;
+    const fallback = document.getElementById("pitch-booking-setup-title");
     setSetupEditor(null);
     window.setTimeout(() => {
       if (opener?.isConnected && !opener.matches(":disabled")) opener.focus();
-      else document.getElementById("pitch-booking-setup-title")?.focus();
+      else if (fallback?.isConnected) fallback.focus();
     });
   }
 
-  const refreshSetup = useCallback(() => setSetupRevision((previous) => previous + 1), []);
-
   const loadManagement = useCallback(async () => {
     const read = ++managementRead.current;
+    setCheckedApi(null);
+    setSetupRevision((previous) => previous + 1);
     try {
       if (!placeId) {
         setManagement(null);
@@ -83,41 +104,36 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
       }
       setError("");
       const data = await api.manage(placeId);
-      if (read === managementRead.current) setManagement(data);
+      if (read !== managementRead.current) return;
+      setManagement(data);
+      setCheckedApi(api);
+      if (!data.verifiedOwnership) setSetupEditor(null);
     } catch (reason) {
       if (read !== managementRead.current) return;
       setManagement(null);
+      setSetupEditor(null);
       setError(protectedError(reason, "Unable to load Pitch management"));
-    } finally {
-      if (read === managementRead.current) setLoading(false);
     }
   }, [api, placeId, protectedError]);
 
+  const refreshSetup = useCallback(() => void loadManagement(), [loadManagement]);
+
   useEffect(() => {
-    setLoading(true);
     void loadManagement();
     return () => {
       managementRead.current += 1;
     };
   }, [loadManagement]);
 
-  const approved = management?.approvedPitch ?? null;
-  const resources = usePitchManagedResources(
-    api,
-    approved ? (management?.place.id ?? null) : null,
-    setupRevision,
-    protectedError,
-  );
-
-  if (loading)
+  if (!management && !error)
     return (
       <div className="hooma-lane--content">
         <p className="status">Loading Pitch management…</p>
       </div>
     );
 
-  const pending = management?.pendingApplication ?? null;
-  const rejected = management?.latestRejectedApplication ?? null;
+  const pending = authorityReady ? (management?.pendingApplication ?? null) : null;
+  const rejected = authorityReady ? (management?.latestRejectedApplication ?? null) : null;
   const locationReady = Boolean(management?.place.countryCode && management.place.timezone);
 
   return (
@@ -142,7 +158,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
               )}
             </section>
 
-            {approved && management.verifiedOwnership ? (
+            {approved && ownerPanelsVisible ? (
               <PitchBookingSetup
                 api={api}
                 placeId={management.place.id}
@@ -154,6 +170,8 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                 }
                 revision={setupRevision}
                 managedResources={resources}
+                authorityReady={authorityReady}
+                onRetry={refreshSetup}
                 editorOpen={Boolean(activeEditor)}
                 onOpenEditor={openEditor}
               />
@@ -181,7 +199,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
               </section>
             ) : null}
 
-            {management.verifiedOwnership && activeEditor?.editor === "venue" ? (
+            {canManagePitch && activeEditor?.editor === "venue" ? (
               <PitchSetupEditorPanel
                 label="Edit venue location"
                 saving={venueSaving}
@@ -194,7 +212,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                   onSaved={() => {
                     setVenueNotice("Venue time zone saved.");
                     closeEditor();
-                    void loadManagement().then(refreshSetup);
+                    refreshSetup();
                   }}
                 />
               </PitchSetupEditorPanel>
@@ -204,7 +222,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                 {venueNotice}
               </p>
             ) : null}
-            {management.verifiedOwnership && !approved && !activeEditor ? (
+            {canManagePitch && !approved && !activeEditor ? (
               <button
                 type="button"
                 className="hooma-outline-control hooma-action"
@@ -217,7 +235,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
               <PitchResourceManager
                 key={management.place.id}
                 placeId={management.place.id}
-                readOnly={!management.verifiedOwnership}
+                readOnly={!canManagePitch}
                 venueTimeZoneReady={locationReady}
                 venueTimeZone={management.place.timezone}
                 onSetupChanged={refreshSetup}
@@ -227,44 +245,50 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                 onOpenEditor={openEditor}
                 onCloseEditor={closeEditor}
               />
-            ) : (
+            ) : authorityReady ? (
               <PitchCapabilityOnboarding
                 key={pending?.id ?? "initial-pitch-capability"}
                 management={management}
                 onSubmitted={loadManagement}
               />
-            )}
-            <details className="panel pitch-setup-disclosure">
-              <summary>Venue listing and photos</summary>
-              <PitchPhotoManager
-                place={management.place}
-                maxImages={management.verifiedOwnership ? 3 : 6}
-                onChanged={loadManagement}
-              />
-              {approved && management.verifiedOwnership ? (
-                <PitchOperationalProfileEditor
-                  key={approved.id}
-                  placeId={management.place.id}
-                  profile={approved}
-                  reviewPending={Boolean(pending)}
-                  onSaved={loadManagement}
+            ) : null}
+            {!resourceAccessDenied ? (
+              <details
+                className="panel pitch-setup-disclosure"
+                inert={!authorityReady || undefined}
+              >
+                <summary>Venue listing and photos</summary>
+                <PitchPhotoManager
+                  place={management.place}
+                  maxImages={management.verifiedOwnership ? 3 : 6}
+                  onChanged={loadManagement}
                 />
-              ) : null}
-              {!management.verifiedOwnership ? (
-                <p className="muted">
-                  Platform admin access is view-only for verified-owner Pitch operations. Venue
-                  country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
-                  {management.place.timezone ?? "not set"}
-                </p>
-              ) : null}
-            </details>
-            {approved && management.verifiedOwnership ? (
+                {approved && management.verifiedOwnership ? (
+                  <PitchOperationalProfileEditor
+                    key={approved.id}
+                    placeId={management.place.id}
+                    profile={approved}
+                    reviewPending={Boolean(pending)}
+                    onSaved={loadManagement}
+                  />
+                ) : null}
+                {!management.verifiedOwnership ? (
+                  <p className="muted">
+                    Platform admin access is view-only for verified-owner Pitch operations. Venue
+                    country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
+                    {management.place.timezone ?? "not set"}
+                  </p>
+                ) : null}
+              </details>
+            ) : null}
+            {approved && ownerPanelsVisible ? (
               <>
-                <PitchBookingManagement placeId={management.place.id} />
+                {canManagePitch ? <PitchBookingManagement placeId={management.place.id} /> : null}
                 <PitchOwnerCalendar
                   placeId={management.place.id}
                   venueTimeZone={management.place.timezone}
                   setupRevision={setupRevision}
+                  managedResources={resources}
                 />
               </>
             ) : null}

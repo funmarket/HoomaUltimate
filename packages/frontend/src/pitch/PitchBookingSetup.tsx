@@ -18,6 +18,8 @@ type Props = {
   readonly locationLabel?: string | null;
   readonly revision: number;
   readonly managedResources: PitchManagedResources;
+  readonly authorityReady: boolean;
+  readonly onRetry: () => void;
   readonly editorOpen?: boolean;
   readonly onOpenEditor: (target: PitchSetupEditorTarget) => void;
 };
@@ -29,10 +31,13 @@ export function PitchBookingSetup({
   locationLabel,
   revision,
   managedResources,
+  authorityReady,
+  onRetry,
   editorOpen = false,
   onOpenEditor,
 }: Props) {
   const [read, setRead] = useState<{
+    readonly api: PitchApi;
     readonly placeId: string;
     readonly revision: number;
     readonly pitch: PublicPitch | null;
@@ -42,10 +47,10 @@ export function PitchBookingSetup({
     let current = true;
     void api.get(placeId).then(
       (pitch) => {
-        if (current) setRead({ placeId, revision, pitch });
+        if (current) setRead({ api, placeId, revision, pitch });
       },
       () => {
-        if (current) setRead({ placeId, revision, pitch: null });
+        if (current) setRead({ api, placeId, revision, pitch: null });
       },
     );
     return () => {
@@ -53,21 +58,39 @@ export function PitchBookingSetup({
     };
   }, [api, placeId, revision]);
 
-  const result = read?.placeId === placeId ? read : null;
-  const refreshing = result?.revision !== revision || managedResources.status === "loading";
+  const result = read?.api === api && read.placeId === placeId ? read : null;
+  const refreshing =
+    !authorityReady || result?.revision !== revision || managedResources.status === "loading";
   const fields = result?.pitch?.resources ?? [];
   const field =
     fields.find(
       (candidate) =>
         selection?.placeId === placeId && candidate.resourceId === selection.resourceId,
     ) ?? fields[0];
-  const details =
+  const activeManagedFields = new Map(
     managedResources.status === "ready"
-      ? managedResources.items.find((item) => item.id === field?.resourceId)
-      : undefined;
-  const inventoryKnown = result?.pitch?.resources !== undefined;
+      ? managedResources.items.filter((item) => !item.archivedAt).map((item) => [item.id, item])
+      : [],
+  );
+  const details = field ? activeManagedFields.get(field.resourceId) : undefined;
   const fullSlot = Boolean(field?.hasOpeningHours && field.hasCompleteSlot !== false);
-  const configurationKnown = !refreshing && inventoryKnown && managedResources.status === "ready";
+  // Public readiness and owner details are separate reads. An archival or duration
+  // change between them must not open an editor using a contradictory snapshot.
+  const configurationKnown =
+    !refreshing &&
+    result?.pitch?.resources !== undefined &&
+    managedResources.status === "ready" &&
+    fields.length === activeManagedFields.size &&
+    fields.every((resource) => {
+      const ownerField = activeManagedFields.get(resource.resourceId);
+      return (
+        ownerField &&
+        ownerField.name === resource.name &&
+        (resource.slotDurationMinutes === undefined ||
+          ownerField.slotDurationMinutes === resource.slotDurationMinutes) &&
+        resource.hasPrice === (ownerField.baseRateMinor !== null && ownerField.currency !== null)
+      );
+    });
   const fieldReady = Boolean(configurationKnown && locationReady && fullSlot && field?.hasPrice);
   const uncheckedLabel = refreshing ? "Checking saved setup…" : "Not checked";
   const setupStatus = refreshing
@@ -106,6 +129,16 @@ export function PitchBookingSetup({
       <p className="muted" role="status">
         {setupStatus}
       </p>
+      {!refreshing && !configurationKnown && managedResources.status === "ready" ? (
+        <button
+          type="button"
+          className="pitch-setup-row__action"
+          disabled={editorOpen}
+          onClick={onRetry}
+        >
+          Retry checking setup
+        </button>
+      ) : null}
       <ol>
         <li data-ready={locationReady}>
           <div className="pitch-setup-row__copy">
@@ -117,7 +150,7 @@ export function PitchBookingSetup({
           <button
             type="button"
             className="pitch-setup-row__action"
-            disabled={editorOpen}
+            disabled={editorOpen || !authorityReady}
             aria-label={locationReady ? "Edit venue location" : "Set up venue location"}
             onClick={() => onOpenEditor({ editor: "venue" })}
           >

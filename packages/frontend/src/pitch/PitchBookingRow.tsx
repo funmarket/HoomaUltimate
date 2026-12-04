@@ -9,6 +9,7 @@ type Props = {
   readonly expanded: boolean;
   readonly booking: PitchBookingReadItem | null;
   readonly onToggle: (slot: PitchOwnerCalendarSlot) => void;
+  readonly allowBlockActions: boolean;
   readonly onBlockTime: (
     slot: Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>,
   ) => void;
@@ -50,6 +51,7 @@ export function PitchBookingRow({
   expanded,
   booking,
   onToggle,
+  allowBlockActions,
   onBlockTime,
   onCancelBlock,
   mutatingBlockId,
@@ -106,7 +108,7 @@ export function PitchBookingRow({
           {content}
         </div>
       )}
-      {slot.status === "AVAILABLE" ? (
+      {allowBlockActions && slot.status === "AVAILABLE" ? (
         <button
           className="pitch-owner-calendar__slot-action"
           type="button"
@@ -115,7 +117,7 @@ export function PitchBookingRow({
         >
           Block time
         </button>
-      ) : slot.status === "BLOCKED" ? (
+      ) : allowBlockActions && slot.status === "BLOCKED" ? (
         <button
           className="pitch-owner-calendar__slot-action"
           type="button"

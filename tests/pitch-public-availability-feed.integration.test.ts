@@ -6,6 +6,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
+import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { PrismaPitchCalendarRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
 import { createPitchPublicRouter } from "../apps/api/src/modules/pitch/http/pitch-public.routes.js";
 import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
@@ -13,7 +14,10 @@ import { pitchPublicAvailabilitySchema } from "@hooma/contracts/pitch";
 
 const db = getDatabaseClient();
 test("public HTTP feed enforces venue/resource isolation, approval and archival with a strict privacy response", async (t) => {
-  const owner = await db.user.create({ data: {} });
+  const [owner, verifier, booker] = await Promise.all(
+    Array.from({ length: 3 }, () => db.user.create({ data: {} })),
+  );
+  const auditWriter = new PrismaAuditWriter(db);
   const place = await db.place.create({
     data: {
       slug: `feed-${crypto.randomUUID()}`,
@@ -23,6 +27,7 @@ test("public HTTP feed enforces venue/resource isolation, approval and archival 
       countryCode: "TN",
       timezone: "Africa/Tunis",
       suggestedByUserId: owner.id,
+      ownerships: { create: { userId: owner.id, verifiedByUserId: verifier.id } },
       capabilities: {
         create: { kind: "PITCH", status: "APPROVED", hourlyRateMinor: 80000, currency: "TND" },
       },
@@ -229,6 +234,109 @@ test("public HTTP feed enforces venue/resource isolation, approval and archival 
       },
     );
 
+    await t.test(
+      "a booking committing mid-read only changes the next availability response",
+      async () => {
+        const bookings = new PitchBookingService(
+          new PrismaPitchBookingRepository(db, auditWriter),
+          now,
+        );
+        const startsAt = "2030-06-11T10:00:00.000Z";
+        const idempotencyKey = crypto.randomUUID();
+        let bookingId: string | undefined;
+        try {
+          afterSourceRead = async () => {
+            const created = await bookings.createBooking(booker.id, place.id, resource.id, {
+              startsAt,
+              durationMinutes: 60,
+              idempotencyKey,
+              paymentMethod: "PAY_BY_PHONE",
+              expectedAmountMinor: 80000,
+              expectedCurrency: "TND",
+            });
+            assert.equal(created.kind, "CREATED");
+            bookingId = created.booking.id;
+          };
+          const before = await fetch(base + path);
+          assert.equal(before.status, 200);
+          const inFlight = pitchPublicAvailabilitySchema.parse(await before.json());
+          assert.ok(bookingId, "the application booking writer committed during this read");
+          const committed = await db.pitchBooking.findUniqueOrThrow({ where: { id: bookingId } });
+          assert.equal(committed.status, "ACTIVE");
+          assert.equal(committed.startsAt.toISOString(), startsAt);
+          assert.deepEqual(
+            inFlight.days[0]!.slots.map((slot) => slot.localStart),
+            ["11:00", "12:00"],
+          );
+
+          const after = await fetch(base + path);
+          assert.equal(after.status, 200);
+          const fresh = pitchPublicAvailabilitySchema.parse(await after.json());
+          assert.deepEqual(
+            fresh.days[0]!.slots.map((slot) => slot.localStart),
+            ["12:00"],
+          );
+        } finally {
+          afterSourceRead = undefined;
+          await db.auditLog.deleteMany({
+            where: { actorUserId: booker.id, action: "PITCH_BOOKING_CREATED" },
+          });
+          await db.pitchBooking.deleteMany({
+            where: { bookedByUserId: booker.id, resourceId: resource.id, idempotencyKey },
+          });
+        }
+      },
+    );
+
+    await t.test("opening hours committed mid-quote only affect the next quote", async () => {
+      const schedules = new PrismaPitchScheduleRepository(db, auditWriter);
+      const quote = new PitchBookingService(
+        new PrismaPitchBookingRepository(readDb, auditWriter),
+        now,
+      );
+      const request = { startsAt: "2030-06-11T10:00:00.000Z", durationMinutes: 60 };
+      const shifted = [{ weekday: "TUESDAY" as const, startMinute: 720, endMinute: 900 }];
+      const original = [{ weekday: "TUESDAY" as const, startMinute: 600, endMinute: 780 }];
+      try {
+        afterSourceRead = async () => {
+          const saved = await schedules.replaceResourceSchedule(
+            owner.id,
+            place.id,
+            resource.id,
+            shifted,
+          );
+          assert.equal(saved.kind, "SAVED");
+        };
+        const inFlight = await quote.getQuote(place.id, resource.id, request);
+        assert.equal(afterSourceRead, undefined);
+        assert.equal(inFlight.startsAt, request.startsAt);
+        assert.equal(inFlight.endsAt, "2030-06-11T11:00:00.000Z");
+        assert.equal(inFlight.amountMinor, 80000);
+        const committed = await schedules.listResourceSchedule(place.id, resource.id);
+        assert.deepEqual(
+          committed.map(({ weekday, startMinute, endMinute }) => ({
+            weekday,
+            startMinute,
+            endMinute,
+          })),
+          shifted,
+        );
+        await assert.rejects(quote.getQuote(place.id, resource.id, request), {
+          code: "PITCH_SLOT_OUTSIDE_SCHEDULE",
+        });
+      } finally {
+        afterSourceRead = undefined;
+        const restored = await schedules.replaceResourceSchedule(
+          owner.id,
+          place.id,
+          resource.id,
+          original,
+        );
+        assert.equal(restored.kind, "SAVED");
+        await db.auditLog.deleteMany({ where: { actorUserId: owner.id, entityId: resource.id } });
+      }
+    });
+
     await db.pitchScheduleBlock.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchResourceSchedule.createMany({
@@ -274,6 +382,6 @@ test("public HTTP feed enforces venue/resource isolation, approval and archival 
     await db.pitchResource.delete({ where: { id: resource.id } });
     await db.placeCapability.deleteMany({ where: { placeId: place.id } });
     await db.place.delete({ where: { id: place.id } });
-    await db.user.delete({ where: { id: owner.id } });
+    await db.user.deleteMany({ where: { id: { in: [owner.id, verifier.id, booker.id] } } });
   }
 });

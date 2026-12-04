@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarToday,
   pitchVenueLocalDateTimeToIso,
@@ -33,12 +34,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
     let body: unknown;
-    if (url.pathname.endsWith("/resources")) {
-      body = [
-        { id: "field-1", name: "North field", archivedAt: null },
-        { id: "field-2", name: "Indoor field", archivedAt: null },
-      ];
-    } else if (url.pathname.endsWith("/calendar/month")) {
+    if (url.pathname.endsWith("/calendar/month")) {
       const month = url.searchParams.get("month")!;
       body = {
         resourceId: url.pathname.includes("field-2") ? "field-2" : "field-1",
@@ -177,6 +173,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
+          managedResources: { status: "ready", items: calendarFields },
         }),
       ),
     );
@@ -266,7 +263,6 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     const selectedBeforeRefresh = view
       .getByRole("button", { pressed: true })
       .getAttribute("aria-label");
-    const inventoryReads = requests.filter((path) => path.endsWith("/resources")).length;
     const calendarReads = requests.filter((path) => path.includes("/field-2/calendar/day?")).length;
     view.rerender(
       React.createElement(
@@ -275,6 +271,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
+          managedResources: { status: "ready", items: calendarFields },
           setupRevision: 1,
         }),
       ),
@@ -282,7 +279,8 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     await waitFor(() => {
       assert.equal(
         requests.filter((path) => path.endsWith("/resources")).length,
-        inventoryReads + 1,
+        0,
+        "the calendar consumes the existing managed resource result without a private refetch",
       );
       assert.equal(
         requests.filter((path) => path.includes("/field-2/calendar/day?")).length,
