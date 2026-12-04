@@ -1,4 +1,5 @@
-import { RideLocationProviderError } from "./ride-location-provider-error.js";
+import { LocationProviderError } from "../../geolocation/application/location-provider-error.js";
+import type { LocationProvider } from "../../geolocation/application/location-provider.js";
 import {
   inspectMedia,
   MediaProcessingError,
@@ -47,11 +48,7 @@ import type {
   RideVehiclePhotoRepository,
 } from "./ride-vehicle-photo.repository.js";
 import type { RideRequestListInput, RideRequestRepository } from "./ride-request.repository.js";
-import {
-  renderRideMapPreviewSvgImage,
-  type RideMapPreviewImage,
-  type RideLocationProvider,
-} from "./ride-map-preview.js";
+import { renderRideMapPreviewSvgImage, type RideMapPreviewImage } from "./ride-map-preview.js";
 
 type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
 type PublicRideRequestListInput = Omit<RideRequestListInput, "limit"> & { readonly limit?: number };
@@ -77,7 +74,7 @@ export class RideService {
     private readonly userPresentations: UserPresentationReader,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
-    private readonly locationProvider: RideLocationProvider | null = null,
+    private readonly locationProvider: LocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
 
@@ -228,7 +225,7 @@ export class RideService {
     try {
       return await this.locationProvider.searchLocations(query);
     } catch (error) {
-      if (error instanceof RideLocationProviderError)
+      if (error instanceof LocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
@@ -247,7 +244,7 @@ export class RideService {
     try {
       return await this.locationProvider.reverseLocation({ latitude, longitude });
     } catch (error) {
-      if (error instanceof RideLocationProviderError)
+      if (error instanceof LocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
