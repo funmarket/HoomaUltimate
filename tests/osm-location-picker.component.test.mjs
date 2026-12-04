@@ -45,10 +45,6 @@ class MarkerFake {
   addTo() {
     return this;
   }
-  remove() {
-    this.removed = true;
-    return this;
-  }
   on(event, callback) {
     this.handlers[event] = callback;
   }
@@ -148,9 +144,10 @@ test("picker stages click/drag/center selections and only commits labeled locati
       markers.at(-1).position = { lng: 181, lat: -90 };
       markers.at(-1).handlers.dragend();
     });
-    await waitFor(() =>
-      assert.equal(view.getByLabelText("Address or place").value, "Point -90, -179"),
-    );
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point -90, -179" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), {
       latitude: -90,
@@ -159,7 +156,10 @@ test("picker stages click/drag/center selections and only commits labeled locati
     });
     map.center = { lng: 0, lat: 0 };
     fireEvent.click(view.getByText("Select map center"));
-    await waitFor(() => assert.equal(view.getByLabelText("Address or place").value, "Point 0, 0"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 0, 0" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Cancel"));
@@ -170,23 +170,26 @@ test("picker stages click/drag/center selections and only commits labeled locati
   assert.equal(maps.at(-1).removed, true);
 });
 
-test("search selection replaces a staged map point and ignores its stale reverse lookup", async () => {
+test("search selection replaces a staged map point without a reverse lookup", async () => {
   let reverseCalls = 0;
-  let finishReverse;
   const confirmed = [];
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: null,
+      prefillSearch: true,
+      initialLabel: "Previous address",
+      preserveLabelOnMove: true,
       searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
       reverseLocation: () => {
         reverseCalls++;
-        return new Promise((resolve) => (finishReverse = resolve));
+        return new Promise(() => {});
       },
       onConfirm: (point, label) => confirmed.push({ ...point, label }),
       onCancel() {},
     }),
   );
   try {
+    assert.equal(view.getByLabelText("Address or place").value, "Previous address");
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     fireEvent.change(view.getByLabelText("Address or place"), {
       target: { value: "New candidate" },
@@ -194,11 +197,7 @@ test("search selection replaces a staged map point and ignores its stale reverse
     fireEvent.click(view.getByText("Search"));
     fireEvent.click(await view.findByText("New candidate"));
     assert.equal(view.getByText("Confirm location").disabled, false);
-    assert.equal(reverseCalls, 1);
-    await act(async () =>
-      finishReverse({ label: "Stale map address", latitude: 36, longitude: 10 }),
-    );
-    assert.equal(view.getByLabelText("Address or place").value, "New candidate");
+    assert.equal(reverseCalls, 0);
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed, [{ latitude: 41, longitude: 12, label: "New candidate" }]);
   } finally {
@@ -360,9 +359,10 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
     act(() => success({ coords: { latitude: 50, longitude: 20 } }));
-    await waitFor(() =>
-      assert.equal(view.getByLabelText("Address or place").value, "Point 36, 10"),
-    );
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 36, 10" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
     fireEvent.click(view.getByText("Use current location"));
@@ -370,7 +370,10 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.match(view.getByRole("alert").textContent, /Unable to read/);
     fireEvent.click(view.getByText("Use current location"));
     act(() => success({ coords: { latitude: 35, longitude: 9 } }));
-    await waitFor(() => assert.equal(view.getByLabelText("Address or place").value, "Point 35, 9"));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Point 35, 9" },
+    });
+    await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
     fireEvent.click(view.getByText("Use current location"));

@@ -184,8 +184,10 @@ export function RideDestinationFields({
               <OsmLocationPicker
                 initial={destination.customDestinationLocation ?? null}
                 initialLabel={destination.customDestinationLabel}
+                prefillSearch
                 searchLocations={rideApi.searchLocations}
-                reverseLocation={rideApi.reverseLocation}
+                preserveLabelOnMove
+                labelMaxLength={160}
                 searchErrorMessage={(reason) =>
                   protectedError(
                     reason,
