@@ -4,9 +4,10 @@ import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarToday,
   pitchVenueLocalDateTimeToIso,
+  shiftPitchCalendarDate,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
-test("Pitch owner calendar loads field data, navigates months and expands one authorized booking card and resolves Today at click time", async (t) => {
+test("Pitch owner calendar navigates dates across months, retains status counts, expands authorized bookings and resolves Today at click time", async (t) => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
   });
@@ -20,7 +21,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
   const blockBodies: Record<string, unknown>[] = [];
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-15T22:59:00Z") });
   const today = pitchCalendarToday("Africa/Tunis");
-  const todayMonth = today.slice(0, 7);
+  const nextDate = shiftPitchCalendarDate(today, 7);
   const slotStart = `${today}T10:00:00.000Z`;
   const slotEnd = `${today}T11:00:00.000Z`;
   for (const key of keys) {
@@ -55,6 +56,21 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
             blockedCount: 1,
             closed: false,
           },
+          ...(month === "2030-07"
+            ? [
+                {
+                  date: "2030-07-02",
+                  availableCount: 5,
+                  reservedCount: 3,
+                  reservedUnpaidCount: 2,
+                  reservedPaidCount: 1,
+                  confirmedFreeCount: 0,
+                  completedCount: 0,
+                  blockedCount: 0,
+                  closed: false,
+                },
+              ]
+            : []),
         ],
       };
     } else if (url.pathname.endsWith("/calendar/day")) {
@@ -180,7 +196,12 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     await waitFor(() =>
       assert.ok(view.getByRole("button", { name: /3 available, 1 reserved unpaid/ })),
     );
-    assert.ok(view.getAllByText("Available").length >= 2);
+    const dateMarkers = view.container.querySelector(
+      ".pitch-owner-calendar__date-card[aria-pressed='true'] .pitch-owner-calendar__date-markers",
+    );
+    assert.ok(dateMarkers?.querySelector(".is-available"));
+    assert.ok(dateMarkers?.querySelector(".is-unpaid"));
+    assert.ok(dateMarkers?.querySelector(".is-paid"));
     assert.ok(view.getByText(/35 TND \/ hour/));
     assert.ok(view.getByText(/Slot total: 35 TND/));
     assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
@@ -247,19 +268,14 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     );
     fireEvent.click(view.getByRole("button", { name: "Remove block" }));
     await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/blocks/block-1"))));
-    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
     await waitFor(() =>
-      assert.ok(
-        requests.some((path) =>
-          path.includes(`month=${encodeURIComponent(shiftMonth(todayMonth))}`),
-        ),
-      ),
+      assert.ok(requests.some((path) => path.endsWith(`/calendar/day?date=${nextDate}`))),
     );
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
     await waitFor(() =>
-      assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/month"))),
+      assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/day"))),
     );
-    await waitFor(() => assert.equal(view.queryByText("Loading month availability…"), null));
     const selectedBeforeRefresh = view
       .getByRole("button", { pressed: true })
       .getAttribute("aria-label");
@@ -294,13 +310,26 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         selectedBeforeRefresh,
       ),
     );
+    fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
+    await waitFor(() =>
+      assert.ok(
+        requests.some((path) => path.includes("resources/field-2/calendar/month?month=2030-07")),
+      ),
+    );
+    await waitFor(() =>
+      assert.ok(
+        view.getByRole("button", {
+          name: /5 available, 2 reserved unpaid, 1 reserved paid/,
+        }),
+      ),
+    );
     t.mock.timers.setTime(new Date("2030-06-15T23:01:00Z").getTime());
     fireEvent.click(view.getByRole("button", { name: "Today" }));
     await waitFor(() =>
       assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-16"))),
     );
     const selected = view.getByRole("button", { pressed: true });
-    assert.equal(selected.querySelector("span")?.textContent, "16");
+    assert.equal(selected.querySelector(".pitch-owner-calendar__date-number")?.textContent, "16");
     assert.ok(selected.classList.contains("is-today"));
     cleanup();
   } finally {
@@ -314,9 +343,3 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     dom.window.close();
   }
 });
-
-function shiftMonth(month: string) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year!, monthNumber!, 1));
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
-}

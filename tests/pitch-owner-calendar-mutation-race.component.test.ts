@@ -3,7 +3,7 @@ import test from "node:test";
 import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarDateLabel,
-  shiftPitchCalendarMonth,
+  shiftPitchCalendarDate,
   pitchCalendarToday,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
@@ -26,7 +26,7 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const today = pitchCalendarToday("Africa/Tunis");
-  const nextDate = `${shiftPitchCalendarMonth(today.slice(0, 7), 1)}-01`;
+  const nextDate = shiftPitchCalendarDate(today, 7);
   let releaseMutationMonth!: (response: Response) => void;
   let releaseMutationDay!: (response: Response) => void;
   let mutationRefreshCount = 0;
@@ -127,7 +127,7 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
     });
     finishBlock(Response.json([], { status: 201 }));
     await mutationRefreshStarted;
-    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
     await view.findByRole("button", { name: new RegExp(pitchCalendarDateLabel(nextDate)) });
     releaseMutationMonth(Response.json(monthResponse("field-1", today, nextDate, 99)));

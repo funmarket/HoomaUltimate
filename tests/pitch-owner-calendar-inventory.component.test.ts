@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
+import {
+  pitchCalendarDateLabel,
+  shiftPitchCalendarDate,
+} from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
 test("owner calendar hides stale controls on pending or rejected inventory and keeps archived history read-only", async (t) => {
   const { JSDOM } = await import("jsdom");
@@ -169,10 +173,18 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
 
     // A calendar projection can observe the archive before the field inventory changes.
     for (const projection of ["day", "month"] as const) {
+      let activeDate = today;
       library.fireEvent.click(view.getByRole("button", { name: "Add phone reservation or block" }));
       assert.ok(view.getByRole("button", { name: "Record phone reservation" }));
       archiveIndoorOn = projection;
-      library.fireEvent.click(view.getByRole("button", { name: "Next month" }));
+      const steps = projection === "month" ? 3 : 1;
+      for (let step = 0; step < steps; step += 1) {
+        activeDate = shiftPitchCalendarDate(activeDate, 7);
+        library.fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
+        await library.waitFor(() =>
+          assert.equal(selectedDay(), pitchCalendarDateLabel(activeDate)),
+        );
+      }
       await visible("This field is archived and cannot accept new bookings.");
       await visible("Blocked · maintenance");
       assert.equal((view.getByLabelText("Calendar field") as HTMLSelectElement).value, "field-2");
@@ -186,7 +198,13 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
       assert.ok(view.getByRole("button", { name: /Show reservation details/ }));
 
       archiveIndoorOn = null;
-      library.fireEvent.click(view.getByRole("button", { name: "Previous month" }));
+      for (let step = 0; step < steps; step += 1) {
+        activeDate = shiftPitchCalendarDate(activeDate, -7);
+        library.fireEvent.click(view.getByRole("button", { name: "Previous seven days" }));
+        await library.waitFor(() =>
+          assert.equal(selectedDay(), pitchCalendarDateLabel(activeDate)),
+        );
+      }
       await view.findByRole("button", { name: "Remove block" }, { timeout: 4000 });
       assert.equal(view.queryByRole("button", { name: "Record phone reservation" }), null);
     }
@@ -196,7 +214,7 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
       view.getByRole<HTMLButtonElement>("button", { name: "Add phone reservation or block" });
     library.fireEvent.click(blockAction());
     unapprovedIndoor = true;
-    library.fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    library.fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
     await visible("This Pitch is not currently approved for bookings.");
     assert.ok(blockAction().disabled);
     assert.equal(view.queryByRole("button", { name: "Record phone reservation" }), null);
