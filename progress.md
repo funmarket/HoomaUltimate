@@ -193,6 +193,7 @@ or Product Owner release approval.
 
 ### Ride
 
+- R04 implements shared product contracts and deterministic product/effective-state validation only. The owner authorized this source work while R03's reviewed stadium catalogue staging acceptance remains pending. A1 legacy disposition is still open; no data was mapped, imported or migrated. Pick Me Up and Ride Service are unavailable. Persistence and runtime activation remain future gates.
 - R03 implements the Places-owned stadium review workflow and canonical football-venue eligibility boundary. It does not turn on Match Day venue selection or alter existing Ride or Pitch product mechanics. Real candidate deduplication, approval and any staging catalogue population remain separate; this change imports no venues.
 
 - Ride address search/reverse lookup uses a Ride-owned OpenStreetMap-compatible Nominatim adapter with a HOOMA User-Agent, shared Redis request pacing and SHA-256-keyed result caching. Ride map presentation uses the shared MapLibre/OpenStreetMap renderer; private meeting-point coordinates arrive through the authorized no-store Ride read, while server-rendered SVG previews are explicitly schematic fallbacks. No alternate static map provider configuration or implementation remains in the Ride composition.

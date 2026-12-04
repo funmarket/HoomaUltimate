@@ -462,6 +462,7 @@ export type EventUpdateInput = z.infer<typeof eventUpdateSchema>;
 export type EventFormationInput = z.infer<typeof eventFormationSchema>;
 
 export * from "./rides.js";
+export * from "./ride-products.js";
 
 export * from "./athletes.js";
 
