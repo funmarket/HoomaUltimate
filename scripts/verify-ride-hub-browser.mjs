@@ -259,8 +259,24 @@ try {
     },
     { times: 1 },
   );
+  let releaseLegacy;
+  const legacyGate = new Promise((resolve) => {
+    releaseLegacy = resolve;
+  });
+  // Loading is only shown before either source is ready. Hold both first reads,
+  // then release the genuine Legacy response while the V2 response is still delayed.
+  await page.route(
+    "**/api/public/v1/rides/offers?*",
+    async (route) => {
+      await legacyGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto(base + "/rides");
   await page.getByText("Loading Ride activity…").waitFor();
+  releaseLegacy();
+  await page.getByRole("link", { name: /Legacy stop/ }).waitFor();
   unblock();
   await page.getByRole("alert").filter({ hasText: "Controlled offline response" }).waitFor();
   assert(await page.getByRole("link", { name: /Legacy stop/ }).isVisible());
