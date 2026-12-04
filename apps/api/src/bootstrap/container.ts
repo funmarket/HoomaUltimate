@@ -1,3 +1,6 @@
+import { StadiumClassificationService } from "../modules/places/application/stadium-classification.service.js";
+import { PrismaStadiumClassificationRepository } from "../modules/places/infrastructure/prisma-stadium-classification.repository.js";
+import { PrismaFootballVenueReader } from "../modules/places/infrastructure/prisma-football-venue.reader.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
 import type { ApiConfig } from "@hooma/config";
@@ -240,6 +243,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
 
   const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database));
+  const stadiumClassificationService = new StadiumClassificationService(
+    new PrismaStadiumClassificationRepository(database, new PrismaAuditWriter(database)),
+    platformAdminService,
+  );
+  const footballVenueReader = new PrismaFootballVenueReader(database);
   const placeImageResolver = new HttpExternalPlaceImageResolver();
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
@@ -511,6 +519,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
     pageBannerService,
     placeService,
+    stadiumClassificationService,
+    footballVenueReader,
     placeMediaService,
     approvedPitchReader,
     pitchSuggestionService,
