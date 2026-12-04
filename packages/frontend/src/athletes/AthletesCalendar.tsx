@@ -312,22 +312,28 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
         ))}
       </div>
       <div className="athletes-calendar__grid" aria-label="Calendar month">
-        {cells.map((key, index) =>
-          key ? (
+        {cells.map((key, index) => {
+          if (!key)
+            return <span className="athletes-calendar__empty-cell" key={`empty-${index}`} />;
+          const day = Number(key.slice(-2));
+          const count = eventCounts.get(key) ?? 0;
+          return (
             <button
               type="button"
               key={key}
               className={`${key === selectedKey ? "is-selected" : ""} ${key === today ? "is-today" : ""}`.trim()}
               aria-pressed={key === selectedKey}
+              aria-current={key === today ? "date" : undefined}
+              aria-label={
+                count ? `${day}, ${count} ${count === 1 ? "event" : "events"}` : undefined
+              }
               onClick={() => chooseDate(key)}
             >
-              <span>{Number(key.slice(-2))}</span>
-              {eventCounts.get(key) ? <small>{eventCounts.get(key)}</small> : null}
+              <span>{day}</span>
+              {count > 0 ? <span className="athletes-calendar__event-count">{count}</span> : null}
             </button>
-          ) : (
-            <span className="athletes-calendar__empty-cell" key={`empty-${index}`} />
-          ),
-        )}
+          );
+        })}
       </div>
 
       <div className="athletes-calendar__agenda">

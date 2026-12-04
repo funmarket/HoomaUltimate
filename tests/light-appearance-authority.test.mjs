@@ -123,22 +123,22 @@ test("Light appearance exposes the complete high-contrast HOOMA palette", async 
   assert.match(light, /--app-bg:\s*#f0f2f5/);
   assert.match(light, /--app-surface:\s*#ffffff/);
   assert.match(light, /--app-subtle:\s*#efefef/);
-  assert.match(light, /--app-text-strong:\s*#050505/);
-  assert.match(light, /--app-text:\s*#262626/);
-  assert.match(light, /--app-text-secondary:\s*#65676b/);
+  assert.match(light, /--app-text-strong:\s*var\(--hooma-palette-text-strong\)/);
+  assert.match(light, /--app-text:\s*var\(--hooma-palette-text\)/);
+  assert.match(light, /--app-text-secondary:\s*var\(--hooma-palette-muted\)/);
   assert.match(light, /--app-accent:\s*#2f6f3e/);
   assert.match(light, /--app-gold:\s*#8a6500/);
   assert.match(light, /--app-positive:\s*#15803d/);
   assert.match(light, /--hooma-ui-bg:\s*#f0f2f5/);
   assert.match(light, /--hooma-ui-surface:\s*#ffffff/);
-  assert.match(light, /--hooma-ui-text:\s*#050505/);
+  assert.match(light, /--hooma-ui-text:\s*var\(--hooma-palette-text-strong\)/);
   assert.match(light, /--hooma-ui-accent:\s*#2f6f3e/);
   assert.match(light, /--app-people-blue:\s*#0866ff/);
 });
 
 test("Light palette text and primary actions preserve readable contrast", () => {
-  assert.ok(contrastRatio("#262626", "#ffffff") >= 4.5);
-  assert.ok(contrastRatio("#65676b", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#192330", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#505b66", "#ffffff") >= 4.5);
   assert.ok(contrastRatio("#ffffff", "#2f6f3e") >= 4.5);
   assert.ok(contrastRatio("#15803d", "#ffffff") >= 4.5);
   assert.ok(contrastRatio("#245c33", "#f0f2f5") >= 4.5);
@@ -178,13 +178,30 @@ test("Athletes foreground roles adapt to Light without styling photo artwork", a
   assert.ok(contrastRatio("#505b66", "#ffffff") >= 4.5);
 });
 
-test("Calendar event counts use the governed gold role with readable Light contrast", async () => {
+test("Calendar event counts use shared palette roles and the readable type floor", async () => {
   const css = await featureCss("athletes/athletes-calendar.css");
-  assertLightRole(css, ".athletes-calendar__grid button small", "color", "var(--athletes-yellow)");
-  const parent = await featureCss("athletes/athletes.css");
-  assertLightRole(parent, ".athletes-page", "--athletes-yellow", "var(--app-gold)");
-  assert.ok(contrastRatio("#8a6500", "#ffffff") >= 4.5);
-  assert.ok(contrastRatio("#8a6500", "#f2f5f3") >= 4.5);
+  assert.doesNotMatch(css, /data-theme|data-appearance/);
+  assertLightRole(css, ".athletes-calendar__event-count", "color", "var(--hooma-palette-accent)");
+  assertLightRole(
+    css,
+    ".athletes-calendar__event-count",
+    "background",
+    "var(--hooma-palette-surface)",
+  );
+  assertLightRole(
+    css,
+    ".athletes-calendar__event-count",
+    "font-size",
+    "var(--hooma-ui-readable-min)",
+  );
+  assertLightRole(
+    css,
+    ".athletes-calendar__grid button.is-today > :first-child",
+    "color",
+    "var(--hooma-palette-info)",
+  );
+  assert.ok(contrastRatio("#286442", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#676d69", "#ffffff") >= 3);
 });
 
 test("Athletes member rows follow the palette while lineup artwork keeps its light foreground", async () => {
@@ -257,7 +274,7 @@ test("HOOMA Now Ride detail uses the same readable roles in each theme", async (
 test("Light Gamers forms, success state and back link use readable pairings", async () => {
   const light = await lightSources;
 
-  assert.match(light, /\.gamers-page \.field span\s*\{[^}]*color:\s*#262626/);
+  assert.match(light, /\.gamers-page \.field span\s*\{[^}]*color:\s*#192330/);
   assertLightRole(light, ".gamers-page .success-box", "background", "#dcfce7");
   assertLightRole(light, ".gamers-page .success-box", "color", "#15803d");
   assert.match(light, /\.gamer-back-link\s*\{[^}]*color:\s*#245c33/);
@@ -272,8 +289,8 @@ test("Light converted cards override Dark-only body copy", async () => {
     assert.ok(light.includes(selector), `missing Light descendant owner: ${selector}`);
   }
 
-  assert.match(light, /\.request-card__body > span[\s\S]*color:\s*#262626/);
-  assert.match(light, /\.request-detail p[\s\S]*color:\s*#262626/);
+  assert.match(light, /\.request-card__body > span[\s\S]*color:\s*#192330/);
+  assert.match(light, /\.request-detail p[\s\S]*color:\s*#192330/);
   assertLightRole(
     await featureCss("discovery/hooma-now.css"),
     ".hooma-now-card__title",
@@ -330,7 +347,7 @@ test("Light converted secondary panels do not retain pale Dark-only foregrounds"
   assertLightRole(play, ".play-matchday-actions span", "color", "var(--hooma-palette-muted)");
   assertLightRole(play, ".play-matchday-actions a::after", "color", "var(--hooma-palette-accent)");
   assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#050505/);
-  assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#65676b/);
+  assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#505b66/);
   assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#245c33/);
   assertLightRole(light, ".gamer-whistle-error", "color", "#b91c1c");
   assert.match(light, /\.place-owner-tools button\s*\{[^}]*color:\s*#b91c1c/);
@@ -423,7 +440,6 @@ test("Shell chrome uses palette surfaces and unmigrated domains retain their Lig
   for (const selector of [
     ".gamers-page",
     ".watch-page",
-    ".ride-page",
     ".pitch-page",
     ".place-page",
     ".requests-page",
