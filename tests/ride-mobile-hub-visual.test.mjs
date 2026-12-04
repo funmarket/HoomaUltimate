@@ -37,7 +37,7 @@ test("Ride displays managed RIDE_TOP only, with no retired ON MY WAY hero image"
   assert.match(gateway, /Going somewhere solo\? Why\?/);
   assert.match(gateway, /See who's on your route/);
   assert.match(css, /--ride-gold:\s*var\(--app-gold\)/);
-  assert.match(css, /--ride-sky-silver:\s*#afcfe6/);
+  assert.match(css, /--ride-sky-silver:\s*var\(--hooma-palette-info\)/);
   assert.doesNotMatch(css, /color:\s*var\(--ride-gold\) !important/);
 });
 test("Ride PageBanner actions keep approved IA and phone-first button layout", () => {
@@ -49,6 +49,21 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.match(gateway, /Request a Ride/);
   assert.match(gateway, /Browse Offers/);
   assert.match(gateway, /Offer Seats/);
+  const actionsSource = gateway.slice(
+    gateway.indexOf("function RidePageBannerActions"),
+    gateway.indexOf("function RideRecentOffers"),
+  );
+  const actionCss = source("packages/frontend/src/rides/ride-page-banner-actions.css");
+  assert.equal(
+    [...actionsSource.matchAll(/className="hooma-outline-control ride-banner-action/g)].length,
+    3,
+  );
+  assert.doesNotMatch(actionsSource, /ride-button--primary/);
+  assert.doesNotMatch(css + actionCss, /data-theme|data-appearance/);
+  assert.doesNotMatch(
+    cssRule(actionCss, ".page-banner__actions--ride .ride-banner-action"),
+    /background|color|border-color/,
+  );
   assert.doesNotMatch(gateway, /Find a seat|See seats|I've got a seat/);
   assert.match(gateway, /RideMapPinIcon/);
   assert.match(gateway, /RideBrowseIcon/);
@@ -66,7 +81,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
 
   const actions = cssRule(css, ".page-banner__actions--ride");
   assert.match(actions, /grid-template-columns:\s*1fr 1fr/);
-  assert.match(css, /\.page-banner__actions--ride \.ride-button--primary/);
+  assert.match(css, /\.page-banner__actions--ride \.ride-banner-action--wide/);
   assert.match(css, /min-height:\s*52px/);
   assert.match(css, /\.ride-button img/);
   const button = cssRule(css, ".ride-button");

@@ -49,28 +49,53 @@
 }
 
 .athletes-calendar__grid button {
-  position: relative;
   display: grid;
-  place-items: center;
-  padding: 0.35rem;
+  min-width: 0;
+  min-height: 48px;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  padding: 4px 0;
+  line-height: 1.2;
 }
 
-.athletes-calendar__grid button small {
-  position: absolute;
-  right: 0.25rem;
-  bottom: 0.2rem;
-  color: var(--athletes-yellow);
-  font-size: 0.62rem;
+.athletes-calendar__event-count {
+  min-width: 1.25rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding-inline: 0.15rem;
+  color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-surface);
+  font-size: var(--hooma-ui-readable-min);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.athletes-calendar__month-nav button:hover,
+.athletes-calendar__grid button:hover {
+  border-color: var(--hooma-palette-focus);
+  background: var(--hooma-palette-surface);
 }
 
 .athletes-calendar__grid button.is-selected {
-  border-color: var(--athletes-lime);
-  box-shadow: none;
+  border-color: var(--hooma-palette-accent);
+  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
 }
 
-.athletes-calendar__grid button.is-today span {
-  color: var(--athletes-yellow-strong);
+.athletes-calendar__grid button.is-selected > :first-child {
   font-weight: 800;
+}
+
+.athletes-calendar__grid button.is-today > :first-child {
+  color: var(--hooma-palette-info);
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.athletes-calendar__month-nav button:focus-visible,
+.athletes-calendar__grid button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 1px;
 }
 
 .athletes-calendar__agenda {

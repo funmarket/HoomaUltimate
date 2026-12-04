@@ -288,6 +288,11 @@ All five modes must use the same component styles for ordinary controls and surf
 supply paired background, label, outline and focus roles; changing the palette must not change
 only half of a control’s color pair. Light is a palette, not a second component stylesheet. Keep
 deliberate artwork treatments with their owners and independent of the active theme.
+On Light surfaces use dark readable labels, semantic icon colors, and a clearly visible gray
+outline; pale foreground colors do not mark hover, selection, or event days. Ride banner actions
+share the same outline treatment, while retaining their layout and approved icon artwork. The
+Athletes calendar marks event days with a readable count and distinguishes today and selection
+without relying on color alone.
 
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 

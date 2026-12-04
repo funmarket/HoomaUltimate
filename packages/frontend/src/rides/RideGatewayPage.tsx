@@ -139,15 +139,21 @@ function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof hero
   const scopedQuery = contextQuery(copy.context);
   return (
     <nav className="page-banner__actions page-banner__actions--ride" aria-label="Ride actions">
-      <a className="ride-button ride-button--primary" href={`/rides/request${scopedQuery}`}>
+      <a
+        className="hooma-outline-control ride-banner-action ride-banner-action--wide"
+        href={`/rides/request${scopedQuery}`}
+      >
         <RideMapPinIcon />
         <span>Request a Ride</span>
       </a>
-      <a className="ride-button" href={`/rides/offers${scopedQuery}`}>
+      <a className="hooma-outline-control ride-banner-action" href={`/rides/offers${scopedQuery}`}>
         <RideBrowseIcon />
         <span>Browse Offers</span>
       </a>
-      <a className="ride-button" href={`/rides/offers/new${scopedQuery}`}>
+      <a
+        className="hooma-outline-control ride-banner-action"
+        href={`/rides/offers/new${scopedQuery}`}
+      >
         <RideCarPlusIcon />
         <span>Offer Seats</span>
       </a>
