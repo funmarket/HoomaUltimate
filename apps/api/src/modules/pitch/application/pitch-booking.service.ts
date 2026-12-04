@@ -29,18 +29,12 @@ export class PitchBookingService {
     resourceId: string,
     request: PitchRentalQuoteRequest,
   ): Promise<PitchRentalQuote> {
-    const facts = await this.repository.getQuoteFacts(placeId, resourceId);
-    if (!facts) {
+    const outcome = await this.repository.evaluateQuote(placeId, resourceId, (facts, conflicts) =>
+      calculatePitchRentalQuote(facts, request, conflicts, this.now()),
+    );
+    if (!outcome) {
       throw new PitchBookingError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
     }
-    const firstPass = calculatePitchRentalQuote(facts, request, [], this.now());
-    if (firstPass.kind !== "QUOTED") this.throwQuoteError(firstPass.kind);
-    const conflicts = await this.repository.listConflicts(
-      resourceId,
-      new Date(firstPass.quote.startsAt),
-      new Date(firstPass.quote.endsAt),
-    );
-    const outcome = calculatePitchRentalQuote(facts, request, conflicts, this.now());
     if (outcome.kind !== "QUOTED") this.throwQuoteError(outcome.kind);
     return outcome.quote;
   }

@@ -15,8 +15,7 @@ test("Pitch booking persistence delegates to quote, create, read and receipt mod
   ]);
   assert.match(facade, /class PrismaPitchBookingRepository implements PitchBookingRepository/);
   for (const method of [
-    "getQuoteFacts",
-    "listConflicts",
+    "evaluateQuote",
     "createBooking",
     "findReadableBooking",
     "listForCustomer",
@@ -25,8 +24,8 @@ test("Pitch booking persistence delegates to quote, create, read and receipt mod
   ]) {
     assert.match(facade, new RegExp(`this\\.[\\w]+\\.${method}\\(`));
   }
-  assert.match(quote, /async getQuoteFacts\(/);
-  assert.match(quote, /async listConflicts\(/);
+  assert.match(quote, /async evaluateQuote\(/);
+  assert.match(quote, /this\.listConflicts\(\s*tx,/);
   assert.match(create, /async createBooking\(/);
   assert.match(read, /async findReadableBooking\(/);
   assert.match(read, /async listForCustomer\(/);

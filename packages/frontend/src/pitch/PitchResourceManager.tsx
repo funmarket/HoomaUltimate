@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { PitchResourceCreateInput, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -8,14 +8,15 @@ import { PitchWeeklyScheduleEditor } from "./PitchWeeklyScheduleEditor";
 import { PitchResourceFieldForm, formatPitchFieldFormat } from "./PitchResourceFieldForm";
 import { PitchSetupEditorPanel } from "./PitchSetupEditorPanel";
 import type { PitchResourceEditorTarget } from "./PitchBookingSetup";
+import type { PitchManagedResources } from "./usePitchManagedResources";
 
 type Props = {
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
   readonly venueTimeZone?: string | null;
-  readonly onSetupChanged?: () => void;
-  readonly onResourcesLoaded?: (resources: readonly PitchResourceSummary[]) => void;
+  readonly onSetupChanged: () => void;
+  readonly managedResources: PitchManagedResources;
   readonly setupEditor: PitchResourceEditorTarget | null;
   readonly otherEditorOpen?: boolean;
   readonly onOpenEditor: (target: PitchResourceEditorTarget) => void;
@@ -28,7 +29,7 @@ export function PitchResourceManager({
   venueTimeZoneReady,
   venueTimeZone,
   onSetupChanged,
-  onResourcesLoaded,
+  managedResources,
   setupEditor,
   otherEditorOpen = false,
   onOpenEditor,
@@ -36,40 +37,12 @@ export function PitchResourceManager({
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
+  const resources = managedResources.status === "ready" ? managedResources.items : [];
+  const loading = managedResources.status === "loading";
   const [archivingId, setArchivingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const resourceRead = useRef(0);
-  const currentPlace = useRef(placeId);
-  currentPlace.current = placeId;
-
-  const loadResources = useCallback(async () => {
-    const read = ++resourceRead.current;
-    const isCurrent = () => read === resourceRead.current && currentPlace.current === placeId;
-    setError("");
-    try {
-      const loaded = await api.listResources(placeId);
-      if (isCurrent()) {
-        setResources(loaded);
-        onResourcesLoaded?.(loaded);
-      }
-    } catch (reason) {
-      if (isCurrent()) setError(protectedError(reason, "Unable to load Pitch fields"));
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
-  }, [api, placeId, protectedError, onResourcesLoaded]);
-
-  useEffect(() => {
-    setLoading(true);
-    void loadResources();
-    return () => {
-      resourceRead.current += 1;
-    };
-  }, [loadResources]);
 
   const editor =
     setupEditor && (!readOnly || setupEditor.editor === "pricing") ? setupEditor : null;
@@ -77,17 +50,10 @@ export function PitchResourceManager({
     editor && "resourceId" in editor
       ? resources.find((resource) => resource.id === editor.resourceId && !resource.archivedAt)
       : undefined;
-  const refreshSetup = () => {
-    if (currentPlace.current !== placeId) return;
-    onSetupChanged?.();
-    void loadResources();
-  };
-
   function complete(message: string) {
-    if (currentPlace.current !== placeId) return;
     setNotice(message);
     onCloseEditor();
-    refreshSetup();
+    onSetupChanged();
   }
 
   async function saveField(form: PitchResourceCreateInput, resource: PitchResourceSummary | null) {
@@ -111,7 +77,7 @@ export function PitchResourceManager({
       await api.archiveResource(placeId, resourceId);
       setArchivingId(null);
       setNotice("Field archived. Its rental history remains.");
-      refreshSetup();
+      onSetupChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -125,6 +91,20 @@ export function PitchResourceManager({
         <p className="error" role="alert">
           {error}
         </p>
+      ) : null}
+      {managedResources.status === "failed" ? (
+        <>
+          <p className="error" role="alert">
+            {managedResources.message}
+          </p>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            onClick={onSetupChanged}
+          >
+            Retry loading fields
+          </button>
+        </>
       ) : null}
       {notice ? (
         <p className="success" role="status">
@@ -186,14 +166,14 @@ export function PitchResourceManager({
         <details className="panel pitch-setup-disclosure">
           <summary>Manage rentable fields</summary>
           {loading ? <p role="status">Loading fields…</p> : null}
-          {!loading && resources.length === 0 ? (
+          {managedResources.status === "ready" && resources.length === 0 ? (
             <p className="muted">No rentable fields have been added to this Pitch.</p>
           ) : null}
           {!readOnly ? (
             <button
               className="hooma-outline-control hooma-action"
               type="button"
-              disabled={saving}
+              disabled={saving || managedResources.status !== "ready"}
               onClick={() => onOpenEditor({ editor: "create" })}
             >
               Add field

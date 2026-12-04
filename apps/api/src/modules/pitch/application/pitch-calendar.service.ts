@@ -9,7 +9,13 @@ import {
   type PitchPublicCalendarSchedule,
   type PitchPublicCalendarMonth,
 } from "@hooma/contracts/pitch";
-import type { PitchCalendarRepository, PitchCalendarSource } from "./pitch-calendar.repository.js";
+import type {
+  PitchCalendarRange,
+  PitchCalendarRepository,
+  PitchCalendarSource,
+  PitchOwnerCalendarSnapshot,
+  PitchPublicCalendarSnapshot,
+} from "./pitch-calendar.repository.js";
 import { PitchCalendarError } from "./pitch-calendar.error.js";
 import {
   expandPitchScheduleInterval,
@@ -22,6 +28,7 @@ import {
 } from "@hooma/domain/pitch";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const LAST_FOUR_DIGIT_UTC_INSTANT = Date.parse("9999-12-31T23:59:59.999Z");
 
 function validDate(date: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -175,7 +182,7 @@ function eventTouchesDate(startsAt: Date, endsAt: Date, date: string, timeZone: 
 function buildDay(
   source: PitchCalendarSource,
   date: string,
-  events: Awaited<ReturnType<PitchCalendarRepository["listCalendarEvents"]>>,
+  events: PitchOwnerCalendarSnapshot["events"],
   canBook: boolean,
   now: Date,
 ): PitchOwnerCalendarDay {
@@ -280,7 +287,7 @@ function buildDay(
 function buildPublicDay(
   source: PitchCalendarSource,
   date: string,
-  conflicts: Awaited<ReturnType<PitchCalendarRepository["listPublicCalendarConflicts"]>>,
+  conflicts: PitchPublicCalendarSnapshot["conflicts"],
   now: Date,
 ): PitchPublicCalendarSchedule {
   const timezone = source.timeZone;
@@ -378,16 +385,11 @@ export class PitchCalendarService {
   ): Promise<PitchPublicCalendarMonth> {
     const { month } = pitchOwnerCalendarMonthQuerySchema.parse(input);
     const now = this.now();
-    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
-    if (!source) {
-      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
-    }
     const dates = datesInMonth(month);
-    const range = monthQueryRange(month);
-    const events = await this.repository.listPublicCalendarConflicts(
+    const { source, conflicts: events } = await this.requirePublicSnapshot(
+      placeId,
       resourceId,
-      range.startsAt,
-      range.endsAt,
+      monthQueryRange(month),
     );
     const canBook = bookability(source).bookable;
     const days: PitchPublicCalendarMonth["days"] = dates.map((date) => {
@@ -430,10 +432,17 @@ export class PitchCalendarService {
   ): Promise<PitchPublicAvailability> {
     const { from, days } = pitchPublicAvailabilityQuerySchema.parse(input);
     const now = this.now();
-    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
-    if (!source) {
-      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    const lastDate = addDays(from, days - 1);
+    if (!validDate(lastDate)) {
+      throw new PitchCalendarError(400, "INVALID_PITCH_CALENDAR_DATE", "Calendar range is invalid");
     }
+    const { source, conflicts } = await this.requirePublicSnapshot(placeId, resourceId, {
+      startsAt: queryRange(from).startsAt,
+      // The conservative query padding can exceed Prisma's four-digit timestamp range.
+      endsAt: new Date(
+        Math.min(queryRange(lastDate).endsAt.getTime(), LAST_FOUR_DIGIT_UTC_INSTANT),
+      ),
+    });
     const unavailableReason =
       !source.countryCode || !source.timeZone
         ? "MISSING_LOCATION"
@@ -447,11 +456,6 @@ export class PitchCalendarService {
               ? "MISSING_PRICE"
               : null;
     const dates = Array.from({ length: days }, (_, index) => addDays(from, index));
-    const conflicts = await this.repository.listPublicCalendarConflicts(
-      resourceId,
-      queryRange(dates[0]!).startsAt,
-      queryRange(dates[dates.length - 1]!).endsAt,
-    );
     return {
       resourceId,
       resourceName: source.resourceName,
@@ -461,22 +465,30 @@ export class PitchCalendarService {
       unavailableReason,
       days: dates.map((date) => ({
         date,
-        slots: buildPublicDay(source, date, conflicts, now).slots.flatMap((slot) =>
-          slot.status === "AVAILABLE"
-            ? [
-                {
-                  startsAt: slot.startsAt,
-                  endsAt: slot.endsAt,
-                  localStart: slot.localStart,
-                  localEnd: slot.localEnd,
-                  durationMinutes: slot.durationMinutes,
-                  hourlyRateMinor: slot.hourlyRateMinor,
-                  slotPriceMinor: slot.slotPriceMinor,
-                  currency: slot.currency,
-                },
-              ]
-            : [],
-        ),
+        slots: buildPublicDay(source, date, conflicts, now).slots.flatMap((slot) => {
+          if (slot.status !== "AVAILABLE") return [];
+          // Date.toISOString() prefixes any extended year with a sign; the feed contract
+          // accepts only four-digit years even if the venue-local date is representable.
+          if (/^[+-]/.test(slot.startsAt) || /^[+-]/.test(slot.endsAt)) {
+            throw new PitchCalendarError(
+              400,
+              "INVALID_PITCH_CALENDAR_DATE",
+              "Calendar range is invalid",
+            );
+          }
+          return [
+            {
+              startsAt: slot.startsAt,
+              endsAt: slot.endsAt,
+              localStart: slot.localStart,
+              localEnd: slot.localEnd,
+              durationMinutes: slot.durationMinutes,
+              hourlyRateMinor: slot.hourlyRateMinor,
+              slotPriceMinor: slot.slotPriceMinor,
+              currency: slot.currency,
+            },
+          ];
+        }),
       })),
     };
   }
@@ -491,15 +503,10 @@ export class PitchCalendarService {
       throw new PitchCalendarError(400, "INVALID_PITCH_CALENDAR_DATE", "Calendar date is invalid");
     }
     const now = this.now();
-    const source = await this.repository.findPublicCalendarSource(placeId, resourceId);
-    if (!source) {
-      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
-    }
-    const range = queryRange(date);
-    const conflicts = await this.repository.listPublicCalendarConflicts(
+    const { source, conflicts } = await this.requirePublicSnapshot(
+      placeId,
       resourceId,
-      range.startsAt,
-      range.endsAt,
+      queryRange(date),
     );
     return buildPublicDay(source, date, conflicts, now);
   }
@@ -512,13 +519,12 @@ export class PitchCalendarService {
   ): Promise<PitchOwnerCalendarMonth> {
     const { month } = pitchOwnerCalendarMonthQuerySchema.parse(input);
     const now = this.now();
-    const source = await this.requireSource(userId, placeId, resourceId);
     const dates = datesInMonth(month);
-    const range = monthQueryRange(month);
-    const events = await this.repository.listCalendarEvents(
+    const { source, events } = await this.requireOwnerSnapshot(
+      userId,
+      placeId,
       resourceId,
-      range.startsAt,
-      range.endsAt,
+      monthQueryRange(month),
     );
     const state = bookability(source);
     const days = dates.map((date) => {
@@ -581,25 +587,41 @@ export class PitchCalendarService {
       throw new PitchCalendarError(400, "INVALID_PITCH_CALENDAR_DATE", "Calendar date is invalid");
     }
     const now = this.now();
-    const source = await this.requireSource(userId, placeId, resourceId);
-    const range = queryRange(date);
-    const events = await this.repository.listCalendarEvents(
+    const { source, events } = await this.requireOwnerSnapshot(
+      userId,
+      placeId,
       resourceId,
-      range.startsAt,
-      range.endsAt,
+      queryRange(date),
     );
     return buildDay(source, date, events, bookability(source).bookable, now);
   }
 
-  private async requireSource(userId: string, placeId: string, resourceId: string) {
-    const source = await this.repository.findOwnerCalendarSource(userId, placeId, resourceId);
-    if (!source) {
+  private async requirePublicSnapshot(
+    placeId: string,
+    resourceId: string,
+    range: PitchCalendarRange,
+  ) {
+    const snapshot = await this.repository.readPublicCalendar(placeId, resourceId, range);
+    if (!snapshot) {
+      throw new PitchCalendarError(404, "PITCH_CALENDAR_NOT_FOUND", "Pitch calendar was not found");
+    }
+    return snapshot;
+  }
+
+  private async requireOwnerSnapshot(
+    userId: string,
+    placeId: string,
+    resourceId: string,
+    range: PitchCalendarRange,
+  ) {
+    const snapshot = await this.repository.readOwnerCalendar(userId, placeId, resourceId, range);
+    if (!snapshot) {
       throw new PitchCalendarError(
         404,
         "PITCH_CALENDAR_NOT_FOUND",
         "Owner Pitch calendar was not found",
       );
     }
-    return source;
+    return snapshot;
   }
 }

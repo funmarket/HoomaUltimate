@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PitchManagementState, PitchResourceSummary } from "@hooma/contracts/pitch";
+import type { PitchManagementState } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { useSearchParams } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
@@ -14,6 +14,7 @@ import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
 import { PitchBookingSetup, type PitchSetupEditorTarget } from "./PitchBookingSetup";
 import { PitchSetupEditorPanel } from "./PitchSetupEditorPanel";
+import { usePitchManagedResources } from "./usePitchManagedResources";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (hourlyRateMinor === null || !isCashCurrency(currency)) {
@@ -47,7 +48,6 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
     readonly placeId: string;
     readonly target: PitchSetupEditorTarget;
   } | null>(null);
-  const [managedFields, setManagedFields] = useState<readonly PitchResourceSummary[]>([]);
   const [venueSaving, setVenueSaving] = useState(false);
   const [venueNotice, setVenueNotice] = useState("");
   const editorOpener = useRef<HTMLElement | null>(null);
@@ -101,6 +101,14 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
     };
   }, [loadManagement]);
 
+  const approved = management?.approvedPitch ?? null;
+  const resources = usePitchManagedResources(
+    api,
+    approved ? (management?.place.id ?? null) : null,
+    setupRevision,
+    protectedError,
+  );
+
   if (loading)
     return (
       <div className="hooma-lane--content">
@@ -108,7 +116,6 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
       </div>
     );
 
-  const approved = management?.approvedPitch ?? null;
   const pending = management?.pendingApplication ?? null;
   const rejected = management?.latestRejectedApplication ?? null;
   const locationReady = Boolean(management?.place.countryCode && management.place.timezone);
@@ -146,7 +153,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                     : null
                 }
                 revision={setupRevision}
-                managedFields={managedFields}
+                managedResources={resources}
                 editorOpen={Boolean(activeEditor)}
                 onOpenEditor={openEditor}
               />
@@ -214,7 +221,7 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                 venueTimeZoneReady={locationReady}
                 venueTimeZone={management.place.timezone}
                 onSetupChanged={refreshSetup}
-                onResourcesLoaded={setManagedFields}
+                managedResources={resources}
                 setupEditor={activeEditor?.editor === "venue" ? null : activeEditor}
                 otherEditorOpen={activeEditor?.editor === "venue"}
                 onOpenEditor={openEditor}

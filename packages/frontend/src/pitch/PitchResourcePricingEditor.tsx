@@ -313,7 +313,7 @@ export function PitchResourcePricingEditor({
           disabled={readOnly || saving}
           onChange={(value) => {
             setSaved(false);
-            setDraftDuration(value === slotDurationMinutes ? null : value);
+            setDraftDuration(value === savedDuration ? null : value);
           }}
         />
         <div className="pitch-owner-pricing__estimate" aria-live="polite" aria-atomic="true">

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import type { PitchResourceSummary, PublicPitch } from "@hooma/contracts/pitch";
+import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { PitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
 import { formatPitchFieldFormat } from "./PitchResourceFieldForm";
+import type { PitchManagedResources } from "./usePitchManagedResources";
 
 export type PitchResourceEditorTarget =
   | { readonly editor: "create" }
@@ -16,7 +17,7 @@ type Props = {
   readonly locationReady: boolean;
   readonly locationLabel?: string | null;
   readonly revision: number;
-  readonly managedFields?: readonly PitchResourceSummary[];
+  readonly managedResources: PitchManagedResources;
   readonly editorOpen?: boolean;
   readonly onOpenEditor: (target: PitchSetupEditorTarget) => void;
 };
@@ -27,7 +28,7 @@ export function PitchBookingSetup({
   locationReady,
   locationLabel,
   revision,
-  managedFields,
+  managedResources,
   editorOpen = false,
   onOpenEditor,
 }: Props) {
@@ -53,22 +54,25 @@ export function PitchBookingSetup({
   }, [api, placeId, revision]);
 
   const result = read?.placeId === placeId ? read : null;
-  const refreshing = result?.revision !== revision;
+  const refreshing = result?.revision !== revision || managedResources.status === "loading";
   const fields = result?.pitch?.resources ?? [];
   const field =
     fields.find(
       (candidate) =>
         selection?.placeId === placeId && candidate.resourceId === selection.resourceId,
     ) ?? fields[0];
-  const details = managedFields?.find((item) => item.id === field?.resourceId);
+  const details =
+    managedResources.status === "ready"
+      ? managedResources.items.find((item) => item.id === field?.resourceId)
+      : undefined;
   const inventoryKnown = result?.pitch?.resources !== undefined;
   const fullSlot = Boolean(field?.hasOpeningHours && field.hasCompleteSlot !== false);
-  const configurationKnown = !refreshing && inventoryKnown;
+  const configurationKnown = !refreshing && inventoryKnown && managedResources.status === "ready";
   const fieldReady = Boolean(configurationKnown && locationReady && fullSlot && field?.hasPrice);
   const uncheckedLabel = refreshing ? "Checking saved setup…" : "Not checked";
   const setupStatus = refreshing
     ? "Checking field setup…"
-    : !inventoryKnown
+    : !configurationKnown
       ? "Could not check field setup."
       : field
         ? `${field.name}: ${fieldReady ? "ready to accept bookings" : "setup incomplete"}`
@@ -88,7 +92,7 @@ export function PitchBookingSetup({
           <span>Selected field</span>
           <select
             value={field.resourceId}
-            disabled={editorOpen}
+            disabled={editorOpen || !configurationKnown}
             onChange={(event) => setSelection({ placeId, resourceId: event.currentTarget.value })}
           >
             {fields.map((option) => (
@@ -124,11 +128,11 @@ export function PitchBookingSetup({
           <div className="pitch-setup-row__copy">
             <strong>Your field</strong>
             <span>
-              {field
-                ? `${field.name}${details ? ` · ${formatPitchFieldFormat(details.format)}` : ""}${field.slotDurationMinutes ? ` · ${field.slotDurationMinutes} minutes` : ""}`
-                : inventoryKnown
-                  ? "Add a field"
-                  : "Not checked"}
+              {!configurationKnown
+                ? uncheckedLabel
+                : field
+                  ? `${field.name}${details ? ` · ${formatPitchFieldFormat(details.format)} · ${details.slotDurationMinutes} minutes` : ""}`
+                  : "Add a field"}
             </span>
           </div>
           <button

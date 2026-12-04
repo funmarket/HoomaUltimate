@@ -41,6 +41,7 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
         placeId: "venue-a",
         locationReady,
         revision,
+        managedResources: { status: "ready", items: [] },
         onOpenEditor: (request: unknown) => requests.push(request),
       });
     }

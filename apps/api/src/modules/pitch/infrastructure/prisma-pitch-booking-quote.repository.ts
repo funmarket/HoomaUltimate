@@ -6,16 +6,21 @@ import {
 import {
   pitchRentalQuoteFactsFromProjection as toQuoteFacts,
   type PitchRentalConflict,
-  type PitchRentalQuoteFacts,
+  type PitchRentalQuoteOutcome,
 } from "@hooma/domain/pitch";
+import type { PitchBookingEvaluation } from "../application/pitch-booking.repository.js";
 
 export class PrismaPitchBookingQuoteRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null> {
-    const row = await this.db.$transaction(
-      (tx) =>
-        tx.pitchResource.findFirst({
+  async evaluateQuote(
+    placeId: string,
+    resourceId: string,
+    evaluate: PitchBookingEvaluation,
+  ): Promise<PitchRentalQuoteOutcome | null> {
+    return this.db.$transaction(
+      async (tx) => {
+        const row = await tx.pitchResource.findFirst({
           where: {
             id: resourceId,
             archivedAt: null,
@@ -27,19 +32,31 @@ export class PrismaPitchBookingQuoteRepository {
             },
           },
           select: quoteFactsSelect,
-        }),
+        });
+        if (!row) return null;
+        const facts = toQuoteFacts(row);
+        const preliminary = evaluate(facts, []);
+        if (preliminary.kind !== "QUOTED") return preliminary;
+        const conflicts = await this.listConflicts(
+          tx,
+          resourceId,
+          new Date(preliminary.quote.startsAt),
+          new Date(preliminary.quote.endsAt),
+        );
+        return evaluate(facts, conflicts);
+      },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
-    return row ? toQuoteFacts(row) : null;
   }
 
-  async listConflicts(
+  private async listConflicts(
+    tx: Prisma.TransactionClient,
     resourceId: string,
     startsAt: Date,
     endsAt: Date,
   ): Promise<readonly PitchRentalConflict[]> {
     const [blocks, bookings] = await Promise.all([
-      this.db.pitchScheduleBlock.findMany({
+      tx.pitchScheduleBlock.findMany({
         where: {
           resourceId,
           cancelledAt: null,
@@ -48,7 +65,7 @@ export class PrismaPitchBookingQuoteRepository {
         },
         select: { startsAt: true, endsAt: true },
       }),
-      this.db.pitchBooking.findMany({
+      tx.pitchBooking.findMany({
         where: { resourceId, status: "ACTIVE", startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
         select: { startsAt: true, endsAt: true },
       }),

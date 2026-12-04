@@ -24,6 +24,13 @@ import { isDefinitePitchBookingRejection } from "./pitch-booking-interaction";
 type QuotedBooking = { readonly slot: PitchAvailableSlot; readonly quote: PitchRentalQuote };
 type ProtectedError = (reason: unknown, fallback: string) => string;
 
+function attemptEnd(input: PitchBookingAttemptInput, start: number): number {
+  // Venue-clock duration can differ from elapsed time on a daylight-saving transition.
+  return input.expectedSession
+    ? Date.parse(input.expectedSession.endsAt)
+    : start + input.durationMinutes * 60_000;
+}
+
 export function usePitchBookingRecovery({
   hoomaApi,
   bookingApi,
@@ -81,7 +88,7 @@ export function usePitchBookingRecovery({
   function hasUnresolvedAttempt(input: PitchBookingAttemptInput): boolean {
     if (!input.userId) return false;
     const start = Date.parse(input.startsAt);
-    const end = start + input.durationMinutes * 60_000;
+    const end = attemptEnd(input, start);
     const stored = getPitchBookingRecoveryAttempts(input.userId, getPitchBookingAttemptStorage());
     return [...attempts, ...stored].some(({ input: previous }) => {
       const previousStart = Date.parse(previous.startsAt);
@@ -90,7 +97,7 @@ export function usePitchBookingRecovery({
         previous.placeId === input.placeId &&
         previous.resourceId === input.resourceId &&
         previousStart < end &&
-        previousStart + previous.durationMinutes * 60_000 > start
+        attemptEnd(previous, previousStart) > start
       );
     });
   }

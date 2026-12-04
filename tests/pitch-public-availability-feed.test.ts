@@ -32,10 +32,8 @@ function serviceFor(
   },
 ) {
   const repository: PitchCalendarRepository = {
-    findOwnerCalendarSource: async () => source,
-    findPublicCalendarSource: async () => source,
-    listPublicCalendarConflicts: async () => conflicts,
-    listCalendarEvents: async () => {
+    readPublicCalendar: async () => ({ source, conflicts }),
+    readOwnerCalendar: async () => {
       throw new Error("Public availability must not read private booking details");
     },
   };
@@ -94,6 +92,15 @@ test("public availability rejects invalid ranges", async () => {
   await assert.rejects(() =>
     service.getPublicAvailability("p", "f", { from: "2026-12-01", days: "15" }),
   );
+  await assert.rejects(
+    () => service.getPublicAvailability("p", "f", { from: "9999-12-29", days: 4 }),
+    { code: "INVALID_PITCH_CALENDAR_DATE" },
+  );
+  const lastDays = await service.getPublicAvailability("p", "f", { from: "9999-12-29", days: 3 });
+  assert.deepEqual(
+    lastDays.days.map((day) => day.date),
+    ["9999-12-29", "9999-12-30", "9999-12-31"],
+  );
 });
 
 test("feed distinguishes missing hours, short windows and priced but full inventory", async () => {
@@ -129,14 +136,14 @@ test("feed retains dense one-minute availability through fourteen days and uses 
     clocks = 0;
   const service = new PitchCalendarService(
     {
-      findOwnerCalendarSource: async () => source,
-      findPublicCalendarSource: async () => source,
-      listCalendarEvents: async () => {
+      readOwnerCalendar: async () => {
         throw Error("private read");
       },
-      listPublicCalendarConflicts: async () => {
+      readPublicCalendar: async (_placeId, _resourceId, range) => {
         reads++;
-        return { bookings: [], blocks: [] };
+        assert.equal(range.startsAt.toISOString(), "2026-11-29T00:00:00.000Z");
+        assert.equal(range.endsAt.toISOString(), "2026-12-17T00:00:00.000Z");
+        return { source, conflicts: { bookings: [], blocks: [] } };
       },
     },
     () => {

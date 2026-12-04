@@ -22,23 +22,24 @@ test("public Pitch month exposes availability only, never booking or payment det
     rateRules: [{ weekday: "TUESDAY", startMinute: 720, endMinute: 780, priceMinor: 5_000 }],
   };
   const repository: PitchCalendarRepository = {
-    findOwnerCalendarSource: async () => source,
-    findPublicCalendarSource: async () => source,
-    listPublicCalendarConflicts: async () => ({
-      bookings: [
-        {
-          startsAt: new Date("2026-12-01T09:00:00.000Z"),
-          endsAt: new Date("2026-12-01T10:00:00.000Z"),
-        },
-      ],
-      blocks: [
-        {
-          startsAt: new Date("2026-12-01T10:00:00.000Z"),
-          endsAt: new Date("2026-12-01T11:00:00.000Z"),
-        },
-      ],
+    readPublicCalendar: async () => ({
+      source,
+      conflicts: {
+        bookings: [
+          {
+            startsAt: new Date("2026-12-01T09:00:00.000Z"),
+            endsAt: new Date("2026-12-01T10:00:00.000Z"),
+          },
+        ],
+        blocks: [
+          {
+            startsAt: new Date("2026-12-01T10:00:00.000Z"),
+            endsAt: new Date("2026-12-01T11:00:00.000Z"),
+          },
+        ],
+      },
     }),
-    listCalendarEvents: async () => {
+    readOwnerCalendar: async () => {
       throw new Error("Public projection must not read private booking details");
     },
   };
@@ -102,10 +103,10 @@ test("public calendar marks elapsed and unpriced schedule slots unavailable rath
     rateRules: [],
   };
   const repository: PitchCalendarRepository = {
-    findOwnerCalendarSource: async () => source,
-    findPublicCalendarSource: async () => source,
-    listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
-    listCalendarEvents: async () => ({ bookings: [], blocks: [] }),
+    readPublicCalendar: async () => ({ source, conflicts: { bookings: [], blocks: [] } }),
+    readOwnerCalendar: async () => {
+      throw new Error("Unexpected private calendar query");
+    },
   };
   const day = await new PitchCalendarService(
     repository,
@@ -134,10 +135,10 @@ test("public selected-day projection marks elapsed slots and fully closed dates 
     rateRules: [],
   };
   const repository: PitchCalendarRepository = {
-    findOwnerCalendarSource: async () => source,
-    findPublicCalendarSource: async () => source,
-    listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
-    listCalendarEvents: async () => ({ bookings: [], blocks: [] }),
+    readPublicCalendar: async () => ({ source, conflicts: { bookings: [], blocks: [] } }),
+    readOwnerCalendar: async () => {
+      throw new Error("Unexpected private calendar query");
+    },
   };
   const service = new PitchCalendarService(repository, () => new Date("2026-12-01T12:00:00.000Z"));
   const elapsed = await service.getPublicDay("place-1", "field-1", { date: "2026-12-01" });
@@ -166,13 +167,13 @@ test("public day validation rejects impossible dates before reading calendar dat
     rateRules: [],
   };
   const repository: PitchCalendarRepository = {
-    findOwnerCalendarSource: async () => source,
-    findPublicCalendarSource: async () => {
+    readPublicCalendar: async () => {
       reads += 1;
-      return source;
+      return { source, conflicts: { bookings: [], blocks: [] } };
     },
-    listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
-    listCalendarEvents: async () => ({ bookings: [], blocks: [] }),
+    readOwnerCalendar: async () => {
+      throw new Error("Unexpected private calendar query");
+    },
   };
   await assert.rejects(
     new PitchCalendarService(repository).getPublicDay("place-1", "field-1", {

@@ -116,17 +116,21 @@ class PrismaPitchSearchSnapshot implements PitchSearchSnapshot {
       moderationStatus: "APPROVED",
       archivedAt: null,
       timezone: { not: null },
-      ...(query.source !== undefined ? directorySourceWhere(query.source) : {}),
       ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
       ...(query.houma ? { houma: { contains: query.houma, mode: "insensitive" } } : {}),
-      ...(query.q
-        ? {
-            OR: ["name", "address", "city", "houma"].map((field) => ({
-              [field]: { contains: query.q, mode: "insensitive" },
-            })) as Prisma.PlaceWhereInput[],
-          }
-        : {}),
-      ...locationBounds(query),
+      AND: [
+        ...(query.source === undefined ? [] : [directorySourceWhere(query.source)]),
+        ...(query.q
+          ? [
+              {
+                OR: ["name", "address", "city", "houma"].map((field) => ({
+                  [field]: { contains: query.q, mode: "insensitive" },
+                })) as Prisma.PlaceWhereInput[],
+              },
+            ]
+          : []),
+        locationBounds(query),
+      ],
     };
     const where: Prisma.PitchResourceWhereInput = {
       archivedAt: null,

@@ -4,10 +4,11 @@ import { JSDOM } from "jsdom";
 import type { PitchResourceEditorTarget } from "../packages/frontend/src/pitch/PitchBookingSetup.tsx";
 import type {
   PitchResourcePricingUpdateInput,
+  PitchResourceSummary,
   PitchResourceScheduleEntry,
 } from "@hooma/contracts/pitch";
 
-const resource = {
+const resource: PitchResourceSummary = {
   id: "field-1",
   placeId: "place-1",
   name: "North field",
@@ -83,6 +84,9 @@ async function ownerHarness() {
   let saved: PitchResourceScheduleEntry[] = [];
   let savedSouth: PitchResourceScheduleEntry[] = [];
   let managementView = false;
+  let delayResourceRefresh = false;
+  const waitingResourceReads: Array<(response: Response) => void> = [];
+  let publicReadDuration = resource.slotDurationMinutes;
   const south = {
     ...resource,
     id: "field-2",
@@ -115,7 +119,8 @@ async function ownerHarness() {
           currency: "TND",
         },
       });
-    if (path === "/api/public/v1/pitch/place-1")
+    if (path === "/api/public/v1/pitch/place-1") {
+      publicReadDuration = rates.slotDurationMinutes ?? resource.slotDurationMinutes;
       return Response.json({
         place,
         resources: [
@@ -124,6 +129,7 @@ async function ownerHarness() {
             name: resource.name,
             hasOpeningHours: saved.length > 0,
             hasPrice: rates.baseRateMinor !== null,
+            slotDurationMinutes: publicReadDuration,
           },
           {
             resourceId: south.id,
@@ -133,14 +139,23 @@ async function ownerHarness() {
           },
         ],
       });
+    }
     if (path === "/api/v1/pitch/places/place-1/bookings")
       return Response.json({ items: [], nextCursor: null });
     if (path.endsWith("/calendar/month"))
       return Response.json({ month: url.searchParams.get("month"), days: [] });
     if (path.endsWith("/calendar/day"))
       return Response.json({ date: url.searchParams.get("date"), slots: [] });
-    if (path === "/api/v1/pitch/place-1/resources")
-      return Response.json(managementView ? [resource, south] : [resource]);
+    if (path === "/api/v1/pitch/place-1/resources") {
+      if (delayResourceRefresh) return new Promise((resolve) => waitingResourceReads.push(resolve));
+      const north = {
+        ...resource,
+        slotDurationMinutes: rates.slotDurationMinutes ?? resource.slotDurationMinutes,
+        baseRateMinor: rates.baseRateMinor,
+        currency: rates.currency,
+      };
+      return Response.json(managementView ? [north, south] : [north]);
+    }
     if (path === "/api/v1/pitch/place-1/resources/field-1/rates") {
       if (init?.method === "PUT") {
         rates = JSON.parse(String(init.body)) as PitchResourcePricingUpdateInput;
@@ -148,6 +163,7 @@ async function ownerHarness() {
       }
       return Response.json({
         ...rates,
+        revision: "a".repeat(64),
         rules: rates.rules.map((rule, index) => ({ ...rule, id: `rule-${index}` })),
       });
     }
@@ -202,6 +218,7 @@ async function ownerHarness() {
         readOnly,
         venueTimeZoneReady: true,
         venueTimeZone: "Africa/Tunis",
+        managedResources: { status: "ready", items: [resource] },
         onSetupChanged: () => {
           refreshes += 1;
         },
@@ -221,6 +238,22 @@ async function ownerHarness() {
     waitFor,
     within,
     refreshes: () => refreshes,
+    delayOwnerRefresh: () => {
+      delayResourceRefresh = true;
+    },
+    failOwnerRefresh: () => {
+      delayResourceRefresh = false;
+      for (const resolve of waitingResourceReads.splice(0)) {
+        resolve(
+          Response.json(
+            { error: { message: "Pitch fields temporarily unavailable" } },
+            { status: 503 },
+          ),
+        );
+      }
+    },
+    pendingResourceReads: () => waitingResourceReads.length,
+    publicReadDuration: () => publicReadDuration,
     rejectScheduleWrite: () => {
       scheduleWriteRejected = true;
     },
@@ -310,6 +343,60 @@ test("setup actions open each exact field editor and only saved changes make tha
     await setup.findByText("South field: ready to accept bookings");
     assert.equal(view.queryByLabelText("Monday period 1 starts"), null);
   }));
+
+test("setup waits for the saved owner fields after a duration and rates change, including a failed refresh", () =>
+  withOwner(
+    async ({
+      showManage,
+      fireEvent,
+      reads,
+      within,
+      waitFor,
+      delayOwnerRefresh,
+      failOwnerRefresh,
+      pendingResourceReads,
+      publicReadDuration,
+    }) => {
+      const view = showManage();
+      const setup = within(await view.findByRole("region", { name: "Set up your bookings" }));
+      await setup.findByText("North field: setup incomplete");
+      fireEvent.click(setup.getByRole("button", { name: "Set up pricing for North field" }));
+      const hourly = await view.findByLabelText("Standard hourly rate");
+      fireEvent.change(hourly, { target: { value: "40" } });
+      fireEvent.click(view.getByRole("button", { name: "120 min" }));
+      delayOwnerRefresh();
+      fireEvent.click(view.getByRole("button", { name: "Save rates" }));
+      await view.findByText("Rental rates saved.");
+      await waitFor(() => {
+        assert.equal(publicReadDuration(), 120);
+        assert.ok(pendingResourceReads() > 0);
+        assert.ok(
+          setup.getByRole<HTMLButtonElement>("button", {
+            name: "Edit opening hours for North field",
+          }).disabled,
+        );
+      });
+      assert.equal(setup.queryByText("90 minutes", { exact: false }), null);
+      assert.deepEqual(reads, []);
+
+      failOwnerRefresh();
+      await view.findAllByText("Pitch fields temporarily unavailable");
+      assert.ok(
+        setup.getByRole<HTMLButtonElement>("button", { name: "Edit opening hours for North field" })
+          .disabled,
+      );
+      assert.equal(setup.queryByText("North field: ready to accept bookings"), null);
+
+      fireEvent.click(view.getByRole("button", { name: "Retry loading fields" }));
+      await setup.findByText("North field: ready to accept bookings");
+      assert.ok(setup.getByText("North field · 5 a side · 120 minutes"));
+      assert.ok(setup.getByText("40 TND / hour"));
+      fireEvent.click(setup.getByRole("button", { name: "Edit opening hours for North field" }));
+      assert.ok(await view.findByText(/120-minute rental slots/));
+      assert.ok(await view.findByText("3 full slots"));
+      assert.deepEqual(reads, ["/api/v1/pitch/place-1/resources/field-1/schedule"]);
+    },
+  ));
 
 test("a verified Pitch owner can set recurring windows and read them back on remount", () =>
   withOwner(async ({ show, fireEvent, reads, writes, refreshes }) => {
@@ -438,7 +525,12 @@ test("blank rates never become zero and a collapsed peak rule stays saved", () =
     assert.equal((peak as HTMLInputElement).value, "");
     fireEvent.submit(form);
     await waitFor(() => assert.equal(rateWrites.length, 1));
-    assert.deepEqual(rateWrites[0], { baseRateMinor: 12345, currency: "TND", rules: [] });
+    assert.deepEqual(rateWrites[0], {
+      baseRateMinor: 12345,
+      currency: "TND",
+      rules: [],
+      expectedRevision: "a".repeat(64),
+    });
     await view.findByText("Rental rates saved.");
     fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
     hourly = await view.findByLabelText("Standard hourly rate");
@@ -454,6 +546,7 @@ test("blank rates never become zero and a collapsed peak rule stays saved", () =
       baseRateMinor: 0,
       currency: "TND",
       rules: [{ weekday: "MONDAY", startMinute: 1020, endMinute: 1320, priceMinor: 0 }],
+      expectedRevision: "a".repeat(64),
     });
     await view.findByText("Rental rates saved.");
     fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));

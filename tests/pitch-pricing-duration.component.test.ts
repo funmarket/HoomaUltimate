@@ -31,12 +31,17 @@ test("pricing presets, legal increments and preview retain drafts when a combine
 
   let rejectRates: "failure" | "stale" | null = "failure";
   const operations: string[] = [];
+  const requests: Record<string, unknown>[] = [];
+  let serverDuration = 90;
+  let serverRevision = "a";
+  let serverRate = 53333;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!String(input).endsWith("/pitch/place-1/resources/field-1/rates")) {
       return Response.json({});
     }
     if (init?.method === "PUT") {
       const request = JSON.parse(String(init.body));
+      requests.push(request);
       operations.push(`rates:${request.slotDurationMinutes ?? "unchanged"}`);
       if (rejectRates) {
         return Response.json(
@@ -49,14 +54,23 @@ test("pricing presets, legal increments and preview retain drafts when a combine
           { status: 409 },
         );
       }
-      return Response.json({ ...request, revision: "c".repeat(64) });
+      serverDuration = request.slotDurationMinutes ?? serverDuration;
+      serverRate = request.baseRateMinor;
+      serverRevision = "c";
+      return Response.json({
+        baseRateMinor: serverRate,
+        currency: request.currency,
+        rules: request.rules,
+        slotDurationMinutes: serverDuration,
+        revision: serverRevision.repeat(64),
+      });
     }
     return Response.json({
-      baseRateMinor: rejectRates === "stale" ? 55000 : 53333,
+      baseRateMinor: serverRate,
       currency: "TND",
       rules: [],
-      slotDurationMinutes: rejectRates === "stale" ? 120 : 90,
-      revision: (rejectRates === "stale" ? "b" : "a").repeat(64),
+      slotDurationMinutes: serverDuration,
+      revision: serverRevision.repeat(64),
     });
   }) as typeof fetch;
 
@@ -65,7 +79,7 @@ test("pricing presets, legal increments and preview retain drafts when a combine
   const { PitchResourcePricingEditor } =
     await import("../packages/frontend/src/pitch/PitchResourcePricingEditor.tsx");
   const transport = { baseUrl: "http://localhost" };
-  function Screen() {
+  function Screen({ parentDuration = 90 }: { parentDuration?: number }) {
     return React.createElement(
       HoomaFrontendProvider,
       { transport },
@@ -73,7 +87,7 @@ test("pricing presets, legal increments and preview retain drafts when a combine
         placeId: "place-1",
         resourceId: "field-1",
         name: "North field",
-        slotDurationMinutes: 90,
+        slotDurationMinutes: parentDuration,
         readOnly: false,
         onSaved: async () => {
           operations.push("complete");
@@ -83,7 +97,7 @@ test("pricing presets, legal increments and preview retain drafts when a combine
   }
 
   try {
-    const view = render(React.createElement(Screen));
+    const view = render(React.createElement(Screen, {}));
     const duration = within(await view.findByRole("group", { name: "Slot duration" }));
     assert.ok(view.getByText("80 TND"), "one-rate estimate follows server quote rounding");
     const decrease = duration.getByRole("button", { name: "Decrease slot duration by 30 minutes" });
@@ -118,6 +132,9 @@ test("pricing presets, legal increments and preview retain drafts when a combine
     assert.ok(view.getByText("100 TND"));
 
     rejectRates = "stale";
+    serverDuration = 120;
+    serverRate = 55000;
+    serverRevision = "b";
     fireEvent.click(view.getByRole("button", { name: "Save rates" }));
     const review = await view.findByRole("button", { name: "Review current saved rates" });
     assert.ok((view.getByRole("button", { name: "Save rates" }) as HTMLButtonElement).disabled);
@@ -132,6 +149,88 @@ test("pricing presets, legal increments and preview retain drafts when a combine
       assert.deepEqual(operations, ["rates:150", "rates:150", "rates:150", "complete"]),
     );
     assert.ok(await view.findByText("Field pricing saved."));
+    assert.deepEqual(requests, [
+      {
+        baseRateMinor: 40000,
+        currency: "TND",
+        rules: [],
+        expectedRevision: "a".repeat(64),
+        slotDurationMinutes: 150,
+      },
+      {
+        baseRateMinor: 40000,
+        currency: "TND",
+        rules: [],
+        expectedRevision: "a".repeat(64),
+        slotDurationMinutes: 150,
+      },
+      {
+        baseRateMinor: 40000,
+        currency: "TND",
+        rules: [],
+        expectedRevision: "b".repeat(64),
+        slotDurationMinutes: 150,
+      },
+    ]);
+    assert.equal(serverDuration, 150);
+    assert.equal(serverRate, 40000);
+    assert.equal(hourly.value, "40");
+    assert.ok(duration.getByText("150 min"));
+    view.unmount();
+
+    for (const [parentDuration, savedDuration] of [
+      [90, 120],
+      [120, 90],
+    ]) {
+      serverDuration = savedDuration;
+      serverRate = 55000;
+      serverRevision = "b";
+      const scenario = render(React.createElement(Screen, { parentDuration }));
+      const choices = within(await scenario.findByRole("group", { name: "Slot duration" }));
+      const selected = choices.getByRole("button", { name: `${parentDuration} min` });
+      const savedPreset = choices.getByRole("button", { name: `${savedDuration} min` });
+      assert.equal(savedPreset.getAttribute("aria-pressed"), "true");
+      fireEvent.click(selected);
+      assert.equal(
+        selected.getAttribute("aria-pressed"),
+        "true",
+        "a stale parent value remains selectable",
+      );
+      fireEvent.click(savedPreset);
+      assert.equal(savedPreset.getAttribute("aria-pressed"), "true");
+      const rate = scenario.getByLabelText("Standard hourly rate") as HTMLInputElement;
+      fireEvent.change(rate, { target: { value: "60" } });
+      fireEvent.click(scenario.getByRole("button", { name: "Save rates" }));
+      await scenario.findByText("Field pricing saved.");
+      assert.deepEqual(
+        requests.at(-1),
+        {
+          baseRateMinor: 60000,
+          currency: "TND",
+          rules: [],
+          expectedRevision: "b".repeat(64),
+        },
+        "returning to the authoritative duration omits the duration write",
+      );
+      assert.equal(serverDuration, savedDuration);
+      fireEvent.click(selected);
+      fireEvent.click(scenario.getByRole("button", { name: "Save rates" }));
+      await scenario.findByText("Field pricing saved.");
+      assert.deepEqual(requests.at(-1), {
+        baseRateMinor: 60000,
+        currency: "TND",
+        rules: [],
+        expectedRevision: "c".repeat(64),
+        slotDurationMinutes: parentDuration,
+      });
+      assert.equal(serverDuration, parentDuration);
+      assert.equal(
+        selected.getAttribute("aria-pressed"),
+        "true",
+        "the save response establishes the new baseline",
+      );
+      scenario.unmount();
+    }
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;
