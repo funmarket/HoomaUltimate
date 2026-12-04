@@ -476,3 +476,21 @@ test("a new private-point description entered during GPS selection is preserved"
     cleanup();
   }
 });
+
+test("saved private description is not copied into address search", async () => {
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 1, longitude: 2 },
+      initialLabel: "Private pickup",
+      searchLocations: async () => [],
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    assert.equal(view.getByLabelText("Address or place").value, "");
+    assert.equal(view.getByLabelText("Location description").value, "Private pickup");
+  } finally {
+    cleanup();
+  }
+});

@@ -184,6 +184,7 @@ export function RideDestinationFields({
               <OsmLocationPicker
                 initial={destination.customDestinationLocation ?? null}
                 initialLabel={destination.customDestinationLabel}
+                prefillSearch
                 searchLocations={rideApi.searchLocations}
                 preserveLabelOnMove
                 labelMaxLength={160}

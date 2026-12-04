@@ -176,6 +176,9 @@ test("search selection replaces a staged map point without a reverse lookup", as
   const view = render(
     React.createElement(OsmLocationPicker, {
       initial: null,
+      prefillSearch: true,
+      initialLabel: "Previous address",
+      preserveLabelOnMove: true,
       searchLocations: async () => [{ label: "New candidate", latitude: 41, longitude: 12 }],
       reverseLocation: () => {
         reverseCalls++;
@@ -186,6 +189,7 @@ test("search selection replaces a staged map point without a reverse lookup", as
     }),
   );
   try {
+    assert.equal(view.getByLabelText("Address or place").value, "Previous address");
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     fireEvent.change(view.getByLabelText("Address or place"), {
       target: { value: "New candidate" },
