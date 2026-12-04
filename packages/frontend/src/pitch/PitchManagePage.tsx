@@ -155,7 +155,6 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
               <h2>{management.place.name}</h2>
               {approved ? (
                 <>
-                  <strong>{priceLabel(approved.hourlyRateMinor, approved.currency)}</strong>
                   {approved.summary ? <p>{approved.summary}</p> : null}
                 </>
               ) : (
