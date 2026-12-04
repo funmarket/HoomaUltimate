@@ -54,9 +54,8 @@ test("Pitch management saves venue location through the Places-owned API", async
       ),
     );
     fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
-    fireEvent.change(view.getByLabelText(/IANA time zone/), {
-      target: { value: "Africa/Tunis" },
-    });
+    assert.equal(calls.length, 0, "a country selection does not silently save a time zone");
+    fireEvent.click(view.getByRole("button", { name: /Use Tunisia time/ }));
     fireEvent.click(view.getByRole("button", { name: "Save venue location" }));
     await waitFor(() => assert.equal(calls.length, 1));
     await waitFor(() => assert.ok(view.queryByRole("status")));

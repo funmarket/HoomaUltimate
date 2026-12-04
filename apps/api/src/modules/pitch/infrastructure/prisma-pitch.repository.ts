@@ -41,6 +41,8 @@ const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
       name: true,
       baseRateMinor: true,
       currency: true,
+      slotDurationMinutes: true,
+      schedules: { select: { startMinute: true, endMinute: true } },
       rateRules: { select: { priceMinor: true } },
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
@@ -99,6 +101,14 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
     summary: row.summary,
     hourlyRateMinor: row.hourlyRateMinor,
     currency,
+    resources: row.pitchResources.map((resource) => ({
+      resourceId: resource.id,
+      name: resource.name,
+      hasOpeningHours: resource.schedules.some(
+        ({ startMinute, endMinute }) => endMinute - startMinute >= resource.slotDurationMinutes,
+      ),
+      hasPrice: resource.baseRateMinor !== null && pitchRentalCurrency(resource.currency) !== null,
+    })),
     resourcePricing: {
       activeResourceCount: row.pitchResources.length,
       rates: resourceRates,

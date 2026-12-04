@@ -11,6 +11,7 @@ import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
+import { PitchBookingSetup } from "./PitchBookingSetup";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (hourlyRateMinor === null || !isCashCurrency(currency)) {
@@ -26,6 +27,8 @@ export function PitchManagePage() {
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [setupRevision, setSetupRevision] = useState(0);
+  const refreshSetup = useCallback(() => setSetupRevision((previous) => previous + 1), []);
 
   const loadManagement = useCallback(async () => {
     if (!placeId) {
@@ -57,6 +60,7 @@ export function PitchManagePage() {
   const approved = management?.approvedPitch ?? null;
   const pending = management?.pendingApplication ?? null;
   const rejected = management?.latestRejectedApplication ?? null;
+  const locationReady = Boolean(management?.place.countryCode && management.place.timezone);
 
   return (
     <div className="hooma-lane--content">
@@ -79,6 +83,15 @@ export function PitchManagePage() {
                 <p className="muted">No approved Pitch rental profile is currently public.</p>
               )}
             </section>
+
+            {approved && management.verifiedOwnership ? (
+              <PitchBookingSetup
+                api={api}
+                placeId={management.place.id}
+                locationReady={locationReady}
+                revision={setupRevision}
+              />
+            ) : null}
 
             {pending ? (
               <section className="panel pitch-owner-state">
@@ -109,7 +122,13 @@ export function PitchManagePage() {
             />
 
             {management.verifiedOwnership ? (
-              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
+              <PitchVenueLocationEditor
+                key={management.place.id}
+                place={management.place}
+                onSaved={() => {
+                  void loadManagement().then(refreshSetup);
+                }}
+              />
             ) : (
               <p className="muted">
                 Venue country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
@@ -142,9 +161,9 @@ export function PitchManagePage() {
               <PitchResourceManager
                 placeId={management.place.id}
                 readOnly={!management.verifiedOwnership}
-                venueTimeZoneReady={Boolean(
-                  management.place.countryCode && management.place.timezone,
-                )}
+                venueTimeZoneReady={locationReady}
+                venueTimeZone={management.place.timezone}
+                onSetupChanged={refreshSetup}
               />
             ) : null}
             {approved && management.verifiedOwnership ? (
@@ -153,6 +172,7 @@ export function PitchManagePage() {
                 <PitchOwnerCalendar
                   placeId={management.place.id}
                   venueTimeZone={management.place.timezone}
+                  setupRevision={setupRevision}
                 />
               </>
             ) : null}

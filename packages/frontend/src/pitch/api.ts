@@ -21,6 +21,8 @@ import type {
   ManagedPitchApprovedState,
   PitchResourceCreateInput,
   PitchResourceSummary,
+  PitchResourceScheduleEntry,
+  PitchResourceScheduleSummary,
   PitchResourceUpdateInput,
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
@@ -177,6 +179,22 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}`,
         { method: "DELETE" },
+      ),
+    getResourceSchedule: (placeId: string, resourceId: string, signal?: AbortSignal) =>
+      request<readonly PitchResourceScheduleSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+        signal ? { signal } : undefined,
+      ),
+    replaceResourceSchedule: (
+      placeId: string,
+      resourceId: string,
+      entries: readonly PitchResourceScheduleEntry[],
+    ) =>
+      request<readonly PitchResourceScheduleSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+        { method: "PUT", body: JSON.stringify(entries) },
       ),
     getResourcePricing: (placeId: string, resourceId: string) =>
       request<PitchResourcePricingSummary>(

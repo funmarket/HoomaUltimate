@@ -15,6 +15,7 @@ export function usePitchOwnerCalendarResources(
   placeId: string,
   protectedError: ProtectedError,
   setError: SetError,
+  setupRevision: number,
 ) {
   const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
   const [resourceId, setResourceId] = useState("");
@@ -29,7 +30,7 @@ export function usePitchOwnerCalendarResources(
         if (!current) return;
         setResources(items);
         setResourceId((previous) =>
-          items.some((item) => item.id === previous)
+          items.some((item) => item.id === previous && !item.archivedAt)
             ? previous
             : (items.find((item) => !item.archivedAt)?.id ?? items[0]?.id ?? ""),
         );
@@ -43,7 +44,7 @@ export function usePitchOwnerCalendarResources(
     return () => {
       current = false;
     };
-  }, [api, placeId, protectedError, setError]);
+  }, [api, placeId, protectedError, setError, setupRevision]);
 
   return { resources, resourceId, setResourceId, loadingResources };
 }

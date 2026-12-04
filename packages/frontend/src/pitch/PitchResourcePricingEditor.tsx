@@ -7,11 +7,18 @@ import type {
 import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { pitchRateFromMinor, pitchRateInputStep, pitchRateToMinor } from "./pricing";
+import { minuteLabel, minuteValue } from "./pitch-clock";
+import {
+  formatPitchHourlyRate,
+  pitchRateFromMinor,
+  pitchRateInputStep,
+  pitchRateToMinor,
+} from "./pricing";
 
 type Props = {
   readonly placeId: string;
   readonly resourceId: string;
+  readonly slotDurationMinutes: number;
   readonly readOnly: boolean;
   readonly onSaved: () => Promise<void>;
 };
@@ -32,26 +39,27 @@ type RateDraft = Omit<PitchRateRule, "priceMinor" | "startMinute" | "endMinute">
   price: string;
 };
 
-function minuteLabel(minute: number): string {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-}
-
-function minuteValue(value: string, allowEndOfDay: boolean): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(value);
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour === 24 && minute === 0 && allowEndOfDay) return 1440;
-  if (hour > 23 || minute > 59) return null;
-  return hour * 60 + minute;
-}
-
 function amountFromMinor(amountMinor: number | null, currency: PitchRentalCurrency | null): string {
   if (amountMinor === null || currency === null) return "";
   return String(pitchRateFromMinor(amountMinor, currency));
 }
 
-export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSaved }: Props) {
+function slotPriceEstimate(rate: string, currency: PitchRentalCurrency, duration: number) {
+  const amount = Number(rate);
+  if (rate.trim() === "" || !Number.isFinite(amount) || amount < 0) return null;
+  const rateMinor = pitchRateToMinor(amount, currency);
+  if (rateMinor < 0 || !Number.isSafeInteger(rateMinor * duration)) return null;
+  // Preview a slot at one rate; the quote still calculates minute-by-minute across rate changes.
+  return `${formatPitchHourlyRate(Math.round((rateMinor * duration) / 60), currency)} ${currency}`;
+}
+
+export function PitchResourcePricingEditor({
+  placeId,
+  resourceId,
+  slotDurationMinutes,
+  readOnly,
+  onSaved,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [pricing, setPricing] = useState<PitchResourcePricingSummary | null>(null);
@@ -142,6 +150,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
       </p>
     ) : null;
 
+  const baseEstimate = slotPriceEstimate(baseAmount, currency, slotDurationMinutes);
   return (
     <form className="pitch-rate-form" onSubmit={(event) => void save(event)}>
       <h4>Hourly and peak rates</h4>
@@ -178,6 +187,11 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
           </select>
         </label>
       </div>
+      <p className="muted">
+        Estimated base price per {slotDurationMinutes}-minute slot:{" "}
+        {baseEstimate ?? "Not configured"}. The final price uses the rate that applies to each
+        minute of the booking.
+      </p>
       <div className="pitch-rate-form__rules">
         <h5>Peak-hour rules</h5>
         {rules.map((rule, index) => (
@@ -255,6 +269,10 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
                 }
               />
             </label>
+            <p className="muted">
+              Estimate if the full slot uses this peak rate:{" "}
+              {slotPriceEstimate(rule.price, currency, slotDurationMinutes) ?? "Not configured"}.
+            </p>
             {!readOnly ? (
               <button
                 type="button"

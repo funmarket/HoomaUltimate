@@ -9,7 +9,8 @@ registerHooks({
   },
 });
 
-test("customer calendar displays the complete live day schedule and links only available slots to booking", async () => {
+test("customer calendar shows only available times, then starts the existing booking handoff for the selected time", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-07T06:00:00Z") });
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/place-a",
@@ -55,6 +56,16 @@ test("customer calendar displays the complete live day schedule and links only a
       });
     }
     if (url.pathname.endsWith("/calendar/day")) {
+      const requested = url.searchParams.get("date");
+      if (requested !== date) {
+        return Response.json({
+          resourceId: "field-a",
+          resourceName: "Field A · 5v5",
+          date: requested,
+          timeZone: "Africa/Tunis",
+          slots: [{ status: "CLOSED" }],
+        });
+      }
       return Response.json({
         resourceId: "field-a",
         resourceName: "Field A · 5v5",
@@ -88,7 +99,7 @@ test("customer calendar displays the complete live day schedule and links only a
 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render, waitFor, within } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchPlaceAvailability } =
     await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
@@ -99,18 +110,29 @@ test("customer calendar displays the complete live day schedule and links only a
       React.createElement(PitchPlaceAvailability, {
         placeId: "place-a",
         timeZone: "Africa/Tunis",
-        resources: [{ resourceId: "field-a", name: "Field A · 5v5" }],
+        resources: [
+          {
+            resourceId: "field-a",
+            name: "Field A · 5v5",
+            hasOpeningHours: true,
+            hasPrice: true,
+          },
+        ],
       }),
     ),
   );
 
   try {
     await view.findByRole("heading", { name: "Book your pitch" });
-    assert.ok(await view.findByText("Reserved"));
+    await view.findByText("10:00–11:00");
+    assert.ok(!view.queryByText("Reserved"), "Reserved times must not render on the public list");
+    assert.ok(!view.queryByText("09:00–10:00"), "Occupied time range must not appear");
+    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    fireEvent.click(view.getByRole("button", { name: "Select 10:00–11:00" }));
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
     assert.ok(await view.findByText(/Slot total:.*TND/));
-    const reserve = await view.findByRole("link", { name: "Reserve this time" });
+    const reserve = await view.findByRole("link", { name: "Continue to reserve" });
     const href = new URL(reserve.getAttribute("href")!, "http://localhost");
     assert.equal(href.pathname, "/pitch");
     assert.equal(href.searchParams.get("placeId"), "place-a");
@@ -135,6 +157,13 @@ test("customer calendar displays the complete live day schedule and links only a
       false,
     );
     assert.ok(params.some((value) => value.includes("/calendar/day?date=")));
+    const week = within(view.getByRole("group", { name: "Choose a rental date" }));
+    fireEvent.click(week.getByRole("button", { name: /Saturday, June 8/ }));
+    assert.ok(await view.findByText("No times available for this day."));
+    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    fireEvent.click(week.getByRole("button", { name: /Friday, June 7/ }));
+    assert.ok(await view.findByRole("button", { name: "Select 10:00–11:00" }));
+    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;

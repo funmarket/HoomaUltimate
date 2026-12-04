@@ -20,11 +20,15 @@ import {
   usePitchOwnerCalendarResources,
 } from "./usePitchOwnerCalendarData";
 
-type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
+type Props = {
+  readonly placeId: string;
+  readonly venueTimeZone: string | null;
+  readonly setupRevision?: number;
+};
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
-export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
+export function PitchOwnerCalendar({ placeId, venueTimeZone, setupRevision = 0 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const today = pitchCalendarToday(venueTimeZone);
@@ -36,12 +40,14 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
-  const [calendarReadEpoch, setCalendarReadEpoch] = useState(0);
+  const [operationRevision, setCalendarReadEpoch] = useState(0);
+  const calendarReadEpoch = operationRevision + setupRevision;
   const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
     api,
     placeId,
     protectedError,
     setError,
+    setupRevision,
   );
   const viewRevision = useRef(0);
   const viewContext = useRef({
@@ -244,7 +250,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
                 ? "This field is archived and cannot accept new bookings."
                 : monthData.unavailableReason === "PITCH_NOT_APPROVED"
                   ? "This Pitch is not currently approved for bookings."
-                  : "Booking setup is incomplete. Confirm the venue time zone and field pricing."}
+                  : "Complete the venue location and field pricing to take reservations."}
             </p>
           ) : null}
           {!venueTimeZone ? (

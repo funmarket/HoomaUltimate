@@ -169,10 +169,11 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PitchOwnerCalendar } =
       await import("../packages/frontend/src/pitch/PitchOwnerCalendar.tsx");
+    const transport = { baseUrl: "http://localhost" };
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
-        { transport: { baseUrl: "http://localhost" } },
+        { transport },
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
@@ -260,6 +261,40 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
     await waitFor(() =>
       assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/month"))),
+    );
+    await waitFor(() => assert.equal(view.queryByText("Loading month availability…"), null));
+    const selectedBeforeRefresh = view
+      .getByRole("button", { pressed: true })
+      .getAttribute("aria-label");
+    const inventoryReads = requests.filter((path) => path.endsWith("/resources")).length;
+    const calendarReads = requests.filter((path) => path.includes("/field-2/calendar/day?")).length;
+    view.rerender(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport },
+        React.createElement(PitchOwnerCalendar, {
+          placeId: "place-1",
+          venueTimeZone: "Africa/Tunis",
+          setupRevision: 1,
+        }),
+      ),
+    );
+    await waitFor(() => {
+      assert.equal(
+        requests.filter((path) => path.endsWith("/resources")).length,
+        inventoryReads + 1,
+      );
+      assert.equal(
+        requests.filter((path) => path.includes("/field-2/calendar/day?")).length,
+        calendarReads + 1,
+      );
+    });
+    assert.equal((view.getByLabelText("Calendar field") as HTMLSelectElement).value, "field-2");
+    await waitFor(() =>
+      assert.equal(
+        view.getByRole("button", { pressed: true }).getAttribute("aria-label"),
+        selectedBeforeRefresh,
+      ),
     );
     t.mock.timers.setTime(new Date("2030-06-15T23:01:00Z").getTime());
     fireEvent.click(view.getByRole("button", { name: "Today" }));

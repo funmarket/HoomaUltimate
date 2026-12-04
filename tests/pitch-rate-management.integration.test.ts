@@ -49,6 +49,30 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
       environment: "OUTDOOR",
     },
   });
+  const additionalResources = await Promise.all(
+    ["Active field without pricing", "Archived field"].map((name, index) =>
+      db.pitchResource.create({
+        data: {
+          pitchCapabilityId: place.capabilities[0]!.id,
+          name,
+          format: "FIVE_V_FIVE",
+          surfaceType: "ARTIFICIAL_TURF",
+          environment: "OUTDOOR",
+          sortOrder: index + 1,
+          archivedAt: index ? new Date() : null,
+        },
+      }),
+    ),
+  );
+  const unpriced = additionalResources[0]!;
+  await db.pitchResourceSchedule.create({
+    data: {
+      resourceId: unpriced.id,
+      weekday: "SATURDAY",
+      startMinute: 480,
+      endMinute: 600,
+    },
+  });
   const access: PlatformAdminAccessPort = {
     async isPlatformAdmin(userId) {
       return userId === admin.id;
@@ -92,8 +116,12 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
       [{ weekday: "SATURDAY", startMinute: 600, endMinute: 720, priceMinor: 10_500 }],
     );
     const publicPitch = await new PrismaPitchRepository(db, audit).getApprovedByPlace(place.id);
+    assert.deepEqual(publicPitch?.resources, [
+      { resourceId: resource.id, name: resource.name, hasOpeningHours: false, hasPrice: true },
+      { resourceId: unpriced.id, name: unpriced.name, hasOpeningHours: true, hasPrice: false },
+    ]);
     assert.deepEqual(publicPitch?.resourcePricing, {
-      activeResourceCount: 1,
+      activeResourceCount: 2,
       rates: [
         {
           resourceId: resource.id,
@@ -147,7 +175,10 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
     );
   } finally {
     await db.pitchRateRule.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchResource.delete({ where: { id: resource.id } });
+    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: unpriced.id } });
+    await db.pitchResource.deleteMany({
+      where: { id: { in: [resource.id, ...additionalResources.map((item) => item.id)] } },
+    });
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({ where: { id: { in: [owner.id, admin.id, outsider.id] } } });
   }

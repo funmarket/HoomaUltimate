@@ -358,12 +358,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         <PitchPlaceAvailability
           placeId={place.id}
           timeZone={place.timezone}
-          resources={
-            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
-              resourceId,
-              name,
-            })) ?? []
-          }
+          resources={currentItem.resources}
+          venueSetupComplete={Boolean(place.countryCode && place.timezone)}
         />
       </div>
     </section>

@@ -65,6 +65,9 @@
   align-items: center;
   gap: 8px 12px;
   min-width: 0;
+  min-block-size: var(--hooma-ui-touch-target);
+  text-align: start;
+  cursor: pointer;
   padding: 10px 12px;
   border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
   border-radius: 12px;
@@ -75,17 +78,6 @@
 .pitch-public-day-slot--available {
   border-color: color-mix(in srgb, var(--app-positive, #a3e635) 55%, transparent);
   background: color-mix(in srgb, var(--app-positive, #a3e635) 8%, var(--app-surface));
-}
-
-.pitch-public-day-slot--occupied {
-  border-color: color-mix(in srgb, var(--app-warning, #ff913d) 48%, transparent);
-}
-
-.pitch-public-day-slot--blocked,
-.pitch-public-day-slot--elapsed,
-.pitch-public-day-slot--unavailable,
-.pitch-public-day-slot--closed {
-  color: var(--app-text-secondary, #c8c3b8);
 }
 
 .pitch-public-day-slot__heading,
@@ -112,19 +104,6 @@
   text-align: right;
 }
 
-.pitch-public-day-slot__reserve {
-  justify-self: end;
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 12px;
-  border: 1px solid var(--app-positive, #a3e635);
-  border-radius: 10px;
-  color: var(--app-positive, #a3e635);
-  font-weight: 800;
-  text-decoration: none;
-}
-
 @media (max-width: 420px) {
   .pitch-owner-calendar__slot {
     grid-template-columns: minmax(66px, 0.5fr) minmax(0, 1fr);
@@ -143,4 +122,76 @@
   .pitch-public-day-slot__pricing strong {
     text-align: left;
   }
+}
+
+.pitch-rental-week {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.pitch-rental-week__heading,
+.pitch-rental-week__navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.pitch-rental-week__navigation > button {
+  flex: none;
+  padding-inline: 7px;
+  min-inline-size: 32px;
+}
+
+.pitch-rental-week__dates {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--hooma-ui-touch-target), 1fr);
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 3px;
+  overflow-x: auto;
+}
+
+.pitch-rental-week__dates > .pitch-rental-week__day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.pitch-rental-week__day[aria-pressed="true"],
+.pitch-public-day-slot[aria-pressed="true"] {
+  border-color: var(--hooma-palette-focus);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+
+.pitch-rental-month summary {
+  cursor: pointer;
+  padding-block: 10px;
+}
+
+.pitch-public-day-slot:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.pitch-public-day-slot__continue {
+  justify-self: end;
+}
+
+.pitch-opening-period {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.pitch-opening-period > button {
+  padding-inline: 8px;
 }

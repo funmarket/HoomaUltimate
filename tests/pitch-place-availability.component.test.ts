@@ -69,7 +69,7 @@ test("public Pitch detail shows server availability and resource rates for its e
       configurable: true,
       writable: true,
     });
-    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { cleanup, fireEvent, render, waitFor, within } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PitchPlaceAvailability } =
       await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
@@ -80,33 +80,48 @@ test("public Pitch detail shows server availability and resource rates for its e
         React.createElement(PitchPlaceAvailability, {
           placeId: "place-1",
           timeZone: "Africa/Tunis",
-          resources: [{ resourceId: "field-1", name: "North field" }],
+          resources: [
+            {
+              resourceId: "field-unpriced",
+              name: "Field not yet priced",
+              hasOpeningHours: true,
+              hasPrice: false,
+            },
+            { resourceId: "field-1", name: "North field", hasOpeningHours: true, hasPrice: true },
+          ],
         }),
       ),
     );
 
     await waitFor(() => assert.ok(view.getByLabelText("North field schedule")));
+    assert.equal(
+      (view.getByRole("combobox", { name: "Select field" }) as HTMLSelectElement).value,
+      "field-1",
+    );
     assert.ok(view.getByText("Hourly rate: 12 TND / hour"));
     assert.ok(view.getByText("Slot total: 12 TND"));
     assert.ok(view.getByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(view.getByText("18:00–19:00"));
-    assert.ok(view.getByRole("link", { name: "Reserve this time" }));
+    fireEvent.click(view.getByRole("button", { name: "Select 18:00–19:00" }));
+    assert.ok(view.getByRole("link", { name: "Continue to reserve" }));
     assert.ok(
       requests.some((path) => path.includes("/pitch/place-1/resources/field-1/calendar/day?date=")),
     );
     assert.ok(requests.some((path) => path.includes(`date=${date}`)));
     assert.ok(requests.some((path) => path.includes("/calendar/day?date=")));
     assert.ok(requests.some((path) => path.includes(`/calendar/month?month=${month}`)));
+    view.container.querySelector("details.pitch-rental-month")!.setAttribute("open", "");
+    assert.equal(view.getAllByRole("button", { name: "Today" }).length, 1);
     fireEvent.click(view.getByRole("button", { name: "Next month" }));
     await waitFor(() =>
       assert.ok(requests.some((path) => path.includes("/calendar/month?month="))),
     );
-    assert.equal(view.queryByRole("button", { name: /reserve/i }), null);
+    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
     fireEvent.click(view.getByRole("button", { name: "Previous month" }));
     await waitFor(() =>
       assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-01"))),
     );
-    await view.findByRole("link", { name: "Reserve this time" });
+    await view.findByRole("button", { name: "Select 18:00–19:00" });
     t.mock.timers.setTime(new Date("2030-06-30T23:01:00Z").getTime());
     const priorJulyReads = requests.filter((path) =>
       path.endsWith("/calendar/day?date=2030-07-01"),
@@ -118,8 +133,21 @@ test("public Pitch detail shows server availability and resource rates for its e
         priorJulyReads + 1,
       ),
     );
-    assert.equal(view.getByRole("button", { pressed: true }).textContent?.trim(), "1");
-    assert.ok(view.getByRole("button", { pressed: true }).classList.contains("is-today"));
+    const week = within(view.getByRole("group", { name: "Choose a rental date" }));
+    const selectedDay = week.getByRole("button", { pressed: true });
+    assert.match(selectedDay.getAttribute("aria-label") ?? "", /July 1, 2030/);
+    assert.equal(selectedDay.getAttribute("aria-current"), "date");
+    fireEvent.change(view.getByRole("combobox", { name: "Select field" }), {
+      target: { value: "field-unpriced" },
+    });
+    assert.ok(view.getByText("Booking not set up yet. Field pricing has not been set."));
+    assert.equal(view.queryByText("No rentable fields are currently available."), null);
+    assert.equal(view.queryByRole("link", { name: "Continue to reserve" }), null);
+    assert.equal(
+      requests.some((path) => path.includes("field-unpriced")),
+      false,
+    );
+
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -230,13 +258,14 @@ async function checkFieldChange(monthFails: boolean) {
           placeId: "place-1",
           timeZone: "Africa/Tunis",
           resources: [
-            { resourceId: "field-1", name: "North field" },
-            { resourceId: "field-2", name: "Indoor field" },
+            { resourceId: "field-1", name: "North field", hasOpeningHours: true, hasPrice: true },
+            { resourceId: "field-2", name: "Indoor field", hasOpeningHours: true, hasPrice: true },
           ],
         }),
       ),
     );
 
+    view.container.querySelector("details.pitch-rental-month")!.setAttribute("open", "");
     const oldFieldAvailability = /available, 1 available/;
     await waitFor(() => assert.ok(view.getByRole("button", { name: oldFieldAvailability })));
     fireEvent.change(view.getByRole("combobox", { name: "Select field" }), {
@@ -264,9 +293,10 @@ async function checkFieldChange(monthFails: boolean) {
           ),
         ),
       );
+      fireEvent.click(await view.findByRole("button", { name: "Select 18:00–19:00" }));
       await waitFor(() =>
         assert.match(
-          view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+          view.getByRole("link", { name: "Continue to reserve" }).getAttribute("href") ?? "",
           new RegExp(nextDate),
         ),
       );
@@ -292,7 +322,7 @@ async function checkFieldChange(monthFails: boolean) {
       });
       assert.equal(selected.querySelector(".pitch-owner-calendar__marker"), null);
       assert.match(
-        view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+        view.getByRole("link", { name: "Continue to reserve" }).getAttribute("href") ?? "",
         /bookResource=field-2/,
       );
     } else {

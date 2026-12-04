@@ -78,6 +78,14 @@ export interface PitchListingEditorState {
   readonly summary: string | null;
 }
 
+/** Public identity and setup facts only; this is not per-date booking eligibility. */
+export interface PitchPublicResource {
+  readonly resourceId: string;
+  readonly name: string;
+  readonly hasOpeningHours: boolean;
+  readonly hasPrice: boolean;
+}
+
 export interface PublicPitch {
   readonly id: string;
   readonly directorySource: "OWNER" | "FANHUB" | null;
@@ -85,6 +93,7 @@ export interface PublicPitch {
   readonly summary: string | null;
   readonly hourlyRateMinor: number;
   readonly currency: PitchRentalCurrency;
+  readonly resources: readonly PitchPublicResource[];
   readonly resourcePricing?: {
     readonly activeResourceCount: number;
     readonly rates: readonly {
