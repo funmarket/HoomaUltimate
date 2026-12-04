@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 const paths = {
   clock: (
     <>
@@ -17,6 +19,22 @@ const paths = {
 // Lucide 0.456.0 control geometry. See LUCIDE-LICENSE.txt.
 export function RideControlIcon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
   return (
+    <RideIconOutline size={size} strokeWidth={2}>
+      {paths[name]}
+    </RideIconOutline>
+  );
+}
+
+export function RideIconOutline({
+  size,
+  strokeWidth,
+  children,
+}: {
+  size: number;
+  strokeWidth: number;
+  children: ReactNode;
+}) {
+  return (
     <svg
       aria-hidden="true"
       focusable="false"
@@ -25,11 +43,11 @@ export function RideControlIcon({ name, size = 18 }: { name: keyof typeof paths;
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {paths[name]}
+      {children}
     </svg>
   );
 }

@@ -1,15 +1,11 @@
 import { Link } from "react-router-dom";
 import type { RideProductId } from "@hooma/contracts/ride-products";
 import { RideControlIcon } from "./RideControlIcon";
+import { RideProductIcon } from "./RideProductIcon";
 import { rideProductCopy, rideProductEntryHref } from "./ride-product-presentation";
 
 const venueProducts = ["MATCHDAY_RIDE", "HOOMA_RIDE"] as const;
 const communityProducts = ["ON_MY_WAY", "SPLIT_GAS", "REQUEST_RIDE", "PICK_ME_UP"] as const;
-
-function RideProductIconSlot({ product }: { product: RideProductId }) {
-  // The Product Owner supplies artwork separately. No substitute glyph or asset.
-  return <span className="ride-hub__icon-slot" data-ride-icon-slot={product} aria-hidden="true" />;
-}
 
 function RideProductTile({
   product,
@@ -23,7 +19,7 @@ function RideProductTile({
   const className = `ride-hub__product${compact ? " ride-hub__product--compact" : ""}`;
   const contents = (
     <>
-      <RideProductIconSlot product={product} />
+      <RideProductIcon product={product} />
       <span className="ride-hub__product-copy">
         <strong>{title}</strong>
         <small>{description}</small>

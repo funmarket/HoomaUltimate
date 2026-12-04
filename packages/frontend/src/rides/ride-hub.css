@@ -106,12 +106,28 @@
   font-weight: 700;
 }
 .ride-hub__icon-slot {
-  display: block;
+  display: grid;
+  place-items: center;
   inline-size: var(--hooma-ui-touch-target);
   block-size: var(--hooma-ui-touch-target);
   flex: none;
   border-radius: var(--hooma-ui-radius-control);
   background: var(--hooma-palette-raised);
+}
+.ride-hub__icon-slot[data-ride-icon-accent="mint"] {
+  color: var(--hooma-palette-icon-mint);
+}
+.ride-hub__icon-slot[data-ride-icon-accent="ice-blue"] {
+  color: var(--hooma-palette-icon-ice-blue);
+}
+.ride-hub__icon-slot[data-ride-icon-accent="champagne-gold"] {
+  color: var(--hooma-palette-icon-champagne-gold);
+}
+.ride-hub__icon-slot[data-ride-icon-accent="lavender"] {
+  color: var(--hooma-palette-icon-lavender);
+}
+.ride-hub__icon-slot[data-ride-icon-accent="dusty-rose"] {
+  color: var(--hooma-palette-icon-dusty-rose);
 }
 .ride-hub__feed {
   min-block-size: 64px;

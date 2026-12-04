@@ -21,7 +21,7 @@ test("Ride displays one managed RIDE_TOP banner and never restores the retired h
   assert.equal([...gateway.matchAll(/to="\/rides\/mine"/g)].length, 1);
 });
 
-test("Ride uses all seven product entries, replaceable blank icon slots and approved shared geometry", () => {
+test("Ride uses all seven product entries, approved icon slots and approved shared geometry", () => {
   const hub = ride("RideFeatureGrid.tsx");
   const css = ride("ride-hub.css");
   const copy = ride("ride-product-presentation.ts");
@@ -36,7 +36,8 @@ test("Ride uses all seven product entries, replaceable blank icon slots and appr
   ]) {
     assert.ok(copy.includes(`title: "${title}"`), title);
   }
-  assert.match(hub, /data-ride-icon-slot=\{product\}/);
+  assert.match(hub, /<RideProductIcon product=\{product\}/);
+  assert.match(ride("RideProductIcon.tsx"), /data-ride-icon-slot=\{product\}/);
   assert.doesNotMatch(hub, /<img|pictographic|\.svg|\p{Extended_Pictographic}/u);
   assert.match(hub, /disabled/);
   assert.match(css, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);

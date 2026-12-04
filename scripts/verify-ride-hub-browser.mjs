@@ -92,6 +92,18 @@ async function rendered(page, width, appearance, file, expectedProduct = "Match 
         background: getComputedStyle(x.closest("[data-ride-product]")).backgroundColor,
       })),
       sources: [...el.querySelectorAll(".ride-hub__activity-list small")].map((x) => x.textContent),
+      icons: [...el.querySelectorAll("[data-ride-icon-slot]")].map((slot) => {
+        const icon = slot.querySelector("svg");
+        return {
+          slot: info(slot),
+          artwork: icon ? info(icon) : null,
+          name: slot.dataset.rideIcon,
+          accent: slot.dataset.rideIconAccent,
+          stroke: icon?.getAttribute("stroke-width"),
+          fill: icon?.getAttribute("fill"),
+          viewBox: icon?.getAttribute("viewBox"),
+        };
+      }),
     };
   });
   assert.equal(metrics.theme, appearance);
@@ -118,7 +130,29 @@ async function rendered(page, width, appearance, file, expectedProduct = "Match 
   for (const p of metrics.labels) assert(contrast(p.color, p.background) >= 4.5, JSON.stringify(p));
   assert(metrics.sources.includes("Legacy ride"));
   assert(metrics.sources.includes(expectedProduct));
-  assert.equal(await page.locator("[data-ride-icon-slot]:empty").count(), 7);
+  assert.deepEqual(
+    metrics.icons.map(({ name, accent }) => [name, accent]),
+    [
+      ["goal", "mint"],
+      ["mapPinned", "ice-blue"],
+      ["navigation", "mint"],
+      ["fuel", "champagne-gold"],
+      ["hand", "lavender"],
+      ["locateFixed", "dusty-rose"],
+      ["carFront", "champagne-gold"],
+    ],
+  );
+  const renderedAccents = new Map();
+  for (const { slot, artwork, accent, stroke, fill, viewBox } of metrics.icons) {
+    assert.deepEqual([slot.width, slot.height, artwork?.width, artwork?.height], [48, 48, 40, 40]);
+    assert.deepEqual([stroke, fill, viewBox], ["1.8", "none", "0 0 24 24"]);
+    assert.equal(artwork.left - slot.left, 4);
+    assert.equal(artwork.top - slot.top, 4);
+    assert(contrast(artwork.color, slot.background) >= 3, `${accent} on ${appearance}`);
+    if (renderedAccents.has(accent)) assert.equal(renderedAccents.get(accent), artwork.color);
+    renderedAccents.set(accent, artwork.color);
+  }
+  assert.equal(new Set(renderedAccents.values()).size, 5);
   await page.locator('[data-placement="RIDE_TOP"][data-state="ready"]').waitFor();
   assert.equal(await page.getByRole("link", { name: /My Rides/ }).count(), 1);
   assert(await page.getByRole("button", { name: /Pick Me Up/ }).isDisabled());

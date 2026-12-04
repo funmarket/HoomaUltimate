@@ -120,6 +120,42 @@ test("Ride hub reads only the selected feed, rejects stale tab results, distingu
         "RIDE_SERVICE",
       ],
     );
+    const slots = [...view.container.querySelectorAll("[data-ride-icon-slot]")];
+    assert.deepEqual(
+      slots.map((slot) => [
+        slot.getAttribute("data-ride-icon"),
+        slot.getAttribute("data-ride-icon-accent"),
+      ]),
+      [
+        ["goal", "mint"],
+        ["mapPinned", "ice-blue"],
+        ["navigation", "mint"],
+        ["fuel", "champagne-gold"],
+        ["hand", "lavender"],
+        ["locateFixed", "dusty-rose"],
+        ["carFront", "champagne-gold"],
+      ],
+    );
+    for (const slot of slots) {
+      assert.equal(slot.getAttribute("aria-hidden"), "true");
+      const artwork = slot.querySelectorAll("svg");
+      assert.equal(artwork.length, 1);
+      const svg = artwork[0]!;
+      for (const [key, value] of Object.entries({
+        width: "40",
+        height: "40",
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        focusable: "false",
+      }))
+        assert.equal(svg.getAttribute(key), value);
+      assert.ok(svg.children.length);
+      assert.equal(svg.querySelectorAll("[fill]:not([fill='none'])").length, 0);
+    }
+    const navigation = slots[2]!.querySelector("svg polygon");
+    assert.equal(navigation?.getAttribute("points"), "3 11 22 2 13 21 11 13 3 11");
     assert.equal(view.getAllByRole("link", { name: /My Rides/ }).length, 1);
     assert.equal(
       (view.getByRole("button", { name: /Pick Me Up/ }) as HTMLButtonElement).disabled,
