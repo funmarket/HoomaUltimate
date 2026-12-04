@@ -146,15 +146,11 @@ function quoteInterval(
 }
 
 function localTimeLabel(date: Date, timeZone: string): string | null {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-  const hour = parts.find((part) => part.type === "hour")?.value;
-  const minute = parts.find((part) => part.type === "minute")?.value;
-  return hour && minute ? `${hour}:${minute}` : null;
+  const local = pitchVenueDateTimeFromInstant(date, timeZone);
+  if (!local) return null;
+  const hour = Math.floor(local.minute / 60);
+  const minute = local.minute % 60;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 function hourlyRateForInterval(source: PitchCalendarSource, interval: { startsAt: Date }) {

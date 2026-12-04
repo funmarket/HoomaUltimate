@@ -201,6 +201,7 @@ export function sameRequest(
     row.resource.pitchCapability.placeId === placeId &&
     row.startsAt.toISOString() === new Date(input.startsAt).toISOString() &&
     row.durationMinutes === input.durationMinutes &&
+    (!input.expectedSession || row.endsAt.getTime() === Date.parse(input.expectedSession.endsAt)) &&
     row.paymentMethod === (input.paymentMethod ?? null)
   );
 }

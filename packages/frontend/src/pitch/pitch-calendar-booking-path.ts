@@ -1,10 +1,11 @@
-import type { PitchPublicCalendarTimedSlot } from "@hooma/contracts/pitch";
+import type { PitchPublicAvailableSlot, PitchRentalQuote } from "@hooma/contracts/pitch";
+import { pitchCalendarDateKey } from "./pitch-calendar-time";
 
 export function pitchCalendarBookingPath(
   placeId: string,
   venueDate: string,
   resourceId: string,
-  slot: Extract<PitchPublicCalendarTimedSlot, { readonly status: "AVAILABLE" }>,
+  slot: PitchPublicAvailableSlot,
 ): string {
   const params = new URLSearchParams({
     calendarIntent: "1",
@@ -15,6 +16,26 @@ export function pitchCalendarBookingPath(
     toTime: slot.localEnd === "00:00" ? "24:00" : slot.localEnd,
     bookResource: resourceId,
     bookStartsAt: slot.startsAt,
+    bookEndsAt: slot.endsAt,
+    bookDurationMinutes: String(slot.durationMinutes),
   });
   return `/pitch?${params.toString()}`;
+}
+
+export function matchesPitchCalendarBookingIntent(
+  params: URLSearchParams,
+  slot: Pick<
+    PitchRentalQuote,
+    "placeId" | "resourceId" | "startsAt" | "endsAt" | "durationMinutes" | "timeZone"
+  >,
+): boolean {
+  const start = new Date(slot.startsAt);
+  return (
+    params.get("placeId") === slot.placeId &&
+    params.get("bookResource") === slot.resourceId &&
+    Date.parse(params.get("bookStartsAt") ?? "") === start.getTime() &&
+    Date.parse(params.get("bookEndsAt") ?? "") === Date.parse(slot.endsAt) &&
+    params.get("bookDurationMinutes") === String(slot.durationMinutes) &&
+    params.get("date") === pitchCalendarDateKey(start, slot.timeZone)
+  );
 }

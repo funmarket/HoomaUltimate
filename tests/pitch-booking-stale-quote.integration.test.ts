@@ -63,7 +63,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     "bd19bc99-0be4-4da4-a350-7d564688478a",
     "2df4e486-9894-4e4c-a27e-22d4ef0f2b07",
   ];
-  const schedule = await db.pitchResourceSchedule.create({
+  await db.pitchResourceSchedule.create({
     data: { resourceId: resource.id, weekday: "MONDAY", startMinute: 600, endMinute: 1200 },
   });
 
@@ -241,6 +241,60 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     });
     assert.equal(replay.kind, "IDEMPOTENT");
     if (replay.kind === "IDEMPOTENT") assert.equal(replay.booking.id, unchanged.booking.id);
+
+    await db.pitchResourceSchedule.create({
+      data: { resourceId: resource.id, weekday: "SUNDAY", startMinute: 0, endMinute: 240 },
+    });
+    await db.place.update({ where: { id: place.id }, data: { timezone: "UTC" } });
+    const startsAt = "2030-10-27T00:00:00.000Z";
+    const original = await service.getQuote(place.id, resource.id, {
+      startsAt,
+      durationMinutes: 60,
+    });
+    const request = {
+      startsAt,
+      durationMinutes: 60,
+      idempotencyKey: crypto.randomUUID(),
+      paymentMethod: "PAY_BY_PHONE" as const,
+      expectedAmountMinor: original.amountMinor,
+      expectedCurrency: original.currency,
+      expectedSession: { endsAt: original.endsAt, timeZone: original.timeZone },
+    };
+    await db.place.update({ where: { id: place.id }, data: { timezone: "Europe/Paris" } });
+    const revised = await service.getQuote(place.id, resource.id, request);
+    assert.equal(revised.amountMinor, original.amountMinor);
+    assert.notEqual(revised.endsAt, original.endsAt);
+    await assert.rejects(
+      service.createBooking(customer.id, place.id, resource.id, request),
+      (error: unknown) =>
+        error instanceof PitchBookingError && error.code === "PITCH_SLOT_UNAVAILABLE",
+    );
+    assert.equal(
+      await db.pitchBooking.count({ where: { idempotencyKey: request.idempotencyKey } }),
+      0,
+    );
+
+    await db.place.update({ where: { id: place.id }, data: { timezone: "UTC" } });
+    await db.pitchResource.update({
+      where: { id: resource.id },
+      data: { slotDurationMinutes: 30 },
+    });
+    assert.equal((await service.getQuote(place.id, resource.id, request)).endsAt, original.endsAt);
+    await assert.rejects(
+      service.createBooking(customer.id, place.id, resource.id, request),
+      (error: unknown) =>
+        error instanceof PitchBookingError && error.code === "PITCH_SLOT_UNAVAILABLE",
+    );
+    await db.pitchResource.update({
+      where: { id: resource.id },
+      data: { slotDurationMinutes: 60 },
+    });
+    const committed = await service.createBooking(customer.id, place.id, resource.id, request);
+    assert.equal(committed.booking.endsAt, original.endsAt);
+    await db.place.update({ where: { id: place.id }, data: { timezone: "Europe/Paris" } });
+    const recovered = await service.createBooking(customer.id, place.id, resource.id, request);
+    assert.equal(recovered.kind, "IDEMPOTENT");
+    assert.equal(recovered.booking.id, committed.booking.id);
   } finally {
     const bookings = await db.pitchBooking.findMany({
       where: { resourceId: resource.id },
@@ -259,7 +313,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     await db.outboxEvent.deleteMany({ where: { aggregateId: { in: bookingIds } } });
     await db.pitchBooking.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchRateRule.deleteMany({ where: { resourceId: resource.id } });
-    await db.pitchResourceSchedule.delete({ where: { id: schedule.id } });
+    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchResource.delete({ where: { id: resource.id } });
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({ where: { id: { in: [owner.id, reviewer.id, customer.id] } } });

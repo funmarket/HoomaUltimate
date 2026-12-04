@@ -1,7 +1,3 @@
-.pitch-place-availability__heading {
-  align-items: center;
-}
-
 .pitch-customer-calendar__selected {
   display: grid;
   gap: 10px;
@@ -100,7 +96,8 @@
 }
 
 .pitch-public-day-slot__pricing strong {
-  color: var(--app-text-strong, #f4f1ea);
+  color: var(--app-positive);
+  font-size: 1rem;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -113,14 +110,6 @@
   .pitch-owner-calendar__price {
     grid-column: 1 / -1;
     justify-items: start;
-    text-align: left;
-  }
-
-  .pitch-public-day-slot__pricing {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pitch-public-day-slot__pricing strong {
     text-align: left;
   }
 }
@@ -214,11 +203,6 @@
   color: var(--app-text-secondary);
   border-style: dashed;
 }
-.pitch-rental-selection {
-  margin: 8px 0;
-  color: var(--app-text);
-}
-
 .pitch-place-availability > h2 {
   display: flex;
   align-items: center;
@@ -256,10 +240,6 @@
   border-radius: 50%;
   background: var(--app-positive);
 }
-.pitch-public-day-slot__pricing strong {
-  color: var(--app-positive);
-  font-size: 1rem;
-}
 .pitch-rental-continuation {
   display: flex;
   align-items: center;
@@ -273,6 +253,8 @@
   display: grid;
   gap: 5px;
   min-width: 0;
+  margin: 8px 0;
+  color: var(--app-text);
   overflow-wrap: anywhere;
 }
 .pitch-booking-setup ol {

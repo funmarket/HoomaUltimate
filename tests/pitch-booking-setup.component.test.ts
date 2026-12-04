@@ -97,10 +97,8 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
     );
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-b" } });
     assert.match(setup.getByRole("status").textContent ?? "", /Field B: ready to accept bookings/);
-    assert.equal(
-      view.getByRole("link", { name: "Rentable fields" }).getAttribute("href"),
-      "#pitch-rentable-fields",
-    );
+    fireEvent.click(setup.getByRole("button", { name: "Edit field Field B" }));
+    assert.deepEqual(requests.at(-1), { resourceId: "field-b", editor: "field" });
   } finally {
     cleanup?.();
     for (const [key, descriptor] of previous) {

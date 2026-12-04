@@ -4,7 +4,7 @@ import type { PitchApi } from "./api";
 
 export type PitchSetupEditorTarget = {
   readonly resourceId: string;
-  readonly editor: "schedule" | "pricing";
+  readonly editor: "field" | "schedule" | "pricing";
 };
 
 type Props = {
@@ -112,13 +112,20 @@ export function PitchBookingSetup({
                   : "Not checked"}
             </span>
           </div>
-          <a
-            href="#pitch-rentable-fields"
-            aria-label="Rentable fields"
-            className="hooma-outline-control"
-          >
-            {field ? "Edit" : "Set up"}
-          </a>
+          {field ? (
+            <button
+              type="button"
+              className="hooma-outline-control hooma-action"
+              aria-label={`Edit field ${field.name}`}
+              onClick={() => onOpenEditor({ resourceId: field.resourceId, editor: "field" })}
+            >
+              Edit
+            </button>
+          ) : (
+            <a href="#pitch-rentable-fields" className="hooma-outline-control">
+              Set up
+            </a>
+          )}
         </li>
         <li data-ready={fullSlot}>
           <div className="pitch-setup-row__copy">

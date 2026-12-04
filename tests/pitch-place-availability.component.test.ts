@@ -48,7 +48,7 @@ for (const change of ["field", "venue", "week"] as const) {
           }),
         );
       const view = render(renderPicker("p"));
-      fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
+      fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
       await waitFor(() => assert.equal(pending.length, 1));
       if (change === "field")
         fireEvent.change(view.getByRole("combobox", { name: "Select field" }), {
@@ -67,11 +67,23 @@ for (const change of ["field", "venue", "week"] as const) {
       );
       assert.equal(view.queryByRole("alert"), null);
       assert.equal(view.getByRole("link", { name: "Next step" }).getAttribute("href"), href);
+      if (change === "field") {
+        const select = view.getByRole("combobox", { name: "Select field" });
+        fireEvent.change(select, { target: { value: "a" } });
+        fireEvent.change(select, { target: { value: "b" } });
+        await waitFor(() => assert.equal(pending.length, 4));
+        assert.ok(view.getByText("Loading availability…"));
+        assert.equal(view.queryByRole("button", { name: "Select 10:00–11:00" }), null);
+        await act(async () => pending[3]!.resolve(Response.json(feed(pending[3]!.url))));
+      }
       // Reopen triggers a real refresh; a removed slot cannot retain its continuation.
-      fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
-      fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
-      await waitFor(() => assert.equal(pending.length, 3));
-      await act(async () => pending[2]!.resolve(Response.json(feed(pending[2]!.url, false))));
+      fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+      fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+      const refreshIndex = change === "field" ? 4 : 2;
+      await waitFor(() => assert.equal(pending.length, refreshIndex + 1));
+      await act(async () =>
+        pending[refreshIndex]!.resolve(Response.json(feed(pending[refreshIndex]!.url, false))),
+      );
       await view.findByText("No available times. Try later dates.");
       assert.equal(view.queryByRole("link", { name: "Next step" }), null);
       assert.ok(view.getByText("Notify me if a field time opens"));

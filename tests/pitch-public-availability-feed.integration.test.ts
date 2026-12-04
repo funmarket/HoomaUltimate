@@ -9,7 +9,7 @@ import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 import { pitchPublicAvailabilitySchema } from "@hooma/contracts/pitch";
 
 const db = getDatabaseClient();
-test("public HTTP feed enforces venue/resource isolation, approval and archival with a strict privacy response", async () => {
+test("public HTTP feed enforces venue/resource isolation, approval and archival with a strict privacy response", async (t) => {
   const owner = await db.user.create({ data: {} });
   const place = await db.place.create({
     data: {
@@ -100,6 +100,36 @@ test("public HTTP feed enforces venue/resource isolation, approval and archival 
     );
     assert.equal((await fetch(base + path + "&days=15")).status, 400);
     assert.equal((await fetch(base + path.replace("2030-06-11", "2030-02-31"))).status, 400);
+    await db.pitchScheduleBlock.deleteMany({ where: { resourceId: resource.id } });
+    await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
+    await db.pitchResourceSchedule.createMany({
+      data: (
+        ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const
+      ).map((weekday) => ({ resourceId: resource.id, weekday, startMinute: 600, endMinute: 960 })),
+    });
+    for (const minutes of [60, 90]) {
+      await db.pitchResource.update({
+        where: { id: resource.id },
+        data: { slotDurationMinutes: minutes },
+      });
+      const elapsed: number[] = [];
+      let bytes = 0;
+      for (let i = 0; i < 6; i++) {
+        const start = performance.now();
+        const typical = await fetch(base + path);
+        assert.equal(typical.status, 200);
+        const json = await typical.text();
+        if (i > 0) elapsed.push(performance.now() - start);
+        bytes = Buffer.byteLength(json);
+        const feed = pitchPublicAvailabilitySchema.parse(JSON.parse(json));
+        assert.equal(feed.days.length, 7);
+        assert.ok(feed.days.every((day) => day.slots.length === 360 / minutes));
+      }
+      elapsed.sort((a, b) => a - b);
+      t.diagnostic(
+        `7-day HTTP/PostgreSQL · ${minutes} min slots · ${bytes} bytes · warm median ${elapsed[2]!.toFixed(1)} ms (5 requests)`,
+      );
+    }
     await db.pitchResource.update({ where: { id: resource.id }, data: { archivedAt: new Date() } });
     assert.equal((await fetch(base + path)).status, 404);
     await db.pitchResource.update({ where: { id: resource.id }, data: { archivedAt: null } });

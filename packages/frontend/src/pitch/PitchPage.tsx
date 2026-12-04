@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   PitchAvailableSlot,
   PitchBookingPaymentMethod,
@@ -21,6 +21,7 @@ import {
   getOrCreatePitchBookingAttemptKey,
 } from "./pitch-booking-attempt";
 import { pitchBookingInteractionContext } from "./pitch-booking-interaction";
+import { matchesPitchCalendarBookingIntent } from "./pitch-calendar-booking-path";
 import { usePitchBookingRecovery } from "./usePitchBookingRecovery";
 import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
 
@@ -30,6 +31,7 @@ export function PitchPage() {
   const { api: hoomaApi, transport, protectedError, authenticationHref } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const searchKey = searchParams.toString();
   const today = localDateString();
   const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
@@ -81,6 +83,15 @@ export function PitchPage() {
     searchActive,
     protectedError,
   );
+  const selectedCalendarSlot = calendarIntent
+    ? availability?.items.find((slot) =>
+        matchesPitchCalendarBookingIntent(searchParams, {
+          ...slot,
+          placeId: slot.place.id,
+          durationMinutes: slot.slotDurationMinutes,
+        }),
+      )
+    : undefined;
   const bookingRecovery = usePitchBookingRecovery({
     hoomaApi,
     bookingApi: api,
@@ -145,6 +156,10 @@ export function PitchPage() {
         requestContext !== currentSearchContext.current
       )
         return;
+      if (calendarIntent && !matchesPitchCalendarBookingIntent(searchParams, quote)) {
+        setBookingError("The selected session is no longer available. Choose another time.");
+        return;
+      }
       setQuotedBooking({ slot, quote });
     } catch (reason) {
       if (
@@ -163,20 +178,8 @@ export function PitchPage() {
   }
 
   useEffect(() => {
-    const startsAt = searchParams.get("bookStartsAt");
-    if (
-      !calendarIntent ||
-      !selectedBookingResourceId ||
-      !startsAt ||
-      availabilityLoading ||
-      !availability
-    )
+    if (!selectedCalendarSlot || availabilityLoading || continuedIntent.current === searchContext)
       return;
-    if (continuedIntent.current === searchContext) return;
-    const slot = availability.items.find(
-      (item) => item.resourceId === selectedBookingResourceId && item.startsAt === startsAt,
-    );
-    if (!slot) return;
     continuedIntent.current = searchContext;
     const context = searchContext;
     setAccountHref(null);
@@ -189,22 +192,14 @@ export function PitchPage() {
           if (!href) setBookingError("Sign in to continue this reservation.");
           return;
         }
-        void requestBookingQuote(slot);
+        void requestBookingQuote(selectedCalendarSlot);
       },
       (reason) => {
         if (currentSearchContext.current === context)
           setBookingError(protectedError(reason, "Unable to check your account"));
       },
     );
-  }, [
-    availability,
-    availabilityLoading,
-    searchContext,
-    selectedBookingResourceId,
-    hoomaApi,
-    authenticationHref,
-    calendarIntent,
-  ]);
+  }, [availabilityLoading, searchContext, selectedCalendarSlot, hoomaApi, authenticationHref]);
 
   async function confirmBooking(selectedPaymentMethod?: PitchBookingPaymentMethod) {
     if (!quotedBooking) return;
@@ -240,6 +235,14 @@ export function PitchPage() {
       paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
       expectedAmountMinor: quotedBooking.quote.amountMinor,
       expectedCurrency: quotedBooking.quote.currency,
+      ...(calendarIntent
+        ? {
+            expectedSession: {
+              endsAt: quotedBooking.quote.endsAt,
+              timeZone: quotedBooking.quote.timeZone,
+            },
+          }
+        : {}),
       userId: null,
     };
     setPendingSlot(key);
@@ -270,7 +273,10 @@ export function PitchPage() {
         durationMinutes: slot.slotDurationMinutes,
         idempotencyKey,
         expectedAmountMinor: quotedBooking.quote.amountMinor,
-        expectedCurrency: quotedBooking.quote.currency,
+        expectedCurrency: scopedAttempt.expectedCurrency,
+        ...(scopedAttempt.expectedSession
+          ? { expectedSession: scopedAttempt.expectedSession }
+          : {}),
         ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
       });
       if (
@@ -456,11 +462,13 @@ export function PitchPage() {
             searchParams.has("bookStartsAt") &&
             availability &&
             !availabilityLoading &&
-            !availability.items.some(
-              (slot) =>
-                slot.resourceId === searchParams.get("bookResource") &&
-                slot.startsAt === searchParams.get("bookStartsAt"),
-            ) ? (
+            (calendarIntent
+              ? !selectedCalendarSlot
+              : !availability.items.some(
+                  (slot) =>
+                    slot.resourceId === searchParams.get("bookResource") &&
+                    slot.startsAt === searchParams.get("bookStartsAt"),
+                )) ? (
               <p className="muted" role="status">
                 The selected field and time are no longer available. Choose another time to
                 continue.
@@ -479,7 +487,7 @@ export function PitchPage() {
                 Sign in to continue
               </a>
             ) : null}
-            {calendarIntent && filters.placeId ? (
+            {calendarIntent && filters.placeId && !quotedBooking ? (
               <Link to={`/pitch/${encodeURIComponent(filters.placeId)}`}>Choose another time</Link>
             ) : null}
             {!calendarIntent && availability && !availabilityLoading && !availabilityError ? (
@@ -511,6 +519,9 @@ export function PitchPage() {
                   bookingRequestSequence.current += 1;
                   setPendingSlot(null);
                   setQuotedBooking(null);
+                  if (calendarIntent) {
+                    navigate(`/pitch/${encodeURIComponent(quotedBooking.slot.place.id)}`);
+                  }
                 }}
                 confirming={
                   pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`

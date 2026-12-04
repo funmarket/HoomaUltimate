@@ -25,6 +25,8 @@ test("customer calendar reserves through the existing place, date and field sear
   assert.equal(url.searchParams.get("date"), "2032-03-01");
   assert.equal(url.searchParams.get("bookResource"), "field/one");
   assert.equal(url.searchParams.get("bookStartsAt"), slot.startsAt);
+  assert.equal(url.searchParams.get("bookEndsAt"), slot.endsAt);
+  assert.equal(url.searchParams.get("bookDurationMinutes"), String(slot.durationMinutes));
   assert.equal(url.searchParams.get("fromTime"), "10:00");
   assert.equal(url.searchParams.get("toTime"), "11:00");
   assert.equal(url.searchParams.has("confirmed"), false);
@@ -56,4 +58,6 @@ test("a slot ending at local midnight keeps its venue, date and exact booking se
   });
   assert.equal(url.searchParams.get("bookResource"), "cfield2032");
   assert.equal(url.searchParams.get("bookStartsAt"), slot.startsAt);
+  assert.equal(url.searchParams.get("bookEndsAt"), slot.endsAt);
+  assert.equal(url.searchParams.get("bookDurationMinutes"), String(slot.durationMinutes));
 });

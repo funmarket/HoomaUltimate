@@ -64,7 +64,25 @@ export class PitchBookingService {
       placeId,
       resourceId,
       parsed.data,
-      (facts, conflicts) => calculatePitchRentalQuote(facts, parsed.data, conflicts, this.now()),
+      (facts, conflicts) => {
+        const { expectedSession, durationMinutes } = parsed.data;
+        if (
+          expectedSession &&
+          (facts.place.timeZone !== expectedSession.timeZone ||
+            facts.resource.slotDurationMinutes !== durationMinutes)
+        ) {
+          return { kind: "SLOT_BLOCKED" };
+        }
+        const evaluated = calculatePitchRentalQuote(facts, parsed.data, conflicts, this.now());
+        if (
+          expectedSession &&
+          evaluated.kind === "QUOTED" &&
+          Date.parse(evaluated.quote.endsAt) !== Date.parse(expectedSession.endsAt)
+        ) {
+          return { kind: "SLOT_BLOCKED" };
+        }
+        return evaluated;
+      },
     );
     switch (outcome.kind) {
       case "CREATED":

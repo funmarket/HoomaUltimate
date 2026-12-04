@@ -28,10 +28,14 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
   Object.defineProperty(globalThis, "React", { configurable: true, value: React });
   const oldFetch = globalThis.fetch;
   const calls: string[] = [];
+  let releaseInitialRead!: () => void;
+  const initialRead = new Promise<void>((resolve) => (releaseInitialRead = resolve));
+  let refresh = false;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     calls.push(url.pathname + url.search);
     const from = url.searchParams.get("from")!;
+    if (calls.length === 1) await initialRead;
     return Response.json({
       resourceId: "f",
       resourceName: "Field",
@@ -42,11 +46,11 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
       days: Array.from({ length: 7 }, (_, i) => ({
         date: new Date(Date.parse(from + "T12:00Z") + i * 86400000).toISOString().slice(0, 10),
         slots:
-          from === "2030-06-07" && i === 0
+          from === "2030-06-07" && i === (refresh ? 1 : 0)
             ? [
                 {
-                  startsAt: "2030-06-07T09:00:00.000Z",
-                  endsAt: "2030-06-07T10:30:00.000Z",
+                  startsAt: refresh ? "2030-06-08T09:00:00.000Z" : "2030-06-07T09:00:00.000Z",
+                  endsAt: refresh ? "2030-06-08T10:30:00.000Z" : "2030-06-07T10:30:00.000Z",
                   localStart: "10:00",
                   localEnd: "11:30",
                   durationMinutes: 90,
@@ -76,12 +80,19 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
       ),
     );
     assert.equal(calls.length, 0);
-    fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
+    fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+    const strip = () => within(view.getByRole("group", { name: "Choose a rental date" }));
+    const day = (number: number) =>
+      strip().getByRole("button", { name: new RegExp(`June ${number}, 2030`) });
+    fireEvent.click(day(8));
+    releaseInitialRead();
+    await view.findByText("No available times. Try later dates.");
+    assert.equal(day(8).getAttribute("aria-pressed"), "true");
+    fireEvent.click(day(7));
     await view.findByRole("button", { name: "Select 10:00–11:30" });
     assert.equal(calls.length, 1);
     assert.match(calls[0]!, /availability\?from=2030-06-07&days=7/);
-    const strip = within(view.getByRole("group", { name: "Choose a rental date" }));
-    assert.equal(strip.getAllByRole("button", { pressed: false }).length, 6);
+    assert.equal(strip().getAllByRole("button", { pressed: false }).length, 6);
     assert.equal(
       (view.getByRole("button", { name: "Next step" }) as HTMLButtonElement).disabled,
       true,
@@ -93,6 +104,14 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
     );
     assert.ok(view.getByText(/1 slot selected/));
     assert.ok(view.getAllByText(/120 TND/).length);
+    refresh = true;
+    fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+    fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+    await view.findByText("No available times. Try later dates.");
+    assert.equal(day(7).getAttribute("aria-pressed"), "true");
+    assert.equal(view.queryByRole("link", { name: "Next step" }), null);
+    fireEvent.click(day(8));
+    await view.findByRole("button", { name: "Select 10:00–11:30" });
     fireEvent.click(view.getByRole("button", { name: "Next week" }));
     await waitFor(() => assert.ok(view.getByText("No available times. Try later dates.")));
     assert.equal(view.queryByRole("link", { name: "Next step" }), null);

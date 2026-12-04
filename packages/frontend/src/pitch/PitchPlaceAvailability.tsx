@@ -27,8 +27,9 @@ export function PitchPlaceAvailability({
   const resources = inventory ?? NO_RESOURCES;
   const today = pitchCalendarToday(timeZone);
   const [open, setOpen] = useState(false);
-  const [from, setFrom] = useState(today);
-  const [date, setDate] = useState(today);
+  const [rangeStart, setFrom] = useState(today);
+  const from = rangeStart < today ? today : rangeStart;
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [requestedResourceId, setResourceId] = useState<string | null>(null);
   const selectedResource =
     resources.find((r) => r.resourceId === requestedResourceId) ??
@@ -44,6 +45,10 @@ export function PitchPlaceAvailability({
   } | null>(null);
   const current = read?.identity === identity ? read : null;
   const data = current?.data;
+  const date =
+    selectedDate && selectedDate >= from
+      ? selectedDate
+      : (data?.days.find((day) => day.slots.length > 0)?.date ?? from);
   useEffect(() => {
     if (!open || !resourceId) return;
     let active = true;
@@ -51,11 +56,6 @@ export function PitchPlaceAvailability({
       (data) => {
         if (!active) return;
         setRead({ identity, data });
-        setDate((previous) =>
-          data.days.some((d) => d.date === previous && d.slots.length)
-            ? previous
-            : (data.days.find((d) => d.slots.length)?.date ?? data.days[0]?.date ?? from),
-        );
       },
       () => {
         if (active) setRead({ identity, error: true });
@@ -70,15 +70,11 @@ export function PitchPlaceAvailability({
     (r) => venueSetupComplete && r.hasOpeningHours && r.hasPrice && r.hasCompleteSlot !== false,
   );
   return (
-    <section
-      className="panel pitch-place-availability"
-      aria-labelledby="pitch-place-availability-heading"
-    >
-      <h2 id="pitch-place-availability-heading">
+    <section className="panel pitch-place-availability" aria-label="Pitch reservations">
+      <h2>
         <button
           type="button"
           className="hooma-outline-control"
-          aria-label="Book your pitch"
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);
@@ -104,7 +100,10 @@ export function PitchPlaceAvailability({
               <select
                 aria-label="Select field"
                 value={resourceId}
-                onChange={(event) => setResourceId(event.currentTarget.value)}
+                onChange={(event) => {
+                  setResourceId(event.currentTarget.value);
+                  setRevision((n) => n + 1);
+                }}
               >
                 {resources.map((r) => (
                   <option key={r.resourceId} value={r.resourceId}>
@@ -129,15 +128,16 @@ export function PitchPlaceAvailability({
                 today={today}
                 from={from}
                 days={data?.days ?? []}
-                onSelect={setDate}
+                onSelect={setSelectedDate}
                 onRangeChange={(next) => {
                   setFrom(next);
-                  setDate(next);
+                  setSelectedDate(null);
+                  setRevision((n) => n + 1);
                 }}
                 onToday={() => {
                   const next = pitchCalendarToday(timeZone);
                   setFrom(next);
-                  setDate(next);
+                  setSelectedDate(next);
                   setRevision((n) => n + 1);
                 }}
               />
@@ -166,21 +166,10 @@ export function PitchPlaceAvailability({
                   <PitchPublicCalendarDaySchedule
                     key={`${placeId}/${resourceId}/${date}`}
                     placeId={placeId}
-                    loading={false}
-                    schedule={
-                      selectedDay
-                        ? {
-                            resourceId,
-                            resourceName: data.resourceName,
-                            date,
-                            timeZone: data.timeZone,
-                            slots: selectedDay.slots.map((slot) => ({
-                              ...slot,
-                              status: "AVAILABLE" as const,
-                            })),
-                          }
-                        : null
-                    }
+                    day={selectedDay}
+                    resourceId={resourceId}
+                    resourceName={data.resourceName}
+                    timeZone={data.timeZone}
                   />
                 </section>
               )}

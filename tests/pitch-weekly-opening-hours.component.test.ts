@@ -222,8 +222,15 @@ test("setup actions open each exact field editor and only saved changes make tha
     const setup = within(await view.findByRole("region", { name: "Set up your bookings" }));
     await setup.findByText("North field: setup incomplete");
     assert.ok(setup.getByText(/TN · Africa\/Tunis/));
+    fireEvent.click(setup.getByRole("button", { name: "Edit field North field" }));
+    const name = await view.findByLabelText<HTMLInputElement>("Field name");
+    assert.equal(name.value, "North field");
+    assert.equal(document.activeElement, name.closest("form"));
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-2" } });
     assert.ok(setup.getByText("South field: setup incomplete"));
+    fireEvent.click(setup.getByRole("button", { name: "Edit field South field" }));
+    assert.equal(name.value, "South field");
+    assert.equal(document.activeElement, name.closest("form"));
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-1" } });
     fireEvent.click(setup.getByRole("button", { name: "Set up pricing for North field" }));
     const hourly = await view.findByLabelText("Standard hourly rate");

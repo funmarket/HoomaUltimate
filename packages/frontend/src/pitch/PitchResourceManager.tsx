@@ -80,6 +80,7 @@ export function PitchResourceManager({
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
   const [scheduleResourceId, setScheduleResourceId] = useState<string | null>(null);
   const [scheduleSaving, setScheduleSaving] = useState(false);
+  const fieldEditor = useRef<HTMLFormElement>(null);
   const scheduleEditor = useRef<HTMLDivElement>(null);
   const pricingEditor = useRef<HTMLDivElement>(null);
   const openedFromSetup = useRef<PitchSetupEditorTarget | null>(null);
@@ -110,42 +111,7 @@ export function PitchResourceManager({
     };
   }, [loadResources]);
 
-  useEffect(() => {
-    if (readOnly || !setupEditor || openedFromSetup.current === setupEditor || saving) return;
-    const { editor, resourceId } = setupEditor;
-    if (!resources.some((resource) => resource.id === resourceId && !resource.archivedAt)) return;
-    if (editor === "schedule" && (!venueTimeZoneReady || scheduleSaving)) return;
-    if (editor === "schedule" && scheduleResourceId !== resourceId) {
-      setScheduleResourceId(resourceId);
-      return;
-    }
-    if (editor === "pricing" && pricingResourceId !== resourceId) {
-      setPricingResourceId(resourceId);
-      return;
-    }
-    const panel = (editor === "schedule" ? scheduleEditor : pricingEditor).current;
-    if (panel) {
-      openedFromSetup.current = setupEditor;
-      panel.focus();
-    }
-  }, [
-    pricingResourceId,
-    readOnly,
-    resources,
-    saving,
-    scheduleResourceId,
-    scheduleSaving,
-    setupEditor,
-    venueTimeZoneReady,
-  ]);
-
-  async function refreshSetup() {
-    if (currentPlace.current !== placeId) return;
-    onSetupChanged?.();
-    await loadResources();
-  }
-
-  function startEditing(resource: PitchResourceSummary) {
+  const startEditing = useCallback((resource: PitchResourceSummary) => {
     setEditingId(resource.id);
     setArchivingId(null);
     setForm({
@@ -156,6 +122,53 @@ export function PitchResourceManager({
       floodlit: resource.floodlit,
       slotDurationMinutes: resource.slotDurationMinutes,
     });
+  }, []);
+
+  useEffect(() => {
+    if (readOnly || !setupEditor || openedFromSetup.current === setupEditor || loading || saving)
+      return;
+    const { editor, resourceId } = setupEditor;
+    const resource = resources.find((item) => item.id === resourceId && !item.archivedAt);
+    if (!resource) return;
+    if (editor === "field" && scheduleSaving) return;
+    if (editor === "field" && editingId !== resourceId) {
+      startEditing(resource);
+      return;
+    }
+    if (editor === "schedule" && (!venueTimeZoneReady || scheduleSaving)) return;
+    if (editor === "schedule" && scheduleResourceId !== resourceId) {
+      setScheduleResourceId(resourceId);
+      return;
+    }
+    if (editor === "pricing" && pricingResourceId !== resourceId) {
+      setPricingResourceId(resourceId);
+      return;
+    }
+    const panel = (
+      editor === "field" ? fieldEditor : editor === "schedule" ? scheduleEditor : pricingEditor
+    ).current;
+    if (panel) {
+      openedFromSetup.current = setupEditor;
+      panel.focus();
+    }
+  }, [
+    editingId,
+    loading,
+    pricingResourceId,
+    readOnly,
+    resources,
+    saving,
+    scheduleResourceId,
+    scheduleSaving,
+    setupEditor,
+    startEditing,
+    venueTimeZoneReady,
+  ]);
+
+  async function refreshSetup() {
+    if (currentPlace.current !== placeId) return;
+    onSetupChanged?.();
+    await loadResources();
   }
 
   function resetForm() {
@@ -352,7 +365,12 @@ export function PitchResourceManager({
         ))}
       </div>
       {!readOnly ? (
-        <form className="pitch-resource-form" onSubmit={(event) => void save(event)}>
+        <form
+          ref={fieldEditor}
+          tabIndex={-1}
+          className="pitch-resource-form"
+          onSubmit={(event) => void save(event)}
+        >
           <h4>{editingId ? "Edit field" : "Add a rentable field"}</h4>
           <label>
             Field name

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { footballFormatSchema } from "../football-format.js";
 import { pitchRentalCurrencySchema } from "./profile.js";
 import { pitchResourceSurfaceTypeSchema, pitchResourceEnvironmentSchema } from "./resources.js";
-import { pitchRentalQuoteRequestSchema } from "./availability.js";
+import { pitchRentalQuoteRequestSchema, pitchRentalQuoteSchema } from "./availability.js";
 import { optionalSearchNumber } from "../pitch-primitives.js";
 
 export const pitchBookingPaymentMethodSchema = z.enum(["CASH", "PAY_BY_PHONE"]);
@@ -12,12 +12,18 @@ export const pitchBookingPaymentStatusSchema = z.enum(["NOT_REQUIRED", "UNPAID",
 export const PITCH_BOOKING_PRICE_CHANGED_CODE = "PITCH_BOOKING_PRICE_CHANGED" as const;
 export const PITCH_BOOKING_QUOTE_REQUIRED_CODE = "PITCH_BOOKING_QUOTE_REQUIRED" as const;
 
+export const pitchBookingSessionExpectationSchema = pitchRentalQuoteSchema.pick({
+  endsAt: true,
+  timeZone: true,
+});
+
 export const pitchBookingCreateSchema = pitchRentalQuoteRequestSchema
   .extend({
     idempotencyKey: z.string().uuid(),
     paymentMethod: pitchBookingPaymentMethodSchema.optional(),
     expectedAmountMinor: z.number().int().nonnegative().optional(),
     expectedCurrency: pitchRentalCurrencySchema.optional(),
+    expectedSession: pitchBookingSessionExpectationSchema.optional(),
   })
   .strict()
   .superRefine((input, context) => {

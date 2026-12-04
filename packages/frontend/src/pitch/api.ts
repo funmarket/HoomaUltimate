@@ -131,6 +131,17 @@ export function createPitchApi(transport: HoomaTransport) {
               }),
             },
           );
+          if (
+            input.expectedSession &&
+            (quote.timeZone !== input.expectedSession.timeZone ||
+              Date.parse(quote.endsAt) !== Date.parse(input.expectedSession.endsAt))
+          ) {
+            throw new HoomaApiError(
+              "The selected session is no longer available. Choose another time.",
+              409,
+              "PITCH_SLOT_UNAVAILABLE",
+            );
+          }
           return { kind: "PRICE_CHANGED" as const, quote };
         }
         throw error;

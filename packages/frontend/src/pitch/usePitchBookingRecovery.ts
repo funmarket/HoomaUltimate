@@ -6,6 +6,7 @@ import type {
   PitchAvailabilitySearchResult,
 } from "@hooma/contracts/pitch";
 import type { HoomaApi } from "../api";
+import { HoomaApiError } from "../http";
 import type { PitchApi } from "./api";
 import {
   clearPitchBookingAttemptKey,
@@ -183,6 +184,7 @@ export function usePitchBookingRecovery({
         durationMinutes: input.durationMinutes,
         idempotencyKey,
         ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+        ...(input.expectedSession ? { expectedSession: input.expectedSession } : {}),
         ...(input.expectedAmountMinor !== undefined && input.expectedCurrency
           ? {
               expectedAmountMinor: input.expectedAmountMinor,
@@ -213,7 +215,16 @@ export function usePitchBookingRecovery({
         requestSequence === bookingRequestSequence.current &&
         requestContext === currentSearchContext.current
       ) {
-        setBookingError(protectedError(reason, "Unable to check this reservation yet"));
+        if (
+          input.expectedSession &&
+          reason instanceof HoomaApiError &&
+          reason.code === "PITCH_SLOT_UNAVAILABLE"
+        ) {
+          rejectChangedQuote(input, idempotencyKey);
+          setBookingError("The selected session is no longer available. Choose another time.");
+        } else {
+          setBookingError(protectedError(reason, "Unable to check this reservation yet"));
+        }
       }
     } finally {
       if (requestSequence === bookingRequestSequence.current) setPendingAttemptKey(null);

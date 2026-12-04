@@ -1,38 +1,31 @@
 import { useId, useState } from "react";
-import type { PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
+import type { PitchPublicAvailabilityDay } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
 import { pitchCalendarBookingPath } from "./pitch-calendar-booking-path";
 
 export function PitchPublicCalendarDaySchedule({
   placeId,
-  schedule,
-  loading,
+  day,
+  resourceId,
+  resourceName,
+  timeZone,
 }: {
   readonly placeId: string;
-  readonly schedule: PitchPublicCalendarSchedule | null;
-  readonly loading: boolean;
+  readonly day: PitchPublicAvailabilityDay | undefined;
+  readonly resourceId: string;
+  readonly resourceName: string;
+  readonly timeZone: string | null;
 }) {
   const priceId = useId();
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  if (loading) {
-    return (
-      <p className="muted" role="status">
-        Loading the field schedule…
-      </p>
-    );
-  }
-  if (!schedule) return <p className="muted">No field schedule is available for this date.</p>;
-  const available = schedule.slots.filter((slot) => slot.status === "AVAILABLE");
+  if (!day) return <p className="muted">No field schedule is available for this date.</p>;
+  const available = day.slots;
   const selected = available.find((slot) => slot.startsAt === selectedStart);
   return (
-    <div className="pitch-public-day-schedule" aria-label={`${schedule.resourceName} schedule`}>
-      {schedule.timeZone ? (
-        <p className="muted">Times shown in venue time · {schedule.timeZone}</p>
-      ) : null}
+    <div className="pitch-public-day-schedule" aria-label={`${resourceName} schedule`}>
+      {timeZone ? <p className="muted">Times shown in venue time · {timeZone}</p> : null}
       {available.length === 0 ? (
-        <>
-          <p className="muted">No available times. Try later dates.</p>
-        </>
+        <p className="muted">No available times. Try later dates.</p>
       ) : (
         <>
           <div className="pitch-public-day-slots">
@@ -73,12 +66,7 @@ export function PitchPublicCalendarDaySchedule({
             {selected ? (
               <a
                 className="hooma-outline-control hooma-outline-control--primary pitch-public-day-slot__continue"
-                href={pitchCalendarBookingPath(
-                  placeId,
-                  schedule.date,
-                  schedule.resourceId,
-                  selected,
-                )}
+                href={pitchCalendarBookingPath(placeId, day.date, resourceId, selected)}
               >
                 Next step
               </a>

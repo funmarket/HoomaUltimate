@@ -10,6 +10,9 @@ export function pitchBookingInteractionContext(
     params.get("rebookPreferredStart"),
     params.get("bookResource"),
     params.get("bookStartsAt"),
+    params.get("calendarIntent"),
+    params.get("bookEndsAt"),
+    params.get("bookDurationMinutes"),
     params.get("bookPaymentMethod"),
   ]);
 }

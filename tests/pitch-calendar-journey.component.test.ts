@@ -1,104 +1,132 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-test("calendar intent automatically reaches quote review without submitting a booking", async () => {
-  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch?date=2030-06-12&calendarIntent=1&bookResource=field-1&bookStartsAt=2030-06-12T18%3A00%3A00.000Z",
-  });
-  const globalKeys = [
-    "window",
-    "document",
-    "navigator",
-    "HTMLElement",
-    "Element",
-    "Node",
-    "Event",
-    "FormData",
-  ];
-  const previous = new Map(
-    globalKeys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
-  const originalFetch = globalThis.fetch;
-  let quoteStarted!: () => void;
-  let resolveQuote!: (response: Response) => void;
-  const quoteRequest = new Promise<void>((resolve) => (quoteStarted = resolve));
-  let searchCount = 0;
-  for (const key of globalKeys) {
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: (dom.window as unknown as Record<string, unknown>)[key],
+for (const [name, originallySelectedMinutes, quoteMinutes] of [
+  ["reaches quote review without submitting a booking", 60, 60],
+  ["rejects a shorter slot returned by search after signing in", 90, 60],
+  ["rejects a mismatched quote for the selected slot", 60, 90],
+] as const) {
+  test(`calendar intent ${name}`, async () => {
+    const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+      url:
+        "http://localhost/pitch?" +
+        new URLSearchParams({
+          calendarIntent: "1",
+          placeId: "place-1",
+          date: "2030-06-12",
+          bookResource: "field-1",
+          bookStartsAt: availableSlot.startsAt,
+          bookEndsAt:
+            originallySelectedMinutes === 60 ? availableSlot.endsAt : "2030-06-12T19:30:00.000Z",
+          bookDurationMinutes: String(originallySelectedMinutes),
+        }),
     });
-  }
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/auth/session")) return Response.json({ id: "customer" });
-    if (url.pathname.endsWith("/bookings")) throw new Error("Must not submit automatically");
-    if (url.pathname.endsWith("/pitch/search")) {
-      searchCount += 1;
-      return Response.json({ items: [availableSlot], nextCursor: null });
+    const globalKeys = [
+      "window",
+      "document",
+      "navigator",
+      "HTMLElement",
+      "Element",
+      "Node",
+      "Event",
+      "FormData",
+    ];
+    const previous = new Map(
+      globalKeys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+    );
+    const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+    const originalFetch = globalThis.fetch;
+    let resolveQuote!: (response: Response) => void;
+    let quoteCount = 0;
+    for (const key of globalKeys) {
+      Object.defineProperty(globalThis, key, {
+        configurable: true,
+        writable: true,
+        value: (dom.window as unknown as Record<string, unknown>)[key],
+      });
     }
-    if (url.pathname.endsWith("/resources/field-1/quote")) {
-      quoteStarted();
-      return new Promise<Response>((resolve) => (resolveQuote = resolve));
-    }
-    if (url.pathname.endsWith("/api/public/v1/pitch")) return Response.json([]);
-    return Response.json({ slides: [] });
-  }) as typeof fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/auth/session")) return Response.json({ id: "customer" });
+      if (url.pathname.endsWith("/bookings")) throw new Error("Must not submit automatically");
+      if (url.pathname.endsWith("/pitch/search")) {
+        return Response.json({ items: [availableSlot], nextCursor: null });
+      }
+      if (url.pathname.endsWith("/resources/field-1/quote")) {
+        quoteCount += 1;
+        return new Promise<Response>((resolve) => (resolveQuote = resolve));
+      }
+      if (url.pathname.endsWith("/api/public/v1/pitch")) return Response.json([]);
+      return Response.json({ slides: [] });
+    }) as typeof fetch;
 
-  try {
-    const React = await import("react");
-    Object.defineProperty(globalThis, "React", {
-      value: React,
-      configurable: true,
-      writable: true,
-    });
-    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-    const { BrowserRouter } = await import("react-router-dom");
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
-    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
-    const view = render(
-      React.createElement(
-        BrowserRouter,
-        null,
+    try {
+      const React = await import("react");
+      Object.defineProperty(globalThis, "React", {
+        value: React,
+        configurable: true,
+        writable: true,
+      });
+      const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+      const { BrowserRouter } = await import("react-router-dom");
+      const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+      const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+      const view = render(
         React.createElement(
-          HoomaFrontendProvider,
-          { transport: { baseUrl: "http://localhost" } },
-          React.createElement(PitchPage),
+          BrowserRouter,
+          null,
+          React.createElement(
+            HoomaFrontendProvider,
+            { transport: { baseUrl: "http://localhost" } },
+            React.createElement(PitchPage),
+          ),
         ),
-      ),
-    );
+      );
 
-    await waitFor(() => assert.ok(resolveQuote));
-    resolveQuote(
-      Response.json({
-        placeId: "place-1",
-        resourceId: "field-1",
-        startsAt: availableSlot.startsAt,
-        endsAt: availableSlot.endsAt,
-        durationMinutes: 60,
-        amountMinor: 5000,
-        currency: "TND",
-        countryCode: "TN",
-        timeZone: "Africa/Tunis",
-      }),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await waitFor(() =>
-      assert.ok(view.getByRole("heading", { name: "Confirm this field reservation" })),
-    );
-    cleanup();
-  } finally {
-    globalThis.fetch = originalFetch;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+      if (originallySelectedMinutes !== 60) {
+        await view.findByText(/no longer available/);
+        assert.equal(quoteCount, 0);
+        assert.ok(view.getByRole("link", { name: "Choose another time" }));
+        cleanup();
+        return;
+      }
+
+      await waitFor(() => assert.ok(resolveQuote));
+      resolveQuote(
+        Response.json({
+          placeId: "place-1",
+          resourceId: "field-1",
+          startsAt: availableSlot.startsAt,
+          endsAt: quoteMinutes === 60 ? availableSlot.endsAt : "2030-06-12T19:30:00.000Z",
+          durationMinutes: quoteMinutes,
+          amountMinor: 5000,
+          currency: "TND",
+          countryCode: "TN",
+          timeZone: "Africa/Tunis",
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (quoteMinutes === 60) {
+        await view.findByRole("heading", { name: "Confirm this field reservation" });
+        assert.equal(view.getAllByText("Choose another time").length, 1);
+        fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
+        assert.equal(dom.window.location.pathname, "/pitch/place-1");
+      } else {
+        await view.findByText(/no longer available/);
+        assert.equal(view.queryByRole("heading", { name: "Confirm this field reservation" }), null);
+      }
+      cleanup();
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const [key, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+      if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+      else Reflect.deleteProperty(globalThis, "React");
+      dom.window.close();
     }
-    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
-    else Reflect.deleteProperty(globalThis, "React");
-    dom.window.close();
-  }
-});
+  });
+}
 
 const availableSlot = {
   resourceId: "field-1",
@@ -125,5 +153,7 @@ const availableSlot = {
     latitude: 36.8,
     longitude: 10.18,
     submissionOrigin: "OWNER",
+    directorySource: "OWNER",
+    hasActiveVerifiedOwnership: true,
   },
 };

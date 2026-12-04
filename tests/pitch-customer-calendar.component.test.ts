@@ -37,10 +37,9 @@ test("customer calendar shows only available times, then starts the existing boo
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  const { pitchCalendarMonth, pitchCalendarToday } =
+  const { pitchCalendarToday } =
     await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
   const date = pitchCalendarToday("Africa/Tunis");
-  const month = pitchCalendarMonth(date);
   const params: string[] = [];
   const startsAt = `${date}T09:00:00.000Z`;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -78,7 +77,7 @@ test("customer calendar shows only available times, then starts the existing boo
 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  const { cleanup, fireEvent, render, waitFor, within } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render, within } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchPlaceAvailability } =
     await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
@@ -102,8 +101,8 @@ test("customer calendar shows only available times, then starts the existing boo
   );
 
   try {
-    await view.findByRole("button", { name: "Book your pitch" });
-    fireEvent.click(view.getByRole("button", { name: "Book your pitch" }));
+    await view.findByRole("button", { name: "Book a pitch" });
+    fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
     await view.findByText("10:00–11:00");
     assert.ok(!view.queryByText("Reserved"), "Reserved times must not render on the public list");
     assert.ok(!view.queryByText("09:00–10:00"), "Occupied time range must not appear");
