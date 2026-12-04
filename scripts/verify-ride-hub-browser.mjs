@@ -203,8 +203,11 @@ try {
   for (const appearance of appearances) {
     const context = await newRideContext({ colorScheme: "dark" });
     await context.addInitScript(
-      (value) => localStorage.setItem("hooma-web-appearance", value),
-      appearance,
+      ({ value, origin }) => {
+        if (window.top === window && location.origin === origin)
+          localStorage.setItem("hooma-web-appearance", value);
+      },
+      { value: appearance, origin: base },
     );
     const page = await context.newPage();
     for (const width of [320, 360, 375, 390, 393, 412, 430])
@@ -503,7 +506,8 @@ try {
     viewport: { width: 393, height: 780 },
     colorScheme: "dark",
   });
-  await tg.addInitScript(() => {
+  await tg.addInitScript((origin) => {
+    if (window.top !== window || location.origin !== origin) return;
     localStorage.setItem("hooma-web-appearance", "system");
     let back = null;
     window.Telegram = {
@@ -533,7 +537,7 @@ try {
       },
     };
     window.invokeFixtureTelegramBack = () => back?.();
-  });
+  }, base);
   const tgPage = await tg.newPage();
   await rendered(tgPage, 393, "system", "telegram-compatible-393-system.png", "Split Gas");
   assert.equal(await tgPage.locator("html").getAttribute("data-telegram-runtime"), "active");
