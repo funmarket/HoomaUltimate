@@ -14,7 +14,6 @@ export class PrismaRideCommunityInteractionRepository implements RideCommunityIn
     const row = await this.db.rideRequest.findFirst({
       where: {
         id: input.requestId,
-        productId: null,
         audienceScope: "COMMUNITY",
         status: "OPEN",
         expiresAt: { gt: new Date() },

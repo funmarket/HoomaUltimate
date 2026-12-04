@@ -171,7 +171,7 @@ async function lockRideOfferForVehiclePhotoMutation(
       departureAt: Date;
     }>
   >(
-    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} AND "productId" IS NULL FOR UPDATE`,
+    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
   );
 
   return rows[0] ?? null;

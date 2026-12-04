@@ -2,6 +2,13 @@ import { z } from "zod";
 import { cashCurrencySchema } from "./money.js";
 import {
   rideContextSchema,
+  rideOfferCreateSchema,
+  rideRequestCreateSchema,
+  publicRideOfferSchema,
+  publicRideRequestSchema,
+  rideOfferForOwnerSchema,
+  rideParticipationSchema,
+  rideRequestForOwnerSchema,
   rideCustomDestinationFields,
   rideOfferCompensationTermsSchema,
   ridePlaceDestinationSchema,
@@ -224,3 +231,123 @@ export const legacyRideIdentitySchema = z
     context: rideContextSchema,
   })
   .transform(({ id, context }) => ({ kind: "LEGACY" as const, id, context }));
+
+export const rideDestinationCatalogueQuerySchema = z.strictObject({
+  product: rideProductIdSchema.refine(
+    (product) => rideProducts[product].policyAvailability === "VALIDATABLE",
+  ),
+  q: z.string().trim().max(100).optional(),
+  cursor: z.string().trim().min(1).max(128).optional(),
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|[1-4][0-9]|50)$/)
+    .transform(Number)
+    .optional(),
+});
+
+export interface RideDestinationCatalogue {
+  readonly items: readonly {
+    readonly placeId: string;
+    readonly name: string;
+    readonly city: string | null;
+    readonly latitude: number;
+    readonly longitude: number;
+  }[];
+  readonly nextCursor: string | null;
+}
+
+const offerV2Fields = rideOfferCreateSchema
+  .omit({
+    context: true,
+    destination: true,
+    compensationTerms: true,
+  })
+  .strict();
+const requestV2Fields = rideRequestCreateSchema
+  .omit({
+    context: true,
+    destination: true,
+    compensationTerms: true,
+  })
+  .strict();
+
+export const rideV2OfferCreateSchema = offerV2Fields.extend({
+  ...rideV2ProductFields,
+  compensationTerms: rideV2OfferTermsSchema,
+});
+export const rideV2RequestCreateSchema = requestV2Fields.extend({
+  ...rideV2ProductFields,
+  compensationTerms: rideV2RequestTermsSchema,
+});
+export const rideV2OfferUpdateSchema = offerV2Fields
+  .omit({ waypoints: true })
+  .partial()
+  .extend({
+    ...rideV2TripPatchSchema.shape,
+    waypoints: rideOfferCreateSchema.shape.waypoints.removeDefault(),
+  });
+export const rideV2RequestUpdateSchema = requestV2Fields
+  .omit({ audience: true })
+  .partial()
+  .extend({
+    ...rideV2TripPatchSchema.shape,
+    audience: rideRequestCreateSchema.shape.audience.removeDefault().optional(),
+  });
+
+export type RideV2OfferFields = z.input<typeof offerV2Fields>;
+export type RideV2RequestFields = z.input<typeof requestV2Fields>;
+export type RideV2OfferCreate = z.input<typeof rideV2OfferCreateSchema>;
+export type RideV2RequestCreate = z.input<typeof rideV2RequestCreateSchema>;
+export type RideV2OfferUpdate = z.output<typeof rideV2OfferUpdateSchema>;
+export type RideV2RequestUpdate = z.output<typeof rideV2RequestUpdateSchema>;
+export type RideV2ProductReadback = {
+  readonly id: string;
+  readonly kind: "V2";
+  readonly trip: RideV2TripInput;
+};
+
+export type RideV2FieldsPatch<T> = { [K in keyof T]?: T[K] | undefined };
+
+export const rideV2ListQuerySchema = z.strictObject({
+  product: rideDestinationCatalogueQuerySchema.shape.product.optional(),
+  destinationPlaceId: z.string().trim().min(1).max(128).optional(),
+  cursor: rideDestinationCatalogueQuerySchema.shape.cursor,
+  limit: rideDestinationCatalogueQuerySchema.shape.limit,
+});
+
+export type RideV2ListQuery = z.output<typeof rideV2ListQuerySchema>;
+
+function rideV2ProjectionFields<T extends z.ZodType>(terms: T) {
+  return { kind: z.literal("V2"), productId: rideProductIdSchema, compensationTerms: terms };
+}
+
+export const publicRideV2OfferSchema = publicRideOfferSchema
+  .omit({ context: true })
+  .extend(rideV2ProjectionFields(rideV2OfferTermsSchema));
+export const publicRideV2RequestSchema = publicRideRequestSchema
+  .omit({ context: true })
+  .extend(rideV2ProjectionFields(rideV2RequestTermsSchema));
+export const ownerRideV2OfferSchema = rideOfferForOwnerSchema.omit({ context: true }).extend({
+  ...rideV2ProjectionFields(rideV2OfferTermsSchema),
+  matchEventId: rideV2MatchIdSchema.nullable(),
+});
+export const ownerRideV2RequestSchema = rideRequestForOwnerSchema.omit({ context: true }).extend({
+  ...rideV2ProjectionFields(rideV2RequestTermsSchema),
+  matchEventId: rideV2MatchIdSchema.nullable(),
+});
+export type PublicRideV2Offer = z.output<typeof publicRideV2OfferSchema>;
+export type PublicRideV2Request = z.output<typeof publicRideV2RequestSchema>;
+export type OwnerRideV2Offer = z.output<typeof ownerRideV2OfferSchema>;
+export type OwnerRideV2Request = z.output<typeof ownerRideV2RequestSchema>;
+export type RideV2Page<T> = { readonly items: T[]; readonly nextCursor: string | null };
+
+export const mineRideV2OfferSchema = publicRideV2OfferSchema.extend({
+  participationCount: z.number().int().nonnegative(),
+});
+export const rideV2ParticipationForPassengerSchema = rideParticipationSchema.extend({
+  offer: publicRideV2OfferSchema,
+});
+export type MineRideV2Offer = z.output<typeof mineRideV2OfferSchema>;
+export type RideV2ParticipationForPassenger = z.output<
+  typeof rideV2ParticipationForPassengerSchema
+>;
