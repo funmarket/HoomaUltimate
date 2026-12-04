@@ -15,6 +15,7 @@ import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
 import { createRideCommunityInteractionRouter } from "../../modules/rides/http/ride-community-interaction.routes.js";
+import { createLocationMemberRouter } from "../../modules/geolocation/http/location.routes.js";
 import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js";
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
@@ -123,6 +124,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/fundraising",
     createFundraisingMemberRouter(container.fundraisingService, container.fundraisingMediaService),
   );
+  router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use("/rides", createRideMemberRouter(container.rideService));
   router.use(
     "/rides",

@@ -102,7 +102,7 @@ import {
 } from "../modules/rides/infrastructure/prisma-ride.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
-import { OpenStreetMapRideLocationProvider } from "../modules/rides/infrastructure/openstreetmap-ride-location.provider.js";
+import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
@@ -459,7 +459,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
   const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
-  const rideLocationProvider = new OpenStreetMapRideLocationProvider({
+  const locationProvider = new OpenStreetMapLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
     userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
     redis,
@@ -475,7 +475,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userPresentationReader,
     rideVehiclePhotoRepository,
     storage,
-    rideLocationProvider,
+    locationProvider,
     rideReferenceReader,
   );
   const rideCommunityInteractionService = new RideCommunityInteractionService(
@@ -549,6 +549,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     fundraisingService,
     fundraisingMediaService,
     helpTaxonomyService,
+    locationProvider,
     rideService,
     rideCommunityInteractionService,
     userNotificationService,

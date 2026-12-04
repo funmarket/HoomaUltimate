@@ -1,4 +1,4 @@
-export type RideLocationDiagnostic = {
+export type LocationDiagnostic = {
   readonly provider: "openstreetmap";
   readonly operation: "search" | "reverse";
   readonly category:
@@ -8,9 +8,9 @@ export type RideLocationDiagnostic = {
 
 // Only these bounded facts may cross the provider boundary. Never retain the
 // request URL, query, coordinates, credentials, raw body or original exception.
-export class RideLocationProviderError extends Error {
-  constructor(readonly diagnostic: RideLocationDiagnostic) {
-    super("Ride location provider request failed");
-    this.name = "RideLocationProviderError";
+export class LocationProviderError extends Error {
+  constructor(readonly diagnostic: LocationDiagnostic) {
+    super("Location provider request failed");
+    this.name = "LocationProviderError";
   }
 }

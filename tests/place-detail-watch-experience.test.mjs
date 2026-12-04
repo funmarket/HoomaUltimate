@@ -131,9 +131,11 @@ test("Place detail keeps owner management contextual instead of a dominant dange
 test("Place detail map action keeps coordinates optional", () => {
   const detail = source("packages/frontend/src/places/PlaceDetailPage.tsx");
 
-  assert.match(detail, /place\.latitude != null && place\.longitude != null/);
-  assert.match(detail, /\[place\.address, place\.houma, place\.city\]\.filter\(Boolean\)/);
-  assert.match(detail, /google\.com\/maps\/search/);
+  assert.match(detail, /href=\{openStreetMapHref\(place\)\}/);
+  const mapLink = source("packages/frontend/src/places/place-map-location.ts");
+  assert.match(mapLink, /hasMapCoordinates\(place\)/);
+  assert.match(mapLink, /openstreetmap\.org\/search/);
+  assert.doesNotMatch(detail, /google\.com\/maps/);
 });
 
 test("Place detail first paint is independent from bounded Watch event pagination", () => {
