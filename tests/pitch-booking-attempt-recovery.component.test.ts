@@ -50,7 +50,7 @@ test("a booking retry after auth return and availability reload reuses its accou
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
         durationMinutes: 60,
-        amountMinor: 0,
+        amountMinor: 5000,
         currency: "TND",
         countryCode: "TN",
         timeZone: "Africa/Tunis",
@@ -93,11 +93,20 @@ test("a booking retry after auth return and availability reload reuses its accou
 
     let view = renderPitch();
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
-    fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
+    fireEvent.change(await view.findByLabelText("Payment arrangement"), {
+      target: { value: "CASH" },
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Reserve with Cash" }));
     await waitFor(() => assert.ok(view.getByRole("alert")));
     assert.equal(bookingRequests.length, 1);
     const committedAttemptKey = bookingRequests[0]?.idempotencyKey;
     assert.equal(new URL(dom.window.location.href).searchParams.get("bookResource"), "field-1");
+    fireEvent.change(view.getByLabelText("Payment arrangement"), {
+      target: { value: "PAY_BY_PHONE" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
+    assert.ok(await view.findByText(/check your original reservation before confirming/i));
+    assert.equal(bookingRequests.length, 1);
 
     cleanup();
     view = renderPitch();
@@ -105,6 +114,7 @@ test("a booking retry after auth return and availability reload reuses its accou
     fireEvent.click(await view.findByRole("button", { name: "Retry reservation" }));
     await waitFor(() => assert.equal(bookingRequests.length, 2));
     assert.equal(bookingRequests[1]?.idempotencyKey, committedAttemptKey);
+    assert.equal(bookingRequests[1]?.paymentMethod, "CASH");
     await waitFor(() =>
       assert.ok(view.getByText("Your reservation is confirmed or already recorded.")),
     );
@@ -118,6 +128,100 @@ test("a booking retry after auth return and availability reload reuses its accou
     }
     if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
     else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
+test("recovery guards the exact interval of a calendar booking across a clock change", async () => {
+  const { expandPitchScheduleInterval } = await import("@hooma/domain/pitch");
+  const { renderHook, act, cleanup } = await import("@testing-library/react");
+  const { usePitchBookingRecovery } =
+    await import("../packages/frontend/src/pitch/usePitchBookingRecovery.ts");
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/pitch" });
+  const keys = ["window", "document", "navigator", "HTMLElement"];
+  const previous = keys.map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  );
+  try {
+    for (const key of keys) {
+      Object.defineProperty(globalThis, key, {
+        configurable: true,
+        value: (dom.window as unknown as Record<string, unknown>)[key],
+      });
+    }
+    const timeZone = "America/Los_Angeles";
+    const interval = (startMinute: number, endMinute: number) => {
+      const result = expandPitchScheduleInterval({
+        venueDate: "2027-11-07",
+        timeZone,
+        startMinute,
+        endMinute,
+      });
+      assert.ok(result);
+      return {
+        startsAt: result.startsAt.toISOString(),
+        expectedSession: { endsAt: result.endsAt.toISOString(), timeZone },
+      };
+    };
+    const base = {
+      placeId: "place-1",
+      resourceId: "field-1",
+      userId: "account-a",
+      durationMinutes: 60,
+      paymentMethod: "PAY_BY_PHONE" as const,
+    };
+    const booked = { ...base, ...interval(30, 90) };
+    const overlaps = { ...base, ...interval(90, 150) };
+    const adjacent = { ...base, ...interval(150, 210) };
+    const endsAtStoredStart = {
+      ...base,
+      startsAt: "2027-11-07T06:30:00.000Z",
+    };
+    assert.equal(booked.expectedSession.endsAt, "2027-11-07T09:30:00.000Z");
+    assert.equal(overlaps.startsAt, "2027-11-07T08:30:00.000Z");
+    const noop = () => undefined;
+    type HookArgs = Parameters<typeof usePitchBookingRecovery>[0];
+    const args: HookArgs = {
+      hoomaApi: { identity: { meOptional: async () => null } } as HookArgs["hoomaApi"],
+      bookingApi: {} as HookArgs["bookingApi"],
+      protectedError: (_reason, fallback) => fallback,
+      quoteRequestSequence: { current: 0 },
+      bookingRequestSequence: { current: 0 },
+      currentSearchContext: { current: "" },
+      bookingAttemptKeys: { current: new Map() },
+      setBookingError: noop,
+      setBookingMessage: noop,
+      setCreatedBookingId: noop,
+      setPendingSlot: noop,
+      setAvailability: noop,
+      setQuotedBooking: noop,
+    };
+    const view = renderHook(() => usePitchBookingRecovery(args));
+    const bookingKey = "d1b1f752-f2d2-4840-8eb3-508e751c39aa";
+    await act(async () => view.result.current.rememberAttempt(booked, bookingKey));
+    assert.equal(view.result.current.hasUnresolvedAttempt(overlaps), true);
+    assert.equal(
+      view.result.current.hasUnresolvedAttempt({ ...overlaps, paymentMethod: "CASH" }),
+      true,
+    );
+    assert.equal(view.result.current.hasUnresolvedAttempt(adjacent), false);
+    assert.equal(view.result.current.hasUnresolvedAttempt(endsAtStoredStart), false);
+    assert.equal(
+      view.result.current.hasUnresolvedAttempt({ ...overlaps, resourceId: "another-field" }),
+      false,
+    );
+    await act(async () => {
+      view.result.current.rejectChangedQuote(booked, bookingKey);
+      view.result.current.rememberAttempt(overlaps, bookingKey);
+    });
+    assert.equal(view.result.current.hasUnresolvedAttempt(booked), true);
+  } finally {
+    cleanup();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
     dom.window.close();
   }
 });

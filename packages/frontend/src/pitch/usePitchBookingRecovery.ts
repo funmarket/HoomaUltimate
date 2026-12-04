@@ -6,6 +6,7 @@ import type {
   PitchAvailabilitySearchResult,
 } from "@hooma/contracts/pitch";
 import type { HoomaApi } from "../api";
+import { HoomaApiError } from "../http";
 import type { PitchApi } from "./api";
 import {
   clearPitchBookingAttemptKey,
@@ -18,8 +19,17 @@ import {
   type PitchBookingRecoveryAttempt,
 } from "./pitch-booking-attempt";
 
+import { isDefinitePitchBookingRejection } from "./pitch-booking-interaction";
+
 type QuotedBooking = { readonly slot: PitchAvailableSlot; readonly quote: PitchRentalQuote };
 type ProtectedError = (reason: unknown, fallback: string) => string;
+
+function attemptEnd(input: PitchBookingAttemptInput, start: number): number {
+  // Venue-clock duration can differ from elapsed time on a daylight-saving transition.
+  return input.expectedSession
+    ? Date.parse(input.expectedSession.endsAt)
+    : start + input.durationMinutes * 60_000;
+}
 
 export function usePitchBookingRecovery({
   hoomaApi,
@@ -74,6 +84,23 @@ export function usePitchBookingRecovery({
       current = false;
     };
   }, [hoomaApi]);
+
+  function hasUnresolvedAttempt(input: PitchBookingAttemptInput): boolean {
+    if (!input.userId) return false;
+    const start = Date.parse(input.startsAt);
+    const end = attemptEnd(input, start);
+    const stored = getPitchBookingRecoveryAttempts(input.userId, getPitchBookingAttemptStorage());
+    return [...attempts, ...stored].some(({ input: previous }) => {
+      const previousStart = Date.parse(previous.startsAt);
+      return (
+        previous.userId === input.userId &&
+        previous.placeId === input.placeId &&
+        previous.resourceId === input.resourceId &&
+        previousStart < end &&
+        attemptEnd(previous, previousStart) > start
+      );
+    });
+  }
 
   function rememberAttempt(input: PitchBookingAttemptInput, idempotencyKey: string) {
     if (!input.userId) return;
@@ -183,6 +210,7 @@ export function usePitchBookingRecovery({
         durationMinutes: input.durationMinutes,
         idempotencyKey,
         ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+        ...(input.expectedSession ? { expectedSession: input.expectedSession } : {}),
         ...(input.expectedAmountMinor !== undefined && input.expectedCurrency
           ? {
               expectedAmountMinor: input.expectedAmountMinor,
@@ -213,7 +241,12 @@ export function usePitchBookingRecovery({
         requestSequence === bookingRequestSequence.current &&
         requestContext === currentSearchContext.current
       ) {
-        setBookingError(protectedError(reason, "Unable to check this reservation yet"));
+        if (isDefinitePitchBookingRejection(reason)) rejectChangedQuote(input, idempotencyKey);
+        if (reason instanceof HoomaApiError && reason.code === "PITCH_SLOT_UNAVAILABLE") {
+          setBookingError("The selected session is no longer available. Choose another time.");
+        } else {
+          setBookingError(protectedError(reason, "Unable to check this reservation yet"));
+        }
       }
     } finally {
       if (requestSequence === bookingRequestSequence.current) setPendingAttemptKey(null);
@@ -243,6 +276,7 @@ export function usePitchBookingRecovery({
     attempts,
     pendingAttemptKey,
     changedQuotes,
+    hasUnresolvedAttempt,
     rememberAttempt,
     completeBooking,
     rejectChangedQuote,

@@ -13,6 +13,7 @@ import type {
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
   PitchPublicCalendarMonth,
+  PitchPublicAvailability,
   PitchPublicCalendarSchedule,
   PitchManagementState,
   PitchPlaceSuggestionInput,
@@ -21,6 +22,8 @@ import type {
   ManagedPitchApprovedState,
   PitchResourceCreateInput,
   PitchResourceSummary,
+  PitchResourceScheduleEntry,
+  PitchResourceScheduleSummary,
   PitchResourceUpdateInput,
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
@@ -89,6 +92,11 @@ export function createPitchApi(transport: HoomaTransport) {
         `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
         { method: "POST", body: JSON.stringify(input) },
       ),
+    getPublicAvailability: (placeId: string, resourceId: string, from: string, days = 7) =>
+      request<PitchPublicAvailability>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/availability?from=${encodeURIComponent(from)}&days=${days}`,
+      ),
     getPublicCalendarMonth: (placeId: string, resourceId: string, month: string) =>
       request<PitchPublicCalendarMonth>(
         transport,
@@ -123,6 +131,17 @@ export function createPitchApi(transport: HoomaTransport) {
               }),
             },
           );
+          if (
+            input.expectedSession &&
+            (quote.timeZone !== input.expectedSession.timeZone ||
+              Date.parse(quote.endsAt) !== Date.parse(input.expectedSession.endsAt))
+          ) {
+            throw new HoomaApiError(
+              "The selected session is no longer available. Choose another time.",
+              409,
+              "PITCH_SLOT_UNAVAILABLE",
+            );
+          }
           return { kind: "PRICE_CHANGED" as const, quote };
         }
         throw error;
@@ -177,6 +196,22 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}`,
         { method: "DELETE" },
+      ),
+    getResourceSchedule: (placeId: string, resourceId: string, signal?: AbortSignal) =>
+      request<readonly PitchResourceScheduleSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+        signal ? { signal } : undefined,
+      ),
+    replaceResourceSchedule: (
+      placeId: string,
+      resourceId: string,
+      entries: readonly PitchResourceScheduleEntry[],
+    ) =>
+      request<readonly PitchResourceScheduleSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+        { method: "PUT", body: JSON.stringify(entries) },
       ),
     getResourcePricing: (placeId: string, resourceId: string) =>
       request<PitchResourcePricingSummary>(

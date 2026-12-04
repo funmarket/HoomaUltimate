@@ -11,6 +11,7 @@ import type {
   PitchSearchCandidate,
   PitchSearchBooking,
   PitchSearchRepository,
+  PitchSearchSnapshot,
   PitchSearchSchedule,
 } from "../application/pitch-search.repository.js";
 
@@ -99,23 +100,37 @@ function directorySourceWhere(
 export class PrismaPitchSearchRepository implements PitchSearchRepository {
   constructor(private readonly db: PrismaClient) {}
 
+  withReadSnapshot<T>(read: (repository: PitchSearchSnapshot) => Promise<T>): Promise<T> {
+    return this.db.$transaction((tx) => read(new PrismaPitchSearchSnapshot(tx)), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  }
+}
+
+class PrismaPitchSearchSnapshot implements PitchSearchSnapshot {
+  constructor(private readonly db: Prisma.TransactionClient) {}
+
   async listCandidates(query: PitchAvailabilitySearchQuery) {
     const placeWhere: Prisma.PlaceWhereInput = {
       ...(query.placeId ? { id: query.placeId } : {}),
       moderationStatus: "APPROVED",
       archivedAt: null,
       timezone: { not: null },
-      ...(query.source !== undefined ? directorySourceWhere(query.source) : {}),
       ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
       ...(query.houma ? { houma: { contains: query.houma, mode: "insensitive" } } : {}),
-      ...(query.q
-        ? {
-            OR: ["name", "address", "city", "houma"].map((field) => ({
-              [field]: { contains: query.q, mode: "insensitive" },
-            })) as Prisma.PlaceWhereInput[],
-          }
-        : {}),
-      ...locationBounds(query),
+      AND: [
+        ...(query.source === undefined ? [] : [directorySourceWhere(query.source)]),
+        ...(query.q
+          ? [
+              {
+                OR: ["name", "address", "city", "houma"].map((field) => ({
+                  [field]: { contains: query.q, mode: "insensitive" },
+                })) as Prisma.PlaceWhereInput[],
+              },
+            ]
+          : []),
+        locationBounds(query),
+      ],
     };
     const where: Prisma.PitchResourceWhereInput = {
       archivedAt: null,

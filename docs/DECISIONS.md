@@ -648,15 +648,17 @@ ownership, a second Place, or operational authority.
 
 ## ADR-071 — Pitch public calendar uses privacy-safe availability projections
 
-**Decision:** The customer Pitch detail calendar uses a Pitch-owned public month projection with
+**Decision:** Pitch retains a public month projection with
 only per-date availability state and open-slot count, plus a selected-day schedule projection with
 `AVAILABLE`, `OCCUPIED`, `BLOCKED`, `ELAPSED`, `UNAVAILABLE`, and `CLOSED` states. Only available
 slots expose resolved hourly rate, complete slot price, and currency. Public responses expose no
 reservation identity, customer, payment state/method, or internal block reason. Both month and day
-projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy;
-resource-specific availability search reads the selected resource directly. Reserve links carry the
-selected venue, field, date, and time into the existing authoritative quote and booking flow, which
-still requires explicit customer confirmation. The owner calendar remains the authorized view for
+projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy.
+The simplified customer picker uses the available-only date-range projection instead; the month and
+day endpoints retain their existing contracts. Resource-specific availability search reads the selected
+resource directly. Reserve links carry the venue, field, venue-local date, exact start and end
+instants, duration, and original venue time zone through account continuation. The existing search and authoritative quote
+must match that exact session before explicit customer confirmation. The owner calendar remains the authorized view for
 booking and payment operations and displays current hourly and full-slot prices for available slots;
 booked amounts remain their persisted quote snapshots. The shared calendar-grid presentation
 retains theme tokens and semantic status colors.

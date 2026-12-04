@@ -38,30 +38,37 @@ export type PitchCalendarSource = {
   readonly rateRules: readonly PitchRateRule[];
 };
 
+export type PitchCalendarRange = {
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+};
+
+export type PitchPublicCalendarSnapshot = {
+  readonly source: PitchCalendarSource;
+  readonly conflicts: {
+    readonly bookings: readonly PitchCalendarConflictWindow[];
+    readonly blocks: readonly PitchCalendarConflictWindow[];
+  };
+};
+
+export type PitchOwnerCalendarSnapshot = {
+  readonly source: PitchCalendarSource;
+  readonly events: {
+    readonly bookings: readonly PitchCalendarBooking[];
+    readonly blocks: readonly PitchCalendarBlock[];
+  };
+};
+
 export interface PitchCalendarRepository {
-  findPublicCalendarSource(
+  readPublicCalendar(
     placeId: string,
     resourceId: string,
-  ): Promise<PitchCalendarSource | null>;
-  findOwnerCalendarSource(
+    range: PitchCalendarRange,
+  ): Promise<PitchPublicCalendarSnapshot | null>;
+  readOwnerCalendar(
     userId: string,
     placeId: string,
     resourceId: string,
-  ): Promise<PitchCalendarSource | null>;
-  listPublicCalendarConflicts(
-    resourceId: string,
-    startsAt: Date,
-    endsAt: Date,
-  ): Promise<{
-    readonly bookings: readonly PitchCalendarConflictWindow[];
-    readonly blocks: readonly PitchCalendarConflictWindow[];
-  }>;
-  listCalendarEvents(
-    resourceId: string,
-    startsAt: Date,
-    endsAt: Date,
-  ): Promise<{
-    readonly bookings: readonly PitchCalendarBooking[];
-    readonly blocks: readonly PitchCalendarBlock[];
-  }>;
+    range: PitchCalendarRange,
+  ): Promise<PitchOwnerCalendarSnapshot | null>;
 }

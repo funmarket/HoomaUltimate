@@ -1,88 +1,88 @@
-import type {
-  PitchPublicCalendarSchedule,
-  PitchPublicCalendarTimedSlot,
-} from "@hooma/contracts/pitch";
+import { useId, useState } from "react";
+import type { PitchPublicAvailabilityDay } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
 import { pitchCalendarBookingPath } from "./pitch-calendar-booking-path";
 
-function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
-  switch (slot.status) {
-    case "AVAILABLE":
-      return "Available";
-    case "OCCUPIED":
-      return "Reserved";
-    case "BLOCKED":
-      return "Blocked";
-    case "ELAPSED":
-      return "Past time";
-    case "UNAVAILABLE":
-      return "Unavailable";
-    case "CLOSED":
-      return "Closed";
-  }
-}
-
 export function PitchPublicCalendarDaySchedule({
   placeId,
-  schedule,
-  loading,
+  day,
+  resourceId,
+  resourceName,
+  timeZone,
 }: {
   readonly placeId: string;
-  readonly schedule: PitchPublicCalendarSchedule | null;
-  readonly loading: boolean;
+  readonly day: PitchPublicAvailabilityDay | undefined;
+  readonly resourceId: string;
+  readonly resourceName: string;
+  readonly timeZone: string | null;
 }) {
-  if (loading) {
-    return (
-      <p className="muted" role="status">
-        Loading the field schedule…
-      </p>
-    );
-  }
-  if (!schedule) return <p className="muted">No field schedule is available for this date.</p>;
-  if (!schedule.slots.length) {
-    return <p className="muted">No scheduled times for this field on this date.</p>;
-  }
+  const priceId = useId();
+  const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  if (!day) return <p className="muted">No field schedule is available for this date.</p>;
+  const available = day.slots;
+  const selected = available.find((slot) => slot.startsAt === selectedStart);
   return (
-    <div className="pitch-public-day-schedule" aria-label={`${schedule.resourceName} schedule`}>
-      {schedule.timeZone ? (
-        <p className="muted">Times shown in venue time · {schedule.timeZone}</p>
-      ) : null}
-      {schedule.slots.map((slot, index) => {
-        const hasTime = "localStart" in slot;
-        const key =
-          "startsAt" in slot ? `${slot.startsAt}:${slot.status}` : `${slot.status}:${index}`;
-        return (
-          <article
-            className={`pitch-public-day-slot pitch-public-day-slot--${slot.status.toLowerCase()}`}
-            key={key}
-          >
-            <div className="pitch-public-day-slot__heading">
-              <strong>{hasTime ? `${slot.localStart}–${slot.localEnd}` : ""}</strong>
-              <span>{statusLabel(slot)}</span>
-            </div>
-            {slot.status === "AVAILABLE" ? (
-              <div className="pitch-public-day-slot__pricing">
-                <span>
-                  Hourly rate: {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)}{" "}
-                  {slot.currency} / hour
-                </span>
+    <div className="pitch-public-day-schedule" aria-label={`${resourceName} schedule`}>
+      {available.length === 0 ? (
+        <p className="muted">No available times. Try later dates.</p>
+      ) : (
+        <>
+          <div className="pitch-public-day-slots">
+            {available.map((slot, index) => {
+              const label = `${slot.localStart}–${slot.localEnd}`;
+              return (
+                <button
+                  type="button"
+                  aria-label={`Select ${label}`}
+                  aria-describedby={`${priceId}-${index}`}
+                  aria-pressed={selected?.startsAt === slot.startsAt}
+                  className="hooma-outline-control pitch-public-day-slot"
+                  key={slot.startsAt}
+                  onClick={() => setSelectedStart(slot.startsAt)}
+                >
+                  <span className="pitch-public-day-slot__heading">
+                    <strong>{label}</strong>
+                    <span className="pitch-slot-available" aria-hidden="true" />
+                  </span>
+                  <span className="pitch-public-day-slot__pricing" id={`${priceId}-${index}`}>
+                    <strong>
+                      {formatPitchHourlyRate(slot.slotPriceMinor, slot.currency)} {slot.currency}
+                    </strong>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pitch-rental-continuation">
+            <div className="pitch-rental-selection">
+              <span>{selected ? "1 slot selected" : "Select a time"}</span>
+              {selected ? (
                 <strong>
-                  Slot total: {formatPitchHourlyRate(slot.slotPriceMinor, slot.currency)}{" "}
-                  {slot.currency}
+                  {formatPitchHourlyRate(selected.slotPriceMinor, selected.currency)}{" "}
+                  {selected.currency}
                 </strong>
-              </div>
-            ) : null}
-            {slot.status === "AVAILABLE" ? (
+              ) : null}
+            </div>
+            {selected && timeZone ? (
               <a
-                className="pitch-public-day-slot__reserve"
-                href={pitchCalendarBookingPath(placeId, schedule.date, schedule.resourceId, slot)}
+                className="hooma-outline-control hooma-outline-control--primary pitch-booking-step__primary"
+                href={pitchCalendarBookingPath(placeId, day.date, resourceId, selected, timeZone)}
               >
-                Reserve this time
+                Next step
               </a>
-            ) : null}
-          </article>
-        );
-      })}
+            ) : (
+              <button
+                className="hooma-outline-control pitch-booking-step__primary"
+                type="button"
+                disabled
+              >
+                Next step
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {timeZone ? <small className="muted">Times shown in venue time · {timeZone}</small> : null}
     </div>
   );
 }

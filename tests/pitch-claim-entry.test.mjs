@@ -41,7 +41,9 @@ test("Pitch management is contextual and does not contain a second ownership sys
   const manage = source("packages/frontend/src/pitch/PitchManagePage.tsx");
   const onboarding = source("packages/frontend/src/pitch/PitchCapabilityOnboarding.tsx");
 
-  assert.match(manage, /new URLSearchParams\(window\.location\.search\)\.get\("placeId"\)/);
+  assert.match(manage, /useSearchParams\(\)/);
+  assert.match(manage, /params\.get\("placeId"\)/);
+  assert.match(manage, /<PitchManagement key=\{placeId/);
   assert.match(manage, /api\.manage\(placeId\)/);
   assert.doesNotMatch(manage, /createPlacesApi|claimOwnership|ownershipStatus/);
   assert.match(manage, /<PitchCapabilityOnboarding/);

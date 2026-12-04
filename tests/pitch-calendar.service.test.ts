@@ -1,68 +1,60 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { PitchCalendarRepository } from "../apps/api/src/modules/pitch/application/pitch-calendar.repository.js";
+import type {
+  PitchCalendarRepository,
+  PitchCalendarSource,
+} from "../apps/api/src/modules/pitch/application/pitch-calendar.repository.js";
 import { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
 
 function repository(overrides: Partial<PitchCalendarRepository> = {}): PitchCalendarRepository {
+  const source: PitchCalendarSource = {
+    resourceId: "field-1",
+    placeId: "place-1",
+    resourceName: "North field",
+    slotDurationMinutes: 60,
+    baseRateMinor: 12_000,
+    currency: "TND",
+    countryCode: "TN",
+    resourceArchived: false,
+    pitchApproved: true,
+    timeZone: "America/New_York",
+    schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
+    rateRules: [{ weekday: "SUNDAY", startMinute: 180, endMinute: 240, priceMinor: 18_000 }],
+  };
   return {
-    findPublicCalendarSource: async () => ({
-      resourceId: "field-1",
-      placeId: "place-1",
-      resourceName: "North field",
-      slotDurationMinutes: 60,
-      baseRateMinor: 12_000,
-      currency: "TND",
-      countryCode: "TN",
-      resourceArchived: false,
-      pitchApproved: true,
-      timeZone: "America/New_York",
-      schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
-      rateRules: [{ weekday: "SUNDAY", startMinute: 180, endMinute: 240, priceMinor: 18_000 }],
-    }),
-    listPublicCalendarConflicts: async () => ({ bookings: [], blocks: [] }),
-    findOwnerCalendarSource: async () => ({
-      resourceId: "field-1",
-      placeId: "place-1",
-      resourceName: "North field",
-      slotDurationMinutes: 60,
-      baseRateMinor: 12_000,
-      currency: "TND",
-      countryCode: "TN",
-      resourceArchived: false,
-      pitchApproved: true,
-      timeZone: "America/New_York",
-      schedules: [{ weekday: "SUNDAY", startMinute: 0, endMinute: 240 }],
-      rateRules: [{ weekday: "SUNDAY", startMinute: 180, endMinute: 240, priceMinor: 18_000 }],
-    }),
-    listCalendarEvents: async () => ({
-      bookings: [
-        {
-          id: "booking-paid-unknown",
-          status: "ACTIVE",
-          startsAt: new Date("2026-03-08T05:00:00.000Z"),
-          endsAt: new Date("2026-03-08T06:00:00.000Z"),
-          quotedPriceMinor: 12_000,
-          quotedCurrency: "TND",
-          paymentStatus: "UNPAID",
-        },
-        {
-          id: "booking-free",
-          status: "ACTIVE",
-          startsAt: new Date("2026-03-15T05:00:00.000Z"),
-          endsAt: new Date("2026-03-15T06:00:00.000Z"),
-          quotedPriceMinor: 0,
-          quotedCurrency: "TND",
-          paymentStatus: "NOT_REQUIRED",
-        },
-      ],
-      blocks: [
-        {
-          id: "block-1",
-          startsAt: new Date("2026-03-16T14:00:00.000Z"),
-          endsAt: new Date("2026-03-16T15:00:00.000Z"),
-          reason: "MAINTENANCE",
-        },
-      ],
+    readPublicCalendar: async () => ({ source, conflicts: { bookings: [], blocks: [] } }),
+    readOwnerCalendar: async () => ({
+      source,
+      events: {
+        bookings: [
+          {
+            id: "booking-paid-unknown",
+            status: "ACTIVE",
+            startsAt: new Date("2026-03-08T05:00:00.000Z"),
+            endsAt: new Date("2026-03-08T06:00:00.000Z"),
+            quotedPriceMinor: 12_000,
+            quotedCurrency: "TND",
+            paymentStatus: "UNPAID",
+          },
+          {
+            id: "booking-free",
+            status: "ACTIVE",
+            startsAt: new Date("2026-03-15T05:00:00.000Z"),
+            endsAt: new Date("2026-03-15T06:00:00.000Z"),
+            quotedPriceMinor: 0,
+            quotedCurrency: "TND",
+            paymentStatus: "NOT_REQUIRED",
+          },
+        ],
+        blocks: [
+          {
+            id: "block-1",
+            startsAt: new Date("2026-03-16T14:00:00.000Z"),
+            endsAt: new Date("2026-03-16T15:00:00.000Z"),
+            reason: "MAINTENANCE",
+          },
+        ],
+      },
     }),
     ...overrides,
   };
@@ -128,9 +120,7 @@ test("Pitch owner day view carries backend payment state with availability and b
 });
 
 test("Pitch owner calendar fails closed when its resource is not in the owner's Place", async () => {
-  const service = new PitchCalendarService(
-    repository({ findOwnerCalendarSource: async () => null }),
-  );
+  const service = new PitchCalendarService(repository({ readOwnerCalendar: async () => null }));
   await assert.rejects(
     service.getMonth("member", "place-1", "field-1", { month: "2026-03" }),
     (error: unknown) =>

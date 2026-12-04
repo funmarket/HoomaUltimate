@@ -11,13 +11,17 @@ test("Pitch owns watch eligibility and lifecycle while Notifications only persis
     read("apps/worker/src/main.ts"),
   ]);
   assert.match(pitch, /calculatePitchRentalQuote/);
-  assert.match(pitch, /pitchAvailabilityWatch\.updateMany/);
+  assert.match(pitch, /database\.\$transaction/);
+  assert.match(pitch, /tx\.pitchAvailabilityWatch\.updateManyAndReturn/);
+  assert.match(pitch, /notifier\.writeInTransaction\(tx,/);
   assert.match(pitch, /lockPitchResourceRow/);
   assert.doesNotMatch(
     notifications,
     /pitchResource|pitchAvailabilityWatch|calculatePitchRentalQuote/,
   );
-  assert.match(notifications, /tx\.userNotification\.upsert/);
+  assert.match(notifications, /tx\.userNotification\.createMany/);
+  assert.match(notifications, /skipDuplicates: true/);
+  assert.ok(notifications.includes("pitch-slot-available:${watch.watchId}"));
   assert.match(
     main,
     /createPitchSlotReleasedHandler\(database, createPitchAvailabilityWatchNotifier\(\)\)/,

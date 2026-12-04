@@ -103,6 +103,14 @@ export function PitchListingEditPage() {
             <p>Update the public venue details. Pitch ownership and operations stay separate.</p>
           </div>
         </header>
+        {editorState?.role === "VERIFIED_OWNER" ? (
+          <a
+            className="hooma-outline-control hooma-outline-control--primary"
+            href={`/pitch/manage?placeId=${encodeURIComponent(place.id)}#pitch-booking-setup-title`}
+          >
+            Set up bookings
+          </a>
+        ) : null}
         {editorState?.role !== "PLATFORM_ADMIN" ? (
           <form
             className="pitch-listing-summary-editor panel"

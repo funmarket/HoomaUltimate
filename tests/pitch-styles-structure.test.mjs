@@ -21,7 +21,7 @@ function normalize(node) {
   throw new Error(`Unexpected CSS node ${node.type}`);
 }
 
-test("Pitch style segments compile in the exact pre-extraction cascade order", async () => {
+test("Pitch style segments preserve the ordered cascade after removing unused selectors", async () => {
   const pitchEntry = new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url);
   const detailEntry = new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url);
   const [pitchIndex, detailIndex, frontendIndex] = await Promise.all([
@@ -64,10 +64,16 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 295);
+  // Preserve the exact ordered cascade after removing the old public booking heading rules
+  // and the unused pricing base selector from the three existing selector lists.
+  assert.doesNotMatch(
+    JSON.stringify(cascade),
+    /pitch-place-availability__heading|pitch-rate-form__base/,
+  );
+  assert.equal(cascade.length, 290);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "25bce8d7ea673f2ce4149ebe6fb33ebfc325d6de8f97ff4efe67337545c35465",
-    "ordered selectors, declarations, media blocks, and cascade match the pre-extraction source",
+    "ce0cf85227df070d7282089556022e2b7b455ee3eb924f1d354c9ab949e51704",
+    "ordered surviving selectors, declarations, and media blocks retain their exact cascade",
   );
 });

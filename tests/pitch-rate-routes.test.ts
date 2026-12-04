@@ -87,6 +87,8 @@ test("Pitch resource pricing routes enforce contracts and use the authenticated 
           body: JSON.stringify({
             baseRateMinor: 1500,
             currency: "EUR",
+            slotDurationMinutes: 90,
+            expectedRevision: "a".repeat(64),
             rules: [{ weekday: "SATURDAY", startMinute: 600, endMinute: 720, priceMinor: 1800 }],
           }),
         })
@@ -117,6 +119,8 @@ test("Pitch resource pricing routes enforce contracts and use the authenticated 
         { method: "get", userId: "verified-owner", placeId: "place-1", resourceId: "missing" },
       ],
     );
+    assert.equal(calls[1]?.input?.slotDurationMinutes, 90);
+    assert.equal(calls[1]?.input?.expectedRevision, "a".repeat(64));
     assert.deepEqual(calls[1]?.input?.rules, [
       { weekday: "SATURDAY", startMinute: 600, endMinute: 720, priceMinor: 1800 },
     ]);
