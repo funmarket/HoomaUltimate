@@ -110,7 +110,7 @@ export class PrismaStadiumClassificationRepository implements StadiumClassificat
           placeId: place.id,
           kind: "STADIUM",
           applicantUserId: actorUserId,
-          summary: input.evidence,
+          summary: `${input.sourceUrl}\n\n${input.evidence}`,
         },
         select: { id: true },
       });

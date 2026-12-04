@@ -4,6 +4,9 @@ import {
   STADIUM_EVIDENCE_MIN_LENGTH,
   STADIUM_PLACE_QUERY_MAX_LENGTH,
   STADIUM_PLACE_QUERY_MIN_LENGTH,
+  STADIUM_SOURCE_URL_MAX_LENGTH,
+  stadiumSourceUrlSchema,
+  stadiumSubmissionSchema,
   type StadiumPlaceOption,
   type StadiumReviewItem,
 } from "@hooma/contracts/places";
@@ -124,8 +127,19 @@ export function StadiumCatalogue({ api }: { readonly api: PlatformAdminApi["stad
   const [places, setPlaces] = useState<StadiumPlaceOption[]>([]);
   const [searchState, setSearchState] = useState<LoadState>("idle");
   const [selected, setSelected] = useState<StadiumPlaceOption | null>(null);
-  const [draft, setDraft] = useState<{ placeId: string; evidence: string } | null>(null);
-  const evidence = selected?.id === draft?.placeId ? (draft?.evidence ?? "") : "";
+  const [draft, setDraft] = useState<{
+    placeId: string;
+    sourceUrl: string;
+    evidence: string;
+  } | null>(null);
+  const selectedDraft = selected?.id === draft?.placeId ? draft : null;
+  const evidence = selectedDraft?.evidence ?? "";
+  const sourceUrl = selectedDraft?.sourceUrl ?? "";
+  const proposal = selected
+    ? stadiumSubmissionSchema.safeParse({ placeId: selected.id, sourceUrl, evidence })
+    : null;
+  const invalidSource =
+    sourceUrl.trim() !== "" && !stadiumSourceUrlSchema.safeParse(sourceUrl).success;
   const [mutating, setMutating] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
   const listRequest = useRef<AbortController | null>(null);
@@ -209,14 +223,9 @@ export function StadiumCatalogue({ api }: { readonly api: PlatformAdminApi["stad
 
   function submitProposal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (
-      !selected ||
-      !isActivePlace(selected) ||
-      evidence.trim().length < STADIUM_EVIDENCE_MIN_LENGTH
-    )
-      return;
+    if (!selected || !isActivePlace(selected) || !proposal?.success) return;
     void mutate(
-      () => api.propose({ placeId: selected.id, evidence: evidence.trim() }),
+      () => api.propose(proposal.data),
       () => {
         setSelected(null);
         setDraft(null);
@@ -296,6 +305,25 @@ export function StadiumCatalogue({ api }: { readonly api: PlatformAdminApi["stad
         <form className="admin-row-list" onSubmit={submitProposal}>
           <p>Selected Place: {selected.name}</p>
           <label className="hooma-field">
+            <span id="stadium-source-label">Official source URL</span>
+            <input
+              type="url"
+              maxLength={STADIUM_SOURCE_URL_MAX_LENGTH}
+              value={sourceUrl}
+              disabled={mutating}
+              aria-labelledby="stadium-source-label"
+              aria-describedby="stadium-source-guidance"
+              aria-invalid={invalidSource}
+              onChange={(event) =>
+                setDraft({ placeId: selected.id, sourceUrl: event.target.value, evidence })
+              }
+              required
+            />
+            <small id="stadium-source-guidance">
+              Use a full HTTPS link without credentials. The reviewer must check the source.
+            </small>
+          </label>
+          <label className="hooma-field">
             <span id="stadium-evidence-label">Professional football evidence</span>
             <textarea
               minLength={STADIUM_EVIDENCE_MIN_LENGTH}
@@ -304,18 +332,16 @@ export function StadiumCatalogue({ api }: { readonly api: PlatformAdminApi["stad
               disabled={mutating}
               aria-labelledby="stadium-evidence-label"
               aria-describedby="stadium-evidence-guidance"
-              onChange={(event) => setDraft({ placeId: selected.id, evidence: event.target.value })}
+              onChange={(event) =>
+                setDraft({ placeId: selected.id, sourceUrl, evidence: event.target.value })
+              }
               required
             />
             <small id="stadium-evidence-guidance">
-              Include the official source URL and what it confirms about this venue.
+              Explain what the source confirms about professional football at this venue.
             </small>
           </label>
-          <button
-            className={PRIMARY}
-            type="submit"
-            disabled={mutating || evidence.trim().length < STADIUM_EVIDENCE_MIN_LENGTH}
-          >
+          <button className={PRIMARY} type="submit" disabled={mutating || !proposal?.success}>
             Submit for review
           </button>
         </form>

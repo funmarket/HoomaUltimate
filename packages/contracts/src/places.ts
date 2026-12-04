@@ -215,14 +215,32 @@ export interface PlaceOwnershipReviewQueueItem extends PlaceReviewQueueItem {
   readonly evidence: string;
 }
 
+export const STADIUM_SOURCE_URL_MAX_LENGTH = 1000;
 export const STADIUM_EVIDENCE_MIN_LENGTH = 12;
 export const STADIUM_EVIDENCE_MAX_LENGTH = 1500;
 export const STADIUM_PLACE_QUERY_MIN_LENGTH = 2;
 export const STADIUM_PLACE_QUERY_MAX_LENGTH = 120;
 
+// Check link syntax only. HOOMA does not fetch or attest to the source.
+export const stadiumSourceUrlSchema = z
+  .string()
+  .trim()
+  .max(STADIUM_SOURCE_URL_MAX_LENGTH)
+  .refine((value) => {
+    if (!/^https:\/\/[^/?#\\\s]/i.test(value) || /[\\\s]/.test(value)) return false;
+    if (value.slice(8).split(/[/?#]/, 1)[0]?.includes("@")) return false;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Enter a full HTTPS source URL without credentials");
+
 export const stadiumSubmissionSchema = z
   .object({
     placeId: placeMediaIdentitySchema,
+    sourceUrl: stadiumSourceUrlSchema,
     evidence: z.string().trim().min(STADIUM_EVIDENCE_MIN_LENGTH).max(STADIUM_EVIDENCE_MAX_LENGTH),
   })
   .strict();

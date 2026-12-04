@@ -9,6 +9,13 @@ const reader = new PrismaFootballVenueReader(db);
 
 test("the Places football-venue reader requires a current reviewed capability and valid coordinates", async (t) => {
   const actor = await db.user.create({ data: {} });
+  t.after(async () => {
+    await db.$transaction([
+      db.event.deleteMany({ where: { createdByUserId: actor.id } }),
+      db.place.deleteMany({ where: { suggestedByUserId: actor.id } }),
+      db.user.delete({ where: { id: actor.id } }),
+    ]);
+  });
   const pitch = {
     kind: "PITCH",
     status: "APPROVED",

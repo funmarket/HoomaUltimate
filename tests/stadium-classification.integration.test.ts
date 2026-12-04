@@ -20,6 +20,7 @@ const config = loadApiConfig({
 });
 const db = getDatabaseClient();
 const evidence = "Official competition fixture identifies this canonical venue.";
+const sourceUrl = "https://federation.example.test/competitions/fixture";
 const queue = "/api/v1/admin/queues/stadiums";
 
 test("Places reviews stadiums once, with owner-only authority, and never grants Pitch rental", async () => {
@@ -51,6 +52,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   }
+  const fixtureUserIds: string[] = [];
   async function register(kind: string) {
     const username = `${kind}_${suffix}`;
     const result = await call("/api/public/v1/auth/register", undefined, {
@@ -65,6 +67,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
     const { userId } = await db.webCredential.findUniqueOrThrow({
       where: { loginUsername: username },
     });
+    fixtureUserIds.push(userId);
     return { cookie, userId, username };
   }
 
@@ -119,7 +122,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
     for (const account of [member, pitchModerator]) {
       assert.equal((await call(query, account.cookie)).status, 403);
       assert.equal(
-        (await call(queue, account.cookie, { placeId: venue.id, evidence })).status,
+        (await call(queue, account.cookie, { placeId: venue.id, evidence, sourceUrl })).status,
         403,
       );
     }
@@ -129,12 +132,34 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
         await call(queue, owner.cookie, {
           placeId: venue.id,
           evidence,
+          sourceUrl,
           status: "APPROVED",
         })
       ).status,
       400,
     );
-    const propose = () => call(queue, owner.cookie, { placeId: venue.id, evidence });
+    for (const badSource of [
+      undefined,
+      "away fixture",
+      "http://federation.example.test/fixture",
+      "https:///fixture.example.test",
+      "https://user:secret@federation.example.test/fixture",
+      "https://federation.example.test/fixture\nhttps://other.example.test",
+    ]) {
+      const invalid = await call(queue, owner.cookie, {
+        placeId: venue.id,
+        evidence,
+        sourceUrl: badSource,
+      });
+      assert.equal(invalid.status, 400, String(badSource));
+      assert.ok(
+        (await invalid.json()).error.issues.some(
+          (issue: { path: string[] }) => issue.path[0] === "sourceUrl",
+        ),
+      );
+    }
+    assert.equal(await db.placeCapabilityApplication.count({ where: { placeId: venue.id } }), 0);
+    const propose = () => call(queue, owner.cookie, { placeId: venue.id, evidence, sourceUrl });
     assert.deepEqual(
       (await Promise.all([propose(), propose()])).map((r) => r.status).sort(),
       [201, 409],
@@ -145,7 +170,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
       (item: { place: { id: string } }) => item.place.id === venue.id,
     );
     assert.equal(pending.status, "PENDING");
-    assert.equal(pending.evidence, evidence);
+    assert.equal(pending.evidence, `${sourceUrl}\n\n${evidence}`);
     assert.equal(await container.footballVenueReader.getEligible(venue.id), null);
     const decision = `${queue}/${pending.id}/decision`;
     for (const account of [member, pitchModerator]) {
@@ -158,6 +183,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
     assert.deepEqual(outcomes.map((outcome) => outcome.status).sort(), [200, 409]);
     const stored = await db.placeCapability.findFirstOrThrow({ where: { placeId: venue.id } });
     assert.equal(stored.kind, "STADIUM");
+    assert.equal(stored.summary, `${sourceUrl}\n\n${evidence}`);
     assert.equal(stored.reviewedByUserId, owner.userId);
     assert.ok(stored.reviewedAt);
     assert.equal(stored.hourlyRateMinor, null);
@@ -213,6 +239,12 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
       1,
     );
     assert.equal((await propose()).status, 409);
+    // A decided proposal is not a withdrawal path.
+    assert.equal((await call(decision, owner.cookie, { decision: "REJECT" })).status, 409);
+    assert.equal(
+      (await db.placeCapability.findUniqueOrThrow({ where: { id: stored.id } })).status,
+      "APPROVED",
+    );
 
     const duplicate = await db.place.create({
       data: {
@@ -226,7 +258,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
       },
     });
     assert.equal(
-      (await call(queue, owner.cookie, { placeId: duplicate.id, evidence })).status,
+      (await call(queue, owner.cookie, { placeId: duplicate.id, evidence, sourceUrl })).status,
       201,
     );
     const newQueue = await call(queue, owner.cookie);
@@ -273,7 +305,7 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
       },
     });
     assert.equal(
-      (await call(queue, owner.cookie, { placeId: competing.id, evidence })).status,
+      (await call(queue, owner.cookie, { placeId: competing.id, evidence, sourceUrl })).status,
       201,
     );
     const competingApplication = await db.placeCapabilityApplication.findFirstOrThrow({
@@ -309,5 +341,15 @@ test("Places reviews stadiums once, with owner-only authority, and never grants 
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve())),
     );
+    // This suite grants a real delegated role. Remove only its own fixtures before
+    // the next suite's shared DB reset reaches the restricted grantor foreign key.
+    await db.$transaction([
+      db.appManagerGrant.deleteMany({
+        where: { userId: { in: fixtureUserIds }, grantedByUserId: { in: fixtureUserIds } },
+      }),
+      db.auditLog.deleteMany({ where: { actorUserId: { in: fixtureUserIds } } }),
+      db.place.deleteMany({ where: { suggestedByUserId: { in: fixtureUserIds } } }),
+      db.user.deleteMany({ where: { id: { in: fixtureUserIds } } }),
+    ]);
   }
 });

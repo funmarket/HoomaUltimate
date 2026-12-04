@@ -842,7 +842,7 @@ One canonical Place may gain independent product capabilities/profiles such as:
 
 Do not duplicate the physical Place for each capability.
 
-Professional stadiums use a separately reviewed `STADIUM` classification on a canonical Place. Only the existing App owner may submit and review classifications in Platform Admin; a Place owner or Pitch-review permission may not do so. Approval requires an active approved Place and evidence that can be reviewed. Real records require explicit moderation; there is no automatic seeding or historical classification.
+Professional stadiums use a separately reviewed `STADIUM` classification on a canonical Place. Only the existing App owner may submit and review classifications in Platform Admin; a Place owner or Pitch-review permission may not do so. Approval requires an active approved Place. New proposals require a full HTTPS source link and written evidence. Valid link syntax does not verify the source; that remains the reviewer’s job. Real records require explicit moderation; there is no automatic seeding or historical classification.
 
 The Match Day venue authority accepts only an approved, non-archived Place with both valid coordinates and either approved Pitch or reviewed approved Stadium capability. Stadium-only Places do not enter Pitch rental, scheduling, or booking. This does not change the current Ride destination flow.
 

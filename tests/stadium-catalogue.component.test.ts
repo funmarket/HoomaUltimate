@@ -111,16 +111,29 @@ test("stadium proposals select an approved canonical Place and require an explic
     assert.equal(archivedOption.disabled, true);
     fireEvent.click(view.getByRole("button", { name: "Select Canonical Stadium" }));
     const evidence = view.getByRole("textbox", { name: "Professional football evidence" });
+    const source = view.getByRole("textbox", { name: "Official source URL" }) as HTMLInputElement;
+    const send = view.getByRole("button", { name: "Submit for review" }) as HTMLButtonElement;
+    const reference = "https://federation.example.test/competitions/fixture";
+    assert.equal(send.disabled, true);
     fireEvent.change(evidence, { target: { value: pendingItem.evidence } });
+    assert.equal(send.disabled, true);
+    fireEvent.change(source, {
+      target: { value: "http://federation.example.test/competitions/fixture" },
+    });
+    assert.equal(send.disabled, true);
+    fireEvent.change(source, { target: { value: reference } });
+    assert.equal(send.disabled, false);
     fireEvent.click(view.getByRole("button", { name: "Select Different Stadium" }));
     assert.equal((evidence as HTMLTextAreaElement).value, "");
+    assert.equal(source.value, "");
     fireEvent.click(view.getByRole("button", { name: "Select Canonical Stadium" }));
     assert.equal((evidence as HTMLTextAreaElement).value, pendingItem.evidence);
+    assert.equal(source.value, reference);
     fireEvent.click(view.getByRole("button", { name: "Submit for review" }));
     await view.findByText(pendingItem.evidence);
     assert.deepEqual(requests, [
       "Stadium",
-      { placeId: approvedPlace.id, evidence: pendingItem.evidence },
+      { placeId: approvedPlace.id, evidence: pendingItem.evidence, sourceUrl: reference },
     ]);
 
     const review = within(view.getByRole("article", { name: "Canonical Stadium classification" }));
