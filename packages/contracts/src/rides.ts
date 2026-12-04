@@ -103,6 +103,20 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
+export const ridePlaceDestinationSchema = z
+  .object({
+    type: z.literal("PLACE"),
+    placeId: idSchema,
+  })
+  .strict();
+
+export const rideCustomDestinationFields = {
+  type: z.literal("CUSTOM"),
+  customDestinationLabel: areaLabelSchema,
+  latitude: rideLocationReverseInputSchema.shape.latitude.optional().nullable(),
+  longitude: rideLocationReverseInputSchema.shape.longitude.optional().nullable(),
+};
+
 export const rideDestinationSchema = z
   .discriminatedUnion("type", [
     z
@@ -111,18 +125,8 @@ export const rideDestinationSchema = z
         eventId: idSchema,
       })
       .strict(),
-    z
-      .object({
-        type: z.literal("PLACE"),
-        placeId: idSchema,
-      })
-      .strict(),
-    z.object({
-      type: z.literal("CUSTOM"),
-      customDestinationLabel: areaLabelSchema,
-      latitude: z.number().finite().min(-90).max(90).optional().nullable(),
-      longitude: z.number().finite().min(-180).max(180).optional().nullable(),
-    }),
+    ridePlaceDestinationSchema,
+    z.object(rideCustomDestinationFields),
   ])
   .superRefine((destination, context) => {
     if (destination.type !== "CUSTOM") return;
