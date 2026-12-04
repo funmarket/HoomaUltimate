@@ -214,3 +214,52 @@ export interface PlaceReviewQueueItem {
 export interface PlaceOwnershipReviewQueueItem extends PlaceReviewQueueItem {
   readonly evidence: string;
 }
+
+export const STADIUM_EVIDENCE_MIN_LENGTH = 12;
+export const STADIUM_EVIDENCE_MAX_LENGTH = 1500;
+export const STADIUM_PLACE_QUERY_MIN_LENGTH = 2;
+export const STADIUM_PLACE_QUERY_MAX_LENGTH = 120;
+
+export const stadiumSubmissionSchema = z
+  .object({
+    placeId: placeMediaIdentitySchema,
+    evidence: z.string().trim().min(STADIUM_EVIDENCE_MIN_LENGTH).max(STADIUM_EVIDENCE_MAX_LENGTH),
+  })
+  .strict();
+
+export const stadiumPlaceQuerySchema = z
+  .object({
+    query: z
+      .string()
+      .trim()
+      .min(STADIUM_PLACE_QUERY_MIN_LENGTH)
+      .max(STADIUM_PLACE_QUERY_MAX_LENGTH),
+  })
+  .strict();
+
+export type StadiumSubmission = z.infer<typeof stadiumSubmissionSchema>;
+
+export interface StadiumPlaceOption {
+  readonly id: string;
+  readonly name: string;
+  readonly address: string;
+  readonly city: string | null;
+  readonly moderationStatus: PlaceModerationStatus;
+  readonly archivedAt: string | null;
+  readonly latitude: number | null;
+  readonly longitude: number | null;
+}
+
+export interface StadiumReviewItem {
+  readonly id: string;
+  readonly place: StadiumPlaceOption;
+  readonly status: PlaceModerationStatus;
+  readonly evidence: string;
+  readonly duplicateWarning: {
+    readonly placeId: string;
+    readonly matchedBy: PlaceDuplicateMatch;
+  } | null;
+  readonly reviewedAt: string | null;
+  readonly reviewNote: string | null;
+  readonly createdAt: string;
+}

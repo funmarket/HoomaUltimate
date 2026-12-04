@@ -1,3 +1,4 @@
+import { createStadiumAdminRouter } from "../../modules/platform-admin/http/stadium-admin.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -39,6 +40,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.passwordRecoveryService,
       container.avatarService,
     ),
+  );
+  router.use(
+    "/admin/queues/stadiums",
+    createStadiumAdminRouter(container.stadiumClassificationService),
   );
   router.use(
     "/admin",

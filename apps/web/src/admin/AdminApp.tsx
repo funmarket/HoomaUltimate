@@ -31,6 +31,7 @@ import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
 import { PageBannerManager } from "./PageBannerManager";
 import { ReviewQueues, type AdminQueueStates, type AdminQueues } from "./ReviewQueues";
+import { StadiumCatalogue } from "./StadiumCatalogue";
 import "./admin.css";
 
 type QueueName = "places" | "place-ownership" | "pitch";
@@ -904,6 +905,8 @@ export function AdminApp() {
         pendingDecision={pendingDecision}
         onDecision={(queue, id, decision) => void decide(queue, id, decision)}
       />
+
+      {access.isPlatformOwner ? <StadiumCatalogue api={adminApi.stadiums} /> : null}
 
       {access.isPlatformOwner ? (
         <GamerDisputeConsole

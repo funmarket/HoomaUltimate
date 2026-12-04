@@ -86,7 +86,7 @@ test("Watch capability application routes and service wiring are gone", () => {
 
 test("Prisma keeps canonical Place and Event ownership while storing details below them", () => {
   const schema = source("packages/database/prisma/schema.prisma");
-  assert.match(schema, /enum PlaceCapabilityKind \{\s*PITCH\s*\}/s);
+  assert.match(schema, /enum PlaceCapabilityKind \{\s*PITCH\s+STADIUM\s*\}/s);
   assert.doesNotMatch(schema, /REVIEW_WATCH_APPLICATIONS/);
   assert.doesNotMatch(schema, /model WatchVenue|model WatchBusiness|model WatchEvent\s*\{/);
   assert.match(schema, /model Event \{[\s\S]*?placeId\s+String\?/);
