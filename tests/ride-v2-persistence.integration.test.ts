@@ -74,8 +74,8 @@ async function createFixture() {
   };
   const dispose = () =>
     db.$transaction([
-      db.rideOffer.deleteMany({ where: { driverUserId: owner.id } }),
-      db.rideRequest.deleteMany({ where: { requesterUserId: owner.id } }),
+      db.rideOffer.deleteMany({ where: { driverUserId: { in: [owner.id, outsider.id] } } }),
+      db.rideRequest.deleteMany({ where: { requesterUserId: { in: [owner.id, outsider.id] } } }),
       db.event.delete({ where: { id: match.id } }),
       db.place.delete({ where: { id: venue.id } }),
       db.user.deleteMany({ where: { id: { in: [owner.id, outsider.id] } } }),
@@ -168,6 +168,75 @@ test("R05 round-trips all authorized product/actor entries, trust boundaries, an
   );
   assert.deepEqual((await offers.listForDriver(f.owner.id, { limit: 20 })).items, []);
   assert.deepEqual((await requests.listForRequester(f.owner.id, { limit: 20 })).items, []);
+});
+
+test("R08 V2 creation is durable and replay-safe in PostgreSQL", async (t) => {
+  const f = await createFixture();
+  t.after(f.dispose);
+  const offerTrip = {
+    actor: "OFFER",
+    productId: "ON_MY_WAY",
+    destination: custom,
+    compensationTerms: free,
+  } as const;
+  const requestTrip = {
+    actor: "REQUEST",
+    productId: "REQUEST_RIDE",
+    destination: custom,
+    compensationTerms: free,
+  } as const;
+  const offerOperation = { operationId: randomUUID(), payloadHash: "a".repeat(64) };
+  const competingOffers = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      offers.createV2(f.owner.id, offerCore, offerTrip, f.facts, offerOperation),
+    ),
+  );
+  assert.equal(new Set(competingOffers.map(({ id }) => id)).size, 1);
+  assert.equal(
+    await db.rideOffer.count({
+      where: { driverUserId: f.owner.id, creationOperationId: offerOperation.operationId },
+    }),
+    1,
+  );
+  await assert.rejects(
+    offers.createV2(f.owner.id, offerCore, offerTrip, f.facts, {
+      ...offerOperation,
+      payloadHash: "b".repeat(64),
+    }),
+    { code: "RIDE_CREATION_OPERATION_REUSED" },
+  );
+
+  const outsider = await offers.createV2(
+    f.outsider.id,
+    offerCore,
+    offerTrip,
+    f.facts,
+    offerOperation,
+  );
+  assert.notEqual(outsider.id, competingOffers[0]?.id);
+
+  const requestOperation = { operationId: randomUUID(), payloadHash: "c".repeat(64) };
+  const firstRequest = await requests.createV2(
+    f.owner.id,
+    requestCore,
+    requestTrip,
+    f.facts,
+    requestOperation,
+  );
+  const replayedRequest = await requests.createV2(
+    f.owner.id,
+    requestCore,
+    requestTrip,
+    f.facts,
+    requestOperation,
+  );
+  assert.equal(replayedRequest.id, firstRequest.id);
+  assert.equal(
+    await db.rideRequest.count({
+      where: { requesterUserId: f.owner.id, creationOperationId: requestOperation.operationId },
+    }),
+    1,
+  );
 });
 
 test("R05 PostgreSQL rejects bypasses and keeps legacy rows and lifecycle available", async (t) => {

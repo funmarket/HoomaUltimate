@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   rideProducts,
   type RideDestinationCatalogue,
@@ -11,9 +11,7 @@ import { useDestinationPages } from "./useRideDestinationPages";
 import type { RideProductDestinationDraft } from "./ride-product-draft-state";
 import { emptyDestination } from "./ride-view-model";
 
-const OsmLocationPicker = lazy(() =>
-  import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
-);
+import { RideCustomDestinationFields } from "./RideCustomDestinationFields";
 
 export type RideProductDestinationValue = RideProductDestinationDraft;
 
@@ -77,69 +75,12 @@ export function RideProductDestination(props: DestinationProps) {
 }
 
 function CustomRideDestination({ value, onChange, disabled }: DestinationProps) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const [pickerOpen, setPickerOpen] = useState(false);
   return (
-    <div className="ride-form__destination">
-      <label className="ride-field">
-        <span>Destination address or place</span>
-        <input
-          value={value.customDestinationLabel}
-          disabled={disabled}
-          onChange={(event) => {
-            setPickerOpen(false);
-            onChange({
-              ...value,
-              customDestinationLabel: event.target.value,
-              customDestinationLocation: null,
-            });
-          }}
-          maxLength={160}
-          required
-        />
-      </label>
-      <p>
-        {value.customDestinationLocation
-          ? "Map location confirmed."
-          : "Map location is optional. You can confirm a point by map or GPS without searching."}
-      </p>
-      <button
-        type="button"
-        className={control}
-        onClick={() => setPickerOpen(true)}
-        disabled={disabled}
-      >
-        Choose on map
-      </button>
-      {pickerOpen && !disabled ? (
-        <Suspense fallback={<p>Loading map…</p>}>
-          <OsmLocationPicker
-            initial={value.customDestinationLocation ?? null}
-            initialLabel={value.customDestinationLabel}
-            prefillSearch
-            preserveLabelOnMove
-            labelMaxLength={160}
-            searchLocations={rideApi.searchLocations}
-            searchErrorMessage={(reason) =>
-              protectedError(
-                reason,
-                "Address search is unavailable. Choose a map point or use GPS.",
-              )
-            }
-            onCancel={() => setPickerOpen(false)}
-            onConfirm={(point, label) => {
-              onChange({
-                ...value,
-                customDestinationLabel: label,
-                customDestinationLocation: point,
-              });
-              setPickerOpen(false);
-            }}
-          />
-        </Suspense>
-      ) : null}
-    </div>
+    <RideCustomDestinationFields
+      value={value}
+      onChange={onChange}
+      {...(disabled === undefined ? {} : { disabled })}
+    />
   );
 }
 

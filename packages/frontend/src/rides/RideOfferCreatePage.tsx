@@ -18,6 +18,8 @@ import { RideContextSelector, contextQuery, initialRideContext } from "./RideCon
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
+import { RideVehicleFields } from "./RideVehicleFields";
+import { RideVehiclePhotoSelector } from "./RideVehiclePhotoSelector";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
   dateTimeInputValue,
@@ -45,17 +47,6 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [vehicleColor, setVehicleColor] = useState("");
   const [note, setNote] = useState("");
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
-  const vehiclePhotoInput = useRef<HTMLInputElement>(null);
-  const vehiclePhotoPreview = useMemo(
-    () => (vehiclePhotoFile ? URL.createObjectURL(vehiclePhotoFile) : null),
-    [vehiclePhotoFile],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (vehiclePhotoPreview) URL.revokeObjectURL(vehiclePhotoPreview);
-    };
-  }, [vehiclePhotoPreview]);
   const [existingOffer, setExistingOffer] = useState<RideOfferForOwner | null>(null);
   const [savedOffer, setSavedOffer] = useState<RideOfferForOwner | null>(null);
   const [loadingExisting, setLoadingExisting] = useState(editing);
@@ -327,61 +318,21 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             <RideCompensationFields mode="offer" value={compensation} onChange={setCompensation} />
             <section className="ride-form-section">
               <p className="eyebrow">VEHICLE</p>
-              <div className="ride-form__grid">
-                <label className="ride-field">
-                  <span>Vehicle make</span>
-                  <input
-                    value={vehicleMake}
-                    onChange={(event) => setVehicleMake(event.target.value)}
-                  />
-                </label>
-                <label className="ride-field">
-                  <span>Vehicle model</span>
-                  <input
-                    value={vehicleModel}
-                    onChange={(event) => setVehicleModel(event.target.value)}
-                  />
-                </label>
-                <label className="ride-field">
-                  <span>Vehicle color</span>
-                  <input
-                    value={vehicleColor}
-                    onChange={(event) => setVehicleColor(event.target.value)}
-                  />
-                </label>
-              </div>
+              <RideVehicleFields
+                value={{ make: vehicleMake, model: vehicleModel, color: vehicleColor }}
+                onChange={(value) => {
+                  setVehicleMake(value.make);
+                  setVehicleModel(value.model);
+                  setVehicleColor(value.color);
+                }}
+                disabled={saving}
+              />
               {!editing ? (
-                <label className="ride-field">
-                  <span>Optional vehicle photo</span>
-                  <input
-                    ref={vehiclePhotoInput}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    onChange={(event) => setVehiclePhotoFile(event.target.files?.[0] ?? null)}
-                  />
-                  {vehiclePhotoFile ? <span>{vehiclePhotoFile.name} selected</span> : null}
-                  {vehiclePhotoPreview ? (
-                    <img
-                      className="ride-photo-preview"
-                      src={vehiclePhotoPreview}
-                      alt="Selected vehicle preview"
-                    />
-                  ) : null}
-                  {vehiclePhotoFile ? (
-                    <button
-                      className="ride-button"
-                      type="button"
-                      disabled={saving}
-                      onClick={() => {
-                        setVehiclePhotoFile(null);
-                        if (vehiclePhotoInput.current) vehiclePhotoInput.current.value = "";
-                      }}
-                    >
-                      Remove selected photo
-                    </button>
-                  ) : null}
-                </label>
+                <RideVehiclePhotoSelector
+                  file={vehiclePhotoFile}
+                  onChange={setVehiclePhotoFile}
+                  disabled={saving}
+                />
               ) : null}
             </section>
             <section className="ride-form-section">

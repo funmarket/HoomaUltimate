@@ -99,6 +99,24 @@ import {
 } from "../domain/ride-policy.js";
 import { RideError } from "../domain/ride-error.js";
 
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function creationReplay(
+  row: Parameters<typeof requireV2ProductReadback>[0] & { creationPayloadHash: string | null },
+  payloadHash: string,
+  actor: "OFFER" | "REQUEST",
+): RideV2ProductReadback {
+  if (row.creationPayloadHash !== payloadHash) {
+    throw new RideError(
+      "RIDE_CREATION_OPERATION_REUSED",
+      "This Ride creation operation was already used with different details",
+    );
+  }
+  return requireV2ProductReadback(row, actor);
+}
+
 export class PrismaRideOfferRepository
   implements RideOfferRepository, RideParticipationRepository, RideMeetingPointRepository
 {
@@ -329,30 +347,65 @@ export class PrismaRideOfferRepository
     input: Omit<RideOfferCreateInput, "context" | "destination" | "compensationTerms">,
     productState: unknown,
     facts?: RideV2EligibilityFacts,
+    creation?: { operationId: string; payloadHash: string },
   ): Promise<RideV2ProductReadback> {
-    return inRideProductTransaction(this.db, async (tx) => {
-      const trip = validateRideV2Trip(
-        productState,
-        facts ?? (await resolveRideProductFacts(tx, driverUserId, productState)),
-      );
-      if (trip.actor !== "OFFER") {
-        throw new RideError(
-          "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
-          "Product actor differs from repository",
+    try {
+      return await inRideProductTransaction(this.db, async (tx) => {
+        if (creation) {
+          const replay = await tx.rideOffer.findUnique({
+            where: {
+              driverUserId_creationOperationId: {
+                driverUserId,
+                creationOperationId: creation.operationId,
+              },
+            },
+            select: { ...rideProductStateSelect, creationPayloadHash: true },
+          });
+          if (replay) return creationReplay(replay, creation.payloadHash, "OFFER");
+        }
+        const trip = validateRideV2Trip(
+          productState,
+          facts ?? (await resolveRideProductFacts(tx, driverUserId, productState)),
         );
-      }
-      const row = await tx.rideOffer.create({
-        data: {
-          driverUserId,
-          ...offerCreateFields(input),
-          context: null,
-          productId: trip.productId,
-          ...rideV2MutableProductData(trip),
-        },
-        select: rideProductStateSelect,
+        if (trip.actor !== "OFFER") {
+          throw new RideError(
+            "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
+            "Product actor differs from repository",
+          );
+        }
+        const row = await tx.rideOffer.create({
+          data: {
+            driverUserId,
+            ...offerCreateFields(input),
+            context: null,
+            productId: trip.productId,
+            ...(creation
+              ? {
+                  creationOperationId: creation.operationId,
+                  creationPayloadHash: creation.payloadHash,
+                }
+              : {}),
+            ...rideV2MutableProductData(trip),
+          },
+          select: rideProductStateSelect,
+        });
+        return requireV2ProductReadback(row, "OFFER");
       });
-      return requireV2ProductReadback(row, "OFFER");
-    });
+    } catch (error) {
+      if (creation && isUniqueViolation(error)) {
+        const replay = await this.db.rideOffer.findUnique({
+          where: {
+            driverUserId_creationOperationId: {
+              driverUserId,
+              creationOperationId: creation.operationId,
+            },
+          },
+          select: { ...rideProductStateSelect, creationPayloadHash: true },
+        });
+        if (replay) return creationReplay(replay, creation.payloadHash, "OFFER");
+      }
+      throw error;
+    }
   }
 
   async getProductStateForOwner(rideId: string, driverUserId: string) {
@@ -1009,31 +1062,66 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     input: Omit<RideRequestCreateInput, "context" | "destination" | "compensationTerms">,
     productState: unknown,
     facts?: RideV2EligibilityFacts,
+    creation?: { operationId: string; payloadHash: string },
   ): Promise<RideV2ProductReadback> {
-    return inRideProductTransaction(this.db, async (tx) => {
-      const trip = validateRideV2Trip(
-        productState,
-        facts ?? (await resolveRideProductFacts(tx, requesterUserId, productState)),
-      );
-      if (trip.actor !== "REQUEST") {
-        throw new RideError(
-          "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
-          "Product actor differs from repository",
+    try {
+      return await inRideProductTransaction(this.db, async (tx) => {
+        if (creation) {
+          const replay = await tx.rideRequest.findUnique({
+            where: {
+              requesterUserId_creationOperationId: {
+                requesterUserId,
+                creationOperationId: creation.operationId,
+              },
+            },
+            select: { ...rideProductStateSelect, creationPayloadHash: true },
+          });
+          if (replay) return creationReplay(replay, creation.payloadHash, "REQUEST");
+        }
+        const trip = validateRideV2Trip(
+          productState,
+          facts ?? (await resolveRideProductFacts(tx, requesterUserId, productState)),
         );
-      }
-      const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
-      const row = await tx.rideRequest.create({
-        data: {
-          requesterUserId,
-          ...requestCreateFields(input, audience),
-          context: null,
-          productId: trip.productId,
-          ...rideV2MutableProductData(trip),
-        },
-        select: rideProductStateSelect,
+        if (trip.actor !== "REQUEST") {
+          throw new RideError(
+            "RIDE_PRODUCT_ACTOR_INCOMPATIBLE",
+            "Product actor differs from repository",
+          );
+        }
+        const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
+        const row = await tx.rideRequest.create({
+          data: {
+            requesterUserId,
+            ...requestCreateFields(input, audience),
+            context: null,
+            productId: trip.productId,
+            ...(creation
+              ? {
+                  creationOperationId: creation.operationId,
+                  creationPayloadHash: creation.payloadHash,
+                }
+              : {}),
+            ...rideV2MutableProductData(trip),
+          },
+          select: rideProductStateSelect,
+        });
+        return requireV2ProductReadback(row, "REQUEST");
       });
-      return requireV2ProductReadback(row, "REQUEST");
-    });
+    } catch (error) {
+      if (creation && isUniqueViolation(error)) {
+        const replay = await this.db.rideRequest.findUnique({
+          where: {
+            requesterUserId_creationOperationId: {
+              requesterUserId,
+              creationOperationId: creation.operationId,
+            },
+          },
+          select: { ...rideProductStateSelect, creationPayloadHash: true },
+        });
+        if (replay) return creationReplay(replay, creation.payloadHash, "REQUEST");
+      }
+      throw error;
+    }
   }
 
   async getProductStateForOwner(rideId: string, requesterUserId: string) {

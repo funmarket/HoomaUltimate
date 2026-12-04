@@ -1,11 +1,6 @@
-import { useRef } from "react";
 import type { RideProductDraft } from "./ride-product-draft";
-
-const vehicleFields = [
-  ["vehicleMake", "Vehicle make"],
-  ["vehicleModel", "Vehicle model"],
-  ["vehicleColor", "Vehicle color"],
-] as const;
+import { RideVehicleFields } from "./RideVehicleFields";
+import { RideVehiclePhotoSelector } from "./RideVehiclePhotoSelector";
 const maximumWaypoints = 20;
 
 export function RideProductOfferFields({
@@ -23,8 +18,6 @@ export function RideProductOfferFields({
   readonly photo: File | null;
   readonly onPhotoChange: ((file: File | null) => void) | undefined;
 }) {
-  const fileInput = useRef<HTMLInputElement>(null);
-
   function updateWaypoints(waypoints: RideProductDraft["waypoints"]) {
     update({ waypoints });
   }
@@ -33,47 +26,17 @@ export function RideProductOfferFields({
     <>
       <section className="ride-form-section">
         <h2 className="eyebrow">Vehicle</h2>
-        <div className="ride-form__grid">
-          {vehicleFields.map(([key, label]) => (
-            <label className="ride-field" key={key}>
-              <span>{label}</span>
-              <input
-                value={draft[key]}
-                maxLength={80}
-                onChange={(event) => update({ [key]: event.target.value })}
-              />
-            </label>
-          ))}
-        </div>
-        {onPhotoChange ? (
-          <>
-            <label className="ride-field">
-              <span>Optional vehicle photo</span>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                onChange={(event) => onPhotoChange(event.target.files?.[0] ?? null)}
-              />
-            </label>
-            {photo ? (
-              <>
-                <p className="ride-product-file-name">{photo.name} selected</p>
-                <button
-                  type="button"
-                  className="ride-button"
-                  onClick={() => {
-                    if (fileInput.current) fileInput.current.value = "";
-                    onPhotoChange(null);
-                  }}
-                >
-                  Remove selected photo
-                </button>
-              </>
-            ) : null}
-          </>
-        ) : null}
+        <RideVehicleFields
+          value={{ make: draft.vehicleMake, model: draft.vehicleModel, color: draft.vehicleColor }}
+          onChange={(value) =>
+            update({
+              vehicleMake: value.make,
+              vehicleModel: value.model,
+              vehicleColor: value.color,
+            })
+          }
+        />
+        {onPhotoChange ? <RideVehiclePhotoSelector file={photo} onChange={onPhotoChange} /> : null}
       </section>
       <section className="ride-form-section">
         <h2 className="eyebrow">Waypoints</h2>

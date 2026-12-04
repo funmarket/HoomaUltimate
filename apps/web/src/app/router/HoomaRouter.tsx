@@ -73,7 +73,6 @@ import {
 } from "@hooma/frontend";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
 import { HomePage } from "../../home/HomePage";
-import { RideFormAppearance } from "../../settings/RideFormAppearance";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
@@ -357,13 +356,7 @@ function AuthenticatedRideForm({ children }: { children: (account: string) => Re
         Loading account…
       </p>
     );
-  if (me)
-    return (
-      <>
-        <RideFormAppearance key={me.id} />
-        {children(me.id)}
-      </>
-    );
+  if (me) return children(me.id);
   if (error)
     return (
       <p role="alert" className="status">

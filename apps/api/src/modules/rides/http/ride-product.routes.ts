@@ -8,9 +8,11 @@ import {
 } from "@hooma/contracts/ride-products";
 
 import type { Router } from "express";
+import { createHash } from "node:crypto";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideService } from "../application/ride.service.js";
+import { RideError } from "../domain/ride-error.js";
 
 export function registerRideProductPublicRoutes(router: Router, service: RideService) {
   router.get(
@@ -158,10 +160,12 @@ export function registerRideProductMemberRoutes(router: Router, service: RideSer
   router.post(
     "/v2/offers",
     asyncHandler(async (request, response) => {
-      const item = await service.products.createProductOffer(
-        getAuth(request).userId,
-        rideV2OfferCreateSchema.parse(request.body),
-      );
+      const userId = getAuth(request).userId;
+      const input = rideV2OfferCreateSchema.parse(request.body);
+      const item = await service.products.createProductOffer(userId, input, {
+        operationId: creationOperationId(request.get("idempotency-key")),
+        payloadHash: creationPayloadHash(input),
+      });
       response.status(201).set("cache-control", "private, no-store").json(item);
     }),
   );
@@ -179,10 +183,12 @@ export function registerRideProductMemberRoutes(router: Router, service: RideSer
   router.post(
     "/v2/requests",
     asyncHandler(async (request, response) => {
-      const item = await service.products.createProductRequest(
-        getAuth(request).userId,
-        rideV2RequestCreateSchema.parse(request.body),
-      );
+      const userId = getAuth(request).userId;
+      const input = rideV2RequestCreateSchema.parse(request.body);
+      const item = await service.products.createProductRequest(userId, input, {
+        operationId: creationOperationId(request.get("idempotency-key")),
+        payloadHash: creationPayloadHash(input),
+      });
       response.status(201).set("cache-control", "private, no-store").json(item);
     }),
   );
@@ -245,4 +251,32 @@ export function registerRideProductMemberRoutes(router: Router, service: RideSer
         );
     }),
   );
+}
+
+function creationOperationId(value: string | undefined): string {
+  if (
+    !value ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  ) {
+    throw new RideError(
+      "RIDE_CREATION_OPERATION_REQUIRED",
+      "A valid Idempotency-Key header is required",
+    );
+  }
+  return value.toLowerCase();
+}
+
+function creationPayloadHash(input: unknown): string {
+  return createHash("sha256").update(stableJson(input)).digest("hex");
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
 }

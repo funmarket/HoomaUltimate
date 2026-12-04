@@ -3,6 +3,8 @@ import type { RidePolicyErrorCode } from "./ride-policy.js";
 export type RideErrorCode =
   | RidePolicyErrorCode
   | "RIDE_PRODUCT_WRITE_CONFLICT"
+  | "RIDE_CREATION_OPERATION_REUSED"
+  | "RIDE_CREATION_OPERATION_REQUIRED"
   | "RIDE_OFFER_NOT_FOUND"
   | "RIDE_OFFER_NOT_MUTABLE"
   | "RIDE_REQUEST_NOT_FOUND"

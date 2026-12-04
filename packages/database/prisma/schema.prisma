@@ -1236,6 +1236,8 @@ model RideOffer {
   driverUserId           String
   context                RideContext?             @default(MATCHDAY)
   productId              RideProductId?
+  creationOperationId    String?
+  creationPayloadHash    String?
   matchEventId           String?
   eventId                String?
   destinationPlaceId     String?
@@ -1274,6 +1276,7 @@ model RideOffer {
   @@index([destinationPlaceId, status, departureAt])
   @@index([productId, status, departureAt, id])
   @@index([matchEventId])
+  @@unique([driverUserId, creationOperationId])
 }
 
 model RideOfferVehiclePhoto {
@@ -1294,6 +1297,8 @@ model RideRequest {
   requesterUserId        String
   context                RideContext?       @default(MATCHDAY)
   productId              RideProductId?
+  creationOperationId    String?
+  creationPayloadHash    String?
   matchEventId           String?
   eventId                String?
   destinationPlaceId     String?
@@ -1330,6 +1335,7 @@ model RideRequest {
   @@index([expiresAt, status])
   @@index([productId, status, desiredDepartureAt, id])
   @@index([matchEventId])
+  @@unique([requesterUserId, creationOperationId])
 }
 
 model RideRequestCommunityAudience {

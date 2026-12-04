@@ -61,13 +61,22 @@ async function fixture(t: TestContext) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
-  const call = (path: string, account?: { cookie: string }, method = "GET", data?: unknown) =>
+  const call = (
+    path: string,
+    account?: { cookie: string },
+    method = "GET",
+    data?: unknown,
+    operationId?: string,
+  ) =>
     fetch(`${base}${path}`, {
       method,
       headers: {
         "content-type": "application/json",
         origin: config.WEB_ORIGIN,
         ...(account ? { cookie: account.cookie } : {}),
+        ...(method === "POST" && /^\/api\/v1\/rides\/v2\/(offers|requests)$/.test(path)
+          ? { "idempotency-key": operationId ?? randomUUID() }
+          : {}),
       },
       ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
     });
@@ -252,6 +261,48 @@ test("R06 real HTTP and persistence: seven active product/actor combinations and
     }),
     400,
   );
+});
+
+test("R08 HTTP creation replays a committed result and rejects changed or foreign reuse", async (t) => {
+  const f = await fixture(t);
+  const operationId = randomUUID();
+  const body = {
+    ...offerFields(),
+    productId: "ON_MY_WAY",
+    destination: custom,
+    compensationTerms: free,
+  };
+  const first = await json(
+    await f.call(`${member}/v2/offers`, f.owner, "POST", body, operationId),
+    201,
+  );
+  const replay = await json(
+    await f.call(`${member}/v2/offers`, f.owner, "POST", body, operationId),
+    201,
+  );
+  assert.equal(replay.id, first.id);
+  assert.equal(
+    await db.rideOffer.count({
+      where: { driverUserId: f.owner.userId, creationOperationId: operationId },
+    }),
+    1,
+  );
+  const conflict = await json(
+    await f.call(
+      `${member}/v2/offers`,
+      f.owner,
+      "POST",
+      { ...body, note: "different normalized input" },
+      operationId,
+    ),
+    409,
+  );
+  assert.equal(conflict.error.code, "RIDE_CREATION_OPERATION_REUSED");
+  const foreign = await json(
+    await f.call(`${member}/v2/offers`, f.outsider, "POST", body, operationId),
+    201,
+  );
+  assert.notEqual(foreign.id, first.id);
 });
 
 test("R06 member catalogue: live ownership, stable pages, literal search, and no confidential fields", async (t) => {

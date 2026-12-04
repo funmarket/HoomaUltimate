@@ -29,7 +29,13 @@ import type { RideOfferStatus, RideRequestStatus } from "@hooma/contracts/rides"
 import { RideError } from "../domain/ride-error.js";
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
 type RideProductWrites<Fields> = {
-  createV2(userId: string, fields: Fields, trip: RideV2TripInput): Promise<RideV2ProductReadback>;
+  createV2(
+    userId: string,
+    fields: Fields,
+    trip: RideV2TripInput,
+    trustedFacts: undefined,
+    creation: { operationId: string; payloadHash: string },
+  ): Promise<RideV2ProductReadback>;
   updateV2Product(
     rideId: string,
     userId: string,
@@ -121,7 +127,11 @@ export class RideProductOperations {
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.placeId ?? null) : null };
   }
 
-  async createProductOffer(driverUserId: string, input: RideV2OfferCreate) {
+  async createProductOffer(
+    driverUserId: string,
+    input: RideV2OfferCreate,
+    creation: { operationId: string; payloadHash: string },
+  ) {
     const repository = this.productOffers;
     if (!repository)
       throw new RideError("RIDE_PRODUCT_UNAVAILABLE", "Ride products are unavailable");
@@ -136,10 +146,16 @@ export class RideProductOperations {
       matchEventId,
       compensationTerms,
     };
-    return this.withRidePolicy(() => repository.createV2(driverUserId, fields, trip));
+    return this.withRidePolicy(() =>
+      repository.createV2(driverUserId, fields, trip, undefined, creation),
+    );
   }
 
-  async createProductRequest(requesterUserId: string, input: RideV2RequestCreate) {
+  async createProductRequest(
+    requesterUserId: string,
+    input: RideV2RequestCreate,
+    creation: { operationId: string; payloadHash: string },
+  ) {
     const repository = this.productRequests;
     if (!repository)
       throw new RideError("RIDE_PRODUCT_UNAVAILABLE", "Ride products are unavailable");
@@ -155,7 +171,9 @@ export class RideProductOperations {
       compensationTerms,
     };
     await this.validateAudienceCommand(requesterUserId, fields.audience);
-    return this.withRidePolicy(() => repository.createV2(requesterUserId, fields, trip));
+    return this.withRidePolicy(() =>
+      repository.createV2(requesterUserId, fields, trip, undefined, creation),
+    );
   }
 
   async updateProductOffer(driverUserId: string, offerId: string, input: RideV2OfferUpdate) {

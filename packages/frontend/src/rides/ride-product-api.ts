@@ -43,9 +43,10 @@ export const rideProductQueryKeys = {
 };
 
 export function createRideProductTransport(transport: HoomaTransport) {
-  const send = <T>(path: string, method: "POST" | "PATCH", input?: unknown) =>
+  const send = <T>(path: string, method: "POST" | "PATCH", input?: unknown, operationId?: string) =>
     request<T>(transport, path, {
       method,
+      ...(operationId ? { headers: { "idempotency-key": operationId } } : {}),
       ...(input === undefined ? {} : { body: JSON.stringify(input) }),
     });
   return {
@@ -87,10 +88,10 @@ export function createRideProductTransport(transport: HoomaTransport) {
         transport,
         `${products}/communities/${id(communityId)}/requests/${id(requestId)}`,
       ),
-    createOffer: (input: RideV2OfferCreate) =>
-      send<RideV2ProductReadback>(`${products}/offers`, "POST", input),
-    createRequest: (input: RideV2RequestCreate) =>
-      send<RideV2ProductReadback>(`${products}/requests`, "POST", input),
+    createOffer: (input: RideV2OfferCreate, operationId: string) =>
+      send<RideV2ProductReadback>(`${products}/offers`, "POST", input, operationId),
+    createRequest: (input: RideV2RequestCreate, operationId: string) =>
+      send<RideV2ProductReadback>(`${products}/requests`, "POST", input, operationId),
     updateOffer: (offerId: string, input: RideV2OfferUpdate) =>
       send<RideV2ProductReadback>(`${products}/offers/${id(offerId)}`, "PATCH", input),
     updateRequest: (requestId: string, input: RideV2RequestUpdate) =>

@@ -9,6 +9,7 @@ import { prepareRideProductDraft, type RideProductDraft } from "./ride-product-d
 import { rideProductDetailHref } from "./ride-product-form-navigation";
 import { rideProductCopy } from "./ride-product-presentation";
 import { errorMessage } from "./ride-view-model";
+import { clearRideCreationOperation, rideCreationOperation } from "./ride-creation-operation";
 
 const control = "hooma-outline-control";
 type Prepared = ReturnType<typeof prepareRideProductDraft>;
@@ -83,9 +84,10 @@ export function RideProductWriter({
 
   async function save(command: Prepared) {
     if (command.mode === "create") {
+      const operationId = await rideCreationOperation(command);
       return command.actor === "OFFER"
-        ? api.products.createOffer(command.payload)
-        : api.products.createRequest(command.payload);
+        ? api.products.createOffer(command.payload, operationId)
+        : api.products.createRequest(command.payload, operationId);
     }
     if (!recordId) throw new Error("The Ride being edited is unavailable.");
     return command.actor === "OFFER"
@@ -101,6 +103,10 @@ export function RideProductWriter({
     setAuthRequired(false);
     try {
       const result = await save(prepared);
+      if (prepared.mode === "create") {
+        const operationId = await rideCreationOperation(prepared);
+        clearRideCreationOperation(operationId);
+      }
       saved.current = result.id;
       if (active.current) setSavedId(result.id);
       if (draft.actor === "OFFER" && photo) await api.replaceOfferVehiclePhoto(result.id, photo);

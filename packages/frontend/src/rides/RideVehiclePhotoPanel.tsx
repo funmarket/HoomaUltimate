@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
+import { RideVehiclePhotoSelector } from "./RideVehiclePhotoSelector";
 
 export function RideVehiclePhotoPanel({
   offerId,
@@ -21,14 +22,6 @@ export function RideVehiclePhotoPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
-  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,7 +32,6 @@ export function RideVehiclePhotoPanel({
     try {
       await api.replaceOfferVehiclePhoto(offerId, file);
       setFile(null);
-      if (fileInput.current) fileInput.current.value = "";
       onPhotoChange?.(true);
       setError("");
       setMessage("Vehicle photo saved.");
@@ -57,7 +49,6 @@ export function RideVehiclePhotoPanel({
     try {
       await api.deleteOfferVehiclePhoto(offerId);
       setFile(null);
-      if (fileInput.current) fileInput.current.value = "";
       onPhotoChange?.(false);
       setError("");
       setMessage("Vehicle photo removed.");
@@ -71,20 +62,12 @@ export function RideVehiclePhotoPanel({
   return (
     <section className="ride-photo-panel">
       <form onSubmit={upload}>
-        {previewUrl ? (
-          <img className="ride-photo-preview" src={previewUrl} alt="Selected vehicle preview" />
-        ) : null}
-        <label className="ride-field">
-          <span>{hasVehiclePhoto ? "Replace vehicle photo" : "Vehicle photo"}</span>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            disabled={disabled || busy}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-        </label>
+        <RideVehiclePhotoSelector
+          file={file}
+          onChange={setFile}
+          disabled={disabled || busy}
+          label={hasVehiclePhoto ? "Replace vehicle photo" : "Vehicle photo"}
+        />
         <div className="ride-actions">
           <button
             className="ride-button ride-button--primary"
