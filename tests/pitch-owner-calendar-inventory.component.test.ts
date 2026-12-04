@@ -18,6 +18,7 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
   const inventoryReads: Array<(response: Response) => void> = [];
   const bookingReads: Array<(response: Response) => void> = [];
   const calendarReads: string[] = [];
+  let unapprovedIndoor = false;
   let archiveIndoorOn: "month" | "day" | "both" | null = null;
   let cleanup: (() => void) | undefined;
   t.mock.timers.enable({ apis: ["Date"], now: new Date(`${today}T09:00:00Z`) });
@@ -48,7 +49,11 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
       resourceName,
       timeZone: "Africa/Tunis",
       bookable: false,
-      unavailableReason: archived ? "RESOURCE_ARCHIVED" : "SETUP_INCOMPLETE",
+      unavailableReason: archived
+        ? "RESOURCE_ARCHIVED"
+        : unapprovedIndoor && resourceId === "field-2" && projection === "day"
+          ? "PITCH_NOT_APPROVED"
+          : "SETUP_INCOMPLETE",
     };
     return projection === "month"
       ? Response.json({ ...common, month: url.searchParams.get("month"), days: [] })
@@ -185,6 +190,17 @@ test("owner calendar hides stale controls on pending or rejected inventory and k
       await view.findByRole("button", { name: "Remove block" }, { timeout: 4000 });
       assert.equal(view.queryByRole("button", { name: "Record phone reservation" }), null);
     }
+
+    // Day authorization can observe lost approval before month or inventory.
+    const blockAction = () =>
+      view.getByRole<HTMLButtonElement>("button", { name: "Add phone reservation or block" });
+    library.fireEvent.click(blockAction());
+    unapprovedIndoor = true;
+    library.fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    await visible("This Pitch is not currently approved for bookings.");
+    assert.ok(blockAction().disabled);
+    assert.equal(view.queryByRole("button", { name: "Record phone reservation" }), null);
+    unapprovedIndoor = false;
 
     view.rerender(React.createElement(Screen, { revision: 3 }));
     await library.waitFor(() => assert.equal(inventoryReads.length, 4));

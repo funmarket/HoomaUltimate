@@ -65,6 +65,8 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
   const authorityReady = managementChecked && !resourceAccessDenied && !awaitingResources;
   const ownerPanelsVisible = Boolean(management?.verifiedOwnership && !resourceAccessDenied);
   const canManagePitch = authorityReady && ownerPanelsVisible;
+  const canInspectRates =
+    authorityReady && Boolean(approved) && management?.verifiedOwnership === false;
   const activeEditor =
     authorityReady && setupEditor?.placeId === placeId ? (setupEditor?.target ?? null) : null;
 
@@ -73,11 +75,14 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
       !placeId ||
       !authorityReady ||
       (activeEditor && activeEditor.editor !== "manage") ||
-      (!canManagePitch && target.editor !== "pricing")
+      (!canManagePitch &&
+        !(canInspectRates && (target.editor === "manage" || target.editor === "pricing")))
     )
       return;
-    editorOpener.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!activeEditor) {
+      editorOpener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     setVenueNotice("");
     setSetupEditor({ placeId, target });
   }
@@ -229,6 +234,15 @@ function PitchManagement({ placeId }: { readonly placeId: string | null }) {
                 onClick={() => openEditor({ editor: "venue" })}
               >
                 Set venue location
+              </button>
+            ) : null}
+            {canInspectRates && !activeEditor ? (
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                onClick={() => openEditor({ editor: "manage" })}
+              >
+                View field rates
               </button>
             ) : null}
             {approved ? (

@@ -158,7 +158,9 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
     assert.match(setup.getByRole("status").textContent ?? "", /Checking/);
     await act(async () => reads[5]!(result([])));
     assert.match(setup.getByRole("status").textContent ?? "", /Could not check/);
-    assert.ok(setup.getByRole<HTMLButtonElement>("button", { name: "Add field" }).disabled);
+    assert.ok(
+      setup.getByRole<HTMLButtonElement>("button", { name: "Add or archive fields" }).disabled,
+    );
     fireEvent.click(setup.getByRole("button", { name: "Retry checking setup" }));
     assert.equal(retries, 1);
 
@@ -178,7 +180,7 @@ test("booking setup reflects saved fields, hours and pricing and ignores superse
     await act(async () => reads[7]!(result([])));
     assert.equal(setup.getByRole("status").textContent, "1 of 4 steps ready");
     assert.equal(
-      setup.getByRole<HTMLButtonElement>("button", { name: "Add field" }).disabled,
+      setup.getByRole<HTMLButtonElement>("button", { name: "Add or archive fields" }).disabled,
       false,
     );
 

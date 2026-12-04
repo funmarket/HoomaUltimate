@@ -165,6 +165,11 @@ test("Pitch owner blocks are real instants, auditable, half-open, and create no 
     assert.equal(await db.user.count(), userCountBefore);
     assert.equal(blocks.length, 1);
     assert.equal(blocks[0]!.reason, "PHONE_RESERVATION");
+    assert.equal(
+      await db.pitchBooking.count({ where: { resourceId: fixture.resource.id } }),
+      0,
+      "an offline phone reservation writes a block, not a booking or payment state",
+    );
 
     assert.equal(
       (

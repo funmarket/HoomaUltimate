@@ -216,6 +216,8 @@ for (const access of ["admin", "denied", "resource-denied"] as const) {
         assert.equal(view.queryByRole("region", { name: "Booking management" }), null);
         assert.equal(view.queryByLabelText("Calendar field"), null);
         assert.equal(view.queryByRole("button", { name: "Archive" }), null);
+        assert.equal(view.queryByRole("button", { name: "View field rates" }), null);
+        assert.equal(view.queryByRole("button", { name: "Add phone reservation or block" }), null);
         assert.ok(
           setup.getByRole<HTMLButtonElement>("button", { name: "Edit venue location" }).disabled,
         );
@@ -254,14 +256,18 @@ for (const access of ["admin", "denied", "resource-denied"] as const) {
         if (access === "denied") {
           assert.ok(await view.findByText("Not a verified owner"));
           assert.equal(view.queryByText(placeName), null);
-          assert.equal(view.queryByText("Manage rentable fields"), null);
+          assert.equal(view.queryByRole("button", { name: "View field rates" }), null);
+          assert.equal(view.queryByRole("button", { name: "Add or archive fields" }), null);
           return;
         }
         assert.ok(await view.findByText(/Platform admin access is view-only/));
         assert.ok(view.getByRole("heading", { name: placeName }));
-        fireEvent.click(view.getByText("Manage rentable fields"));
-        assert.equal(view.queryByRole("button", { name: "Archive" }), null);
-        fireEvent.click(await view.findByRole("button", { name: "View rates" }));
+        fireEvent.click(await view.findByRole("button", { name: "View field rates" }));
+        const readOnly = within(await view.findByRole("region", { name: "View field rates" }));
+        assert.equal(readOnly.queryByRole("button", { name: "Archive" }), null);
+        assert.equal(readOnly.queryByRole("button", { name: "Add field" }), null);
+        assert.equal(view.queryByRole("button", { name: "Add phone reservation or block" }), null);
+        fireEvent.click(readOnly.getByRole("button", { name: "View rates" }));
         assert.ok((await view.findByLabelText<HTMLInputElement>("Standard hourly rate")).disabled);
         assert.equal(view.queryByRole("button", { name: "Save rates" }), null);
       },

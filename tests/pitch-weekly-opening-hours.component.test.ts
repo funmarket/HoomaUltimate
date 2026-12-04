@@ -3,6 +3,7 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import type { PitchResourceEditorTarget } from "../packages/frontend/src/pitch/PitchBookingSetup.tsx";
 import type {
+  PitchResourceCreateInput,
   PitchResourcePricingUpdateInput,
   PitchResourceSummary,
   PitchResourceScheduleEntry,
@@ -81,6 +82,8 @@ async function ownerHarness() {
   const rateWrites: PitchResourcePricingUpdateInput[] = [];
   let rates: PitchResourcePricingUpdateInput = { baseRateMinor: null, currency: null, rules: [] };
   const reads: string[] = [];
+  const fieldWrites: Array<{ method: string; path: string }> = [];
+  let additionalField: PitchResourceSummary | null = null;
   let saved: PitchResourceScheduleEntry[] = [];
   let savedSouth: PitchResourceScheduleEntry[] = [];
   let managementView = false;
@@ -137,6 +140,17 @@ async function ownerHarness() {
             hasOpeningHours: savedSouth.length > 0,
             hasPrice: true,
           },
+          ...(additionalField && !additionalField.archivedAt
+            ? [
+                {
+                  resourceId: additionalField.id,
+                  name: additionalField.name,
+                  hasOpeningHours: false,
+                  hasPrice: false,
+                  slotDurationMinutes: additionalField.slotDurationMinutes,
+                },
+              ]
+            : []),
         ],
       });
     }
@@ -146,7 +160,25 @@ async function ownerHarness() {
       return Response.json({ month: url.searchParams.get("month"), days: [] });
     if (path.endsWith("/calendar/day"))
       return Response.json({ date: url.searchParams.get("date"), slots: [] });
+    if (
+      path === "/api/v1/pitch/place-1/resources/field-3" &&
+      init?.method === "DELETE" &&
+      additionalField
+    ) {
+      fieldWrites.push({ method: init.method, path });
+      additionalField = { ...additionalField, archivedAt: "2026-12-04T10:00:00.000Z" };
+      return Response.json(additionalField);
+    }
     if (path === "/api/v1/pitch/place-1/resources") {
+      if (init?.method === "POST") {
+        fieldWrites.push({ method: init.method, path });
+        additionalField = {
+          ...resource,
+          ...(JSON.parse(String(init.body)) as PitchResourceCreateInput),
+          id: "field-3",
+        };
+        return Response.json(additionalField, { status: 201 });
+      }
       if (delayResourceRefresh) return new Promise((resolve) => waitingResourceReads.push(resolve));
       const north = {
         ...resource,
@@ -154,7 +186,9 @@ async function ownerHarness() {
         baseRateMinor: rates.baseRateMinor,
         currency: rates.currency,
       };
-      return Response.json(managementView ? [north, south] : [north]);
+      return Response.json(
+        managementView ? [north, south, ...(additionalField ? [additionalField] : [])] : [north],
+      );
     }
     if (path === "/api/v1/pitch/place-1/resources/field-1/rates") {
       if (init?.method === "PUT") {
@@ -212,7 +246,13 @@ async function ownerHarness() {
               "Manage rates",
             ),
           )
-        : null,
+        : !target && readOnly
+          ? React.createElement(
+              "button",
+              { onClick: () => setTarget({ editor: "manage" }) },
+              "View field rates",
+            )
+          : null,
       React.createElement(PitchResourceManager, {
         placeId: "place-1",
         readOnly,
@@ -234,6 +274,7 @@ async function ownerHarness() {
     fireEvent,
     reads,
     rateWrites,
+    fieldWrites,
     writes,
     waitFor,
     within,
@@ -482,11 +523,16 @@ test("failed schedule save keeps drafts intact and does not refresh calendar set
     assert.equal(view.queryByLabelText("Sunday period 1 starts"), null);
     view.unmount();
     const readOnly = show(true);
-    fireEvent.click(readOnly.getByText("Manage rentable fields"));
+    fireEvent.click(readOnly.getByRole("button", { name: "View field rates" }));
     assert.equal(
       (await readOnly.findByRole("button", { name: "View rates" })).textContent,
       "View rates",
     );
+    assert.equal(readOnly.queryByRole("button", { name: "Add field" }), null);
+    assert.equal(readOnly.queryByRole("button", { name: "Archive" }), null);
+    fireEvent.click(readOnly.getByRole("button", { name: "View rates" }));
+    assert.ok((await readOnly.findByLabelText<HTMLInputElement>("Standard hourly rate")).disabled);
+    assert.equal(readOnly.queryByRole("button", { name: "Save rates" }), null);
   }));
 
 test("field pricing previews slot prices without treating zero as unconfigured", () =>
@@ -558,4 +604,60 @@ test("blank rates never become zero and a collapsed peak rule stays saved", () =
     fireEvent.submit(form);
     await waitFor(() => assert.equal(rateWrites.length, 3));
     assert.deepEqual(rateWrites[2], { ...rateWrites[1], baseRateMinor: 20000 });
+  }));
+
+test("guided field inventory opens one editor and returns to setup after cancel, creation and archive", () =>
+  withOwner(async ({ showManage, fireEvent, within, waitFor, fieldWrites }) => {
+    const view = showManage();
+    const setup = within(await view.findByRole("region", { name: "Set up your bookings" }));
+    await setup.findByText("North field: setup incomplete");
+    const launcher = () =>
+      setup.getByRole<HTMLButtonElement>("button", { name: "Add or archive fields" });
+    const panel = () => view.getByRole("region", { name: "Add or archive fields" });
+    assert.equal(view.queryByText("Manage rentable fields"), null);
+    assert.equal(view.queryByRole("button", { name: "Add field" }), null);
+    launcher().focus();
+    fireEvent.click(launcher());
+    assert.ok(launcher().disabled);
+    assert.ok(document.activeElement === panel(), "inventory receives focus");
+    fireEvent.click(within(panel()).getByRole("button", { name: "Add field" }));
+    assert.equal(view.queryByRole("region", { name: "Add or archive fields" }), null);
+    const create = within(view.getByRole("region", { name: "Add a rentable field" }));
+    fireEvent.change(create.getByLabelText("Field name"), { target: { value: "Discarded field" } });
+    fireEvent.click(create.getByRole("button", { name: "Discard and close" }));
+    await waitFor(() => assert.ok(document.activeElement === launcher(), "focus returns to setup"));
+    assert.equal(fieldWrites.length, 0);
+
+    fireEvent.click(launcher());
+    fireEvent.click(within(panel()).getByRole("button", { name: "Add field" }));
+    const editor = within(view.getByRole("region", { name: "Add a rentable field" }));
+    fireEvent.change(editor.getByLabelText("Field name"), { target: { value: "East field" } });
+    fireEvent.click(editor.getByRole("button", { name: "Add field" }));
+    await view.findByText("Field added.");
+    await setup.findByRole("option", { name: "East field" });
+    assert.equal(view.queryByRole("region", { name: "Add a rentable field" }), null);
+    assert.ok(!launcher().disabled);
+
+    fireEvent.click(launcher());
+    const east = within(panel()).getByRole("heading", { name: "East field" }).closest("article");
+    assert.ok(east);
+    const field = within(east);
+    fireEvent.click(field.getByRole("button", { name: "Archive" }));
+    fireEvent.click(field.getByRole("button", { name: "Keep field" }));
+    assert.equal(fieldWrites.length, 1);
+    fireEvent.click(field.getByRole("button", { name: "Archive" }));
+    fireEvent.click(field.getByRole("button", { name: "Confirm archive" }));
+    await view.findByText("Field archived. Its rental history remains.");
+    await waitFor(() => assert.equal(launcher().disabled, false));
+    assert.equal(view.queryByRole("region", { name: "Add or archive fields" }), null);
+    assert.equal(setup.queryByRole("option", { name: "East field" }), null);
+    assert.ok(
+      await within(view.getByRole("region", { name: "Field calendar" })).findByRole("option", {
+        name: "East field · archived",
+      }),
+    );
+    assert.deepEqual(fieldWrites, [
+      { method: "POST", path: "/api/v1/pitch/place-1/resources" },
+      { method: "DELETE", path: "/api/v1/pitch/place-1/resources/field-3" },
+    ]);
   }));
