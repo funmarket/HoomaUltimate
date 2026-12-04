@@ -10,7 +10,7 @@ type Props = {
   readonly startDate: string;
   readonly selectedDate: string;
   readonly today: string;
-  readonly monthData: PitchOwnerCalendarMonth | null;
+  readonly monthData: readonly PitchOwnerCalendarMonth[];
   readonly onSelectDate: (date: string) => void;
   readonly onShift: (amount: number) => void;
   readonly onToday: () => void;
@@ -26,7 +26,7 @@ export function PitchOwnerDayStrip({
   onToday,
 }: Props) {
   const dates = Array.from({ length: 21 }, (_, index) => shiftPitchCalendarDate(startDate, index));
-  const summaries = new Map(monthData?.days.map((day) => [day.date, day]) ?? []);
+  const summaries = new Map(monthData.flatMap((item) => item.days).map((day) => [day.date, day]));
 
   return (
     <div className="pitch-owner-calendar__date-navigation">

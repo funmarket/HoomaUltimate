@@ -7,7 +7,7 @@ import {
   shiftPitchCalendarDate,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
-test("Pitch owner calendar navigates dates, retains status counts, expands authorized bookings and resolves Today at click time", async (t) => {
+test("Pitch owner calendar navigates dates across months, retains status counts, expands authorized bookings and resolves Today at click time", async (t) => {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
   });
@@ -56,6 +56,21 @@ test("Pitch owner calendar navigates dates, retains status counts, expands autho
             blockedCount: 1,
             closed: false,
           },
+          ...(month === "2030-07"
+            ? [
+                {
+                  date: "2030-07-02",
+                  availableCount: 5,
+                  reservedCount: 3,
+                  reservedUnpaidCount: 2,
+                  reservedPaidCount: 1,
+                  confirmedFreeCount: 0,
+                  completedCount: 0,
+                  blockedCount: 0,
+                  closed: false,
+                },
+              ]
+            : []),
         ],
       };
     } else if (url.pathname.endsWith("/calendar/day")) {
@@ -293,6 +308,19 @@ test("Pitch owner calendar navigates dates, retains status counts, expands autho
       assert.equal(
         view.getByRole("button", { pressed: true }).getAttribute("aria-label"),
         selectedBeforeRefresh,
+      ),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Next seven days" }));
+    await waitFor(() =>
+      assert.ok(
+        requests.some((path) => path.includes("resources/field-2/calendar/month?month=2030-07")),
+      ),
+    );
+    await waitFor(() =>
+      assert.ok(
+        view.getByRole("button", {
+          name: /5 available, 2 reserved unpaid, 1 reserved paid/,
+        }),
       ),
     );
     t.mock.timers.setTime(new Date("2030-06-15T23:01:00Z").getTime());

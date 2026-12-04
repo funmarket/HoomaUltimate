@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+import type { PitchOwnerCalendarMonth, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchOwnerDayStrip } from "./PitchOwnerDayStrip";
@@ -74,6 +74,26 @@ export function PitchOwnerCalendar({
     setError,
     calendarReadEpoch,
   );
+  const firstStripMonth = pitchCalendarMonth(stripStartDate);
+  const lastStripMonth = pitchCalendarMonth(shiftPitchCalendarDate(stripStartDate, 20));
+  const adjacentMonth =
+    firstStripMonth === lastStripMonth
+      ? null
+      : month === firstStripMonth
+        ? lastStripMonth
+        : firstStripMonth;
+  const { monthData: adjacentMonthData } = usePitchOwnerCalendarMonth(
+    api,
+    placeId,
+    adjacentMonth ? resourceId : "",
+    adjacentMonth ?? month,
+    protectedError,
+    setError,
+    calendarReadEpoch,
+  );
+  const summaryMonths = [monthData, adjacentMonthData].filter(
+    (item): item is PitchOwnerCalendarMonth => item !== null,
+  );
   const { dayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
     placeId,
@@ -87,9 +107,11 @@ export function PitchOwnerCalendar({
   const isArchived =
     Boolean(selectedResource?.archivedAt) ||
     monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
+    adjacentMonthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
     dayData?.unavailableReason === "RESOURCE_ARCHIVED";
   const pitchNotApproved =
     monthData?.unavailableReason === "PITCH_NOT_APPROVED" ||
+    adjacentMonthData?.unavailableReason === "PITCH_NOT_APPROVED" ||
     dayData?.unavailableReason === "PITCH_NOT_APPROVED";
   const canManageBlocks = Boolean(selectedResource && !isArchived && !pitchNotApproved);
   // Offline operations do not require online hours or pricing. A saved venue
@@ -303,7 +325,7 @@ export function PitchOwnerCalendar({
           {selectedResource ? (
             <PitchOwnerDayStrip
               startDate={stripStartDate}
-              monthData={monthData}
+              monthData={summaryMonths}
               selectedDate={selectedDate}
               today={today}
               onToday={goToday}
