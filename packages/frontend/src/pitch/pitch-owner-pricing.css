@@ -1,0 +1,126 @@
+.pitch-owner-pricing__standard,
+.pitch-duration {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+}
+
+.pitch-owner-pricing__standard {
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-surface);
+}
+
+.pitch-owner-pricing__rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(68px, auto);
+  align-items: end;
+  gap: 10px;
+}
+
+.pitch-owner-pricing__rate :is(input, select) {
+  min-block-size: var(--hooma-ui-touch-target);
+}
+
+.pitch-duration {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pitch-duration legend {
+  margin-block-end: 7px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.pitch-duration__stepper,
+.pitch-duration__presets {
+  display: grid;
+  gap: 8px;
+}
+
+.pitch-duration__stepper {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pitch-duration__presets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pitch-duration .pitch-duration__step {
+  min-inline-size: var(--hooma-ui-touch-target);
+  min-block-size: var(--hooma-ui-touch-target);
+  font-size: 1.125rem;
+}
+
+.pitch-duration .pitch-duration__preset {
+  inline-size: 100%;
+  min-block-size: var(--hooma-ui-touch-target);
+  padding-inline: 4px;
+  border-radius: var(--hooma-ui-radius-control);
+  text-decoration: none;
+}
+
+.pitch-duration .pitch-duration__preset[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-raised);
+}
+
+.pitch-duration__value {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+
+.pitch-duration__value strong,
+.pitch-owner-pricing__estimate strong {
+  font-size: 1.375rem;
+  line-height: 1.15;
+}
+
+.pitch-duration__value small,
+.pitch-duration__legacy,
+.pitch-owner-pricing__estimate small {
+  color: var(--hooma-palette-muted);
+}
+
+.pitch-duration__legacy,
+.pitch-owner-pricing__estimate small {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.pitch-owner-pricing__estimate {
+  display: grid;
+  gap: 5px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.pitch-owner-pricing__estimate p {
+  margin: 0;
+}
+
+.pitch-owner-pricing__estimate strong {
+  color: var(--app-positive);
+  overflow-wrap: anywhere;
+}
+
+.pitch-owner-pricing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pitch-owner-pricing__actions .hooma-outline-control {
+  min-block-size: var(--hooma-ui-touch-target);
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.pitch-owner-pricing__actions .hooma-outline-control--primary:not(:disabled) {
+  border-color: var(--hooma-palette-accent);
+}

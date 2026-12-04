@@ -23,7 +23,6 @@ export function PitchPublicCalendarDaySchedule({
   const selected = available.find((slot) => slot.startsAt === selectedStart);
   return (
     <div className="pitch-public-day-schedule" aria-label={`${resourceName} schedule`}>
-      {timeZone ? <p className="muted">Times shown in venue time · {timeZone}</p> : null}
       {available.length === 0 ? (
         <p className="muted">No available times. Try later dates.</p>
       ) : (
@@ -37,13 +36,13 @@ export function PitchPublicCalendarDaySchedule({
                   aria-label={`Select ${label}`}
                   aria-describedby={`${priceId}-${index}`}
                   aria-pressed={selected?.startsAt === slot.startsAt}
-                  className="pitch-public-day-slot pitch-public-day-slot--available"
+                  className="hooma-outline-control pitch-public-day-slot"
                   key={slot.startsAt}
                   onClick={() => setSelectedStart(slot.startsAt)}
                 >
                   <span className="pitch-public-day-slot__heading">
                     <strong>{label}</strong>
-                    <span className="pitch-slot-available" aria-label="Available" />
+                    <span className="pitch-slot-available" aria-hidden="true" />
                   </span>
                   <span className="pitch-public-day-slot__pricing" id={`${priceId}-${index}`}>
                     <strong>
@@ -57,22 +56,23 @@ export function PitchPublicCalendarDaySchedule({
           <div className="pitch-rental-continuation">
             <div className="pitch-rental-selection">
               <span>{selected ? "1 slot selected" : "Select a time"}</span>
-              <strong>
-                {selected
-                  ? `${formatPitchHourlyRate(selected.slotPriceMinor, selected.currency)} ${selected.currency}`
-                  : "—"}
-              </strong>
+              {selected ? (
+                <strong>
+                  {formatPitchHourlyRate(selected.slotPriceMinor, selected.currency)}{" "}
+                  {selected.currency}
+                </strong>
+              ) : null}
             </div>
             {selected ? (
               <a
-                className="hooma-outline-control hooma-outline-control--primary pitch-public-day-slot__continue"
+                className="hooma-outline-control hooma-outline-control--primary pitch-booking-step__primary"
                 href={pitchCalendarBookingPath(placeId, day.date, resourceId, selected)}
               >
                 Next step
               </a>
             ) : (
               <button
-                className="hooma-outline-control pitch-public-day-slot__continue"
+                className="hooma-outline-control pitch-booking-step__primary"
                 type="button"
                 disabled
               >
@@ -82,6 +82,7 @@ export function PitchPublicCalendarDaySchedule({
           </div>
         </>
       )}
+      {timeZone ? <small className="muted">Times shown in venue time · {timeZone}</small> : null}
     </div>
   );
 }

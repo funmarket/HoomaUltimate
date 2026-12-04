@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import type { PublicPitch } from "@hooma/contracts/pitch";
+import type { PitchResourceSummary, PublicPitch } from "@hooma/contracts/pitch";
 import type { PitchApi } from "./api";
+import { formatPitchHourlyRate } from "./pricing";
+import { formatPitchFieldFormat } from "./PitchResourceFieldForm";
 
-export type PitchSetupEditorTarget = {
-  readonly resourceId: string;
-  readonly editor: "field" | "schedule" | "pricing";
-};
+export type PitchResourceEditorTarget =
+  | { readonly editor: "create" }
+  | { readonly resourceId: string; readonly editor: "field" | "schedule" | "pricing" };
+
+export type PitchSetupEditorTarget = PitchResourceEditorTarget | { readonly editor: "venue" };
 
 type Props = {
   readonly api: PitchApi;
@@ -13,6 +16,8 @@ type Props = {
   readonly locationReady: boolean;
   readonly locationLabel?: string | null;
   readonly revision: number;
+  readonly managedFields?: readonly PitchResourceSummary[];
+  readonly editorOpen?: boolean;
   readonly onOpenEditor: (target: PitchSetupEditorTarget) => void;
 };
 
@@ -22,6 +27,8 @@ export function PitchBookingSetup({
   locationReady,
   locationLabel,
   revision,
+  managedFields,
+  editorOpen = false,
   onOpenEditor,
 }: Props) {
   const [read, setRead] = useState<{
@@ -53,6 +60,7 @@ export function PitchBookingSetup({
       (candidate) =>
         selection?.placeId === placeId && candidate.resourceId === selection.resourceId,
     ) ?? fields[0];
+  const details = managedFields?.find((item) => item.id === field?.resourceId);
   const inventoryKnown = result?.pitch?.resources !== undefined;
   const fullSlot = Boolean(field?.hasOpeningHours && field.hasCompleteSlot !== false);
   const fieldReady = Boolean(locationReady && fullSlot && field?.hasPrice);
@@ -69,13 +77,16 @@ export function PitchBookingSetup({
       aria-labelledby="pitch-booking-setup-title"
     >
       <p className="pitch-detail-hero__eyebrow">PITCH · BUSINESS MANAGEMENT</p>
-      <h3 id="pitch-booking-setup-title">Set up your bookings</h3>
+      <h3 id="pitch-booking-setup-title" tabIndex={-1}>
+        Set up your bookings
+      </h3>
       <p>Complete the field configuration to start receiving reservations.</p>
-      {field ? (
+      {field && fields.length > 1 ? (
         <label className="hooma-field">
           <span>Selected field</span>
           <select
             value={field.resourceId}
+            disabled={editorOpen}
             onChange={(event) => setSelection({ placeId, resourceId: event.currentTarget.value })}
           >
             {fields.map((option) => (
@@ -97,35 +108,40 @@ export function PitchBookingSetup({
               {locationReady ? (locationLabel ?? "Saved") : "Set your country and time zone"}
             </span>
           </div>
-          <a href="#pitch-venue-location-title" className="hooma-outline-control">
+          <button
+            type="button"
+            className="pitch-setup-row__action"
+            disabled={editorOpen}
+            aria-label={locationReady ? "Edit venue location" : "Set up venue location"}
+            onClick={() => onOpenEditor({ editor: "venue" })}
+          >
             {locationReady ? "Edit" : "Set up"}
-          </a>
+          </button>
         </li>
         <li data-ready={Boolean(field)}>
           <div className="pitch-setup-row__copy">
             <strong>Your field</strong>
             <span>
               {field
-                ? `${field.name}${field.slotDurationMinutes ? ` · ${field.slotDurationMinutes} minutes` : ""}`
+                ? `${field.name}${details ? ` · ${formatPitchFieldFormat(details.format)}` : ""}${field.slotDurationMinutes ? ` · ${field.slotDurationMinutes} minutes` : ""}`
                 : inventoryKnown
                   ? "Add a field"
                   : "Not checked"}
             </span>
           </div>
-          {field ? (
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action"
-              aria-label={`Edit field ${field.name}`}
-              onClick={() => onOpenEditor({ resourceId: field.resourceId, editor: "field" })}
-            >
-              Edit
-            </button>
-          ) : (
-            <a href="#pitch-rentable-fields" className="hooma-outline-control">
-              Set up
-            </a>
-          )}
+          <button
+            type="button"
+            className="pitch-setup-row__action"
+            disabled={editorOpen || (!field && !inventoryKnown)}
+            aria-label={field ? `Edit field ${field.name}` : "Add field"}
+            onClick={() =>
+              onOpenEditor(
+                field ? { resourceId: field.resourceId, editor: "field" } : { editor: "create" },
+              )
+            }
+          >
+            {field ? "Edit" : "Set up"}
+          </button>
         </li>
         <li data-ready={fullSlot}>
           <div className="pitch-setup-row__copy">
@@ -133,41 +149,47 @@ export function PitchBookingSetup({
             <span>
               {field
                 ? fullSlot
-                  ? "Saved"
+                  ? "Weekly hours configured"
                   : field.hasOpeningHours
                     ? "No period fits a full slot"
                     : "Add your weekly opening times"
                 : "Add a field first"}
             </span>
           </div>
-          {field && locationReady ? (
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action"
-              aria-label={`${field.hasOpeningHours ? "Edit" : "Set up"} opening hours for ${field.name}`}
-              onClick={() => onOpenEditor({ resourceId: field.resourceId, editor: "schedule" })}
-            >
-              {field.hasOpeningHours ? "Edit" : "Set up"}
-            </button>
-          ) : field ? (
-            <span className="muted">Set venue location first</span>
-          ) : null}
+          <button
+            type="button"
+            className="pitch-setup-row__action"
+            disabled={editorOpen || !field || !locationReady}
+            aria-label={`${field?.hasOpeningHours ? "Edit" : "Set up"} opening hours${field ? ` for ${field.name}` : ""}`}
+            onClick={() =>
+              field && onOpenEditor({ resourceId: field.resourceId, editor: "schedule" })
+            }
+          >
+            {field?.hasOpeningHours ? "Edit" : "Set up"}
+          </button>
         </li>
         <li data-ready={Boolean(field?.hasPrice)}>
           <div className="pitch-setup-row__copy">
             <strong>Pricing</strong>
-            <span>{field?.hasPrice ? "Saved" : "Set your rental rate"}</span>
+            <span>
+              {field?.hasPrice
+                ? details && details.baseRateMinor !== null && details.currency
+                  ? `${formatPitchHourlyRate(details.baseRateMinor, details.currency)} ${details.currency} / hour`
+                  : "Rental rate configured"
+                : "Set your rental rate"}
+            </span>
           </div>
-          {field ? (
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action"
-              aria-label={`${field.hasPrice ? "Edit" : "Set up"} pricing for ${field.name}`}
-              onClick={() => onOpenEditor({ resourceId: field.resourceId, editor: "pricing" })}
-            >
-              {field.hasPrice ? "Edit" : "Set up"}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="pitch-setup-row__action"
+            disabled={editorOpen || !field}
+            aria-label={`${field?.hasPrice ? "Edit" : "Set up"} pricing${field ? ` for ${field.name}` : ""}`}
+            onClick={() =>
+              field && onOpenEditor({ resourceId: field.resourceId, editor: "pricing" })
+            }
+          >
+            {field?.hasPrice ? "Edit" : "Set up"}
+          </button>
         </li>
       </ol>
     </section>

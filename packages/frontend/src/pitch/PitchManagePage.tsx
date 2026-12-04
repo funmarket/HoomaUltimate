@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PitchManagementState } from "@hooma/contracts/pitch";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PitchManagementState, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -12,12 +12,21 @@ import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
 import { PitchBookingSetup, type PitchSetupEditorTarget } from "./PitchBookingSetup";
+import { PitchSetupEditorPanel } from "./PitchSetupEditorPanel";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (hourlyRateMinor === null || !isCashCurrency(currency)) {
     return "Pricing unavailable in this historical submission";
   }
   return `${formatPitchHourlyRate(hourlyRateMinor, currency)} ${currency} / hour`;
+}
+
+function venueCountryLabel(code: string) {
+  try {
+    return new Intl.DisplayNames(undefined, { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 export function PitchManagePage() {
@@ -32,6 +41,29 @@ export function PitchManagePage() {
     readonly placeId: string;
     readonly target: PitchSetupEditorTarget;
   } | null>(null);
+  const [managedFields, setManagedFields] = useState<readonly PitchResourceSummary[]>([]);
+  const [venueSaving, setVenueSaving] = useState(false);
+  const [venueNotice, setVenueNotice] = useState("");
+  const editorOpener = useRef<HTMLElement | null>(null);
+  const activeEditor = setupEditor?.placeId === placeId ? (setupEditor?.target ?? null) : null;
+
+  function openEditor(target: PitchSetupEditorTarget) {
+    if (!placeId || activeEditor) return;
+    editorOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setVenueNotice("");
+    setSetupEditor({ placeId, target });
+  }
+
+  function closeEditor() {
+    const opener = editorOpener.current;
+    setSetupEditor(null);
+    window.setTimeout(() => {
+      if (opener?.isConnected && !opener.matches(":disabled")) opener.focus();
+      else document.getElementById("pitch-booking-setup-title")?.focus();
+    });
+  }
+
   const refreshSetup = useCallback(() => setSetupRevision((previous) => previous + 1), []);
 
   const loadManagement = useCallback(async () => {
@@ -94,12 +126,14 @@ export function PitchManagePage() {
                 placeId={management.place.id}
                 locationReady={locationReady}
                 locationLabel={
-                  locationReady
-                    ? `${management.place.countryCode} · ${management.place.timezone}`
+                  management.place.countryCode && management.place.timezone
+                    ? `${venueCountryLabel(management.place.countryCode)} · ${management.place.timezone}`
                     : null
                 }
                 revision={setupRevision}
-                onOpenEditor={(target) => setSetupEditor({ placeId: management.place.id, target })}
+                managedFields={managedFields}
+                editorOpen={Boolean(activeEditor)}
+                onOpenEditor={openEditor}
               />
             ) : null}
 
@@ -125,41 +159,52 @@ export function PitchManagePage() {
               </section>
             ) : null}
 
-            <PitchPhotoManager
-              place={management.place}
-              maxImages={management.verifiedOwnership ? 3 : 6}
-              onChanged={loadManagement}
-            />
-
-            {management.verifiedOwnership ? (
-              <PitchVenueLocationEditor
-                key={management.place.id}
-                place={management.place}
-                onSaved={() => {
-                  void loadManagement().then(refreshSetup);
-                }}
-              />
-            ) : (
-              <p className="muted">
-                Venue country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
-                {management.place.timezone ?? "not set"}
-              </p>
-            )}
-
-            {approved ? (
-              management.verifiedOwnership ? (
-                <PitchOperationalProfileEditor
-                  key={approved.id}
-                  placeId={management.place.id}
-                  profile={approved}
-                  reviewPending={Boolean(pending)}
-                  onSaved={loadManagement}
+            {management.verifiedOwnership && activeEditor?.editor === "venue" ? (
+              <PitchSetupEditorPanel
+                label="Edit venue location"
+                saving={venueSaving}
+                onClose={closeEditor}
+              >
+                <PitchVenueLocationEditor
+                  key={management.place.id}
+                  place={management.place}
+                  onSavingChange={setVenueSaving}
+                  onSaved={() => {
+                    setVenueNotice("Venue time zone saved.");
+                    closeEditor();
+                    void loadManagement().then(refreshSetup);
+                  }}
                 />
-              ) : (
-                <p className="muted">
-                  Platform admin access is view-only for verified-owner Pitch operations.
-                </p>
-              )
+              </PitchSetupEditorPanel>
+            ) : null}
+            {venueNotice ? (
+              <p className="success" role="status">
+                {venueNotice}
+              </p>
+            ) : null}
+            {management.verifiedOwnership && !approved && !activeEditor ? (
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                onClick={() => openEditor({ editor: "venue" })}
+              >
+                Set venue location
+              </button>
+            ) : null}
+            {approved ? (
+              <PitchResourceManager
+                key={management.place.id}
+                placeId={management.place.id}
+                readOnly={!management.verifiedOwnership}
+                venueTimeZoneReady={locationReady}
+                venueTimeZone={management.place.timezone}
+                onSetupChanged={refreshSetup}
+                onResourcesLoaded={setManagedFields}
+                setupEditor={activeEditor?.editor === "venue" ? null : activeEditor}
+                otherEditorOpen={activeEditor?.editor === "venue"}
+                onOpenEditor={openEditor}
+                onCloseEditor={closeEditor}
+              />
             ) : (
               <PitchCapabilityOnboarding
                 key={pending?.id ?? "initial-pitch-capability"}
@@ -167,18 +212,30 @@ export function PitchManagePage() {
                 onSubmitted={loadManagement}
               />
             )}
-            {approved ? (
-              <PitchResourceManager
-                placeId={management.place.id}
-                readOnly={!management.verifiedOwnership}
-                venueTimeZoneReady={locationReady}
-                venueTimeZone={management.place.timezone}
-                onSetupChanged={refreshSetup}
-                setupEditor={
-                  setupEditor?.placeId === management.place.id ? setupEditor.target : null
-                }
+            <details className="panel pitch-setup-disclosure">
+              <summary>Venue listing and photos</summary>
+              <PitchPhotoManager
+                place={management.place}
+                maxImages={management.verifiedOwnership ? 3 : 6}
+                onChanged={loadManagement}
               />
-            ) : null}
+              {approved && management.verifiedOwnership ? (
+                <PitchOperationalProfileEditor
+                  key={approved.id}
+                  placeId={management.place.id}
+                  profile={approved}
+                  reviewPending={Boolean(pending)}
+                  onSaved={loadManagement}
+                />
+              ) : null}
+              {!management.verifiedOwnership ? (
+                <p className="muted">
+                  Platform admin access is view-only for verified-owner Pitch operations. Venue
+                  country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
+                  {management.place.timezone ?? "not set"}
+                </p>
+              ) : null}
+            </details>
             {approved && management.verifiedOwnership ? (
               <>
                 <PitchBookingManagement placeId={management.place.id} />

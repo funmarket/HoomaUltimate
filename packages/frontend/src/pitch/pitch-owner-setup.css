@@ -1,0 +1,141 @@
+.pitch-booking-setup {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.pitch-booking-setup > :is(h3, p, ol) {
+  margin: 0;
+}
+
+.pitch-booking-setup > ol {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.35rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: pitch-setup;
+}
+
+.pitch-booking-setup > ol > li {
+  counter-increment: pitch-setup;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--hooma-ui-surface-raised);
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.pitch-booking-setup > ol > li::before {
+  display: grid;
+  place-items: center;
+  inline-size: 1.65rem;
+  block-size: 1.65rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hooma-ui-accent) 15%, transparent);
+  color: var(--hooma-ui-accent);
+  content: counter(pitch-setup);
+  font-size: 0.825rem;
+  font-weight: 700;
+}
+
+.pitch-booking-setup > ol > li[data-ready="true"]::before {
+  background: color-mix(in srgb, var(--app-positive) 15%, transparent);
+  color: var(--app-positive);
+  content: "✓" / "";
+}
+
+.pitch-setup-row__copy {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pitch-setup-row__copy span {
+  color: var(--app-text-secondary);
+  font-size: 0.875rem;
+}
+
+.pitch-setup-row__action {
+  min-block-size: var(--hooma-ui-touch-target);
+  min-inline-size: var(--hooma-ui-touch-target);
+  padding: 0.25rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-ui-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pitch-setup-row__action:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.pitch-setup-row__action:disabled {
+  color: var(--app-text-secondary);
+  cursor: default;
+}
+
+.pitch-managed-fields,
+.pitch-weekly-editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pitch-managed-fields:empty {
+  display: none;
+}
+
+.pitch-setup-disclosure > summary {
+  min-block-size: var(--hooma-ui-touch-target);
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.pitch-setup-disclosure[open] > summary {
+  margin-bottom: 0.625rem;
+}
+
+.pitch-setup-editor {
+  scroll-margin-top: 0.875rem;
+}
+
+.pitch-setup-editor__bar {
+  display: flex;
+  justify-content: end;
+  margin-bottom: 0.5rem;
+}
+
+.pitch-setup-editor > .pitch-venue-location-editor {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pitch-setup-editor .pitch-resource-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pitch-weekly-editor h5 {
+  margin-block: 0 0.25rem;
+}
+
+@media (max-width: 420px) {
+  .pitch-weekly-editor .pitch-opening-period {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pitch-weekly-editor .pitch-opening-period > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}

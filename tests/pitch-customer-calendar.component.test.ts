@@ -107,6 +107,11 @@ test("customer calendar shows only available times, then starts the existing boo
     assert.ok(!view.queryByText("Reserved"), "Reserved times must not render on the public list");
     assert.ok(!view.queryByText("09:00–10:00"), "Occupied time range must not appear");
     assert.equal(view.queryByRole("link", { name: "Next step" }), null);
+    assert.equal(
+      (view.getByRole("button", { name: "Next step" }) as HTMLButtonElement).disabled,
+      true,
+    );
+    assert.equal(view.queryByText("—"), null);
     fireEvent.click(view.getByRole("button", { name: "Select 10:00–11:00" }));
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(view.getAllByText(/80 TND/).length);
@@ -134,6 +139,13 @@ test("customer calendar shows only available times, then starts the existing boo
       false,
     );
     const week = within(view.getByRole("group", { name: "Choose a rental date" }));
+    assert.equal(
+      week.getAllByRole("button").length,
+      10,
+      "Seven date cards plus range and today controls",
+    );
+    assert.equal(week.getByRole("button", { name: "Previous week" }).textContent?.trim(), "‹");
+    assert.equal(week.getByRole("button", { name: "Next week" }).textContent?.trim(), "›");
     fireEvent.click(week.getByRole("button", { name: /Saturday, June 8/ }));
     assert.ok(await view.findByText("No available times. Try later dates."));
     assert.equal(view.queryByRole("link", { name: "Next step" }), null);

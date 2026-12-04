@@ -75,8 +75,7 @@
 }
 
 .pitch-rate-form,
-.pitch-rate-form__rules,
-.pitch-rate-form__base {
+.pitch-rate-form__rules {
   display: grid;
   min-width: 0;
   gap: 10px;
@@ -93,7 +92,6 @@
   margin: 0;
 }
 
-.pitch-rate-form__base,
 .pitch-rate-form__rule {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -277,7 +275,6 @@
     flex-direction: column;
   }
 
-  .pitch-rate-form__base,
   .pitch-rate-form__rule {
     grid-template-columns: minmax(0, 1fr);
   }

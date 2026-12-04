@@ -186,7 +186,7 @@ export function PitchWeeklyScheduleEditor({
 
   return (
     <form
-      className="hooma-form hooma-canvas-fields"
+      className="hooma-form hooma-canvas-fields pitch-weekly-editor"
       onSubmit={(event) => void save(event)}
       aria-labelledby={id}
     >

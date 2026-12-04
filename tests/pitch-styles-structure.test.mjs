@@ -21,7 +21,7 @@ function normalize(node) {
   throw new Error(`Unexpected CSS node ${node.type}`);
 }
 
-test("Pitch style segments preserve the ordered cascade after removing the unused booking heading", async () => {
+test("Pitch style segments preserve the ordered cascade after removing unused selectors", async () => {
   const pitchEntry = new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url);
   const detailEntry = new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url);
   const [pitchIndex, detailIndex, frontendIndex] = await Promise.all([
@@ -64,13 +64,16 @@ test("Pitch style segments preserve the ordered cascade after removing the unuse
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  // The old public booking heading no longer renders. Keep the ordered snapshot of the remaining
-  // cascade, with only its five top-level rules and one nested media rule removed.
-  assert.doesNotMatch(JSON.stringify(cascade), /pitch-place-availability__heading/);
+  // Preserve the exact ordered cascade after removing the old public booking heading rules
+  // and the unused pricing base selector from the three existing selector lists.
+  assert.doesNotMatch(
+    JSON.stringify(cascade),
+    /pitch-place-availability__heading|pitch-rate-form__base/,
+  );
   assert.equal(cascade.length, 290);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "ce1198d0a952a4eaf8328d14fa42e2f2ffc420b5a867375dfde3fe947998f4ca",
+    "ce0cf85227df070d7282089556022e2b7b455ee3eb924f1d354c9ab949e51704",
     "ordered surviving selectors, declarations, and media blocks retain their exact cascade",
   );
 });

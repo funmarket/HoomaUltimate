@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import type { PitchResourceEditorTarget } from "../packages/frontend/src/pitch/PitchBookingSetup.tsx";
 import type {
   PitchResourcePricingUpdateInput,
   PitchResourceScheduleEntry,
@@ -174,6 +175,42 @@ async function ownerHarness() {
     );
   }) as typeof fetch;
 
+  function StandaloneManager({ readOnly }: { readonly readOnly: boolean }) {
+    const [target, setTarget] = React.useState<PitchResourceEditorTarget | null>(null);
+    return React.createElement(
+      React.Fragment,
+      null,
+      !target && !readOnly
+        ? React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(
+              "button",
+              { onClick: () => setTarget({ editor: "schedule", resourceId: "field-1" }) },
+              "Opening hours",
+            ),
+            React.createElement(
+              "button",
+              { onClick: () => setTarget({ editor: "pricing", resourceId: "field-1" }) },
+              "Manage rates",
+            ),
+          )
+        : null,
+      React.createElement(PitchResourceManager, {
+        placeId: "place-1",
+        readOnly,
+        venueTimeZoneReady: true,
+        venueTimeZone: "Africa/Tunis",
+        onSetupChanged: () => {
+          refreshes += 1;
+        },
+        setupEditor: target,
+        onOpenEditor: setTarget,
+        onCloseEditor: () => setTarget(null),
+      }),
+    );
+  }
+
   return {
     cleanup,
     fireEvent,
@@ -202,15 +239,7 @@ async function ownerHarness() {
         React.createElement(
           HoomaFrontendProvider,
           { transport: { baseUrl: "http://localhost" } },
-          React.createElement(PitchResourceManager, {
-            placeId: "place-1",
-            readOnly,
-            venueTimeZoneReady: true,
-            venueTimeZone: "Africa/Tunis",
-            onSetupChanged: () => {
-              refreshes += 1;
-            },
-          }),
+          React.createElement(StandaloneManager, { readOnly }),
         ),
       ),
   };
@@ -221,16 +250,35 @@ test("setup actions open each exact field editor and only saved changes make tha
     const view = showManage();
     const setup = within(await view.findByRole("region", { name: "Set up your bookings" }));
     await setup.findByText("North field: setup incomplete");
-    assert.ok(setup.getByText(/TN · Africa\/Tunis/));
+    assert.equal(view.queryByLabelText("Field name"), null);
+    assert.equal(view.queryByLabelText("Time zone"), null);
+    fireEvent.click(setup.getByRole("button", { name: "Edit venue location" }));
+    const venueZone = await view.findByLabelText(/^Time zone/);
+    assert.equal((venueZone as HTMLInputElement).value, "Africa/Tunis");
+    fireEvent.click(view.getByRole("button", { name: "Discard and close" }));
+    assert.equal(view.queryByLabelText(/^Time zone/), null);
+    assert.ok(setup.getByText(/Tunisia · Africa\/Tunis/));
     fireEvent.click(setup.getByRole("button", { name: "Edit field North field" }));
     const name = await view.findByLabelText<HTMLInputElement>("Field name");
     assert.equal(name.value, "North field");
-    assert.equal(document.activeElement, name.closest("form"));
+    assert.equal(
+      document.activeElement,
+      view.getByRole("region", { name: "Edit field North field" }),
+    );
+    assert.equal((setup.getByLabelText("Selected field") as HTMLSelectElement).disabled, true);
+    fireEvent.change(name, { target: { value: "Unsaved name" } });
+    fireEvent.click(view.getByRole("button", { name: "Discard and close" }));
+    assert.equal(view.queryByLabelText("Field name"), null);
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-2" } });
     assert.ok(setup.getByText("South field: setup incomplete"));
     fireEvent.click(setup.getByRole("button", { name: "Edit field South field" }));
-    assert.equal(name.value, "South field");
-    assert.equal(document.activeElement, name.closest("form"));
+    const southName = await view.findByLabelText<HTMLInputElement>("Field name");
+    assert.equal(southName.value, "South field");
+    assert.equal(
+      document.activeElement,
+      view.getByRole("region", { name: "Edit field South field" }),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Discard and close" }));
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-1" } });
     fireEvent.click(setup.getByRole("button", { name: "Set up pricing for North field" }));
     const hourly = await view.findByLabelText("Standard hourly rate");
@@ -242,6 +290,7 @@ test("setup actions open each exact field editor and only saved changes make tha
     fireEvent.change(hourly, { target: { value: "0" } });
     fireEvent.click(view.getByRole("button", { name: "Save rates" }));
     await setup.findByText("North field: ready to accept bookings");
+    assert.equal(view.queryByLabelText("Standard hourly rate"), null);
 
     fireEvent.change(setup.getByLabelText("Selected field"), { target: { value: "field-2" } });
     assert.ok(setup.getByText("South field: setup incomplete"));
@@ -258,6 +307,7 @@ test("setup actions open each exact field editor and only saved changes make tha
     assert.ok(setup.getByText("South field: setup incomplete"));
     fireEvent.click(view.getByRole("button", { name: "Save weekly opening hours" }));
     await setup.findByText("South field: ready to accept bookings");
+    assert.equal(view.queryByLabelText("Monday period 1 starts"), null);
   }));
 
 test("a verified Pitch owner can set recurring windows and read them back on remount", () =>
@@ -343,8 +393,10 @@ test("failed schedule save keeps drafts intact and does not refresh calendar set
     fireEvent.click(view.getByRole("button", { name: "Remove Sunday period 1" }));
     assert.equal(view.queryByLabelText("Sunday period 1 starts"), null);
     view.unmount();
+    const readOnly = show(true);
+    fireEvent.click(readOnly.getByText("Manage rentable fields"));
     assert.equal(
-      (await show(true).findByRole("button", { name: "View rates" })).textContent,
+      (await readOnly.findByRole("button", { name: "View rates" })).textContent,
       "View rates",
     );
   }));
@@ -355,17 +407,17 @@ test("field pricing previews slot prices without treating zero as unconfigured",
     fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
     const hourly = await view.findByLabelText("Standard hourly rate");
     fireEvent.change(hourly, { target: { value: "60" } });
-    assert.match(view.getByText(/Estimated standard price/).textContent ?? "", /90 TND/);
+    assert.ok(view.getByText("90 TND", { exact: true }));
     fireEvent.change(hourly, { target: { value: "0" } });
-    assert.match(view.getByText(/Estimated standard price/).textContent ?? "", /0 TND/);
+    assert.ok(view.getByText("0 TND", { exact: true }));
   }));
 
 test("blank rates never become zero and a collapsed peak rule stays saved", () =>
   withOwner(async ({ show, fireEvent, rateWrites, waitFor }) => {
     const view = show();
     fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
-    const hourly = await view.findByLabelText("Standard hourly rate");
-    const form = view.getByRole("button", { name: "Save rates" }).closest("form")!;
+    let hourly = await view.findByLabelText("Standard hourly rate");
+    let form = view.getByRole("button", { name: "Save rates" }).closest("form")!;
     fireEvent.submit(form);
     assert.match(
       (await view.findByRole("alert")).textContent ?? "",
@@ -386,13 +438,12 @@ test("blank rates never become zero and a collapsed peak rule stays saved", () =
     fireEvent.submit(form);
     await waitFor(() => assert.equal(rateWrites.length, 1));
     assert.deepEqual(rateWrites[0], { baseRateMinor: 12345, currency: "TND", rules: [] });
-    await waitFor(() =>
-      assert.equal(
-        view.getByRole("button", { name: "Save rates" }).hasAttribute("disabled"),
-        false,
-      ),
-    );
+    await view.findByText("Rental rates saved.");
+    fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
+    hourly = await view.findByLabelText("Standard hourly rate");
+    form = view.getByRole("button", { name: "Save rates" }).closest("form")!;
 
+    fireEvent.click(view.getByText("Advanced pricing"));
     fireEvent.click(view.getByRole("button", { name: "Add peak window" }));
     fireEvent.change(view.getByLabelText("Peak hourly rate"), { target: { value: "0" } });
     fireEvent.change(hourly, { target: { value: "0" } });
@@ -403,14 +454,11 @@ test("blank rates never become zero and a collapsed peak rule stays saved", () =
       currency: "TND",
       rules: [{ weekday: "MONDAY", startMinute: 1020, endMinute: 1320, priceMinor: 0 }],
     });
-    await waitFor(() =>
-      assert.equal(
-        view.getByRole("button", { name: "Save rates" }).hasAttribute("disabled"),
-        false,
-      ),
-    );
+    await view.findByText("Rental rates saved.");
+    fireEvent.click(await view.findByRole("button", { name: "Manage rates" }));
+    hourly = await view.findByLabelText("Standard hourly rate");
+    form = view.getByRole("button", { name: "Save rates" }).closest("form")!;
 
-    fireEvent.click(view.getByText("Advanced pricing"));
     assert.equal(view.getByText("Advanced pricing").closest("details")?.open, false);
     fireEvent.change(hourly, { target: { value: "20" } });
     fireEvent.submit(form);

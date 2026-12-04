@@ -6,9 +6,10 @@ import { createPlacesApi } from "../places/api";
 type Props = {
   readonly place: PublicPlaceSummary;
   readonly onSaved: () => void;
+  readonly onSavingChange?: (saving: boolean) => void;
 };
 
-export function PitchVenueLocationEditor({ place, onSaved }: Props) {
+export function PitchVenueLocationEditor({ place, onSaved, onSavingChange }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const [countryCode, setCountryCode] = useState(place.countryCode ?? "");
   const [timezone, setTimezone] = useState(place.timezone ?? "");
@@ -21,6 +22,7 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
     const zone = timezone.trim();
     if (saving || !/^[A-Z]{2}$/.test(country) || !zone) return;
     setSaving(true);
+    onSavingChange?.(true);
     setError("");
     setSaved(false);
     try {
@@ -37,6 +39,7 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
       setError(protectedError(reason, "Unable to save venue location"));
     } finally {
       setSaving(false);
+      onSavingChange?.(false);
     }
   }
 
@@ -55,6 +58,7 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
         <label>
           Country code (letters, not phone prefix)
           <input
+            disabled={saving}
             autoComplete="country"
             maxLength={2}
             value={countryCode}
@@ -66,6 +70,7 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
         <label>
           Time zone
           <input
+            disabled={saving}
             autoComplete="off"
             value={timezone}
             onChange={(event) => setTimezone(event.target.value)}
@@ -80,6 +85,7 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
         <button
           className="hooma-outline-control"
           type="button"
+          disabled={saving}
           onClick={() => setTimezone("Africa/Tunis")}
         >
           Use Tunisia time · Africa/Tunis

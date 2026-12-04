@@ -1,7 +1,8 @@
-import type {
-  PitchResourceCreateInput,
-  PitchResourceSummary,
-  PitchResourceUpdateInput,
+import {
+  pitchNewSlotDurationSchema,
+  type PitchResourceCreateInput,
+  type PitchResourceSummary,
+  type PitchResourceUpdateInput,
 } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
@@ -93,6 +94,10 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
       if (authority.kind !== "LOCKED") return authority;
       const { pitchCapabilityId } = authority;
 
+      if (!pitchNewSlotDurationSchema.optional().safeParse(input.slotDurationMinutes).success) {
+        return { kind: "INVALID_SLOT_DURATION" };
+      }
+
       const maxSortOrder = await tx.pitchResource.aggregate({
         where: { pitchCapabilityId },
         _max: { sortOrder: true },
@@ -135,7 +140,13 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
         where: { id: resourceId },
         select: pitchResourceSelect,
       });
-      if (input.slotDurationMinutes !== undefined) {
+      const duration = input.slotDurationMinutes;
+      const updatedDuration =
+        duration !== undefined && duration !== current.slotDurationMinutes ? duration : undefined;
+      if (updatedDuration !== undefined) {
+        if (!pitchNewSlotDurationSchema.safeParse(updatedDuration).success) {
+          return { kind: "INVALID_SLOT_DURATION" };
+        }
         const scheduleState = await tx.pitchResource.findUniqueOrThrow({
           where: { id: resourceId },
           select: {
@@ -156,7 +167,7 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
                 scheduleState.schedules,
                 booking,
                 timeZone,
-                input.slotDurationMinutes!,
+                updatedDuration,
               ),
           )
         ) {
@@ -169,9 +180,7 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
       if (input.surfaceType !== undefined) data.surfaceType = input.surfaceType;
       if (input.environment !== undefined) data.environment = input.environment;
       if (input.floodlit !== undefined) data.floodlit = input.floodlit;
-      if (input.slotDurationMinutes !== undefined) {
-        data.slotDurationMinutes = input.slotDurationMinutes;
-      }
+      if (updatedDuration !== undefined) data.slotDurationMinutes = updatedDuration;
       if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
       const resource = await tx.pitchResource.update({
         where: { id: resourceId },

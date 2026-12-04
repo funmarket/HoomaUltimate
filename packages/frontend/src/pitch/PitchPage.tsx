@@ -13,6 +13,7 @@ import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
 import { PitchBookingAttemptRecovery } from "./PitchBookingAttemptRecovery";
 import { PitchReservationConfirmation } from "./PitchReservationConfirmation";
+import { PitchReservationProgress } from "./PitchReservationProgress";
 import { PitchSearchBar } from "./PitchSearchBar";
 import { PitchTicket } from "./PitchTicket";
 import { parsePitchSearchFilters, serializePitchSearchFilters } from "./pitch-search-state";
@@ -122,6 +123,7 @@ export function PitchPage() {
   }, [searchContext]);
 
   useEffect(() => {
+    if (calendarIntent) return;
     setError("");
     void api
       .list()
@@ -129,7 +131,7 @@ export function PitchPage() {
       .catch((reason) =>
         setError(reason instanceof Error ? reason.message : "Unable to load Pitch"),
       );
-  }, [api]);
+  }, [api, calendarIntent]);
 
   async function requestBookingQuote(slot: PitchAvailableSlot) {
     bookingRequestSequence.current += 1;
@@ -392,37 +394,128 @@ export function PitchPage() {
     </>
   );
 
+  const recoveryPanel = (
+    <PitchBookingAttemptRecovery
+      attempts={bookingRecovery.attempts}
+      pendingAttemptKey={bookingRecovery.pendingAttemptKey}
+      changedQuotes={bookingRecovery.changedQuotes}
+      onRetry={(attempt, method) => void bookingRecovery.retryUncertainBooking(attempt, method)}
+    />
+  );
+
+  const selectedTimeUnavailable =
+    searchParams.has("bookResource") &&
+    searchParams.has("bookStartsAt") &&
+    availability &&
+    !availabilityLoading &&
+    (calendarIntent
+      ? !selectedCalendarSlot
+      : !availability.items.some(
+          (slot) =>
+            slot.resourceId === searchParams.get("bookResource") &&
+            slot.startsAt === searchParams.get("bookStartsAt"),
+        )) ? (
+      <p className="muted" role="status">
+        The selected field and time are no longer available. Choose another time to continue.
+      </p>
+    ) : null;
+
+  const reservationConfirmation = quotedBooking ? (
+    <PitchReservationConfirmation
+      slot={quotedBooking.slot}
+      quote={quotedBooking.quote}
+      paymentMethod={paymentMethod}
+      onPaymentMethodChange={setPaymentMethod}
+      onConfirm={(method) => void confirmBooking(method)}
+      onCancel={() => {
+        quoteRequestSequence.current += 1;
+        bookingRequestSequence.current += 1;
+        setPendingSlot(null);
+        setQuotedBooking(null);
+        if (calendarIntent) navigate(`/pitch/${encodeURIComponent(quotedBooking.slot.place.id)}`);
+      }}
+      confirming={pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`}
+      calendarOrigin={calendarIntent}
+    />
+  ) : null;
+
+  if (calendarIntent) {
+    const step = quotedBooking || createdBookingId ? "Confirm" : "Account";
+    return (
+      <section className="pitch-page pitch-page--booking">
+        <div className="hooma-lane--content">
+          <section className="panel pitch-booking-step" aria-labelledby="pitch-booking-step-title">
+            <header className="pitch-booking-step__header">
+              <h1 id="pitch-booking-step-title">Book a pitch</h1>
+              <Link
+                className="hooma-outline-control pitch-booking-step__text-action"
+                to="/pitch/bookings"
+              >
+                My bookings
+              </Link>
+            </header>
+            <PitchReservationProgress step={step} />
+            {bookingFeedback}
+            {availabilityLoading && !quotedBooking ? (
+              <p className="status">Checking real availability…</p>
+            ) : null}
+            {availabilityError ? (
+              <p className="error" role="alert">
+                {availabilityError}
+              </p>
+            ) : null}
+            {selectedTimeUnavailable}
+            {accountHref ? (
+              <a
+                className="hooma-outline-control hooma-outline-control--primary pitch-booking-step__primary"
+                href={accountHref}
+              >
+                Sign in to continue
+              </a>
+            ) : null}
+            {!quotedBooking ? (
+              <Link
+                className="hooma-outline-control pitch-booking-step__text-action"
+                to={filters.placeId ? `/pitch/${encodeURIComponent(filters.placeId)}` : "/pitch"}
+              >
+                Choose another time
+              </Link>
+            ) : null}
+            {reservationConfirmation}
+          </section>
+          {recoveryPanel}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="pitch-page">
       <PageBanner placementId="PITCH_TOP" className="page-banner--pitch" />
       <div className="hooma-lane--content">
-        {calendarIntent ? (
-          <h1>Book a pitch</h1>
-        ) : (
-          <section className="pitch-availability-search" aria-labelledby="pitch-search-heading">
-            <div>
-              <p className="pitch-detail-hero__eyebrow">FIND A FIELD</p>
-              <h1 id="pitch-search-heading">Search available pitches</h1>
-              <p className="muted">
-                Availability and prices come from each venue’s current schedule.
-              </p>
-            </div>
-            <PitchSearchBar
-              key={filterQuery}
-              filters={filters}
-              onSearch={(nextFilters) => {
-                quoteRequestSequence.current += 1;
-                bookingRequestSequence.current += 1;
-                setPendingSlot(null);
-                setQuotedBooking(null);
-                setBookingError("");
-                setBookingMessage("");
-                setCreatedBookingId(null);
-                setSearchParams(serializePitchSearchFilters(nextFilters));
-              }}
-            />
-          </section>
-        )}
+        <section className="pitch-availability-search" aria-labelledby="pitch-search-heading">
+          <div>
+            <p className="pitch-detail-hero__eyebrow">FIND A FIELD</p>
+            <h1 id="pitch-search-heading">Search available pitches</h1>
+            <p className="muted">
+              Availability and prices come from each venue’s current schedule.
+            </p>
+          </div>
+          <PitchSearchBar
+            key={filterQuery}
+            filters={filters}
+            onSearch={(nextFilters) => {
+              quoteRequestSequence.current += 1;
+              bookingRequestSequence.current += 1;
+              setPendingSlot(null);
+              setQuotedBooking(null);
+              setBookingError("");
+              setBookingMessage("");
+              setCreatedBookingId(null);
+              setSearchParams(serializePitchSearchFilters(nextFilters));
+            }}
+          />
+        </section>
         <div className="pitch-bookings-entry">
           <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
             My bookings
@@ -431,14 +524,7 @@ export function PitchPage() {
       </div>
 
       <div className="hooma-lane--content">
-        <PitchBookingAttemptRecovery
-          attempts={bookingRecovery.attempts}
-          pendingAttemptKey={bookingRecovery.pendingAttemptKey}
-          changedQuotes={bookingRecovery.changedQuotes}
-          onRetry={(attempt, paymentMethod) =>
-            void bookingRecovery.retryUncertainBooking(attempt, paymentMethod)
-          }
-        />
+        {recoveryPanel}
         {!searchActive && (bookingError || bookingMessage || createdBookingId) ? (
           <section className="pitch-availability" aria-live="polite">
             {bookingFeedback}
@@ -458,39 +544,9 @@ export function PitchPage() {
             ) : null}
             {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
             {availabilityError ? <p className="error">{availabilityError}</p> : null}
-            {searchParams.has("bookResource") &&
-            searchParams.has("bookStartsAt") &&
-            availability &&
-            !availabilityLoading &&
-            (calendarIntent
-              ? !selectedCalendarSlot
-              : !availability.items.some(
-                  (slot) =>
-                    slot.resourceId === searchParams.get("bookResource") &&
-                    slot.startsAt === searchParams.get("bookStartsAt"),
-                )) ? (
-              <p className="muted" role="status">
-                The selected field and time are no longer available. Choose another time to
-                continue.
-              </p>
-            ) : null}
+            {selectedTimeUnavailable}
             {bookingFeedback}
-            {calendarIntent ? (
-              <ol className="pitch-reservation-progress" aria-label="Reservation steps">
-                <li>Choose time</li>
-                <li aria-current={accountHref ? "step" : undefined}>Account</li>
-                <li aria-current={quotedBooking ? "step" : undefined}>Confirm</li>
-              </ol>
-            ) : null}
-            {accountHref ? (
-              <a className="hooma-outline-control" href={accountHref}>
-                Sign in to continue
-              </a>
-            ) : null}
-            {calendarIntent && filters.placeId && !quotedBooking ? (
-              <Link to={`/pitch/${encodeURIComponent(filters.placeId)}`}>Choose another time</Link>
-            ) : null}
-            {!calendarIntent && availability && !availabilityLoading && !availabilityError ? (
+            {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults
                 slots={availability.items.filter(
                   (slot) => !rebookResourceId || slot.resourceId === rebookResourceId,
@@ -507,27 +563,7 @@ export function PitchPage() {
                 pending={pendingSlot}
               />
             ) : null}
-            {quotedBooking ? (
-              <PitchReservationConfirmation
-                slot={quotedBooking.slot}
-                quote={quotedBooking.quote}
-                paymentMethod={paymentMethod}
-                onPaymentMethodChange={setPaymentMethod}
-                onConfirm={(method) => void confirmBooking(method)}
-                onCancel={() => {
-                  quoteRequestSequence.current += 1;
-                  bookingRequestSequence.current += 1;
-                  setPendingSlot(null);
-                  setQuotedBooking(null);
-                  if (calendarIntent) {
-                    navigate(`/pitch/${encodeURIComponent(quotedBooking.slot.place.id)}`);
-                  }
-                }}
-                confirming={
-                  pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`
-                }
-              />
-            ) : null}
+            {reservationConfirmation}
           </section>
         </div>
       ) : null}

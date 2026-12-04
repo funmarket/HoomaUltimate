@@ -9,6 +9,7 @@ import { currencyMinorUnitExponent, SUPPORTED_CASH_CURRENCIES } from "@hooma/con
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { minuteLabel, minuteValue } from "./pitch-clock";
+import { PitchSlotDurationControl } from "./PitchSlotDurationControl";
 import { formatPitchHourlyRate, pitchRateFromMinor } from "./pricing";
 
 type Props = {
@@ -17,7 +18,9 @@ type Props = {
   readonly name: string;
   readonly slotDurationMinutes: number;
   readonly readOnly: boolean;
-  readonly onSaved: () => Promise<void>;
+  readonly onSaveDuration: (durationMinutes: number) => Promise<void>;
+  readonly onSaved: () => void | Promise<void>;
+  readonly onSavingChange?: (saving: boolean) => void;
 };
 
 const WEEKDAYS = [
@@ -84,12 +87,15 @@ export function PitchResourcePricingEditor({
   name,
   slotDurationMinutes,
   readOnly,
+  onSaveDuration,
   onSaved,
+  onSavingChange,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [pricing, setPricing] = useState<PitchResourcePricingSummary | null>(null);
   const [baseAmount, setBaseAmount] = useState("");
+  const [draftDuration, setDraftDuration] = useState<number | null>(null);
   const [currency, setCurrency] = useState<PitchRentalCurrency>("TND");
   const [rules, setRules] = useState<RateDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +108,7 @@ export function PitchResourcePricingEditor({
     setLoading(true);
     setError("");
     setSaved(false);
+    setDraftDuration(null);
     void api
       .getResourcePricing(placeId, resourceId)
       .then((loaded) => {
@@ -122,10 +129,21 @@ export function PitchResourcePricingEditor({
     };
   }, [api, placeId, protectedError, resourceId]);
 
+  const duration = draftDuration ?? slotDurationMinutes;
+  const dirty = Boolean(
+    pricing &&
+    (duration !== slotDurationMinutes ||
+      currency !== (pricing.currency ?? "TND") ||
+      baseAmount !== amountFromMinor(pricing.baseRateMinor, pricing.currency) ||
+      JSON.stringify(rules) !== JSON.stringify(toRuleDrafts(pricing))),
+  );
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly || saving) return;
+    if (readOnly || saving || !pricing) return;
     setSaving(true);
+    onSavingChange?.(true);
+    let durationSaved = false;
+    let ratesSaved = false;
     setError("");
     setSaved(false);
     try {
@@ -153,7 +171,15 @@ export function PitchResourcePricingEditor({
         rules: rateRules,
       });
       if (!input.success) throw new Error(input.error.issues[0]?.message ?? "Invalid field rates.");
+      // Field duration is a separate resource write. Validate all pricing first;
+      // if a second write fails, retain the draft and report what the server applied.
+      if (duration !== slotDurationMinutes) {
+        await onSaveDuration(duration);
+        durationSaved = true;
+        setDraftDuration(null);
+      }
       const updated = await api.updateResourcePricing(placeId, resourceId, input.data);
+      ratesSaved = true;
       setPricing(updated);
       setCurrency(updated.currency ?? "TND");
       setBaseAmount(amountFromMinor(updated.baseRateMinor, updated.currency));
@@ -161,9 +187,20 @@ export function PitchResourcePricingEditor({
       setSaved(true);
       await onSaved();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to save field rates"));
+      const message = protectedError(
+        reason,
+        ratesSaved ? "Unable to refresh pricing" : "Unable to save field rates",
+      );
+      setError(
+        ratesSaved
+          ? `Changes saved, but the view could not refresh. ${message}`
+          : durationSaved
+            ? `Slot duration saved. Pricing was not saved: ${message}`
+            : message,
+      );
     } finally {
       setSaving(false);
+      onSavingChange?.(false);
     }
   }
 
@@ -175,55 +212,83 @@ export function PitchResourcePricingEditor({
       </p>
     ) : null;
 
-  const baseEstimate = slotPriceEstimate(baseAmount, currency, slotDurationMinutes);
+  const baseEstimate = slotPriceEstimate(baseAmount, currency, duration);
   return (
-    <form
-      className="pitch-rate-form"
-      onSubmit={(event) => void save(event)}
-      onChange={() => setSaved(false)}
-    >
-      <h4>Field pricing · {name}</h4>
+    <form className="pitch-rate-form pitch-owner-pricing" onSubmit={(event) => void save(event)}>
       {readOnly ? <p className="muted">Rates are view only.</p> : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
-      {saved ? (
+      {saved && !dirty && !error ? (
         <p className="success" role="status">
           Field pricing saved.
         </p>
       ) : null}
-      <div className="pitch-rate-form__base">
-        <label>
-          Currency
-          <select
-            value={currency}
-            disabled={readOnly || saving}
-            onChange={(event) => setCurrency(event.target.value as PitchRentalCurrency)}
-          >
-            {SUPPORTED_CASH_CURRENCIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Standard hourly rate
-          <input
-            type="text"
-            inputMode="decimal"
-            value={baseAmount}
-            disabled={readOnly || saving}
-            onChange={(event) => setBaseAmount(event.target.value)}
-          />
-        </label>
-      </div>
-      <p className="muted">
-        Estimated standard price per {slotDurationMinutes}-minute slot:{" "}
-        {baseEstimate ?? "Not configured"}. The confirmed price includes any applicable peak rates.
-      </p>
+      <section
+        className="pitch-owner-pricing__standard"
+        aria-label={`Standard rental price for ${name}`}
+      >
+        <h4>Standard rental price</h4>
+        <div className="pitch-owner-pricing__rate">
+          <label>
+            Hourly rate ({currency})
+            <input
+              aria-label="Standard hourly rate"
+              type="text"
+              inputMode="decimal"
+              value={baseAmount}
+              disabled={readOnly || saving}
+              onChange={(event) => {
+                setSaved(false);
+                setBaseAmount(event.target.value);
+              }}
+            />
+          </label>
+          <label>
+            Currency
+            <select
+              value={currency}
+              disabled={readOnly || saving}
+              onChange={(event) => {
+                setSaved(false);
+                setCurrency(event.target.value as PitchRentalCurrency);
+              }}
+            >
+              {SUPPORTED_CASH_CURRENCIES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <PitchSlotDurationControl
+          value={duration}
+          disabled={readOnly || saving}
+          onChange={(value) => {
+            setSaved(false);
+            setDraftDuration(value === slotDurationMinutes ? null : value);
+          }}
+        />
+        <div className="pitch-owner-pricing__estimate" aria-live="polite" aria-atomic="true">
+          <p>Estimated total per slot</p>
+          {baseEstimate ? <strong>{baseEstimate}</strong> : <span>Not configured</span>}
+          <small>The server confirms the final price, including any peak rates.</small>
+        </div>
+        {!readOnly ? (
+          <div className="pitch-owner-pricing__actions">
+            <button
+              type="submit"
+              className="hooma-outline-control hooma-action hooma-outline-control--primary"
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save rates"}
+            </button>
+          </div>
+        ) : null}
+      </section>
       <details className="pitch-rate-form__advanced">
         <summary>Advanced pricing</summary>
         <div className="pitch-rate-form__rules">
@@ -309,7 +374,7 @@ export function PitchResourcePricingEditor({
               </label>
               <p className="muted">
                 Estimate if the full slot uses this peak rate:{" "}
-                {slotPriceEstimate(rule.price, currency, slotDurationMinutes) ?? "Not configured"}.
+                {slotPriceEstimate(rule.price, currency, duration) ?? "Not configured"}.
               </p>
               {!readOnly ? (
                 <button
@@ -345,11 +410,6 @@ export function PitchResourcePricingEditor({
           ) : null}
         </div>
       </details>
-      {!readOnly ? (
-        <button type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save rates"}
-        </button>
-      ) : null}
     </form>
   );
 }

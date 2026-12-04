@@ -66,8 +66,9 @@ for (const [name, originallySelectedMinutes, quoteMinutes] of [
         configurable: true,
         writable: true,
       });
-      const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-      const { BrowserRouter } = await import("react-router-dom");
+      const { cleanup, fireEvent, render, waitFor, within } =
+        await import("@testing-library/react");
+      const { BrowserRouter, Route, Routes } = await import("react-router-dom");
       const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
       const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
       const view = render(
@@ -77,7 +78,18 @@ for (const [name, originallySelectedMinutes, quoteMinutes] of [
           React.createElement(
             HoomaFrontendProvider,
             { transport: { baseUrl: "http://localhost" } },
-            React.createElement(PitchPage),
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: "/pitch",
+                element: React.createElement(PitchPage),
+              }),
+              React.createElement(Route, {
+                path: "/pitch/:placeId",
+                element: React.createElement("div", null, "Venue details"),
+              }),
+            ),
           ),
         ),
       );
@@ -107,8 +119,20 @@ for (const [name, originallySelectedMinutes, quoteMinutes] of [
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (quoteMinutes === 60) {
         await view.findByRole("heading", { name: "Confirm this field reservation" });
+        const steps = within(view.getByRole("list", { name: "Reservation steps" }));
+        assert.equal(steps.getByText("Confirm").getAttribute("aria-current"), "step");
+        assert.ok(view.getByRole("link", { name: "My bookings" }));
+        assert.equal(view.queryByRole("link", { name: "Add a Pitch" }), null);
+        assert.equal(view.queryByRole("link", { name: "View venue details" }), null);
+        const methods = within(view.getByRole("group", { name: "Payment arrangement" }));
+        const phone = methods.getByRole("radio", { name: "Payment by phone" }) as HTMLInputElement;
+        assert.equal(phone.checked, false);
+        fireEvent.click(phone);
+        assert.equal(phone.checked, true);
+        assert.ok(view.getByRole("button", { name: "Confirm reservation" }));
         assert.equal(view.getAllByText("Choose another time").length, 1);
         fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
+        await view.findByText("Venue details");
         assert.equal(dom.window.location.pathname, "/pitch/place-1");
       } else {
         await view.findByText(/no longer available/);

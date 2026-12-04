@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PitchPublicAvailability, PitchPublicResource } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PitchPublicCalendarDaySchedule } from "./PitchPublicCalendarDaySchedule";
 import { PitchRentalWeekPicker } from "./PitchRentalWeekPicker";
+import { PitchReservationProgress } from "./PitchReservationProgress";
 import { pitchCalendarToday } from "./pitch-calendar-time";
 
 const NO_RESOURCES: readonly PitchPublicResource[] = [];
@@ -74,46 +76,48 @@ export function PitchPlaceAvailability({
       <h2>
         <button
           type="button"
-          className="hooma-outline-control"
+          className="hooma-outline-control pitch-booking-step__text-action"
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);
             setRevision((n) => n + 1);
           }}
         >
+          <CalendarIcon />
           Book a pitch
         </button>
         {open ? <small>Step 1 of 3</small> : null}
       </h2>
       {open ? (
         <>
-          <ol className="pitch-reservation-progress" aria-label="Reservation steps">
-            <li aria-current="step">Choose time</li>
-            <li>Account</li>
-            <li>Confirm</li>
-          </ol>
-          {venueName ? <p className="pitch-rental-venue">{venueName}</p> : null}
+          <PitchReservationProgress step="Choose time" />
+          {venueName || selectedResource ? (
+            <div className="pitch-rental-context">
+              {venueName ? <p className="pitch-rental-venue">{venueName}</p> : null}
 
-          {resources.length > 1 ? (
-            <label className="pitch-owner-calendar__field">
-              Select field
-              <select
-                aria-label="Select field"
-                value={resourceId}
-                onChange={(event) => {
-                  setResourceId(event.currentTarget.value);
-                  setRevision((n) => n + 1);
-                }}
-              >
-                {resources.map((r) => (
-                  <option key={r.resourceId} value={r.resourceId}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : selectedResource ? (
-            <h3>{selectedResource.name}</h3>
+              {resources.length > 1 ? (
+                <label className="pitch-rental-context__field">
+                  Select field
+                  <select
+                    aria-label="Select field"
+                    value={resourceId}
+                    onChange={(event) => {
+                      setResourceId(event.currentTarget.value);
+                      setRevision((n) => n + 1);
+                    }}
+                  >
+                    {resources.map((r) => (
+                      <option key={r.resourceId} value={r.resourceId}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : selectedResource ? (
+                <strong>{selectedResource.name}</strong>
+              ) : null}
+              {data ? <p className="muted">{data.slotDurationMinutes}-minute slots</p> : null}
+            </div>
           ) : null}
           {!inventory ? (
             <p>Field information is temporarily unavailable.</p>
@@ -122,7 +126,6 @@ export function PitchPlaceAvailability({
           ) : null}
           {resourceId ? (
             <>
-              {data ? <p className="muted">{data.slotDurationMinutes}-minute slots</p> : null}
               <PitchRentalWeekPicker
                 selectedDate={date}
                 today={today}
@@ -154,7 +157,8 @@ export function PitchPlaceAvailability({
                 <p role="status">This field isn't open for online booking yet.</p>
               ) : (
                 <section className="pitch-customer-calendar__selected" aria-live="polite">
-                  <h3>
+                  <h3 className="pitch-available-times">
+                    <span className="pitch-slot-available" aria-hidden="true" />
                     Available times ·{" "}
                     {new Intl.DateTimeFormat(undefined, {
                       weekday: "long",

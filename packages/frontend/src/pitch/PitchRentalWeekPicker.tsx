@@ -40,9 +40,9 @@ export function PitchRentalWeekPicker({
     if (!viewport || !active) return;
     const visible = viewport.getBoundingClientRect();
     const current = active.getBoundingClientRect();
-    if (current.right > visible.right) viewport.scrollLeft += current.right - visible.right + 3;
-    if (current.left < visible.left) viewport.scrollLeft += current.left - visible.left - 3;
-  }, [selectedDate]);
+    if (current.right > visible.right) viewport.scrollLeft += current.right - visible.right;
+    if (current.left < visible.left) viewport.scrollLeft += current.left - visible.left;
+  }, [from, selectedDate]);
 
   const selected = asUtcDate(from);
   const datesInRange = Array.from({ length: WEEK_LENGTH }, (_, index) =>
@@ -51,35 +51,36 @@ export function PitchRentalWeekPicker({
   return (
     <div className="pitch-rental-week" role="group" aria-label="Choose a rental date">
       <div className="pitch-rental-week__heading">
-        <strong>{pitchCalendarMonthLabel(selectedDate.slice(0, 7))}</strong>
-        <div className="pitch-rental-week__navigation">
-          <button className="hooma-outline-control" onClick={onToday} type="button">
+        <button
+          aria-label="Previous week"
+          className="hooma-outline-control pitch-rental-week__arrow"
+          disabled={from <= today}
+          onClick={() => {
+            const previous = offsetDate(selected, -WEEK_LENGTH);
+            onRangeChange(previous < today ? today : previous);
+          }}
+          type="button"
+        >
+          ‹
+        </button>
+        <div className="pitch-rental-week__month">
+          <strong>{pitchCalendarMonthLabel(selectedDate.slice(0, 7))}</strong>
+          <button
+            className="hooma-outline-control pitch-rental-week__today"
+            onClick={onToday}
+            type="button"
+          >
             Today
           </button>
-          <button
-            aria-label="Previous week"
-            className="hooma-outline-control"
-            disabled={from <= today}
-            onClick={() =>
-              onRangeChange(
-                offsetDate(selected, -WEEK_LENGTH) < today
-                  ? today
-                  : offsetDate(selected, -WEEK_LENGTH),
-              )
-            }
-            type="button"
-          >
-            ‹
-          </button>
-          <button
-            aria-label="Next week"
-            className="hooma-outline-control"
-            onClick={() => onRangeChange(offsetDate(selected, WEEK_LENGTH))}
-            type="button"
-          >
-            ›
-          </button>
         </div>
+        <button
+          aria-label="Next week"
+          className="hooma-outline-control pitch-rental-week__arrow"
+          onClick={() => onRangeChange(offsetDate(selected, WEEK_LENGTH))}
+          type="button"
+        >
+          ›
+        </button>
       </div>
       <div ref={dates} className="pitch-rental-week__dates">
         {datesInRange.map((key) => (

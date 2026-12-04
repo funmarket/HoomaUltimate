@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import express from "express";
+import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
+import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
+import { registerPitchResourcesRoutes } from "../apps/api/src/modules/pitch/http/pitch-member-resources.routes.js";
 import { getDatabaseClient } from "@hooma/database";
 import type { PlatformAdminAccessPort } from "../apps/api/src/application/platform-admin-access.port.js";
 import { PitchResourceError } from "../apps/api/src/modules/pitch/application/pitch-resource.error.js";
@@ -218,5 +222,151 @@ test("a historical approved Pitch has no fabricated resources and unsupported ca
   } finally {
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({ where: { id: { in: [owner.id, admin.id] } } });
+  }
+});
+
+test("resource HTTP writes enforce new durations under the lock without rewriting legacy bookings", async () => {
+  const owner = await db.user.create({ data: {} });
+  const outsider = await db.user.create({ data: {} });
+  const place = await db.place.create({
+    data: {
+      slug: `pitch-duration-${crypto.randomUUID()}`,
+      name: "Resource duration test",
+      address: "1 Resource Road",
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      moderationStatus: "APPROVED",
+      suggestedByUserId: owner.id,
+      ownerships: { create: { userId: owner.id, verifiedByUserId: owner.id } },
+      capabilities: {
+        create: { kind: "PITCH", status: "APPROVED", hourlyRateMinor: 0, currency: "TND" },
+      },
+    },
+    include: { capabilities: true },
+  });
+  const capability = place.capabilities[0]!;
+  const access: PlatformAdminAccessPort = {
+    async isPlatformAdmin() {
+      return false;
+    },
+    async requirePlatformAdmin() {},
+    async can() {
+      return false;
+    },
+    async requireCapability() {},
+  };
+  const audit = new PrismaAuditWriter(db);
+  const resources = new PitchResourceService(
+    new PrismaPitchResourceRepository(db, audit),
+    new PlaceService(new PrismaPlaceRepository(db, audit), access, {
+      resolve: async (value) => value,
+    }),
+    access,
+  );
+  const app = express();
+  app.use(express.json());
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = {
+      userId: request.header("x-test-role") === "outsider" ? outsider.id : owner.id,
+    } as never;
+    next();
+  });
+  const router = express.Router();
+  registerPitchResourcesRoutes(router, { resources });
+  app.use(router);
+  app.use(errorHandler);
+  const server = app.listen(0, "127.0.0.1");
+  const defaults = {
+    name: "Legacy court",
+    format: "FIVE_V_FIVE",
+    surfaceType: "ARTIFICIAL_TURF",
+    environment: "OUTDOOR",
+  } as const;
+
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = `http://127.0.0.1:${address.port}/${place.id}/resources`;
+    const legacy = await db.pitchResource.create({
+      data: { ...defaults, pitchCapabilityId: capability.id, slotDurationMinutes: 75 },
+    });
+    const booking = await db.pitchBooking.create({
+      data: {
+        resourceId: legacy.id,
+        bookedByUserId: outsider.id,
+        startsAt: new Date("2030-03-04T08:00:00.000Z"),
+        endsAt: new Date("2030-03-04T09:15:00.000Z"),
+        durationMinutes: 75,
+        quotedPriceMinor: 0,
+        quotedCurrency: "TND",
+        idempotencyKey: crypto.randomUUID(),
+      },
+    });
+    await db.pitchResourceSchedule.create({
+      data: { resourceId: legacy.id, weekday: "MONDAY", startMinute: 540, endMinute: 1080 },
+    });
+
+    const patch = (data: object, role = "owner") =>
+      fetch(`${base}/${legacy.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", "x-test-role": role },
+        body: JSON.stringify(data),
+      });
+    const create = (slotDurationMinutes: number) =>
+      fetch(base, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...defaults, slotDurationMinutes }),
+      });
+
+    const initialRead = await fetch(base);
+    assert.equal(initialRead.status, 200);
+    assert.equal((await initialRead.json())[0].slotDurationMinutes, 75);
+    const inherited = await patch({ name: "Legacy renamed", slotDurationMinutes: 75 });
+    assert.equal(inherited.status, 200);
+    assert.equal((await inherited.json()).slotDurationMinutes, 75);
+    const metadataOnly = await patch({ floodlit: true });
+    assert.equal(metadataOnly.status, 200);
+    assert.equal((await metadataOnly.json()).slotDurationMinutes, 75);
+
+    assert.equal((await patch({ slotDurationMinutes: 90 }, "outsider")).status, 403);
+    for (const minutes of [30, 59, 61, 1441]) {
+      assert.equal((await patch({ slotDurationMinutes: minutes })).status, 400);
+    }
+    for (const minutes of [30, 59, 75, 1441]) {
+      assert.equal((await create(minutes)).status, 400);
+    }
+    const active = await patch({ slotDurationMinutes: 90 });
+    assert.equal(active.status, 409);
+    assert.equal((await active.json()).error.code, "PITCH_ACTIVE_BOOKING_CONFLICT");
+
+    await db.pitchBooking.update({ where: { id: booking.id }, data: { status: "COMPLETED" } });
+    for (const minutes of [60, 90, 120, 150, 180, 1440]) {
+      const written = await patch({ slotDurationMinutes: minutes });
+      assert.equal(written.status, 200, `${minutes} minutes must be accepted`);
+      assert.equal((await written.json()).slotDurationMinutes, minutes);
+    }
+    assert.equal(
+      (await patch({ slotDurationMinutes: 75 })).status,
+      400,
+      "cannot restore a legacy size",
+    );
+    assert.equal((await create(1440)).status, 201);
+    const historical = await db.pitchBooking.findUniqueOrThrow({ where: { id: booking.id } });
+    assert.equal(historical.durationMinutes, booking.durationMinutes);
+    assert.deepEqual(historical.startsAt, booking.startsAt);
+    assert.deepEqual(historical.endsAt, booking.endsAt);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    const resource = { pitchCapabilityId: capability.id };
+    await db.pitchBooking.deleteMany({ where: { resource } });
+    await db.pitchResourceSchedule.deleteMany({ where: { resource } });
+    await db.pitchResource.deleteMany({ where: resource });
+    await db.place.delete({ where: { id: place.id } });
+    await db.user.deleteMany({ where: { id: { in: [owner.id, outsider.id] } } });
   }
 });
