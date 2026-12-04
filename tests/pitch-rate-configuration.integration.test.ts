@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
-import { getDatabaseClient, Prisma } from "@hooma/database";
+import { getDatabaseClient, Prisma, PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../apps/api/src/modules/audit/application/audit-writer.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PitchRateService } from "../apps/api/src/modules/pitch/application/pitch-rate.service.js";
@@ -86,6 +86,17 @@ test("combined rates save is atomic, retry-safe and serialized with bookings, ho
   const logs = () => db.auditLog.count({ where: { entityId: resource.id } });
   const scheduleRepo = new PrismaPitchScheduleRepository(db, audit);
   const quoteInput = { startsAt: "2030-03-04T09:00:00.000Z", durationMinutes: 90 };
+  // The observer must have its own pool: the writer, snapshot and three contending
+  // operations may already occupy all five connections on a two-core runner.
+  const observer = new PrismaClient();
+  const observedRates = new PrismaPitchRateRepository(observer, new PrismaAuditWriter(observer));
+  const release = Promise.withResolvers<void>();
+  const readRemaining = Promise.withResolvers<void>();
+  const pending: Promise<unknown>[] = [];
+  function track<T>(promise: Promise<T>): Promise<T> {
+    pending.push(Promise.allSettled([promise]));
+    return promise;
+  }
 
   try {
     const historical = await booking.createBooking(customer!.id, place.id, resource.id, {
@@ -137,33 +148,38 @@ test("combined rates save is atomic, retry-safe and serialized with bookings, ho
     assert.equal(await logs(), beforeLogs, "both audit events must roll back");
 
     const paused = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const changing = save(input, {
-      write: (entry) => audit.write(entry),
-      async writeInTransaction(entry, tx) {
-        await audit.writeInTransaction(entry, tx);
-        if (entry.action === "PITCH_RESOURCE_UPDATED") {
-          paused.resolve();
-          await release.promise;
-        }
-      },
-    });
+    const changing = track(
+      save(input, {
+        write: (entry) => audit.write(entry),
+        async writeInTransaction(entry, tx) {
+          await audit.writeInTransaction(entry, tx);
+          if (entry.action === "PITCH_RESOURCE_UPDATED") {
+            paused.resolve();
+            await release.promise;
+          }
+        },
+      }),
+    );
     void changing.catch((error) => paused.reject(error));
     await paused.promise;
     const candidatesRead = Promise.withResolvers<void>();
-    const readRemaining = Promise.withResolvers<void>();
     const search = new PrismaPitchSearchRepository(db);
     const query = pitchAvailabilitySearchQuerySchema.parse({
       placeId: place.id,
       resourceId: resource.id,
       date: "2030-03-04",
     });
-    const snapshot = search.withReadSnapshot(async (readSearch) => {
-      const candidates = await readSearch.listCandidates(query);
-      candidatesRead.resolve();
-      await readRemaining.promise;
-      return { candidates: candidates.items, rules: await readSearch.listRateRules([resource.id]) };
-    });
+    const snapshot = track(
+      search.withReadSnapshot(async (readSearch) => {
+        const candidates = await readSearch.listCandidates(query);
+        candidatesRead.resolve();
+        await readRemaining.promise;
+        return {
+          candidates: candidates.items,
+          rules: await readSearch.listRateRules([resource.id]),
+        };
+      }),
+    );
     void snapshot.catch((error) => candidatesRead.reject(error));
     await candidatesRead.promise;
     const queuedBooking = booking.createBooking(customer!.id, place.id, resource.id, {
@@ -178,12 +194,12 @@ test("combined rates save is atomic, retry-safe and serialized with bookings, ho
       { weekday: "MONDAY", startMinute: 600, endMinute: 1320 },
     ]);
     const queuedRates = save({ ...input, baseRateMinor: 80_000 });
-    const queued = Promise.allSettled([queuedBooking, queuedHours, queuedRates]);
+    const queued = track(Promise.allSettled([queuedBooking, queuedHours, queuedRates]));
     try {
       assert.deepEqual(
-        await read(),
+        await observedRates.getPricing(place.id, resource.id),
         before,
-        "an external reader sees the original configuration before commit",
+        "an independent connection sees the original configuration before commit",
       );
     } finally {
       release.resolve();
@@ -244,6 +260,11 @@ test("combined rates save is atomic, retry-safe and serialized with bookings, ho
     );
     assert.deepEqual(await read(), committed);
   } finally {
+    // On failure, release paused readers and writers before deleting any fixture rows.
+    release.resolve();
+    readRemaining.resolve();
+    await Promise.all(pending);
+    await observer.$disconnect();
     await db.pitchBooking.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchRateRule.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
