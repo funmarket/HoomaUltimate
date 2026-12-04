@@ -63,10 +63,10 @@ export function PitchPublicCalendarDaySchedule({
                 </strong>
               ) : null}
             </div>
-            {selected ? (
+            {selected && timeZone ? (
               <a
                 className="hooma-outline-control hooma-outline-control--primary pitch-booking-step__primary"
-                href={pitchCalendarBookingPath(placeId, day.date, resourceId, selected)}
+                href={pitchCalendarBookingPath(placeId, day.date, resourceId, selected, timeZone)}
               >
                 Next step
               </a>

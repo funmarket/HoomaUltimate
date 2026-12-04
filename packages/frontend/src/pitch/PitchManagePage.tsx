@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PitchManagementState, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
+import { useSearchParams } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
@@ -30,9 +31,14 @@ function venueCountryLabel(code: string) {
 }
 
 export function PitchManagePage() {
+  const [params] = useSearchParams();
+  const placeId = params.get("placeId");
+  return <PitchManagement key={placeId ?? ""} placeId={placeId} />;
+}
+
+function PitchManagement({ placeId }: { readonly placeId: string | null }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const placeId = new URLSearchParams(window.location.search).get("placeId");
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -45,6 +51,7 @@ export function PitchManagePage() {
   const [venueSaving, setVenueSaving] = useState(false);
   const [venueNotice, setVenueNotice] = useState("");
   const editorOpener = useRef<HTMLElement | null>(null);
+  const managementRead = useRef(0);
   const activeEditor = setupEditor?.placeId === placeId ? (setupEditor?.target ?? null) : null;
 
   function openEditor(target: PitchSetupEditorTarget) {
@@ -67,23 +74,31 @@ export function PitchManagePage() {
   const refreshSetup = useCallback(() => setSetupRevision((previous) => previous + 1), []);
 
   const loadManagement = useCallback(async () => {
-    if (!placeId) {
-      setManagement(null);
-      setError("Choose a Pitch you own from its detail page first.");
-      return;
-    }
-    setError("");
+    const read = ++managementRead.current;
     try {
-      setManagement(await api.manage(placeId));
+      if (!placeId) {
+        setManagement(null);
+        setError("Choose a Pitch you own from its detail page first.");
+        return;
+      }
+      setError("");
+      const data = await api.manage(placeId);
+      if (read === managementRead.current) setManagement(data);
     } catch (reason) {
+      if (read !== managementRead.current) return;
       setManagement(null);
       setError(protectedError(reason, "Unable to load Pitch management"));
+    } finally {
+      if (read === managementRead.current) setLoading(false);
     }
   }, [api, placeId, protectedError]);
 
   useEffect(() => {
     setLoading(true);
-    void loadManagement().finally(() => setLoading(false));
+    void loadManagement();
+    return () => {
+      managementRead.current += 1;
+    };
   }, [loadManagement]);
 
   if (loading)

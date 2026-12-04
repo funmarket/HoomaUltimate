@@ -61,18 +61,22 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
   }
 
   async findPublicCalendarSource(placeId: string, resourceId: string) {
-    const row = await this.db.pitchResource.findFirst({
-      where: {
-        id: resourceId,
-        archivedAt: null,
-        pitchCapability: {
-          placeId,
-          status: "APPROVED",
-          place: { moderationStatus: "APPROVED", archivedAt: null },
-        },
-      },
-      select: sourceSelect,
-    });
+    const row = await this.db.$transaction(
+      (tx) =>
+        tx.pitchResource.findFirst({
+          where: {
+            id: resourceId,
+            archivedAt: null,
+            pitchCapability: {
+              placeId,
+              status: "APPROVED",
+              place: { moderationStatus: "APPROVED", archivedAt: null },
+            },
+          },
+          select: sourceSelect,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     if (!row) return null;
     const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
     return {
@@ -92,16 +96,20 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
   }
 
   async findOwnerCalendarSource(userId: string, placeId: string, resourceId: string) {
-    const row = await this.db.pitchResource.findFirst({
-      where: {
-        id: resourceId,
-        pitchCapability: {
-          placeId,
-          place: { ownerships: { some: { userId, revokedAt: null } } },
-        },
-      },
-      select: sourceSelect,
-    });
+    const row = await this.db.$transaction(
+      (tx) =>
+        tx.pitchResource.findFirst({
+          where: {
+            id: resourceId,
+            pitchCapability: {
+              placeId,
+              place: { ownerships: { some: { userId, revokedAt: null } } },
+            },
+          },
+          select: sourceSelect,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     if (!row) return null;
     const approved =
       row.pitchCapability.status === "APPROVED" &&

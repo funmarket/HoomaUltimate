@@ -21,7 +21,10 @@ import {
   getPitchBookingAttemptStorage,
   getOrCreatePitchBookingAttemptKey,
 } from "./pitch-booking-attempt";
-import { pitchBookingInteractionContext } from "./pitch-booking-interaction";
+import {
+  isDefinitePitchBookingRejection,
+  pitchBookingInteractionContext,
+} from "./pitch-booking-interaction";
 import { matchesPitchCalendarBookingIntent } from "./pitch-calendar-booking-path";
 import { usePitchBookingRecovery } from "./usePitchBookingRecovery";
 import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
@@ -263,6 +266,12 @@ export function PitchPage() {
       )
         return;
       const scopedAttempt = { ...attempt, userId: session?.id ?? null };
+      if (bookingRecovery.hasUnresolvedAttempt(scopedAttempt)) {
+        setBookingError(
+          "Check your original reservation before confirming another time that overlaps it.",
+        );
+        return;
+      }
       const idempotencyKey = getOrCreatePitchBookingAttemptKey(
         scopedAttempt,
         getPitchBookingAttemptStorage(),
@@ -318,9 +327,10 @@ export function PitchPage() {
         requestSequence === bookingRequestSequence.current &&
         requestContext === currentSearchContext.current
       ) {
+        if (submittedAttempt?.input.userId && isDefinitePitchBookingRejection(reason)) {
+          bookingRecovery.rejectChangedQuote(submittedAttempt.input, submittedAttempt.key);
+        }
         if (reason instanceof HoomaApiError && reason.code === "PITCH_SLOT_UNAVAILABLE") {
-          if (submittedAttempt)
-            bookingRecovery.rejectChangedQuote(submittedAttempt.input, submittedAttempt.key);
           setQuotedBooking(null);
           setBookingError("The selected time is no longer available. Choose another time.");
           setAvailability((current) =>

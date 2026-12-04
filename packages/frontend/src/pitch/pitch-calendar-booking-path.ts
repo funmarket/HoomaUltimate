@@ -6,6 +6,7 @@ export function pitchCalendarBookingPath(
   venueDate: string,
   resourceId: string,
   slot: PitchPublicAvailableSlot,
+  timeZone: string,
 ): string {
   const params = new URLSearchParams({
     calendarIntent: "1",
@@ -18,6 +19,7 @@ export function pitchCalendarBookingPath(
     bookStartsAt: slot.startsAt,
     bookEndsAt: slot.endsAt,
     bookDurationMinutes: String(slot.durationMinutes),
+    bookTimeZone: timeZone,
   });
   return `/pitch?${params.toString()}`;
 }
@@ -36,6 +38,7 @@ export function matchesPitchCalendarBookingIntent(
     Date.parse(params.get("bookStartsAt") ?? "") === start.getTime() &&
     Date.parse(params.get("bookEndsAt") ?? "") === Date.parse(slot.endsAt) &&
     params.get("bookDurationMinutes") === String(slot.durationMinutes) &&
+    params.get("bookTimeZone") === slot.timeZone &&
     params.get("date") === pitchCalendarDateKey(start, slot.timeZone)
   );
 }

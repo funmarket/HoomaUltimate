@@ -94,11 +94,12 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
   );
 
   try {
-    assert.deepEqual(await service.getPricing(owner.id, place.id, resource.id), {
-      baseRateMinor: null,
-      currency: null,
-      rules: [],
-    });
+    const initial = await service.getPricing(owner.id, place.id, resource.id);
+    assert.equal(initial.baseRateMinor, null);
+    assert.equal(initial.currency, null);
+    assert.deepEqual(initial.rules, []);
+    assert.equal(initial.slotDurationMinutes, resource.slotDurationMinutes);
+    assert.match(initial.revision, /^[0-9a-f]{64}$/);
     const updated = await service.updatePricing(owner.id, place.id, resource.id, {
       baseRateMinor: 12_345,
       currency: "TND",

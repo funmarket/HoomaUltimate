@@ -653,7 +653,7 @@ projections use the existing Pitch schedules, rate rules, conflict reads, and ca
 The simplified customer picker uses the available-only date-range projection instead; the month and
 day endpoints retain their existing contracts. Resource-specific availability search reads the selected
 resource directly. Reserve links carry the venue, field, venue-local date, exact start and end
-instants, and duration through account continuation. The existing search and authoritative quote
+instants, duration, and original venue time zone through account continuation. The existing search and authoritative quote
 must match that exact session before explicit customer confirmation. The owner calendar remains the authorized view for
 booking and payment operations and displays current hourly and full-slot prices for available slots;
 booked amounts remain their persisted quote snapshots. The shared calendar-grid presentation

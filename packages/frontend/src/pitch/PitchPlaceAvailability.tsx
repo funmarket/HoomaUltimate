@@ -9,6 +9,15 @@ import { PitchRentalWeekPicker } from "./PitchRentalWeekPicker";
 import { PitchReservationProgress } from "./PitchReservationProgress";
 import { pitchCalendarToday } from "./pitch-calendar-time";
 
+const setupMessages: Readonly<
+  Record<NonNullable<PitchPublicAvailability["unavailableReason"]>, string>
+> = {
+  MISSING_LOCATION: "Venue country and time zone are not configured.",
+  MISSING_OPENING_HOURS: "Weekly opening hours are not configured.",
+  NO_COMPLETE_SLOT: "No full rental session fits the opening hours.",
+  MISSING_PRICE: "Rental pricing is not configured.",
+};
+
 const NO_RESOURCES: readonly PitchPublicResource[] = [];
 
 export function PitchPlaceAvailability({
@@ -39,7 +48,18 @@ export function PitchPlaceAvailability({
     resources[0];
   const resourceId = selectedResource?.resourceId ?? "";
   const [revision, setRevision] = useState(0);
-  const identity = `${placeId}/${resourceId}/${from}/${revision}`;
+  const identity = JSON.stringify([
+    placeId,
+    resourceId,
+    from,
+    revision,
+    timeZone,
+    venueSetupComplete,
+    selectedResource?.hasOpeningHours,
+    selectedResource?.hasCompleteSlot,
+    selectedResource?.hasPrice,
+    selectedResource?.slotDurationMinutes,
+  ]);
   const [read, setRead] = useState<{
     identity: string;
     data?: PitchPublicAvailability;
@@ -154,7 +174,11 @@ export function PitchPlaceAvailability({
               ) : !data ? (
                 <p role="status">Loading availability…</p>
               ) : !data.bookable ? (
-                <p role="status">This field isn't open for online booking yet.</p>
+                <p role="status">
+                  {data.unavailableReason
+                    ? setupMessages[data.unavailableReason]
+                    : "This field isn't open for online booking yet."}
+                </p>
               ) : (
                 <section className="pitch-customer-calendar__selected" aria-live="polite">
                   <h3 className="pitch-available-times">

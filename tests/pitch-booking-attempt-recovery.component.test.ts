@@ -50,7 +50,7 @@ test("a booking retry after auth return and availability reload reuses its accou
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
         durationMinutes: 60,
-        amountMinor: 0,
+        amountMinor: 5000,
         currency: "TND",
         countryCode: "TN",
         timeZone: "Africa/Tunis",
@@ -93,11 +93,20 @@ test("a booking retry after auth return and availability reload reuses its accou
 
     let view = renderPitch();
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
-    fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
+    fireEvent.change(await view.findByLabelText("Payment arrangement"), {
+      target: { value: "CASH" },
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Reserve with Cash" }));
     await waitFor(() => assert.ok(view.getByRole("alert")));
     assert.equal(bookingRequests.length, 1);
     const committedAttemptKey = bookingRequests[0]?.idempotencyKey;
     assert.equal(new URL(dom.window.location.href).searchParams.get("bookResource"), "field-1");
+    fireEvent.change(view.getByLabelText("Payment arrangement"), {
+      target: { value: "PAY_BY_PHONE" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
+    assert.ok(await view.findByText(/check your original reservation before confirming/i));
+    assert.equal(bookingRequests.length, 1);
 
     cleanup();
     view = renderPitch();
@@ -105,6 +114,7 @@ test("a booking retry after auth return and availability reload reuses its accou
     fireEvent.click(await view.findByRole("button", { name: "Retry reservation" }));
     await waitFor(() => assert.equal(bookingRequests.length, 2));
     assert.equal(bookingRequests[1]?.idempotencyKey, committedAttemptKey);
+    assert.equal(bookingRequests[1]?.paymentMethod, "CASH");
     await waitFor(() =>
       assert.ok(view.getByText("Your reservation is confirmed or already recorded.")),
     );

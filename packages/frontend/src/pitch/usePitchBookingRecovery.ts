@@ -19,6 +19,8 @@ import {
   type PitchBookingRecoveryAttempt,
 } from "./pitch-booking-attempt";
 
+import { isDefinitePitchBookingRejection } from "./pitch-booking-interaction";
+
 type QuotedBooking = { readonly slot: PitchAvailableSlot; readonly quote: PitchRentalQuote };
 type ProtectedError = (reason: unknown, fallback: string) => string;
 
@@ -75,6 +77,23 @@ export function usePitchBookingRecovery({
       current = false;
     };
   }, [hoomaApi]);
+
+  function hasUnresolvedAttempt(input: PitchBookingAttemptInput): boolean {
+    if (!input.userId) return false;
+    const start = Date.parse(input.startsAt);
+    const end = start + input.durationMinutes * 60_000;
+    const stored = getPitchBookingRecoveryAttempts(input.userId, getPitchBookingAttemptStorage());
+    return [...attempts, ...stored].some(({ input: previous }) => {
+      const previousStart = Date.parse(previous.startsAt);
+      return (
+        previous.userId === input.userId &&
+        previous.placeId === input.placeId &&
+        previous.resourceId === input.resourceId &&
+        previousStart < end &&
+        previousStart + previous.durationMinutes * 60_000 > start
+      );
+    });
+  }
 
   function rememberAttempt(input: PitchBookingAttemptInput, idempotencyKey: string) {
     if (!input.userId) return;
@@ -215,12 +234,8 @@ export function usePitchBookingRecovery({
         requestSequence === bookingRequestSequence.current &&
         requestContext === currentSearchContext.current
       ) {
-        if (
-          input.expectedSession &&
-          reason instanceof HoomaApiError &&
-          reason.code === "PITCH_SLOT_UNAVAILABLE"
-        ) {
-          rejectChangedQuote(input, idempotencyKey);
+        if (isDefinitePitchBookingRejection(reason)) rejectChangedQuote(input, idempotencyKey);
+        if (reason instanceof HoomaApiError && reason.code === "PITCH_SLOT_UNAVAILABLE") {
           setBookingError("The selected session is no longer available. Choose another time.");
         } else {
           setBookingError(protectedError(reason, "Unable to check this reservation yet"));
@@ -254,6 +269,7 @@ export function usePitchBookingRecovery({
     attempts,
     pendingAttemptKey,
     changedQuotes,
+    hasUnresolvedAttempt,
     rememberAttempt,
     completeBooking,
     rejectChangedQuote,

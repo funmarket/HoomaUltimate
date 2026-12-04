@@ -31,6 +31,7 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
   let releaseInitialRead!: () => void;
   const initialRead = new Promise<void>((resolve) => (releaseInitialRead = resolve));
   let refresh = false;
+  let unavailableReason: string | null = null;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     calls.push(url.pathname + url.search);
@@ -41,8 +42,8 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
       resourceName: "Field",
       timeZone: "Africa/Tunis",
       slotDurationMinutes: 90,
-      bookable: true,
-      unavailableReason: null,
+      bookable: unavailableReason === null,
+      unavailableReason,
       days: Array.from({ length: 7 }, (_, i) => ({
         date: new Date(Date.parse(from + "T12:00Z") + i * 86400000).toISOString().slice(0, 10),
         slots:
@@ -116,6 +117,18 @@ test("picker loads only when opened, uses seven dates from today, selects one pr
     await waitFor(() => assert.ok(view.getByText("No available times. Try later dates.")));
     assert.equal(view.queryByRole("link", { name: "Next step" }), null);
     assert.equal(view.queryByText("Choose from month calendar"), null);
+    for (const [reason, label] of [
+      ["MISSING_LOCATION", "Venue country and time zone are not configured."],
+      ["MISSING_OPENING_HOURS", "Weekly opening hours are not configured."],
+      ["NO_COMPLETE_SLOT", "No full rental session fits the opening hours."],
+      ["MISSING_PRICE", "Rental pricing is not configured."],
+    ]) {
+      unavailableReason = reason!;
+      fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+      fireEvent.click(view.getByRole("button", { name: "Book a pitch" }));
+      await view.findByText(label!);
+      assert.equal(view.queryByRole("link", { name: "Next step" }), null);
+    }
   } finally {
     cleanup();
     globalThis.fetch = oldFetch;

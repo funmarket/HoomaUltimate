@@ -136,68 +136,7 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
       const { pitchCapabilityId } = authority;
       const lock = await lockPitchResourceForMutation(tx, pitchCapabilityId, resourceId);
       if (lock.kind !== "LOCKED") return lock;
-      const current = await tx.pitchResource.findUniqueOrThrow({
-        where: { id: resourceId },
-        select: pitchResourceSelect,
-      });
-      const duration = input.slotDurationMinutes;
-      const updatedDuration =
-        duration !== undefined && duration !== current.slotDurationMinutes ? duration : undefined;
-      if (updatedDuration !== undefined) {
-        if (!pitchNewSlotDurationSchema.safeParse(updatedDuration).success) {
-          return { kind: "INVALID_SLOT_DURATION" };
-        }
-        const scheduleState = await tx.pitchResource.findUniqueOrThrow({
-          where: { id: resourceId },
-          select: {
-            schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
-            pitchCapability: { select: { place: { select: { timezone: true } } } },
-          },
-        });
-        const activeBookings = await tx.pitchBooking.findMany({
-          where: { resourceId, status: "ACTIVE" },
-          select: { startsAt: true, endsAt: true, durationMinutes: true },
-        });
-        const timeZone = scheduleState.pitchCapability.place.timezone;
-        if (
-          !timeZone ||
-          activeBookings.some(
-            (booking) =>
-              !pitchBookingFitsSchedule(
-                scheduleState.schedules,
-                booking,
-                timeZone,
-                updatedDuration,
-              ),
-          )
-        ) {
-          return { kind: "ACTIVE_BOOKING_CONFLICT" };
-        }
-      }
-      const data: Prisma.PitchResourceUpdateInput = {};
-      if (input.name !== undefined) data.name = input.name;
-      if (input.format !== undefined) data.format = input.format;
-      if (input.surfaceType !== undefined) data.surfaceType = input.surfaceType;
-      if (input.environment !== undefined) data.environment = input.environment;
-      if (input.floodlit !== undefined) data.floodlit = input.floodlit;
-      if (updatedDuration !== undefined) data.slotDurationMinutes = updatedDuration;
-      if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
-      const resource = await tx.pitchResource.update({
-        where: { id: resourceId },
-        data,
-        select: pitchResourceSelect,
-      });
-      await this.auditWriter.writeInTransaction(
-        {
-          actorUserId: userId,
-          action: "PITCH_RESOURCE_UPDATED",
-          entityType: "PitchResource",
-          entityId: resource.id,
-          metadata: { placeId, before: toSummary(current), after: toSummary(resource) },
-        },
-        tx,
-      );
-      return { kind: "SAVED", resource: toSummary(resource) };
+      return updateLockedPitchResource(tx, this.auditWriter, userId, placeId, resourceId, input);
     });
   }
 
@@ -239,4 +178,78 @@ export class PrismaPitchResourceRepository implements PitchResourceRepository {
       return { kind: "SAVED", resource: toSummary(resource) };
     });
   }
+}
+
+// Requires the verified-owner, capability and resource locks acquired by the caller.
+// The rates transaction uses the same duration validation, update and audit.
+export async function updateLockedPitchResource(
+  tx: Prisma.TransactionClient,
+  auditWriter: AuditWriter,
+  userId: string,
+  placeId: string,
+  resourceId: string,
+  input: PitchResourceUpdateInput,
+): Promise<
+  Extract<
+    PitchResourceMutationOutcome,
+    { kind: "SAVED" | "INVALID_SLOT_DURATION" | "ACTIVE_BOOKING_CONFLICT" }
+  >
+> {
+  const current = await tx.pitchResource.findUniqueOrThrow({
+    where: { id: resourceId },
+    select: pitchResourceSelect,
+  });
+  const duration = input.slotDurationMinutes;
+  const updatedDuration =
+    duration !== undefined && duration !== current.slotDurationMinutes ? duration : undefined;
+  if (updatedDuration !== undefined) {
+    if (!pitchNewSlotDurationSchema.safeParse(updatedDuration).success) {
+      return { kind: "INVALID_SLOT_DURATION" };
+    }
+    const scheduleState = await tx.pitchResource.findUniqueOrThrow({
+      where: { id: resourceId },
+      select: {
+        schedules: { select: { weekday: true, startMinute: true, endMinute: true } },
+        pitchCapability: { select: { place: { select: { timezone: true } } } },
+      },
+    });
+    const activeBookings = await tx.pitchBooking.findMany({
+      where: { resourceId, status: "ACTIVE" },
+      select: { startsAt: true, endsAt: true, durationMinutes: true },
+    });
+    const timeZone = scheduleState.pitchCapability.place.timezone;
+    if (
+      !timeZone ||
+      activeBookings.some(
+        (booking) =>
+          !pitchBookingFitsSchedule(scheduleState.schedules, booking, timeZone, updatedDuration),
+      )
+    ) {
+      return { kind: "ACTIVE_BOOKING_CONFLICT" };
+    }
+  }
+  const data: Prisma.PitchResourceUpdateInput = {};
+  if (input.name !== undefined) data.name = input.name;
+  if (input.format !== undefined) data.format = input.format;
+  if (input.surfaceType !== undefined) data.surfaceType = input.surfaceType;
+  if (input.environment !== undefined) data.environment = input.environment;
+  if (input.floodlit !== undefined) data.floodlit = input.floodlit;
+  if (updatedDuration !== undefined) data.slotDurationMinutes = updatedDuration;
+  if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+  const resource = await tx.pitchResource.update({
+    where: { id: resourceId },
+    data,
+    select: pitchResourceSelect,
+  });
+  await auditWriter.writeInTransaction(
+    {
+      actorUserId: userId,
+      action: "PITCH_RESOURCE_UPDATED",
+      entityType: "PitchResource",
+      entityId: resource.id,
+      metadata: { placeId, before: toSummary(current), after: toSummary(resource) },
+    },
+    tx,
+  );
+  return { kind: "SAVED", resource: toSummary(resource) };
 }

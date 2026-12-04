@@ -75,6 +75,7 @@ async function ownerHarness() {
   const { PitchResourceManager } =
     await import("../packages/frontend/src/pitch/PitchResourceManager.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   const writes: PitchResourceScheduleEntry[][] = [];
   const rateWrites: PitchResourcePricingUpdateInput[] = [];
   let rates: PitchResourcePricingUpdateInput = { baseRateMinor: null, currency: null, rules: [] };
@@ -230,7 +231,7 @@ async function ownerHarness() {
         React.createElement(
           HoomaFrontendProvider,
           { transport: { baseUrl: "http://localhost" } },
-          React.createElement(PitchManagePage),
+          React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
         ),
       );
     },

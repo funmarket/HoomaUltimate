@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-test("pricing presets, legal increments and preview retain drafts after a partial save", async () => {
+test("pricing presets, legal increments and preview retain drafts when a combined save fails", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
   });
@@ -29,20 +29,35 @@ test("pricing presets, legal increments and preview retain drafts after a partia
     });
   }
 
-  let rejectRates = true;
+  let rejectRates: "failure" | "stale" | null = "failure";
   const operations: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!String(input).endsWith("/pitch/place-1/resources/field-1/rates")) {
       return Response.json({});
     }
     if (init?.method === "PUT") {
-      operations.push("rates");
+      const request = JSON.parse(String(init.body));
+      operations.push(`rates:${request.slotDurationMinutes ?? "unchanged"}`);
       if (rejectRates) {
-        return Response.json({ error: { message: "Rate write rejected" } }, { status: 409 });
+        return Response.json(
+          {
+            error: {
+              code: rejectRates === "stale" ? "PITCH_CONFIGURATION_CHANGED" : "RATE_FAILED",
+              message: rejectRates === "stale" ? "Rates changed elsewhere" : "Rate write rejected",
+            },
+          },
+          { status: 409 },
+        );
       }
-      return Response.json(JSON.parse(String(init.body)));
+      return Response.json({ ...request, revision: "c".repeat(64) });
     }
-    return Response.json({ baseRateMinor: 53333, currency: "TND", rules: [] });
+    return Response.json({
+      baseRateMinor: rejectRates === "stale" ? 55000 : 53333,
+      currency: "TND",
+      rules: [],
+      slotDurationMinutes: rejectRates === "stale" ? 120 : 90,
+      revision: (rejectRates === "stale" ? "b" : "a").repeat(64),
+    });
   }) as typeof fetch;
 
   const { render, fireEvent, waitFor, cleanup, within } = await import("@testing-library/react");
@@ -51,7 +66,6 @@ test("pricing presets, legal increments and preview retain drafts after a partia
     await import("../packages/frontend/src/pitch/PitchResourcePricingEditor.tsx");
   const transport = { baseUrl: "http://localhost" };
   function Screen() {
-    const [duration, setDuration] = React.useState(90);
     return React.createElement(
       HoomaFrontendProvider,
       { transport },
@@ -59,12 +73,8 @@ test("pricing presets, legal increments and preview retain drafts after a partia
         placeId: "place-1",
         resourceId: "field-1",
         name: "North field",
-        slotDurationMinutes: duration,
+        slotDurationMinutes: 90,
         readOnly: false,
-        onSaveDuration: async (value: number) => {
-          operations.push(`duration:${value}`);
-          setDuration(value);
-        },
         onSaved: async () => {
           operations.push("complete");
         },
@@ -101,19 +111,25 @@ test("pricing presets, legal increments and preview retain drafts after a partia
     fireEvent.change(hourly, { target: { value: "40" } });
     fireEvent.click(view.getByRole("button", { name: "Save rates" }));
     await waitFor(() =>
-      assert.match(
-        view.getByRole("alert").textContent ?? "",
-        /duration saved.*pricing was not saved/i,
-      ),
+      assert.match(view.getByRole("alert").textContent ?? "", /rate write rejected/i),
     );
-    assert.deepEqual(operations, ["duration:150", "rates"]);
+    assert.deepEqual(operations, ["rates:150"]);
     assert.equal(hourly.value, "40", "retain unsuccessful price draft");
     assert.ok(view.getByText("100 TND"));
 
-    rejectRates = false;
+    rejectRates = "stale";
+    fireEvent.click(view.getByRole("button", { name: "Save rates" }));
+    const review = await view.findByRole("button", { name: "Review current saved rates" });
+    assert.ok((view.getByRole("button", { name: "Save rates" }) as HTMLButtonElement).disabled);
+    fireEvent.click(review);
+    await view.findByText("120 minutes · 55 TND / hour");
+    assert.equal(hourly.value, "40");
+    assert.ok(duration.getByText("150 min"));
+    assert.deepEqual(operations, ["rates:150", "rates:150"], "review must not submit the draft");
+    rejectRates = null;
     fireEvent.click(view.getByRole("button", { name: "Save rates" }));
     await waitFor(() =>
-      assert.deepEqual(operations, ["duration:150", "rates", "rates", "complete"]),
+      assert.deepEqual(operations, ["rates:150", "rates:150", "rates:150", "complete"]),
     );
     assert.ok(await view.findByText("Field pricing saved."));
   } finally {

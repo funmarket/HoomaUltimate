@@ -7,6 +7,7 @@ import {
 } from "@hooma/contracts/pitch";
 import { currencyMinorUnitExponent, SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { createPitchApi } from "./api";
 import { minuteLabel, minuteValue } from "./pitch-clock";
 import { PitchSlotDurationControl } from "./PitchSlotDurationControl";
@@ -18,7 +19,6 @@ type Props = {
   readonly name: string;
   readonly slotDurationMinutes: number;
   readonly readOnly: boolean;
-  readonly onSaveDuration: (durationMinutes: number) => Promise<void>;
   readonly onSaved: () => void | Promise<void>;
   readonly onSavingChange?: (saving: boolean) => void;
 };
@@ -87,7 +87,6 @@ export function PitchResourcePricingEditor({
   name,
   slotDurationMinutes,
   readOnly,
-  onSaveDuration,
   onSaved,
   onSavingChange,
 }: Props) {
@@ -102,6 +101,8 @@ export function PitchResourcePricingEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -109,6 +110,8 @@ export function PitchResourcePricingEditor({
     setError("");
     setSaved(false);
     setDraftDuration(null);
+    setNeedsReview(false);
+    setReviewed(false);
     void api
       .getResourcePricing(placeId, resourceId)
       .then((loaded) => {
@@ -129,20 +132,38 @@ export function PitchResourcePricingEditor({
     };
   }, [api, placeId, protectedError, resourceId]);
 
-  const duration = draftDuration ?? slotDurationMinutes;
+  const savedDuration = pricing?.slotDurationMinutes ?? slotDurationMinutes;
+  const duration = draftDuration ?? savedDuration;
   const dirty = Boolean(
     pricing &&
-    (duration !== slotDurationMinutes ||
+    (duration !== savedDuration ||
       currency !== (pricing.currency ?? "TND") ||
       baseAmount !== amountFromMinor(pricing.baseRateMinor, pricing.currency) ||
       JSON.stringify(rules) !== JSON.stringify(toRuleDrafts(pricing))),
   );
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (readOnly || saving || !pricing) return;
+  async function reviewCurrentRates() {
+    if (saving || !needsReview) return;
     setSaving(true);
     onSavingChange?.(true);
-    let durationSaved = false;
+    try {
+      // Refresh only the saved baseline. The deliberate next save still uses the owner's draft.
+      setPricing(await api.getResourcePricing(placeId, resourceId));
+      setNeedsReview(false);
+      setReviewed(true);
+      setError("");
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to load the current saved rates"));
+    } finally {
+      setSaving(false);
+      onSavingChange?.(false);
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (readOnly || saving || needsReview || !pricing) return;
+    setSaving(true);
+    onSavingChange?.(true);
     let ratesSaved = false;
     setError("");
     setSaved(false);
@@ -169,35 +190,30 @@ export function PitchResourcePricingEditor({
         baseRateMinor,
         currency,
         rules: rateRules,
+        expectedRevision: pricing.revision,
+        ...(duration !== savedDuration ? { slotDurationMinutes: duration } : {}),
       });
       if (!input.success) throw new Error(input.error.issues[0]?.message ?? "Invalid field rates.");
-      // Field duration is a separate resource write. Validate all pricing first;
-      // if a second write fails, retain the draft and report what the server applied.
-      if (duration !== slotDurationMinutes) {
-        await onSaveDuration(duration);
-        durationSaved = true;
-        setDraftDuration(null);
-      }
       const updated = await api.updateResourcePricing(placeId, resourceId, input.data);
       ratesSaved = true;
       setPricing(updated);
+      setDraftDuration(null);
       setCurrency(updated.currency ?? "TND");
       setBaseAmount(amountFromMinor(updated.baseRateMinor, updated.currency));
       setRules(toRuleDrafts(updated));
       setSaved(true);
+      setReviewed(false);
       await onSaved();
     } catch (reason) {
+      if (reason instanceof HoomaApiError && reason.code === "PITCH_CONFIGURATION_CHANGED") {
+        setNeedsReview(true);
+        setReviewed(false);
+      }
       const message = protectedError(
         reason,
         ratesSaved ? "Unable to refresh pricing" : "Unable to save field rates",
       );
-      setError(
-        ratesSaved
-          ? `Changes saved, but the view could not refresh. ${message}`
-          : durationSaved
-            ? `Slot duration saved. Pricing was not saved: ${message}`
-            : message,
-      );
+      setError(ratesSaved ? `Changes saved, but the view could not refresh. ${message}` : message);
     } finally {
       setSaving(false);
       onSavingChange?.(false);
@@ -220,6 +236,34 @@ export function PitchResourcePricingEditor({
         <p className="error" role="alert">
           {error}
         </p>
+      ) : null}
+      {needsReview ? (
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action"
+          disabled={saving}
+          onClick={() => void reviewCurrentRates()}
+        >
+          Review current saved rates
+        </button>
+      ) : null}
+      {reviewed ? (
+        <details open>
+          <summary>Current saved pricing</summary>
+          <p>
+            {savedDuration} minutes ·{" "}
+            {pricing.baseRateMinor === null || !pricing.currency
+              ? "No standard rate"
+              : `${amountFromMinor(pricing.baseRateMinor, pricing.currency)} ${pricing.currency} / hour`}
+          </p>
+          {pricing.rules.map((rule) => (
+            <p key={rule.id}>
+              {rule.weekday} · {minuteLabel(rule.startMinute)}–{minuteLabel(rule.endMinute)} ·{" "}
+              {amountFromMinor(rule.priceMinor, pricing.currency)} {pricing.currency} / hour
+            </p>
+          ))}
+          <p>Your draft is unchanged. Review it before saving.</p>
+        </details>
       ) : null}
       {saved && !dirty && !error ? (
         <p className="success" role="status">
@@ -282,7 +326,7 @@ export function PitchResourcePricingEditor({
             <button
               type="submit"
               className="hooma-outline-control hooma-action hooma-outline-control--primary"
-              disabled={saving}
+              disabled={saving || needsReview}
             >
               {saving ? "Saving…" : "Save rates"}
             </button>

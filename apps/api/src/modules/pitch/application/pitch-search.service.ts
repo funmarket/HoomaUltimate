@@ -46,36 +46,41 @@ export class PitchSearchService {
     const now = this.now();
     const weekday = pitchWeekdayForVenueDate(parsed.date);
     if (!weekday) return { items: [], nextCursor: null };
-    const page = await this.repository.listCandidates(parsed);
-    const candidates = page.items;
-    if (!candidates.length) return { items: [], nextCursor: null };
+    const read = await this.repository.withReadSnapshot(async (snapshot) => {
+      const page = await snapshot.listCandidates(parsed);
+      const candidates = page.items;
+      if (!candidates.length) return null;
 
-    const resourceIds = candidates.map(({ resourceId }) => resourceId);
-    const dayRanges = candidates.flatMap((candidate) => {
-      const range = expandPitchScheduleInterval({
-        venueDate: parsed.date,
-        startMinute: 0,
-        endMinute: 1440,
-        timeZone: candidate.timeZone,
+      const resourceIds = candidates.map(({ resourceId }) => resourceId);
+      const dayRanges = candidates.flatMap((candidate) => {
+        const range = expandPitchScheduleInterval({
+          venueDate: parsed.date,
+          startMinute: 0,
+          endMinute: 1440,
+          timeZone: candidate.timeZone,
+        });
+        return range ? [{ resourceId: candidate.resourceId, ...range }] : [];
       });
-      return range ? [{ resourceId: candidate.resourceId, ...range }] : [];
+      const rangeStartsAt = dayRanges.length
+        ? new Date(Math.min(...dayRanges.map(({ startsAt }) => startsAt.getTime())))
+        : null;
+      const rangeEndsAt = dayRanges.length
+        ? new Date(Math.max(...dayRanges.map(({ endsAt }) => endsAt.getTime())))
+        : null;
+      const [schedules, blocks, bookings, rateRules] = await Promise.all([
+        snapshot.listSchedules(resourceIds, weekday),
+        rangeStartsAt && rangeEndsAt
+          ? snapshot.listActiveBlocks(resourceIds, rangeStartsAt, rangeEndsAt)
+          : Promise.resolve([]),
+        rangeStartsAt && rangeEndsAt
+          ? snapshot.listActiveBookings(resourceIds, rangeStartsAt, rangeEndsAt)
+          : Promise.resolve([]),
+        snapshot.listRateRules(resourceIds),
+      ]);
+      return { page, candidates, schedules, blocks, bookings, rateRules };
     });
-    const rangeStartsAt = dayRanges.length
-      ? new Date(Math.min(...dayRanges.map(({ startsAt }) => startsAt.getTime())))
-      : null;
-    const rangeEndsAt = dayRanges.length
-      ? new Date(Math.max(...dayRanges.map(({ endsAt }) => endsAt.getTime())))
-      : null;
-    const [schedules, blocks, bookings, rateRules] = await Promise.all([
-      this.repository.listSchedules(resourceIds, weekday),
-      rangeStartsAt && rangeEndsAt
-        ? this.repository.listActiveBlocks(resourceIds, rangeStartsAt, rangeEndsAt)
-        : Promise.resolve([]),
-      rangeStartsAt && rangeEndsAt
-        ? this.repository.listActiveBookings(resourceIds, rangeStartsAt, rangeEndsAt)
-        : Promise.resolve([]),
-      this.repository.listRateRules(resourceIds),
-    ]);
+    if (!read) return { items: [], nextCursor: null };
+    const { page, candidates, schedules, blocks, bookings, rateRules } = read;
     const scheduleByResource = groupByResource(schedules);
     const blocksByResource = groupByResource(blocks);
     const bookingsByResource = groupByResource(bookings);

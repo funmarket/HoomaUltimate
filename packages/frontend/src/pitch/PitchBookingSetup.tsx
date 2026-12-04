@@ -63,7 +63,9 @@ export function PitchBookingSetup({
   const details = managedFields?.find((item) => item.id === field?.resourceId);
   const inventoryKnown = result?.pitch?.resources !== undefined;
   const fullSlot = Boolean(field?.hasOpeningHours && field.hasCompleteSlot !== false);
-  const fieldReady = Boolean(locationReady && fullSlot && field?.hasPrice);
+  const configurationKnown = !refreshing && inventoryKnown;
+  const fieldReady = Boolean(configurationKnown && locationReady && fullSlot && field?.hasPrice);
+  const uncheckedLabel = refreshing ? "Checking saved setup…" : "Not checked";
   const setupStatus = refreshing
     ? "Checking field setup…"
     : !inventoryKnown
@@ -118,7 +120,7 @@ export function PitchBookingSetup({
             {locationReady ? "Edit" : "Set up"}
           </button>
         </li>
-        <li data-ready={Boolean(field)}>
+        <li data-ready={configurationKnown && Boolean(field)}>
           <div className="pitch-setup-row__copy">
             <strong>Your field</strong>
             <span>
@@ -132,7 +134,7 @@ export function PitchBookingSetup({
           <button
             type="button"
             className="pitch-setup-row__action"
-            disabled={editorOpen || (!field && !inventoryKnown)}
+            disabled={editorOpen || !configurationKnown}
             aria-label={field ? `Edit field ${field.name}` : "Add field"}
             onClick={() =>
               onOpenEditor(
@@ -143,23 +145,25 @@ export function PitchBookingSetup({
             {field ? "Edit" : "Set up"}
           </button>
         </li>
-        <li data-ready={fullSlot}>
+        <li data-ready={configurationKnown && fullSlot}>
           <div className="pitch-setup-row__copy">
             <strong>Opening hours</strong>
             <span>
-              {field
-                ? fullSlot
-                  ? "Weekly hours configured"
-                  : field.hasOpeningHours
-                    ? "No period fits a full slot"
-                    : "Add your weekly opening times"
-                : "Add a field first"}
+              {!configurationKnown
+                ? uncheckedLabel
+                : field
+                  ? fullSlot
+                    ? "Weekly hours configured"
+                    : field.hasOpeningHours
+                      ? "No period fits a full slot"
+                      : "Add your weekly opening times"
+                  : "Add a field first"}
             </span>
           </div>
           <button
             type="button"
             className="pitch-setup-row__action"
-            disabled={editorOpen || !field || !locationReady}
+            disabled={editorOpen || !configurationKnown || !field || !locationReady}
             aria-label={`${field?.hasOpeningHours ? "Edit" : "Set up"} opening hours${field ? ` for ${field.name}` : ""}`}
             onClick={() =>
               field && onOpenEditor({ resourceId: field.resourceId, editor: "schedule" })
@@ -168,21 +172,23 @@ export function PitchBookingSetup({
             {field?.hasOpeningHours ? "Edit" : "Set up"}
           </button>
         </li>
-        <li data-ready={Boolean(field?.hasPrice)}>
+        <li data-ready={configurationKnown && Boolean(field?.hasPrice)}>
           <div className="pitch-setup-row__copy">
             <strong>Pricing</strong>
             <span>
-              {field?.hasPrice
-                ? details && details.baseRateMinor !== null && details.currency
-                  ? `${formatPitchHourlyRate(details.baseRateMinor, details.currency)} ${details.currency} / hour`
-                  : "Rental rate configured"
-                : "Set your rental rate"}
+              {!configurationKnown
+                ? uncheckedLabel
+                : field?.hasPrice
+                  ? details && details.baseRateMinor !== null && details.currency
+                    ? `${formatPitchHourlyRate(details.baseRateMinor, details.currency)} ${details.currency} / hour`
+                    : "Rental rate configured"
+                  : "Set your rental rate"}
             </span>
           </div>
           <button
             type="button"
             className="pitch-setup-row__action"
-            disabled={editorOpen || !field}
+            disabled={editorOpen || !configurationKnown || !field}
             aria-label={`${field?.hasPrice ? "Edit" : "Set up"} pricing${field ? ` for ${field.name}` : ""}`}
             onClick={() =>
               field && onOpenEditor({ resourceId: field.resourceId, editor: "pricing" })

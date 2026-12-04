@@ -1,5 +1,6 @@
 import {
   pitchRentalQuoteFactsSelect as quoteFactsSelect,
+  Prisma,
   type PrismaClient,
 } from "@hooma/database";
 import {
@@ -12,19 +13,23 @@ export class PrismaPitchBookingQuoteRepository {
   constructor(private readonly db: PrismaClient) {}
 
   async getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null> {
-    const row = await this.db.pitchResource.findFirst({
-      where: {
-        id: resourceId,
-        archivedAt: null,
-        pitchCapability: {
-          placeId,
-          kind: "PITCH",
-          status: "APPROVED",
-          place: { moderationStatus: "APPROVED", archivedAt: null },
-        },
-      },
-      select: quoteFactsSelect,
-    });
+    const row = await this.db.$transaction(
+      (tx) =>
+        tx.pitchResource.findFirst({
+          where: {
+            id: resourceId,
+            archivedAt: null,
+            pitchCapability: {
+              placeId,
+              kind: "PITCH",
+              status: "APPROVED",
+              place: { moderationStatus: "APPROVED", archivedAt: null },
+            },
+          },
+          select: quoteFactsSelect,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     return row ? toQuoteFacts(row) : null;
   }
 

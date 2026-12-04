@@ -13,6 +13,7 @@ export function PitchVenueLocationEditor({ place, onSaved, onSavingChange }: Pro
   const { transport, protectedError } = useHoomaFrontend();
   const [countryCode, setCountryCode] = useState(place.countryCode ?? "");
   const [timezone, setTimezone] = useState(place.timezone ?? "");
+  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -74,21 +75,21 @@ export function PitchVenueLocationEditor({ place, onSaved, onSavingChange }: Pro
             autoComplete="off"
             value={timezone}
             onChange={(event) => setTimezone(event.target.value)}
-            placeholder={
-              countryCode.trim() === "TN" ? "Africa/Tunis" : "Select the venue time zone"
-            }
+            placeholder="Enter the venue time zone"
           />
-          <span className="muted">Use the time zone of this venue, not your device.</span>
+          <span className="muted">
+            Use the device suggestion if it matches where this venue operates.
+          </span>
         </label>
       </div>
-      {countryCode.trim() === "TN" && timezone !== "Africa/Tunis" ? (
+      {deviceTimeZone && timezone !== deviceTimeZone ? (
         <button
           className="hooma-outline-control"
           type="button"
           disabled={saving}
-          onClick={() => setTimezone("Africa/Tunis")}
+          onClick={() => setTimezone(deviceTimeZone)}
         >
-          Use Tunisia time · Africa/Tunis
+          Use device time · {deviceTimeZone}
         </button>
       ) : null}
       {error ? (

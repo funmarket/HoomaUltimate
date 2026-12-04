@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-for (const [name, originallySelectedMinutes, quoteMinutes] of [
-  ["reaches quote review without submitting a booking", 60, 60],
-  ["rejects a shorter slot returned by search after signing in", 90, 60],
-  ["rejects a mismatched quote for the selected slot", 60, 90],
+for (const [name, originallySelectedMinutes, quoteMinutes, changedTimeZone] of [
+  ["reaches quote review without submitting a booking", 60, 60, false],
+  ["rejects a shorter slot returned by search after signing in", 90, 60, false],
+  ["rejects a mismatched quote for the selected slot", 60, 90, false],
+  ["rejects a changed venue timezone even at the same UTC offset", 60, 60, true],
 ] as const) {
   test(`calendar intent ${name}`, async () => {
     const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
@@ -18,6 +19,7 @@ for (const [name, originallySelectedMinutes, quoteMinutes] of [
           bookEndsAt:
             originallySelectedMinutes === 60 ? availableSlot.endsAt : "2030-06-12T19:30:00.000Z",
           bookDurationMinutes: String(originallySelectedMinutes),
+          bookTimeZone: changedTimeZone ? "Europe/London" : "Africa/Tunis",
         }),
     });
     const globalKeys = [
@@ -94,7 +96,7 @@ for (const [name, originallySelectedMinutes, quoteMinutes] of [
         ),
       );
 
-      if (originallySelectedMinutes !== 60) {
+      if (originallySelectedMinutes !== 60 || changedTimeZone) {
         await view.findByText(/no longer available/);
         assert.equal(quoteCount, 0);
         assert.ok(view.getByRole("link", { name: "Choose another time" }));

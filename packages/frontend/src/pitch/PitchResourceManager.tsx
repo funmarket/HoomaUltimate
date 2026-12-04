@@ -171,16 +171,6 @@ export function PitchResourceManager({
               slotDurationMinutes={selected.slotDurationMinutes}
               readOnly={readOnly}
               onSavingChange={setSaving}
-              onSaveDuration={async (slotDurationMinutes) => {
-                const updated = await api.updateResource(placeId, selected.id, {
-                  slotDurationMinutes,
-                });
-                if (currentPlace.current !== placeId) return;
-                setResources((items) =>
-                  items.map((item) => (item.id === updated.id ? updated : item)),
-                );
-                refreshSetup();
-              }}
               onSaved={async () => complete("Rental rates saved.")}
             />
           ) : (

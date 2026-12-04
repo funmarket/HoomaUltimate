@@ -6,7 +6,7 @@ import {
 } from "@hooma/contracts/pitch";
 import type {
   PitchSearchCandidate,
-  PitchSearchRepository,
+  PitchSearchSnapshot,
 } from "../apps/api/src/modules/pitch/application/pitch-search.repository.js";
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
 
@@ -37,9 +37,9 @@ const candidate: PitchSearchCandidate = {
   },
 };
 
-function repository(overrides: Partial<PitchSearchRepository> = {}) {
+function repository(overrides: Partial<PitchSearchSnapshot> = {}) {
   const calls = { candidates: 0, schedules: 0, blocks: 0, bookings: 0, rates: 0 };
-  const value: PitchSearchRepository = {
+  const snapshot: PitchSearchSnapshot = {
     async listCandidates() {
       calls.candidates += 1;
       return { items: [candidate], hasMore: false };
@@ -80,6 +80,9 @@ function repository(overrides: Partial<PitchSearchRepository> = {}) {
       ];
     },
     ...overrides,
+  };
+  const value = {
+    withReadSnapshot: <T>(read: (repo: PitchSearchSnapshot) => Promise<T>) => read(snapshot),
   };
   return { value, calls };
 }

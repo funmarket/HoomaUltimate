@@ -242,6 +242,26 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     assert.equal(replay.kind, "IDEMPOTENT");
     if (replay.kind === "IDEMPOTENT") assert.equal(replay.booking.id, unchanged.booking.id);
 
+    for (const changed of [
+      {
+        expectedAmountMinor: unchangedQuote.amountMinor + 1,
+        expectedCurrency: unchangedQuote.currency,
+      },
+      { expectedAmountMinor: unchangedQuote.amountMinor, expectedCurrency: "EUR" as const },
+    ]) {
+      await assert.rejects(
+        service.createBooking(customer.id, place.id, resource.id, {
+          startsAt: at(9),
+          durationMinutes: 60,
+          idempotencyKey: keys[0]!,
+          paymentMethod: "CASH",
+          ...changed,
+        }),
+        (error) =>
+          error instanceof PitchBookingError && error.code === "PITCH_IDEMPOTENCY_KEY_REUSED",
+      );
+    }
+
     await db.pitchResourceSchedule.create({
       data: { resourceId: resource.id, weekday: "SUNDAY", startMinute: 0, endMinute: 240 },
     });
@@ -295,6 +315,28 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     const recovered = await service.createBooking(customer.id, place.id, resource.id, request);
     assert.equal(recovered.kind, "IDEMPOTENT");
     assert.equal(recovered.booking.id, committed.booking.id);
+
+    await db.pitchBooking.updateMany({
+      where: { resourceId: resource.id },
+      data: { status: "COMPLETED" },
+    });
+    await db.pitchResource.update({ where: { id: resource.id }, data: { archivedAt: new Date() } });
+    const recoveredAfterArchive = await service.createBooking(
+      customer.id,
+      place.id,
+      resource.id,
+      request,
+    );
+    assert.equal(recoveredAfterArchive.kind, "IDEMPOTENT");
+    assert.equal(recoveredAfterArchive.booking.id, committed.booking.id);
+    assert.equal(recoveredAfterArchive.booking.status, "COMPLETED");
+    await assert.rejects(
+      service.createBooking(customer.id, place.id, resource.id, {
+        ...request,
+        idempotencyKey: crypto.randomUUID(),
+      }),
+      (error) => error instanceof PitchBookingError && error.code === "PITCH_RESOURCE_NOT_FOUND",
+    );
   } finally {
     const bookings = await db.pitchBooking.findMany({
       where: { resourceId: resource.id },
