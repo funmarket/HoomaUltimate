@@ -659,3 +659,9 @@ retains theme tokens and semantic status colors.
 
 **Reason:** Give customers useful field/date discovery without making owner calendar or private
 reservation facts public, and connect calendar selection to the existing booking authority.
+
+## ADR-072 — Drive shortcuts are entry points over the single Ride engine
+
+**Decision:** The Ride gateway is presented as Drive and keeps one homepage. Its shortcut containers are predefined choices, guidance and restrictions over the existing Ride Offer and Ride Request workflows, the shared discovery surfaces and My Rides. Shortcuts do not introduce separate Ride forms, endpoints, services, controllers, persistence models or a second Ride domain. Restrictions a shortcut imposes, such as football-only destinations for Match Day Ride or eligible HOOMA destinations for HOOMA Places, are enforced by the canonical Ride backend, never by the presentation alone. A shortcut is shown as a working entry only when its rule is implemented; otherwise it is an unlinked "Coming soon" card.
+
+**Reason:** Different travel intentions need different defaults and validation, not different transportation engines. One canonical Ride owner keeps authorization, lifecycle, privacy, compensation and persistence in one place and avoids duplicate sources of truth as shortcuts are added.

@@ -21,7 +21,7 @@ type Feature = {
  * A card links only when it enters an existing canonical workflow. Cards without an
  * `href` are presentation only and promise nothing they cannot yet enforce.
  */
-export function rideFeatures(context?: RideContext): readonly Feature[] {
+function rideFeatures(context?: RideContext): readonly Feature[] {
   const scopedQuery = contextQuery(context);
   return [
     {

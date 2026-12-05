@@ -207,6 +207,7 @@ or Product Owner release approval.
 - Ride supports Community-targeted Request projection without transferring RideRequest ownership to Communities or HOOMA NOW.
 - Ride uses the shared Whistle engine through Ride-owned authorization rather than a separate chat/message store.
 - Ride cash terms are advertised Ride terms; Ride does not become a payment processor merely because a record mentions cash.
+- Drive homepage Stage 1 candidate: the Ride gateway presents eight predefined shortcut entries in two phone columns, with approved quick actions and the Ride-scoped removal of redundant wrapper panels. Only the shortcuts with an implemented rule link to existing workflows; the rest are unlinked "Coming soon" cards. Layout was verified in a stubbed-API browser harness across seven phone widths and six appearance modes; backend, authenticated and Telegram runtime checks remain outstanding.
 
 ### Gamers
 
