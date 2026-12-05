@@ -380,7 +380,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             </div>
           </section>
         ) : readOnly ? null : (
-          <form className="ride-form panel" onSubmit={submit}>
+          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
               <RideContextSelector value={rideContext} onChange={setRideContext} />

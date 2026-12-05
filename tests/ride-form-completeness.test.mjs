@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
 const offerCreatePage = await readFile(
   "packages/frontend/src/rides/RideOfferCreatePage.tsx",
   "utf8",
@@ -119,7 +120,11 @@ test("Ride compensation fields are shared, mode-aware, and prevent stale cash su
 test("Ride context journey is explicit and generic routes expose a selector", () => {
   assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
   assert.match(gatewayPage, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  // Offer Seats moved from the banner actions into the shortcut grid; it keeps the same
+  // context-scoped navigation and the gateway passes its context into the grid.
+  assert.match(featureGrid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
+  assert.match(featureGrid, /contextQuery\(context\)/);
+  assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
   assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(offerCreatePage, /RideContextSelector/);

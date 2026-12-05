@@ -106,7 +106,7 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
         <RidePageBannerActions copy={copy} />
       </div>
       <div className="hooma-lane--nav">
-        <RideFeatureGrid />
+        <RideFeatureGrid {...(context ? { context } : {})} />
       </div>
 
       {loading ? (
@@ -150,12 +150,9 @@ function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof hero
         <RideBrowseIcon />
         <span>Browse Offers</span>
       </a>
-      <a
-        className="hooma-outline-control ride-banner-action"
-        href={`/rides/offers/new${scopedQuery}`}
-      >
-        <RideCarPlusIcon />
-        <span>Offer Seats</span>
+      <a className="hooma-outline-control ride-banner-action" href="/rides/mine">
+        <RideHistoryIcon />
+        <span>My Rides</span>
       </a>
     </nav>
   );

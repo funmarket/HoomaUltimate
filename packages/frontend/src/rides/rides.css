@@ -37,6 +37,25 @@
   padding: clamp(16px, 4.5vw, 28px);
 }
 
+/*
+ * Redundant outer container: the global `.panel` rule (apps/web/src/styles.css) adds
+ * padding, a border and a gold inset ring. It was applied to wrapper elements whose
+ * children already are the visible cards (`.ride-form-section`, `.ride-recent-card`),
+ * producing a box inside a box and costing ~38px of mobile width. The wrappers stay in
+ * the DOM (form submission, state, semantics); only the duplicated decoration and
+ * spacing are removed so the inner cards use the full content lane.
+ * Content cards that hold text/rows directly (`.ride-created`, `.ride-owner`,
+ * `.ride-detail-card`, `.ride-request-preview`, `.ride-state`, detail `.ride-form`)
+ * are intentionally left as panels.
+ */
+.ride-page :is(.ride-form--sectioned, .ride-home-panel).panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
 .page-banner__actions--ride {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -137,14 +156,10 @@
   background: var(--hooma-palette-raised);
 }
 
+/* Decorative rule removed: in the eight-card layout it sat over the card copy and the
+   "Coming soon" label. */
 .ride-feature-card::after {
-  content: "";
-  position: absolute;
-  inset: auto 14px 14px auto;
-  width: 70px;
-  height: 1px;
-  background: var(--ride-gold-dim);
-  opacity: 0.48;
+  content: none;
 }
 
 .ride-feature-card__icon {
@@ -162,7 +177,7 @@
 }
 
 .ride-feature-card__title {
-  color: var(--ride-lime);
+  color: var(--ride-text-strong);
   font-size: clamp(0.94rem, 3.6vw, 1.08rem);
   font-weight: 850;
   line-height: 1.03;
@@ -173,6 +188,58 @@
   font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.26;
+}
+
+.ride-feature-card__title,
+.ride-feature-card__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* SVG shortcut icons take their tone from existing theme tokens; no raw colors. */
+.ride-feature-card__icon svg {
+  width: 40px;
+  height: 40px;
+}
+
+.ride-feature-card--places .ride-feature-card__icon,
+.ride-feature-card--splitgas .ride-feature-card__icon {
+  color: var(--ride-sky-silver);
+}
+
+.ride-feature-card--onmyway .ride-feature-card__icon,
+.ride-feature-card--pickmeup .ride-feature-card__icon {
+  color: var(--ride-lime);
+}
+
+.ride-feature-card--services .ride-feature-card__icon {
+  color: var(--ride-gold);
+}
+
+/* Presentation-only shortcut: not a link. Text keeps full contrast (no opacity);
+   only the icon tone and the dashed outline signal the inactive state. */
+.ride-feature-card--soon {
+  border-style: dashed;
+  cursor: default;
+}
+
+.ride-feature-card--soon .ride-feature-card__icon {
+  color: var(--ride-text-muted);
+}
+
+.ride-feature-card--soon:hover {
+  border-color: var(--hooma-palette-outline);
+  background: var(--ride-surface);
+}
+
+.ride-feature-card__soon {
+  justify-self: start;
+  color: var(--ride-text-muted);
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .ride-home-grid,
@@ -827,6 +894,34 @@
   }
 
   .ride-feature-grid {
-    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .ride-feature-card {
+    min-height: 112px;
+    border-radius: 18px;
+    padding: 10px;
+  }
+
+  .ride-feature-card__icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ride-feature-card__icon svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ride-feature-card__title {
+    font-size: 0.88rem;
+  }
+
+  .ride-feature-card__copy {
+    font-size: 0.78rem;
+  }
+
+  .ride-feature-card::after {
+    display: none;
   }
 }

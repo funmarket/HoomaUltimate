@@ -273,7 +273,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             </div>
           </section>
         ) : (
-          <form className="ride-form panel" onSubmit={submit}>
+          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
               <RideContextSelector value={rideContext} onChange={setRideContext} />

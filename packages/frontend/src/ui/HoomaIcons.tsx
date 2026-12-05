@@ -171,3 +171,76 @@ export function EditIcon(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function RouteIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="6" cy="18" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="18" cy="6" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M8.2 18h6.3a3 3 0 0 0 0-6H9.5a3 3 0 0 1 0-6h6.3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function FuelIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M5 20.5V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5v15M4 20.5h11"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path d="M7.5 8h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d="M14 10h1.8a1.7 1.7 0 0 1 1.7 1.7V16a1.5 1.5 0 0 0 3 0V9l-2.6-2.6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CrosshairIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+      <path
+        d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CarIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M5 16.5v-4l1.6-4.2A2 2 0 0 1 8.5 7h7a2 2 0 0 1 1.9 1.3L19 12.5v4M4 12.5h16"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5 16.5v2h3v-2M16 16.5v2h3v-2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="14.3" r="0.9" fill="currentColor" />
+      <circle cx="16" cy="14.3" r="0.9" fill="currentColor" />
+    </SvgIcon>
+  );
+}
