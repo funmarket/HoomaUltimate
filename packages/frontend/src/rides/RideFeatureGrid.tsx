@@ -72,6 +72,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "splitgas",
       title: "Split Gas",
       copy: "Share travel costs",
+      href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
       icon: <FuelIcon size={ICON_SIZE} />,
     },
     {

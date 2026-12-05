@@ -471,6 +471,7 @@
   text-align: left;
 }
 
+.ride-segmented__option[aria-current="true"],
 .ride-segmented__option[aria-pressed="true"],
 .ride-segmented__option[aria-checked="true"] {
   border-color: var(--hooma-palette-accent);

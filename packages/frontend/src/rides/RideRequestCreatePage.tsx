@@ -17,6 +17,7 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
+import type { RideCompensationFormState } from "./RideCompensationFields";
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
@@ -82,18 +83,40 @@ function savedAudienceLabel(request: RideRequestForOwner): string {
   return request.audience.communities.map((community) => community.name).join(", ");
 }
 
+/** Presentation-only guidance from the Split Gas marker; it changes copy and defaults, never rules. */
+const SHORTCUT_GUIDANCE = new Map<string, string>([
+  [
+    "split-gas",
+    "Offer a share of the fuel cost for this journey. Enter the amount you will contribute.",
+  ],
+]);
+
+/** New Split Gas requests start as a CASH contribution with an empty amount. Requests carry no basis. */
+const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState = {
+  ...defaultRideCompensationState,
+  type: "CASH",
+};
+
 export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
   const [rideContext, setRideContext] = useState(initialRideContext());
+  const [shortcut] = useState(
+    () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
+  );
+  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
-  const [compensation, setCompensation] = useState(defaultRideCompensationState);
+  const [compensation, setCompensation] = useState(() =>
+    shortcut === "split-gas" && !editing
+      ? SPLIT_GAS_REQUEST_COMPENSATION
+      : defaultRideCompensationState,
+  );
   const [note, setNote] = useState("");
   const [audienceChoice, setAudienceChoice] = useState<RideRequestAudienceChoice>("GLOBAL");
   const [audienceDirty, setAudienceDirty] = useState(false);
@@ -381,6 +404,28 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           </section>
         ) : readOnly ? null : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
+            {shortcut === "split-gas" && !editing ? (
+              <nav className="ride-segmented" aria-label="Split Gas role">
+                <a
+                  className="ride-segmented__option"
+                  href="/rides/offers/new?context=GENERAL&shortcut=split-gas"
+                >
+                  <strong>{"I'm driving"}</strong>
+                  <span>Offer seats</span>
+                </a>
+                <a
+                  className="ride-segmented__option"
+                  href="/rides/request?context=GENERAL&shortcut=split-gas"
+                  aria-current="true"
+                >
+                  <strong>I need a ride</strong>
+                  <span>Request a ride</span>
+                </a>
+              </nav>
+            ) : null}
+            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
+              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
+            ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
               <RideContextSelector value={rideContext} onChange={setRideContext} />

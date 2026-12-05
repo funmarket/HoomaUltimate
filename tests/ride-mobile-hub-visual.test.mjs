@@ -130,10 +130,11 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   // On My Way and Offer Ride Services are the authorized GENERAL offer presets.
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=ride-services"/);
+  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=split-gas"/);
   assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
 
   // Cards whose distinctive rule is not enforceable yet carry no link.
-  for (const id of ["places", "splitgas", "pickmeup"]) {
+  for (const id of ["places", "pickmeup"]) {
     const block = grid.slice(
       grid.indexOf(`id: "${id}"`),
       grid.indexOf("},", grid.indexOf(`id: "${id}"`)),

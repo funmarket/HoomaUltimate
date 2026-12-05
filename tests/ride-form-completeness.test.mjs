@@ -185,3 +185,32 @@ test("On My Way and Offer Ride Services are GENERAL offer presets over the ordin
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
   assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);
 });
+
+test("Split Gas is a GENERAL fuel-contribution shortcut into the existing offer and request forms", () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=split-gas"'),
+    "Split Gas must link to the existing offer create page with GENERAL context",
+  );
+  // Compact role choice on both existing forms; no new page or route.
+  for (const source of [offerCreatePage, requestCreatePage]) {
+    assert.ok(source.includes('aria-label="Split Gas role"'));
+    assert.ok(source.includes('href="/rides/offers/new?context=GENERAL&shortcut=split-gas"'));
+    assert.ok(source.includes('href="/rides/request?context=GENERAL&shortcut=split-gas"'));
+    assert.ok(source.includes('shortcut === "split-gas" && !editing'));
+    assert.match(source, /"split-gas",\s*"/);
+  }
+  // New Split Gas offers: CASH, TOTAL basis, empty amount. Requests: CASH, no basis.
+  assert.ok(
+    offerCreatePage.includes("const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState"),
+  );
+  assert.ok(offerCreatePage.includes('type: "CASH",\n  basis: "TOTAL"'));
+  assert.ok(
+    requestCreatePage.includes("const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState"),
+  );
+  assert.ok(requestCreatePage.includes('type: "CASH",\n};'));
+  assert.equal(requestCreatePage.includes("basis:"), false, "requests carry no compensation basis");
+  // Existing compensation controls and submission stay in place.
+  assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
+  assert.ok(requestCreatePage.includes("<RideCompensationFields"));
+  assert.ok(requestCreatePage.includes("buildRideRequestCompensationTerms(compensation)"));
+});
