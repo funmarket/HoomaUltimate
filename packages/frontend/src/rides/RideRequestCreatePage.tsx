@@ -168,9 +168,17 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [pickMeUpCandidate, setPickMeUpCandidate] = useState<PickMeUpCandidate | null>(null);
   const [pickMeUpStatus, setPickMeUpStatus] = useState<PickMeUpStatus>("idle");
   const [pickMeUpMessage, setPickMeUpMessage] = useState("");
+  const pickMeUpAttempt = useRef(0);
+  useEffect(
+    () => () => {
+      pickMeUpAttempt.current += 1;
+    },
+    [],
+  );
   /** One pickup mode is active at a time. Switching clears every other reference and manual point. */
   function choosePickupMode(next: PickupMode) {
     if (next === pickupMode) return;
+    pickMeUpAttempt.current += 1;
     setPickupMode(next);
     setPickupPlaceId("");
     setPickupEventId("");
@@ -187,6 +195,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   }
   /** Reads the requester's current device position. Nothing is stored until the requester confirms it. */
   function locatePickMeUp() {
+    // A new acquisition supersedes any earlier one and discards the previously confirmed point.
+    const attempt = ++pickMeUpAttempt.current;
+    setPickupLocation(null);
+    setPickupAreaLabel("");
     setPickMeUpMessage("");
     setPickMeUpCandidate(null);
     if (!navigator.geolocation) {
@@ -197,6 +209,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickMeUpStatus("locating");
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (attempt !== pickMeUpAttempt.current) return;
         const { latitude, longitude, accuracy } = position.coords;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
           setPickMeUpStatus("failed");
@@ -207,6 +220,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setPickMeUpStatus("candidate");
       },
       (error) => {
+        if (attempt !== pickMeUpAttempt.current) return;
         setPickMeUpStatus("failed");
         setPickMeUpMessage(pickMeUpFailure(error.code));
       },
@@ -463,7 +477,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       setError("Choose the pickup before saving this Ride request.");
       return;
     }
-    if (pickMeUp && !pickupLocation) {
+    if (pickMeUp && (pickMeUpStatus === "locating" || pickMeUpCandidate || !pickupLocation)) {
       setError(
         "Confirm your current location as the pickup point before sharing this Ride request.",
       );
@@ -473,7 +487,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setError("");
     try {
       const baseInput = {
-        context: rideContext,
+        context: matchDayRide ? "MATCHDAY" : rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
         pickupLocation: pickupSubmission(),
@@ -634,7 +648,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
-              <RideContextSelector value={rideContext} onChange={setRideContext} />
+              {matchDayRide ? (
+                <p className="ride-shortcut-guidance">
+                  Ride context: <strong>Match Day</strong>. A Match Day journey stays in its
+                  football context.
+                </p>
+              ) : (
+                <RideContextSelector value={rideContext} onChange={setRideContext} />
+              )}
               <RideDestinationFields
                 context={rideContext}
                 destination={destination}
@@ -699,14 +720,12 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                       type="button"
                       className="ride-button ride-button--primary"
                       onClick={locatePickMeUp}
-                      disabled={pickMeUpStatus === "locating"}
                     >
-                      {pickMeUpStatus === "locating"
-                        ? "Finding your location…"
-                        : pickupLocation
-                          ? "Use my current location again"
-                          : "Use my current location"}
+                      {pickupLocation ? "Use my current location again" : "Use my current location"}
                     </button>
+                    {pickMeUpStatus === "locating" ? (
+                      <span role="status">Finding your location…</span>
+                    ) : null}
                   </div>
                   {pickMeUpStatus === "candidate" && pickMeUpCandidate ? (
                     <>

@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 /**
- * Behavioural coverage for the Ride request journey: Pick Me Up's current-device pickup, Watch and
- * published Event references, and editing a stored Match Day leg. The real page renders in jsdom
- * against a stubbed HTTP transport and device geolocation, so each assertion reads the request body
- * the page would send. Testing Library is loaded only after jsdom globals exist, as elsewhere here.
+ * Behavioural coverage for the Ride request journey: Pick Me Up's freshly acquired current location,
+ * Watch and published Event references, Match Day context and editing a stored Match Day leg. The
+ * real page renders in jsdom against a stubbed HTTP transport and device geolocation, so each
+ * assertion reads the request body the page would send. Testing Library is loaded only after the
+ * jsdom globals exist, as elsewhere in this directory.
  */
 
 import type * as RtlTypes from "@testing-library/react";
@@ -16,21 +17,25 @@ type RecordedCall = {
   readonly path: string;
   readonly body: Record<string, unknown> | null;
 };
-type Geolocation =
-  | {
-      readonly fix: {
-        readonly latitude: number;
-        readonly longitude: number;
-        readonly accuracy: number;
-      };
-    }
-  | { readonly errorCode: number };
-type View = ReturnType<Rtl["render"]> & { readonly geolocationCalls: PositionOptions[] };
+type Fix = { readonly latitude: number; readonly longitude: number; readonly accuracy: number };
+/** A fixed geolocation outcome, or "manual": callbacks are held and resolved by the test in any order. */
+type Geolocation = { readonly fix: Fix } | { readonly errorCode: number } | "manual";
+type PendingAcquisition = {
+  readonly success: (position: { coords: Fix }) => void;
+  readonly failure: (error: { code: number; message: string }) => void;
+  readonly options: PositionOptions;
+};
+type View = ReturnType<Rtl["render"]> & {
+  readonly geolocationCalls: PositionOptions[];
+  readonly geoPending: PendingAcquisition[];
+};
 
 let rtl: Rtl;
 
 const now = "2030-06-12T12:00:00.000Z";
 const future = "2030-06-13T12:00:00.000Z";
+const firstFix: Fix = { latitude: 36.8, longitude: 10.18, accuracy: 12 };
+const secondFix: Fix = { latitude: 36.9, longitude: 10.3, accuracy: 9 };
 
 const pitchPlace = {
   id: "pitch-1",
@@ -137,7 +142,8 @@ async function withRequestPage(
   }
   const calls: RecordedCall[] = [];
   const geolocationCalls: PositionOptions[] = [];
-  const geo = options.geolocation;
+  const geoPending: PendingAcquisition[] = [];
+  const outcome = options.geolocation;
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     writable: true,
@@ -145,13 +151,14 @@ async function withRequestPage(
       userAgent: "ride-journey-test",
       geolocation: {
         getCurrentPosition(
-          success: (position: { coords: object }) => void,
+          success: (position: { coords: Fix }) => void,
           failure: (error: { code: number; message: string }) => void,
           positionOptions: PositionOptions,
         ) {
           geolocationCalls.push(positionOptions);
-          if (geo && "fix" in geo) success({ coords: { ...geo.fix } });
-          else if (geo) failure({ code: geo.errorCode, message: "" });
+          if (outcome === "manual") geoPending.push({ success, failure, options: positionOptions });
+          else if (outcome && "fix" in outcome) success({ coords: { ...outcome.fix } });
+          else if (outcome) failure({ code: outcome.errorCode, message: "" });
         },
       },
     },
@@ -179,7 +186,7 @@ async function withRequestPage(
       ),
     );
     try {
-      await run(Object.assign(rendered, { geolocationCalls }), calls);
+      await run(Object.assign(rendered, { geolocationCalls, geoPending }), calls);
     } finally {
       rtl.cleanup();
     }
@@ -204,10 +211,36 @@ async function fillDestination(view: View) {
   rtl.fireEvent.change(input, { target: { value: "Stade Olympique" } });
 }
 
+/** Resolves one held acquisition, so the test controls the order in which device callbacks arrive. */
+function resolveFix(view: View, index: number, fix: Fix) {
+  const pending = view.geoPending[index];
+  assert.ok(pending, `acquisition ${index} should be pending`);
+  rtl.act(() => pending.success({ coords: fix }));
+}
+
+function failFix(view: View, index: number, code: number) {
+  const pending = view.geoPending[index];
+  assert.ok(pending, `acquisition ${index} should be pending`);
+  rtl.act(() => pending.failure({ code, message: "" }));
+}
+
 async function waitForRequest(calls: RecordedCall[]) {
   await rtl.waitFor(() => {
     if (calls.length === 0) throw new Error("no request was sent");
   });
+}
+
+/** Submits and asserts that no request was sent, so the page's own guard is what stopped it. */
+function submitBlocked(view: View, calls: RecordedCall[]) {
+  submitForm(view);
+  assert.equal(calls.length, 0, "no request may be sent while the pickup is unconfirmed");
+}
+
+async function confirmCurrentLocation(view: View) {
+  // The fix arrives from a device callback, so the confirm control must render before it is clicked.
+  await view.findByRole("button", { name: "Confirm this pickup point" });
+  clickButton(view, "Confirm this pickup point");
+  await view.findByText(/Pickup point confirmed from your current location/);
 }
 
 test("Pick Me Up offers only the current device location: no area, map, search or other pickup choice", async () => {
@@ -220,12 +253,28 @@ test("Pick Me Up offers only the current device location: no area, map, search o
   });
 });
 
-test("Pick Me Up stores nothing until the requester confirms the device position, then sends it as the private point", async () => {
+test("ordinary GENERAL requests keep the area and private point mechanics and no current-location control", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
+    await view.findByLabelText("Pickup area");
+    assert.ok(view.getByRole("button", { name: /Choose private pickup point/ }));
+    assert.equal(view.queryByRole("button", { name: "Use my current location" }), null);
+  });
+});
+
+test("a Pick Me Up request cannot be submitted before a current location is acquired and confirmed", async () => {
   await withRequestPage(
-    {
-      search: "?context=GENERAL&shortcut=pick-me-up",
-      geolocation: { fix: { latitude: 36.8, longitude: 10.18, accuracy: 12 } },
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
+    async (view, calls) => {
+      await fillDestination(view);
+      submitBlocked(view, calls);
+      await view.findByText(/Confirm your current location/);
     },
+  );
+});
+
+test("first acquisition and confirmation submits the correct point and nothing else", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
     async (view, calls) => {
       clickButton(view, "Use my current location");
       await view.findByRole("button", { name: "Confirm this pickup point" });
@@ -235,39 +284,139 @@ test("Pick Me Up stores nothing until the requester confirms the device position
         "a fresh fix is requested, not a cached one",
       );
       assert.equal(view.geolocationCalls[0]?.enableHighAccuracy, true);
-
       await fillDestination(view);
-      submitForm(view);
-      await view.findByText(/Confirm your current location/);
-      assert.equal(calls.length, 0, "an unconfirmed position is never sent");
-
-      clickButton(view, "Confirm this pickup point");
+      await confirmCurrentLocation(view);
       submitForm(view);
       await waitForRequest(calls);
       assert.deepEqual(calls[0]?.body?.pickupLocation, {
         label: "Current location",
-        latitude: 36.8,
-        longitude: 10.18,
+        latitude: firstFix.latitude,
+        longitude: firstFix.longitude,
       });
       assert.equal(calls[0]?.body?.pickupPlaceId, undefined);
     },
   );
 });
 
-test("Pick Me Up reports denied permission without storing a pickup", async () => {
+test("a second acquisition immediately invalidates the first confirmed point", async () => {
   await withRequestPage(
-    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { errorCode: 1 } },
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
     async (view, calls) => {
+      await fillDestination(view);
       clickButton(view, "Use my current location");
-      const alert = await view.findByRole("alert");
-      assert.match(alert.textContent ?? "", /permission was denied/);
-      assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
-      assert.equal(calls.length, 0);
+      resolveFix(view, 0, firstFix);
+      await confirmCurrentLocation(view);
+
+      clickButton(view, "Use my current location again");
+      // The first point is gone the moment acquisition restarts, before the new fix arrives.
+      assert.equal(view.queryByText(/Pickup point confirmed from your current location/), null);
+      submitBlocked(view, calls);
     },
   );
 });
 
-test("Pick Me Up keeps a timeout and an unavailable position as separate messages", async () => {
+test("a newly acquired point replaces the previous one only after it is confirmed", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+    async (view, calls) => {
+      await fillDestination(view);
+      clickButton(view, "Use my current location");
+      resolveFix(view, 0, firstFix);
+      await confirmCurrentLocation(view);
+
+      clickButton(view, "Use my current location again");
+      resolveFix(view, 1, secondFix);
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      submitBlocked(view, calls);
+
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.pickupLocation, {
+        label: "Current location",
+        latitude: secondFix.latitude,
+        longitude: secondFix.longitude,
+      });
+    },
+  );
+});
+
+test("denied permission after a successful acquisition never submits the old coordinates", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+    async (view, calls) => {
+      await fillDestination(view);
+      clickButton(view, "Use my current location");
+      resolveFix(view, 0, firstFix);
+      await confirmCurrentLocation(view);
+
+      clickButton(view, "Use my current location again");
+      failFix(view, 1, 1);
+      assert.match((await view.findByRole("alert")).textContent ?? "", /permission was denied/);
+      submitBlocked(view, calls);
+    },
+  );
+});
+
+test("a timeout or unavailable position after a successful acquisition leaves the pickup empty", async () => {
+  for (const code of [3, 2]) {
+    await withRequestPage(
+      { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+      async (view, calls) => {
+        await fillDestination(view);
+        clickButton(view, "Use my current location");
+        resolveFix(view, 0, firstFix);
+        await confirmCurrentLocation(view);
+
+        clickButton(view, "Use my current location again");
+        failFix(view, 1, code);
+        await view.findByRole("alert");
+        submitBlocked(view, calls);
+      },
+    );
+  }
+});
+
+test("a late callback from a superseded acquisition cannot overwrite the newer position", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+    async (view, calls) => {
+      await fillDestination(view);
+      clickButton(view, "Use my current location");
+      clickButton(view, "Use my current location");
+      // The newer acquisition answers first; the superseded one answers late with a different point.
+      resolveFix(view, 1, secondFix);
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      resolveFix(view, 0, firstFix);
+
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.pickupLocation, {
+        label: "Current location",
+        latitude: secondFix.latitude,
+        longitude: secondFix.longitude,
+      });
+    },
+  );
+});
+
+test("a late failure from a superseded acquisition cannot clear a newer candidate", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+    async (view) => {
+      clickButton(view, "Use my current location");
+      clickButton(view, "Use my current location");
+      resolveFix(view, 1, secondFix);
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      failFix(view, 0, 1);
+      assert.equal(view.queryByRole("alert"), null, "the superseded denial is ignored");
+      assert.ok(view.getByRole("button", { name: "Confirm this pickup point" }));
+    },
+  );
+});
+
+test("Pick Me Up reports a timeout and an unavailable position as separate messages", async () => {
   await withRequestPage(
     { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { errorCode: 3 } },
     async (view) => {
@@ -301,7 +450,48 @@ test("a Watch football event pickup is offered for Off The Game and sent as an E
   });
 });
 
-test("editing a stored Off The Game pitch pickup keeps the leg fixed and restores its pitch control", async () => {
+test("a Match Day request keeps MATCHDAY context with no context selector", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.ok(view.getByText(/Ride context:/));
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
+    assert.equal(calls[0]?.body?.matchDayLeg, "TO_GAME");
+  });
+});
+
+test("a persisted Match Day leg keeps MATCHDAY context and offers no context change on edit", async () => {
+  const manage = ownerRequest({
+    context: "MATCHDAY",
+    matchDayLeg: "OFF_GAME",
+    pickupPlaceId: "pitch-1",
+    pickupLocation: { label: "North Pitch, 1 Road", latitude: 36.84, longitude: 10.2 },
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByLabelText("HOOMA pitch");
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(
+      view.queryByRole("navigation", { name: "Match Day direction" }),
+      null,
+      "direction is fixed",
+    );
+    assert.ok(view.getByText(/fixed once this Ride request is created/));
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
+  });
+});
+
+test("a legacy MATCHDAY request without a journey leg keeps its ordinary context selector", async () => {
+  const manage = ownerRequest({ context: "MATCHDAY", matchDayLeg: null });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view) => {
+    await view.findByLabelText("Pickup area");
+    assert.ok(view.getByRole("radiogroup", { name: "Ride type" }));
+  });
+});
+
+test("editing a stored Off The Game pitch pickup restores its pitch control and sends a stadium cleanly", async () => {
   const manage = ownerRequest({
     context: "MATCHDAY",
     matchDayLeg: "OFF_GAME",
@@ -312,17 +502,9 @@ test("editing a stored Off The Game pitch pickup keeps the leg fixed and restore
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByLabelText("HOOMA pitch");
     assert.equal(
-      view.queryByRole("navigation", { name: "Match Day direction" }),
-      null,
-      "direction is fixed",
-    );
-    assert.ok(view.getByText(/fixed once this Ride request is created/));
-    assert.equal(
       view.getByRole("button", { name: "HOOMA Pitches" }).getAttribute("aria-pressed"),
       "true",
     );
-
-    // Choosing a stadium clears the stored pitch reference and its copied point.
     clickButton(view, "Stadium");
     assert.equal(view.queryByLabelText("HOOMA pitch"), null);
     submitForm(view);
