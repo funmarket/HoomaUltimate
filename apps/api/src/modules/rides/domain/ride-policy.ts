@@ -8,22 +8,6 @@ import type {
 } from "@hooma/contracts/rides";
 
 export type RidePolicyErrorCode =
-  | "RIDE_PRODUCT_INVALID"
-  | "RIDE_PRODUCT_UNAVAILABLE"
-  | "RIDE_PRODUCT_ACTOR_INCOMPATIBLE"
-  | "RIDE_PRODUCT_INPUT_INVALID"
-  | "RIDE_PRODUCT_IMMUTABLE"
-  | "RIDE_ACTOR_IMMUTABLE"
-  | "RIDE_LEGACY_PRODUCT_CONFLICT"
-  | "RIDE_DESTINATION_FORBIDDEN"
-  | "RIDE_DESTINATION_INCOMPATIBLE"
-  | "RIDE_CANONICAL_PLACE_UNAVAILABLE"
-  | "RIDE_FOOTBALL_VENUE_INELIGIBLE"
-  | "RIDE_COORDINATE_PAIR_INVALID"
-  | "RIDE_MATCH_CONTEXT_INVALID"
-  | "RIDE_MATCH_VENUE_MISMATCH"
-  | "RIDE_MATCH_INACCESSIBLE"
-  | "RIDE_COMPENSATION_INCOMPATIBLE"
   | "RIDE_DESTINATION_REQUIRED"
   | "RIDE_DESTINATION_STRATEGY_CONFLICT"
   | "RIDE_DRIVER_CANNOT_PARTICIPATE"
@@ -111,7 +95,9 @@ export function assertDriverCanReceivePassenger(
   }
 }
 
-export function assertNoRidePaymentFields(input: Record<string, unknown>): void {
+export function assertRideCompensationTerms(
+  input: RideCompensationTerms & Record<string, unknown>,
+): void {
   const hasPaymentProcessingField = [
     "paymentIntentId",
     "checkoutSessionId",
@@ -128,12 +114,6 @@ export function assertNoRidePaymentFields(input: Record<string, unknown>): void 
       "Ride compensation terms are advertised terms only; payment execution belongs to Payments",
     );
   }
-}
-
-export function assertRideCompensationTerms(
-  input: RideCompensationTerms & Record<string, unknown>,
-): void {
-  assertNoRidePaymentFields(input);
   if (input.type === "CASH" && (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0)) {
     throw new RidePolicyError(
       "RIDE_COMPENSATION_INVALID",

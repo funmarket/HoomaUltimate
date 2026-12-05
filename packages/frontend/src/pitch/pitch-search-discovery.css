@@ -5,6 +5,40 @@
   gap: 18px;
 }
 
+.pitch-place-availability__heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.pitch-place-availability__heading h2,
+.pitch-place-availability__heading p {
+  margin: 0 0 6px;
+}
+
+.pitch-place-availability__heading h2 {
+  color: var(--hooma-ui-text);
+}
+
+.pitch-place-availability__heading label {
+  display: grid;
+  min-width: min(100%, 210px);
+  gap: 5px;
+  color: var(--hooma-ui-text);
+  font-weight: 700;
+}
+
+.pitch-place-availability__heading input {
+  min-height: var(--hooma-ui-control-min-height);
+  padding: 8px 10px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+
 .pitch-availability-watch {
   display: grid;
   gap: 12px;
@@ -271,6 +305,11 @@
   }
 
   .pitch-reservation-confirmation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pitch-place-availability__heading {
     align-items: stretch;
     flex-direction: column;
   }

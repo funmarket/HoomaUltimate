@@ -435,15 +435,10 @@ test("owner cancellation of a field block releases and notifies its matching wat
         reason: "OWNER_BLOCK",
       },
     });
-    const watch = await fixture.watches.subscribe(
-      fixture.customer.id,
-      fixture.place.id,
-      fixture.resource.id,
-      {
-        startsAt: fixture.startsAt,
-        endsAt: fixture.endsAt,
-      },
-    );
+    await fixture.watches.subscribe(fixture.customer.id, fixture.place.id, fixture.resource.id, {
+      startsAt: fixture.startsAt,
+      endsAt: fixture.endsAt,
+    });
 
     const schedules = new PrismaPitchScheduleRepository(db, new PrismaAuditWriter(db));
     const cancelled = await schedules.cancelScheduleBlock(
@@ -458,33 +453,21 @@ test("owner cancellation of a field block releases and notifies its matching wat
     });
     assert.ok(release);
 
-    const event = { id: release.id, topic: release.topic, payload: release.payload };
-    const notifier = createPitchAvailabilityWatchNotifier();
-    const notificationCount = () =>
-      db.userNotification.count({
-        where: { type: "PITCH_SLOT_AVAILABLE", contextId: fixture.place.id },
-      });
-    const persistedWatch = () =>
-      db.pitchAvailabilityWatch.findUniqueOrThrow({ where: { id: watch.watch.id } });
-    const failing = createPitchSlotReleasedHandler(
+    await createPitchSlotReleasedHandler(
       db,
-      {
-        async writeInTransaction(tx, input) {
-          await notifier.writeInTransaction(tx, input);
-          throw new Error("notification batch failed after insertion");
-        },
-      },
+      createPitchAvailabilityWatchNotifier(),
       () => fixture.now,
+    )({
+      id: release.id,
+      topic: release.topic,
+      payload: release.payload,
+    });
+    assert.equal(
+      await db.userNotification.count({
+        where: { type: "PITCH_SLOT_AVAILABLE", contextId: fixture.place.id },
+      }),
+      1,
     );
-    await assert.rejects(failing(event), /notification batch failed after insertion/);
-    assert.equal(await notificationCount(), 0);
-    assert.equal((await persistedWatch()).notifiedAt, null);
-
-    const handle = createPitchSlotReleasedHandler(db, notifier, () => fixture.now);
-    await handle(event);
-    await handle(event);
-    assert.equal(await notificationCount(), 1);
-    assert.equal((await persistedWatch()).notifiedAt?.toISOString(), fixture.now.toISOString());
   } finally {
     await fixture.cleanup();
   }

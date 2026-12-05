@@ -1,44 +1,51 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type {
+  PitchBookingReadItem,
+  PitchOwnerCalendarDay,
+  PitchOwnerCalendarMonth,
+  PitchResourceSummary,
+} from "@hooma/contracts/pitch";
 import type { PitchApi } from "./api.js";
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type SetError = (message: string) => void;
 
-function useCalendarRead<T>(
-  load: (() => Promise<T>) | null,
-  readEpoch: number,
+export function usePitchOwnerCalendarResources(
+  api: PitchApi,
+  placeId: string,
   protectedError: ProtectedError,
   setError: SetError,
-  fallback: string,
-  clearError = false,
 ) {
-  const [read, setRead] = useState<{
-    readonly load: () => Promise<T>;
-    readonly epoch: number;
-    readonly data: T | null;
-  } | null>(null);
+  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
+  const [resourceId, setResourceId] = useState("");
+  const [loadingResources, setLoadingResources] = useState(true);
 
   useEffect(() => {
-    if (!load) return;
     let current = true;
-    if (clearError) setError("");
-    void load().then(
-      (data) => {
-        if (current) setRead({ load, epoch: readEpoch, data });
-      },
-      (reason: unknown) => {
+    setLoadingResources(true);
+    void api
+      .listResources(placeId)
+      .then((items) => {
         if (!current) return;
-        setRead({ load, epoch: readEpoch, data: null });
-        setError(protectedError(reason, fallback));
-      },
-    );
+        setResources(items);
+        setResourceId((previous) =>
+          items.some((item) => item.id === previous)
+            ? previous
+            : (items.find((item) => !item.archivedAt)?.id ?? items[0]?.id ?? ""),
+        );
+      })
+      .catch((reason: unknown) => {
+        if (current) setError(protectedError(reason, "Unable to load Pitch fields"));
+      })
+      .finally(() => {
+        if (current) setLoadingResources(false);
+      });
     return () => {
       current = false;
     };
-  }, [clearError, fallback, load, protectedError, readEpoch, setError]);
+  }, [api, placeId, protectedError, setError]);
 
-  const result = read?.load === load && read.epoch === readEpoch ? read : null;
-  return { data: result?.data ?? null, loading: Boolean(load && !result) };
+  return { resources, resourceId, setResourceId, loadingResources };
 }
 
 export function usePitchOwnerCalendarMonth(
@@ -50,19 +57,38 @@ export function usePitchOwnerCalendarMonth(
   setError: SetError,
   readEpoch: number,
 ) {
-  const load = useCallback(
-    () => api.getOwnerCalendarMonth(placeId, resourceId, month),
-    [api, month, placeId, resourceId],
-  );
-  const { data: monthData, loading: loadingMonth } = useCalendarRead(
-    resourceId ? load : null,
-    readEpoch,
-    protectedError,
-    setError,
-    "Unable to load the Pitch calendar",
-    true,
-  );
-  return { monthData, loadingMonth };
+  const [monthData, setMonthData] = useState<PitchOwnerCalendarMonth | null>(null);
+  const [loadingMonth, setLoadingMonth] = useState(false);
+
+  useEffect(() => {
+    if (!resourceId) {
+      setMonthData(null);
+      return;
+    }
+    let current = true;
+    setLoadingMonth(true);
+    setMonthData(null);
+    setError("");
+    void api
+      .getOwnerCalendarMonth(placeId, resourceId, month)
+      .then((result) => {
+        if (current) setMonthData(result);
+      })
+      .catch((reason: unknown) => {
+        if (current) {
+          setMonthData(null);
+          setError(protectedError(reason, "Unable to load the Pitch calendar"));
+        }
+      })
+      .finally(() => {
+        if (current) setLoadingMonth(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, month, placeId, protectedError, readEpoch, resourceId, setError]);
+
+  return { monthData, setMonthData, loadingMonth };
 }
 
 export function usePitchOwnerCalendarDay(
@@ -74,37 +100,61 @@ export function usePitchOwnerCalendarDay(
   setError: SetError,
   readEpoch: number,
 ) {
-  const load = useCallback(
-    () => api.getOwnerCalendarDay(placeId, resourceId, selectedDate),
-    [api, placeId, resourceId, selectedDate],
-  );
-  const { data: dayData, loading: loadingDay } = useCalendarRead(
-    resourceId ? load : null,
-    readEpoch,
-    protectedError,
-    setError,
-    "Unable to load this day's schedule",
-  );
-  return { dayData, loadingDay };
+  const [dayData, setDayData] = useState<PitchOwnerCalendarDay | null>(null);
+  const [loadingDay, setLoadingDay] = useState(false);
+
+  useEffect(() => {
+    if (!resourceId) return;
+    let current = true;
+    setLoadingDay(true);
+    setDayData(null);
+    void api
+      .getOwnerCalendarDay(placeId, resourceId, selectedDate)
+      .then((result) => {
+        if (current) setDayData(result);
+      })
+      .catch((reason: unknown) => {
+        if (current) {
+          setDayData(null);
+          setError(protectedError(reason, "Unable to load this day's schedule"));
+        }
+      })
+      .finally(() => {
+        if (current) setLoadingDay(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, placeId, protectedError, readEpoch, resourceId, selectedDate, setError]);
+
+  return { dayData, setDayData, loadingDay };
 }
 
 export function usePitchOwnerCalendarBooking(
   api: PitchApi,
-  resourceId: string,
   expandedBookingId: string | null,
   readEpoch: number,
+  setBooking: (booking: PitchBookingReadItem | null) => void,
   protectedError: ProtectedError,
   setError: SetError,
 ) {
-  const load = useCallback(
-    () => api.getBooking(expandedBookingId ?? ""),
-    [api, expandedBookingId, resourceId],
-  );
-  return useCalendarRead(
-    resourceId && expandedBookingId ? load : null,
-    readEpoch,
-    protectedError,
-    setError,
-    "Unable to load reservation details",
-  ).data;
+  useEffect(() => {
+    if (!expandedBookingId) {
+      setBooking(null);
+      return;
+    }
+    let current = true;
+    setBooking(null);
+    void api
+      .getBooking(expandedBookingId)
+      .then((result) => {
+        if (current) setBooking(result);
+      })
+      .catch((reason: unknown) => {
+        if (current) setError(protectedError(reason, "Unable to load reservation details"));
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, expandedBookingId, protectedError, readEpoch, setBooking, setError]);
 }

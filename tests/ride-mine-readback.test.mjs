@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [contracts, apiClient, minePage, routes, rideRepository, rideProjection, rideService] =
-  await Promise.all([
-    readFile("packages/contracts/src/rides.ts", "utf8"),
-    readFile("packages/frontend/src/rides/api.ts", "utf8"),
-    readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
-    readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
-    readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
-    readFile("apps/api/src/modules/rides/infrastructure/prisma-ride-projections.ts", "utf8"),
-    readFile("apps/api/src/modules/rides/application/ride.service.ts", "utf8"),
-  ]);
+const [contracts, apiClient, minePage, routes, rideRepository, rideService] = await Promise.all([
+  readFile("packages/contracts/src/rides.ts", "utf8"),
+  readFile("packages/frontend/src/rides/api.ts", "utf8"),
+  readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
+  readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/application/ride.service.ts", "utf8"),
+]);
 
 test("Ride My Rides has a bounded authenticated server contract", () => {
   assert.match(contracts, /rideMineQuerySchema/);
@@ -39,40 +37,39 @@ test("Ride My Rides member route derives actor identity from auth", () => {
   );
 });
 
-test("Ride My Rides queries use indexed actor fields and exclude V2 rows from legacy projections", () => {
+test("Ride My Rides repository queries stay Ride-owned and indexed actor fields", () => {
   assert.match(rideRepository, /listForDriver\(\s*driverUserId/);
-  assert.match(rideRepository, /where: \{ productId: null, driverUserId \}/);
+  assert.match(rideRepository, /where: \{ driverUserId \}/);
   assert.match(rideRepository, /listForRequester\(\s*requesterUserId/);
-  assert.match(rideRepository, /where: \{ productId: null, requesterUserId \}/);
+  assert.match(rideRepository, /where: \{ requesterUserId \}/);
   assert.match(rideRepository, /listForPassenger\(\s*passengerUserId/);
-  assert.match(rideRepository, /where: \{ passengerUserId, rideOffer: \{ productId: null \} \}/);
-  assert.match(rideProjection, /rideOffer: \{ select: publicRideOfferSelect \}/);
+  assert.match(rideRepository, /where: \{ passengerUserId \}/);
+  assert.match(rideRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);
   assert.doesNotMatch(
     rideRepository,
     /db\.user\.|tx\.user\.|db\.userPresentation\.|tx\.userPresentation\./,
   );
-  const passengerSelect = rideProjection.slice(
-    rideProjection.indexOf("const rideParticipationWithOfferSelect"),
-    rideProjection.indexOf("const rideMeetingPointSelect"),
+  const passengerSelect = rideRepository.slice(
+    rideRepository.indexOf("const rideParticipationWithOfferSelect"),
+    rideRepository.indexOf("const rideMeetingPointSelect"),
   );
-  assert.ok(passengerSelect.length > 0);
   assert.doesNotMatch(passengerSelect, /meetingPoint|latitude|longitude/);
 });
 
 test("Ride My Rides offer summaries stay nested-bounded", () => {
   const listForDriverMethod = rideRepository.slice(
     rideRepository.indexOf("async listForDriver"),
-    rideRepository.indexOf("async getPublic("),
+    rideRepository.indexOf("async getPublic"),
   );
   assert.match(listForDriverMethod, /select: mineRideOfferSelect/);
-  const mineOfferSelect = rideProjection.slice(
-    rideProjection.indexOf("const mineRideOfferSelect"),
-    rideProjection.indexOf("const ownerRideOfferSelect"),
+  const mineOfferSelect = rideRepository.slice(
+    rideRepository.indexOf("const mineRideOfferSelect"),
+    rideRepository.indexOf("const ownerRideOfferSelect"),
   );
   assert.match(mineOfferSelect, /_count: \{ select: \{ participations: true \} \}/);
   assert.doesNotMatch(listForDriverMethod, /select: ownerRideOfferSelect/);
   assert.doesNotMatch(listForDriverMethod, /\.participations\.length/);
-  assert.match(rideProjection, /participationCount: row\._count\.participations/);
+  assert.match(rideRepository, /participationCount: row\._count\.participations/);
   const mineOfferSchema = contracts.slice(
     contracts.indexOf("rideMineOfferSchema"),
     contracts.indexOf("rideMineOfferListSchema"),

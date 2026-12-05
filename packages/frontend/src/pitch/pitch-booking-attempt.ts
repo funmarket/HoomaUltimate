@@ -1,9 +1,4 @@
-import {
-  pitchBookingSessionExpectationSchema,
-  type PitchBookingCreateInput,
-  type PitchBookingPaymentMethod,
-  type PitchRentalCurrency,
-} from "@hooma/contracts/pitch";
+import type { PitchBookingPaymentMethod, PitchRentalCurrency } from "@hooma/contracts/pitch";
 
 export interface PitchBookingAttemptInput {
   readonly userId: string | null;
@@ -14,7 +9,6 @@ export interface PitchBookingAttemptInput {
   readonly paymentMethod: PitchBookingPaymentMethod | null;
   readonly expectedAmountMinor?: number;
   readonly expectedCurrency?: PitchRentalCurrency;
-  readonly expectedSession?: PitchBookingCreateInput["expectedSession"];
 }
 
 export interface PitchBookingAttemptStorage {
@@ -72,8 +66,6 @@ function isRecoveryAttempt(value: unknown, userId: string): value is PitchBookin
         (input.expectedCurrency === "TND" ||
           input.expectedCurrency === "EUR" ||
           input.expectedCurrency === "USD"))) &&
-    (input.expectedSession === undefined ||
-      pitchBookingSessionExpectationSchema.safeParse(input.expectedSession).success) &&
     (input.paymentMethod === null ||
       input.paymentMethod === "CASH" ||
       input.paymentMethod === "PAY_BY_PHONE") &&

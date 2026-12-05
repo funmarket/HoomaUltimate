@@ -1,62 +1,40 @@
 import {
   pitchRentalQuoteFactsSelect as quoteFactsSelect,
-  Prisma,
   type PrismaClient,
 } from "@hooma/database";
 import {
   pitchRentalQuoteFactsFromProjection as toQuoteFacts,
   type PitchRentalConflict,
-  type PitchRentalQuoteOutcome,
+  type PitchRentalQuoteFacts,
 } from "@hooma/domain/pitch";
-import type { PitchBookingEvaluation } from "../application/pitch-booking.repository.js";
 
 export class PrismaPitchBookingQuoteRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async evaluateQuote(
-    placeId: string,
-    resourceId: string,
-    evaluate: PitchBookingEvaluation,
-  ): Promise<PitchRentalQuoteOutcome | null> {
-    return this.db.$transaction(
-      async (tx) => {
-        const row = await tx.pitchResource.findFirst({
-          where: {
-            id: resourceId,
-            archivedAt: null,
-            pitchCapability: {
-              placeId,
-              kind: "PITCH",
-              status: "APPROVED",
-              place: { moderationStatus: "APPROVED", archivedAt: null },
-            },
-          },
-          select: quoteFactsSelect,
-        });
-        if (!row) return null;
-        const facts = toQuoteFacts(row);
-        const preliminary = evaluate(facts, []);
-        if (preliminary.kind !== "QUOTED") return preliminary;
-        const conflicts = await this.listConflicts(
-          tx,
-          resourceId,
-          new Date(preliminary.quote.startsAt),
-          new Date(preliminary.quote.endsAt),
-        );
-        return evaluate(facts, conflicts);
+  async getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null> {
+    const row = await this.db.pitchResource.findFirst({
+      where: {
+        id: resourceId,
+        archivedAt: null,
+        pitchCapability: {
+          placeId,
+          kind: "PITCH",
+          status: "APPROVED",
+          place: { moderationStatus: "APPROVED", archivedAt: null },
+        },
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+      select: quoteFactsSelect,
+    });
+    return row ? toQuoteFacts(row) : null;
   }
 
-  private async listConflicts(
-    tx: Prisma.TransactionClient,
+  async listConflicts(
     resourceId: string,
     startsAt: Date,
     endsAt: Date,
   ): Promise<readonly PitchRentalConflict[]> {
     const [blocks, bookings] = await Promise.all([
-      tx.pitchScheduleBlock.findMany({
+      this.db.pitchScheduleBlock.findMany({
         where: {
           resourceId,
           cancelledAt: null,
@@ -65,7 +43,7 @@ export class PrismaPitchBookingQuoteRepository {
         },
         select: { startsAt: true, endsAt: true },
       }),
-      tx.pitchBooking.findMany({
+      this.db.pitchBooking.findMany({
         where: { resourceId, status: "ACTIVE", startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
         select: { startsAt: true, endsAt: true },
       }),

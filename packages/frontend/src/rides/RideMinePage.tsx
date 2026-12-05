@@ -7,7 +7,6 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
-import { RideProductMine } from "./RideProductMine";
 import { RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -64,7 +63,6 @@ async function fetchMineCollection<K extends keyof RideMine>(
 export function RideMinePage() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const [showProductRides, setShowProductRides] = useState(false);
   const [mine, setMine] = useState<RideMine>(EMPTY_MINE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -254,23 +252,6 @@ export function RideMinePage() {
           <h1>Your Ride activity</h1>
           <p>Your offers, requests and trips — all in one place.</p>
         </header>
-
-        <section className="ride-home-panel panel">
-          <h2>Ride products</h2>
-          <p>Offers, requests and rides you joined under the new Ride options.</p>
-          <button
-            type="button"
-            className="ride-button"
-            aria-expanded={showProductRides}
-            aria-controls="my-ride-products"
-            onClick={() => setShowProductRides((visible) => !visible)}
-          >
-            {showProductRides ? "Hide Ride products" : "Show Ride products"}
-          </button>
-        </section>
-        <div id="my-ride-products" hidden={!showProductRides}>
-          {showProductRides ? <RideProductMine /> : null}
-        </div>
 
         {loading ? <p className="ride-state panel">Loading My Rides...</p> : null}
         {error ? <p className="ride-state panel error">{error}</p> : null}

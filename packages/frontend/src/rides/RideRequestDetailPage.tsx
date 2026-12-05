@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
-import type { OwnerRideV2Request, PublicRideV2Request } from "@hooma/contracts/ride-products";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
-import { rideProductCopy } from "./ride-product-presentation";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -29,24 +27,11 @@ function isDetailAccessDenied(reason: unknown, communityScoped: boolean): boolea
   );
 }
 
-export function RideRequestDetailPage({
-  requestId,
-  version = "legacy",
-  productCommunityId,
-}: {
-  readonly requestId: string;
-  readonly version?: "legacy" | "v2";
-  readonly productCommunityId?: string | null;
-}) {
+export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const communityId =
-    version === "v2"
-      ? (productCommunityId ?? null)
-      : new URLSearchParams(window.location.search).get("community");
-  const [item, setItem] = useState<
-    PublicRideRequest | RideRequestForOwner | PublicRideV2Request | OwnerRideV2Request | null
-  >(null);
+  const communityId = new URLSearchParams(window.location.search).get("community");
+  const [item, setItem] = useState<PublicRideRequest | RideRequestForOwner | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -76,12 +61,9 @@ export function RideRequestDetailPage({
       displayedContextIdentity.current = null;
     }
     setError("");
-    const reads = version === "v2" ? api.products : api;
-    const communityRead =
-      version === "v2" ? api.products.communityRequest : api.getCommunityRequest;
     const load = Promise.allSettled([
-      communityId ? communityRead(communityId, requestId) : reads.getRequest(requestId),
-      reads.manageRequest(requestId),
+      communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
+      api.manageRequest(requestId),
     ]);
     void load
       .then(([publicResult, ownerResult]) => {
@@ -126,12 +108,9 @@ export function RideRequestDetailPage({
             displayedContextIdentity.current = null;
           }
           const reason = ownerDenied ? ownerResult.reason : publicResult.reason;
-          // V2 public detail must not redirect a guest because its owner probe is denied.
-          const message = errorMessage(
-            version === "v2" ? publicResult.reason : reason,
-            "Ride request could not be loaded",
+          setError(
+            protectedError(reason, errorMessage(reason, "Ride request could not be loaded")),
           );
-          setError(version === "v2" ? message : protectedError(reason, message));
         }
       })
       .finally(() => {
@@ -147,9 +126,8 @@ export function RideRequestDetailPage({
     return () => {
       active = false;
     };
-  }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken, version]);
+  }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken]);
   async function update(action: "match" | "complete" | "cancel") {
-    if (version === "v2" && action !== "cancel") return;
     const generation = ++mutationGeneration.current;
     const authorizationGeneration = ownerAuthorizationGeneration.current;
     const operationContext = contextIdentity;
@@ -161,9 +139,7 @@ export function RideRequestDetailPage({
           ? await api.matchRequest(requestId)
           : action === "complete"
             ? await api.completeRequest(requestId)
-            : version === "v2"
-              ? await api.products.cancelRequest(requestId)
-              : await api.cancelRequest(requestId);
+            : await api.cancelRequest(requestId);
       if (
         isCurrentRideOperation(
           { resourceId: operationContext, generation },
@@ -209,18 +185,9 @@ export function RideRequestDetailPage({
     return (
       <div className="hooma-lane--content">
         <p className="ride-state panel error">{error || "Ride request not found."}</p>
-        {version === "v2" ? (
-          <button
-            type="button"
-            className="ride-button"
-            onClick={() => setRefreshToken((value) => value + 1)}
-          >
-            Retry
-          </button>
-        ) : null}
       </div>
     );
-  const ownerItem = isOwner && "requesterUserId" in item ? item : null;
+  const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
   const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
   const canUpdateLifecycle =
@@ -230,10 +197,7 @@ export function RideRequestDetailPage({
       <section className="ride-page ride-form-page">
         {error ? <p className="ride-state panel error">{error}</p> : null}
         <header className="ride-section-header panel">
-          <p className="eyebrow">
-            {"productId" in item ? rideProductCopy[item.productId].title : "RIDE REQUEST"} ·{" "}
-            {item.status}
-          </p>
+          <p className="eyebrow">RIDE REQUEST · {item.status}</p>
           <h1>{destinationLabel(item.destination)}</h1>
           <p>Pickup area: {item.pickupAreaLabel}</p>
         </header>
@@ -249,7 +213,7 @@ export function RideRequestDetailPage({
           ) : null}
           {isOwner ? (
             <div className="ride-actions">
-              {canEdit && version === "legacy" ? (
+              {canEdit ? (
                 <>
                   <a
                     className="ride-button"
@@ -268,15 +232,13 @@ export function RideRequestDetailPage({
               ) : null}
               {canUpdateLifecycle ? (
                 <>
-                  {version === "legacy" ? (
-                    <button
-                      className="ride-button"
-                      disabled={busy}
-                      onClick={() => void update("complete")}
-                    >
-                      Mark fulfilled
-                    </button>
-                  ) : null}
+                  <button
+                    className="ride-button"
+                    disabled={busy}
+                    onClick={() => void update("complete")}
+                  >
+                    Mark fulfilled
+                  </button>
                   <button
                     className="ride-button"
                     disabled={busy}

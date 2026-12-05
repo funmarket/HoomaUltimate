@@ -41,8 +41,6 @@ const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
       name: true,
       baseRateMinor: true,
       currency: true,
-      slotDurationMinutes: true,
-      schedules: { select: { startMinute: true, endMinute: true } },
       rateRules: { select: { priceMinor: true } },
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
@@ -101,16 +99,6 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
     summary: row.summary,
     hourlyRateMinor: row.hourlyRateMinor,
     currency,
-    resources: row.pitchResources.map((resource) => ({
-      resourceId: resource.id,
-      name: resource.name,
-      slotDurationMinutes: resource.slotDurationMinutes,
-      hasOpeningHours: resource.schedules.length > 0,
-      hasCompleteSlot: resource.schedules.some(
-        ({ startMinute, endMinute }) => endMinute - startMinute >= resource.slotDurationMinutes,
-      ),
-      hasPrice: resource.baseRateMinor !== null && pitchRentalCurrency(resource.currency) !== null,
-    })),
     resourcePricing: {
       activeResourceCount: row.pitchResources.length,
       rates: resourceRates,
@@ -127,19 +115,15 @@ export class PrismaPitchRepository implements PitchRepository {
   ) {}
 
   async listApproved(): Promise<readonly PublicPitch[]> {
-    const rows = await this.db.$transaction(
-      (tx) =>
-        tx.placeCapability.findMany({
-          where: {
-            kind: "PITCH",
-            status: "APPROVED",
-            place: { moderationStatus: "APPROVED", archivedAt: null },
-          },
-          select: pitchSelect,
-          orderBy: { updatedAt: "desc" },
-        }),
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const rows = await this.db.placeCapability.findMany({
+      where: {
+        kind: "PITCH",
+        status: "APPROVED",
+        place: { moderationStatus: "APPROVED", archivedAt: null },
+      },
+      select: pitchSelect,
+      orderBy: { updatedAt: "desc" },
+    });
     const images = rows.length
       ? await this.db.placeImage.findMany({
           where: { placeId: { in: rows.map((row) => row.place.id) } },
@@ -154,19 +138,15 @@ export class PrismaPitchRepository implements PitchRepository {
   }
 
   async getApprovedByPlace(placeId: string): Promise<PublicPitch | null> {
-    const row = await this.db.$transaction(
-      (tx) =>
-        tx.placeCapability.findFirst({
-          where: {
-            kind: "PITCH",
-            placeId,
-            status: "APPROVED",
-            place: { moderationStatus: "APPROVED", archivedAt: null },
-          },
-          select: pitchSelect,
-        }),
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const row = await this.db.placeCapability.findFirst({
+      where: {
+        kind: "PITCH",
+        placeId,
+        status: "APPROVED",
+        place: { moderationStatus: "APPROVED", archivedAt: null },
+      },
+      select: pitchSelect,
+    });
     if (!row) return null;
     const images = await this.db.placeImage.findMany({
       where: { placeId },

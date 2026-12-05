@@ -58,10 +58,6 @@ import {
   RideRequestDetailPage,
   RideRequestsPage,
   RidesPage,
-  RideProductPage,
-  RideProductBrowsePage,
-  RideProductDetailPage,
-  legacyRideHubDestination,
   TeamDetailPage,
   TeamEditPage,
   TeamLineupPage,
@@ -274,13 +270,7 @@ function GamerGameRoute() {
 
 function RideOfferDetailRoute() {
   const { offerId } = useParams();
-  const { search } = useLocation();
-  const id = requiredParam("offerId", offerId);
-  return new URLSearchParams(search).get("version") === "v2" ? (
-    <RideProductDetailPage side="offers" id={id} />
-  ) : (
-    <RideOfferDetailPage offerId={id} />
-  );
+  return <RideOfferDetailPage offerId={requiredParam("offerId", offerId)} />;
 }
 
 function RideOfferEditRoute() {
@@ -295,57 +285,15 @@ function RideRequestEditRoute() {
 
 function RideRequestDetailRoute() {
   const { requestId } = useParams();
-  const { search } = useLocation();
-  const id = requiredParam("requestId", requestId);
-  return new URLSearchParams(search).get("version") === "v2" ? (
-    <RideProductDetailPage side="requests" id={id} />
-  ) : (
-    <RideRequestDetailPage requestId={id} />
-  );
+  return <RideRequestDetailPage requestId={requiredParam("requestId", requestId)} />;
 }
 
-function RideHubRoute() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const redirect = legacyRideHubDestination(location.pathname, location.search);
-  const query = new URLSearchParams(location.search);
-  const initialSide = query.get("activity") === "requests" ? "requests" : "offers";
-  const retired = query.get("retired");
-  if (redirect) return <Navigate to={redirect} replace />;
-  return (
-    <RidesPage
-      initialSide={initialSide}
-      retired={retired === "anywhere" || retired === "ambiguous" ? retired : undefined}
-      onSideChange={(side) => {
-        query.set("activity", side);
-        navigate({ search: query.toString() }, { replace: true, preventScrollReset: true });
-      }}
-    />
-  );
+function MatchdayRideRoute() {
+  return <RidesPage context="MATCHDAY" />;
 }
 
-function RideProductRoute() {
-  const { product } = useParams();
-  const { search } = useLocation();
-  const actor = new URLSearchParams(search).getAll("actor");
-  return (
-    <RideProductPage product={product} actor={actor.length > 1 ? "invalid" : (actor[0] ?? null)} />
-  );
-}
-
-function RideDiscoveryRoute({ side }: { side: "offers" | "requests" }) {
-  const { search } = useLocation();
-  const query = new URLSearchParams(search);
-  const products = query.getAll("product");
-  if (query.get("view") === "activity" || products.length > 0) {
-    return (
-      <RideProductBrowsePage
-        side={side}
-        product={products.length > 1 ? "" : (products[0] ?? null)}
-      />
-    );
-  }
-  return side === "offers" ? <RideOffersPage /> : <RideRequestsPage />;
+function AnywhereRideRoute() {
+  return <RidesPage context="GENERAL" />;
 }
 
 function apiBaseUrl(): string {
@@ -412,15 +360,14 @@ function HoomaRoutes() {
               <Route path="/requests/donations/:donationId" element={<DonationDetailRoute />} />
               <Route path="/requests/:requestId" element={<RequestDetailRoute />} />
               <Route path="/fundme" element={<Navigate to="/requests/fundme" replace />} />
-              <Route path="/rides" element={<RideHubRoute />} />
-              <Route path="/rides/product/:product" element={<RideProductRoute />} />
-              <Route path="/rides/matchday" element={<RideHubRoute />} />
-              <Route path="/rides/anywhere" element={<RideHubRoute />} />
+              <Route path="/rides" element={<RidesPage />} />
+              <Route path="/rides/matchday" element={<MatchdayRideRoute />} />
+              <Route path="/rides/anywhere" element={<AnywhereRideRoute />} />
               <Route path="/rides/request" element={<RideRequestCreatePage />} />
-              <Route path="/rides/requests" element={<RideDiscoveryRoute side="requests" />} />
+              <Route path="/rides/requests" element={<RideRequestsPage />} />
               <Route path="/rides/requests/:requestId" element={<RideRequestDetailRoute />} />
               <Route path="/rides/requests/:requestId/edit" element={<RideRequestEditRoute />} />
-              <Route path="/rides/offers" element={<RideDiscoveryRoute side="offers" />} />
+              <Route path="/rides/offers" element={<RideOffersPage />} />
               <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
               <Route path="/rides/offers/:offerId/edit" element={<RideOfferEditRoute />} />
               <Route path="/rides/offers/:offerId" element={<RideOfferDetailRoute />} />

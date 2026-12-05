@@ -30,7 +30,7 @@ export class PrismaPitchBookingCreateRepository {
       return await this.db.$transaction(
         async (tx): Promise<PitchBookingCreateOutcome> => {
           const locked = await lockPitchResourceRow(tx, resourceId);
-          if (!locked) return { kind: "RESOURCE_NOT_FOUND" };
+          if (!locked || locked.archivedAt) return { kind: "RESOURCE_NOT_FOUND" };
 
           const existing = await tx.pitchBooking.findUnique({
             where: {
@@ -46,8 +46,6 @@ export class PrismaPitchBookingCreateRepository {
               ? { kind: "IDEMPOTENT", booking: toSummary(existing) }
               : { kind: "IDEMPOTENCY_KEY_REUSED" };
           }
-
-          if (locked.archivedAt) return { kind: "RESOURCE_NOT_FOUND" };
 
           const row = await tx.pitchResource.findFirst({
             where: {

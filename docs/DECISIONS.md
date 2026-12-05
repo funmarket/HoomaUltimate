@@ -368,15 +368,11 @@ No new DirectMessage, Conversation, inbox, direct-pair, Whistle-preference, or W
 
 **Decision:** The product owner explicitly authorized durable Ride and Requests as bounded, domain-owned vertical slices. Ride and Requests retain their own contracts, persistence, APIs, application services and frontend ownership; neither may absorb adjacent domains.
 
-**Owner-adopted Ride V2 target (not shipped):** `requirements.md` defines seven entries in one Ride domain. Supersede the legacy two-context navigation for V2, not the historical data or existing API until its compatibility policy is approved. New products require explicit immutable identity, server-side effective destination checks and canonical venue authority. Fuel contribution is a distinct advertised per-seat term, not a fare or a payment execution flow. A request status of MATCHED alone does not grant a driver access to an exact pickup; an explicitly accepted driver relationship is required for the V2 flow. Preserve the shared map stack and confirmation independent of geocoding. Legacy migration treatment, GPS safety policy, provider eligibility/operating policy and separately gated shared-boundary or hosted changes remain subject to owner approval.
-
 Ride owns ride offers, ride requests, participation, meeting-point privacy, waypoints and Ride vehicle-photo metadata. Ride also owns product context and advertised compensation terms for those records. `MATCHDAY` and `GENERAL` are contexts of the same Ride domain, not separate tables, APIs, repositories or services. User-facing `GENERAL` wording is Anywhere Ride. Ride may advertise `FREE` or `CASH` compensation terms, but Ride does not process money; payment intents, checkout, settlement, wallet/card/provider state and paid/payment-received statuses belong to the separately governed Payments domain if implemented. A Ride destination must use exactly one strategy: owning Event reference, canonical Place reference or Ride-owned custom destination label. Event and Place facts remain owned by those domains and are read through narrow reference ports. Ride participation requests require driver/owner acceptance before accepted capacity is consumed; drivers cannot join their own offers as passengers; cancellation rules must preserve terminal lifecycle history. Public Ride projections must never expose exact private pickup or meeting coordinates.
 
 The governed Offer lifecycle is `OPEN | FULL | DEPARTED | COMPLETED | CANCELLED | EXPIRED`; Request lifecycle is `OPEN | MATCHED | COMPLETED | CANCELLED | EXPIRED`. Departure and Request expiry timestamps remove records from active discovery query-side immediately; the existing Worker persists expiry. Timestamps never imply actual departure/completion, and `MATCHED` remains incomplete. Transitions reconcile dependent participation states atomically. Closed records and dependencies remain available in authorized history and are not physically deleted. Public Request discovery/detail excludes `MATCHED`; Community detail additionally verifies active membership and audience.
 
 Ride origin, Request pickup and participation meeting points are distinct private location fields. The Ride location selector saves a readable description plus a complete coordinate pair. OpenStreetMap/GPS coordinate selection is independent of geocoding; custom destination text is preserved and a moved private point requires a fresh explicit description. Optional address search uses an OpenStreetMap-compatible Nominatim endpoint at `RIDE_NOMINATIM_BASE_URL`, with explicit user submission, application-wide Redis pacing, and hashed-query result caching. Address search remains available even if MapLibre initialization fails, with Ride-owned authentication error handling. User-entered descriptions are not represented as verified addresses. Public projections contain only coarse origin/pickup areas; exact Offer origin is driver/accepted-passenger readable through actual departure until completion, while exact Request pickup remains requester-only. Meeting points are mutable only by the driver for accepted participation before cutoff, and readable by that driver/passenger only while accepted and eligible/departed. Closure revokes private meeting-point access, including in history. Authorized private meeting-point coordinates use normal authenticated no-store Ride reads and the shared MapLibre/OpenStreetMap renderer; map responses are not shared or cached.
-
-Shared geolocation mechanics now sit outside Ride. The member-only shared search endpoint and legacy Ride endpoints resolve through the same configured provider and Redis cache/queue. Places owns venue address and coordinate writes; Pitch retains listing authority. The shared picker does not need reverse lookup to confirm map/GPS coordinates.
 
 Address search and reverse-coordinate lookup use authenticated Ride member POST endpoints with validated request bodies and `private, no-store` responses. The configured Nominatim-compatible endpoint is called server-side with an application-identifying `User-Agent`; a shared Redis reservation enforces a minimum 1.1-second request interval and a 24-hour hashed-query cache avoids repeat calls. Search is explicit submission rather than autocomplete. Bounded failure diagnostics record only provider identity, search/reverse operation, HTTP status and an allowlisted failure category; raw errors, response bodies, request URLs, addresses, coordinates and credentials are excluded. Geographic maps render in the shared MapLibre/OpenStreetMap frontend; Ride API image responses are labeled schematic fallbacks.
 
@@ -648,17 +644,15 @@ ownership, a second Place, or operational authority.
 
 ## ADR-071 — Pitch public calendar uses privacy-safe availability projections
 
-**Decision:** Pitch retains a public month projection with
+**Decision:** The customer Pitch detail calendar uses a Pitch-owned public month projection with
 only per-date availability state and open-slot count, plus a selected-day schedule projection with
 `AVAILABLE`, `OCCUPIED`, `BLOCKED`, `ELAPSED`, `UNAVAILABLE`, and `CLOSED` states. Only available
 slots expose resolved hourly rate, complete slot price, and currency. Public responses expose no
 reservation identity, customer, payment state/method, or internal block reason. Both month and day
-projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy.
-The simplified customer picker uses the available-only date-range projection instead; the month and
-day endpoints retain their existing contracts. Resource-specific availability search reads the selected
-resource directly. Reserve links carry the venue, field, venue-local date, exact start and end
-instants, duration, and original venue time zone through account continuation. The existing search and authoritative quote
-must match that exact session before explicit customer confirmation. The owner calendar remains the authorized view for
+projections use the existing Pitch schedules, rate rules, conflict reads, and canonical quote policy;
+resource-specific availability search reads the selected resource directly. Reserve links carry the
+selected venue, field, date, and time into the existing authoritative quote and booking flow, which
+still requires explicit customer confirmation. The owner calendar remains the authorized view for
 booking and payment operations and displays current hourly and full-slot prices for available slots;
 booked amounts remain their persisted quote snapshots. The shared calendar-grid presentation
 retains theme tokens and semantic status colors.

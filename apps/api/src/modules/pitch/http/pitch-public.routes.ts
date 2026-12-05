@@ -61,20 +61,6 @@ export function createPitchPublicRouter(
     ),
   );
   router.get(
-    "/:placeId/resources/:resourceId/availability",
-    asyncHandler(async (request, response) =>
-      response.json(
-        await mapPitchResourceError(() =>
-          calendar.getPublicAvailability(
-            String(request.params.placeId),
-            String(request.params.resourceId),
-            request.query as Record<string, unknown>,
-          ),
-        ),
-      ),
-    ),
-  );
-  router.get(
     "/search",
     asyncHandler(async (request, response) =>
       response.json(

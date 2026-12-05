@@ -1,7 +1,3 @@
-import {
-  registerRideProductMemberRoutes,
-  registerRideProductPublicRoutes,
-} from "./ride-product.routes.js";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
@@ -18,24 +14,7 @@ import {
 } from "@hooma/contracts/rides";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
-import { RideError } from "../domain/ride-error.js";
 import type { RideService } from "../application/ride.service.js";
-
-function legacyBody(body: unknown) {
-  if (
-    body &&
-    typeof body === "object" &&
-    ["productId", "matchEventId", "eligibilityFacts", "trip"].some((key) =>
-      Object.hasOwn(body, key),
-    )
-  ) {
-    throw new RideError(
-      "RIDE_LEGACY_PRODUCT_CONFLICT",
-      "V2 commands cannot use a legacy Ride route",
-    );
-  }
-  return body;
-}
 
 function numberQuery(value: unknown, fallback: number): number {
   const parsed = Number(value ?? fallback);
@@ -86,8 +65,6 @@ function listQuery(query: {
 
 export function createRidePublicRouter(service: RideService): Router {
   const router = Router();
-
-  registerRideProductPublicRoutes(router, service);
 
   router.get(
     "/offers",
@@ -154,8 +131,6 @@ export function createRidePublicRouter(service: RideService): Router {
 export function createRideMemberRouter(service: RideService): Router {
   const router = Router();
 
-  registerRideProductMemberRoutes(router, service);
-
   router.post(
     "/locations/search",
     asyncHandler(async (request, response) => {
@@ -193,7 +168,7 @@ export function createRideMemberRouter(service: RideService): Router {
         .json(
           await service.createOffer(
             getAuth(request).userId,
-            rideOfferCreateSchema.parse(legacyBody(request.body)),
+            rideOfferCreateSchema.parse(request.body),
           ),
         );
     }),
@@ -259,7 +234,7 @@ export function createRideMemberRouter(service: RideService): Router {
         await service.updateOffer(
           getAuth(request).userId,
           String(request.params.offerId),
-          rideOfferUpdateSchema.parse(legacyBody(request.body)),
+          rideOfferUpdateSchema.parse(request.body),
         ),
       );
     }),
@@ -433,7 +408,7 @@ export function createRideMemberRouter(service: RideService): Router {
         .json(
           await service.createRequest(
             getAuth(request).userId,
-            rideRequestCreateSchema.parse(legacyBody(request.body)),
+            rideRequestCreateSchema.parse(request.body),
           ),
         );
     }),
@@ -482,7 +457,7 @@ export function createRideMemberRouter(service: RideService): Router {
         await service.updateRequest(
           getAuth(request).userId,
           String(request.params.requestId),
-          rideRequestUpdateSchema.parse(legacyBody(request.body)),
+          rideRequestUpdateSchema.parse(request.body),
         ),
       );
     }),

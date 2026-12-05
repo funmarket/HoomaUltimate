@@ -10,8 +10,7 @@ export type PitchResourceMutationOutcome =
   | { readonly kind: "APPROVED_PITCH_REQUIRED" }
   | { readonly kind: "RESOURCE_NOT_FOUND" }
   | { readonly kind: "RESOURCE_ARCHIVED" }
-  | { readonly kind: "ACTIVE_BOOKING_CONFLICT" }
-  | { readonly kind: "INVALID_SLOT_DURATION" };
+  | { readonly kind: "ACTIVE_BOOKING_CONFLICT" };
 
 export interface PitchResourceRepository {
   listForPlace(placeId: string): Promise<readonly PitchResourceSummary[]>;

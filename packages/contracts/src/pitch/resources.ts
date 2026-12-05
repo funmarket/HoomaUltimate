@@ -11,18 +11,6 @@ export const pitchResourceSurfaceTypeSchema = z.enum([
 
 export const pitchResourceEnvironmentSchema = z.enum(["OUTDOOR", "INDOOR", "COVERED"]);
 
-export const PITCH_MIN_SLOT_DURATION_MINUTES = 60;
-export const PITCH_MAX_SLOT_DURATION_MINUTES = 1440;
-export const PITCH_SLOT_DURATION_STEP_MINUTES = 30;
-export const PITCH_SLOT_DURATION_MESSAGE = "Choose 60 to 1440 minutes in 30-minute increments.";
-
-export const pitchNewSlotDurationSchema = z
-  .number()
-  .int(PITCH_SLOT_DURATION_MESSAGE)
-  .min(PITCH_MIN_SLOT_DURATION_MINUTES, PITCH_SLOT_DURATION_MESSAGE)
-  .max(PITCH_MAX_SLOT_DURATION_MINUTES, PITCH_SLOT_DURATION_MESSAGE)
-  .multipleOf(PITCH_SLOT_DURATION_STEP_MINUTES, PITCH_SLOT_DURATION_MESSAGE);
-
 export const pitchResourceCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -30,7 +18,7 @@ export const pitchResourceCreateSchema = z
     surfaceType: pitchResourceSurfaceTypeSchema,
     environment: pitchResourceEnvironmentSchema,
     floodlit: z.boolean().default(false),
-    slotDurationMinutes: pitchNewSlotDurationSchema.default(PITCH_MIN_SLOT_DURATION_MINUTES),
+    slotDurationMinutes: z.number().int().min(1).max(1440).default(60),
   })
   .strict();
 
@@ -41,9 +29,7 @@ export const pitchResourceUpdateSchema = z
     surfaceType: pitchResourceSurfaceTypeSchema.optional(),
     environment: pitchResourceEnvironmentSchema.optional(),
     floodlit: z.boolean().optional(),
-    // An old client may send an unchanged legacy duration alongside a metadata edit.
-    // The resource transaction compares it with the locked row before validating a change.
-    slotDurationMinutes: z.number().int().min(1).max(PITCH_MAX_SLOT_DURATION_MINUTES).optional(),
+    slotDurationMinutes: z.number().int().min(1).max(1440).optional(),
     sortOrder: z.number().int().min(0).max(100_000).optional(),
   })
   .strict()

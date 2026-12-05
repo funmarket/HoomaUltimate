@@ -12,7 +12,6 @@ test("Pitch management saves venue location through the Places-owned API", async
   );
   const originalFetch = globalThis.fetch;
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
-  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const calls: Array<{ path: string; method: string; body: unknown }> = [];
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
@@ -27,7 +26,7 @@ test("Pitch management saves venue location through the Places-owned API", async
       method: init?.method ?? "GET",
       body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
     });
-    return new Response(JSON.stringify({ countryCode: "TN", timezone: deviceZone }), {
+    return new Response(JSON.stringify({ countryCode: "TN", timezone: "Africa/Tunis" }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
@@ -55,11 +54,9 @@ test("Pitch management saves venue location through the Places-owned API", async
       ),
     );
     fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
-    assert.equal(calls.length, 0, "a country selection does not silently save a time zone");
-    assert.equal((view.getByLabelText(/^Time zone/) as HTMLInputElement).value, "");
-    fireEvent.click(view.getByRole("button", { name: `Use device time · ${deviceZone}` }));
-    assert.equal((view.getByLabelText(/^Time zone/) as HTMLInputElement).value, deviceZone);
-    assert.equal(calls.length, 0, "the suggested device time zone still requires confirmation");
+    fireEvent.change(view.getByLabelText(/IANA time zone/), {
+      target: { value: "Africa/Tunis" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Save venue location" }));
     await waitFor(() => assert.equal(calls.length, 1));
     await waitFor(() => assert.ok(view.queryByRole("status")));
@@ -67,7 +64,7 @@ test("Pitch management saves venue location through the Places-owned API", async
       {
         path: "/api/v1/places/place-1/venue-location",
         method: "PATCH",
-        body: { countryCode: "TN", timezone: deviceZone },
+        body: { countryCode: "TN", timezone: "Africa/Tunis" },
       },
     ]);
     assert.ok(view.getByRole("status").textContent?.includes("saved"));

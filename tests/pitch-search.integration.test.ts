@@ -158,8 +158,6 @@ test("Pitch search classification follows active Places ownership while preservi
       city: `Source-${suffix}`,
       countryCode: "TN",
       timezone: "Africa/Tunis",
-      latitude: 0,
-      longitude: 179.95,
       submissionOrigin: "FANHUB",
       suggestedByUserId: publisher.id,
       moderationStatus: "APPROVED",
@@ -199,33 +197,11 @@ test("Pitch search classification follows active Places ownership while preservi
         placeId: place.id,
         source,
       });
-    const textQuery = (source: "OWNER" | "FANHUB") =>
-      pitchAvailabilitySearchQuerySchema.parse({ ...query(source), q: suffix });
-    const antimeridianQuery = (source: "OWNER" | "FANHUB", q: string) =>
-      pitchAvailabilitySearchQuerySchema.parse({
-        ...query(source),
-        q,
-        lat: 0,
-        lng: -179.95,
-        radiusKm: 30,
-      });
 
     const beforeApproval = await service.search(query("FANHUB"));
     assert.equal(beforeApproval.items[0]?.place.directorySource, "FANHUB");
     assert.equal(beforeApproval.items[0]?.place.hasActiveVerifiedOwnership, false);
     assert.deepEqual((await service.search(query("OWNER"))).items, []);
-    assert.deepEqual((await service.search(textQuery("OWNER"))).items, []);
-    assert.deepEqual((await service.search(antimeridianQuery("OWNER", suffix))).items, []);
-    assert.deepEqual(
-      (await service.search(antimeridianQuery("FANHUB", suffix))).items.map(
-        (slot) => slot.resourceId,
-      ),
-      [resource.id],
-    );
-    assert.deepEqual(
-      (await service.search(antimeridianQuery("FANHUB", `absent-${suffix}`))).items,
-      [],
-    );
 
     const ownership = await db.placeOwnership.create({
       data: { placeId: place.id, userId: publisher.id, verifiedByUserId: admin.id },
@@ -234,10 +210,6 @@ test("Pitch search classification follows active Places ownership while preservi
     assert.equal(afterApproval.items[0]?.place.directorySource, "OWNER");
     assert.equal(afterApproval.items[0]?.place.hasActiveVerifiedOwnership, true);
     assert.deepEqual((await service.search(query("FANHUB"))).items, []);
-    assert.deepEqual(
-      (await service.search(textQuery("OWNER"))).items.map((slot) => slot.resourceId),
-      [resource.id],
-    );
     assert.equal(
       (
         await db.place.findUniqueOrThrow({
@@ -256,7 +228,6 @@ test("Pitch search classification follows active Places ownership while preservi
     assert.equal(afterRevocation.items[0]?.place.directorySource, "FANHUB");
     assert.equal(afterRevocation.items[0]?.place.hasActiveVerifiedOwnership, false);
     assert.deepEqual((await service.search(query("OWNER"))).items, []);
-    assert.deepEqual((await service.search(textQuery("OWNER"))).items, []);
   } finally {
     await db.pitchResourceSchedule.deleteMany({ where: { resourceId: resource.id } });
     await db.pitchResource.delete({ where: { id: resource.id } });

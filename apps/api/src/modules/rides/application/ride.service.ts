@@ -1,11 +1,4 @@
-import type { CanonicalDestinationReader } from "../../places/application/football-venue.reader.js";
-import {
-  RideProductOperations,
-  type RideProductOffers,
-  type RideProductRequests,
-} from "./ride-product-operations.js";
-import { LocationProviderError } from "../../geolocation/application/location-provider-error.js";
-import type { LocationProvider } from "../../geolocation/application/location-provider.js";
+import { RideLocationProviderError } from "./ride-location-provider-error.js";
 import {
   inspectMedia,
   MediaProcessingError,
@@ -24,6 +17,7 @@ import type {
   RideMineListQuery,
   RideMineQuery,
   RideOfferCreateInput,
+  RideOfferForOwner,
   RideOfferStatus,
   RideOfferUpdateInput,
   RideParticipationRequestInput,
@@ -53,7 +47,11 @@ import type {
   RideVehiclePhotoRepository,
 } from "./ride-vehicle-photo.repository.js";
 import type { RideRequestListInput, RideRequestRepository } from "./ride-request.repository.js";
-import { renderRideMapPreviewSvgImage, type RideMapPreviewImage } from "./ride-map-preview.js";
+import {
+  renderRideMapPreviewSvgImage,
+  type RideMapPreviewImage,
+  type RideLocationProvider,
+} from "./ride-map-preview.js";
 
 type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
 type PublicRideRequestListInput = Omit<RideRequestListInput, "limit"> & { readonly limit?: number };
@@ -68,8 +66,6 @@ const RIDE_VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const RIDE_VEHICLE_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export class RideService {
-  readonly products: RideProductOperations;
-
   constructor(
     private readonly offers: RideOfferRepository,
     private readonly requests: RideRequestRepository,
@@ -81,28 +77,9 @@ export class RideService {
     private readonly userPresentations: UserPresentationReader,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
-    private readonly locationProvider: LocationProvider | null = null,
+    private readonly locationProvider: RideLocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
-    destinationCatalogue: CanonicalDestinationReader | null = null,
-    private readonly productOffers: RideProductOffers | null = null,
-    productRequests: RideProductRequests | null = null,
-  ) {
-    this.products = new RideProductOperations(
-      destinationCatalogue,
-      productOffers,
-      productRequests,
-      communityMemberships,
-      (userId, audience) => this.validateAudienceCommand(userId, audience),
-      (offer) => this.withRideOfferPresentations(offer),
-      (operation) => this.withRidePolicy(operation),
-    );
-  }
-
-  private async requireOfferForSharedOwnerOperation(userId: string, id: string): Promise<void> {
-    const legacy = await this.offers.getForOwner(id, userId);
-    if (legacy || (await this.productOffers?.getOwnerV2(id, userId))) return;
-    throw new RideError("RIDE_OFFER_MANAGE_FORBIDDEN", "Ride offer owner access required");
-  }
+  ) {}
 
   listPublicOffers(input: PublicRideOfferListInput = {}) {
     return this.offers.listPublic(normalizeOfferListInput(input));
@@ -251,7 +228,7 @@ export class RideService {
     try {
       return await this.locationProvider.searchLocations(query);
     } catch (error) {
-      if (error instanceof LocationProviderError)
+      if (error instanceof RideLocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
@@ -270,7 +247,7 @@ export class RideService {
     try {
       return await this.locationProvider.reverseLocation({ latitude, longitude });
     } catch (error) {
-      if (error instanceof LocationProviderError)
+      if (error instanceof RideLocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
@@ -409,7 +386,7 @@ export class RideService {
     participationId: string,
     meetingPoint: RideMeetingPointInput,
   ) {
-    await this.requireOfferForSharedOwnerOperation(driverUserId, rideOfferId);
+    await this.requireOfferOwner(driverUserId, rideOfferId);
 
     const saved = await this.meetingPoints.upsertForParticipation({
       rideOfferId,
@@ -509,7 +486,7 @@ export class RideService {
     rideOfferId: string,
     input: RideVehiclePhotoUploadInput,
   ): Promise<RideVehiclePhotoMetadata> {
-    await this.requireOfferForSharedOwnerOperation(driverUserId, rideOfferId);
+    await this.requireOfferOwner(driverUserId, rideOfferId);
     const contentType = normalizeVehiclePhotoContentType(input.contentType);
     if (!RIDE_VEHICLE_PHOTO_TYPES.has(contentType)) {
       throw new RideError(
@@ -593,7 +570,7 @@ export class RideService {
   }
 
   async deleteOfferVehiclePhoto(driverUserId: string, rideOfferId: string): Promise<void> {
-    await this.requireOfferForSharedOwnerOperation(driverUserId, rideOfferId);
+    await this.requireOfferOwner(driverUserId, rideOfferId);
     const deleted = await this.vehiclePhotos.deleteForOwner(rideOfferId, driverUserId);
     if (!deleted) {
       throw new RideError("RIDE_VEHICLE_PHOTO_NOT_FOUND", "Ride vehicle photo not found");
@@ -601,10 +578,7 @@ export class RideService {
   }
 
   async getPublicOfferVehiclePhoto(rideOfferId: string): Promise<StoredObject> {
-    const legacy = await this.offers.getPublic(rideOfferId);
-    if (!legacy && !(await this.productOffers?.getPublicV2(rideOfferId))) {
-      throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    }
+    await this.getPublicOffer(rideOfferId);
     return this.readOfferVehiclePhoto(rideOfferId);
   }
 
@@ -612,10 +586,7 @@ export class RideService {
     viewerUserId: string,
     rideOfferId: string,
   ): Promise<StoredObject> {
-    const legacy = await this.offers.getAuthorizedHistory(rideOfferId, viewerUserId);
-    if (!legacy && !(await this.productOffers?.getAuthorizedHistoryV2(rideOfferId, viewerUserId))) {
-      throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    }
+    await this.getAuthorizedOfferHistory(viewerUserId, rideOfferId);
     return this.readOfferVehiclePhoto(rideOfferId);
   }
 
@@ -680,7 +651,7 @@ export class RideService {
     participationId: string,
     status: Extract<RideParticipationStatus, "ACCEPTED" | "REJECTED" | "COMPLETED">,
   ) {
-    await this.requireOfferForSharedOwnerOperation(driverUserId, rideOfferId);
+    await this.requireOfferOwner(driverUserId, rideOfferId);
 
     return this.withRidePolicy(async () => {
       const participation = await this.participations.updateParticipationStatus({
@@ -715,9 +686,9 @@ export class RideService {
     return request;
   }
 
-  private async withRideOfferPresentations<
-    T extends { participations: RideOfferForOwnerRecord["participations"] },
-  >(offer: T) {
+  private async withRideOfferPresentations(
+    offer: RideOfferForOwnerRecord,
+  ): Promise<RideOfferForOwner> {
     const presentations = await this.userPresentations.findByUserIds(
       offer.participations.map((participation) => participation.passengerUserId),
     );

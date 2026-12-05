@@ -55,18 +55,16 @@ test("Requests shell composes the current Help surface without payment pretence"
     /checkout|invoice|payment.?provider|\/contributions|\/donations/i,
   );
 });
-test("Ride surface uses real Ride APIs and no longer ships the old fake shell", async () => {
+test("Ride surface uses real Ride APIs and no longer ships the old fake shell", () => {
   assert.match(ridesPage, /export \{ RideGatewayPage, RidesPage \}/);
-  const activity = await readFile("packages/frontend/src/rides/ride-activity-data.ts", "utf8");
-  assert.match(rideGatewayPage, /<RideActivity/);
-  assert.match(activity, /api\.products\.listOffers\(productQuery\)/);
-  assert.match(activity, /api\.products\.listRequests\(productQuery\)/);
-  assert.match(activity, /api\.listOffers\(query\)/);
-  assert.match(activity, /api\.listRequests\(query\)/);
   assert.match(
-    activity,
-    /const query = \{ limit: input\.limit, \.\.\.\(cursor \? \{ cursor \} : \{\}\) \}/,
+    rideGatewayPage,
+    /const query = \{ limit: 3, \.\.\.\(context \? \{ context \} : \{\}\) \}/,
   );
+  assert.match(rideGatewayPage, /api\.listOffers\(query\)/);
+  assert.match(rideGatewayPage, /api\.listRequests\(query\)/);
+  assert.match(rideGatewayPage, /RIDE OFFERS/);
+  assert.match(rideGatewayPage, /RIDE REQUESTS/);
   assert.match(rideOfferDetailPage, /getMyParticipation/);
   assert.match(rideOfferDetailPage, /getMeetingPoint/);
   assert.match(rideOfferDetailPage, /Request participation/);
@@ -84,7 +82,7 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.doesNotMatch(rideDestinationFields, /Event ID|Place ID/);
   assert.doesNotMatch(rideCss, /page-banner__fallback-image--ride/);
   assert.match(rideGatewayPage, /placementId="RIDE_TOP"/);
-  assert.doesNotMatch(rideGatewayPage, /RidePageBannerActions/);
+  assert.match(rideGatewayPage, /<RidePageBannerActions copy=\{copy\} \/>/);
   assert.match(rideCss, /\.ride-recent-card__media img \{[\s\S]*object-fit:\s*contain/);
   assert.match(rideApi, /\/api\/public\/v1\/rides\/\$\{kind\}/);
   assert.match(rideApi, /listPath\("offers"/);
