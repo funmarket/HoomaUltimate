@@ -57,7 +57,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
     {
       id: "offer",
       title: "Offer Seats",
-      copy: "Share your available seats",
+      copy: "Share available seats",
       href: `/rides/offers/new${scopedQuery}`,
       icon: <SeatIcon size={ICON_SIZE} />,
     },
