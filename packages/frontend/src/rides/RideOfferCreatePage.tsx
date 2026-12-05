@@ -39,12 +39,15 @@ import {
  * Presentation-only guidance from a Drive shortcut marker. It changes the copy shown on a new
  * GENERAL offer, never the form rules or the server contract.
  */
-const SHORTCUT_GUIDANCE = new Map<string, string>([
+const SHORTCUT_SUBTITLE = new Map<string, string>([
   ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
-  ["ride-services", "Offer transportation to people who need a ride."],
+  [
+    "ride-services",
+    "Offer transportation to people who need a ride. Reuse the ordinary driver offer.",
+  ],
   [
     "split-gas",
-    "Ask passengers to share fuel costs. Enter the total contribution for the journey.",
+    "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
   ],
 ]);
 
@@ -65,7 +68,6 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [shortcut] = useState(shortcutFromQuery);
-  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
   // A shortcut or a scoped link has already established the journey context; the form does not ask again.
   const contextEstablished = !editing && (shortcut !== "" || rideContextFromQuery() !== undefined);
   // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
@@ -266,7 +268,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           body={
             editing
               ? "Update your Ride offer. Passengers who have already joined stay attached to it."
-              : "Choose an optional vehicle photo before publishing the Ride offer."
+              : (SHORTCUT_SUBTITLE.get(shortcut) ??
+                "Choose an optional vehicle photo before publishing the Ride offer.")
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
@@ -340,16 +343,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 ]}
               />
             ) : null}
-            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
-              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
-            ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
               {contextEstablished ? null : (
                 <RideContextSelector value={rideContext} onChange={setRideContext} />
               )}
               <RideDestinationFields
-                context={rideContext}
                 destination={destination}
                 onChange={setDestination}
                 publicMapNotice

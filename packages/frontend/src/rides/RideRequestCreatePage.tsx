@@ -137,15 +137,20 @@ function eventAreaLabel(eventItem: PublicEvent): string {
   return eventItem.place?.houma ?? eventItem.place?.city ?? eventItem.venueName ?? eventItem.title;
 }
 
-/** Presentation-only guidance from the Split Gas marker; it changes copy and defaults, never rules. */
-const SHORTCUT_GUIDANCE = new Map<string, string>([
+/** Each shortcut's purpose, shown once in the page header as the design specification describes. */
+const SHORTCUT_SUBTITLE = new Map<string, string>([
+  [
+    "match-day",
+    "Travel to a football venue or request a pickup from one. The chosen direction changes only the football endpoint.",
+  ],
+  ["hooma-places", "Travel to an existing HOOMA place or request a pickup from one."],
   [
     "split-gas",
-    "Offer a share of the fuel cost for this journey. Enter the amount you will contribute.",
+    "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
   ],
   [
     "pick-me-up",
-    "Your pickup is your current device location. Confirm it before sharing the request. Your exact point stays private.",
+    "Request a ride from wherever you are now. The pickup is always freshly acquired from the device.",
   ],
 ]);
 
@@ -163,7 +168,6 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [shortcut] = useState(
     () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
   );
-  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
   // A fresh form for the same shortcut; the new form starts with no confirmed pickup.
   const createAnotherHref = `/rides/request?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
@@ -613,7 +617,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           body={
             editing
               ? "Update your Ride request. Changes appear wherever this request is shown."
-              : "Tell others where and when you need a ride."
+              : (SHORTCUT_SUBTITLE.get(shortcut) ?? "Tell others where and when you need a ride.")
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "Browse offers"}
@@ -698,22 +702,13 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 once this Ride request is created.
               </p>
             ) : null}
-            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
-              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
-            ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
-              {matchDayRide ? (
-                <p className="ride-shortcut-guidance">
-                  Ride context: <strong>Match Day</strong>. A Match Day journey stays in its
-                  football context.
-                </p>
-              ) : contextEstablished ? null : (
+              {matchDayRide || contextEstablished ? null : (
                 <RideContextSelector value={rideContext} onChange={setRideContext} />
               )}
               {pickMeUp ? currentLocationPickup : null}
               <RideDestinationFields
-                context={rideContext}
                 destination={destination}
                 onChange={setDestination}
                 destinationPolicy={destinationPolicy}

@@ -49,6 +49,19 @@ const pitchPlace = {
   status: "APPROVED",
 };
 
+const approvedPlace = {
+  id: "place-1",
+  name: "Cafe Thirteen",
+  city: "Tunis",
+  houma: "Bardo",
+  address: "13 Road",
+  imageUrl: null,
+  images: [],
+  latitude: 36.81,
+  longitude: 10.13,
+  status: "APPROVED",
+};
+
 const watchEvent = {
   id: "event-watch-1",
   title: "Derby Night",
@@ -96,7 +109,7 @@ function transportRoutes(calls: RecordedCall[], manage: unknown) {
     if (url.pathname.endsWith("/api/public/v1/rides/requests"))
       return Response.json({ items: [], nextCursor: null });
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
-    if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([]);
+    if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
     if (url.pathname.endsWith("/api/public/v1/pitch"))
       return Response.json([{ place: pitchPlace }]);
     if (url.searchParams.get("type") === "WATCH")
@@ -207,7 +220,7 @@ function submitForm(view: View) {
 }
 
 async function fillDestination(view: View) {
-  const input = (await view.findByLabelText("Destination address or place")) as HTMLInputElement;
+  const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
   rtl.fireEvent.change(input, { target: { value: "Stade Olympique" } });
 }
 
@@ -453,7 +466,7 @@ test("a Watch football event pickup is offered for Off The Game and sent as an E
 test("a Match Day request keeps MATCHDAY context with no context selector", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
-    assert.ok(view.getByText(/Ride context:/));
+    assert.equal(view.queryByText(/Ride context:/), null, "no fixed-context explanation");
     submitForm(view);
     await waitForRequest(calls);
     assert.equal(calls[0]?.body?.context, "MATCHDAY");
@@ -466,7 +479,7 @@ test("a Pick Me Up request asks no ride-type question, shows no public-map notic
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText(/visible on the public map/), null);
     const locate = view.getByRole("button", { name: "Use my current location" });
-    const destination = view.getByText("Destination address or place");
+    const destination = view.getByLabelText("Address or approved place");
     assert.ok(
       locate.compareDocumentPosition(destination) & 4,
       "Current Location must come before the destination field",
@@ -583,5 +596,32 @@ test("Create another from a Pick Me Up request keeps the shortcut and starts wit
     assert.equal(view.queryByText(/Pickup point confirmed/), null);
     assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
     submitBlocked(view, calls);
+  });
+});
+
+test("an approved place chosen in the address field keeps its canonical reference", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
+    const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
+    rtl.fireEvent.focusIn(input);
+    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
+    assert.match(input.value, /Cafe Thirteen/);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.deepEqual(calls[0]?.body?.destination, { type: "PLACE", placeId: "place-1" });
+  });
+});
+
+test("editing the selected place text clears its canonical reference and sends an ordinary address", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
+    const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
+    rtl.fireEvent.focusIn(input);
+    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
+    rtl.fireEvent.change(input, { target: { value: "Ariana market" } });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.deepEqual(calls[0]?.body?.destination, {
+      type: "CUSTOM",
+      customDestinationLabel: "Ariana market",
+    });
   });
 });

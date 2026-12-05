@@ -419,7 +419,7 @@ test("picker remains cancellable without GPS or a working map", () => {
   }
 });
 
-test("Ride composition stages/cancels a point and closes picker on destination type change", async () => {
+test("Ride composition stages/cancels a point and closes the picker when the address text changes", async () => {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (input) =>
     new Response(
@@ -454,24 +454,25 @@ test("Ride composition stages/cancels a point and closes picker on destination t
   }
   const view = render(React.createElement(Form));
   try {
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Cancel")));
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
     fireEvent.click(view.getByText("Cancel"));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Confirm location")));
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Cancel")));
-    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "PLACE" } });
-    assert.equal(destination.customDestinationLocation, undefined);
+    fireEvent.change(view.getByLabelText("Address or approved place"), {
+      target: { value: "Another address" },
+    });
+    assert.equal(destination.customDestinationLocation, null);
     assert.equal(maps.at(-1).removed, true);
-    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "CUSTOM" } });
     assert.equal(view.queryByText("Cancel"), null);
   } finally {
     cleanup();

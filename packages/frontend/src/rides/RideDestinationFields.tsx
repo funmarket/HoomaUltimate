@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import type { RideContext, RideDestinationInput } from "@hooma/contracts/rides";
+import type { RideDestinationInput } from "@hooma/contracts/rides";
+import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
-import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
+import { placeLabel, RideApprovedPlaceSelect, useApprovedPlaces } from "./RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
 import { createRideApi } from "./api";
@@ -11,155 +12,362 @@ const OsmLocationPicker = lazy(() =>
   import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
 );
 
+type DestinationChange = (destination: DestinationFormState) => void;
+
+/**
+ * The one destination control for a Ride request or offer. Its policy selects the endpoint rules:
+ * "placeOrEvent" for HOOMA Places, "pitchOrStadium" for a Match Day To The Game venue, and no
+ * policy for an ordinary destination: one "Address or approved place" field with a MAP action.
+ */
 export function RideDestinationFields({
-  context,
   destination,
   onChange,
   destinationPolicy,
   publicMapNotice = false,
 }: {
-  readonly context?: RideContext;
   readonly destination: DestinationFormState;
-  readonly onChange: (destination: DestinationFormState) => void;
-  /**
-   * "placeOrEvent": a HOOMA Places destination, an approved Place or a published Event, chosen
-   * with a two-option switch. "pitchOrStadium": a Match Day To The Game destination, a registered
-   * HOOMA pitch, a published Watch football event or a located stadium.
-   */
+  readonly onChange: DestinationChange;
+  /** "placeOrEvent": a HOOMA Places endpoint. "pitchOrStadium": a Match Day To The Game venue. */
   readonly destinationPolicy?: "placeOrEvent" | "pitchOrStadium" | undefined;
   /** Ride offers publish their confirmed destination on the public map; requests do not. */
   readonly publicMapNotice?: boolean;
 }) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const pitchOrStadium = destinationPolicy === "pitchOrStadium";
-  const placeOrEvent = destinationPolicy === "placeOrEvent";
-  // Ordinary GENERAL rides offer no Event destination. A stored Event destination stays visible
-  // when edited, so an existing reference is never silently replaced.
-  const eventDestinationEnabled =
-    context !== "GENERAL" || placeOrEvent || destination.type === "EVENT";
+  if (destinationPolicy === "placeOrEvent")
+    return <PlaceOrEventDestination destination={destination} onChange={onChange} />;
+  if (destinationPolicy === "pitchOrStadium")
+    return <PitchOrStadiumDestination destination={destination} onChange={onChange} />;
+  return (
+    <OrdinaryDestination
+      destination={destination}
+      onChange={onChange}
+      publicMapNotice={publicMapNotice}
+    />
+  );
+}
 
-  function setType(type: RideDestinationInput["type"]) {
-    setPickerOpen(false);
-    onChange({ type, eventId: "", placeId: "", customDestinationLabel: "" });
-  }
-
+function PlaceOrEventDestination({
+  destination,
+  onChange,
+}: {
+  readonly destination: DestinationFormState;
+  readonly onChange: DestinationChange;
+}) {
+  const type = destination.type === "EVENT" ? "EVENT" : "PLACE";
   useEffect(() => {
-    if (placeOrEvent && destination.type !== "PLACE" && destination.type !== "EVENT") {
+    if (destination.type !== "PLACE" && destination.type !== "EVENT") {
       onChange({ ...emptyDestination, type: "PLACE" });
     }
-  }, [destination.type, placeOrEvent, onChange]);
+  }, [destination.type, onChange]);
 
   return (
-    <div className="ride-form__destination">
-      {placeOrEvent ? (
-        <RideChoiceSwitch
-          label="HOOMA Places destination"
-          selectedId={destination.type === "EVENT" ? "EVENT" : "PLACE"}
-          options={[
-            { id: "PLACE", title: "Approved place" },
-            { id: "EVENT", title: "Published event" },
-          ]}
-          onSelect={(id) => setType(id === "EVENT" ? "EVENT" : "PLACE")}
+    <>
+      <RideChoiceSwitch
+        label="HOOMA Places destination"
+        selectedId={type}
+        options={[
+          { id: "PLACE", title: "Approved place" },
+          { id: "EVENT", title: "Published event" },
+        ]}
+        onSelect={(id) =>
+          onChange({ ...emptyDestination, type: id === "EVENT" ? "EVENT" : "PLACE" })
+        }
+      />
+      {type === "EVENT" ? (
+        <RideEventSelect
+          source="published"
+          label="Published event"
+          value={destination.eventId}
+          onChange={(eventItem) => onChange({ ...destination, eventId: eventItem?.id ?? "" })}
         />
       ) : (
-        <label className="ride-field">
-          <span>Destination type</span>
-          <select
-            value={destination.type}
-            onChange={(event) => setType(event.target.value as RideDestinationInput["type"])}
-          >
-            <option value="CUSTOM">{pitchOrStadium ? "Stadium" : "Custom destination"}</option>
-            {eventDestinationEnabled ? (
-              <option value="EVENT">
-                {pitchOrStadium ? "Watch football event" : "Published event"}
-              </option>
-            ) : null}
-            <option value="PLACE">{pitchOrStadium ? "HOOMA Pitches" : "Approved place"}</option>
-          </select>
-        </label>
+        <RideApprovedPlaceSelect
+          source="places"
+          label="Approved place"
+          value={destination.placeId}
+          onChange={(place) => onChange({ ...destination, placeId: place?.id ?? "" })}
+        />
       )}
+    </>
+  );
+}
 
-      {destination.type === "EVENT" && eventDestinationEnabled ? (
+/** A Match Day To The Game venue: a registered pitch, a published watch event, or a located stadium. */
+function PitchOrStadiumDestination({
+  destination,
+  onChange,
+}: {
+  readonly destination: DestinationFormState;
+  readonly onChange: DestinationChange;
+}) {
+  return (
+    <>
+      <label className="ride-field">
+        <span>Destination</span>
+        <select
+          value={destination.type}
+          onChange={(event) =>
+            onChange({
+              ...emptyDestination,
+              type: event.target.value as RideDestinationInput["type"],
+            })
+          }
+        >
+          <option value="CUSTOM">Stadium</option>
+          <option value="EVENT">Watch football event</option>
+          <option value="PLACE">HOOMA Pitches</option>
+        </select>
+      </label>
+      {destination.type === "EVENT" ? (
         <RideEventSelect
-          source={pitchOrStadium ? "watch" : "published"}
-          label={pitchOrStadium ? "Watch football event" : "Published event"}
+          source="watch"
+          label="Watch football event"
           value={destination.eventId}
           onChange={(eventItem) => onChange({ ...destination, eventId: eventItem?.id ?? "" })}
         />
       ) : null}
-
       {destination.type === "PLACE" ? (
         <RideApprovedPlaceSelect
-          source={pitchOrStadium ? "pitches" : "places"}
-          label={pitchOrStadium ? "HOOMA pitch" : "Approved place"}
+          source="pitches"
+          label="HOOMA pitch"
           value={destination.placeId}
           onChange={(place) => onChange({ ...destination, placeId: place?.id ?? "" })}
         />
       ) : null}
-
       {destination.type === "CUSTOM" ? (
-        <div>
-          <label className="ride-field">
-            <span>Destination address or place</span>
-            <input
-              value={destination.customDestinationLabel}
-              onChange={(event) => {
-                setPickerOpen(false);
-                onChange({
-                  ...destination,
-                  customDestinationLabel: event.target.value,
-                  customDestinationLocation: null,
-                });
+        <AddressWithMap
+          label="Stadium name or location"
+          text={destination.customDestinationLabel}
+          destination={destination}
+          onChange={onChange}
+          onTextChange={(value) =>
+            onChange({
+              ...destination,
+              customDestinationLabel: value,
+              customDestinationLocation: null,
+            })
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The single "Address or approved place" field with its MAP action. Focusing it lists the approved
+ * HOOMA places that match the text; choosing one stores that canonical Place. "Search entered
+ * address" opens the existing map picker, and any other typed text is a custom address.
+ */
+function OrdinaryDestination({
+  destination,
+  onChange,
+  publicMapNotice,
+}: {
+  readonly destination: DestinationFormState;
+  readonly onChange: DestinationChange;
+  readonly publicMapNotice: boolean;
+}) {
+  const { places } = useApprovedPlaces("places");
+
+  // A stored Published event (an existing reference) keeps its own selector until it is replaced.
+  if (destination.type === "EVENT") {
+    return (
+      <>
+        <RideEventSelect
+          source="published"
+          label="Published event"
+          value={destination.eventId}
+          onChange={(eventItem) => onChange({ ...destination, eventId: eventItem?.id ?? "" })}
+        />
+        <button
+          type="button"
+          className="ride-button"
+          onClick={() => onChange({ ...emptyDestination })}
+        >
+          Use an address or approved place instead
+        </button>
+      </>
+    );
+  }
+
+  const selectedPlace =
+    destination.type === "PLACE" ? places.find((place) => place.id === destination.placeId) : null;
+  const text =
+    destination.type === "PLACE"
+      ? selectedPlace
+        ? placeLabel(selectedPlace)
+        : ""
+      : destination.customDestinationLabel;
+
+  return (
+    <>
+      <AddressWithMap
+        label="Address or approved place"
+        text={text}
+        destination={destination}
+        onChange={onChange}
+        onTextChange={(value) =>
+          onChange({
+            ...emptyDestination,
+            type: "CUSTOM",
+            customDestinationLabel: value,
+            customDestinationLocation: null,
+          })
+        }
+        places={places}
+        onSelectPlace={(place) =>
+          onChange({ ...emptyDestination, type: "PLACE", placeId: place.id })
+        }
+        showMap={destination.type !== "PLACE"}
+      />
+      {publicMapNotice && destination.type === "CUSTOM" ? (
+        <p>
+          The confirmed destination is visible on the public map. Pickup and meeting points remain
+          private.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * One text field with its MAP action. Optional approved places appear as suggestions while the
+ * field is focused. The map picker is the existing one, prefilled with the typed text.
+ */
+function AddressWithMap({
+  label,
+  text,
+  destination,
+  onChange,
+  onTextChange,
+  places,
+  onSelectPlace,
+  showMap = true,
+}: {
+  readonly label: string;
+  readonly text: string;
+  readonly destination: DestinationFormState;
+  readonly onChange: DestinationChange;
+  readonly onTextChange: (value: string) => void;
+  readonly places?: readonly PublicPlaceSummary[];
+  readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
+  readonly showMap?: boolean;
+}) {
+  const { transport, protectedError } = useHoomaFrontend();
+  const rideApi = useMemo(() => createRideApi(transport), [transport]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const query = text.trim().toLowerCase();
+  const matches = (places ?? [])
+    .filter((place) => !query || placeLabel(place).toLowerCase().includes(query))
+    .slice(0, 6);
+
+  function changeText(value: string) {
+    setPickerOpen(false);
+    setSuggestionsOpen(true);
+    onTextChange(value);
+  }
+
+  return (
+    <div
+      className="ride-address-field"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setSuggestionsOpen(false);
+      }}
+    >
+      <label className="ride-field">
+        <span>{label}</span>
+        <div className="ride-address-field__row">
+          <input
+            value={text}
+            onFocus={() => setSuggestionsOpen(true)}
+            onChange={(event) => changeText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setSuggestionsOpen(false);
+            }}
+            placeholder="Stade Olympique, Fan Zone, derby night..."
+            required
+          />
+          {showMap ? (
+            <button
+              type="button"
+              className="ride-button ride-address-field__map"
+              onClick={() => {
+                setSuggestionsOpen(false);
+                setPickerOpen(true);
               }}
-              placeholder="Stade Olympique, Fan Zone, derby night..."
-              required
-            />
-          </label>
-          <p>
-            {destination.customDestinationLocation
-              ? "Map location confirmed."
-              : "Map location is optional. Choose a point to show it on the map."}
-          </p>
-          <p>Changing the address clears the confirmed map location. Please choose it again.</p>
-          {publicMapNotice ? (
-            <p>
-              The confirmed destination is visible on the public map. Pickup and meeting points
-              remain private.
-            </p>
-          ) : null}
-          <button type="button" className="ride-button" onClick={() => setPickerOpen(true)}>
-            Choose on map
-          </button>
-          {pickerOpen ? (
-            <Suspense fallback={<p>Loading map…</p>}>
-              <OsmLocationPicker
-                initial={destination.customDestinationLocation ?? null}
-                initialLabel={destination.customDestinationLabel}
-                prefillSearch
-                searchLocations={rideApi.searchLocations}
-                preserveLabelOnMove
-                labelMaxLength={160}
-                searchErrorMessage={(reason) =>
-                  protectedError(
-                    reason,
-                    "Address search is unavailable. Choose a map point or use GPS.",
-                  )
-                }
-                onCancel={() => setPickerOpen(false)}
-                onConfirm={(point, label) => {
-                  onChange({
-                    ...destination,
-                    customDestinationLabel: label,
-                    customDestinationLocation: point,
-                  });
-                  setPickerOpen(false);
-                }}
-              />
-            </Suspense>
+            >
+              MAP
+            </button>
           ) : null}
         </div>
+      </label>
+      {suggestionsOpen && places ? (
+        <div className="ride-place-suggestions">
+          {matches.length ? <p className="eyebrow">HOOMA PLACES</p> : null}
+          {matches.map((place) => (
+            <button
+              type="button"
+              className="ride-place-suggestion"
+              key={place.id}
+              // Keeps focus in the field until the choice is made, so the list does not close first.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setSuggestionsOpen(false);
+                onSelectPlace?.(place);
+              }}
+            >
+              <strong>{place.name}</strong>
+              <span>
+                {[place.houma ?? place.city, "Approved place"].filter(Boolean).join(" · ")}
+              </span>
+            </button>
+          ))}
+          {text.trim() ? (
+            <button
+              type="button"
+              className="ride-place-suggestion"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setSuggestionsOpen(false);
+                setPickerOpen(true);
+              }}
+            >
+              <strong>Search entered address</strong>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {showMap && destination.customDestinationLocation ? (
+        <p>Map location confirmed. Changing the address clears it. Please choose it again.</p>
+      ) : null}
+      {pickerOpen ? (
+        <Suspense fallback={<p>Loading map…</p>}>
+          <OsmLocationPicker
+            initial={destination.customDestinationLocation ?? null}
+            initialLabel={text}
+            prefillSearch
+            searchLocations={rideApi.searchLocations}
+            preserveLabelOnMove
+            labelMaxLength={160}
+            searchErrorMessage={(reason) =>
+              protectedError(
+                reason,
+                "Address search is unavailable. Choose a map point or use GPS.",
+              )
+            }
+            onCancel={() => setPickerOpen(false)}
+            onConfirm={(point, confirmedLabel) => {
+              onChange({
+                ...emptyDestination,
+                type: "CUSTOM",
+                customDestinationLabel: confirmedLabel,
+                customDestinationLocation: point,
+              });
+              setPickerOpen(false);
+            }}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

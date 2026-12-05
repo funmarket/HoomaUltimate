@@ -153,14 +153,20 @@ test("Ride offer list reads explicit context query while generic offers stay unf
   assert.match(offersPage, /actionHref=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
 });
 
-test("GENERAL Ride destination hides Event while MATCHDAY can use Event Place Custom", () => {
-  assert.match(destinationFields, /context\?: RideContext/);
-  assert.match(
-    destinationFields,
-    /const eventDestinationEnabled =\s*context !== "GENERAL" \|\| placeOrEvent \|\| destination\.type === "EVENT"/,
-  );
-  assert.match(destinationFields, /eventDestinationEnabled \? \(/);
-  assert.match(destinationFields, /destination\.type === "EVENT" && eventDestinationEnabled/);
+test("an ordinary destination is one Address or approved place field; Event choice stays policy-scoped", () => {
+  // Ordinary destinations offer no Event type choice and no type dropdown.
+  assert.match(destinationFields, /function OrdinaryDestination/);
+  assert.match(destinationFields, /label="Address or approved place"/);
+  assert.doesNotMatch(destinationFields, /<span>Destination type<\/span>/);
+  assert.doesNotMatch(destinationFields, /eventDestinationEnabled/);
+  assert.doesNotMatch(destinationFields, /<datalist/);
+  // The suggestion panel reads the approved place list; the map picker is the existing one.
+  assert.match(destinationFields, /useApprovedPlaces\("places"\)/);
+  assert.match(destinationFields, /Search entered address/);
+  assert.match(destinationFields, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
+  // Football-scoped Watch events remain a Match Day policy choice.
+  assert.match(destinationFields, /pitchOrStadium \? "Watch football event"|Watch football event/);
+  assert.match(destinationFields, /source="watch"/);
 });
 
 test("Ride compensation presentation uses deterministic currency exponents", () => {
@@ -183,10 +189,11 @@ test("On My Way and Offer Ride Services are GENERAL offer presets over the ordin
     featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=ride-services"'),
     "Offer Ride Services must link to the existing offer create page with GENERAL context",
   );
-  assert.ok(offerCreatePage.includes("new Map<string, string>"));
+  // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
+  assert.ok(offerCreatePage.includes("SHORTCUT_SUBTITLE"));
   assert.ok(offerCreatePage.includes('["on-my-way",'));
-  assert.ok(offerCreatePage.includes('["ride-services",'));
-  assert.ok(offerCreatePage.includes('shortcutGuide && !editing && rideContext === "GENERAL"'));
+  assert.ok(offerCreatePage.includes('"ride-services",'));
+  assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
   assert.ok(offerCreatePage.includes("contextEstablished ? null : ("));
   assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
@@ -255,19 +262,13 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
   assert.ok(requestCreatePage.includes('label="Match Day direction"'));
   assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
   assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
-  assert.ok(requestCreatePage.includes('"Off The Game pickup"'));
   assert.ok(requestCreatePage.includes('{ id: "PLACE", title: "HOOMA Pitches" }'));
   assert.ok(requestCreatePage.includes('{ id: "EVENT", title: "Watch football event" }'));
   assert.ok(requestCreatePage.includes('{ id: "MANUAL", title: "Stadium" }'));
-  // To The Game restricts the destination to HOOMA pitches or a stadium; Off The Game restricts pickup.
+  // To The Game restricts the destination to a venue policy; Off The Game restricts pickup.
   assert.ok(requestCreatePage.includes('"pitchOrStadium"'));
-  assert.ok(destinationFields.includes('pitchOrStadium ? "HOOMA Pitches" : "Approved place"'));
-  assert.ok(destinationFields.includes('source={pitchOrStadium ? "pitches" : "places"}'));
-  assert.ok(destinationFields.includes('pitchOrStadium ? "Stadium" : "Custom destination"'));
-  // To The Game accepts only published Watch football events, labelled and loaded as such.
-  assert.ok(
-    destinationFields.includes('pitchOrStadium ? "Watch football event" : "Published event"'),
-  );
-  assert.ok(destinationFields.includes("eventDestinationEnabled ? ("));
-  assert.ok(destinationFields.includes('source={pitchOrStadium ? "watch" : "published"}'));
+  assert.ok(destinationFields.includes("function PitchOrStadiumDestination"));
+  assert.ok(destinationFields.includes('source="pitches"'));
+  assert.ok(destinationFields.includes('source="watch"'));
+  assert.ok(destinationFields.includes('label="Stadium name or location"'));
 });

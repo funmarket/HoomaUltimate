@@ -891,3 +891,65 @@
     font-size: 0.76rem;
   }
 }
+
+.ride-address-field {
+  position: relative;
+}
+
+.ride-address-field__row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ride-address-field__row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ride-address-field__map {
+  flex: 0 0 auto;
+  min-width: 64px;
+  min-height: 48px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ride-place-suggestions {
+  display: grid;
+  margin-top: 6px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-raised);
+  overflow: hidden;
+}
+
+.ride-place-suggestions .eyebrow {
+  margin: 0;
+  padding: 10px 14px 4px;
+  color: var(--hooma-palette-muted);
+}
+
+.ride-place-suggestion {
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--hooma-palette-outline);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ride-place-suggestion:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.ride-place-suggestion span {
+  color: var(--hooma-palette-muted);
+  font-size: 0.8rem;
+}
