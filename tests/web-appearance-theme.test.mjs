@@ -155,6 +155,22 @@ test("shared palette text and outlines contrast against the canvas, card and foo
   }
 });
 
+test("Graphite's decorative dividers stay distinct from accessible control outlines", () => {
+  const css = readFileSync(
+    new URL("../packages/ui/src/appearance/palettes.css", import.meta.url),
+    "utf8",
+  );
+  const graphite = css.match(
+    /:root\[data-theme="dark"\]\[data-appearance="graphite"\] \{([^}]+)\}/,
+  );
+  assert.ok(graphite);
+  assert.ok(
+    graphite.index > css.indexOf(':root[data-theme="dark"]:not([data-appearance="system"])'),
+  );
+  assert.match(graphite[1], /--app-line: #484848;/);
+  assert.match(graphite[1], /--hooma-palette-outline: #7d7d7d;/);
+});
+
 test("Teams keeps grouped tabs and uses the page canvas for its original filter fields", () => {
   const css = readFileSync(
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),

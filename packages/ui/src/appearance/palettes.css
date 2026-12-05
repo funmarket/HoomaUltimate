@@ -114,7 +114,7 @@
   --hooma-chrome-border: var(--hooma-palette-outline);
 }
 
-:root[data-appearance="graphite"] {
+:root[data-theme="dark"][data-appearance="graphite"] {
   --hooma-palette-surface: #212121;
   --hooma-palette-raised: #303030;
   --hooma-palette-text: #e5e5e5;
