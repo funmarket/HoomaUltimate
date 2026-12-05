@@ -29,9 +29,18 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
-/** Presentation-only marker from the On My Way shortcut; it changes guidance, never rules. */
-function isOnMyWayShortcut(): boolean {
-  return new URLSearchParams(window.location.search).get("shortcut") === "on-my-way";
+/**
+ * Presentation-only guidance from a Drive shortcut marker. It changes the copy shown on a new
+ * GENERAL offer, never the form rules or the server contract.
+ */
+const SHORTCUT_GUIDANCE = new Map<string, string>([
+  ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
+  ["ride-services", "Offer transportation to people who need a ride."],
+]);
+
+function shortcutGuidanceFromQuery(): string | undefined {
+  const shortcut = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  return SHORTCUT_GUIDANCE.get(shortcut);
 }
 
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
@@ -39,7 +48,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
-  const [onMyWay] = useState(isOnMyWayShortcut);
+  const [shortcutGuide] = useState(shortcutGuidanceFromQuery);
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
@@ -280,10 +289,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           </section>
         ) : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            {onMyWay && !editing && rideContext === "GENERAL" ? (
-              <p className="ride-shortcut-guidance">
-                You are already planning a journey. Share the seats you have available for it.
-              </p>
+            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
+              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
             ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>

@@ -84,6 +84,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "services",
       title: "Offer Ride Services",
       copy: "Offer transportation",
+      href: "/rides/offers/new?context=GENERAL&shortcut=ride-services",
       icon: <CarIcon size={ICON_SIZE} />,
     },
   ];
