@@ -6,6 +6,7 @@ import type {
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
+  RidePickupInput,
   RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
@@ -149,8 +150,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickupAreaLabel("");
     setPickupLocation(null);
     setPickupPlaceId("");
+    setPickupEventId("");
   }
   const [pickupPlaceId, setPickupPlaceId] = useState("");
+  const [pickupEventId, setPickupEventId] = useState("");
   function chooseDirection(next: "TO" | "FROM") {
     setDirection(next);
     setPickupKind("PITCH");
@@ -158,6 +161,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickupAreaLabel("");
     setPickupLocation(null);
     setPickupPlaceId("");
+    setPickupEventId("");
   }
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
@@ -212,6 +216,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         );
         setPickupAreaLabel(request.pickupAreaLabel);
         setPickupLocation(request.pickupLocation ?? null);
+        setPickupPlaceId(request.pickupPlaceId ?? "");
+        setPickupEventId(request.pickupEventId ?? "");
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
         setExpiresAt(dateTimeInputValueFromIso(request.expiresAt));
         setPassengerCount(String(request.passengerCount));
@@ -340,6 +346,13 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     }
   }
 
+  /** A canonical Place or Event pickup is sent as a reference; a manual point is sent as its location. */
+  function pickupSubmission(): RidePickupInput | null {
+    if (pickupPlaceId) return { type: "PLACE", placeId: pickupPlaceId };
+    if (pickupEventId) return { type: "EVENT", eventId: pickupEventId };
+    return pickupLocation;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
@@ -354,7 +367,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         context: rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
-        pickupLocation,
+        pickupLocation: pickupSubmission(),
         desiredDepartureAt: toIsoDateTime(desiredDepartureAt),
         passengerCount: Number(passengerCount),
         compensationTerms: buildRideRequestCompensationTerms(compensation),
@@ -376,6 +389,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           } satisfies RideRequestUpdateInput)
         : await api.createRequest({
             ...baseInput,
+            ...(matchDay ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
             audience: buildRideRequestAudience(
               writableAudienceChoice(audienceChoice),
               selectedCommunityId,
@@ -531,6 +545,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   onChange={(place) => {
                     const pickup = pickupFromPlace(place);
                     setPickupPlaceId(place?.id ?? "");
+                    setPickupEventId("");
                     setPickupAreaLabel(pickup.areaLabel);
                     setPickupLocation(pickup.location);
                   }}
@@ -552,7 +567,11 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   <RidePrivateLocationSelector
                     title="Private pickup point"
                     value={pickupLocation}
-                    onChange={setPickupLocation}
+                    onChange={(location) => {
+                      setPickupLocation(location);
+                      setPickupPlaceId("");
+                      setPickupEventId("");
+                    }}
                   />
                 </>
               )}

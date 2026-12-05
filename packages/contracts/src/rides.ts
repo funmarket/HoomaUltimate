@@ -14,6 +14,20 @@ const privateLocationSchema = z
   .strict();
 
 export const ridePrivateLocationInputSchema = privateLocationSchema;
+
+/**
+ * A pickup or origin supplied as a canonical reference. The server resolves it to the
+ * private coordinate fields and stores only the reference for provenance.
+ */
+export const ridePickupReferenceInputSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("PLACE"), placeId: z.string().trim().min(1) }).strict(),
+  z.object({ type: z.literal("EVENT"), eventId: z.string().trim().min(1) }).strict(),
+]);
+
+export const ridePickupInputSchema = z.union([
+  ridePrivateLocationInputSchema,
+  ridePickupReferenceInputSchema,
+]);
 export const ridePrivateLocationSchema = privateLocationSchema;
 export const rideLocationSearchResultSchema = privateLocationSchema;
 export const rideLocationSearchInputSchema = z
@@ -45,6 +59,9 @@ export const rideVehiclePhotoCleanupPayloadSchema = z.union([
 ]);
 
 export const rideContextSchema = z.enum(["MATCHDAY", "GENERAL"]);
+
+/** Match Day journey direction. Set at creation only; it is immutable afterwards. */
+export const rideMatchDayLegSchema = z.enum(["TO_GAME", "OFF_GAME"]);
 
 export const rideCompensationBasisSchema = z.enum(["PER_SEAT", "TOTAL"]);
 
@@ -165,7 +182,8 @@ export const rideOfferCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   originAreaLabel: areaLabelSchema,
-  originLocation: ridePrivateLocationInputSchema.nullable().optional(),
+  originLocation: ridePickupInputSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.optional(),
   departureAt: z.string().datetime(),
   totalSeats: z.number().int().positive(),
   compensationTerms: rideOfferCompensationTermsSchema.default({ type: "FREE" }),
@@ -176,7 +194,11 @@ export const rideOfferCreateSchema = z.object({
   waypoints: z.array(rideWaypointInputSchema).max(20).optional().default([]),
 });
 
-export const rideOfferUpdateSchema = rideOfferCreateSchema.partial();
+// A journey leg is established at creation. Any update that sets, changes or removes it is rejected.
+export const rideOfferUpdateSchema = rideOfferCreateSchema
+  .omit({ matchDayLeg: true })
+  .extend({ matchDayLeg: z.never().optional() })
+  .partial();
 
 export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
 
@@ -207,7 +229,8 @@ export const rideRequestCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   pickupAreaLabel: areaLabelSchema,
-  pickupLocation: ridePrivateLocationInputSchema.nullable().optional(),
+  pickupLocation: ridePickupInputSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.optional(),
   desiredDepartureAt: z.string().datetime(),
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
@@ -216,7 +239,10 @@ export const rideRequestCreateSchema = z.object({
   audience: rideRequestAudienceCommandSchema.default({ scope: "GLOBAL" }),
 });
 
-export const rideRequestUpdateSchema = rideRequestCreateSchema.partial();
+export const rideRequestUpdateSchema = rideRequestCreateSchema
+  .omit({ matchDayLeg: true })
+  .extend({ matchDayLeg: z.never().optional() })
+  .partial();
 
 export const rideParticipationRequestSchema = z.object({
   seatCount: z.number().int().positive(),
@@ -330,6 +356,9 @@ export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
     .nullable()
     .optional(),
   originLocation: ridePrivateLocationSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.nullable(),
+  originPlaceId: idSchema.nullable(),
+  originEventId: idSchema.nullable(),
 });
 
 export const publicRideRequestSchema = z.object({
@@ -371,6 +400,9 @@ export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
     .nullable()
     .optional(),
   pickupLocation: ridePrivateLocationSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.nullable(),
+  pickupPlaceId: idSchema.nullable(),
+  pickupEventId: idSchema.nullable(),
 });
 
 export const publicRideOfferListSchema = z.object({
@@ -455,6 +487,8 @@ export type RideRequestUpdateInput = z.input<typeof rideRequestUpdateSchema>;
 export type RideParticipationRequestInput = z.infer<typeof rideParticipationRequestSchema>;
 export type RideMeetingPointInput = z.infer<typeof rideMeetingPointInputSchema>;
 export type RidePrivateLocation = z.infer<typeof ridePrivateLocationSchema>;
+export type RidePickupInput = z.input<typeof ridePickupInputSchema>;
+export type RideMatchDayLeg = z.infer<typeof rideMatchDayLegSchema>;
 export type RideLocationSearchResult = z.infer<typeof rideLocationSearchResultSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;

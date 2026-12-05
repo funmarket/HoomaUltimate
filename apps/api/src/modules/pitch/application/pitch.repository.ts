@@ -59,6 +59,8 @@ export type PitchRevisionSubmissionOutcome =
 
 export interface PitchRepository {
   listApproved(): Promise<readonly PublicPitch[]>;
+  /** Returns the subset of the given Place IDs that are approved, registered pitches. */
+  filterApprovedPlaceIds(placeIds: readonly string[]): Promise<readonly string[]>;
   getApprovedByPlace(placeId: string): Promise<PublicPitch | null>;
   suggestPlace(
     userId: string,

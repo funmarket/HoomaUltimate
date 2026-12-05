@@ -256,5 +256,10 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
   assert.ok(destinationFields.includes('pitchOrStadium ? "HOOMA Pitches" : "Approved place"'));
   assert.ok(destinationFields.includes('source={pitchOrStadium ? "pitches" : "places"}'));
   assert.ok(destinationFields.includes('pitchOrStadium ? "Stadium" : "Custom destination"'));
-  assert.ok(destinationFields.includes("eventDestinationEnabled && !pitchOrStadium"));
+  // To The Game accepts only published Watch football events, labelled and loaded as such.
+  assert.ok(
+    destinationFields.includes('pitchOrStadium ? "Watch football event" : "Published event"'),
+  );
+  assert.ok(destinationFields.includes("eventDestinationEnabled ? ("));
+  assert.ok(destinationFields.includes("watchEvents.items"));
 });

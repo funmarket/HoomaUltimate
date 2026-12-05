@@ -4,6 +4,7 @@ import type {
   RideCommunitySummary,
 } from "../application/ride-community-membership.reader.js";
 import type {
+  RideCanonicalPlaceReference,
   RideDestinationMapLocationReader,
   RideDestinationEventReference,
   RideDestinationPlaceReference,
@@ -26,10 +27,25 @@ export class PrismaRideReferenceReader
   ): Promise<RideDestinationEventReference | null> {
     const event = await this.db.event.findUnique({
       where: { id: eventId },
-      select: { id: true, title: true, startsAt: true, status: true },
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        status: true,
+        type: true,
+        place: { select: canonicalPlaceSelect },
+      },
     });
+    if (!event) return null;
 
-    return event;
+    return {
+      id: event.id,
+      title: event.title,
+      startsAt: event.startsAt,
+      status: event.status,
+      type: event.type,
+      venue: event.place ? eligibleCanonicalPlace(event.place) : null,
+    };
   }
 
   async resolveRideDestinationPlace(
@@ -37,11 +53,28 @@ export class PrismaRideReferenceReader
   ): Promise<RideDestinationPlaceReference | null> {
     const place = await this.db.place.findFirst({
       where: { id: placeId, moderationStatus: "APPROVED", archivedAt: null },
-      select: { id: true, name: true, city: true, houma: true },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        city: true,
+        houma: true,
+        latitude: true,
+        longitude: true,
+      },
     });
     if (!place) return null;
 
-    return { ...place, status: "APPROVED" };
+    return {
+      id: place.id,
+      name: place.name,
+      address: place.address,
+      city: place.city,
+      houma: place.houma,
+      latitude: decimalCoordinate(place.latitude),
+      longitude: decimalCoordinate(place.longitude),
+      status: "APPROVED",
+    };
   }
 
   async resolvePublicRideDestinationMapLocation(offerId: string) {
@@ -130,6 +163,39 @@ export class PrismaRideReferenceReader
     });
     return membership !== null;
   }
+}
+
+const canonicalPlaceSelect = {
+  id: true,
+  name: true,
+  address: true,
+  latitude: true,
+  longitude: true,
+  moderationStatus: true,
+  archivedAt: true,
+} as const;
+
+function eligibleCanonicalPlace(place: {
+  readonly id: string;
+  readonly name: string;
+  readonly address: string;
+  readonly latitude: { toNumber(): number } | null;
+  readonly longitude: { toNumber(): number } | null;
+  readonly moderationStatus: string;
+  readonly archivedAt: Date | null;
+}): RideCanonicalPlaceReference | null {
+  if (place.moderationStatus !== "APPROVED" || place.archivedAt !== null) return null;
+  return {
+    id: place.id,
+    name: place.name,
+    address: place.address,
+    latitude: decimalCoordinate(place.latitude),
+    longitude: decimalCoordinate(place.longitude),
+  };
+}
+
+function decimalCoordinate(value: { toNumber(): number } | null): number | null {
+  return value === null ? null : value.toNumber();
 }
 
 function publicMapLocation(

@@ -13,7 +13,6 @@ import type {
   RideMeetingPointInput,
   RideOfferCreateInput,
   RideOfferStatus,
-  RideOfferUpdateInput,
   RideParticipation,
   RideParticipationForPassenger,
   RideParticipationForPassengerList,
@@ -25,20 +24,27 @@ import type {
   RideRequestForOwner,
   RideRequestForOwnerList,
   RideRequestStatus,
-  RideRequestUpdateInput,
+  RideDestinationInput,
   RideWaypoint,
+  RidePickupInput,
 } from "@hooma/contracts/rides";
 import type {
   RideMeetingPointRepository,
+  RideOfferCreateRecord,
+  RideOfferJourneyState,
   RideOfferListInput,
   RideOfferForOwnerRecord,
   RideOfferRepository,
+  RideOfferUpdateRecord,
   RideParticipationRepository,
 } from "../application/ride-offer.repository.js";
 import type {
   RideCommunityRequestListInput,
+  RideRequestCreateRecord,
+  RideRequestJourneyState,
   RideRequestListInput,
   RideRequestRepository,
+  RideRequestUpdateRecord,
 } from "../application/ride-request.repository.js";
 import {
   activeMembershipCommunities,
@@ -120,6 +126,9 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   ...publicRideOfferSelect,
   customDestinationLatitude: true,
   customDestinationLongitude: true,
+  matchDayLeg: true,
+  originPlaceId: true,
+  originEventId: true,
   originLocationLabel: true,
   originLatitude: true,
   originLongitude: true,
@@ -167,6 +176,9 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   ...publicRideRequestSelect,
   customDestinationLatitude: true,
   customDestinationLongitude: true,
+  matchDayLeg: true,
+  pickupPlaceId: true,
+  pickupEventId: true,
   pickupLocationLabel: true,
   pickupLatitude: true,
   pickupLongitude: true,
@@ -359,17 +371,20 @@ export class PrismaRideOfferRepository
 
   async create(
     driverUserId: string,
-    input: RideOfferCreateInput,
+    input: RideOfferCreateRecord,
   ): Promise<RideOfferForOwnerRecord> {
     const created = await this.db.rideOffer.create({
       data: {
         driverUserId,
         context: input.context ?? "MATCHDAY",
+        matchDayLeg: input.matchDayLeg ?? null,
         ...rideDestinationData(input.destination),
         originAreaLabel: input.originAreaLabel,
         originLocationLabel: input.originLocation?.label ?? null,
         originLatitude: input.originLocation?.latitude ?? null,
         originLongitude: input.originLocation?.longitude ?? null,
+        originPlaceId: input.originPlaceId ?? null,
+        originEventId: input.originEventId ?? null,
         departureAt: new Date(input.departureAt),
         totalSeats: input.totalSeats,
         ...offerCompensationData(input.compensationTerms ?? { type: "FREE" }),
@@ -385,10 +400,40 @@ export class PrismaRideOfferRepository
     return serializeOwnerRideOffer(created);
   }
 
+  async getJourneyState(
+    rideOfferId: string,
+    driverUserId: string,
+  ): Promise<RideOfferJourneyState | null> {
+    const row = await this.db.rideOffer.findFirst({
+      where: { id: rideOfferId, driverUserId },
+      select: {
+        context: true,
+        matchDayLeg: true,
+        eventId: true,
+        destinationPlaceId: true,
+        customDestinationLabel: true,
+        customDestinationLatitude: true,
+        customDestinationLongitude: true,
+        originPlaceId: true,
+        originEventId: true,
+        originLocationLabel: true,
+        originLatitude: true,
+        originLongitude: true,
+      },
+    });
+    if (!row) return null;
+    return {
+      context: row.context,
+      matchDayLeg: row.matchDayLeg,
+      destination: storedDestination(row),
+      pickup: storedPickup(row),
+    };
+  }
+
   async update(
     rideOfferId: string,
     driverUserId: string,
-    input: RideOfferUpdateInput,
+    input: RideOfferUpdateRecord,
   ): Promise<RideOfferForOwnerRecord | null> {
     return this.db.$transaction(async (tx) => {
       const existing = await lockRideOffer(tx, rideOfferId);
@@ -872,7 +917,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
 
   async create(
     requesterUserId: string,
-    input: RideRequestCreateInput,
+    input: RideRequestCreateRecord,
   ): Promise<RideRequestForOwner> {
     return this.db.$transaction(async (tx) => {
       const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
@@ -880,11 +925,14 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         data: {
           requesterUserId,
           context: input.context ?? "MATCHDAY",
+          matchDayLeg: input.matchDayLeg ?? null,
           ...rideDestinationData(input.destination),
           pickupAreaLabel: input.pickupAreaLabel,
           pickupLocationLabel: input.pickupLocation?.label ?? null,
           pickupLatitude: input.pickupLocation?.latitude ?? null,
           pickupLongitude: input.pickupLocation?.longitude ?? null,
+          pickupPlaceId: input.pickupPlaceId ?? null,
+          pickupEventId: input.pickupEventId ?? null,
           desiredDepartureAt: new Date(input.desiredDepartureAt),
           passengerCount: input.passengerCount,
           ...requestCompensationData(input.compensationTerms ?? { type: "FREE" }),
@@ -902,10 +950,46 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     });
   }
 
+  async getJourneyState(
+    rideRequestId: string,
+    requesterUserId: string,
+  ): Promise<RideRequestJourneyState | null> {
+    const row = await this.db.rideRequest.findFirst({
+      where: { id: rideRequestId, requesterUserId },
+      select: {
+        context: true,
+        matchDayLeg: true,
+        eventId: true,
+        destinationPlaceId: true,
+        customDestinationLabel: true,
+        customDestinationLatitude: true,
+        customDestinationLongitude: true,
+        pickupPlaceId: true,
+        pickupEventId: true,
+        pickupLocationLabel: true,
+        pickupLatitude: true,
+        pickupLongitude: true,
+      },
+    });
+    if (!row) return null;
+    return {
+      context: row.context,
+      matchDayLeg: row.matchDayLeg,
+      destination: storedDestination(row),
+      pickup: storedPickup({
+        originPlaceId: row.pickupPlaceId,
+        originEventId: row.pickupEventId,
+        originLocationLabel: row.pickupLocationLabel,
+        originLatitude: row.pickupLatitude,
+        originLongitude: row.pickupLongitude,
+      }),
+    };
+  }
+
   async update(
     rideRequestId: string,
     requesterUserId: string,
-    input: RideRequestUpdateInput,
+    input: RideRequestUpdateRecord,
   ): Promise<RideRequestForOwner | null> {
     return this.db.$transaction(async (tx) => {
       const locked = await lockRideRequest(tx, rideRequestId);
@@ -932,6 +1016,8 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
                 pickupLocationLabel: input.pickupLocation?.label ?? null,
                 pickupLatitude: input.pickupLocation?.latitude ?? null,
                 pickupLongitude: input.pickupLocation?.longitude ?? null,
+                pickupPlaceId: input.pickupPlaceId ?? null,
+                pickupEventId: input.pickupEventId ?? null,
               }
             : {}),
           ...(input.desiredDepartureAt !== undefined
@@ -982,6 +1068,42 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       return serializeOwnerRideRequest(updated);
     });
   }
+}
+
+/** Maps the stored destination columns back to the contract input shape. */
+function storedDestination(row: {
+  readonly eventId: string | null;
+  readonly destinationPlaceId: string | null;
+  readonly customDestinationLabel: string | null;
+  readonly customDestinationLatitude: Prisma.Decimal | null;
+  readonly customDestinationLongitude: Prisma.Decimal | null;
+}): RideDestinationInput {
+  if (row.eventId !== null) return { type: "EVENT", eventId: row.eventId };
+  if (row.destinationPlaceId !== null) return { type: "PLACE", placeId: row.destinationPlaceId };
+  return {
+    type: "CUSTOM",
+    customDestinationLabel: row.customDestinationLabel ?? "",
+    latitude: row.customDestinationLatitude?.toNumber() ?? null,
+    longitude: row.customDestinationLongitude?.toNumber() ?? null,
+  };
+}
+
+/** Maps stored pickup or origin provenance back to the contract input shape. */
+function storedPickup(row: {
+  readonly originPlaceId: string | null;
+  readonly originEventId: string | null;
+  readonly originLocationLabel: string | null;
+  readonly originLatitude: Prisma.Decimal | null;
+  readonly originLongitude: Prisma.Decimal | null;
+}): RidePickupInput | null {
+  if (row.originPlaceId !== null) return { type: "PLACE", placeId: row.originPlaceId };
+  if (row.originEventId !== null) return { type: "EVENT", eventId: row.originEventId };
+  if (row.originLatitude === null || row.originLongitude === null) return null;
+  return {
+    label: row.originLocationLabel ?? "",
+    latitude: row.originLatitude.toNumber(),
+    longitude: row.originLongitude.toNumber(),
+  };
 }
 
 function rideDestinationData(
@@ -1115,6 +1237,9 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
       row.originLatitude,
       row.originLongitude,
     ),
+    matchDayLeg: row.matchDayLeg,
+    originPlaceId: row.originPlaceId,
+    originEventId: row.originEventId,
     driverUserId: row.driverUserId,
     participations: row.participations.map(serializeRideParticipation),
   };
@@ -1146,6 +1271,9 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
       row.pickupLatitude,
       row.pickupLongitude,
     ),
+    matchDayLeg: row.matchDayLeg,
+    pickupPlaceId: row.pickupPlaceId,
+    pickupEventId: row.pickupEventId,
     requesterUserId: row.requesterUserId,
     audience:
       row.audienceScope === "GLOBAL"

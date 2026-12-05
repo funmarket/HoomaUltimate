@@ -143,7 +143,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setSaving(true);
     setError("");
     try {
-      const baseInput: RideOfferCreateInput = {
+      // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
+      const baseInput: Omit<RideOfferCreateInput, "matchDayLeg"> = {
         context: rideContext,
         destination: destinationInput(destination),
         originAreaLabel: originAreaLabel.trim(),

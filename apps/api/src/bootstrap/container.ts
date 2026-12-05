@@ -475,6 +475,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userPresentationReader,
     rideVehiclePhotoRepository,
     storage,
+    approvedPitchReader,
     rideLocationProvider,
     rideReferenceReader,
   );

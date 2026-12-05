@@ -44,7 +44,8 @@ export function RideDestinationFields({
     void Promise.all([playApi.openMatches(), eventApi.publicWatch()])
       .then(([playEvents, watchEvents]) => {
         if (!active) return;
-        setEvents([...playEvents.items, ...watchEvents.items]);
+        // Match Day To The Game destinations accept only published Watch football events.
+        setEvents(pitchOrStadium ? watchEvents.items : [...playEvents.items, ...watchEvents.items]);
       })
       .catch(() => {
         if (!active) return;
@@ -56,7 +57,7 @@ export function RideDestinationFields({
     return () => {
       active = false;
     };
-  }, [destination.type, eventApi, eventDestinationEnabled, playApi]);
+  }, [destination.type, eventApi, eventDestinationEnabled, pitchOrStadium, playApi]);
 
   function setType(type: RideDestinationInput["type"]) {
     setPickerOpen(false);
@@ -85,8 +86,10 @@ export function RideDestinationFields({
             onChange={(event) => setType(event.target.value as RideDestinationInput["type"])}
           >
             <option value="CUSTOM">{pitchOrStadium ? "Stadium" : "Custom destination"}</option>
-            {eventDestinationEnabled && !pitchOrStadium ? (
-              <option value="EVENT">Published event</option>
+            {eventDestinationEnabled ? (
+              <option value="EVENT">
+                {pitchOrStadium ? "Watch football event" : "Published event"}
+              </option>
             ) : null}
             <option value="PLACE">{pitchOrStadium ? "HOOMA Pitches" : "Approved place"}</option>
           </select>
@@ -95,7 +98,7 @@ export function RideDestinationFields({
 
       {destination.type === "EVENT" && eventDestinationEnabled ? (
         <label className="ride-field">
-          <span>Published event</span>
+          <span>{pitchOrStadium ? "Watch football event" : "Published event"}</span>
           <select
             value={destination.eventId}
             onChange={(event) => onChange({ ...destination, eventId: event.target.value })}
