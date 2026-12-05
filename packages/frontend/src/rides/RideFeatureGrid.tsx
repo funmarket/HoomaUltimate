@@ -80,6 +80,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "pickmeup",
       title: "Pick Me Up",
       copy: "Current GPS pickup",
+      href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
       icon: <CrosshairIcon size={ICON_SIZE} />,
     },
     {

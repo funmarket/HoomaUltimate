@@ -134,14 +134,8 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
   assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
 
-  // Cards whose distinctive rule is not enforceable yet carry no link.
-  for (const id of ["pickmeup"]) {
-    const block = grid.slice(
-      grid.indexOf(`id: "${id}"`),
-      grid.indexOf("},", grid.indexOf(`id: "${id}"`)),
-    );
-    assert.doesNotMatch(block, /href:/, `${id} must stay unlinked`);
-  }
+  // Pick Me Up links into the existing Ride request form with its current-location shortcut.
+  assert.match(grid, /shortcut=pick-me-up/);
   assert.match(grid, /Coming soon/);
 
   // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.

@@ -22,6 +22,7 @@ const rideApprovedPlaceSelect = await readFile(
   "packages/frontend/src/rides/RideApprovedPlaceSelect.tsx",
   "utf8",
 );
+const rideEventSelect = await readFile("packages/frontend/src/rides/RideEventSelect.tsx", "utf8");
 const rideDestinationFields = await readFile(
   "packages/frontend/src/rides/RideDestinationFields.tsx",
   "utf8",
@@ -73,8 +74,10 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.match(rideOfferDetailPage, /getMeetingPoint/);
   assert.match(rideOfferDetailPage, /Request participation/);
   assert.match(rideOfferDetailPage, /Private meeting point/);
-  assert.match(rideDestinationFields, /playApi\.openMatches\(\)/);
-  assert.match(rideDestinationFields, /publicWatch\(\)/);
+  // Published Event loading is owned by the shared RideEventSelect used by destinations and pickups.
+  assert.match(rideEventSelect, /playApi\.openMatches\(\)/);
+  assert.match(rideEventSelect, /publicWatch\(\)/);
+  assert.match(rideDestinationFields, /RideEventSelect/);
   assert.match(rideDestinationFields, /RideApprovedPlaceSelect/);
   assert.match(rideApprovedPlaceSelect, /placesApi\s*\.\s*list\(\)/);
   assert.doesNotMatch(rideDestinationFields, /publicPlay\(\)/);

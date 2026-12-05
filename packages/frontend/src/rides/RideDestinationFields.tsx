@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import type { PublicEvent } from "@hooma/contracts/events";
 import type { RideContext, RideDestinationInput } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
-import { createEventApi } from "../events/api";
-import { createPlayApi } from "../events/play-api";
 import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
+import { RideChoiceSwitch } from "./RideChoiceSwitch";
+import { RideEventSelect } from "./RideEventSelect";
 import { createRideApi } from "./api";
 import { emptyDestination, type DestinationFormState } from "./ride-view-model";
 
@@ -21,43 +20,22 @@ export function RideDestinationFields({
   readonly context?: RideContext;
   readonly destination: DestinationFormState;
   readonly onChange: (destination: DestinationFormState) => void;
-  /** "fixedPlace": the destination is an approved HOOMA place and the type selector is not shown. "pitchOrStadium": a registered HOOMA pitch or a located stadium. */
-  readonly destinationPolicy?: "fixedPlace" | "pitchOrStadium" | undefined;
+  /**
+   * "placeOrEvent": a HOOMA Places destination, an approved Place or a published Event, chosen
+   * with a two-option switch. "pitchOrStadium": a Match Day To The Game destination, a registered
+   * HOOMA pitch, a published Watch football event or a located stadium.
+   */
+  readonly destinationPolicy?: "placeOrEvent" | "pitchOrStadium" | undefined;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
-  const eventApi = useMemo(() => createEventApi(transport), [transport]);
-  const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [eventsLoading, setEventsLoading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const eventDestinationEnabled = context !== "GENERAL";
   const pitchOrStadium = destinationPolicy === "pitchOrStadium";
-
-  useEffect(() => {
-    if (destination.type !== "EVENT" || !eventDestinationEnabled) {
-      setEventsLoading(false);
-      return;
-    }
-    let active = true;
-    setEventsLoading(true);
-    void Promise.all([playApi.openMatches(), eventApi.publicWatch()])
-      .then(([playEvents, watchEvents]) => {
-        if (!active) return;
-        // Match Day To The Game destinations accept only published Watch football events.
-        setEvents(pitchOrStadium ? watchEvents.items : [...playEvents.items, ...watchEvents.items]);
-      })
-      .catch(() => {
-        if (!active) return;
-        setEvents([]);
-      })
-      .finally(() => {
-        if (active) setEventsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [destination.type, eventApi, eventDestinationEnabled, pitchOrStadium, playApi]);
+  const placeOrEvent = destinationPolicy === "placeOrEvent";
+  // Ordinary GENERAL rides offer no Event destination. A stored Event destination stays visible
+  // when edited, so an existing reference is never silently replaced.
+  const eventDestinationEnabled =
+    context !== "GENERAL" || placeOrEvent || destination.type === "EVENT";
 
   function setType(type: RideDestinationInput["type"]) {
     setPickerOpen(false);
@@ -65,20 +43,24 @@ export function RideDestinationFields({
   }
 
   useEffect(() => {
-    if (destinationPolicy === "fixedPlace" && destination.type !== "PLACE") {
+    if (placeOrEvent && destination.type !== "PLACE" && destination.type !== "EVENT") {
       onChange({ ...emptyDestination, type: "PLACE" });
     }
-  }, [destination.type, destinationPolicy, onChange]);
-
-  useEffect(() => {
-    if (destination.type === "EVENT" && !eventDestinationEnabled) {
-      setType("CUSTOM");
-    }
-  }, [destination.type, eventDestinationEnabled]);
+  }, [destination.type, placeOrEvent, onChange]);
 
   return (
     <div className="ride-form__destination">
-      {destinationPolicy === "fixedPlace" ? null : (
+      {placeOrEvent ? (
+        <RideChoiceSwitch
+          label="HOOMA Places destination"
+          selectedId={destination.type === "EVENT" ? "EVENT" : "PLACE"}
+          options={[
+            { id: "PLACE", title: "Approved place" },
+            { id: "EVENT", title: "Published event" },
+          ]}
+          onSelect={(id) => setType(id === "EVENT" ? "EVENT" : "PLACE")}
+        />
+      ) : (
         <label className="ride-field">
           <span>Destination type</span>
           <select
@@ -97,23 +79,12 @@ export function RideDestinationFields({
       )}
 
       {destination.type === "EVENT" && eventDestinationEnabled ? (
-        <label className="ride-field">
-          <span>{pitchOrStadium ? "Watch football event" : "Published event"}</span>
-          <select
-            value={destination.eventId}
-            onChange={(event) => onChange({ ...destination, eventId: event.target.value })}
-            required
-          >
-            <option value="">
-              {eventsLoading ? "Loading events..." : "Choose a published event"}
-            </option>
-            {events.map((eventItem) => (
-              <option key={eventItem.id} value={eventItem.id}>
-                {eventLabel(eventItem)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <RideEventSelect
+          source={pitchOrStadium ? "watch" : "published"}
+          label={pitchOrStadium ? "Watch football event" : "Published event"}
+          value={destination.eventId}
+          onChange={(eventItem) => onChange({ ...destination, eventId: eventItem?.id ?? "" })}
+        />
       ) : null}
 
       {destination.type === "PLACE" ? (
@@ -187,15 +158,4 @@ export function RideDestinationFields({
       ) : null}
     </div>
   );
-}
-
-function eventLabel(eventItem: PublicEvent): string {
-  const when = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(eventItem.startsAt));
-  const place = eventItem.place?.name ?? eventItem.venueName ?? eventItem.address;
-  return [eventItem.title, when, place].filter(Boolean).join(" - ");
 }

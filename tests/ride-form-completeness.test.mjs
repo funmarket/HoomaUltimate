@@ -152,9 +152,12 @@ test("Ride offer list reads explicit context query while generic offers stay unf
 
 test("GENERAL Ride destination hides Event while MATCHDAY can use Event Place Custom", () => {
   assert.match(destinationFields, /context\?: RideContext/);
-  assert.match(destinationFields, /const eventDestinationEnabled = context !== "GENERAL"/);
+  assert.match(
+    destinationFields,
+    /const eventDestinationEnabled =\s*context !== "GENERAL" \|\| placeOrEvent \|\| destination\.type === "EVENT"/,
+  );
   assert.match(destinationFields, /eventDestinationEnabled \? \(/);
-  assert.match(destinationFields, /destination\.type === "EVENT" && !eventDestinationEnabled/);
+  assert.match(destinationFields, /destination\.type === "EVENT" && eventDestinationEnabled/);
 });
 
 test("Ride compensation presentation uses deterministic currency exponents", () => {
@@ -225,8 +228,8 @@ test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From m
   assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
   // Ride To: destination is preset to an approved place and the type selector is hidden.
   assert.ok(requestCreatePage.includes("destinationPolicy={destinationPolicy}"));
-  assert.ok(requestCreatePage.includes('"fixedPlace"'));
-  assert.ok(destinationFields.includes('destinationPolicy === "fixedPlace" ? null'));
+  assert.ok(requestCreatePage.includes('"placeOrEvent"'));
+  assert.ok(destinationFields.includes('destinationPolicy === "placeOrEvent"'));
   // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
   assert.ok(requestCreatePage.includes("label={placeLabel}"));
   assert.ok(requestCreatePage.includes("requireCoordinates"));
@@ -248,9 +251,10 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
   assert.ok(requestCreatePage.includes('label="Match Day direction"'));
   assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
   assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
-  assert.ok(requestCreatePage.includes('label="Off The Game pickup"'));
-  assert.ok(requestCreatePage.includes('{ id: "PITCH", title: "HOOMA Pitches" }'));
-  assert.ok(requestCreatePage.includes('{ id: "STADIUM", title: "Stadium" }'));
+  assert.ok(requestCreatePage.includes('"Off The Game pickup"'));
+  assert.ok(requestCreatePage.includes('{ id: "PLACE", title: "HOOMA Pitches" }'));
+  assert.ok(requestCreatePage.includes('{ id: "EVENT", title: "Watch football event" }'));
+  assert.ok(requestCreatePage.includes('{ id: "MANUAL", title: "Stadium" }'));
   // To The Game restricts the destination to HOOMA pitches or a stadium; Off The Game restricts pickup.
   assert.ok(requestCreatePage.includes('"pitchOrStadium"'));
   assert.ok(destinationFields.includes('pitchOrStadium ? "HOOMA Pitches" : "Approved place"'));
@@ -261,5 +265,5 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
     destinationFields.includes('pitchOrStadium ? "Watch football event" : "Published event"'),
   );
   assert.ok(destinationFields.includes("eventDestinationEnabled ? ("));
-  assert.ok(destinationFields.includes("watchEvents.items"));
+  assert.ok(destinationFields.includes('source={pitchOrStadium ? "watch" : "published"}'));
 });
