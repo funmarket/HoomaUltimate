@@ -113,3 +113,20 @@
   --hooma-chrome-muted: var(--hooma-palette-muted);
   --hooma-chrome-border: var(--hooma-palette-outline);
 }
+
+:root[data-appearance="graphite"] {
+  --hooma-palette-surface: #212121;
+  --hooma-palette-raised: #303030;
+  --hooma-palette-text: #e5e5e5;
+  --hooma-palette-muted: #bdbdbd;
+  --hooma-palette-info: #83a9ec;
+  --hooma-palette-outline: #7d7d7d;
+  --hooma-palette-accent: #65cba5;
+  --hooma-palette-focus: #bd9ae7;
+  --hooma-ui-outline-hover: var(--hooma-palette-focus);
+  /* Decorative dividers are quieter than the borders that identify controls. */
+  --app-line: #484848;
+  --app-positive: var(--hooma-palette-accent);
+  --app-people-blue: var(--hooma-palette-info);
+  --app-warning: #e6bd69;
+}

@@ -268,7 +268,8 @@ The product-owner-approved app-wide visual foundation is canonical here. New or 
 - pages may scroll vertically and repeatable rails may scroll horizontally; meaningful copy, controls, and cards must not be shrunk merely to fit one viewport.
 
 The shared appearance selector exposes System (HOOMA's black default, independent of the device),
-white Light, EVOLVE Green, Pillars Dark and Carbon Dark. The standalone Pitch Black / Gold
+white Light, EVOLVE Green, Pillars Dark, Carbon Dark and Graphite. Graphite uses a charcoal
+canvas and layered grey surfaces, neutral text, and muted semantic accents. The standalone Pitch Black / Gold
 selection is retired; a saved legacy dark choice falls back to System. Palettes supply color roles,
 not different layouts, content or application behavior. Standard shared actions use a transparent
 interior, a thin outline and visible keyboard focus; selected controls have a cue other than color
@@ -284,7 +285,7 @@ keeps its original layout and uses a football-green surface in dark appearances 
 neutral in Light. Its fields use the page canvas, not the panel color. Teams keeps its grouped
 rectangular tabs and Play keeps its original grouped pill tabs. EVOLVE Green uses white labels
 on green-tinted active controls, with green reserved for their accent and selected state.
-All five modes must use the same component styles for ordinary controls and surfaces. Palettes
+All six modes must use the same component styles for ordinary controls and surfaces. Palettes
 supply paired background, label, outline and focus roles; changing the palette must not change
 only half of a control’s color pair. Light is a palette, not a second component stylesheet. Keep
 deliberate artwork treatments with their owners and independent of the active theme.

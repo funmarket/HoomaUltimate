@@ -47,6 +47,7 @@ test("the synchronous appearance owner restores every palette and migrates the r
     "evolve-green": "#080f0b",
     "pillars-dark": "#0b0f11",
     "carbon-dark": "#000000",
+    graphite: "#111111",
   };
   assert.deepEqual(
     Array.from(boot().controller.choices, ({ value }) => value),
@@ -64,6 +65,21 @@ test("the synchronous appearance owner restores every palette and migrates the r
   for (const old of ["dark", undefined, "unknown", "__proto__"])
     assert.equal(boot(old).controller.current, "system");
   assert.equal(boot("dark").stored(), "system");
+});
+
+test("Settings can select Graphite, persist it, and switch back to an existing palette", () => {
+  const { controller, root, stored, meta } = boot("carbon-dark");
+  assert.equal(controller.choices.find(({ value }) => value === "graphite")?.label, "Graphite");
+  controller.set("graphite");
+  assert.equal(root.dataset.appearance, "graphite");
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(stored(), "graphite");
+  assert.equal(meta.content, "#111111");
+  assert.equal(boot(stored()).controller.current, "graphite");
+  controller.set("light");
+  assert.equal(stored(), "light");
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(meta.content, "#ffffff");
 });
 
 test("a denied storage operation never blocks the default or an in-session theme switch", () => {
@@ -128,6 +144,7 @@ test("shared palette text and outlines contrast against the canvas, card and foo
         ["outline", 3],
         ["accent", 3],
         ["danger", 4.5],
+        ["focus", 3],
       ]) {
         assert.ok(
           contrast(palette[role], background) >= minimum,

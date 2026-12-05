@@ -39,6 +39,13 @@
         scheme: "dark",
         canvas: "#000000",
       },
+      {
+        value: "graphite",
+        label: "Graphite",
+        description: "Use layered charcoal surfaces with a soft mint accent.",
+        scheme: "dark",
+        canvas: "#111111",
+      },
     ].map(Object.freeze),
   );
   const byId = new Map(choices.map((choice) => [choice.value, choice]));
