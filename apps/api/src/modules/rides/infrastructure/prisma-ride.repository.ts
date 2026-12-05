@@ -469,6 +469,8 @@ export class PrismaRideOfferRepository
                 originLocationLabel: input.originLocation?.label ?? null,
                 originLatitude: input.originLocation?.latitude ?? null,
                 originLongitude: input.originLocation?.longitude ?? null,
+                originPlaceId: input.originPlaceId ?? null,
+                originEventId: input.originEventId ?? null,
               }
             : {}),
           ...(input.originAreaLabel !== undefined

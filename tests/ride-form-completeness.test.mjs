@@ -90,7 +90,7 @@ test("Ride owners can edit the same Offer and Request from My Rides", () => {
   assert.match(rideApi, /method:\s*"PATCH"/);
   assert.match(rideApi, /updateRequest:/);
   assert.match(offerCreatePage, /\.manageOffer\(offerId\)/);
-  assert.match(offerCreatePage, /api\.updateOffer\(offerId/);
+  assert.match(offerCreatePage, /api\.updateOffer\(\s*offerId,/);
   assert.match(requestCreatePage, /\.manageRequest\(requestId\)/);
   assert.match(requestCreatePage, /api\.updateRequest\(requestId/);
   assert.match(webRouter, /\/rides\/offers\/:offerId\/edit/);

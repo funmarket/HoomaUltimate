@@ -3,7 +3,6 @@ import type {
   RidePrivateLocation,
   RideOfferCreateInput,
   RideOfferForOwner,
-  RideOfferUpdateInput,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -65,6 +64,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
+  // Only an origin the user changes is sent on edit; an unchanged canonical origin keeps its reference.
+  const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
   const [totalSeats, setTotalSeats] = useState("2");
   const [compensation, setCompensation] = useState(() =>
@@ -144,11 +145,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setError("");
     try {
       // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
-      const baseInput: Omit<RideOfferCreateInput, "matchDayLeg"> = {
+      const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
         context: rideContext,
         destination: destinationInput(destination),
         originAreaLabel: originAreaLabel.trim(),
-        originLocation,
         departureAt: toIsoDateTime(departureAt),
         totalSeats: Number(totalSeats),
         compensationTerms: buildRideOfferCompensationTerms(compensation),
@@ -164,10 +164,14 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           })) ?? [],
       };
 
-      const updateInput: RideOfferUpdateInput = baseInput;
+      // An unchanged origin is not sent on edit, so a canonical Place or Event origin keeps its
+      // reference. Only an explicit change replaces the origin, and the server then clears the reference.
       const saved = offerId
-        ? await api.updateOffer(offerId, updateInput)
-        : await api.createOffer(baseInput);
+        ? await api.updateOffer(
+            offerId,
+            originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
+          )
+        : await api.createOffer({ ...sharedInput, originLocation });
       if (!offerId && vehiclePhotoFile) setInitialPhotoUpload(true);
       setExistingOffer(saved);
       setSavedOffer(saved);
@@ -354,7 +358,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               <RidePrivateLocationSelector
                 title="Exact driver origin"
                 value={originLocation}
-                onChange={setOriginLocation}
+                onChange={(location) => {
+                  setOriginLocationEdited(true);
+                  setOriginLocation(location);
+                }}
               />
               <label className="ride-field">
                 <span>Departure time</span>
