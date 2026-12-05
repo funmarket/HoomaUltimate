@@ -127,11 +127,33 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
   );
   const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
-  const hoomaPlaces = shortcut === "hooma-places" && !editing;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
+  const hoomaPlaces = shortcut === "hooma-places" && !editing;
+  const matchDay = shortcut === "match-day" && !editing;
+  const [pickupKind, setPickupKind] = useState<"PITCH" | "STADIUM">("PITCH");
+  const destinationPolicy =
+    direction === "TO"
+      ? hoomaPlaces
+        ? ("fixedPlace" as const)
+        : matchDay
+          ? ("pitchOrStadium" as const)
+          : undefined
+      : undefined;
+  const placePickup =
+    (hoomaPlaces && direction === "FROM") ||
+    (matchDay && direction === "FROM" && pickupKind === "PITCH");
+  const placeSource = hoomaPlaces ? ("places" as const) : ("pitches" as const);
+  const placeLabel = hoomaPlaces ? "Pickup place" : "HOOMA pitch";
+  function choosePickupKind(next: "PITCH" | "STADIUM") {
+    setPickupKind(next);
+    setPickupAreaLabel("");
+    setPickupLocation(null);
+    setPickupPlaceId("");
+  }
   const [pickupPlaceId, setPickupPlaceId] = useState("");
-  function chooseHoomaDirection(next: "TO" | "FROM") {
+  function chooseDirection(next: "TO" | "FROM") {
     setDirection(next);
+    setPickupKind("PITCH");
     setDestination(next === "TO" ? { ...emptyDestination, type: "PLACE" } : emptyDestination);
     setPickupAreaLabel("");
     setPickupLocation(null);
@@ -463,7 +485,18 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   { id: "TO", title: "Ride To HOOMA Places" },
                   { id: "FROM", title: "Pick Up From HOOMA Places" },
                 ]}
-                onSelect={(id) => chooseHoomaDirection(id === "FROM" ? "FROM" : "TO")}
+                onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
+              />
+            ) : null}
+            {matchDay ? (
+              <RideChoiceSwitch
+                label="Match Day direction"
+                selectedId={direction}
+                options={[
+                  { id: "TO", title: "To The Game" },
+                  { id: "FROM", title: "Off The Game" },
+                ]}
+                onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
               />
             ) : null}
             {shortcutGuide && !editing && rideContext === "GENERAL" ? (
@@ -476,12 +509,23 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 context={rideContext}
                 destination={destination}
                 onChange={setDestination}
-                destinationPolicy={hoomaPlaces && direction === "TO" ? "fixedPlace" : undefined}
+                destinationPolicy={destinationPolicy}
               />
-              {hoomaPlaces && direction === "FROM" ? (
+              {matchDay && direction === "FROM" ? (
+                <RideChoiceSwitch
+                  label="Off The Game pickup"
+                  selectedId={pickupKind}
+                  options={[
+                    { id: "PITCH", title: "HOOMA Pitches" },
+                    { id: "STADIUM", title: "Stadium" },
+                  ]}
+                  onSelect={(id) => choosePickupKind(id === "STADIUM" ? "STADIUM" : "PITCH")}
+                />
+              ) : null}
+              {placePickup ? (
                 <RideApprovedPlaceSelect
-                  source="places"
-                  label="Pickup place"
+                  source={placeSource}
+                  label={placeLabel}
                   value={pickupPlaceId}
                   requireCoordinates
                   onChange={(place) => {

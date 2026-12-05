@@ -38,7 +38,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "matchday",
       title: "Match Day Ride",
       copy: "Pitches & stadiums",
-      href: "/rides/request?context=MATCHDAY",
+      href: "/rides/request?context=MATCHDAY&shortcut=match-day",
       icon: <FootballIcon size={ICON_SIZE} />,
     },
     {

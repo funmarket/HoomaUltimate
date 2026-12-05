@@ -21,8 +21,8 @@ export function RideDestinationFields({
   readonly context?: RideContext;
   readonly destination: DestinationFormState;
   readonly onChange: (destination: DestinationFormState) => void;
-  /** "fixedPlace": the destination is an approved HOOMA place and the type selector is not shown. */
-  readonly destinationPolicy?: "fixedPlace" | undefined;
+  /** "fixedPlace": the destination is an approved HOOMA place and the type selector is not shown. "pitchOrStadium": a registered HOOMA pitch or a located stadium. */
+  readonly destinationPolicy?: "fixedPlace" | "pitchOrStadium" | undefined;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const eventApi = useMemo(() => createEventApi(transport), [transport]);
@@ -32,6 +32,7 @@ export function RideDestinationFields({
   const [eventsLoading, setEventsLoading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const eventDestinationEnabled = context !== "GENERAL";
+  const pitchOrStadium = destinationPolicy === "pitchOrStadium";
 
   useEffect(() => {
     if (destination.type !== "EVENT" || !eventDestinationEnabled) {
@@ -83,9 +84,11 @@ export function RideDestinationFields({
             value={destination.type}
             onChange={(event) => setType(event.target.value as RideDestinationInput["type"])}
           >
-            <option value="CUSTOM">Custom destination</option>
-            {eventDestinationEnabled ? <option value="EVENT">Published event</option> : null}
-            <option value="PLACE">Approved place</option>
+            <option value="CUSTOM">{pitchOrStadium ? "Stadium" : "Custom destination"}</option>
+            {eventDestinationEnabled && !pitchOrStadium ? (
+              <option value="EVENT">Published event</option>
+            ) : null}
+            <option value="PLACE">{pitchOrStadium ? "HOOMA Pitches" : "Approved place"}</option>
           </select>
         </label>
       )}
@@ -112,8 +115,8 @@ export function RideDestinationFields({
 
       {destination.type === "PLACE" ? (
         <RideApprovedPlaceSelect
-          source="places"
-          label="Approved place"
+          source={pitchOrStadium ? "pitches" : "places"}
+          label={pitchOrStadium ? "HOOMA pitch" : "Approved place"}
           value={destination.placeId}
           onChange={(place) => onChange({ ...destination, placeId: place?.id ?? "" })}
         />

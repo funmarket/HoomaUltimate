@@ -224,14 +224,11 @@ test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From m
   assert.ok(requestCreatePage.includes('"Ride To HOOMA Places"'));
   assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
   // Ride To: destination is preset to an approved place and the type selector is hidden.
-  assert.ok(
-    requestCreatePage.includes(
-      'destinationPolicy={hoomaPlaces && direction === "TO" ? "fixedPlace" : undefined}',
-    ),
-  );
+  assert.ok(requestCreatePage.includes("destinationPolicy={destinationPolicy}"));
+  assert.ok(requestCreatePage.includes('"fixedPlace"'));
   assert.ok(destinationFields.includes('destinationPolicy === "fixedPlace" ? null'));
   // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
-  assert.ok(requestCreatePage.includes('label="Pickup place"'));
+  assert.ok(requestCreatePage.includes("label={placeLabel}"));
   assert.ok(requestCreatePage.includes("requireCoordinates"));
   assert.ok(requestCreatePage.includes("pickupFromPlace(place)"));
   // The shared selector reads the existing public place list and never a second catalogue.
@@ -241,4 +238,23 @@ test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From m
   );
   assert.ok(selector.includes("createPlacesApi"));
   assert.ok(selector.includes("createPitchApi"));
+});
+
+test("Match Day Ride offers To The Game and Off The Game with restricted place choices", () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/request?context=MATCHDAY&shortcut=match-day"'),
+    "Match Day Ride must link to the existing MATCHDAY request form with its shortcut",
+  );
+  assert.ok(requestCreatePage.includes('label="Match Day direction"'));
+  assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
+  assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
+  assert.ok(requestCreatePage.includes('label="Off The Game pickup"'));
+  assert.ok(requestCreatePage.includes('{ id: "PITCH", title: "HOOMA Pitches" }'));
+  assert.ok(requestCreatePage.includes('{ id: "STADIUM", title: "Stadium" }'));
+  // To The Game restricts the destination to HOOMA pitches or a stadium; Off The Game restricts pickup.
+  assert.ok(requestCreatePage.includes('"pitchOrStadium"'));
+  assert.ok(destinationFields.includes('pitchOrStadium ? "HOOMA Pitches" : "Approved place"'));
+  assert.ok(destinationFields.includes('source={pitchOrStadium ? "pitches" : "places"}'));
+  assert.ok(destinationFields.includes('pitchOrStadium ? "Stadium" : "Custom destination"'));
+  assert.ok(destinationFields.includes("eventDestinationEnabled && !pitchOrStadium"));
 });

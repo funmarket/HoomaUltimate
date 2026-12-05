@@ -124,7 +124,7 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   assert.doesNotMatch(grid, /ANYWHERE RIDE/);
 
   // Live shortcuts link into existing canonical workflows only.
-  assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY"/);
+  assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
   assert.match(grid, /href: `\/rides\/request\$\{scopedQuery\}`/);
   assert.match(grid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
   // On My Way and Offer Ride Services are the authorized GENERAL offer presets.
