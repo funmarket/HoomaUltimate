@@ -48,7 +48,8 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
 
   assert.match(gateway, /Request a Ride/);
   assert.match(gateway, /Browse Offers/);
-  assert.match(gateway, /Offer Seats/);
+  assert.match(gateway, /My Rides/);
+  assert.match(gateway, /href="\/rides\/mine"/);
   const actionsSource = gateway.slice(
     gateway.indexOf("function RidePageBannerActions"),
     gateway.indexOf("function RideRecentOffers"),
@@ -65,8 +66,8 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
     /background|color|border-color/,
   );
   assert.doesNotMatch(gateway, /Find a seat|See seats|I've got a seat/);
-  assert.match(gateway, /RideMapPinIcon/);
-  assert.match(gateway, /RideBrowseIcon/);
+  // Top quick actions are text-only; illustrated icons belong to the shortcut grid.
+  assert.doesNotMatch(actionsSource, /<Ride\w+Icon/);
   assert.match(gateway, /RideCarPlusIcon/);
   assert.doesNotMatch(gateway, /RideLockIcon/);
   const icons = source("packages/frontend/src/rides/RideIcons.tsx");
@@ -95,30 +96,62 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.doesNotMatch(css, /background:\s*var\(--app-accent\);\s*\n\s*color:\s*#111/);
 });
 
-test("Ride hub has the required four distinctive feature cards and compact real-data sections", () => {
+test("Ride hub has eight shortcut cards in the approved order and compact real-data sections", () => {
   const gateway = rideSources();
   const css = source("packages/frontend/src/rides/rides.css");
+  const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
 
-  for (const label of ["MATCHDAY RIDE", "ANYWHERE RIDE", "REQUEST A RIDE", "MY RIDES"]) {
-    assert.match(gateway, new RegExp(label));
+  const order = [
+    "Match Day Ride",
+    "HOOMA Places",
+    "Request a Ride",
+    "Offer Seats",
+    "On My Way",
+    "Split Gas",
+    "Pick Me Up",
+    "Offer Ride Services",
+  ];
+  const positions = order.map((label) => grid.indexOf(`title: "${label}"`));
+  assert.ok(
+    positions.every((position) => position >= 0),
+    "all eight cards exist",
+  );
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+    "cards follow the approved row-major order",
+  );
+  assert.doesNotMatch(grid, /ANYWHERE RIDE/);
+
+  // Live shortcuts link into existing canonical workflows only.
+  assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
+  assert.match(grid, /href: `\/rides\/request\$\{scopedQuery\}`/);
+  assert.match(grid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
+  // On My Way and Offer Ride Services are the authorized GENERAL offer presets.
+  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
+  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=ride-services"/);
+  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=split-gas"/);
+  assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
+  assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
+
+  // Pick Me Up links into the existing Ride request form with its current-location shortcut.
+  assert.match(grid, /shortcut=pick-me-up/);
+  assert.match(grid, /Coming soon/);
+
+  // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
+  for (const icon of [
+    "FootballIcon",
+    "PinIcon",
+    "HandRaiseIcon",
+    "SeatIcon",
+    "NavigationIcon",
+    "FuelIcon",
+    "CrosshairIcon",
+    "CarIcon",
+  ]) {
+    assert.match(grid, new RegExp(`<${icon} size=\\{ICON_SIZE\\}`));
   }
-  assert.match(gateway, /Head to the match together\./);
-  assert.match(gateway, /Airport, work, home or another city\./);
-  assert.match(gateway, /Need a lift\? Post your trip\./);
-  assert.match(gateway, /Your offers, requests and Ride status\./);
-  assert.match(gateway, /href: "\/rides\/request\?context=MATCHDAY"/);
-  assert.match(gateway, /href: "\/rides\/request\?context=GENERAL"/);
-  assert.doesNotMatch(gateway, /href: "\/rides\/matchday"/);
-  assert.doesNotMatch(gateway, /href: "\/rides\/anywhere"/);
-  assert.match(gateway, /href: "\/rides\/mine"/);
-  assert.match(gateway, /RideStadiumIcon/);
-  assert.match(gateway, /RideRouteIcon/);
-  assert.match(gateway, /RideMapPinPlusIcon/);
-  assert.match(gateway, /RideHistoryIcon/);
-  assert.match(gateway, /matchday: rideIconAsset\("matchday-ride"\)/);
-  assert.match(gateway, /anywhere: rideIconAsset\("anywhere-ride"\)/);
-  assert.match(gateway, /requestFeature: rideIconAsset\("request-ride"\)/);
-  assert.match(gateway, /myRides: rideIconAsset\("my-rides"\)/);
+  assert.doesNotMatch(grid, /rideIconAsset|RideStadiumIcon|RideMapPinPlusIcon|RideCarPlusIcon/);
   assert.doesNotMatch(gateway, /⌂|▰|🔒/);
   assert.match(gateway, /RideCompensationBadge/);
   assert.match(gateway, /photoUrl\(offer\.id\)/);
@@ -126,15 +159,60 @@ test("Ride hub has the required four distinctive feature cards and compact real-
   assert.match(gateway, /No public Ride offers are available yet\./);
   assert.match(gateway, /No public Ride requests yet\./);
 
-  const grid = cssRule(css, ".ride-feature-grid");
+  const gridCss = cssRule(css, ".ride-feature-grid");
   const featureTitle = cssRule(css, ".ride-feature-card__title");
   const featureCopy = cssRule(css, ".ride-feature-card__copy");
-  assert.match(grid, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(featureTitle, /color:\s*var\(--ride-lime\)/);
+  assert.match(gridCss, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(featureTitle, /color:\s*var\(--ride-text-strong\)/);
   assert.doesNotMatch(featureCopy, /color:\s*var\(--ride-lime\)/);
+  assert.match(cssRule(css, ".ride-feature-card__icon"), /width:\s*22px/);
   assert.match(cssRule(css, ".ride-link"), /color:\s*var\(--ride-sky-silver\)/);
   assert.doesNotMatch(cssRule(css, ".ride-link"), /color:\s*var\(--ride-gold\)/);
   assert.match(css, /\.ride-empty-state \{[\s\S]*padding:\s*8px 10px/);
-  assert.match(css, /\.ride-feature-card::after/);
+  assert.doesNotMatch(css, /\.ride-feature-card::after/);
   assert.doesNotMatch(css, /radial-gradient\(circle at 78% 20%/);
+});
+
+test("Drive shortcut grid keeps two columns at 360px and 320px, and inactive cards never use opacity", () => {
+  const css = source("packages/frontend/src/rides/rides.css");
+  const narrow = css.slice(css.indexOf("@media (max-width: 360px)"));
+  assert.doesNotMatch(
+    narrow,
+    /\.ride-feature-grid\s*\{[^}]*grid-template-columns:\s*1fr\s*;/,
+    "no single-column override for the shortcut grid",
+  );
+  assert.match(narrow, /\.ride-feature-card__title\s*\{[^}]*font-size/);
+  assert.doesNotMatch(cssRule(css, ".ride-feature-card--unavailable"), /opacity/);
+  assert.match(source("packages/frontend/src/rides/RideFeatureGrid.tsx"), /aria-disabled="true"/);
+});
+
+test("Ride wrappers around inner cards drop the redundant global panel treatment", () => {
+  const css = source("packages/frontend/src/rides/rides.css");
+  const rule = css.slice(
+    css.indexOf(".ride-page :is(.ride-form--sectioned, .ride-home-panel).panel"),
+  );
+  const body = rule.slice(rule.indexOf("{"), rule.indexOf("}"));
+  for (const declaration of [
+    /border:\s*0/,
+    /border-radius:\s*0/,
+    /background:\s*transparent/,
+    /box-shadow:\s*none/,
+    /padding:\s*0/,
+  ]) {
+    assert.match(body, declaration);
+  }
+  assert.doesNotMatch(body, /margin|width|max-width|display/);
+
+  // The structural <form> wrappers remain; only the marker class was added.
+  for (const page of ["RideOfferCreatePage", "RideRequestCreatePage"]) {
+    assert.match(
+      source(`packages/frontend/src/rides/${page}.tsx`),
+      /<form className="ride-form ride-form--sectioned panel" onSubmit=\{submit\}>/,
+    );
+  }
+  // Content cards that hold text or rows directly keep their panel treatment.
+  assert.doesNotMatch(
+    body,
+    /ride-created|ride-owner|ride-detail-card|ride-request-preview|ride-state/,
+  );
 });

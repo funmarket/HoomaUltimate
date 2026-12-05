@@ -171,3 +171,136 @@ export function EditIcon(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function NavigationIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M12 3.5 19 20l-7-4-7 4Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function FootballIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M12 8.6 14.7 10.6 13.7 13.7H10.3L9.3 10.6Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 8.6V3.8M14.7 10.6 19.4 9.1M13.7 13.7l2.6 3.9M10.3 13.7l-2.6 3.9M9.3 10.6 4.6 9.1"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function HandRaiseIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M7 13.5V6.2a1.2 1.2 0 0 1 2.4 0v5.1M9.4 11.3V4.8a1.2 1.2 0 0 1 2.4 0v6.5M11.8 11.3V5.6a1.2 1.2 0 0 1 2.4 0v5.7M14.2 11.8V7.4a1.2 1.2 0 0 1 2.4 0V14a5.5 5.5 0 0 1-5.5 5.5h-.9a5 5 0 0 1-3.9-1.9L4.5 14.6a1.2 1.2 0 0 1 1.7-1.7L7 14.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function SeatIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M7.5 4.5h9A1.5 1.5 0 0 1 18 6v7.5H6V6a1.5 1.5 0 0 1 1.5-1.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="3.5"
+        y="13.5"
+        width="17"
+        height="3"
+        rx="1.2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M6.5 16.5v2.5M17.5 16.5v2.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function FuelIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M5 20.5V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5v15M4 20.5h11"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path d="M7.5 8h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d="M14 10h1.8a1.7 1.7 0 0 1 1.7 1.7V16a1.5 1.5 0 0 0 3 0V9l-2.6-2.6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CrosshairIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+      <path
+        d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CarIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M5 16.5v-4l1.6-4.2A2 2 0 0 1 8.5 7h7a2 2 0 0 1 1.9 1.3L19 12.5v4M4 12.5h16"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5 16.5v2h3v-2M16 16.5v2h3v-2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="14.3" r="0.9" fill="currentColor" />
+      <circle cx="16" cy="14.3" r="0.9" fill="currentColor" />
+    </SvgIcon>
+  );
+}

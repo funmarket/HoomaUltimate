@@ -4,12 +4,40 @@ import type {
   RideContext,
   RideMineListQuery,
   RideRequestCommunityFeed,
+  RideDestinationInput,
+  RideMatchDayLeg,
+  RidePickupInput,
+  RidePrivateLocation,
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestForOwnerList,
   RideRequestStatus,
   RideRequestUpdateInput,
 } from "@hooma/contracts/rides";
+
+/** Create input after the service has resolved the pickup to its private location. */
+export type RideRequestCreateRecord = Omit<
+  RideRequestCreateInput,
+  "pickupLocation" | "matchDayLeg"
+> & {
+  readonly pickupLocation?: RidePrivateLocation | null | undefined;
+  readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
+  readonly pickupPlaceId?: string | null | undefined;
+  readonly pickupEventId?: string | null | undefined;
+};
+
+export type RideRequestUpdateRecord = Omit<RideRequestUpdateInput, "pickupLocation"> & {
+  readonly pickupLocation?: RidePrivateLocation | null | undefined;
+  readonly pickupPlaceId?: string | null | undefined;
+  readonly pickupEventId?: string | null | undefined;
+};
+
+export interface RideRequestJourneyState {
+  readonly context: RideContext;
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly destination: RideDestinationInput;
+  readonly pickup: RidePickupInput | null;
+}
 
 export interface RideRequestListInput {
   readonly limit: number;
@@ -52,12 +80,17 @@ export interface RideRequestRepository {
     rideRequestId: string,
     requesterUserId: string,
   ): Promise<RideRequestForOwner | null>;
-  create(requesterUserId: string, input: RideRequestCreateInput): Promise<RideRequestForOwner>;
+  create(requesterUserId: string, input: RideRequestCreateRecord): Promise<RideRequestForOwner>;
   update(
     rideRequestId: string,
     requesterUserId: string,
-    input: RideRequestUpdateInput,
+    input: RideRequestUpdateRecord,
   ): Promise<RideRequestForOwner | null>;
+  /** The stored journey as contract-shaped inputs, read for requester-scoped edit validation. */
+  getJourneyState(
+    rideRequestId: string,
+    requesterUserId: string,
+  ): Promise<RideRequestJourneyState | null>;
   updateStatus(
     rideRequestId: string,
     requesterUserId: string,

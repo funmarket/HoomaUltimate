@@ -92,16 +92,21 @@ test("Home PageBanner route is statically imported so its first render is not ga
 
 test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", () => {
   const source = readFileSync("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
+  const grid = readFileSync("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
   const banner = source.indexOf('placementId="RIDE_TOP"');
   const actions = source.indexOf("<RidePageBannerActions copy={copy} />");
   assert.ok(banner >= 0 && actions > banner);
   assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
-  for (const label of ["Request a Ride", "Browse Offers", "Offer Seats"]) {
+  // Top quick actions: Request a Ride, Browse Offers, My Rides.
+  for (const label of ["Request a Ride", "Browse Offers", "My Rides"]) {
     assert.ok(source.includes(label));
   }
   assert.ok(source.includes("href={`/rides/request${scopedQuery}`}"));
   assert.ok(source.includes("href={`/rides/offers${scopedQuery}`}"));
-  assert.ok(source.includes("href={`/rides/offers/new${scopedQuery}`}"));
+  assert.ok(source.includes('href="/rides/mine"'));
+  // Offer Seats moved into the shortcut grid and keeps its context-scoped link.
+  assert.ok(grid.includes("Offer Seats"));
+  assert.ok(grid.includes("href: `/rides/offers/new${scopedQuery}`"));
 });
 
 test("Athletes hub no longer owns a native hero or legacy delivery request", () => {

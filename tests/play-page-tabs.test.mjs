@@ -73,7 +73,7 @@ test("Play detail and Open Matches use the authenticated Play API authority", as
     read("packages/frontend/src/events/EventDetailPage.tsx"),
     read("packages/frontend/src/events/api.ts"),
     read("packages/frontend/src/events/play-api.ts"),
-    read("packages/frontend/src/rides/RideDestinationFields.tsx"),
+    read("packages/frontend/src/rides/RideEventSelect.tsx"),
   ]);
 
   assert.match(

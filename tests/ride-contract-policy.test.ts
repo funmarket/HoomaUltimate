@@ -37,6 +37,9 @@ test("Ride owner contract preserves the custom destination location for editing"
     participations: [],
     customDestinationLocation: { latitude: 36.8, longitude: 10.2 },
     originLocation: { label: "North entrance", latitude: 36.8, longitude: 10.2 },
+    matchDayLeg: null,
+    originPlaceId: null,
+    originEventId: null,
   };
   assert.deepEqual(rideOfferForOwnerSchema.parse(owner).customDestinationLocation, {
     latitude: 36.8,
@@ -457,6 +460,9 @@ test("Ride request owner and Community feed contracts expose truthful audience p
   const ownerRequest = {
     ...validPublicRequest(),
     requesterUserId: "requester-1",
+    matchDayLeg: null,
+    pickupPlaceId: null,
+    pickupEventId: null,
     audience: {
       scope: "COMMUNITY" as const,
       communities: [{ id: "community-a", name: "La Marsa HOOMA", slug: "la-marsa" }],

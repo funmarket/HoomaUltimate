@@ -114,6 +114,20 @@ export class PrismaPitchRepository implements PitchRepository {
     private readonly auditWriter: AuditWriter,
   ) {}
 
+  async filterApprovedPlaceIds(placeIds: readonly string[]): Promise<readonly string[]> {
+    if (placeIds.length === 0) return [];
+    const rows = await this.db.placeCapability.findMany({
+      where: {
+        kind: "PITCH",
+        status: "APPROVED",
+        placeId: { in: [...placeIds] },
+        place: { moderationStatus: "APPROVED", archivedAt: null },
+      },
+      select: { placeId: true },
+    });
+    return rows.map((row) => row.placeId);
+  }
+
   async listApproved(): Promise<readonly PublicPitch[]> {
     const rows = await this.db.placeCapability.findMany({
       where: {

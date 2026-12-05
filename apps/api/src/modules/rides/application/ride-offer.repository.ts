@@ -8,7 +8,11 @@ import type {
   RideMineOfferList,
   RideOfferCreateInput,
   RideOfferStatus,
+  RideDestinationInput,
+  RideMatchDayLeg,
   RideOfferUpdateInput,
+  RidePickupInput,
+  RidePrivateLocation,
   RideParticipation,
   RideParticipationForPassengerList,
   RideParticipationRequestInput,
@@ -24,8 +28,32 @@ export interface RideOfferListInput {
   readonly from?: Date;
 }
 
+/** Create input after the service has resolved the pickup or origin to its private location. */
+export type RideOfferCreateRecord = Omit<RideOfferCreateInput, "originLocation" | "matchDayLeg"> & {
+  readonly originLocation?: RidePrivateLocation | null | undefined;
+  readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
+  readonly originPlaceId?: string | null | undefined;
+  readonly originEventId?: string | null | undefined;
+};
+
+export type RideOfferUpdateRecord = Omit<RideOfferUpdateInput, "originLocation"> & {
+  readonly originLocation?: RidePrivateLocation | null | undefined;
+  readonly originPlaceId?: string | null | undefined;
+  readonly originEventId?: string | null | undefined;
+};
+
+export interface RideOfferJourneyState {
+  readonly context: RideContext;
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly destination: RideDestinationInput;
+  readonly pickup: RidePickupInput | null;
+}
+
 export type RideOfferForOwnerRecord = PublicRideOffer & {
   readonly driverUserId: string;
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly originPlaceId: string | null;
+  readonly originEventId: string | null;
   readonly participations: readonly RideParticipation[];
   readonly customDestinationLocation?: {
     readonly latitude: number;
@@ -48,12 +76,14 @@ export interface RideOfferRepository {
     rideOfferId: string,
     viewerUserId: string,
   ): Promise<{ label: string; latitude: number; longitude: number } | null>;
-  create(driverUserId: string, input: RideOfferCreateInput): Promise<RideOfferForOwnerRecord>;
+  create(driverUserId: string, input: RideOfferCreateRecord): Promise<RideOfferForOwnerRecord>;
   update(
     rideOfferId: string,
     driverUserId: string,
-    input: RideOfferUpdateInput,
+    input: RideOfferUpdateRecord,
   ): Promise<RideOfferForOwnerRecord | null>;
+  /** The stored journey as contract-shaped inputs, read for owner-scoped edit validation. */
+  getJourneyState(rideOfferId: string, driverUserId: string): Promise<RideOfferJourneyState | null>;
   updateStatus(
     rideOfferId: string,
     driverUserId: string,

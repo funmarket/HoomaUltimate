@@ -1,52 +1,127 @@
-import { RideHistoryIcon, RideMapPinPlusIcon, RideRouteIcon, RideStadiumIcon } from "./RideIcons";
+import type { ReactNode } from "react";
+import type { RideContext } from "@hooma/contracts/rides";
+import {
+  CarIcon,
+  CrosshairIcon,
+  FootballIcon,
+  FuelIcon,
+  HandRaiseIcon,
+  NavigationIcon,
+  PinIcon,
+  SeatIcon,
+} from "../ui/HoomaIcons";
+import { contextQuery } from "./RideContextSelector";
 
-const features = [
-  {
-    className: "ride-feature-card--matchday",
-    href: "/rides/request?context=MATCHDAY",
-    icon: <RideStadiumIcon />,
-    title: "MATCHDAY RIDE",
-    copy: "Head to the match together.",
-  },
-  {
-    className: "ride-feature-card--anywhere",
-    href: "/rides/request?context=GENERAL",
-    icon: <RideRouteIcon />,
-    title: "ANYWHERE RIDE",
-    copy: "Airport, work, home or another city.",
-  },
-  {
-    className: "ride-feature-card--request",
-    href: "/rides/request",
-    icon: <RideMapPinPlusIcon />,
-    title: "REQUEST A RIDE",
-    copy: "Need a lift? Post your trip.",
-  },
-  {
-    className: "ride-feature-card--mine",
-    href: "/rides/mine",
-    icon: <RideHistoryIcon />,
-    title: "MY RIDES",
-    copy: "Your offers, requests and Ride status.",
-  },
-] as const;
+type Feature = {
+  readonly id: string;
+  readonly title: string;
+  readonly copy: string;
+  readonly icon: ReactNode;
+  /** Absent while the shortcut's distinctive rule has no supported implementation yet. */
+  readonly href?: string;
+};
 
-export function RideFeatureGrid() {
+const ICON_SIZE = 22;
+
+/**
+ * Two columns, row-major: Match Day Ride | HOOMA Places, Request a Ride | Offer Seats,
+ * On My Way | Split Gas, Pick Me Up | Offer Ride Services.
+ *
+ * A card links only when it enters an existing canonical workflow. Cards without an
+ * `href` stay non-interactive until their rule is implemented. Icon colour is assigned
+ * by the card id in rides.css through palette roles.
+ */
+function rideFeatures(context?: RideContext): readonly Feature[] {
+  const scopedQuery = contextQuery(context);
+  return [
+    {
+      id: "matchday",
+      title: "Match Day Ride",
+      copy: "Pitches & stadiums",
+      href: "/rides/request?context=MATCHDAY&shortcut=match-day",
+      icon: <FootballIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "places",
+      title: "HOOMA Places",
+      copy: "HOOMA destinations",
+      href: "/rides/request?context=GENERAL&shortcut=hooma-places",
+      icon: <PinIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "request",
+      title: "Request a Ride",
+      copy: "Find a lift",
+      href: `/rides/request${scopedQuery}`,
+      icon: <HandRaiseIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "offer",
+      title: "Offer Seats",
+      copy: "Share available seats",
+      href: `/rides/offers/new${scopedQuery}`,
+      icon: <SeatIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "onmyway",
+      title: "On My Way",
+      copy: "Share your journey",
+      href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
+      icon: <NavigationIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "splitgas",
+      title: "Split Gas",
+      copy: "Share travel costs",
+      href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
+      icon: <FuelIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "pickmeup",
+      title: "Pick Me Up",
+      copy: "Current GPS pickup",
+      href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
+      icon: <CrosshairIcon size={ICON_SIZE} />,
+    },
+    {
+      id: "services",
+      title: "Offer Ride Services",
+      copy: "Offer transportation",
+      href: "/rides/offers/new?context=GENERAL&shortcut=ride-services",
+      icon: <CarIcon size={ICON_SIZE} />,
+    },
+  ];
+}
+
+export function RideFeatureGrid({ context }: { readonly context?: RideContext }) {
   return (
     <section className="ride-feature-grid" aria-label="Ride shortcuts">
-      {features.map((feature) => (
-        <a
-          className={`ride-feature-card ${feature.className}`}
-          href={feature.href}
-          key={feature.title}
-        >
-          <span className="ride-feature-card__icon" aria-hidden="true">
-            {feature.icon}
-          </span>
-          <span className="ride-feature-card__title">{feature.title}</span>
-          <span className="ride-feature-card__copy">{feature.copy}</span>
-        </a>
-      ))}
+      {rideFeatures(context).map((feature) => {
+        const className = `ride-feature-card ride-feature-card--${feature.id}`;
+        const body = (
+          <>
+            <span className="ride-feature-card__icon" aria-hidden="true">
+              {feature.icon}
+            </span>
+            <span className="ride-feature-card__title">{feature.title}</span>
+            <span className="ride-feature-card__copy">{feature.copy}</span>
+          </>
+        );
+        return feature.href ? (
+          <a className={className} href={feature.href} key={feature.id}>
+            {body}
+          </a>
+        ) : (
+          <div
+            className={`${className} ride-feature-card--unavailable`}
+            aria-disabled="true"
+            key={feature.id}
+          >
+            {body}
+            <span className="ride-feature-card__status">Coming soon</span>
+          </div>
+        );
+      })}
     </section>
   );
 }

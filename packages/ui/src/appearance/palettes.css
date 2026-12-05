@@ -12,6 +12,8 @@
   --hooma-palette-focus: #b4ddff;
   --hooma-palette-danger: #ff9494;
   --hooma-palette-sport: #00261b;
+  --hooma-palette-violet: #b99cf0;
+  --hooma-palette-rose: #f5a0b8;
   --hooma-on-artwork: #f7f7f7;
   --hooma-field-fill: var(--hooma-palette-canvas);
   --hooma-field-ink: var(--hooma-palette-text);
@@ -32,6 +34,8 @@
   --hooma-palette-focus: #0862b5;
   --hooma-palette-danger: #9d2929;
   --hooma-palette-sport: var(--hooma-palette-raised);
+  --hooma-palette-violet: #6b3fbf;
+  --hooma-palette-rose: #b03060;
   --hooma-paper-selection: #e7f3ff;
   --hooma-paper-danger: #b91c1c;
   --hooma-paper-navigation: var(--hooma-palette-info);
@@ -124,6 +128,8 @@
   --hooma-palette-accent: #65cba5;
   --hooma-palette-focus: #bd9ae7;
   --hooma-ui-outline-hover: var(--hooma-palette-focus);
+  --hooma-palette-violet: #bd9ae7;
+  --hooma-palette-rose: #f0a3bf;
   /* Decorative dividers are quieter than the borders that identify controls. */
   --app-line: #484848;
   --app-positive: var(--hooma-palette-accent);

@@ -486,7 +486,7 @@ Current source-backed routes and ownership:
 - Teams -> `/teams`
 - Pitch -> `/pitch`
 - Places -> `/places`
-- Ride -> `/rides` with Ride-owned child routes for Matchday, Anywhere, requests, offers, editing and My Rides
+- Ride -> `/rides`, presented as Drive: one Ride-owned homepage with eight predefined shortcut entries over the existing child routes for Matchday requests, requests, offers, editing and My Rides; general (`GENERAL`/Anywhere) transportation remains a canonical context in the Offer and Request workflows
 - Requests -> `/requests`, with Help child routes `/requests/fundme` and `/requests/donations`; `/fundme` remains a compatibility redirect to the FundMe tab
 
 Requests owns its canonical server-backed search, projections, detail/lifecycle behavior, responses and Request media. Donations separately owns free-item offers, private claims, quantity reservation, protected pickup data and ordered item photos through its own tables, service, routes and media cleanup. Fundraising separately owns campaign discovery, contribution intents and audit lifecycle, confirmed-only totals, organizer updates, public crypto destinations and campaign cover media. `/requests/fundme/:fundraiserId` is the Fundraiser detail route; `/fundme` remains a compatibility redirect.

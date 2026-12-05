@@ -3,7 +3,6 @@ import type {
   RidePrivateLocation,
   RideOfferCreateInput,
   RideOfferForOwner,
-  RideOfferUpdateInput,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -14,6 +13,8 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
+import type { RideCompensationFormState } from "./RideCompensationFields";
+import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
@@ -29,17 +30,49 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
+/**
+ * Presentation-only guidance from a Drive shortcut marker. It changes the copy shown on a new
+ * GENERAL offer, never the form rules or the server contract.
+ */
+const SHORTCUT_GUIDANCE = new Map<string, string>([
+  ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
+  ["ride-services", "Offer transportation to people who need a ride."],
+  [
+    "split-gas",
+    "Ask passengers to share fuel costs. Enter the total contribution for the journey.",
+  ],
+]);
+
+/** New Split Gas offers start as a CASH total contribution; the amount stays empty for the driver to enter. */
+const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState = {
+  ...defaultRideCompensationState,
+  type: "CASH",
+  basis: "TOTAL",
+};
+
+function shortcutFromQuery(): string {
+  return new URLSearchParams(window.location.search).get("shortcut") ?? "";
+}
+
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
+  const [shortcut] = useState(shortcutFromQuery);
+  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
+  // Only an origin the user changes is sent on edit; an unchanged canonical origin keeps its reference.
+  const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
   const [totalSeats, setTotalSeats] = useState("2");
-  const [compensation, setCompensation] = useState(defaultRideCompensationState);
+  const [compensation, setCompensation] = useState(() =>
+    shortcut === "split-gas" && !editing
+      ? SPLIT_GAS_OFFER_COMPENSATION
+      : defaultRideCompensationState,
+  );
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
@@ -111,11 +144,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setSaving(true);
     setError("");
     try {
-      const baseInput: RideOfferCreateInput = {
+      // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
+      const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
         context: rideContext,
         destination: destinationInput(destination),
         originAreaLabel: originAreaLabel.trim(),
-        originLocation,
         departureAt: toIsoDateTime(departureAt),
         totalSeats: Number(totalSeats),
         compensationTerms: buildRideOfferCompensationTerms(compensation),
@@ -131,10 +164,14 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           })) ?? [],
       };
 
-      const updateInput: RideOfferUpdateInput = baseInput;
+      // An unchanged origin is not sent on edit, so a canonical Place or Event origin keeps its
+      // reference. Only an explicit change replaces the origin, and the server then clears the reference.
       const saved = offerId
-        ? await api.updateOffer(offerId, updateInput)
-        : await api.createOffer(baseInput);
+        ? await api.updateOffer(
+            offerId,
+            originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
+          )
+        : await api.createOffer({ ...sharedInput, originLocation });
       if (!offerId && vehiclePhotoFile) setInitialPhotoUpload(true);
       setExistingOffer(saved);
       setSavedOffer(saved);
@@ -216,7 +253,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           title={editing ? "Edit Ride offer" : "Create a Ride offer"}
           body={
             editing
-              ? "Update the same canonical RideOffer. Existing passenger activity and accepted-seat safety rules remain authoritative."
+              ? "Update your Ride offer. Passengers who have already joined stay attached to it."
               : "Choose an optional vehicle photo before publishing the Ride offer."
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
@@ -273,7 +310,30 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             </div>
           </section>
         ) : (
-          <form className="ride-form panel" onSubmit={submit}>
+          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
+            {shortcut === "split-gas" && !editing ? (
+              <RideChoiceSwitch
+                label="Split Gas role"
+                selectedId="offer"
+                options={[
+                  {
+                    id: "offer",
+                    title: "I'm driving",
+                    detail: "Offer seats",
+                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
+                  },
+                  {
+                    id: "request",
+                    title: "I need a ride",
+                    detail: "Request a ride",
+                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
+                  },
+                ]}
+              />
+            ) : null}
+            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
+              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
+            ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
               <RideContextSelector value={rideContext} onChange={setRideContext} />
@@ -292,13 +352,16 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
               <small>
-                Only a coarse area appears in public Ride discovery. Keep exact addresses in the
+                Only a general area appears in public Ride discovery. Keep exact addresses in the
                 private selector below.
               </small>
               <RidePrivateLocationSelector
                 title="Exact driver origin"
                 value={originLocation}
-                onChange={setOriginLocation}
+                onChange={(location) => {
+                  setOriginLocationEdited(true);
+                  setOriginLocation(location);
+                }}
               />
               <label className="ride-field">
                 <span>Departure time</span>
