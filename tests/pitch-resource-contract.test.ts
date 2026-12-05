@@ -56,25 +56,3 @@ test("Pitch resources reject empty names, unsupported values, bad slot duration,
   }
   assert.equal(pitchResourceUpdateSchema.safeParse({}).success, false);
 });
-
-test("new Pitch slots accept half-hour increments from one hour through 24 hours", () => {
-  const input = {
-    name: "North Field",
-    format: "FIVE_V_FIVE",
-    surfaceType: "ARTIFICIAL_TURF",
-    environment: "OUTDOOR",
-  };
-  for (const slotDurationMinutes of [60, 90, 120, 150, 180, 1440]) {
-    assert.equal(
-      pitchResourceCreateSchema.parse({ ...input, slotDurationMinutes }).slotDurationMinutes,
-      slotDurationMinutes,
-    );
-  }
-  for (const slotDurationMinutes of [30, 59, 75, 1441, 1470]) {
-    assert.equal(
-      pitchResourceCreateSchema.safeParse({ ...input, slotDurationMinutes }).success,
-      false,
-      `invalid new slot size ${slotDurationMinutes}`,
-    );
-  }
-});

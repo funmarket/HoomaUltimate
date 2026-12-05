@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarToday,
   pitchVenueLocalDateTimeToIso,
@@ -34,7 +33,12 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
     let body: unknown;
-    if (url.pathname.endsWith("/calendar/month")) {
+    if (url.pathname.endsWith("/resources")) {
+      body = [
+        { id: "field-1", name: "North field", archivedAt: null },
+        { id: "field-2", name: "Indoor field", archivedAt: null },
+      ];
+    } else if (url.pathname.endsWith("/calendar/month")) {
       const month = url.searchParams.get("month")!;
       body = {
         resourceId: url.pathname.includes("field-2") ? "field-2" : "field-1",
@@ -165,15 +169,13 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PitchOwnerCalendar } =
       await import("../packages/frontend/src/pitch/PitchOwnerCalendar.tsx");
-    const transport = { baseUrl: "http://localhost" };
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
-        { transport },
+        { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
-          managedResources: { status: "ready", items: calendarFields },
         }),
       ),
     );
@@ -258,41 +260,6 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
     await waitFor(() =>
       assert.ok(requests.some((path) => path.includes("resources/field-2/calendar/month"))),
-    );
-    await waitFor(() => assert.equal(view.queryByText("Loading month availability…"), null));
-    const selectedBeforeRefresh = view
-      .getByRole("button", { pressed: true })
-      .getAttribute("aria-label");
-    const calendarReads = requests.filter((path) => path.includes("/field-2/calendar/day?")).length;
-    view.rerender(
-      React.createElement(
-        HoomaFrontendProvider,
-        { transport },
-        React.createElement(PitchOwnerCalendar, {
-          placeId: "place-1",
-          venueTimeZone: "Africa/Tunis",
-          managedResources: { status: "ready", items: calendarFields },
-          setupRevision: 1,
-        }),
-      ),
-    );
-    await waitFor(() => {
-      assert.equal(
-        requests.filter((path) => path.endsWith("/resources")).length,
-        0,
-        "the calendar consumes the existing managed resource result without a private refetch",
-      );
-      assert.equal(
-        requests.filter((path) => path.includes("/field-2/calendar/day?")).length,
-        calendarReads + 1,
-      );
-    });
-    assert.equal((view.getByLabelText("Calendar field") as HTMLSelectElement).value, "field-2");
-    await waitFor(() =>
-      assert.equal(
-        view.getByRole("button", { pressed: true }).getAttribute("aria-label"),
-        selectedBeforeRefresh,
-      ),
     );
     t.mock.timers.setTime(new Date("2030-06-15T23:01:00Z").getTime());
     fireEvent.click(view.getByRole("button", { name: "Today" }));

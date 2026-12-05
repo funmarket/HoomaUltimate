@@ -1,6 +1,3 @@
-import { StadiumClassificationService } from "../modules/places/application/stadium-classification.service.js";
-import { PrismaStadiumClassificationRepository } from "../modules/places/infrastructure/prisma-stadium-classification.repository.js";
-import { PrismaFootballVenueReader } from "../modules/places/infrastructure/prisma-football-venue.reader.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
 import type { ApiConfig } from "@hooma/config";
@@ -105,7 +102,7 @@ import {
 } from "../modules/rides/infrastructure/prisma-ride.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
-import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
+import { OpenStreetMapRideLocationProvider } from "../modules/rides/infrastructure/openstreetmap-ride-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
@@ -243,11 +240,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
 
   const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database));
-  const stadiumClassificationService = new StadiumClassificationService(
-    new PrismaStadiumClassificationRepository(database, new PrismaAuditWriter(database)),
-    platformAdminService,
-  );
-  const footballVenueReader = new PrismaFootballVenueReader(database);
   const placeImageResolver = new HttpExternalPlaceImageResolver();
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
@@ -467,7 +459,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
   const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
-  const locationProvider = new OpenStreetMapLocationProvider({
+  const rideLocationProvider = new OpenStreetMapRideLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
     userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
     redis,
@@ -483,11 +475,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userPresentationReader,
     rideVehiclePhotoRepository,
     storage,
-    locationProvider,
+    rideLocationProvider,
     rideReferenceReader,
-    footballVenueReader,
-    rideOfferRepository,
-    rideRequestRepository,
   );
   const rideCommunityInteractionService = new RideCommunityInteractionService(
     rideCommunityInteractionRepository,
@@ -522,8 +511,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
     pageBannerService,
     placeService,
-    stadiumClassificationService,
-    footballVenueReader,
     placeMediaService,
     approvedPitchReader,
     pitchSuggestionService,
@@ -562,7 +549,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     fundraisingService,
     fundraisingMediaService,
     helpTaxonomyService,
-    locationProvider,
     rideService,
     rideCommunityInteractionService,
     userNotificationService,

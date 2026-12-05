@@ -96,14 +96,6 @@
       "types": "./src/ride-community-interaction.ts",
       "default": "./dist/ride-community-interaction.js"
     },
-    "./geolocation": {
-      "types": "./src/geolocation.ts",
-      "default": "./dist/geolocation.js"
-    },
-    "./ride-products": {
-      "types": "./src/ride-products.ts",
-      "default": "./dist/ride-products.js"
-    },
     "./rides": {
       "types": "./src/rides.ts",
       "default": "./dist/rides.js"

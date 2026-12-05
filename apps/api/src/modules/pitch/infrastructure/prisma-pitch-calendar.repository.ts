@@ -1,11 +1,7 @@
 import type { PitchRentalCurrency } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { Prisma, type PrismaClient } from "@hooma/database";
-import type {
-  PitchCalendarRange,
-  PitchCalendarRepository,
-  PitchCalendarSource,
-} from "../application/pitch-calendar.repository.js";
+import type { PitchCalendarRepository } from "../application/pitch-calendar.repository.js";
 
 const sourceSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
   id: true,
@@ -35,94 +31,12 @@ const sourceSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
   },
 });
 
-function toCalendarSource(
-  row: Prisma.PitchResourceGetPayload<{ select: typeof sourceSelect }>,
-): PitchCalendarSource {
-  const { place, status } = row.pitchCapability;
-  return {
-    placeId: place.id,
-    resourceId: row.id,
-    resourceName: row.name,
-    slotDurationMinutes: row.slotDurationMinutes,
-    baseRateMinor: row.baseRateMinor,
-    currency: isCashCurrency(row.currency) ? row.currency : null,
-    countryCode: place.countryCode,
-    resourceArchived: row.archivedAt !== null,
-    pitchApproved:
-      status === "APPROVED" && place.moderationStatus === "APPROVED" && place.archivedAt === null,
-    timeZone: place.timezone,
-    schedules: row.schedules,
-    rateRules: row.rateRules,
-  };
-}
-
 export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async readPublicCalendar(placeId: string, resourceId: string, range: PitchCalendarRange) {
-    return this.db.$transaction(
-      async (tx) => {
-        const row = await tx.pitchResource.findFirst({
-          where: {
-            id: resourceId,
-            archivedAt: null,
-            pitchCapability: {
-              placeId,
-              kind: "PITCH",
-              status: "APPROVED",
-              place: { moderationStatus: "APPROVED", archivedAt: null },
-            },
-          },
-          select: sourceSelect,
-        });
-        return row
-          ? {
-              source: toCalendarSource(row),
-              conflicts: await this.listPublicCalendarConflicts(tx, resourceId, range),
-            }
-          : null;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
-  }
-
-  async readOwnerCalendar(
-    userId: string,
-    placeId: string,
-    resourceId: string,
-    range: PitchCalendarRange,
-  ) {
-    return this.db.$transaction(
-      async (tx) => {
-        const row = await tx.pitchResource.findFirst({
-          where: {
-            id: resourceId,
-            pitchCapability: {
-              placeId,
-              kind: "PITCH",
-              place: { ownerships: { some: { userId, revokedAt: null } } },
-            },
-          },
-          select: sourceSelect,
-        });
-        return row
-          ? {
-              source: toCalendarSource(row),
-              events: await this.listCalendarEvents(tx, resourceId, range),
-            }
-          : null;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
-  }
-
-  private async listPublicCalendarConflicts(
-    tx: Prisma.TransactionClient,
-    resourceId: string,
-    { startsAt, endsAt }: PitchCalendarRange,
-  ) {
+  async listPublicCalendarConflicts(resourceId: string, startsAt: Date, endsAt: Date) {
     const [bookings, blocks] = await Promise.all([
-      tx.pitchBooking.findMany({
+      this.db.pitchBooking.findMany({
         where: {
           resourceId,
           status: "ACTIVE",
@@ -132,7 +46,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
         select: { startsAt: true, endsAt: true },
         orderBy: [{ startsAt: "asc" }, { endsAt: "asc" }],
       }),
-      tx.pitchScheduleBlock.findMany({
+      this.db.pitchScheduleBlock.findMany({
         where: {
           resourceId,
           cancelledAt: null,
@@ -146,13 +60,73 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
     return { bookings, blocks };
   }
 
-  private async listCalendarEvents(
-    tx: Prisma.TransactionClient,
-    resourceId: string,
-    { startsAt, endsAt }: PitchCalendarRange,
-  ) {
+  async findPublicCalendarSource(placeId: string, resourceId: string) {
+    const row = await this.db.pitchResource.findFirst({
+      where: {
+        id: resourceId,
+        archivedAt: null,
+        pitchCapability: {
+          placeId,
+          status: "APPROVED",
+          place: { moderationStatus: "APPROVED", archivedAt: null },
+        },
+      },
+      select: sourceSelect,
+    });
+    if (!row) return null;
+    const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
+    return {
+      placeId: row.pitchCapability.place.id,
+      resourceId: row.id,
+      resourceName: row.name,
+      slotDurationMinutes: row.slotDurationMinutes,
+      baseRateMinor: row.baseRateMinor,
+      currency,
+      countryCode: row.pitchCapability.place.countryCode,
+      resourceArchived: row.archivedAt !== null,
+      pitchApproved: row.pitchCapability.status === "APPROVED",
+      timeZone: row.pitchCapability.place.timezone,
+      schedules: row.schedules,
+      rateRules: row.rateRules,
+    };
+  }
+
+  async findOwnerCalendarSource(userId: string, placeId: string, resourceId: string) {
+    const row = await this.db.pitchResource.findFirst({
+      where: {
+        id: resourceId,
+        pitchCapability: {
+          placeId,
+          place: { ownerships: { some: { userId, revokedAt: null } } },
+        },
+      },
+      select: sourceSelect,
+    });
+    if (!row) return null;
+    const approved =
+      row.pitchCapability.status === "APPROVED" &&
+      row.pitchCapability.place.moderationStatus === "APPROVED" &&
+      row.pitchCapability.place.archivedAt === null;
+    const currency: PitchRentalCurrency | null = isCashCurrency(row.currency) ? row.currency : null;
+    return {
+      placeId: row.pitchCapability.place.id,
+      resourceId: row.id,
+      resourceName: row.name,
+      slotDurationMinutes: row.slotDurationMinutes,
+      baseRateMinor: row.baseRateMinor,
+      currency,
+      countryCode: row.pitchCapability.place.countryCode,
+      resourceArchived: row.archivedAt !== null,
+      pitchApproved: approved,
+      timeZone: row.pitchCapability.place.timezone,
+      schedules: row.schedules,
+      rateRules: row.rateRules,
+    };
+  }
+
+  async listCalendarEvents(resourceId: string, startsAt: Date, endsAt: Date) {
     const [bookings, blocks] = await Promise.all([
-      tx.pitchBooking.findMany({
+      this.db.pitchBooking.findMany({
         where: {
           resourceId,
           status: { in: ["ACTIVE", "COMPLETED"] },
@@ -170,7 +144,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
         },
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       }),
-      tx.pitchScheduleBlock.findMany({
+      this.db.pitchScheduleBlock.findMany({
         where: {
           resourceId,
           cancelledAt: null,

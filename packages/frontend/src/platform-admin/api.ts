@@ -17,11 +17,6 @@ import type {
   PlatformAuditPage,
   UserSessionRevocationInput,
 } from "@hooma/contracts/platform-admin";
-import type {
-  StadiumPlaceOption,
-  StadiumReviewItem,
-  StadiumSubmission,
-} from "@hooma/contracts/places";
 import { request, requestBinary, type HoomaTransport } from "../http";
 import type {
   PageBannerDestination,
@@ -93,8 +88,6 @@ export interface PlatformOverview {
   readonly activeAppManagers: number;
   readonly auditEntries: number;
 }
-
-const STADIUM_QUEUE_PATH = "/api/v1/admin/queues/stadiums";
 
 function auditQueryString(input: AdminAuditQueryInput = {}): string {
   const params = new URLSearchParams();
@@ -175,31 +168,6 @@ export function createPlatformAdminApi(
         method: "PUT",
         body: JSON.stringify({ capabilities }),
       }),
-    stadiums: {
-      list: (signal?: AbortSignal) =>
-        request<{ items: StadiumReviewItem[] }>(
-          transport,
-          STADIUM_QUEUE_PATH,
-          signal ? { signal } : undefined,
-        ),
-      searchPlaces: (query: string, signal?: AbortSignal) =>
-        request<{ items: StadiumPlaceOption[] }>(
-          transport,
-          `${STADIUM_QUEUE_PATH}/places?${new URLSearchParams({ query })}`,
-          signal ? { signal } : undefined,
-        ),
-      propose: (input: StadiumSubmission) =>
-        request<{ ok: true }>(transport, STADIUM_QUEUE_PATH, {
-          method: "POST",
-          body: JSON.stringify(input),
-        }),
-      decide: (reviewId: string, input: ModerationDecisionInput) =>
-        request<{ ok: true }>(
-          transport,
-          `${STADIUM_QUEUE_PATH}/${encodeURIComponent(reviewId)}/decision`,
-          { method: "POST", body: JSON.stringify(input) },
-        ),
-    },
     placeQueue: () =>
       request<AdminPlaceReviewQueueItem[]>(transport, "/api/v1/admin/queues/places"),
     placeOwnershipQueue: () =>

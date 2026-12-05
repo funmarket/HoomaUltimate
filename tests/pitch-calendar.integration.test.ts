@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
-import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PitchCalendarService } from "../apps/api/src/modules/pitch/application/pitch-calendar.service.js";
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
 import { PrismaPitchCalendarRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
-import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaPitchBookingQuoteRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking-quote.repository.js";
 import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-search.repository.js";
 
 const db = getDatabaseClient();
@@ -106,9 +105,7 @@ test("Pitch calendar is owner-authorized and reflects opening hours bookings and
   });
   const service = new PitchCalendarService(new PrismaPitchCalendarRepository(db));
   const search = new PitchSearchService(new PrismaPitchSearchRepository(db));
-  const bookings = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
-  );
+  const bookings = new PitchBookingService(new PrismaPitchBookingQuoteRepository(db));
 
   try {
     const month = await service.getMonth(owner.id, place.id, resource.id, { month: "2032-03" });

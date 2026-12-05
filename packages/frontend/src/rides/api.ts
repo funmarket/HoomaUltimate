@@ -21,7 +21,6 @@ import type {
   RideLocationSearchResult,
 } from "@hooma/contracts/rides";
 import { request, requestBlob, type HoomaTransport } from "../http";
-import { createRideProductTransport } from "./ride-product-api";
 
 export type {
   PublicRideOffer,
@@ -91,7 +90,6 @@ function publicRidePath(path: string): string {
 
 export function createRideApi(transport: HoomaTransport) {
   return {
-    products: createRideProductTransport(transport),
     searchLocations: (query: string) =>
       request<RideLocationSearchResult[]>(transport, ridePath("/locations/search"), {
         method: "POST",

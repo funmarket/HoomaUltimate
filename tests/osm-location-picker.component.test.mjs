@@ -83,9 +83,7 @@ const { RideOfferDetailPage } =
   await import("../packages/frontend/src/rides/RideOfferDetailPage.tsx");
 const { RideOffersPage } = await import("../packages/frontend/src/rides/RideOffersPage.tsx");
 const { RideRequestsPage } = await import("../packages/frontend/src/rides/RideRequestsPage.tsx");
-const { RideProductBrowsePage } =
-  await import("../packages/frontend/src/rides/RideProductPages.tsx");
-const { MemoryRouter } = await import("react-router-dom");
+const { RideGatewayPage } = await import("../packages/frontend/src/rides/RideGatewayPage.tsx");
 const { RideRequestCreatePage } =
   await import("../packages/frontend/src/rides/RideRequestCreatePage.tsx");
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
@@ -1305,51 +1303,54 @@ test("Ride Requests reconcile a Load more request that overlaps automatic refres
   }
 });
 
-test("Match Day discovery refresh removes inactive previews and retains its explicit product filter", async () => {
+test("Ride gateway refresh removes inactive previews and retains its Matchday filter", async () => {
   const previousFetch = globalThis.fetch;
   const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  let offerReads = 0;
   let requestReads = 0;
+  const { offer } = offerFixture();
   const request = {
     id: "gateway-request-refresh",
-    kind: "V2",
-    productId: "MATCHDAY_RIDE",
+    context: "MATCHDAY",
     status: "OPEN",
     destination: { type: "CUSTOM", label: "Request destination" },
     pickupAreaLabel: "Pickup area",
     desiredDepartureAt: new Date(Date.now() + 90 * 60_000).toISOString(),
     passengerCount: 1,
     compensationTerms: { type: "FREE" },
+    note: null,
     expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
-    if (url.pathname === "/api/public/v1/rides/v2/requests") {
-      assert.equal(url.searchParams.get("product"), "MATCHDAY_RIDE");
-      assert.equal(url.searchParams.has("context"), false);
+    if (url.pathname.endsWith("/rides/offers")) {
+      assert.equal(url.searchParams.get("context"), "MATCHDAY");
+      offerReads++;
+      return Response.json({ items: offerReads === 1 ? [offer] : [], nextCursor: null });
+    }
+    if (url.pathname.endsWith("/rides/requests")) {
+      assert.equal(url.searchParams.get("context"), "MATCHDAY");
       requestReads++;
       return Response.json({ items: requestReads === 1 ? [request] : [], nextCursor: null });
     }
-    assert.doesNotMatch(url.pathname, /\/rides\/(offers|requests)/);
     return Response.json({});
   };
   const view = render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
-      React.createElement(
-        MemoryRouter,
-        null,
-        React.createElement(RideProductBrowsePage, { side: "requests", product: "MATCHDAY_RIDE" }),
-      ),
+      React.createElement(RideGatewayPage, { context: "MATCHDAY" }),
     ),
   );
   try {
-    await waitFor(() => assert.ok(view.getByText(/Request destination/)));
+    await waitFor(() => assert.ok(view.getByText("Request destination")));
     fireEvent(document, new Event("visibilitychange"));
-    await waitFor(() => assert.ok(view.getByText("No active requests yet.")));
-    assert.equal(view.queryByText(/Request destination/), null);
-    assert.ok(requestReads >= 2);
+    await waitFor(() => assert.ok(view.getByText("No public Ride requests yet.")));
+    assert.ok(view.getByText("No public Ride offers are available yet."));
+    assert.ok(offerReads >= 2 && requestReads >= 2);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;

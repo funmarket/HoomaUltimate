@@ -121,7 +121,7 @@ async function setup(fetcher: typeof fetch, url = "http://localhost/pitch/place-
   };
 }
 
-test("public Pitch detail puts the booking calendar after the description, gallery and map", async () => {
+test("public Pitch detail puts the booking calendar after the description and gallery", async () => {
   const venue = pitch("place-a", "Pitch A");
   const page = await setup((async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input));
@@ -140,14 +140,10 @@ test("public Pitch detail puts the booking calendar after the description, galle
       selector: ".pitch-detail-hero__description",
     });
     const gallery = page.view.getByRole("region", { name: "Pitch A photos" });
-    const map = page.view.getByRole("region", { name: "Map of Pitch A" });
-    const calendar = page.view.getByRole("region", { name: "Pitch reservations" });
+    const calendar = page.view.getByRole("region", { name: "Book your pitch" });
     const following = page.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
     assert.ok(description.compareDocumentPosition(gallery) & following);
-    assert.ok(gallery.compareDocumentPosition(map) & following);
-    assert.ok(map.compareDocumentPosition(calendar) & following);
-    page.fireEvent.click(page.view.getByRole("button", { name: "Book a pitch" }));
-    assert.equal(page.view.getByRole("region", { name: "Pitch reservations" }), calendar);
+    assert.ok(gallery.compareDocumentPosition(calendar) & following);
     assert.equal(calendar.parentElement?.nextElementSibling, null);
   } finally {
     page.cleanup();

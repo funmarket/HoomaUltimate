@@ -16,7 +16,6 @@ type Props = {
   readonly booking: PitchBookingReadItem | null;
   readonly onToggleBooking: (slot: PitchOwnerCalendarSlot) => void;
   readonly mutatingBlockId: string | null;
-  readonly allowBlockActions: boolean;
   readonly onBlockTime: (slot: AvailableSlot) => void;
   readonly onCancelBlock: (blockId: string) => void;
   readonly onPaymentConfirmed: () => void;
@@ -30,7 +29,6 @@ export function PitchDaySchedule({
   booking,
   onToggleBooking,
   mutatingBlockId,
-  allowBlockActions,
   onBlockTime,
   onCancelBlock,
   onPaymentConfirmed,
@@ -66,7 +64,6 @@ export function PitchDaySchedule({
             expanded={"bookingId" in slot && expandedBookingId === slot.bookingId}
             booking={"bookingId" in slot && expandedBookingId === slot.bookingId ? booking : null}
             onToggle={onToggleBooking}
-            allowBlockActions={allowBlockActions}
             onBlockTime={onBlockTime}
             onCancelBlock={onCancelBlock}
             mutatingBlockId={mutatingBlockId}

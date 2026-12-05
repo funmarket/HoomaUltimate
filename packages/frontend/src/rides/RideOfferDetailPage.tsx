@@ -7,13 +7,10 @@ import type {
   RideParticipation,
   RidePrivateLocation,
 } from "@hooma/contracts/rides";
-import type { OwnerRideV2Offer, PublicRideV2Offer } from "@hooma/contracts/ride-products";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
-import { RideCompensationBadge } from "./RideCompensationBadge";
-import { rideProductCopy } from "./ride-product-presentation";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
@@ -24,18 +21,12 @@ import {
   startRideLifecycleRefresh,
 } from "./ride-discovery-refresh";
 
-export function RideOfferDetailPage({
-  offerId,
-  version = "legacy",
-}: {
-  readonly offerId: string;
-  readonly version?: "legacy" | "v2";
-}) {
+export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const [offer, setOffer] = useState<PublicRideOffer | PublicRideV2Offer | null>(null);
+  const [offer, setOffer] = useState<PublicRideOffer | null>(null);
   const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
-  const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | OwnerRideV2Offer | null>(null);
+  const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [hasAuthorizedHistory, setHasAuthorizedHistory] = useState(false);
   const [myParticipation, setMyParticipation] = useState<RideParticipation | null>(null);
   const [passengerMeetingPoint, setPassengerMeetingPoint] = useState<RideMeetingPoint | null>(null);
@@ -110,7 +101,7 @@ export function RideOfferDetailPage({
     return () => {
       active = false;
     };
-  }, [api, offerId, refreshToken, version]);
+  }, [api, offerId, refreshToken]);
 
   useEffect(() => {
     let active = true;
@@ -145,22 +136,13 @@ export function RideOfferDetailPage({
       setLoading(true);
     }
     setError("");
-    const reads = version === "v2" ? api.products : api;
-    const history =
-      version === "v2"
-        ? api.products.offerHistory(offerId)
-        : api.getAuthorizedOfferHistory(offerId);
-    let publicFailure: unknown;
     void Promise.all([
-      reads.getOffer(offerId).catch((reason: unknown) => {
-        publicFailure = reason;
-        return null;
-      }),
-      reads.manageOffer(offerId).catch((reason) => {
+      api.getOffer(offerId).catch(() => null),
+      api.manageOffer(offerId).catch((reason) => {
         if (isExpectedPrivateMiss(reason)) return null;
         throw reason;
       }),
-      history.catch(() => null),
+      api.getAuthorizedOfferHistory(offerId).catch(() => null),
       api.getMyParticipation(offerId).catch((reason) => {
         if (isExpectedPrivateMiss(reason)) return null;
         throw reason;
@@ -177,10 +159,7 @@ export function RideOfferDetailPage({
         ]) => {
           if (!isCurrentRefresh()) return;
           const visibleOffer = publicOffer ?? privateOffer ?? historicalOffer;
-          if (!visibleOffer) {
-            if (version === "v2" && publicFailure instanceof Error) throw publicFailure;
-            throw new Error("Ride offer not found or unavailable");
-          }
+          if (!visibleOffer) throw new Error("Ride offer not found or unavailable");
           const departureFuture = Date.parse(visibleOffer.departureAt) > Date.now();
           const activeStatus = ["OPEN", "FULL"].includes(visibleOffer.status);
           const meetingReadEligible =
@@ -271,7 +250,7 @@ export function RideOfferDetailPage({
     return () => {
       active = false;
     };
-  }, [api, offerId, refreshToken, version]);
+  }, [api, offerId, refreshToken]);
 
   useEffect(() => {
     if (!meetingParticipationId) {
@@ -436,8 +415,7 @@ export function RideOfferDetailPage({
     setMemberError("");
     setNotice("");
     try {
-      if (version === "v2") await api.products.changeOfferStatus(offerId, "cancel");
-      else await api.cancelOffer(offerId);
+      await api.cancelOffer(offerId);
       setRefreshToken((value) => value + 1);
       setNotice("Ride offer cancelled.");
     } catch (reason) {
@@ -461,8 +439,7 @@ export function RideOfferDetailPage({
     setMemberError("");
     setNotice("");
     try {
-      if (version === "v2") await api.products.changeOfferStatus(offerId, action);
-      else if (action === "depart") await api.departOffer(offerId);
+      if (action === "depart") await api.departOffer(offerId);
       else await api.completeOffer(offerId);
       setRefreshToken((value) => value + 1);
       setNotice(action === "depart" ? "Departure confirmed." : "Ride marked completed.");
@@ -483,15 +460,6 @@ export function RideOfferDetailPage({
     return (
       <div className="hooma-lane--content">
         <p className="ride-state panel error">{error}</p>
-        {version === "v2" ? (
-          <button
-            type="button"
-            className="ride-button"
-            onClick={() => setRefreshToken((value) => value + 1)}
-          >
-            Retry
-          </button>
-        ) : null}
       </div>
     );
   if (!offer)
@@ -531,14 +499,8 @@ export function RideOfferDetailPage({
             )}
           </div>
           <div>
-            <p className="eyebrow">
-              {"productId" in offer ? `${rideProductCopy[offer.productId].title} · ` : null}
-              {offer.status}
-            </p>
+            <p className="eyebrow">{offer.status}</p>
             <h1>{destinationLabel(offer.destination)}</h1>
-            {"productId" in offer ? (
-              <RideCompensationBadge terms={offer.compensationTerms} />
-            ) : null}
             <p>{formatRideTime(offer.departureAt)}</p>
             <p>
               From {offer.originAreaLabel} - {offer.availableSeats}/{offer.totalSeats} seats open
@@ -757,13 +719,6 @@ export function RideOfferDetailPage({
             }
           />
         )}
-        {version === "v2" ? (
-          <div className="ride-actions">
-            <a className="ride-button" href="/rides/mine">
-              My Rides
-            </a>
-          </div>
-        ) : null}
       </section>
     </div>
   );

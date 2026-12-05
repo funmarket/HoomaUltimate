@@ -50,7 +50,7 @@ export function createPitchSlotReleasedHandler(
           cancelledAt: null,
           expiredAt: null,
         },
-        select: { id: true, startsAt: true, endsAt: true },
+        select: { id: true, userId: true, startsAt: true, endsAt: true },
         orderBy: { id: "asc" },
         take: batchSize + 1,
       });
@@ -86,50 +86,40 @@ export function createPitchSlotReleasedHandler(
         }),
       ]);
       const conflicts = [...bookings, ...blocks];
-      const eligibility = new Map<string, boolean>();
-      const eligibleIds: string[] = [];
       for (const watch of page) {
-        const start = watch.startsAt.getTime();
-        const end = watch.endsAt.getTime();
-        const key = `${start}:${end}`;
-        let eligible = eligibility.get(key);
-        if (eligible === undefined) {
-          const durationMinutes = (end - start) / 60_000;
-          const quote = Number.isInteger(durationMinutes)
-            ? calculatePitchRentalQuote(
-                facts,
-                { startsAt: watch.startsAt.toISOString(), durationMinutes },
-                [],
-                now,
-              )
-            : null;
-          eligible =
-            quote?.kind === "QUOTED" &&
-            Date.parse(quote.quote.endsAt) === end &&
-            !conflicts.some(
-              (conflict) => conflict.startsAt < watch.endsAt && conflict.endsAt > watch.startsAt,
-            );
-          eligibility.set(key, eligible);
+        const durationMinutes = (watch.endsAt.getTime() - watch.startsAt.getTime()) / 60_000;
+        if (!Number.isInteger(durationMinutes)) continue;
+        const quote = calculatePitchRentalQuote(
+          facts,
+          { startsAt: watch.startsAt.toISOString(), durationMinutes },
+          [],
+          now,
+        );
+        if (quote.kind !== "QUOTED" || Date.parse(quote.quote.endsAt) !== watch.endsAt.getTime()) {
+          continue;
         }
-        if (eligible) eligibleIds.push(watch.id);
-      }
 
-      if (eligibleIds.length) {
-        // The update still rechecks each watch under the same transaction. Notify only
-        // the rows actually claimed, without two database round trips for every watcher.
-        const claimed = await tx.pitchAvailabilityWatch.updateManyAndReturn({
+        if (
+          conflicts.some(
+            (conflict) => conflict.startsAt < watch.endsAt && conflict.endsAt > watch.startsAt,
+          )
+        )
+          continue;
+
+        const changed = await tx.pitchAvailabilityWatch.updateMany({
           where: {
-            id: { in: eligibleIds },
+            id: watch.id,
             notifiedAt: null,
             cancelledAt: null,
             expiredAt: null,
             expiresAt: { gt: now },
           },
           data: { notifiedAt: now },
-          select: { id: true, userId: true },
         });
+        if (changed.count !== 1) continue;
         await notifier.writeInTransaction(tx, {
-          watches: claimed.map(({ id, userId }) => ({ watchId: id, recipientUserId: userId })),
+          watchId: watch.id,
+          recipientUserId: watch.userId,
           placeId: payload.placeId,
           createdAt: now,
         });

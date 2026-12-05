@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarDateLabel,
-  shiftPitchCalendarMonth,
   pitchCalendarToday,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
@@ -26,7 +24,9 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
   const today = pitchCalendarToday("Africa/Tunis");
-  const nextDate = `${shiftPitchCalendarMonth(today.slice(0, 7), 1)}-01`;
+  const nextDate = new Date(Date.parse(`${today}T12:00:00.000Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   let releaseMutationMonth!: (response: Response) => void;
   let releaseMutationDay!: (response: Response) => void;
   let mutationRefreshCount = 0;
@@ -45,6 +45,11 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
   }
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith("/resources"))
+      return Response.json([
+        { id: "field-1", name: "North field", archivedAt: null },
+        { id: "field-2", name: "Indoor field", archivedAt: null },
+      ]);
     if (url.pathname.endsWith("/blocks") && init?.method === "POST") {
       mutationRefreshPending = true;
       return Response.json([]);
@@ -96,7 +101,6 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
-          managedResources: { status: "ready", items: calendarFields },
         }),
       ),
     );
@@ -108,7 +112,9 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
     fireEvent.change(view.getByLabelText("End time"), { target: { value: "11:00" } });
     fireEvent.click(view.getByRole("button", { name: "Record phone reservation" }));
     await mutationRefreshStarted;
-    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    fireEvent.click(
+      view.getByRole("button", { name: new RegExp(pitchCalendarDateLabel(nextDate)) }),
+    );
     fireEvent.change(view.getByLabelText("Calendar field"), { target: { value: "field-2" } });
     await view.findByRole("button", { name: new RegExp(pitchCalendarDateLabel(nextDate)) });
     releaseMutationMonth(Response.json(monthResponse("field-1", today, nextDate, 99)));

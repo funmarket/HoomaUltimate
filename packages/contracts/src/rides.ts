@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { locationSearchInputSchema } from "./geolocation.js";
 import { cashCurrencySchema } from "./money.js";
 
 const idSchema = z.string().trim().min(1);
@@ -17,7 +16,9 @@ const privateLocationSchema = z
 export const ridePrivateLocationInputSchema = privateLocationSchema;
 export const ridePrivateLocationSchema = privateLocationSchema;
 export const rideLocationSearchResultSchema = privateLocationSchema;
-export const rideLocationSearchInputSchema = locationSearchInputSchema;
+export const rideLocationSearchInputSchema = z
+  .object({ query: z.string().trim().min(1).max(200) })
+  .strict();
 export const rideLocationReverseInputSchema = z
   .object({
     latitude: z.number().finite().min(-90).max(90),
@@ -103,20 +104,6 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
-export const ridePlaceDestinationSchema = z
-  .object({
-    type: z.literal("PLACE"),
-    placeId: idSchema,
-  })
-  .strict();
-
-export const rideCustomDestinationFields = {
-  type: z.literal("CUSTOM"),
-  customDestinationLabel: areaLabelSchema,
-  latitude: rideLocationReverseInputSchema.shape.latitude.optional().nullable(),
-  longitude: rideLocationReverseInputSchema.shape.longitude.optional().nullable(),
-};
-
 export const rideDestinationSchema = z
   .discriminatedUnion("type", [
     z
@@ -125,8 +112,18 @@ export const rideDestinationSchema = z
         eventId: idSchema,
       })
       .strict(),
-    ridePlaceDestinationSchema,
-    z.object(rideCustomDestinationFields),
+    z
+      .object({
+        type: z.literal("PLACE"),
+        placeId: idSchema,
+      })
+      .strict(),
+    z.object({
+      type: z.literal("CUSTOM"),
+      customDestinationLabel: areaLabelSchema,
+      latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+      longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+    }),
   ])
   .superRefine((destination, context) => {
     if (destination.type !== "CUSTOM") return;

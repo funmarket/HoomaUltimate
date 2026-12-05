@@ -48,10 +48,6 @@ export type PitchSearchBooking = PitchSearchBlock;
 export type PitchSearchRateRule = PitchRateRule & { readonly resourceId: string };
 
 export interface PitchSearchRepository {
-  withReadSnapshot<T>(read: (repository: PitchSearchSnapshot) => Promise<T>): Promise<T>;
-}
-
-export interface PitchSearchSnapshot {
   listCandidates(
     query: PitchAvailabilitySearchQuery,
   ): Promise<{ readonly items: readonly PitchSearchCandidate[]; readonly hasMore: boolean }>;

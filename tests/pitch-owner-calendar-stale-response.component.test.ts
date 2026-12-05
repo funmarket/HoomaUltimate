@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarFields } from "./helpers/pitch-owner-calendar-fixture.js";
 import {
   pitchCalendarDateLabel,
   pitchCalendarToday,
@@ -34,6 +33,15 @@ test("a slower response for the previous Pitch field cannot overwrite the select
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     requests.push(`${url.pathname}${url.search}`);
+    if (url.pathname.endsWith("/resources")) {
+      return new Response(
+        JSON.stringify([
+          { id: "field-1", name: "North field", archivedAt: null },
+          { id: "field-2", name: "Indoor field", archivedAt: null },
+        ]),
+        { status: 200 },
+      );
+    }
     if (url.pathname.endsWith("/calendar/month")) {
       return url.pathname.includes("field-1")
         ? oldResponse
@@ -71,7 +79,6 @@ test("a slower response for the previous Pitch field cannot overwrite the select
         React.createElement(PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
-          managedResources: { status: "ready", items: calendarFields },
         }),
       ),
     );

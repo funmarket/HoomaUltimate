@@ -44,11 +44,12 @@ export type PitchPaymentConfirmationOutcome =
   | { readonly kind: "CASH_DEADLINE_PASSED" };
 
 export interface PitchBookingRepository {
-  evaluateQuote(
-    placeId: string,
+  getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null>;
+  listConflicts(
     resourceId: string,
-    evaluate: PitchBookingEvaluation,
-  ): Promise<PitchRentalQuoteOutcome | null>;
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<readonly PitchRentalConflict[]>;
   createBooking(
     userId: string,
     placeId: string,

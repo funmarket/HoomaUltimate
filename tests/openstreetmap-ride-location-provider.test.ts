@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OpenStreetMapLocationProvider } from "../apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.js";
+import { OpenStreetMapRideLocationProvider } from "../apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.js";
 
 class FakeRedis {
   readonly values = new Map<string, string>();
@@ -29,7 +29,7 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
   const redis = new FakeRedis();
   let requestUrl = "";
   let requestHeaders: HeadersInit | undefined;
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis,
@@ -58,7 +58,7 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
 test("identical address searches use a hashed Redis cache key and do not repeat external requests", async () => {
   const redis = new FakeRedis();
   let calls = 0;
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis,
@@ -79,7 +79,7 @@ test("identical address searches use a hashed Redis cache key and do not repeat 
 });
 
 test("reverse lookup preserves the requested point and returns the OpenStreetMap description", async () => {
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis: new FakeRedis(),
@@ -100,7 +100,7 @@ test("reverse lookup preserves the requested point and returns the OpenStreetMap
 });
 
 test("malformed geocoder results fail closed with sanitized diagnostics", async () => {
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis: new FakeRedis(),
@@ -122,7 +122,7 @@ test("malformed geocoder results fail closed with sanitized diagnostics", async 
 
 test("Nominatim application-wide request pacing uses a shared Redis reservation", async () => {
   const redis = new FakeRedis();
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis,
@@ -145,7 +145,7 @@ test("search fails closed when the shared provider queue is full", async () => {
     throw new Error(`Unexpected Redis command ${parts[0]}`);
   };
   let fetchCalled = false;
-  const provider = new OpenStreetMapLocationProvider({
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis,

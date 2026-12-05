@@ -1,8 +1,7 @@
-import {
-  PITCH_SLOT_DURATION_MESSAGE,
-  type PitchResourceCreateInput,
-  type PitchResourceSummary,
-  type PitchResourceUpdateInput,
+import type {
+  PitchResourceCreateInput,
+  PitchResourceSummary,
+  PitchResourceUpdateInput,
 } from "@hooma/contracts/pitch";
 import type { PlatformAdminAccessPort } from "../../../application/platform-admin-access.port.js";
 import { PitchResourceError } from "./pitch-resource.error.js";
@@ -32,7 +31,6 @@ export class PitchResourceService {
   async createResource(userId: string, placeId: string, input: PitchResourceCreateInput) {
     await this.requireVerifiedOwner(userId, placeId);
     const result = await this.repository.create(userId, placeId, input);
-    if (result.kind === "INVALID_SLOT_DURATION") this.throwInvalidSlotDuration();
     if (result.kind === "OWNER_REQUIRED") await this.requireVerifiedOwner(userId, placeId);
     if (result.kind === "APPROVED_PITCH_REQUIRED") this.throwApprovedPitchRequired();
     if (result.kind !== "SAVED") this.throwOwnerRequired();
@@ -47,7 +45,6 @@ export class PitchResourceService {
   ) {
     await this.requireVerifiedOwner(userId, placeId);
     const result = await this.repository.update(userId, placeId, resourceId, input);
-    if (result.kind === "INVALID_SLOT_DURATION") this.throwInvalidSlotDuration();
     if (result.kind === "OWNER_REQUIRED") await this.requireVerifiedOwner(userId, placeId);
     if (result.kind === "APPROVED_PITCH_REQUIRED") this.throwApprovedPitchRequired();
     if (result.kind === "RESOURCE_NOT_FOUND") {
@@ -101,10 +98,6 @@ export class PitchResourceService {
     await this.places.getPublic(placeId);
     if (await this.places.isVerifiedOwner(placeId, userId)) return;
     this.throwOwnerRequired();
-  }
-
-  private throwInvalidSlotDuration(): never {
-    throw new PitchResourceError(400, "PITCH_INVALID_SLOT_DURATION", PITCH_SLOT_DURATION_MESSAGE);
   }
 
   private throwOwnerRequired(): never {

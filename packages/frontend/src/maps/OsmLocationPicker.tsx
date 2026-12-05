@@ -268,7 +268,6 @@ export function OsmLocationPicker({
             <li key={`${result.latitude}:${result.longitude}:${index}`}>
               <button
                 type="button"
-                className="hooma-outline-control hooma-action"
                 onClick={() => {
                   selectRef.current?.(result, result.label);
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });

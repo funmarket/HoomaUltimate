@@ -13,8 +13,7 @@ test("Places-owned OSM map renders after Watch events and before management", ()
   assert.ok(
     page.indexOf("<PlaceLocationMap") < page.indexOf('<details className="place-owner-tools">'),
   );
-  assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
-  assert.doesNotMatch(page, /google\.com\/maps/);
+  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
 });
 
 test("Pitch uses the canonical Place map below Contact venue and before claim workflow", () => {
@@ -24,8 +23,7 @@ test("Pitch uses the canonical Place map below Contact venue and before claim wo
   assert.ok(
     page.indexOf("<PlaceLocationMap") < page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
   );
-  assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
-  assert.doesNotMatch(page, /google\.com\/maps/);
+  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
 });
 
 test("OSM maps share one renderer across Places, Pitch and Ride", () => {

@@ -1,5 +1,4 @@
 import {
-  PITCH_SLOT_DURATION_MESSAGE,
   pitchResourcePricingUpdateSchema,
   type PitchResourcePricingSummary,
   type PitchResourcePricingUpdateInput,
@@ -46,21 +45,11 @@ export class PitchRateService {
     const outcome = await this.repository.replacePricing(userId, placeId, resourceId, parsed.data);
     switch (outcome.kind) {
       case "SAVED":
-        return outcome.pricing;
-      case "INVALID_SLOT_DURATION":
-        throw new PitchRateError(400, "PITCH_INVALID_SLOT_DURATION", PITCH_SLOT_DURATION_MESSAGE);
-      case "ACTIVE_BOOKING_CONFLICT":
-        throw new PitchRateError(
-          409,
-          "PITCH_ACTIVE_BOOKING_CONFLICT",
-          "This change conflicts with an active Pitch booking",
-        );
-      case "STALE_CONFIGURATION":
-        throw new PitchRateError(
-          409,
-          "PITCH_CONFIGURATION_CHANGED",
-          "Field duration or rates changed elsewhere. Review the current saved rates before saving your draft.",
-        );
+        return this.repository.getPricing(placeId, resourceId).then((pricing) => {
+          if (!pricing)
+            throw new PitchRateError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
+          return pricing;
+        });
       case "OWNER_REQUIRED":
         throw new PitchRateError(
           403,

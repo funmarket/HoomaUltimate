@@ -13,7 +13,7 @@ type Props = {
   readonly today: string;
   readonly loading: boolean;
   readonly onMonthChange: (amount: number) => void;
-  readonly onToday?: () => void;
+  readonly onToday: () => void;
   readonly onSelectDate: (date: string) => void;
 };
 
@@ -56,15 +56,13 @@ export function PitchCalendarMonthGrid({
         >
           ›
         </button>
-        {onToday ? (
-          <button
-            type="button"
-            className="pitch-calendar-button pitch-calendar-button--today"
-            onClick={onToday}
-          >
-            Today
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="pitch-calendar-button pitch-calendar-button--today"
+          onClick={onToday}
+        >
+          Today
+        </button>
       </div>
       <div className="pitch-owner-calendar__legend" aria-label="Calendar status legend">
         <span>

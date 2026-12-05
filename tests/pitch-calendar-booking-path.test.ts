@@ -17,7 +17,7 @@ test("customer calendar reserves through the existing place, date and field sear
     currency: "TND",
   };
   const url = new URL(
-    pitchCalendarBookingPath("pitch-a", "2032-03-01", "field/one", slot, "Africa/Tunis"),
+    pitchCalendarBookingPath("pitch-a", "2032-03-01", "field/one", slot),
     "https://hooma.test",
   );
   assert.equal(url.pathname, "/pitch");
@@ -25,9 +25,6 @@ test("customer calendar reserves through the existing place, date and field sear
   assert.equal(url.searchParams.get("date"), "2032-03-01");
   assert.equal(url.searchParams.get("bookResource"), "field/one");
   assert.equal(url.searchParams.get("bookStartsAt"), slot.startsAt);
-  assert.equal(url.searchParams.get("bookEndsAt"), slot.endsAt);
-  assert.equal(url.searchParams.get("bookDurationMinutes"), String(slot.durationMinutes));
-  assert.equal(url.searchParams.get("bookTimeZone"), "Africa/Tunis");
   assert.equal(url.searchParams.get("fromTime"), "10:00");
   assert.equal(url.searchParams.get("toTime"), "11:00");
   assert.equal(url.searchParams.has("confirmed"), false);
@@ -48,7 +45,7 @@ test("a slot ending at local midnight keeps its venue, date and exact booking se
     currency: "TND",
   };
   const url = new URL(
-    pitchCalendarBookingPath("cvenue2032", venueDate, "cfield2032", slot, "Africa/Tunis"),
+    pitchCalendarBookingPath("cvenue2032", venueDate, "cfield2032", slot),
     "https://hooma.test",
   );
   assert.deepEqual(parsePitchSearchFilters(url.search, "2032-02-01"), {
@@ -59,7 +56,4 @@ test("a slot ending at local midnight keeps its venue, date and exact booking se
   });
   assert.equal(url.searchParams.get("bookResource"), "cfield2032");
   assert.equal(url.searchParams.get("bookStartsAt"), slot.startsAt);
-  assert.equal(url.searchParams.get("bookEndsAt"), slot.endsAt);
-  assert.equal(url.searchParams.get("bookDurationMinutes"), String(slot.durationMinutes));
-  assert.equal(url.searchParams.get("bookTimeZone"), "Africa/Tunis");
 });

@@ -5,8 +5,6 @@ import type {
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
 
-import { PlaceLocationFields, type PlaceLocationDraft } from "./PlaceLocationFields";
-
 export type PlaceFormInput = Omit<PlaceSuggestionInput, "submissionOrigin"> & {
   readonly imageFiles: readonly File[];
 };
@@ -65,11 +63,9 @@ export function PlaceForm(props: PlaceFormProps) {
   const [imageUrls, setImageUrls] = useState<string[]>(() => imageDrafts(initialPlace, maxImages));
   const [imageFiles, setImageFiles] = useState<readonly File[]>([]);
   const [imageError, setImageError] = useState("");
-  const [location, setLocation] = useState<PlaceLocationDraft>({
-    address: initialPlace?.address ?? "",
-    latitude: initialPlace?.latitude?.toString() ?? "",
-    longitude: initialPlace?.longitude?.toString() ?? "",
-  });
+  const [latitude, setLatitude] = useState(initialPlace?.latitude?.toString() ?? "");
+  const [longitude, setLongitude] = useState(initialPlace?.longitude?.toString() ?? "");
+  const [locationError, setLocationError] = useState("");
 
   function addMenuItem() {
     setMenu((items) => [...items, { id: crypto.randomUUID(), name: "", price: "" }]);
@@ -97,6 +93,22 @@ export function PlaceForm(props: PlaceFormProps) {
     });
   }
 
+  function useCurrentLocation() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError("Current location is not available on this device.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toFixed(7));
+        setLongitude(position.coords.longitude.toFixed(7));
+      },
+      () => setLocationError("Unable to read your current location."),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -118,11 +130,11 @@ export function PlaceForm(props: PlaceFormProps) {
       name: String(data.get("name") ?? "").trim(),
       category: optionalText("category"),
       description: optionalText("description"),
-      address: location.address.trim(),
+      address: String(data.get("address") ?? "").trim(),
       city: optionalText("city"),
       houma: optionalText("houma"),
-      latitude: optionalNumber(location.latitude),
-      longitude: optionalNumber(location.longitude),
+      latitude: optionalNumber(latitude),
+      longitude: optionalNumber(longitude),
       phone: optionalText("phone"),
       email: optionalText("email"),
       websiteUrl: optionalText("websiteUrl"),
@@ -235,12 +247,67 @@ export function PlaceForm(props: PlaceFormProps) {
         </label>
       </section>
 
-      <PlaceLocationFields
-        value={location}
-        onChange={setLocation}
-        city={initialPlace?.city ?? null}
-        houma={initialPlace?.houma ?? null}
-      />
+      <section className="hooma-form__section">
+        <div className="hooma-form__section-heading">
+          <span>02</span>
+          <div>
+            <h2>Location</h2>
+            <p>Coordinates are optional. Address is the primary location.</p>
+          </div>
+        </div>
+        <label className="hooma-field">
+          <span>Address *</span>
+          <input name="address" defaultValue={initialPlace?.address ?? ""} required minLength={3} />
+        </label>
+        <div className="hooma-form__grid">
+          <label className="hooma-field">
+            <span>City</span>
+            <input name="city" defaultValue={initialPlace?.city ?? ""} />
+          </label>
+          <label className="hooma-field">
+            <span>Houma</span>
+            <input name="houma" defaultValue={initialPlace?.houma ?? ""} />
+          </label>
+        </div>
+        <div className="hooma-form__grid">
+          <label className="hooma-field">
+            <span>
+              Latitude <em>optional</em>
+            </span>
+            <input
+              name="latitude"
+              type="number"
+              min="-90"
+              max="90"
+              step="any"
+              value={latitude}
+              onChange={(event) => setLatitude(event.target.value)}
+            />
+          </label>
+          <label className="hooma-field">
+            <span>
+              Longitude <em>optional</em>
+            </span>
+            <input
+              name="longitude"
+              type="number"
+              min="-180"
+              max="180"
+              step="any"
+              value={longitude}
+              onChange={(event) => setLongitude(event.target.value)}
+            />
+          </label>
+        </div>
+        <button
+          className="hooma-outline-control hooma-action"
+          type="button"
+          onClick={useCurrentLocation}
+        >
+          Use current location
+        </button>
+        {locationError ? <p className="error">{locationError}</p> : null}
+      </section>
 
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">

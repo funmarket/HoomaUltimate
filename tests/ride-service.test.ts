@@ -49,7 +49,7 @@ import type {
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
-import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
+import type { RideLocationProvider } from "../apps/api/src/modules/rides/application/ride-map-preview.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
@@ -544,7 +544,7 @@ test("RideService renders public and exact static Ride map previews through the 
 });
 
 test("RideService keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
-  const provider = new FakeLocationProvider();
+  const provider = new FakeRideLocationProvider();
   const fixture = createServiceFixture(provider);
 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
@@ -609,7 +609,7 @@ test("RideService returns no public map location when a destination has no canon
   assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
 });
 
-function createServiceFixture(locationProvider: LocationProvider | null = null) {
+function createServiceFixture(locationProvider: RideLocationProvider | null = null) {
   const offers = new FakeRideOfferRepository();
   const requests = new FakeRideRequestRepository();
   const participations = new FakeRideParticipationRepository();
@@ -669,7 +669,7 @@ class FakeRideDestinationMapLocationReader implements RideDestinationMapLocation
   }
 }
 
-class FakeLocationProvider implements LocationProvider {
+class FakeRideLocationProvider implements RideLocationProvider {
   async searchLocations() {
     return [];
   }
@@ -1109,9 +1109,9 @@ function meetingPoint(): RideMeetingPoint {
 }
 
 test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
-  const { OpenStreetMapLocationProvider } =
-    await import("../apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.js");
-  const provider = new OpenStreetMapLocationProvider({
+  const { OpenStreetMapRideLocationProvider } =
+    await import("../apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.js");
+  const provider = new OpenStreetMapRideLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis: {

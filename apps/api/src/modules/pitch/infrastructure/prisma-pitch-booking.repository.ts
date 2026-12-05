@@ -12,7 +12,7 @@ import type {
   PitchBookingReadPageOutcome,
   PitchPaymentConfirmationOutcome,
 } from "../application/pitch-booking.repository.js";
-import type { PitchRentalQuoteOutcome } from "@hooma/domain/pitch";
+import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 import { PrismaPitchBookingCreateRepository } from "./prisma-pitch-booking-create.repository.js";
 import { PrismaPitchBookingQuoteRepository } from "./prisma-pitch-booking-quote.repository.js";
 import { PrismaPitchBookingReadRepository } from "./prisma-pitch-booking-read.repository.js";
@@ -31,12 +31,16 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
     this.receipt = new PrismaPitchBookingReceiptRepository(db, auditWriter);
   }
 
-  async evaluateQuote(
-    placeId: string,
+  async getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null> {
+    return this.quote.getQuoteFacts(placeId, resourceId);
+  }
+
+  async listConflicts(
     resourceId: string,
-    evaluate: PitchBookingEvaluation,
-  ): Promise<PitchRentalQuoteOutcome | null> {
-    return this.quote.evaluateQuote(placeId, resourceId, evaluate);
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<readonly PitchRentalConflict[]> {
+    return this.quote.listConflicts(resourceId, startsAt, endsAt);
   }
 
   async createBooking(
