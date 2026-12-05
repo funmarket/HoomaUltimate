@@ -16,6 +16,7 @@ export function RideDestinationFields({
   destination,
   onChange,
   destinationPolicy,
+  publicMapNotice = false,
 }: {
   readonly context?: RideContext;
   readonly destination: DestinationFormState;
@@ -26,6 +27,8 @@ export function RideDestinationFields({
    * HOOMA pitch, a published Watch football event or a located stadium.
    */
   readonly destinationPolicy?: "placeOrEvent" | "pitchOrStadium" | undefined;
+  /** Ride offers publish their confirmed destination on the public map; requests do not. */
+  readonly publicMapNotice?: boolean;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
@@ -120,10 +123,12 @@ export function RideDestinationFields({
               : "Map location is optional. Choose a point to show it on the map."}
           </p>
           <p>Changing the address clears the confirmed map location. Please choose it again.</p>
-          <p>
-            For Ride offers, the confirmed destination is visible on the public map. Pickup and
-            meeting points remain private.
-          </p>
+          {publicMapNotice ? (
+            <p>
+              The confirmed destination is visible on the public map. Pickup and meeting points
+              remain private.
+            </p>
+          ) : null}
           <button type="button" className="ride-button" onClick={() => setPickerOpen(true)}>
             Choose on map
           </button>

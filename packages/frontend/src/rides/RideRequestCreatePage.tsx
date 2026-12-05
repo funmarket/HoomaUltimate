@@ -24,7 +24,12 @@ import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
 import type { PublicEvent } from "@hooma/contracts/events";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
-import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
+import {
+  RideContextSelector,
+  contextQuery,
+  initialRideContext,
+  rideContextFromQuery,
+} from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
@@ -167,6 +172,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
   const hoomaPlaces = shortcut === "hooma-places" && !editing;
   const pickMeUp = shortcut === "pick-me-up" && !editing;
+  // A shortcut or a scoped link has already established the journey context; the form does not ask again.
+  const contextEstablished = !editing && (shortcut !== "" || rideContextFromQuery() !== undefined);
   const [pickupMode, setPickupMode] = useState<PickupMode>("MANUAL");
   const [pickupPlaceId, setPickupPlaceId] = useState("");
   const [pickupEventId, setPickupEventId] = useState("");
@@ -538,6 +545,49 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     }
   }
 
+  /** Pick Me Up's only pickup choice: the requester's current device position, confirmed explicitly. */
+  const currentLocationPickup =
+    pickupMode === "MANUAL" ? (
+      <section className="ride-private-location" aria-label="Current location pickup">
+        <p>Your pickup is your current device location. Your exact point stays private to you.</p>
+        <div className="ride-actions">
+          <button
+            type="button"
+            className="ride-button ride-button--primary"
+            onClick={locatePickMeUp}
+          >
+            {pickupLocation ? "Use my current location again" : "Use my current location"}
+          </button>
+          {pickMeUpStatus === "locating" ? <span role="status">Finding your location…</span> : null}
+        </div>
+        {pickMeUpStatus === "candidate" && pickMeUpCandidate ? (
+          <>
+            <p>
+              Position found (accuracy about {Math.round(pickMeUpCandidate.accuracy)} m). Confirm it
+              as your pickup point.
+            </p>
+            <div className="ride-actions">
+              <button
+                type="button"
+                className="ride-button ride-button--primary"
+                onClick={confirmPickMeUp}
+              >
+                Confirm this pickup point
+              </button>
+            </div>
+          </>
+        ) : null}
+        {pickupLocation && pickMeUpStatus !== "candidate" ? (
+          <p>Pickup point confirmed from your current location.</p>
+        ) : null}
+        {pickMeUpStatus === "failed" ? (
+          <p role="alert" className="ride-state error">
+            {pickMeUpMessage}
+          </p>
+        ) : null}
+      </section>
+    ) : null;
+
   if (editing && loadingExisting) {
     return (
       <div className="hooma-lane--content">
@@ -658,9 +708,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   Ride context: <strong>Match Day</strong>. A Match Day journey stays in its
                   football context.
                 </p>
-              ) : (
+              ) : contextEstablished ? null : (
                 <RideContextSelector value={rideContext} onChange={setRideContext} />
               )}
+              {pickMeUp ? currentLocationPickup : null}
               <RideDestinationFields
                 context={rideContext}
                 destination={destination}
@@ -713,51 +764,6 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 >
                   Use a private point instead
                 </button>
-              ) : null}
-              {pickupMode === "MANUAL" && pickMeUp ? (
-                <section className="ride-private-location" aria-label="Current location pickup">
-                  <p>
-                    Your pickup is your current device location. Your exact point stays private to
-                    you.
-                  </p>
-                  <div className="ride-actions">
-                    <button
-                      type="button"
-                      className="ride-button ride-button--primary"
-                      onClick={locatePickMeUp}
-                    >
-                      {pickupLocation ? "Use my current location again" : "Use my current location"}
-                    </button>
-                    {pickMeUpStatus === "locating" ? (
-                      <span role="status">Finding your location…</span>
-                    ) : null}
-                  </div>
-                  {pickMeUpStatus === "candidate" && pickMeUpCandidate ? (
-                    <>
-                      <p>
-                        Position found (accuracy about {Math.round(pickMeUpCandidate.accuracy)} m).
-                        Confirm it as your pickup point.
-                      </p>
-                      <div className="ride-actions">
-                        <button
-                          type="button"
-                          className="ride-button ride-button--primary"
-                          onClick={confirmPickMeUp}
-                        >
-                          Confirm this pickup point
-                        </button>
-                      </div>
-                    </>
-                  ) : null}
-                  {pickupLocation && pickMeUpStatus !== "candidate" ? (
-                    <p>Pickup point confirmed from your current location.</p>
-                  ) : null}
-                  {pickMeUpStatus === "failed" ? (
-                    <p role="alert" className="ride-state error">
-                      {pickMeUpMessage}
-                    </p>
-                  ) : null}
-                </section>
               ) : null}
               {pickupMode === "MANUAL" && !pickMeUp ? (
                 <>

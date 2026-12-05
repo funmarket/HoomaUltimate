@@ -127,8 +127,11 @@ test("Ride context journey is explicit and generic routes expose a selector", ()
   assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
   assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
-  assert.match(offerCreatePage, /RideContextSelector/);
-  assert.match(requestCreatePage, /RideContextSelector/);
+  // The ride-type selector is shown only when no shortcut or scoped link has set the context.
+  assert.match(offerCreatePage, /contextEstablished \? null : \(/);
+  assert.match(requestCreatePage, /contextEstablished \? null : \(/);
+  assert.match(offerCreatePage, /publicMapNotice/);
+  assert.doesNotMatch(requestCreatePage, /publicMapNotice/);
   assert.match(
     contextSelector,
     /return value === "GENERAL" \|\| value === "MATCHDAY" \? value : undefined/,
@@ -184,7 +187,8 @@ test("On My Way and Offer Ride Services are GENERAL offer presets over the ordin
   assert.ok(offerCreatePage.includes('["on-my-way",'));
   assert.ok(offerCreatePage.includes('["ride-services",'));
   assert.ok(offerCreatePage.includes('shortcutGuide && !editing && rideContext === "GENERAL"'));
-  assert.ok(offerCreatePage.includes("<RideContextSelector value={rideContext}"));
+  assert.ok(offerCreatePage.includes("contextEstablished ? null : ("));
+  assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
   assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);
 });

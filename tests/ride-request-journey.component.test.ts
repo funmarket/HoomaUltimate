@@ -461,6 +461,32 @@ test("a Match Day request keeps MATCHDAY context with no context selector", asyn
   });
 });
 
+test("a Pick Me Up request asks no ride-type question, shows no public-map notice, and puts Current Location first", async () => {
+  await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByText(/visible on the public map/), null);
+    const locate = view.getByRole("button", { name: "Use my current location" });
+    const destination = view.getByText("Destination address or place");
+    assert.ok(
+      locate.compareDocumentPosition(destination) & 4,
+      "Current Location must come before the destination field",
+    );
+  });
+});
+
+test("a Split Gas request asks no ride-type question and keeps its role switch", async () => {
+  await withRequestPage({ search: "?context=GENERAL&shortcut=split-gas" }, async (view) => {
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.ok(view.getByRole("navigation", { name: "Split Gas role" }));
+  });
+});
+
+test("a scoped GENERAL request does not ask the ride-type question again", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+  });
+});
+
 test("a persisted Match Day leg keeps MATCHDAY context and offers no context change on edit", async () => {
   const manage = ownerRequest({
     context: "MATCHDAY",

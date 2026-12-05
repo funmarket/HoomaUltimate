@@ -15,7 +15,12 @@ import {
 } from "./RideCompensationFields";
 import type { RideCompensationFormState } from "./RideCompensationFields";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
-import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
+import {
+  RideContextSelector,
+  contextQuery,
+  initialRideContext,
+  rideContextFromQuery,
+} from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
@@ -61,6 +66,13 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [shortcut] = useState(shortcutFromQuery);
   const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
+  // A shortcut or a scoped link has already established the journey context; the form does not ask again.
+  const contextEstablished = !editing && (shortcut !== "" || rideContextFromQuery() !== undefined);
+  // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
+  const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
+    ...(rideContext ? { context: rideContext } : {}),
+    ...(shortcut ? { shortcut } : {}),
+  }).toString()}`;
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
@@ -301,10 +313,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               >
                 Manage offer
               </a>
-              <a
-                className="ride-button"
-                href={editing ? "/rides/mine" : `/rides/offers/new${contextQuery(rideContext)}`}
-              >
+              <a className="ride-button" href={editing ? "/rides/mine" : createAnotherHref}>
                 {editing ? "Back to My Rides" : "Create another"}
               </a>
             </div>
@@ -336,11 +345,14 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             ) : null}
             <section className="ride-form-section">
               <p className="eyebrow">TRIP</p>
-              <RideContextSelector value={rideContext} onChange={setRideContext} />
+              {contextEstablished ? null : (
+                <RideContextSelector value={rideContext} onChange={setRideContext} />
+              )}
               <RideDestinationFields
                 context={rideContext}
                 destination={destination}
                 onChange={setDestination}
+                publicMapNotice
               />
               <label className="ride-field">
                 <span>Origin area</span>
