@@ -193,9 +193,10 @@ test("Split Gas is a GENERAL fuel-contribution shortcut into the existing offer 
   );
   // Compact role choice on both existing forms; no new page or route.
   for (const source of [offerCreatePage, requestCreatePage]) {
-    assert.ok(source.includes('aria-label="Split Gas role"'));
-    assert.ok(source.includes('href="/rides/offers/new?context=GENERAL&shortcut=split-gas"'));
-    assert.ok(source.includes('href="/rides/request?context=GENERAL&shortcut=split-gas"'));
+    assert.ok(source.includes('label="Split Gas role"'));
+    assert.ok(source.includes("<RideChoiceSwitch"));
+    assert.ok(source.includes('href: "/rides/offers/new?context=GENERAL&shortcut=split-gas"'));
+    assert.ok(source.includes('href: "/rides/request?context=GENERAL&shortcut=split-gas"'));
     assert.ok(source.includes('shortcut === "split-gas" && !editing'));
     assert.match(source, /"split-gas",\s*"/);
   }
@@ -213,4 +214,31 @@ test("Split Gas is a GENERAL fuel-contribution shortcut into the existing offer 
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
   assert.ok(requestCreatePage.includes("<RideCompensationFields"));
   assert.ok(requestCreatePage.includes("buildRideRequestCompensationTerms(compensation)"));
+});
+
+test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From modes", async () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/request?context=GENERAL&shortcut=hooma-places"'),
+    "HOOMA Places must link to the existing request form",
+  );
+  assert.ok(requestCreatePage.includes('"Ride To HOOMA Places"'));
+  assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
+  // Ride To: destination is preset to an approved place and the type selector is hidden.
+  assert.ok(
+    requestCreatePage.includes(
+      'destinationPolicy={hoomaPlaces && direction === "TO" ? "fixedPlace" : undefined}',
+    ),
+  );
+  assert.ok(destinationFields.includes('destinationPolicy === "fixedPlace" ? null'));
+  // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
+  assert.ok(requestCreatePage.includes('label="Pickup place"'));
+  assert.ok(requestCreatePage.includes("requireCoordinates"));
+  assert.ok(requestCreatePage.includes("pickupFromPlace(place)"));
+  // The shared selector reads the existing public place list and never a second catalogue.
+  const selector = await readFile(
+    "packages/frontend/src/rides/RideApprovedPlaceSelect.tsx",
+    "utf8",
+  );
+  assert.ok(selector.includes("createPlacesApi"));
+  assert.ok(selector.includes("createPitchApi"));
 });

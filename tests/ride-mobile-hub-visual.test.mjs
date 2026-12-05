@@ -131,10 +131,11 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=ride-services"/);
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=split-gas"/);
+  assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
   assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
 
   // Cards whose distinctive rule is not enforceable yet carry no link.
-  for (const id of ["places", "pickmeup"]) {
+  for (const id of ["pickmeup"]) {
     const block = grid.slice(
       grid.indexOf(`id: "${id}"`),
       grid.indexOf("},", grid.indexOf(`id: "${id}"`)),

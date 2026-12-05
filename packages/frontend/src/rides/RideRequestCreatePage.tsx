@@ -18,6 +18,9 @@ import {
   defaultRideCompensationState,
 } from "./RideCompensationFields";
 import type { RideCompensationFormState } from "./RideCompensationFields";
+import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
+import { RideChoiceSwitch } from "./RideChoiceSwitch";
+import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
@@ -83,6 +86,24 @@ function savedAudienceLabel(request: RideRequestForOwner): string {
   return request.audience.communities.map((community) => community.name).join(", ");
 }
 
+/** A HOOMA place used as a pickup: its name, address and map point become the private pickup contract. */
+function pickupFromPlace(place: PublicPlaceSummary | null): {
+  readonly areaLabel: string;
+  readonly location: RidePrivateLocation | null;
+} {
+  if (!place || place.latitude === null || place.longitude === null) {
+    return { areaLabel: "", location: null };
+  }
+  return {
+    areaLabel: place.houma ?? place.city ?? place.name,
+    location: {
+      label: [place.name, place.address].filter(Boolean).join(", ").slice(0, 240),
+      latitude: place.latitude,
+      longitude: place.longitude,
+    },
+  };
+}
+
 /** Presentation-only guidance from the Split Gas marker; it changes copy and defaults, never rules. */
 const SHORTCUT_GUIDANCE = new Map<string, string>([
   [
@@ -106,6 +127,16 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
   );
   const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
+  const hoomaPlaces = shortcut === "hooma-places" && !editing;
+  const [direction, setDirection] = useState<"TO" | "FROM">("TO");
+  const [pickupPlaceId, setPickupPlaceId] = useState("");
+  function chooseHoomaDirection(next: "TO" | "FROM") {
+    setDirection(next);
+    setDestination(next === "TO" ? { ...emptyDestination, type: "PLACE" } : emptyDestination);
+    setPickupAreaLabel("");
+    setPickupLocation(null);
+    setPickupPlaceId("");
+  }
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
@@ -405,23 +436,35 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         ) : readOnly ? null : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             {shortcut === "split-gas" && !editing ? (
-              <nav className="ride-segmented" aria-label="Split Gas role">
-                <a
-                  className="ride-segmented__option"
-                  href="/rides/offers/new?context=GENERAL&shortcut=split-gas"
-                >
-                  <strong>{"I'm driving"}</strong>
-                  <span>Offer seats</span>
-                </a>
-                <a
-                  className="ride-segmented__option"
-                  href="/rides/request?context=GENERAL&shortcut=split-gas"
-                  aria-current="true"
-                >
-                  <strong>I need a ride</strong>
-                  <span>Request a ride</span>
-                </a>
-              </nav>
+              <RideChoiceSwitch
+                label="Split Gas role"
+                selectedId="request"
+                options={[
+                  {
+                    id: "offer",
+                    title: "I'm driving",
+                    detail: "Offer seats",
+                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
+                  },
+                  {
+                    id: "request",
+                    title: "I need a ride",
+                    detail: "Request a ride",
+                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
+                  },
+                ]}
+              />
+            ) : null}
+            {hoomaPlaces ? (
+              <RideChoiceSwitch
+                label="HOOMA Places direction"
+                selectedId={direction}
+                options={[
+                  { id: "TO", title: "Ride To HOOMA Places" },
+                  { id: "FROM", title: "Pick Up From HOOMA Places" },
+                ]}
+                onSelect={(id) => chooseHoomaDirection(id === "FROM" ? "FROM" : "TO")}
+              />
             ) : null}
             {shortcutGuide && !editing && rideContext === "GENERAL" ? (
               <p className="ride-shortcut-guidance">{shortcutGuide}</p>
@@ -433,24 +476,42 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 context={rideContext}
                 destination={destination}
                 onChange={setDestination}
+                destinationPolicy={hoomaPlaces && direction === "TO" ? "fixedPlace" : undefined}
               />
-              <label className="ride-field">
-                <span>Pickup area</span>
-                <input
-                  value={pickupAreaLabel}
-                  onChange={(event) => setPickupAreaLabel(event.target.value)}
-                  placeholder="Public area only, not an exact private address"
-                  required
+              {hoomaPlaces && direction === "FROM" ? (
+                <RideApprovedPlaceSelect
+                  source="places"
+                  label="Pickup place"
+                  value={pickupPlaceId}
+                  requireCoordinates
+                  onChange={(place) => {
+                    const pickup = pickupFromPlace(place);
+                    setPickupPlaceId(place?.id ?? "");
+                    setPickupAreaLabel(pickup.areaLabel);
+                    setPickupLocation(pickup.location);
+                  }}
                 />
-              </label>
-              <small>
-                Only this coarse area is public. Exact pickup details stay requester-only.
-              </small>
-              <RidePrivateLocationSelector
-                title="Private pickup point"
-                value={pickupLocation}
-                onChange={setPickupLocation}
-              />
+              ) : (
+                <>
+                  <label className="ride-field">
+                    <span>Pickup area</span>
+                    <input
+                      value={pickupAreaLabel}
+                      onChange={(event) => setPickupAreaLabel(event.target.value)}
+                      placeholder="Public area only, not an exact private address"
+                      required
+                    />
+                  </label>
+                  <small>
+                    Only this coarse area is public. Exact pickup details stay requester-only.
+                  </small>
+                  <RidePrivateLocationSelector
+                    title="Private pickup point"
+                    value={pickupLocation}
+                    onChange={setPickupLocation}
+                  />
+                </>
+              )}
               <label className="ride-field">
                 <span>Desired departure</span>
                 <input

@@ -45,6 +45,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "places",
       title: "HOOMA Places",
       copy: "HOOMA destinations",
+      href: "/rides/request?context=GENERAL&shortcut=hooma-places",
       icon: <PinIcon size={ICON_SIZE} />,
     },
     {

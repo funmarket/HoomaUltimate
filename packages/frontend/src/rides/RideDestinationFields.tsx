@@ -1,13 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { PublicEvent } from "@hooma/contracts/events";
 import type { RideContext, RideDestinationInput } from "@hooma/contracts/rides";
-import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createEventApi } from "../events/api";
 import { createPlayApi } from "../events/play-api";
-import { createPlacesApi } from "../places/api";
+import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
 import { createRideApi } from "./api";
-import type { DestinationFormState } from "./ride-view-model";
+import { emptyDestination, type DestinationFormState } from "./ride-view-model";
 
 const OsmLocationPicker = lazy(() =>
   import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
@@ -17,20 +16,20 @@ export function RideDestinationFields({
   context,
   destination,
   onChange,
+  destinationPolicy,
 }: {
   readonly context?: RideContext;
   readonly destination: DestinationFormState;
   readonly onChange: (destination: DestinationFormState) => void;
+  /** "fixedPlace": the destination is an approved HOOMA place and the type selector is not shown. */
+  readonly destinationPolicy?: "fixedPlace" | undefined;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const eventApi = useMemo(() => createEventApi(transport), [transport]);
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
-  const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
-  const [placesLoading, setPlacesLoading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const eventDestinationEnabled = context !== "GENERAL";
 
@@ -58,35 +57,16 @@ export function RideDestinationFields({
     };
   }, [destination.type, eventApi, eventDestinationEnabled, playApi]);
 
-  useEffect(() => {
-    if (destination.type !== "PLACE") {
-      setPlacesLoading(false);
-      return;
-    }
-    let active = true;
-    setPlacesLoading(true);
-    void placesApi
-      .list()
-      .then((placeItems) => {
-        if (!active) return;
-        setPlaces(placeItems);
-      })
-      .catch(() => {
-        if (!active) return;
-        setPlaces([]);
-      })
-      .finally(() => {
-        if (active) setPlacesLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [destination.type, placesApi]);
-
   function setType(type: RideDestinationInput["type"]) {
     setPickerOpen(false);
     onChange({ type, eventId: "", placeId: "", customDestinationLabel: "" });
   }
+
+  useEffect(() => {
+    if (destinationPolicy === "fixedPlace" && destination.type !== "PLACE") {
+      onChange({ ...emptyDestination, type: "PLACE" });
+    }
+  }, [destination.type, destinationPolicy, onChange]);
 
   useEffect(() => {
     if (destination.type === "EVENT" && !eventDestinationEnabled) {
@@ -96,17 +76,19 @@ export function RideDestinationFields({
 
   return (
     <div className="ride-form__destination">
-      <label className="ride-field">
-        <span>Destination type</span>
-        <select
-          value={destination.type}
-          onChange={(event) => setType(event.target.value as RideDestinationInput["type"])}
-        >
-          <option value="CUSTOM">Custom destination</option>
-          {eventDestinationEnabled ? <option value="EVENT">Published event</option> : null}
-          <option value="PLACE">Approved place</option>
-        </select>
-      </label>
+      {destinationPolicy === "fixedPlace" ? null : (
+        <label className="ride-field">
+          <span>Destination type</span>
+          <select
+            value={destination.type}
+            onChange={(event) => setType(event.target.value as RideDestinationInput["type"])}
+          >
+            <option value="CUSTOM">Custom destination</option>
+            {eventDestinationEnabled ? <option value="EVENT">Published event</option> : null}
+            <option value="PLACE">Approved place</option>
+          </select>
+        </label>
+      )}
 
       {destination.type === "EVENT" && eventDestinationEnabled ? (
         <label className="ride-field">
@@ -129,23 +111,12 @@ export function RideDestinationFields({
       ) : null}
 
       {destination.type === "PLACE" ? (
-        <label className="ride-field">
-          <span>Approved place</span>
-          <select
-            value={destination.placeId}
-            onChange={(event) => onChange({ ...destination, placeId: event.target.value })}
-            required
-          >
-            <option value="">
-              {placesLoading ? "Loading places..." : "Choose an approved place"}
-            </option>
-            {places.map((place) => (
-              <option key={place.id} value={place.id}>
-                {placeLabel(place)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <RideApprovedPlaceSelect
+          source="places"
+          label="Approved place"
+          value={destination.placeId}
+          onChange={(place) => onChange({ ...destination, placeId: place?.id ?? "" })}
+        />
       ) : null}
 
       {destination.type === "CUSTOM" ? (
@@ -221,8 +192,4 @@ function eventLabel(eventItem: PublicEvent): string {
   }).format(new Date(eventItem.startsAt));
   const place = eventItem.place?.name ?? eventItem.venueName ?? eventItem.address;
   return [eventItem.title, when, place].filter(Boolean).join(" - ");
-}
-
-function placeLabel(place: PublicPlaceSummary): string {
-  return [place.name, place.houma, place.city].filter(Boolean).join(" - ");
 }

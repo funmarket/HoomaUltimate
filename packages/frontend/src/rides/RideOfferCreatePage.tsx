@@ -15,6 +15,7 @@ import {
   defaultRideCompensationState,
 } from "./RideCompensationFields";
 import type { RideCompensationFormState } from "./RideCompensationFields";
+import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
@@ -306,23 +307,24 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         ) : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             {shortcut === "split-gas" && !editing ? (
-              <nav className="ride-segmented" aria-label="Split Gas role">
-                <a
-                  className="ride-segmented__option"
-                  href="/rides/offers/new?context=GENERAL&shortcut=split-gas"
-                  aria-current="true"
-                >
-                  <strong>{"I'm driving"}</strong>
-                  <span>Offer seats</span>
-                </a>
-                <a
-                  className="ride-segmented__option"
-                  href="/rides/request?context=GENERAL&shortcut=split-gas"
-                >
-                  <strong>I need a ride</strong>
-                  <span>Request a ride</span>
-                </a>
-              </nav>
+              <RideChoiceSwitch
+                label="Split Gas role"
+                selectedId="offer"
+                options={[
+                  {
+                    id: "offer",
+                    title: "I'm driving",
+                    detail: "Offer seats",
+                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
+                  },
+                  {
+                    id: "request",
+                    title: "I need a ride",
+                    detail: "Request a ride",
+                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
+                  },
+                ]}
+              />
             ) : null}
             {shortcutGuide && !editing && rideContext === "GENERAL" ? (
               <p className="ride-shortcut-guidance">{shortcutGuide}</p>

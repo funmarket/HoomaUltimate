@@ -18,6 +18,10 @@ const rideOfferDetailPage = await readFile(
   "packages/frontend/src/rides/RideOfferDetailPage.tsx",
   "utf8",
 );
+const rideApprovedPlaceSelect = await readFile(
+  "packages/frontend/src/rides/RideApprovedPlaceSelect.tsx",
+  "utf8",
+);
 const rideDestinationFields = await readFile(
   "packages/frontend/src/rides/RideDestinationFields.tsx",
   "utf8",
@@ -71,7 +75,8 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.match(rideOfferDetailPage, /Private meeting point/);
   assert.match(rideDestinationFields, /playApi\.openMatches\(\)/);
   assert.match(rideDestinationFields, /publicWatch\(\)/);
-  assert.match(rideDestinationFields, /placesApi\s*\.\s*list\(\)/);
+  assert.match(rideDestinationFields, /RideApprovedPlaceSelect/);
+  assert.match(rideApprovedPlaceSelect, /placesApi\s*\.\s*list\(\)/);
   assert.doesNotMatch(rideDestinationFields, /publicPlay\(\)/);
   assert.match(rideDestinationFields, /destination\.type !== "EVENT"/);
   assert.match(rideDestinationFields, /destination\.type !== "PLACE"/);
