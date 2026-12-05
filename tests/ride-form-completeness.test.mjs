@@ -167,3 +167,15 @@ test("Ride compensation presentation uses deterministic currency exponents", () 
   assert.doesNotMatch(moneyHelper, /: 2;/);
   assert.match(offerCard, /RideCompensationBadge/);
 });
+
+test("On My Way is a GENERAL offer preset that reuses the ordinary Offer workflow", () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way"'),
+    "On My Way must link to the existing offer create page with GENERAL context",
+  );
+  assert.ok(offerCreatePage.includes('get("shortcut") === "on-my-way"'));
+  assert.ok(offerCreatePage.includes('onMyWay && !editing && rideContext === "GENERAL"'));
+  assert.ok(offerCreatePage.includes("<RideContextSelector value={rideContext}"));
+  assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
+  assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);
+});

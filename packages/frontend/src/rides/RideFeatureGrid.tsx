@@ -65,6 +65,7 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       id: "onmyway",
       title: "On My Way",
       copy: "Share your journey",
+      href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
       icon: <NavigationIcon size={ICON_SIZE} />,
     },
     {

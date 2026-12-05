@@ -127,12 +127,12 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY"/);
   assert.match(grid, /href: `\/rides\/request\$\{scopedQuery\}`/);
   assert.match(grid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
-  // On My Way and Offer Ride Services get no generic link until their own rules exist.
-  assert.doesNotMatch(grid, /context=GENERAL/);
+  // On My Way is the authorized GENERAL offer preset; no other anywhere-ride link exists.
+  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
 
   // Cards whose distinctive rule is not enforceable yet carry no link.
-  for (const id of ["places", "onmyway", "splitgas", "pickmeup", "services"]) {
+  for (const id of ["places", "splitgas", "pickmeup", "services"]) {
     const block = grid.slice(
       grid.indexOf(`id: "${id}"`),
       grid.indexOf("},", grid.indexOf(`id: "${id}"`)),
