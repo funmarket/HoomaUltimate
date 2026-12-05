@@ -6,7 +6,7 @@ import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
-import { RideBrowseIcon, RideCarPlusIcon, RideHistoryIcon, RideMapPinIcon } from "./RideIcons";
+import { RideCarPlusIcon, RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
@@ -143,16 +143,13 @@ function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof hero
         className="hooma-outline-control ride-banner-action ride-banner-action--wide"
         href={`/rides/request${scopedQuery}`}
       >
-        <RideMapPinIcon />
-        <span>Request a Ride</span>
+        Request a Ride
       </a>
       <a className="hooma-outline-control ride-banner-action" href={`/rides/offers${scopedQuery}`}>
-        <RideBrowseIcon />
-        <span>Browse Offers</span>
+        Browse Offers
       </a>
       <a className="hooma-outline-control ride-banner-action" href="/rides/mine">
-        <RideHistoryIcon />
-        <span>My Rides</span>
+        My Rides
       </a>
     </nav>
   );

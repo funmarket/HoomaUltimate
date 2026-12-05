@@ -128,26 +128,26 @@
 .ride-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-auto-rows: 1fr;
+  gap: 10px;
 }
 
 .ride-feature-card {
   position: relative;
   display: grid;
-  min-height: 136px;
-  align-content: space-between;
-  gap: 9px;
-  overflow: hidden;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 6.5rem;
   border: 1px solid var(--hooma-palette-outline);
-  border-radius: 23px;
+  border-radius: 18px;
   background: var(--ride-surface);
   color: inherit;
-  padding: 15px;
+  padding: 12px 13px;
   text-decoration: none;
   transition:
     border-color 160ms ease,
-    transform 160ms ease,
-    box-shadow 160ms ease;
+    background 160ms ease;
 }
 
 .ride-feature-card:hover,
@@ -156,90 +156,79 @@
   background: var(--hooma-palette-raised);
 }
 
-/* Decorative rule removed: in the eight-card layout it sat over the card copy and the
-   "Coming soon" label. */
-.ride-feature-card::after {
-  content: none;
-}
-
 .ride-feature-card__icon {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
+  display: block;
+  width: 22px;
+  height: 22px;
+  line-height: 0;
 }
 
-.ride-feature-card__icon img {
+.ride-feature-card__icon svg {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  width: 22px;
+  height: 22px;
+}
+
+/* Icon colour roles are palette tokens so every appearance mode keeps its own pair. */
+.ride-feature-card--matchday .ride-feature-card__icon,
+.ride-feature-card--onmyway .ride-feature-card__icon {
+  color: var(--hooma-palette-accent);
+}
+
+.ride-feature-card--places .ride-feature-card__icon,
+.ride-feature-card--services .ride-feature-card__icon {
+  color: var(--hooma-palette-info);
+}
+
+.ride-feature-card--request .ride-feature-card__icon {
+  color: var(--hooma-palette-violet);
+}
+
+.ride-feature-card--offer .ride-feature-card__icon,
+.ride-feature-card--splitgas .ride-feature-card__icon {
+  color: var(--app-gold);
+}
+
+.ride-feature-card--pickmeup .ride-feature-card__icon {
+  color: var(--hooma-palette-rose);
 }
 
 .ride-feature-card__title {
   color: var(--ride-text-strong);
-  font-size: clamp(0.94rem, 3.6vw, 1.08rem);
-  font-weight: 850;
-  line-height: 1.03;
-}
-
-.ride-feature-card__copy {
-  color: var(--ride-text-muted);
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.26;
-}
-
-.ride-feature-card__title,
-.ride-feature-card__copy {
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.15;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* SVG shortcut icons take their tone from existing theme tokens; no raw colors. */
-.ride-feature-card__icon svg {
-  width: 40px;
-  height: 40px;
+.ride-feature-card__copy {
+  color: var(--ride-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.ride-feature-card--places .ride-feature-card__icon,
-.ride-feature-card--splitgas .ride-feature-card__icon {
-  color: var(--ride-sky-silver);
-}
-
-.ride-feature-card--onmyway .ride-feature-card__icon,
-.ride-feature-card--pickmeup .ride-feature-card__icon {
-  color: var(--ride-lime);
-}
-
-.ride-feature-card--services .ride-feature-card__icon {
-  color: var(--ride-gold);
-}
-
-/* Presentation-only shortcut: not a link. Text keeps full contrast (no opacity);
-   only the icon tone and the dashed outline signal the inactive state. */
-.ride-feature-card--soon {
-  border-style: dashed;
+/* Unfinished shortcut: same structure and icon colour, no link, no hover treatment.
+   The status is announced to assistive technology only. */
+.ride-feature-card--unavailable {
   cursor: default;
 }
 
-.ride-feature-card--soon .ride-feature-card__icon {
-  color: var(--ride-text-muted);
-}
-
-.ride-feature-card--soon:hover {
+.ride-feature-card--unavailable:hover {
   border-color: var(--hooma-palette-outline);
   background: var(--ride-surface);
 }
 
-.ride-feature-card__soon {
-  justify-self: start;
-  color: var(--ride-text-muted);
-  font-size: 0.7rem;
-  font-weight: 850;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  text-transform: uppercase;
+.ride-feature-card__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .ride-home-grid,
@@ -853,21 +842,6 @@
 }
 
 @media (max-width: 430px) {
-  .ride-feature-grid {
-    gap: 10px;
-  }
-
-  .ride-feature-card {
-    min-height: 122px;
-    border-radius: 22px;
-    padding: 13px;
-  }
-
-  .ride-feature-card__icon {
-    width: 52px;
-    height: 52px;
-  }
-
   .ride-offer-card,
   .ride-recent-card {
     grid-template-columns: 78px minmax(0, 1fr);
@@ -898,19 +872,7 @@
   }
 
   .ride-feature-card {
-    min-height: 112px;
-    border-radius: 18px;
     padding: 10px;
-  }
-
-  .ride-feature-card__icon {
-    width: 44px;
-    height: 44px;
-  }
-
-  .ride-feature-card__icon svg {
-    width: 34px;
-    height: 34px;
   }
 
   .ride-feature-card__title {
@@ -918,10 +880,6 @@
   }
 
   .ride-feature-card__copy {
-    font-size: 0.78rem;
-  }
-
-  .ride-feature-card::after {
-    display: none;
+    font-size: 0.76rem;
   }
 }
