@@ -140,7 +140,7 @@ const SHORTCUT_GUIDANCE = new Map<string, string>([
   ],
   [
     "pick-me-up",
-    "Your pickup is your current device location. Confirm it before sharing the request; only the coarse area is public.",
+    "Your pickup is your current device location. Confirm it before sharing the request. Your exact point stays private.",
   ],
 ]);
 
@@ -159,6 +159,11 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
   );
   const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
+  // A fresh form for the same shortcut; the new form starts with no confirmed pickup.
+  const createAnotherHref = `/rides/request?${new URLSearchParams({
+    ...(rideContext ? { context: rideContext } : {}),
+    ...(shortcut ? { shortcut } : {}),
+  }).toString()}`;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
   const hoomaPlaces = shortcut === "hooma-places" && !editing;
   const pickMeUp = shortcut === "pick-me-up" && !editing;
@@ -557,8 +562,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           title={editing ? "Edit Ride request" : "Request a Ride"}
           body={
             editing
-              ? "Update the same canonical RideRequest. Its My Rides ownership and HOOMA NOW projections follow the saved Ride state."
-              : "Create a real RideRequest. This does not create fake matching, fare collection, drivers, or bookings."
+              ? "Update your Ride request. Changes appear wherever this request is shown."
+              : "Tell others where and when you need a ride."
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "Browse offers"}
@@ -578,15 +583,15 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             <p>{audienceSuccessMessage(savedRequest, editing)}</p>
             <p>
               {editing
-                ? "This is still the same RideRequest. Discovery and HOOMA NOW read the updated canonical record."
-                : `One canonical RideRequest is live from ${savedRequest.pickupAreaLabel}. Matching remains a later Ride-owned capability.`}
+                ? "Your changes are saved."
+                : `Your request is live from ${savedRequest.pickupAreaLabel}. You can review or edit it in My Rides.`}
             </p>
             <div className="ride-actions">
               <a className="ride-button ride-button--primary" href="/rides/mine">
                 Back to My Rides
               </a>
               {!editing ? (
-                <a className="ride-button" href={`/rides/request${contextQuery(rideContext)}`}>
+                <a className="ride-button" href={createAnotherHref}>
                   Create another
                 </a>
               ) : null}
@@ -712,8 +717,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               {pickupMode === "MANUAL" && pickMeUp ? (
                 <section className="ride-private-location" aria-label="Current location pickup">
                   <p>
-                    Your pickup is your current device location. Only the coarse area is public, and
-                    the exact point stays private to you.
+                    Your pickup is your current device location. Your exact point stays private to
+                    you.
                   </p>
                   <div className="ride-actions">
                     <button
@@ -766,7 +771,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                     />
                   </label>
                   <small>
-                    Only this coarse area is public. Exact pickup details stay requester-only.
+                    Only this general area is public. Exact pickup details stay private to you.
                   </small>
                   <RidePrivateLocationSelector
                     title="Private pickup point"

@@ -533,3 +533,29 @@ test("HOOMA Places offers published Events as its destination and sends the Even
     },
   );
 });
+
+test("Create another from a Pick Me Up request keeps the shortcut and starts with no confirmed pickup", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
+    async (view, calls) => {
+      clickButton(view, "Use my current location");
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await fillDestination(view);
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      const link = await view.findByRole("link", { name: "Create another" });
+      const target = new URL(link.getAttribute("href") ?? "", "http://localhost");
+      assert.equal(target.pathname, "/rides/request");
+      assert.equal(target.searchParams.get("shortcut"), "pick-me-up");
+      assert.equal(target.searchParams.get("context"), "GENERAL");
+    },
+  );
+  // The link opens a new form: no confirmed or pending pickup carries over, so nothing can be sent.
+  await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view, calls) => {
+    await view.findByRole("button", { name: "Use my current location" });
+    assert.equal(view.queryByText(/Pickup point confirmed/), null);
+    assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+    submitBlocked(view, calls);
+  });
+});

@@ -249,7 +249,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           title={editing ? "Edit Ride offer" : "Create a Ride offer"}
           body={
             editing
-              ? "Update the same canonical RideOffer. Existing passenger activity and accepted-seat safety rules remain authoritative."
+              ? "Update your Ride offer. Passengers who have already joined stay attached to it."
               : "Choose an optional vehicle photo before publishing the Ride offer."
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
@@ -348,7 +348,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
               <small>
-                Only a coarse area appears in public Ride discovery. Keep exact addresses in the
+                Only a general area appears in public Ride discovery. Keep exact addresses in the
                 private selector below.
               </small>
               <RidePrivateLocationSelector
