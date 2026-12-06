@@ -14,6 +14,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   const offerUpdates: unknown[] = [];
   const participationUpdates: unknown[] = [];
   const requestUpdates: unknown[] = [];
+  const liftUpdates: unknown[] = [];
   const tx = {
     rideOffer: {
       findMany: async (args: unknown) => {
@@ -47,6 +48,12 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
         return { count: 3 };
       },
     },
+    rideRequestLiftResponse: {
+      updateMany: async (args: unknown) => {
+        liftUpdates.push(args);
+        return { count: 1 };
+      },
+    },
   };
   const database = {
     $transaction: async (run: (client: typeof tx) => unknown) => run(tx),
@@ -63,4 +70,11 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
     where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
     data: { status: "EXPIRED", updatedAt: now },
   });
+  // Pending lift replies of the expired Requests are superseded in the same transaction.
+  assert.deepEqual(liftUpdates, [
+    {
+      where: { status: "PENDING", rideRequest: { status: "EXPIRED" } },
+      data: { status: "SUPERSEDED", resolvedAt: now },
+    },
+  ]);
 });

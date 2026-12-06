@@ -207,6 +207,7 @@ or Product Owner release approval.
 - Ride supports Community-targeted Request projection without transferring RideRequest ownership to Communities or HOOMA NOW.
 - Ride uses the shared Whistle engine through Ride-owned authorization rather than a separate chat/message store.
 - Ride cash terms are advertised Ride terms; Ride does not become a payment processor merely because a record mentions cash.
+- Ride lift replies are authorized inside the canonical Request lock with one audience authority (create, accept, manual match, cancel, expiry), covered by deterministic real-PostgreSQL concurrency tests; the responder has a private own-reply receipt reachable from My Rides, and Athletes members discover scoped Requests on the Athletes community page. Post-acceptance pickup handoff remains NOT AUTHORIZED pending a Product Owner decision.
 
 ### Gamers
 
