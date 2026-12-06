@@ -130,6 +130,7 @@ async function withOfferCreatePage(
 
 test("an On My Way offer asks no ride-type question and shows its guidance", async () => {
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
+    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.ok(view.getByText(/You are already planning a journey/));
     assert.equal(view.queryByText(/visible on the public map/) !== null, true);
@@ -138,6 +139,7 @@ test("an On My Way offer asks no ride-type question and shows its guidance", asy
 
 test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere choice", async () => {
   await withOfferCreatePage("", async (view) => {
+    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText("TRIP"), null, "the ordinary offer has no generic TRIP heading");
     assert.ok(view.getByLabelText("Where are you leaving from?"));

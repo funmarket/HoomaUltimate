@@ -121,6 +121,20 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.ride-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--ride-gold);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.ride-back-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .ride-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
