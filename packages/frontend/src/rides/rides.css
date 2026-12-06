@@ -157,17 +157,15 @@
   gap: 10px;
 }
 
-/* Match Day Ride is the one full-width shortcut; the rest pair in two columns below it. */
-.ride-feature-card--matchday {
-  --ride-card-icon-size: 2.5rem;
-  --ride-card-title-size: 1.25rem;
-  grid-column: 1 / -1;
-}
-
 .ride-feature-card {
+  --ride-card-icon-size: clamp(1.125rem, 6.5vw, 1.875rem);
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, max-content);
+  /* Equal side tracks keep the text centered in the card, not just beside its icon. */
+  grid-template-columns:
+    minmax(var(--ride-card-icon-size), 1fr)
+    minmax(0, max-content)
+    minmax(var(--ride-card-icon-size), 1fr);
   place-content: center;
   align-items: center;
   gap: clamp(6px, 2vw, 12px);
@@ -184,6 +182,13 @@
     background 160ms ease;
 }
 
+/* Match Day Ride is the one full-width shortcut; the rest pair in two columns below it. */
+.ride-feature-card--matchday {
+  --ride-card-icon-size: 2.5rem;
+  --ride-card-title-size: 1.25rem;
+  grid-column: 1 / -1;
+}
+
 .ride-feature-card:hover,
 .ride-gateway-card:hover {
   border-color: var(--hooma-palette-focus);
@@ -191,8 +196,10 @@
 }
 
 .ride-feature-card__icon {
-  width: var(--ride-card-icon-size, clamp(1.25rem, 6.5vw, 1.875rem));
+  justify-self: end;
+  width: var(--ride-card-icon-size);
   aspect-ratio: 1;
+  color: var(--ride-text-strong);
 }
 
 .ride-feature-card__icon svg {
@@ -201,7 +208,6 @@
   height: 100%;
 }
 
-/* The two-tone football carries its own contrast. The other icons use palette roles. */
 .ride-feature-card--onmyway .ride-feature-card__icon {
   color: var(--hooma-palette-accent);
   rotate: 38deg;
