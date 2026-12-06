@@ -57,7 +57,7 @@ import type {
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
-import type { RideLocationProvider } from "../apps/api/src/modules/rides/application/ride-map-preview.js";
+import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
@@ -556,7 +556,7 @@ test("RideService renders public and exact static Ride map previews through the 
 });
 
 test("RideService keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
-  const provider = new FakeRideLocationProvider();
+  const provider = new FakeLocationProvider();
   const fixture = createServiceFixture(provider);
 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
@@ -1036,7 +1036,7 @@ test("partial Ride edits never inherit create defaults", () => {
   });
 });
 
-function createServiceFixture(locationProvider: RideLocationProvider | null = null) {
+function createServiceFixture(locationProvider: LocationProvider | null = null) {
   const offers = new FakeRideOfferRepository();
   const requests = new FakeRideRequestRepository();
   const participations = new FakeRideParticipationRepository();
@@ -1099,7 +1099,7 @@ class FakeRideDestinationMapLocationReader implements RideDestinationMapLocation
   }
 }
 
-class FakeRideLocationProvider implements RideLocationProvider {
+class FakeLocationProvider implements LocationProvider {
   async searchLocations() {
     return [];
   }
@@ -1627,9 +1627,9 @@ function meetingPoint(): RideMeetingPoint {
 }
 
 test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
-  const { OpenStreetMapRideLocationProvider } =
-    await import("../apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.js");
-  const provider = new OpenStreetMapRideLocationProvider({
+  const { OpenStreetMapLocationProvider } =
+    await import("../apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.js");
+  const provider = new OpenStreetMapLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis: {

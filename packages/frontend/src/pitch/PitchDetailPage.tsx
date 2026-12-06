@@ -1,23 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
+import { openStreetMapHref } from "../places/place-map-location";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
-
-function mapHref(place: PublicPlaceSummary): string {
-  const query =
-    place.latitude != null && place.longitude != null
-      ? `${place.latitude},${place.longitude}`
-      : [place.address, place.houma, place.city].filter(Boolean).join(", ");
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
 
 export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -250,7 +242,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             <strong>{place.houma || "—"}</strong>
             <a
               className="place-info-card__action"
-              href={mapHref(place)}
+              href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
             >

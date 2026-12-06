@@ -27,6 +27,7 @@ import { WatchTicket } from "../watch/WatchTicket";
 import { createPlacesApi } from "./api";
 import { PlaceGallery } from "./PlaceGallery";
 import { PlaceLocationMap } from "./PlaceLocationMap";
+import { openStreetMapHref } from "./place-map-location";
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 
@@ -75,14 +76,6 @@ function eventDateParts(event: PublicEvent): {
       month: startsAt.toLocaleDateString("en-US", { month: "short" }).slice(0, 3).toUpperCase(),
     };
   }
-}
-
-function mapHref(place: PublicPlaceSummary): string {
-  const query =
-    place.latitude != null && place.longitude != null
-      ? `${place.latitude},${place.longitude}`
-      : [place.address, place.houma, place.city].filter(Boolean).join(", ");
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 function EventTeamMarks({ event }: { readonly event: PublicEvent }) {
@@ -447,7 +440,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
             <strong>{place.houma || "—"}</strong>
             <a
               className="place-info-card__action"
-              href={mapHref(place)}
+              href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
             >

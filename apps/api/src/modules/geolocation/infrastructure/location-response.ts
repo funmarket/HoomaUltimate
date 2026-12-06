@@ -1,11 +1,11 @@
 import {
-  RideLocationProviderError,
-  type RideLocationDiagnostic,
-} from "../application/ride-location-provider-error.js";
+  LocationProviderError,
+  type LocationDiagnostic,
+} from "../application/location-provider-error.js";
 
-type Operation = Pick<RideLocationDiagnostic, "provider" | "operation">;
+type Operation = Pick<LocationDiagnostic, "provider" | "operation">;
 
-export async function readRideLocationResponse(
+export async function readLocationResponse(
   fetcher: typeof fetch,
   url: URL,
   operation: Operation,
@@ -21,14 +21,14 @@ export async function readRideLocationResponse(
     });
     status = response.status;
     if (!response.ok)
-      throw new RideLocationProviderError({ ...operation, category: "http_error", status });
+      throw new LocationProviderError({ ...operation, category: "http_error", status });
     const payload: unknown = await response.json();
     if (!payload || typeof payload !== "object")
-      throw new RideLocationProviderError({ ...operation, category: "invalid_response", status });
+      throw new LocationProviderError({ ...operation, category: "invalid_response", status });
     return payload;
   } catch (error) {
-    if (error instanceof RideLocationProviderError) throw error;
-    throw new RideLocationProviderError({
+    if (error instanceof LocationProviderError) throw error;
+    throw new LocationProviderError({
       ...operation,
       category: controller.signal.aborted
         ? "timeout"

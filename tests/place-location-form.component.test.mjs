@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+
+registerHooks({
+  resolve(specifier, context, next) {
+    const source =
+      specifier === "maplibre-gl"
+        ? "export class Map { constructor(){ throw new Error('No WebGL'); } } export class Marker {} export class NavigationControl {} export function setWorkerUrl(){}"
+        : specifier.includes("?worker&url")
+          ? "export default '/worker.js'"
+          : specifier.endsWith(".css")
+            ? "export default {}"
+            : null;
+    return source
+      ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true }
+      : next(specifier, context);
+  },
+});
+
+test("PlaceForm keeps the address and confirmed point together across search, GPS, cancel and edits", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
+  const old = new Map();
+  for (const key of [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Node",
+    "Event",
+    "FormData",
+    "fetch",
+    "React",
+  ]) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    if (key in dom.window && key !== "fetch") {
+      Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true });
+    }
+  }
+  const queries = [];
+  let fail = false;
+  let matches = [{ label: "Confirmed venue", latitude: 36.8, longitude: 10.17 }];
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (url, init) => {
+      assert.equal(String(url), "http://localhost/api/v1/geolocation/search");
+      queries.push(JSON.parse(init.body).query);
+      return fail
+        ? Response.json(
+            {
+              error: {
+                code: "GEOLOCATION_UNAVAILABLE",
+                message: "Location search is temporarily unavailable",
+              },
+            },
+            { status: 503 },
+          )
+        : Response.json(matches);
+    },
+  });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(ok) {
+        ok({ coords: { latitude: 0, longitude: 0 } });
+      },
+    },
+  });
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+    const { render, fireEvent, cleanup } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PlaceForm } = await import("../packages/frontend/src/places/PlaceForm.tsx");
+    const submitted = [];
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        {
+          transport: { baseUrl: "http://localhost" },
+        },
+        React.createElement(PlaceForm, {
+          pending: false,
+          submitLabel: "Save fixture",
+          onSubmit: async (input) => submitted.push(input),
+        }),
+      ),
+    );
+    try {
+      fireEvent.change(view.getByLabelText("Place name *"), { target: { value: "Fixture venue" } });
+      const address = view.getByLabelText("Address *");
+      fireEvent.change(address, { target: { value: "First address" } });
+      assert.deepEqual(queries, []);
+      const open = () =>
+        fireEvent.click(view.getByRole("button", { name: "Choose on map or search" }));
+      open();
+      const search = await view.findByLabelText("Address or place");
+      assert.equal(search.value, "First address");
+      fireEvent.click(view.getByText("Search"));
+      fireEvent.click(await view.findByRole("button", { name: "Confirmed venue" }));
+      assert.equal(address.value, "First address");
+      fireEvent.click(view.getByText("Confirm location"));
+      assert.equal(address.value, "Confirmed venue");
+      fireEvent.submit(view.container.querySelector("form"));
+      assert.deepEqual(
+        [submitted[0].address, submitted[0].latitude, submitted[0].longitude],
+        ["Confirmed venue", 36.8, 10.17],
+      );
+      open();
+      await view.findByLabelText("Address or place");
+      matches = [];
+      fireEvent.click(view.getByText("Search"));
+      await view.findByText(/No locations found/);
+      fail = true;
+      fireEvent.click(view.getByText("Search"));
+      await view.findByText("Location search is temporarily unavailable");
+      fireEvent.click(view.getByText("Use current location"));
+      fireEvent.click(view.getByText("Cancel"));
+      assert.equal(address.value, "Confirmed venue");
+      open();
+      await view.findByLabelText("Address or place");
+      fireEvent.click(view.getByText("Use current location"));
+      fireEvent.click(view.getByText("Confirm location"));
+      assert.equal(view.getByLabelText(/Latitude/).value, "0");
+      fireEvent.change(address, { target: { value: "A different street" } });
+      fireEvent.submit(view.container.querySelector("form"));
+      assert.deepEqual(
+        [submitted.at(-1).address, submitted.at(-1).latitude, submitted.at(-1).longitude],
+        ["A different street", null, null],
+      );
+    } finally {
+      cleanup();
+    }
+  } finally {
+    for (const [key, value] of old) {
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    dom.window.close();
+  }
+});
+
+test("venue links prefer valid coordinates and fall back to canonical address on OpenStreetMap", async () => {
+  const { openStreetMapHref } =
+    await import("../packages/frontend/src/places/place-map-location.ts");
+  const venue = { address: "Main & First", houma: "Centre", city: "Tunis" };
+  const marker = new URL(openStreetMapHref({ ...venue, latitude: 0, longitude: 0 }));
+  assert.equal(marker.origin, "https://www.openstreetmap.org");
+  assert.equal(marker.searchParams.get("mlat"), "0");
+  assert.equal(marker.searchParams.get("mlon"), "0");
+  for (const latitude of [null, 91]) {
+    const fallback = new URL(openStreetMapHref({ ...venue, latitude, longitude: 0 }));
+    assert.equal(fallback.pathname, "/search");
+    assert.equal(fallback.searchParams.get("query"), "Main & First, Centre, Tunis");
+  }
+});

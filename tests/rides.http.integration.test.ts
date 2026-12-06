@@ -1009,3 +1009,119 @@ test("Ride endpoint policy is enforced on the HTTP API and immutable on edit", a
     await db.user.deleteMany({ where: { id: requester.userId } });
   }
 });
+
+test("shared geolocation retains member authorization, Ride compatibility and owning venue writes", async () => {
+  const container = createRideTestContainer();
+  const calls: string[] = [];
+  const point = { label: "Public venue gate", latitude: 36.8, longitude: 10.17 };
+  container.locationProvider.searchLocations = async (query) => {
+    calls.push(query);
+    if (query === "Unavailable") throw new Error("Not a public provider diagnostic");
+    return query === "Empty" ? [] : [point];
+  };
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const users: string[] = [];
+  const venueIds: string[] = [];
+  const suffix = Date.now().toString(36);
+  try {
+    const endpoint = "/api/v1/geolocation/search";
+    const send = (path: string, body: unknown, cookie = "", method = "POST") =>
+      fetch(base + path, { method, headers: headers(cookie), body: JSON.stringify(body) });
+    assert.equal((await send(endpoint, { query: "Public venue" })).status, 401);
+    const owner = await register(base, `geo-owner-${suffix}`);
+    const other = await register(base, `geo-other-${suffix}`);
+    users.push(owner.userId, other.userId);
+    const result = await send(endpoint, { query: " Public venue " }, owner.cookie);
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get("cache-control") ?? "", /private, no-store/);
+    assert.deepEqual(await result.json(), [point]);
+    const legacy = await send(
+      "/api/v1/rides/locations/search",
+      { query: "Public venue" },
+      owner.cookie,
+    );
+    assert.equal(legacy.status, 200);
+    assert.deepEqual(await legacy.json(), [point]);
+    assert.deepEqual(calls, ["Public venue", "Public venue"]);
+    const invalid = await send(endpoint, { query: "", latitude: 1, longitude: 2 }, owner.cookie);
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(calls, ["Public venue", "Public venue"]);
+    assert.deepEqual(await (await send(endpoint, { query: "Empty" }, owner.cookie)).json(), []);
+    const failure = await send(endpoint, { query: "Unavailable" }, owner.cookie);
+    assert.equal(failure.status, 503);
+    assert.match(failure.headers.get("cache-control") ?? "", /private, no-store/);
+    assert.equal((await failure.json()).error.code, "GEOLOCATION_UNAVAILABLE");
+
+    for (const isPitch of [false, true]) {
+      const name = (isPitch ? "Pitch fixture " : "Place fixture ") + suffix;
+      const venue = {
+        name,
+        address: point.label,
+        latitude: point.latitude,
+        longitude: point.longitude,
+      };
+      const created = await send(
+        isPitch ? "/api/v1/pitch/suggestions" : "/api/v1/places",
+        isPitch ? { place: venue, pitch: { hourlyRateMinor: 6000, currency: "TND" } } : venue,
+        owner.cookie,
+      );
+      assert.equal(created.status, 201, await created.clone().text());
+      const { place, status } = await created.json();
+      venueIds.push(place.id);
+      assert.equal(status, "PENDING");
+      assert.deepEqual(
+        [place.address, place.latitude, place.longitude],
+        [point.label, 36.8, 10.17],
+      );
+
+      // Fixture moderation only. The listing edit remains subject to real authorization.
+      await db.place.update({ where: { id: place.id }, data: { moderationStatus: "APPROVED" } });
+      if (isPitch) {
+        await db.placeCapability.updateMany({
+          where: { placeId: place.id, kind: "PITCH" },
+          data: { status: "APPROVED" },
+        });
+      } else {
+        await db.placeOwnership.create({
+          data: {
+            placeId: place.id,
+            userId: owner.userId,
+            verifiedByUserId: other.userId,
+          },
+        });
+      }
+      const path = `/api/v1/places/${place.id}${isPitch ? "/pitch-listing" : ""}`;
+      const update = { address: "Corrected venue gate", latitude: 0, longitude: 0 };
+      assert.equal((await send(path, update, other.cookie, "PATCH")).status, 403);
+      const save = await send(path, update, owner.cookie, "PATCH");
+      assert.equal(save.status, 200, await save.clone().text());
+      const row = await db.place.findUniqueOrThrow({ where: { id: place.id } });
+      assert.deepEqual(
+        [row.address, Number(row.latitude), Number(row.longitude)],
+        ["Corrected venue gate", 0, 0],
+      );
+
+      const publicRead = await fetch(
+        base + `/api/public/v1/${isPitch ? "pitch" : "places"}/${place.id}`,
+      );
+      assert.equal(publicRead.status, 200, await publicRead.clone().text());
+      const payload = await publicRead.json();
+      const publicVenue = isPitch ? payload.place : payload;
+      assert.deepEqual(
+        [publicVenue.address, publicVenue.latitude, publicVenue.longitude],
+        ["Corrected venue gate", 0, 0],
+      );
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await db.place.deleteMany({ where: { id: { in: venueIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: users } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: users } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: users } } });
+    await db.user.deleteMany({ where: { id: { in: users } } });
+  }
+});

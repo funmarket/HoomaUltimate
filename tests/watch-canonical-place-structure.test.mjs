@@ -130,9 +130,11 @@ test("Place Add and Edit share one branded form and management stays on canonica
   assert.match(places, /<PlaceForm/);
   assert.match(edit, /<PlaceForm/);
   assert.match(form, /Menu preview/);
-  assert.match(form, /Use current location/);
-  assert.match(form, /Latitude <em>optional<\/em>/);
-  assert.match(form, /Longitude <em>optional<\/em>/);
+  assert.match(form, /<PlaceLocationFields/);
+  const fields = source("packages/frontend/src/places/PlaceLocationFields.tsx");
+  assert.match(fields, /<OsmLocationPicker/);
+  assert.match(fields, /Latitude <em>optional<\/em>/);
+  assert.match(fields, /Longitude <em>optional<\/em>/);
   assert.match(routes, /\/:placeId\/manage/);
   assert.match(routes, /router\.patch\(\s*["']\/:placeId["']/);
   assert.match(routes, /router\.delete\(\s*["']\/:placeId["']/);
