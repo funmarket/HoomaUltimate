@@ -19,7 +19,6 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import type { RideCompensationFormState } from "./RideCompensationFields";
 import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
@@ -158,15 +157,6 @@ const REQUEST_SHORTCUT_COPY = new Map<
     },
   ],
   [
-    "split-gas",
-    {
-      title: "Split Gas",
-      eyebrow: "FUEL-SHARING JOURNEY",
-      purpose:
-        "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
-    },
-  ],
-  [
     "pick-me-up",
     {
       title: "Pick Me Up",
@@ -180,15 +170,8 @@ const REQUEST_SHORTCUT_COPY = new Map<
 const ORDINARY_REQUEST_COPY = {
   title: "Request a Ride",
   eyebrow: "PASSENGER REQUEST",
-  purpose:
-    "Find a lift to a destination. General transportation is available without a separate Anywhere Ride homepage card.",
+  purpose: "Find a lift to a destination.",
 } as const;
-
-/** New Split Gas requests start as a CASH contribution with an empty amount. Requests carry no basis. */
-const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState = {
-  ...defaultRideCompensationState,
-  type: "CASH",
-};
 
 /**
  * The endpoint policy a create shortcut starts with. Only the three endpoint restrictions are
@@ -210,9 +193,11 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
   const [rideContext, setRideContext] = useState(initialRideContext());
-  const [shortcut] = useState(
-    () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
-  );
+  // Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary request.
+  const [shortcut] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+    return REQUEST_SHORTCUT_COPY.has(requested) ? requested : "";
+  });
   // A fresh form for the same shortcut; the new form starts with no confirmed pickup.
   const createAnotherHref = `/rides/request?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
@@ -319,11 +304,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
-  const [compensation, setCompensation] = useState(() =>
-    shortcut === "split-gas" && !editing
-      ? SPLIT_GAS_REQUEST_COMPENSATION
-      : defaultRideCompensationState,
-  );
+  const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
   const [audienceChoice, setAudienceChoice] = useState<RideRequestAudienceChoice>("GLOBAL");
   const [audienceDirty, setAudienceDirty] = useState(false);
@@ -899,26 +880,6 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           </section>
         ) : readOnly ? null : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            {shortcut === "split-gas" && !editing ? (
-              <RideChoiceSwitch
-                label="Split Gas role"
-                selectedId="request"
-                options={[
-                  {
-                    id: "offer",
-                    title: "I'm driving",
-                    detail: "Offer seats",
-                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
-                  },
-                  {
-                    id: "request",
-                    title: "I need a ride",
-                    detail: "Request a ride",
-                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
-                  },
-                ]}
-              />
-            ) : null}
             {hoomaPlaces && !editing ? (
               <RideChoiceSwitch
                 label="HOOMA Places direction"
@@ -969,11 +930,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 footballScoped={
                   rideContext === "MATCHDAY" && !matchDayRide && !hoomaPlaces && !pickMeUp
                 }
-                destinationLabel={
-                  shortcut === "pick-me-up" || shortcut === "split-gas"
-                    ? "Where are you going?"
-                    : undefined
-                }
+                destinationLabel={shortcut === "pick-me-up" ? "Where are you going?" : undefined}
               />
               {venueShortcut ? ordinaryPickup : null}
               <label className="ride-field">

@@ -119,7 +119,7 @@ test("Ride compensation fields are shared, mode-aware, and prevent stale cash su
 
 test("Ride context journey is explicit; create forms show no Matchday/Anywhere selector", () => {
   assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
-  // The banner no longer offers Request a Ride: the eight-card grid is the journey-selection entry.
+  // The banner no longer offers Request a Ride: the five-card grid is the journey-selection entry.
   assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
   // Offer Seats moved from the banner actions into the shortcut grid; it keeps the same
   // context-scoped navigation and the gateway passes its context into the grid.
@@ -185,55 +185,24 @@ test("Ride compensation presentation uses deterministic currency exponents", () 
   assert.match(offerCard, /RideCompensationBadge/);
 });
 
-test("On My Way and Offer Ride Services are GENERAL offer presets over the ordinary Offer workflow", () => {
+test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Services are gone", () => {
   assert.ok(
     featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way"'),
     "On My Way must link to the existing offer create page with GENERAL context",
   );
-  assert.ok(
-    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=ride-services"'),
-    "Offer Ride Services must link to the existing offer create page with GENERAL context",
-  );
   // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
   assert.ok(offerCreatePage.includes("OFFER_SHORTCUT_COPY"));
   assert.ok(offerCreatePage.includes('"on-my-way",'));
-  assert.ok(offerCreatePage.includes('"ride-services",'));
   assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
-  // Specialized journeys name their own journey: no generic TRIP heading over On My Way or Ride Services.
   assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
   assert.ok(offerCreatePage.includes("createAnotherHref"));
-  assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
-  assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);
-});
-
-test("Split Gas is a GENERAL fuel-contribution shortcut into the existing offer and request forms", () => {
-  assert.ok(
-    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=split-gas"'),
-    "Split Gas must link to the existing offer create page with GENERAL context",
-  );
-  // Compact role choice on both existing forms; no new page or route.
-  for (const source of [offerCreatePage, requestCreatePage]) {
-    assert.ok(source.includes('label="Split Gas role"'));
-    assert.ok(source.includes("<RideChoiceSwitch"));
-    assert.ok(source.includes('href: "/rides/offers/new?context=GENERAL&shortcut=split-gas"'));
-    assert.ok(source.includes('href: "/rides/request?context=GENERAL&shortcut=split-gas"'));
-    assert.ok(source.includes('shortcut === "split-gas" && !editing'));
-    assert.match(source, /"split-gas",\s*\{/);
+  assert.match(offerCreatePage, /<RideCompensationFields\s+mode="offer"/);
+  // The Split the cost preset is form-only and offered on a new Offer Seats form alone.
+  assert.match(offerCreatePage, /splitTotal=\{!editing && shortcut === ""\}/);
+  // Retired shortcuts leave no card, role switch, preset, copy or prompt behind in either form.
+  for (const source of [featureGrid, offerCreatePage, requestCreatePage]) {
+    assert.doesNotMatch(source, /split-gas|ride-services|Split Gas|SPLIT_GAS|Ride Services/);
   }
-  // New Split Gas offers: CASH, TOTAL basis, empty amount. Requests: CASH, no basis.
-  assert.ok(
-    offerCreatePage.includes("const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState"),
-  );
-  assert.ok(offerCreatePage.includes('type: "CASH",\n  basis: "TOTAL"'));
-  assert.ok(
-    requestCreatePage.includes("const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState"),
-  );
-  assert.ok(requestCreatePage.includes('type: "CASH",\n};'));
-  assert.equal(requestCreatePage.includes("basis:"), false, "requests carry no compensation basis");
-  // Existing compensation controls and submission stay in place.
-  assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
-  assert.ok(requestCreatePage.includes("<RideCompensationFields"));
-  assert.ok(requestCreatePage.includes("buildRideRequestCompensationTerms(compensation)"));
 });
 
 test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From modes", async () => {

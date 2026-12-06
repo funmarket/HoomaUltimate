@@ -559,10 +559,20 @@ test("a Pick Me Up request asks no ride-type question, shows no public-map notic
   });
 });
 
-test("a Split Gas request asks no ride-type question and keeps its role switch", async () => {
+test("a retired Split Gas request link opens the ordinary request with no role switch and no cash budget", async () => {
   await withRequestPage({ search: "?context=GENERAL&shortcut=split-gas" }, async (view) => {
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
-    assert.ok(view.getByRole("navigation", { name: "Split Gas role" }));
+    assert.equal(view.queryByRole("navigation", { name: "Split Gas role" }), null);
+    assert.equal(
+      view.queryByText(/Where are you going\?/),
+      null,
+      "the ordinary destination label applies",
+    );
+    assert.equal(
+      view.getByRole("button", { name: "No cash offer" }).getAttribute("aria-pressed"),
+      "true",
+      "the budget starts with no cash offer",
+    );
   });
 });
 

@@ -13,8 +13,6 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import type { RideCompensationFormState } from "./RideCompensationFields";
-import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
@@ -46,23 +44,6 @@ const OFFER_SHORTCUT_COPY = new Map<
       purpose: "You are already planning a journey. Share the seats you have available for it.",
     },
   ],
-  [
-    "ride-services",
-    {
-      title: "Offer Ride Services",
-      eyebrow: "GENERAL TRANSPORTATION OFFER",
-      purpose: "Offer transportation to people who need a ride.",
-    },
-  ],
-  [
-    "split-gas",
-    {
-      title: "Split Gas",
-      eyebrow: "FUEL-SHARING JOURNEY",
-      purpose:
-        "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
-    },
-  ],
 ]);
 /** The ordinary driver offer (Offer Seats). */
 const ORDINARY_OFFER_COPY = {
@@ -72,15 +53,10 @@ const ORDINARY_OFFER_COPY = {
     "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",
 } as const;
 
-/** New Split Gas offers start as a CASH total contribution; the amount stays empty for the driver to enter. */
-const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState = {
-  ...defaultRideCompensationState,
-  type: "CASH",
-  basis: "TOTAL",
-};
-
+/** Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary offer. */
 function shortcutFromQuery(): string {
-  return new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  return OFFER_SHORTCUT_COPY.has(requested) ? requested : "";
 }
 
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
@@ -104,11 +80,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
   const [totalSeats, setTotalSeats] = useState("2");
-  const [compensation, setCompensation] = useState(() =>
-    shortcut === "split-gas" && !editing
-      ? SPLIT_GAS_OFFER_COMPENSATION
-      : defaultRideCompensationState,
-  );
+  const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
@@ -344,31 +316,9 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           </section>
         ) : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            {shortcut === "split-gas" && !editing ? (
-              <RideChoiceSwitch
-                label="Split Gas role"
-                selectedId="offer"
-                options={[
-                  {
-                    id: "offer",
-                    title: "I'm driving",
-                    detail: "Offer seats",
-                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
-                  },
-                  {
-                    id: "request",
-                    title: "I need a ride",
-                    detail: "Request a ride",
-                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
-                  },
-                ]}
-              />
-            ) : null}
             <section className="ride-form-section">
               <label className="ride-field">
-                <span>
-                  {shortcut === "split-gas" ? "Address or place" : "Where are you leaving from?"}
-                </span>
+                <span>Where are you leaving from?</span>
                 <input
                   value={originAreaLabel}
                   onChange={(event) => setOriginAreaLabel(event.target.value)}
@@ -419,7 +369,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
-            <RideCompensationFields mode="offer" value={compensation} onChange={setCompensation} />
+            <RideCompensationFields
+              mode="offer"
+              value={compensation}
+              onChange={setCompensation}
+              splitTotal={!editing && shortcut === ""}
+            />
             <section className="ride-form-section">
               <p className="eyebrow">VEHICLE</p>
               <div className="ride-form__grid">

@@ -11,10 +11,54 @@ import type * as RtlTypes from "@testing-library/react";
 type Rtl = typeof RtlTypes;
 let rtl: Rtl;
 
-function transportRoutes() {
-  return async (input: RequestInfo | URL) => {
+type OfferWrite = {
+  readonly method: string;
+  readonly path: string;
+  readonly body: { readonly compensationTerms?: unknown } | undefined;
+};
+
+const future = "2030-06-13T12:00:00.000Z";
+
+/** The owner offer the server would read back for these compensation terms. */
+function storedOffer(compensationTerms: unknown, overrides: Record<string, unknown> = {}) {
+  return {
+    id: "offer-1",
+    context: "GENERAL",
+    status: "OPEN",
+    destination: { type: "CUSTOM", label: "Stade Olympique" },
+    customDestinationLocation: null,
+    originAreaLabel: "Lac 2",
+    originLocation: null,
+    departureAt: future,
+    totalSeats: 2,
+    compensationTerms,
+    vehicleMake: null,
+    vehicleModel: null,
+    vehicleColor: null,
+    note: null,
+    waypoints: [],
+    hasVehiclePhoto: false,
+    createdAt: future,
+    updatedAt: future,
+    ...overrides,
+  };
+}
+
+/**
+ * A stateful stand-in for the Ride API: every write is recorded, a publish echoes the saved terms,
+ * and a stored offer is read back through its manage route.
+ */
+function transportRoutes(writes: OfferWrite[], stored: unknown) {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/api/public/v1/auth/session")) return Response.json(null);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    if (method !== "GET") writes.push({ method, path: url.pathname, body });
+    if (method === "POST" && url.pathname === "/api/v1/rides/offers")
+      return Response.json(storedOffer(body.compensationTerms));
+    if (method === "PATCH") return Response.json(storedOffer(body.compensationTerms));
+    if (stored && url.pathname.endsWith("/manage")) return Response.json(stored);
     return Response.json({ items: [], nextCursor: null });
   };
 }
@@ -22,6 +66,11 @@ function transportRoutes() {
 async function withOfferCreatePage(
   search: string,
   run: (view: ReturnType<Rtl["render"]>) => Promise<void>,
+  options: {
+    readonly offerId?: string;
+    readonly writes?: OfferWrite[];
+    readonly stored?: unknown;
+  } = {},
 ) {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -44,7 +93,7 @@ async function withOfferCreatePage(
     writable: true,
     value: { userAgent: "ride-offer-shortcut-test" },
   });
-  globalThis.fetch = transportRoutes() as typeof fetch;
+  globalThis.fetch = transportRoutes(options.writes ?? [], options.stored ?? null) as typeof fetch;
   try {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", {
@@ -60,7 +109,10 @@ async function withOfferCreatePage(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(RideOfferCreatePage, {}),
+        React.createElement(
+          RideOfferCreatePage,
+          options.offerId ? { offerId: options.offerId } : {},
+        ),
       ),
     );
     try {
@@ -92,16 +144,138 @@ test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere
   });
 });
 
-test("On My Way and Ride Services drop the generic TRIP heading and name their own origin and destination", async () => {
+test("On My Way drops the generic TRIP heading and names its own origin and destination", async () => {
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
     assert.equal(view.queryByText("TRIP"), null, "On My Way has no generic TRIP heading");
     const origin = view.getByLabelText("Where are you leaving from?");
     const destination = view.getByLabelText("Where are you going?");
     assert.ok(origin.compareDocumentPosition(destination) & 4, "origin precedes destination");
   });
-  await withOfferCreatePage("?context=GENERAL&shortcut=ride-services", async (view) => {
-    assert.equal(view.queryByText("TRIP"), null, "Ride Services has no generic TRIP heading");
-    assert.ok(view.getByText("Offer transportation to people who need a ride."));
-    view.getByLabelText("Where are you leaving from?");
+});
+
+async function fillOfferRoute(view: ReturnType<Rtl["render"]>) {
+  rtl.fireEvent.change(view.getByLabelText("Where are you leaving from?"), {
+    target: { value: "Lac 2" },
   });
+  rtl.fireEvent.change(view.getByLabelText(/Address or approved place/), {
+    target: { value: "Stade Olympique" },
+  });
+}
+
+/** Publishes the form and returns the body of the single offer write it sent. */
+async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[]) {
+  rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+  await rtl.waitFor(() => {
+    if (!writes.some((write) => write.method === "POST")) throw new Error("no offer was published");
+  });
+  return writes.find((write) => write.method === "POST")?.body;
+}
+
+test("Offer Seats offers Free, Split the cost and Charge cash; On My Way keeps two terms", async () => {
+  await withOfferCreatePage("", async (view) => {
+    for (const name of ["Free ride", "Split the cost", "Charge cash"])
+      view.getByRole("button", { name });
+  });
+  await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
+    view.getByRole("button", { name: "Charge cash" });
+    assert.equal(view.queryByRole("button", { name: "Split the cost" }), null);
+  });
+});
+
+test("each Offer Seats terms choice publishes exactly its terms", async () => {
+  const cases: Array<[string, (view: ReturnType<Rtl["render"]>) => void, unknown]> = [
+    ["Free ride", () => {}, { type: "FREE" }],
+    [
+      "Split the cost",
+      (view) => {
+        rtl.fireEvent.click(view.getByRole("button", { name: "Split the cost" }));
+        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
+        assert.equal(view.queryByLabelText("Charge"), null, "a split total has no basis choice");
+      },
+      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "TOTAL" },
+    ],
+    [
+      "Charge cash, per seat",
+      (view) => {
+        rtl.fireEvent.click(view.getByRole("button", { name: "Charge cash" }));
+        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
+      },
+      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "PER_SEAT" },
+    ],
+    [
+      "Charge cash, total ride",
+      (view) => {
+        rtl.fireEvent.click(view.getByRole("button", { name: "Charge cash" }));
+        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
+        rtl.fireEvent.change(view.getByLabelText("Charge"), { target: { value: "TOTAL" } });
+      },
+      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "TOTAL" },
+    ],
+  ];
+  for (const [label, choose, expected] of cases) {
+    const writes: OfferWrite[] = [];
+    await withOfferCreatePage(
+      "?context=GENERAL",
+      async (view) => {
+        await fillOfferRoute(view);
+        choose(view);
+        const body = await publishOffer(view, writes);
+        assert.deepEqual(body?.compensationTerms, expected, label);
+      },
+      { writes },
+    );
+  }
+});
+
+test("a saved offer reopens with its exact cash terms, and an unrelated edit keeps them", async () => {
+  for (const terms of [
+    { type: "CASH", amountMinor: 10500, currency: "TND", basis: "TOTAL" },
+    { type: "CASH", amountMinor: 10500, currency: "TND", basis: "PER_SEAT" },
+  ]) {
+    const writes: OfferWrite[] = [];
+    await withOfferCreatePage(
+      "",
+      async (view) => {
+        await view.findByLabelText("Amount");
+        // The field shows the same amount without trailing zeros; the edit below sends the exact minor units.
+        assert.equal(Number((view.getByLabelText("Amount") as HTMLInputElement).value), 10.5);
+        assert.equal(
+          view.getByRole("button", { name: "Charge cash" }).getAttribute("aria-pressed"),
+          "true",
+        );
+        assert.equal(view.queryByRole("button", { name: "Split the cost" }), null);
+        assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, terms.basis);
+        rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Bring a cooler" } });
+        rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+        await rtl.waitFor(() => {
+          if (!writes.some((write) => write.method === "PATCH")) throw new Error("no edit sent");
+        });
+        assert.deepEqual(
+          writes.find((write) => write.method === "PATCH")?.body.compensationTerms,
+          terms,
+        );
+      },
+      { offerId: "offer-1", writes, stored: storedOffer(terms, { note: null }) },
+    );
+  }
+});
+
+test("a retired Split Gas or Ride Services link opens the ordinary Offer Seats form", async () => {
+  for (const shortcut of ["split-gas", "ride-services"]) {
+    const writes: OfferWrite[] = [];
+    await withOfferCreatePage(
+      "?context=GENERAL&shortcut=" + shortcut,
+      async (view) => {
+        assert.equal(view.queryByRole("navigation", { name: "Split Gas role" }), null);
+        assert.equal(view.queryByText("Offer transportation to people who need a ride."), null);
+        view.getByLabelText("Where are you leaving from?");
+        view.getByRole("button", { name: "Split the cost" });
+        await fillOfferRoute(view);
+        await publishOffer(view, writes);
+        const createAnother = await view.findByRole("link", { name: "Create another" });
+        assert.doesNotMatch(createAnother.getAttribute("href") ?? "", /shortcut=/);
+      },
+      { writes },
+    );
+  }
 });

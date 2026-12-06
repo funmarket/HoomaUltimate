@@ -96,25 +96,16 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.doesNotMatch(css, /background:\s*var\(--app-accent\);\s*\n\s*color:\s*#111/);
 });
 
-test("Ride hub has eight shortcut cards in the approved order and compact real-data sections", () => {
+test("Ride hub has five shortcut cards in the approved order and compact real-data sections", () => {
   const gateway = rideSources();
   const css = source("packages/frontend/src/rides/rides.css");
   const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
 
-  const order = [
-    "Match Day Ride",
-    "HOOMA Places",
-    "Request a Ride",
-    "Offer Seats",
-    "On My Way",
-    "Split Gas",
-    "Pick Me Up",
-    "Offer Ride Services",
-  ];
+  const order = ["Match Day Ride", "HOOMA Places", "Pick Me Up", "Offer Seats", "On My Way"];
   const positions = order.map((label) => grid.indexOf(`title: "${label}"`));
   assert.ok(
     positions.every((position) => position >= 0),
-    "all eight cards exist",
+    "all five cards exist",
   );
   assert.deepEqual(
     positions,
@@ -122,15 +113,15 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
     "cards follow the approved row-major order",
   );
   assert.doesNotMatch(grid, /ANYWHERE RIDE/);
+  assert.equal(grid.match(/title: "/g)?.length, 5, "exactly five cards");
+  assert.doesNotMatch(grid, /title: "(Request a Ride|Split Gas|Offer Ride Services)"/);
+  assert.match(css, /\.ride-feature-card--matchday\s*\{[^}]*grid-column:\s*1 \/ -1;/);
 
   // Live shortcuts link into existing canonical workflows only.
   assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
-  assert.match(grid, /href: `\/rides\/request\$\{scopedQuery\}`/);
   assert.match(grid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
-  // On My Way and Offer Ride Services are the authorized GENERAL offer presets.
+  // On My Way is the only GENERAL offer preset on the hub.
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
-  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=ride-services"/);
-  assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=split-gas"/);
   assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
   assert.doesNotMatch(grid, /href: "\/rides\/(matchday|anywhere)"/);
 
@@ -139,16 +130,7 @@ test("Ride hub has eight shortcut cards in the approved order and compact real-d
   assert.match(grid, /Coming soon/);
 
   // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
-  for (const icon of [
-    "FootballIcon",
-    "PinIcon",
-    "HandRaiseIcon",
-    "SeatIcon",
-    "NavigationIcon",
-    "FuelIcon",
-    "CrosshairIcon",
-    "CarIcon",
-  ]) {
+  for (const icon of ["FootballIcon", "PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {
     assert.match(grid, new RegExp(`<${icon} size=\\{ICON_SIZE\\}`));
   }
   assert.doesNotMatch(grid, /rideIconAsset|RideStadiumIcon|RideMapPinPlusIcon|RideCarPlusIcon/);

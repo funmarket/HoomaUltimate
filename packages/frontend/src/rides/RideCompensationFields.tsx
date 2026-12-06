@@ -15,6 +15,11 @@ export type RideCompensationFormState = {
   readonly amount: string;
   readonly currency: CashCurrency;
   readonly basis: RideCompensationBasis;
+  /**
+   * Form-only: the Split the cost preset (CASH, TOTAL, entered amount). It is never serialized and
+   * never read back from stored terms, so a saved CASH/TOTAL offer reopens as Cash offer.
+   */
+  readonly split?: boolean | undefined;
 };
 
 export const defaultRideCompensationState: RideCompensationFormState = {
@@ -63,19 +68,32 @@ type RideCompensationFieldsProps = {
   readonly mode: "offer" | "request";
   readonly value: RideCompensationFormState;
   readonly onChange: (value: RideCompensationFormState) => void;
+  /** Offer Seats only: offers the Split the cost preset beside Free and Cash. */
+  readonly splitTotal?: boolean;
 };
 
-export function RideCompensationFields({ mode, value, onChange }: RideCompensationFieldsProps) {
-  const cashSelected = value.type === "CASH";
+export function RideCompensationFields({
+  mode,
+  value,
+  onChange,
+  splitTotal = false,
+}: RideCompensationFieldsProps) {
+  const offersSplit = mode === "offer" && splitTotal;
+  const splitSelected = offersSplit && value.split === true;
+  const cashSelected = value.type === "CASH" && !splitSelected;
   const freeLabel = mode === "offer" ? "Free ride" : "No cash offer";
   const cashLabel = mode === "offer" ? "Charge cash" : "Offer cash";
 
   function selectFree() {
-    onChange({ ...value, type: "FREE", amount: "" });
+    onChange({ ...value, type: "FREE", amount: "", split: false });
+  }
+
+  function selectSplit() {
+    onChange({ ...value, type: "CASH", basis: "TOTAL", split: true });
   }
 
   function selectCash() {
-    onChange({ ...value, type: "CASH" });
+    onChange({ ...value, type: "CASH", split: false });
   }
 
   return (
@@ -99,13 +117,23 @@ export function RideCompensationFields({ mode, value, onChange }: RideCompensati
         aria-label={mode === "offer" ? "Ride terms" : "Ride budget"}
       >
         <button
-          aria-pressed={!cashSelected}
+          aria-pressed={value.type === "FREE"}
           className="ride-segmented__option"
           type="button"
           onClick={selectFree}
         >
           {freeLabel}
         </button>
+        {offersSplit ? (
+          <button
+            aria-pressed={splitSelected}
+            className="ride-segmented__option"
+            type="button"
+            onClick={selectSplit}
+          >
+            Split the cost
+          </button>
+        ) : null}
         <button
           aria-pressed={cashSelected}
           className="ride-segmented__option"
@@ -115,7 +143,7 @@ export function RideCompensationFields({ mode, value, onChange }: RideCompensati
           {cashLabel}
         </button>
       </div>
-      {cashSelected ? (
+      {value.type === "CASH" ? (
         <div className="ride-form__grid ride-compensation-fields__cash">
           <label className="ride-field">
             <span>Amount</span>
@@ -144,7 +172,7 @@ export function RideCompensationFields({ mode, value, onChange }: RideCompensati
               ))}
             </select>
           </label>
-          {mode === "offer" ? (
+          {mode === "offer" && !splitSelected ? (
             <label className="ride-field">
               <span>Charge</span>
               <select

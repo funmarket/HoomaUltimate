@@ -128,6 +128,11 @@
   gap: 10px;
 }
 
+/* Match Day Ride is the one full-width shortcut; the rest pair in two columns below it. */
+.ride-feature-card--matchday {
+  grid-column: 1 / -1;
+}
+
 .ride-feature-card {
   position: relative;
   display: grid;
@@ -171,17 +176,11 @@
   color: var(--hooma-palette-accent);
 }
 
-.ride-feature-card--places .ride-feature-card__icon,
-.ride-feature-card--services .ride-feature-card__icon {
+.ride-feature-card--places .ride-feature-card__icon {
   color: var(--hooma-palette-info);
 }
 
-.ride-feature-card--request .ride-feature-card__icon {
-  color: var(--hooma-palette-violet);
-}
-
-.ride-feature-card--offer .ride-feature-card__icon,
-.ride-feature-card--splitgas .ride-feature-card__icon {
+.ride-feature-card--offer .ride-feature-card__icon {
   color: var(--app-gold);
 }
 
