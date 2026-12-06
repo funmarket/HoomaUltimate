@@ -14,7 +14,7 @@ const rideSources = () =>
     .join("\n");
 
 function cssRule(css, selector) {
-  const marker = `${selector} {`;
+  const marker = `\n${selector} {`;
   const start = css.indexOf(marker);
   if (start < 0) return "";
   const bodyStart = start + marker.length;
@@ -129,8 +129,14 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   assert.match(grid, /shortcut=pick-me-up/);
   assert.match(grid, /Coming soon/);
 
-  // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
-  for (const icon of ["FootballIcon", "PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {
+  // Match Day has its own vector crest; the four other cards keep their shared icons.
+  assert.match(css, /url\("\.\/matchday-crest\.svg"\)/);
+  assert.match(
+    grid,
+    /<span>Match Day<\/span> <span className="ride-matchday-ride-word">Ride<\/span>/,
+  );
+  assert.doesNotMatch(grid, /FootballIcon/);
+  for (const icon of ["PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {
     assert.match(grid, new RegExp(`<${icon} />`));
   }
   assert.doesNotMatch(grid, /rideIconAsset|RideStadiumIcon|RideMapPinPlusIcon|RideCarPlusIcon/);
