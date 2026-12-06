@@ -217,9 +217,10 @@ export const rideOfferUpdateSchema = rideOfferCreateSchema
   })
   .partial();
 
-export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
+export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY", "ATHLETES_COMMUNITY"]);
 
-export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
+// HOOMA (Community) and Athletes targets are separate typed commands; an Athletes id is never a HOOMA id.
+export const rideRequestAudienceCommandSchema = z.union([
   z
     .object({
       scope: z.literal("GLOBAL"),
@@ -236,6 +237,21 @@ export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
     z
       .object({
         scope: z.literal("COMMUNITY"),
+        selection: z.literal("ALL_CURRENT"),
+      })
+      .strict(),
+  ]),
+  z.discriminatedUnion("selection", [
+    z
+      .object({
+        scope: z.literal("ATHLETES_COMMUNITY"),
+        selection: z.literal("ONE"),
+        athletesCommunityId: idSchema,
+      })
+      .strict(),
+    z
+      .object({
+        scope: z.literal("ATHLETES_COMMUNITY"),
         selection: z.literal("ALL_CURRENT"),
       })
       .strict(),
@@ -420,6 +436,12 @@ export const rideRequestOwnerAudienceSchema = z.discriminatedUnion("scope", [
     .object({
       scope: z.literal("COMMUNITY"),
       communities: z.array(rideRequestAudienceCommunitySchema),
+    })
+    .strict(),
+  z
+    .object({
+      scope: z.literal("ATHLETES_COMMUNITY"),
+      athletesCommunities: z.array(rideRequestAudienceCommunitySchema),
     })
     .strict(),
 ]);

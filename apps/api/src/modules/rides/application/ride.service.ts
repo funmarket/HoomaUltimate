@@ -34,6 +34,7 @@ import type {
 } from "@hooma/contracts/rides";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
+import type { RideAthletesMembershipReader } from "./ride-athletes-membership.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import { RidePolicyError } from "../domain/ride-policy.js";
 import type {
@@ -187,6 +188,7 @@ export class RideService {
     private readonly pitches: RidePitchEligibilityReader,
     private readonly locationProvider: LocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
+    private readonly athletesMemberships: RideAthletesMembershipReader | null = null,
   ) {}
 
   listPublicOffers(input: PublicRideOfferListInput = {}) {
@@ -407,11 +409,15 @@ export class RideService {
       destinationEventType: destination.eventType,
       pickup,
     });
-    await this.validateAudienceCommand(requesterUserId, input.audience);
+    const athletesCommunityIds = await this.validateAudienceCommand(
+      requesterUserId,
+      input.audience,
+    );
     return this.withRidePolicy(() =>
       this.requests.create(requesterUserId, {
         ...input,
         ...requestPickupWriteFields(pickup),
+        athletesCommunityIds,
       } satisfies RideRequestCreateRecord),
     );
   }
@@ -424,7 +430,9 @@ export class RideService {
     await this.requireRequestOwner(requesterUserId, rideRequestId);
     const state = await this.requests.getJourneyState(rideRequestId, requesterUserId);
     if (!state) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-    if (input.audience) await this.validateAudienceCommand(requesterUserId, input.audience);
+    const athletesCommunityIds = input.audience
+      ? await this.validateAudienceCommand(requesterUserId, input.audience)
+      : undefined;
     const { pickupLocation, ...fields } = input;
     const pickup = await this.checkJourneyUpdate(state, {
       context: input.context,
@@ -438,6 +446,7 @@ export class RideService {
       const updated = await this.requests.update(rideRequestId, requesterUserId, {
         ...fields,
         ...pickupWrite,
+        athletesCommunityIds,
       } satisfies RideRequestUpdateRecord);
       if (!updated) {
         throw new RideError(
@@ -616,6 +625,47 @@ export class RideService {
 
   async listMyRideRequestAudienceCommunities(actorUserId: string) {
     return this.communityMemberships.listActiveMembershipCommunities(actorUserId);
+  }
+
+  async listMyAthletesRideAudienceCommunities(actorUserId: string) {
+    return this.requireAthletesReader().listActiveMembershipAthletesCommunities(actorUserId);
+  }
+
+  async listAthletesCommunityRequests(
+    viewerUserId: string,
+    athletesCommunityId: string,
+    input: PublicRideRequestListInput = {},
+  ) {
+    const canView = await this.requireAthletesReader().isActiveMemberOfAthletesCommunity(
+      viewerUserId,
+      athletesCommunityId,
+    );
+    if (!canView) {
+      throw new RideError(
+        "RIDE_REQUEST_ATHLETES_FEED_FORBIDDEN",
+        "Athletes Ride requests are visible only to active Athletes members",
+      );
+    }
+    return this.requests.listForAthletesCommunity({
+      athletesCommunityId,
+      viewerUserId,
+      limit: normalizeLimit(input.limit),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    });
+  }
+
+  async getAthletesCommunityRequest(
+    viewerUserId: string,
+    athletesCommunityId: string,
+    rideRequestId: string,
+  ) {
+    const request = await this.requests.getForAthletesCommunity({
+      viewerUserId,
+      athletesCommunityId,
+      rideRequestId,
+    });
+    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+    return request;
   }
 
   async requireWhistleRead(viewerUserId: string, rideRequestId: string) {
@@ -1089,11 +1139,18 @@ export class RideService {
     if (!pitches.has(placeId)) throw error();
   }
 
+  /**
+   * Validates the requester-chosen audience at write time. Returns the exact Athletes targets to persist
+   * (undefined for GLOBAL and HOOMA audiences). Fails closed: never substitutes another target.
+   */
   private async validateAudienceCommand(
     requesterUserId: string,
     audience: RideRequestCreateInput["audience"],
-  ): Promise<void> {
-    if (!audience || audience.scope === "GLOBAL") return;
+  ): Promise<readonly string[] | undefined> {
+    if (!audience || audience.scope === "GLOBAL") return undefined;
+    if (audience.scope === "ATHLETES_COMMUNITY") {
+      return this.resolveAthletesAudienceTargets(requesterUserId, audience);
+    }
     if (audience.selection === "ALL_CURRENT") {
       const communities =
         await this.communityMemberships.listActiveMembershipCommunities(requesterUserId);
@@ -1103,7 +1160,7 @@ export class RideService {
           "Join or create a HOOMA to share this Ride request with a community",
         );
       }
-      return;
+      return undefined;
     }
     const isMember = await this.communityMemberships.isActiveMemberOfCommunity(
       requesterUserId,
@@ -1115,6 +1172,45 @@ export class RideService {
         "Community target is not available for this Ride request",
       );
     }
+    return undefined;
+  }
+
+  private requireAthletesReader(): RideAthletesMembershipReader {
+    if (!this.athletesMemberships) {
+      throw new RideError(
+        "RIDE_ATHLETES_AUDIENCE_UNAVAILABLE",
+        "Athletes audiences are not available right now",
+      );
+    }
+    return this.athletesMemberships;
+  }
+
+  private async resolveAthletesAudienceTargets(
+    requesterUserId: string,
+    audience: { selection: "ONE"; athletesCommunityId: string } | { selection: "ALL_CURRENT" },
+  ): Promise<readonly string[]> {
+    const reader = this.requireAthletesReader();
+    if (audience.selection === "ALL_CURRENT") {
+      const communities = await reader.listActiveMembershipAthletesCommunities(requesterUserId);
+      if (communities.length === 0) {
+        throw new RideError(
+          "RIDE_REQUEST_ATHLETES_AUDIENCE_EMPTY",
+          "Join an Athletes community to share this Ride request with it",
+        );
+      }
+      return communities.map((community) => community.id);
+    }
+    const isMember = await reader.isActiveMemberOfAthletesCommunity(
+      requesterUserId,
+      audience.athletesCommunityId,
+    );
+    if (!isMember) {
+      throw new RideError(
+        "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
+        "Athletes community target is not available for this Ride request",
+      );
+    }
+    return [audience.athletesCommunityId];
   }
 
   private async withRidePolicy<T>(operation: () => Promise<T>): Promise<T> {

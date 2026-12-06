@@ -153,6 +153,7 @@ function transportRoutes(
   patchError: { status: number; code: string; message: string } | null = null,
   searchResults: readonly unknown[] = [],
   session: SessionStub = { status: 200, body: null },
+  athletesCommunities: readonly unknown[] = [],
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -165,6 +166,8 @@ function transportRoutes(
         : Response.json({ code: "INTERNAL", message: "lookup failed" }, { status: session.status });
     if (url.pathname.endsWith("/api/public/v1/rides/requests"))
       return Response.json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/rides/audience/athletes-communities"))
+      return Response.json(athletesCommunities);
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
     if (url.pathname.endsWith("/rides/locations/search")) return Response.json(searchResults);
     if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
@@ -201,6 +204,7 @@ async function withRequestPage(
     readonly patchError?: { status: number; code: string; message: string };
     readonly searchResults?: readonly unknown[];
     readonly session?: SessionStub;
+    readonly athletesCommunities?: readonly unknown[];
   },
   run: (view: View, calls: RecordedCall[]) => Promise<void>,
 ) {
@@ -249,6 +253,7 @@ async function withRequestPage(
     options.patchError ?? null,
     options.searchResults ?? [],
     options.session,
+    options.athletesCommunities ?? [],
   ) as typeof fetch;
   try {
     const React = await import("react");
@@ -1122,6 +1127,8 @@ test("a stored To The Game stadium keeps its direction and venue over the create
 
 const hoomaA = { id: "c-1", name: "Lac HOOMA" };
 const hoomaB = { id: "c-2", name: "Ariana HOOMA" };
+const runClub = { id: "a-1", name: "Run Club Tunis", slug: "run-club-tunis" };
+const swimClub = { id: "a-2", name: "Swim Club Carthage", slug: "swim-club-carthage" };
 
 /** The visible save error, which repeats the audience note when a community choice is blocked. */
 function errorText(view: View): string {
@@ -1350,6 +1357,84 @@ test("a saved two-HOOMA request opens with no implicit community choice: One sta
         selection: "ONE",
         communityId: hoomaB.id,
       });
+    },
+  );
+});
+
+test("Athletes audiences are separate choices: One needs an explicit Athletes community and sends only its typed target", async () => {
+  await withRequestPage(
+    {
+      search: "",
+      session: { status: 200, body: { communities: [] } },
+      athletesCommunities: [runClub, swimClub],
+    },
+    async (view, calls) => {
+      await waitForCommunityChoice(view, "One of my Athletes Communities");
+      await waitForCommunityChoice(view, "All my Athletes Communities");
+      // Both Athletes options are present next to the HOOMA options; the Share with dropdown is the only audience control.
+      assert.equal(view.getAllByLabelText("Share with").length, 1);
+      chooseShareWith(view, "ATHLETES_ONE");
+      const picker = view.getByLabelText("Choose one Athletes community") as HTMLSelectElement;
+      assert.equal(picker.value, "", "no Athletes community is pre-selected");
+      submitForm(view);
+      assert.equal(calls.length, 0, "no write before an explicit Athletes community is chosen");
+      rtl.fireEvent.change(picker, { target: { value: swimClub.id } });
+      submitForm(view);
+      await waitForRequest(calls);
+      const creates = calls.filter((call) => call.method === "POST");
+      assert.equal(creates.length, 1, "exactly one create is sent");
+      assert.deepEqual(creates[0]?.body?.audience, {
+        scope: "ATHLETES_COMMUNITY",
+        selection: "ONE",
+        athletesCommunityId: swimClub.id,
+      });
+    },
+  );
+});
+
+test("All my Athletes Communities sends the typed command only, never HOOMA targets", async () => {
+  await withRequestPage(
+    {
+      search: "",
+      session: { status: 200, body: { communities: [hoomaA] } },
+      athletesCommunities: [runClub],
+    },
+    async (view, calls) => {
+      await waitForCommunityChoice(view, "All my Athletes Communities");
+      chooseShareWith(view, "ATHLETES_ALL");
+      submitForm(view);
+      await waitForRequest(calls);
+      const creates = calls.filter((call) => call.method === "POST");
+      assert.deepEqual(creates[0]?.body?.audience, {
+        scope: "ATHLETES_COMMUNITY",
+        selection: "ALL_CURRENT",
+      });
+    },
+  );
+});
+
+test("a saved Athletes audience is retained on a note-only edit and no audience is sent", async () => {
+  const manage = ownerRequest({
+    audience: { scope: "ATHLETES_COMMUNITY", athletesCommunities: [runClub] },
+  });
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage,
+      session: { status: 200, body: { communities: [] } },
+      athletesCommunities: [runClub, swimClub],
+    },
+    async (view, calls) => {
+      await rtl.waitFor(() => view.getByText(/Current saved audience/));
+      assert.match(view.getByText(/Current saved audience/).textContent ?? "", /Run Club Tunis/);
+      const note = view.getByLabelText("Note") as HTMLTextAreaElement;
+      rtl.fireEvent.change(note, { target: { value: "Only the note changed." } });
+      submitForm(view);
+      await waitForRequest(calls);
+      const patches = calls.filter((call) => call.method === "PATCH");
+      assert.equal(patches.length, 1);
+      assert.equal("audience" in (patches[0]?.body ?? {}), false);
     },
   );
 });

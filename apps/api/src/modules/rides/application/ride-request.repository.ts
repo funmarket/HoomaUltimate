@@ -21,6 +21,8 @@ export type RideRequestCreateRecord = Omit<
   RideRequestCreateInput,
   "pickupLocation" | "matchDayLeg" | "endpointPolicy"
 > & {
+  /** Exact Athletes targets resolved and eligibility-checked by the service; present only for ATHLETES_COMMUNITY audiences. */
+  readonly athletesCommunityIds?: readonly string[] | undefined;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
   readonly endpointPolicy?: RideEndpointPolicy | null | undefined;
@@ -29,6 +31,8 @@ export type RideRequestCreateRecord = Omit<
 };
 
 export type RideRequestUpdateRecord = Omit<RideRequestUpdateInput, "pickupLocation"> & {
+  /** Exact Athletes targets resolved and eligibility-checked by the service; present only for ATHLETES_COMMUNITY audiences. */
+  readonly athletesCommunityIds?: readonly string[] | undefined;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly pickupPlaceId?: string | null | undefined;
   readonly pickupEventId?: string | null | undefined;
@@ -51,6 +55,13 @@ export interface RideRequestListInput {
   readonly from?: Date;
 }
 
+export interface RideAthletesCommunityRequestListInput {
+  readonly athletesCommunityId: string;
+  readonly viewerUserId: string;
+  readonly limit: number;
+  readonly cursor?: string;
+}
+
 export interface RideWhistleContextRecord {
   readonly requesterUserId: string;
 }
@@ -65,6 +76,14 @@ export interface RideCommunityRequestListInput {
 export interface RideRequestRepository {
   listPublic(input: RideRequestListInput): Promise<PublicRideRequestList>;
   listForCommunity(input: RideCommunityRequestListInput): Promise<RideRequestCommunityFeed>;
+  listForAthletesCommunity(
+    input: RideAthletesCommunityRequestListInput,
+  ): Promise<RideRequestCommunityFeed>;
+  getForAthletesCommunity(input: {
+    readonly athletesCommunityId: string;
+    readonly viewerUserId: string;
+    readonly rideRequestId: string;
+  }): Promise<PublicRideRequest | null>;
   listForRequester(
     requesterUserId: string,
     input: RideMineListQuery,

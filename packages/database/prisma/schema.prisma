@@ -260,6 +260,7 @@ enum RideRequestStatus {
 enum RideRequestAudienceScope {
   GLOBAL
   COMMUNITY
+  ATHLETES_COMMUNITY
 }
 
 enum RideParticipationStatus {
@@ -799,6 +800,7 @@ model AthletesCommunity {
   donationAudienceOffers DonationOffer[] @relation("DonationAudienceAthletesCommunity")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherAthletesCommunity")
   fundraiserAudienceCampaigns Fundraiser[] @relation("FundraiserAudienceAthletesCommunity")
+  rideRequestAthletesAudiences RideRequestAthletesCommunityAudience[]
 
   @@index([status, sport, createdAt, id])
   @@index([city, houma])
@@ -1329,6 +1331,7 @@ model RideRequest {
   pickupPlace            Place?            @relation("RideRequestPickupPlace", fields: [pickupPlaceId], references: [id], onDelete: Restrict)
   pickupEvent            Event?            @relation("RideRequestPickupEvent", fields: [pickupEventId], references: [id], onDelete: Restrict)
   communityAudiences     RideRequestCommunityAudience[]
+  athletesCommunityAudiences RideRequestAthletesCommunityAudience[]
 
   @@index([audienceScope, status, expiresAt])
   @@index([context, status, desiredDepartureAt, id])
@@ -1349,6 +1352,18 @@ model RideRequestCommunityAudience {
 
   @@id([rideRequestId, communityId])
   @@index([communityId, rideRequestId])
+}
+
+/// Ride-owned exact Athletes audience target. Athletes owns community membership and archive state; Ride stores only the target identity.
+model RideRequestAthletesCommunityAudience {
+  rideRequestId       String
+  athletesCommunityId String
+  createdAt           DateTime        @default(now())
+  rideRequest         RideRequest     @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
+  athletesCommunity   AthletesCommunity @relation(fields: [athletesCommunityId], references: [id], onDelete: Restrict)
+
+  @@id([rideRequestId, athletesCommunityId])
+  @@index([athletesCommunityId, rideRequestId])
 }
 
 model RideParticipation {

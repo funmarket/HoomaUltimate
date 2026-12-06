@@ -4,6 +4,10 @@ import type {
   RideCommunitySummary,
 } from "../application/ride-community-membership.reader.js";
 import type {
+  RideAthletesCommunitySummary,
+  RideAthletesMembershipReader,
+} from "../application/ride-athletes-membership.reader.js";
+import type {
   RideCanonicalPlaceReference,
   RideDestinationMapLocationReader,
   RideDestinationEventReference,
@@ -18,7 +22,8 @@ export class PrismaRideReferenceReader
     RideEventReferenceReader,
     RidePlaceReferenceReader,
     RideDestinationMapLocationReader,
-    RideCommunityMembershipReader
+    RideCommunityMembershipReader,
+    RideAthletesMembershipReader
 {
   constructor(private readonly db: PrismaClient) {}
 
@@ -163,6 +168,19 @@ export class PrismaRideReferenceReader
     });
     return membership !== null;
   }
+
+  async listActiveMembershipAthletesCommunities(
+    userId: string,
+  ): Promise<RideAthletesCommunitySummary[]> {
+    return activeMembershipAthletesCommunities(this.db, userId);
+  }
+
+  async isActiveMemberOfAthletesCommunity(
+    userId: string,
+    athletesCommunityId: string,
+  ): Promise<boolean> {
+    return isActiveAthletesMember(this.db, userId, athletesCommunityId);
+  }
 }
 
 const canonicalPlaceSelect = {
@@ -232,6 +250,31 @@ export async function activeMembershipCommunities(
     select: { community: { select: { id: true, name: true, slug: true } } },
   });
   return rows.map((row) => row.community);
+}
+
+/** Athletes active membership uses the same rule as Athletes: unarchived community, membership not left. */
+export async function activeMembershipAthletesCommunities(
+  db: Prisma.TransactionClient | PrismaClient,
+  userId: string,
+): Promise<RideAthletesCommunitySummary[]> {
+  const rows = await db.athletesMembership.findMany({
+    where: { userId, leftAt: null, athletesCommunity: { status: "ACTIVE" } },
+    orderBy: [{ joinedAt: "asc" }, { athletesCommunityId: "asc" }],
+    select: { athletesCommunity: { select: { id: true, name: true, slug: true } } },
+  });
+  return rows.map((row) => row.athletesCommunity);
+}
+
+export async function isActiveAthletesMember(
+  db: Prisma.TransactionClient | PrismaClient,
+  userId: string,
+  athletesCommunityId: string,
+): Promise<boolean> {
+  const membership = await db.athletesMembership.findFirst({
+    where: { userId, athletesCommunityId, leftAt: null, athletesCommunity: { status: "ACTIVE" } },
+    select: { athletesCommunityId: true },
+  });
+  return membership !== null;
 }
 
 export async function isActiveCommunityMember(

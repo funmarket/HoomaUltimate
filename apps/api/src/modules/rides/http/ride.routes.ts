@@ -441,6 +441,40 @@ export function createRideMemberRouter(service: RideService): Router {
   );
 
   router.get(
+    "/audience/athletes-communities",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(await service.listMyAthletesRideAudienceCommunities(getAuth(request).userId));
+    }),
+  );
+
+  router.get(
+    "/athletes-communities/:athletesCommunityId/requests",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.listAthletesCommunityRequests(
+          getAuth(request).userId,
+          String(request.params.athletesCommunityId),
+          listQuery(request.query),
+        ),
+      );
+    }),
+  );
+
+  router.get(
+    "/athletes-communities/:athletesCommunityId/requests/:requestId",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.getAthletesCommunityRequest(
+          getAuth(request).userId,
+          String(request.params.athletesCommunityId),
+          String(request.params.requestId),
+        ),
+      );
+    }),
+  );
+
+  router.get(
     "/requests/:requestId/manage",
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");

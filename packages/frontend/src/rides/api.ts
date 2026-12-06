@@ -19,6 +19,7 @@ import type {
   RideRequestUpdateInput,
   RidePrivateLocation,
   RideLocationSearchResult,
+  RideRequestAudienceCommunity,
 } from "@hooma/contracts/rides";
 import { request, requestBlob, type HoomaTransport } from "../http";
 
@@ -261,6 +262,11 @@ export function createRideApi(transport: HoomaTransport) {
         ridePath(
           `/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(requestId)}`,
         ),
+      ),
+    listAthletesAudienceCommunities: () =>
+      request<RideRequestAudienceCommunity[]>(
+        transport,
+        ridePath("/audience/athletes-communities"),
       ),
     getRequest: (requestId: string) =>
       request<PublicRideRequest>(

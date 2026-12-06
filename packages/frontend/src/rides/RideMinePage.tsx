@@ -23,6 +23,11 @@ function rideContextLabel(context: "MATCHDAY" | "GENERAL"): string {
 
 function requestAudienceLabel(request: RideRequestForOwner): string {
   if (request.audience.scope === "GLOBAL") return "Everyone";
+  if (request.audience.scope === "ATHLETES_COMMUNITY") {
+    const names = request.audience.athletesCommunities;
+    if (names.length === 1) return names[0]?.name ?? "One Athletes community";
+    return `${names.length} Athletes communities`;
+  }
   if (request.audience.communities.length === 1) {
     return request.audience.communities[0]?.name ?? "One HOOMA";
   }

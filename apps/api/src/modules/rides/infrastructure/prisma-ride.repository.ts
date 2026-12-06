@@ -39,6 +39,7 @@ import type {
   RideParticipationRepository,
 } from "../application/ride-offer.repository.js";
 import type {
+  RideAthletesCommunityRequestListInput,
   RideCommunityRequestListInput,
   RideRequestCreateRecord,
   RideRequestJourneyState,
@@ -48,6 +49,7 @@ import type {
 } from "../application/ride-request.repository.js";
 import {
   activeMembershipCommunities,
+  isActiveAthletesMember,
   isActiveCommunityMember,
 } from "./prisma-ride-reference.readers.js";
 import {
@@ -187,6 +189,12 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   communityAudiences: {
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
     select: { community: { select: { id: true, name: true, slug: true, status: true } } },
+  },
+  athletesCommunityAudiences: {
+    orderBy: [{ createdAt: "asc" }, { athletesCommunityId: "asc" }],
+    select: {
+      athletesCommunity: { select: { id: true, name: true, slug: true, status: true } },
+    },
   },
 });
 
@@ -869,6 +877,87 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     return row ? serializeCommunityRideRequest(row) : null;
   }
 
+  async listForAthletesCommunity(
+    input: RideAthletesCommunityRequestListInput,
+  ): Promise<RideRequestCommunityFeed> {
+    const viewerCanRead = await isActiveAthletesMember(
+      this.db,
+      input.viewerUserId,
+      input.athletesCommunityId,
+    );
+    if (!viewerCanRead) return { items: [], nextCursor: null };
+
+    const rows = await this.db.rideRequest.findMany({
+      where: {
+        audienceScope: "ATHLETES_COMMUNITY",
+        status: "OPEN",
+        expiresAt: { gt: new Date() },
+        athletesCommunityAudiences: {
+          some: {
+            athletesCommunityId: input.athletesCommunityId,
+            athletesCommunity: { status: "ACTIVE" },
+          },
+        },
+        requester: {
+          athletesMemberships: {
+            some: {
+              athletesCommunityId: input.athletesCommunityId,
+              leftAt: null,
+              athletesCommunity: { status: "ACTIVE" },
+            },
+          },
+        },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: input.limit + 1,
+      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+      select: publicRideRequestSelect,
+    });
+
+    return {
+      items: rows.slice(0, input.limit).map(serializeCommunityRideRequest),
+      nextCursor: rows.length > input.limit ? (rows[input.limit - 1]?.id ?? null) : null,
+    };
+  }
+
+  async getForAthletesCommunity(input: {
+    readonly athletesCommunityId: string;
+    readonly viewerUserId: string;
+    readonly rideRequestId: string;
+  }): Promise<PublicRideRequest | null> {
+    const viewerIsMember = await isActiveAthletesMember(
+      this.db,
+      input.viewerUserId,
+      input.athletesCommunityId,
+    );
+    if (!viewerIsMember) return null;
+    const row = await this.db.rideRequest.findFirst({
+      where: {
+        id: input.rideRequestId,
+        audienceScope: "ATHLETES_COMMUNITY",
+        status: "OPEN",
+        expiresAt: { gt: new Date() },
+        athletesCommunityAudiences: {
+          some: {
+            athletesCommunityId: input.athletesCommunityId,
+            athletesCommunity: { status: "ACTIVE" },
+          },
+        },
+        requester: {
+          athletesMemberships: {
+            some: {
+              athletesCommunityId: input.athletesCommunityId,
+              leftAt: null,
+              athletesCommunity: { status: "ACTIVE" },
+            },
+          },
+        },
+      },
+      select: publicRideRequestSelect,
+    });
+    return row ? serializeCommunityRideRequest(row) : null;
+  }
+
   async getCommunityWhistleContext(input: {
     readonly viewerUserId: string;
     readonly rideRequestId: string;
@@ -923,7 +1012,12 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     input: RideRequestCreateRecord,
   ): Promise<RideRequestForOwner> {
     return this.db.$transaction(async (tx) => {
-      const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
+      const audience = await resolveAudienceForWrite(
+        tx,
+        requesterUserId,
+        input.audience,
+        input.athletesCommunityIds,
+      );
       const created = await tx.rideRequest.create({
         data: {
           requesterUserId,
@@ -945,6 +1039,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           audienceScope: audience.scope,
           communityAudiences: {
             create: audience.communityIds.map((communityId) => ({ communityId })),
+          },
+          athletesCommunityAudiences: {
+            create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
+              athletesCommunityId,
+            })),
           },
         },
         select: ownerRideRequestSelect,
@@ -1004,10 +1103,16 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       if (locked.expiresAt <= new Date()) return null;
 
       const audience = input.audience
-        ? await resolveAudienceForWrite(tx, requesterUserId, input.audience)
+        ? await resolveAudienceForWrite(
+            tx,
+            requesterUserId,
+            input.audience,
+            input.athletesCommunityIds,
+          )
         : null;
       if (audience) {
         await tx.rideRequestCommunityAudience.deleteMany({ where: { rideRequestId } });
+        await tx.rideRequestAthletesCommunityAudience.deleteMany({ where: { rideRequestId } });
       }
 
       const updated = await tx.rideRequest.update({
@@ -1041,6 +1146,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
                 audienceScope: audience.scope,
                 communityAudiences: {
                   create: audience.communityIds.map((communityId) => ({ communityId })),
+                },
+                athletesCommunityAudiences: {
+                  create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
+                    athletesCommunityId,
+                  })),
                 },
               }
             : {}),
@@ -1282,19 +1392,33 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
     pickupPlaceId: row.pickupPlaceId,
     pickupEventId: row.pickupEventId,
     requesterUserId: row.requesterUserId,
-    audience:
-      row.audienceScope === "GLOBAL"
-        ? { scope: "GLOBAL" }
-        : {
-            scope: "COMMUNITY",
-            communities: row.communityAudiences
-              .filter((audience) => audience.community.status === "ACTIVE")
-              .map((audience) => ({
-                id: audience.community.id,
-                name: audience.community.name,
-                slug: audience.community.slug,
-              })),
-          },
+    audience: ownerAudience(row),
+  };
+}
+
+function ownerAudience(row: OwnerRideRequestRow): RideRequestForOwner["audience"] {
+  if (row.audienceScope === "GLOBAL") return { scope: "GLOBAL" };
+  if (row.audienceScope === "ATHLETES_COMMUNITY") {
+    return {
+      scope: "ATHLETES_COMMUNITY",
+      athletesCommunities: row.athletesCommunityAudiences
+        .filter((audience) => audience.athletesCommunity.status === "ACTIVE")
+        .map((audience) => ({
+          id: audience.athletesCommunity.id,
+          name: audience.athletesCommunity.name,
+          slug: audience.athletesCommunity.slug,
+        })),
+    };
+  }
+  return {
+    scope: "COMMUNITY",
+    communities: row.communityAudiences
+      .filter((audience) => audience.community.status === "ACTIVE")
+      .map((audience) => ({
+        id: audience.community.id,
+        name: audience.community.name,
+        slug: audience.community.slug,
+      })),
   };
 }
 
@@ -1587,17 +1711,34 @@ function participationStatusData(status: RideParticipationStatus, now: Date) {
 }
 
 type ResolvedRideRequestAudience = {
-  readonly scope: "GLOBAL" | "COMMUNITY";
+  readonly scope: "GLOBAL" | "COMMUNITY" | "ATHLETES_COMMUNITY";
   readonly communityIds: readonly string[];
+  readonly athletesCommunityIds: readonly string[];
 };
 
 async function resolveAudienceForWrite(
   tx: Prisma.TransactionClient,
   requesterUserId: string,
   command: RideRequestCreateInput["audience"],
+  athletesCommunityIds: readonly string[] | undefined,
 ): Promise<ResolvedRideRequestAudience> {
   const audience = command ?? { scope: "GLOBAL" as const };
-  if (audience.scope === "GLOBAL") return { scope: "GLOBAL", communityIds: [] };
+  if (audience.scope === "GLOBAL")
+    return { scope: "GLOBAL", communityIds: [], athletesCommunityIds: [] };
+  if (audience.scope === "ATHLETES_COMMUNITY") {
+    // The service resolves and eligibility-checks Athletes targets before the write; the repository stores exactly those.
+    if (!athletesCommunityIds?.length) {
+      throw new RideError(
+        "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
+        "Athletes community target is not available for this Ride request",
+      );
+    }
+    return {
+      scope: "ATHLETES_COMMUNITY",
+      communityIds: [],
+      athletesCommunityIds: [...new Set(athletesCommunityIds)],
+    };
+  }
 
   const memberships = await activeMembershipCommunities(tx, requesterUserId);
   if (audience.selection === "ALL_CURRENT") {
@@ -1607,7 +1748,11 @@ async function resolveAudienceForWrite(
         "Join or create a HOOMA to share this Ride request with a community",
       );
     }
-    return { scope: "COMMUNITY", communityIds: memberships.map((membership) => membership.id) };
+    return {
+      scope: "COMMUNITY",
+      communityIds: memberships.map((membership) => membership.id),
+      athletesCommunityIds: [],
+    };
   }
 
   const selected = memberships.find((membership) => membership.id === audience.communityId);
@@ -1617,5 +1762,5 @@ async function resolveAudienceForWrite(
       "Community target is not available for this Ride request",
     );
   }
-  return { scope: "COMMUNITY", communityIds: [selected.id] };
+  return { scope: "COMMUNITY", communityIds: [selected.id], athletesCommunityIds: [] };
 }
