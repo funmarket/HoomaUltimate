@@ -270,6 +270,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
         </div>
         {!isOwner || driverSelection ? (
           <RideRequestResponsePanel
+            key={`${contextIdentity}:${isOwner}`}
             requestId={requestId}
             owner={isOwner}
             canDecide={item.status === "OPEN" && requestUnexpired}

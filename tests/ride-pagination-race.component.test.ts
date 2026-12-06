@@ -138,7 +138,7 @@ function mineFirstPagePayload() {
 
 async function mount(
   kind: "offers" | "requests" | "mine",
-  mineCollection?: "offers" | "requests" | "participations",
+  mineCollection?: "offers" | "requests" | "participations" | "responses",
 ) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
@@ -203,8 +203,25 @@ async function mount(
       }
       return json({ items: [request("request-one", "First request")], nextCursor: "cursor-2" });
     }
-    if (kind === "mine" && url.includes("/api/v1/rides/mine/responses?"))
-      return json({ items: [], nextCursor: null });
+    if (kind === "mine" && url.includes("/api/v1/rides/mine/responses?")) {
+      if (mineCollection !== "responses") return json({ items: [], nextCursor: null });
+      const cursor = new URL(url).searchParams.get("responseCursor");
+      if (cursor && ++cursorCalls === 1) return pagePending.promise;
+      const id = cursor ? "response-two" : "response-one";
+      return json({
+        items: [
+          {
+            id,
+            rideRequestId: id,
+            status: "OFFERED",
+            createdAt: "2026-12-01T10:00:00.000Z",
+            respondedAt: null,
+            request: request(id, cursor ? "Second response" : "First response"),
+          },
+        ],
+        nextCursor: cursor ? null : "responses-next",
+      });
+    }
     if (kind === "mine" && url.includes("/api/v1/rides/mine?")) {
       const params = new URL(url).searchParams;
       const collection = params.has("offerCursor")
@@ -246,7 +263,8 @@ async function mount(
   await waitFor(() =>
     assert.ok(
       kind === "mine"
-        ? view.getAllByRole("button", { name: moreLabel }).length === 3
+        ? view.getAllByRole("button", { name: moreLabel }).length ===
+            (mineCollection === "responses" ? 4 : 3)
         : view.getByRole("button", { name: moreLabel }),
     ),
   );
@@ -256,7 +274,9 @@ async function mount(
         ? "My Offers"
         : mineCollection === "requests"
           ? "My Requests"
-          : "My Trips / Participations";
+          : mineCollection === "responses"
+            ? "My Driver Responses"
+            : "My Trips / Participations";
     const section = view.getByText(sectionTitle).closest("section");
     assert.ok(section);
     const paginationButton = [...section.querySelectorAll("button")].find(
@@ -415,3 +435,17 @@ for (const collection of ["offers", "requests", "participations"] as const) {
     }
   });
 }
+
+test("My Rides refresh retains the requested response page when it overlaps Load more", async () => {
+  const context = await mount("mine", "responses");
+  try {
+    context.refresh();
+    context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
+    await context.waitFor(() => assert.ok(context.view.getByText("Second response")));
+    assert.ok(context.view.getByText("First response"));
+    assert.ok(context.view.getByText("First offer"));
+    assert.equal(Boolean(context.view.queryByText("obsolete page failed")), false);
+  } finally {
+    context.close();
+  }
+});

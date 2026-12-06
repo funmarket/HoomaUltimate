@@ -681,15 +681,7 @@ test("Community Request responses honor membership revocation at submit and at s
   const community = await db.community.create({
     data: { slug: `drive-b-${requester.id}`, name: "Drive B", createdByUserId: requester.id },
   });
-  const request = await requestRepository.create(requester.id, {
-    destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
-    pickupAreaLabel: "Ariana",
-    desiredDepartureAt: futureDate(90).toISOString(),
-    passengerCount: 1,
-    expiresAt: futureDate(30).toISOString(),
-    note: null,
-    audience: { scope: "COMMUNITY", selection: "ONE", communityId: community.id },
-  });
+  let requestId: string | undefined;
   try {
     await db.communityMembership.createMany({
       data: [requester, member, leaver].map((user) => ({
@@ -697,6 +689,16 @@ test("Community Request responses honor membership revocation at submit and at s
         userId: user.id,
       })),
     });
+    const request = await requestRepository.create(requester.id, {
+      destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+      pickupAreaLabel: "Ariana",
+      desiredDepartureAt: futureDate(90).toISOString(),
+      passengerCount: 1,
+      expiresAt: futureDate(30).toISOString(),
+      note: null,
+      audience: { scope: "COMMUNITY", selection: "ONE", communityId: community.id },
+    });
+    requestId = request.id;
     await db.rideRequest.update({
       where: { id: request.id },
       data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
@@ -731,8 +733,10 @@ test("Community Request responses honor membership revocation at submit and at s
       await db.user.deleteMany({ where: { id: outsider.id } });
     }
   } finally {
-    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: request.id } });
-    await db.rideRequest.deleteMany({ where: { id: request.id } });
+    if (requestId) {
+      await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: requestId } });
+      await db.rideRequest.deleteMany({ where: { id: requestId } });
+    }
     await db.community.deleteMany({ where: { id: community.id } });
     await db.user.deleteMany({ where: { id: { in: [requester.id, member.id, leaver.id] } } });
   }

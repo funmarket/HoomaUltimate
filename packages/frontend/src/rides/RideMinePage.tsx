@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   RideMine,
   RideParticipationForPassenger,
@@ -22,6 +22,8 @@ const EMPTY_MINE: RideMine = {
   requests: { items: [], nextCursor: null },
   participations: { items: [], nextCursor: null },
 };
+
+type MineCollection = keyof RideMine | "responses";
 
 const EMPTY_RESPONSES: RideMineResponseList = { items: [], nextCursor: null };
 
@@ -108,23 +110,38 @@ export function RideMinePage() {
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [mine, setMine] = useState<RideMine>(EMPTY_MINE);
   const [responses, setResponses] = useState<RideMineResponseList>(EMPTY_RESPONSES);
-  const [loadingResponses, setLoadingResponses] = useState(false);
+  const [responsesError, setResponsesError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadingCollection, setLoadingCollection] = useState<
-    "offers" | "requests" | "participations" | null
-  >(null);
+  const [loadingCollection, setLoadingCollection] = useState<MineCollection | null>(null);
   const pageGeneration = useRef(0);
   const loadedPages = useRef({ offers: 1, requests: 1, participations: 1, responses: 1 });
   const refreshCount = useRef(0);
   const paginationInFlight = useRef<{
     readonly generation: number;
-    readonly collection: "offers" | "requests" | "participations";
+    readonly collection: MineCollection;
     readonly promise: Promise<void>;
   } | null>(null);
   const [clock, setClock] = useState(Date.now());
+
+  const readResponseHistory = useCallback(
+    async (generation: number, depth: number) => {
+      try {
+        const page = await fetchResponsePages(api, depth);
+        if (generation !== pageGeneration.current) return;
+        setResponses(page);
+        setResponsesError("");
+        loadedPages.current.responses = depth;
+      } catch (reason) {
+        if (generation !== pageGeneration.current) return;
+        setResponses(EMPTY_RESPONSES);
+        setResponsesError(errorMessage(reason, "Driver responses could not be loaded"));
+      }
+    },
+    [api],
+  );
 
   useEffect(() => {
     let active = true;
@@ -132,12 +149,13 @@ export function RideMinePage() {
     loadedPages.current = { offers: 1, requests: 1, participations: 1, responses: 1 };
     setLoading(true);
     setError("");
-    void Promise.all([api.getMyRides({ limit: 20 }), fetchResponsePages(api, 1)])
-      .then(([payload, responsePage]) => {
-        if (active && generation === pageGeneration.current) {
-          setMine(payload);
-          setResponses(responsePage);
-        }
+    setResponses(EMPTY_RESPONSES);
+    setResponsesError("");
+    void readResponseHistory(generation, 1);
+    void api
+      .getMyRides({ limit: 20 })
+      .then((payload) => {
+        if (active && generation === pageGeneration.current) setMine(payload);
       })
       .catch((reason) => {
         if (active && generation === pageGeneration.current)
@@ -148,8 +166,9 @@ export function RideMinePage() {
       });
     return () => {
       active = false;
+      pageGeneration.current++;
     };
-  }, [api, protectedError]);
+  }, [api, protectedError, readResponseHistory]);
 
   useEffect(
     () =>
@@ -169,12 +188,15 @@ export function RideMinePage() {
           participations:
             loadedPages.current.participations +
             (paginationIsCurrent && pendingPagination?.collection === "participations" ? 1 : 0),
-          responses: loadedPages.current.responses,
+          responses:
+            loadedPages.current.responses +
+            (paginationIsCurrent && pendingPagination?.collection === "responses" ? 1 : 0),
         };
         const generation = ++pageGeneration.current;
         if (paginationIsCurrent) setLoadingCollection(null);
+        const responseRead = readResponseHistory(generation, requestedPages.responses);
         try {
-          const [offers, requests, participations, responsePages] = await Promise.all([
+          const [offers, requests, participations] = await Promise.all([
             fetchMineCollection("offers", requestedPages.offers, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { offerCursor: cursor } : {}) }),
             ),
@@ -184,12 +206,10 @@ export function RideMinePage() {
             fetchMineCollection("participations", requestedPages.participations, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { participationCursor: cursor } : {}) }),
             ),
-            fetchResponsePages(api, requestedPages.responses),
           ]);
           if (generation !== pageGeneration.current) return;
           setMine({ offers, requests, participations });
-          setResponses(responsePages);
-          loadedPages.current = requestedPages;
+          loadedPages.current = { ...requestedPages, responses: loadedPages.current.responses };
           setError("");
           setLoading(false);
         } catch (reason) {
@@ -198,11 +218,12 @@ export function RideMinePage() {
             setLoading(false);
           }
         } finally {
+          await responseRead;
           refreshCount.current--;
           if (refreshCount.current === 0) setRefreshing(false);
         }
       }),
-    [api, protectedError],
+    [api, protectedError, readResponseHistory],
   );
 
   useEffect(() => {
@@ -215,19 +236,27 @@ export function RideMinePage() {
     return () => window.clearTimeout(timer);
   }, [clock, mine.requests.items]);
 
-  async function loadMore(collection: "offers" | "requests" | "participations") {
-    const cursor = mine[collection].nextCursor;
+  async function loadMore(collection: MineCollection) {
+    const cursor = collection === "responses" ? responses.nextCursor : mine[collection].nextCursor;
     if (!cursor || loadingCollection || refreshCount.current > 0) return;
     setLoadingCollection(collection);
-    setError("");
+    if (collection === "responses") setResponsesError("");
+    else setError("");
     const generation = pageGeneration.current;
     const operation: {
       generation: number;
-      collection: "offers" | "requests" | "participations";
+      collection: MineCollection;
       promise: Promise<void>;
     } = { generation, collection, promise: Promise.resolve() };
     const request = (async () => {
       try {
+        if (collection === "responses") {
+          const page = await api.getMyRequestResponses({ limit: 20, responseCursor: cursor });
+          if (generation !== pageGeneration.current) return;
+          setResponses((current) => appendPage(current, page));
+          loadedPages.current.responses += 1;
+          return;
+        }
         const page = await api.getMyRides({
           limit: 20,
           [`${collection === "offers" ? "offer" : collection === "requests" ? "request" : "participation"}Cursor`]:
@@ -243,8 +272,13 @@ export function RideMinePage() {
         }));
         loadedPages.current[collection] += 1;
       } catch (reason) {
-        if (generation === pageGeneration.current)
-          setError(protectedError(reason, "More Ride history could not be loaded"));
+        if (generation === pageGeneration.current) {
+          if (collection === "responses") {
+            setResponsesError(errorMessage(reason, "More driver responses could not be loaded"));
+          } else {
+            setError(protectedError(reason, "More Ride history could not be loaded"));
+          }
+        }
       } finally {
         if (paginationInFlight.current === operation) paginationInFlight.current = null;
       }
@@ -255,25 +289,6 @@ export function RideMinePage() {
       await request;
     } finally {
       if (generation === pageGeneration.current) setLoadingCollection(null);
-    }
-  }
-
-  async function loadMoreResponses() {
-    const cursor = responses.nextCursor;
-    if (!cursor || loadingResponses || refreshCount.current > 0) return;
-    setLoadingResponses(true);
-    setError("");
-    const generation = pageGeneration.current;
-    try {
-      const page = await api.getMyRequestResponses({ limit: 20, responseCursor: cursor });
-      if (generation !== pageGeneration.current) return;
-      setResponses((current) => appendPage(current, page));
-      loadedPages.current.responses += 1;
-    } catch (reason) {
-      if (generation === pageGeneration.current)
-        setError(protectedError(reason, "More Ride history could not be loaded"));
-    } finally {
-      setLoadingResponses(false);
     }
   }
 
@@ -469,20 +484,25 @@ export function RideMinePage() {
 
             <section className="ride-home-panel panel">
               <RideMineHeading title="My Driver Responses" count={responses.items.length} />
+              {responsesError ? (
+                <p className="ride-state panel error" role="alert">
+                  {responsesError}
+                </p>
+              ) : null}
               <div className="ride-recent-list">
                 {responses.items.map((response) => (
                   <RideMineResponseCard response={response} now={clock} key={response.id} />
                 ))}
               </div>
               <RideMineEmpty
-                show={!responses.items.length}
+                show={!responsesError && !responses.items.length}
                 label="No responses to passenger requests yet."
               />
               <RideMineMore
                 collection="responses"
                 nextCursor={responses.nextCursor}
-                loading={loadingResponses || refreshing}
-                onLoad={() => void loadMoreResponses()}
+                loading={loadingCollection === "responses" || refreshing}
+                onLoad={() => void loadMore("responses")}
               />
             </section>
 

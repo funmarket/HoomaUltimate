@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -57,20 +57,31 @@ export function RideRequestResponsePanel({
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reload, setReload] = useState(0);
+  const mutationGeneration = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      mutationGeneration.current++;
+    };
+  }, [api, owner, requestId]);
 
   useEffect(() => {
     let active = true;
+    setLoaded(false);
+    setLoadError("");
     const read = owner
-      ? api.listRequestResponses(requestId).then((list) => setResponses(list.items))
-      : api.getMyRequestResponse(requestId).then(setDriverState);
+      ? api.listRequestResponses(requestId).then((list) => {
+          if (active) setResponses(list.items);
+        })
+      : api.getMyRequestResponse(requestId).then((state) => {
+          if (active) setDriverState(state);
+        });
     void read
-      .then(() => {
-        if (active) setLoadError("");
-      })
       .catch((reason) => {
         if (!active) return;
-        // A signed-out viewer simply has no response to show; public browsing stays public.
+        // A failed read must not leave authorization-dependent actions available.
+        setResponses([]);
+        setDriverState(null);
         const signedOut = reason instanceof HoomaApiError && reason.status === 401;
         setLoadError(signedOut ? "" : errorMessage(reason, "Driver responses could not be loaded"));
       })
@@ -80,25 +91,35 @@ export function RideRequestResponsePanel({
     return () => {
       active = false;
     };
-  }, [api, owner, refreshToken, reload, requestId]);
+  }, [api, owner, refreshToken, requestId]);
 
   async function run(action: () => Promise<unknown>, failure: string) {
+    const generation = ++mutationGeneration.current;
     setBusy(true);
     setActionError("");
     try {
       await action();
-      setReload((value) => value + 1);
+      if (generation !== mutationGeneration.current) return;
+      setLoaded(false);
       onChanged();
     } catch (reason) {
-      setActionError(protectedError(reason, failure));
+      if (generation === mutationGeneration.current)
+        setActionError(protectedError(reason, failure));
     } finally {
-      setBusy(false);
+      if (generation === mutationGeneration.current) setBusy(false);
     }
   }
 
   const errors = (
     <>
-      {loadError ? <p className="ride-state panel error">{loadError}</p> : null}
+      {loadError ? (
+        <div className="ride-state panel error" role="alert">
+          <p>{loadError}</p>
+          <button className="ride-button" type="button" onClick={onChanged}>
+            Retry
+          </button>
+        </div>
+      ) : null}
       {actionError ? <p className="ride-state panel error">{actionError}</p> : null}
     </>
   );
@@ -114,7 +135,7 @@ export function RideRequestResponsePanel({
               <strong>{OWNER_OUTCOME[response.status]}</strong>
               <span>{driverLabel(response)}</span>
             </div>
-            {response.status === "OFFERED" && canDecide ? (
+            {response.status === "OFFERED" && canDecide && loaded && !loadError ? (
               <div className="ride-actions">
                 <button
                   className="ride-button ride-button--primary"
@@ -166,7 +187,7 @@ export function RideRequestResponsePanel({
       </section>
     );
   }
-  if (!driverState.canRespond) return null;
+  if (!driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
   return (
     <section className="ride-form panel">
       <p className="eyebrow">GIVE A LIFT</p>

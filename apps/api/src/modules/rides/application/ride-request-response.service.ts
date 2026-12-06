@@ -9,7 +9,6 @@ import { rideMineResponseQuerySchema } from "@hooma/contracts/ride-request-respo
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
-import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
 import type { RideRequestRepository } from "./ride-request.repository.js";
 import type {
   RideRequestResponseRepository,
@@ -25,7 +24,6 @@ export class RideRequestResponseService {
     private readonly responses: RideRequestResponseRepository,
     private readonly requests: RideRequestRepository,
     private readonly userPresentations: UserPresentationReader,
-    private readonly communityMemberships: RideCommunityMembershipReader,
   ) {}
 
   // Eligibility (audience, self, expiry) is decided inside the repository write under the Request lock.

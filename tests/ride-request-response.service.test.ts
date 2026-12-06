@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { RideRequestResponse } from "@hooma/contracts/ride-request-responses";
 import type { RideRequestRepository } from "../apps/api/src/modules/rides/application/ride-request.repository.js";
-import type { RideCommunityMembershipReader } from "../apps/api/src/modules/rides/application/ride-community-membership.reader.js";
 import type { UserPresentationReader } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import type {
   RideRequestResponseRepository,
@@ -43,12 +42,7 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
   const requests = {
     getCommunityWhistleContext: async () => (communityVisible ? { communityId: "c-1" } : null),
   } as unknown as RideRequestRepository;
-  const service = new RideRequestResponseService(
-    responses,
-    requests,
-    {} as UserPresentationReader,
-    {} as RideCommunityMembershipReader,
-  );
+  const service = new RideRequestResponseService(responses, requests, {} as UserPresentationReader);
   return { service };
 }
 

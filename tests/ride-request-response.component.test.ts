@@ -40,6 +40,25 @@ async function setup() {
   return { React, wrap, RideRequestResponsePanel, RideMineResponseCard, ...testing };
 }
 
+type ResponsePanelProps = Parameters<
+  Awaited<ReturnType<typeof setup>>["RideRequestResponsePanel"]
+>[0];
+
+function withParentRefresh(
+  t: Awaited<ReturnType<typeof setup>>,
+  props: Omit<ResponsePanelProps, "refreshToken" | "onChanged">,
+) {
+  function Parent() {
+    const [refreshToken, setRefreshToken] = t.React.useState(0);
+    return t.React.createElement(t.RideRequestResponsePanel, {
+      ...props,
+      refreshToken,
+      onChanged: () => setRefreshToken((value) => value + 1),
+    });
+  }
+  return t.wrap(t.React.createElement(Parent));
+}
+
 test("a driver offers a lift and reads the saved pending response back", async () => {
   const t = await setup();
   const calls: string[] = [];
@@ -60,15 +79,7 @@ test("a driver offers a lift and reads the saved pending response back", async (
   };
   try {
     const view = t.render(
-      t.wrap(
-        t.React.createElement(t.RideRequestResponsePanel, {
-          requestId: "request-1",
-          owner: false,
-          canDecide: false,
-          refreshToken: 0,
-          onChanged: () => undefined,
-        }),
-      ),
+      withParentRefresh(t, { requestId: "request-1", owner: false, canDecide: false }),
     );
     t.fireEvent.click(await view.findByText("Offer a lift"));
     await view.findByText("Pending");
@@ -82,17 +93,19 @@ test("a driver offers a lift and reads the saved pending response back", async (
 test("the Request owner accepts a responding driver through the existing Request owner endpoint", async () => {
   const t = await setup();
   const calls: string[] = [];
+  let accepted = false;
   const original = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (init?.method === "POST") {
       calls.push(url.replace("http://api.test/api/v1/rides", ""));
+      accepted = true;
       return json(response("ACCEPTED"));
     }
     return json({
       items: [
         {
-          ...response("OFFERED"),
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
           driver: { displayName: "Sami", username: "sami", photoUrl: null },
         },
       ],
@@ -100,21 +113,64 @@ test("the Request owner accepts a responding driver through the existing Request
   };
   try {
     const view = t.render(
-      t.wrap(
-        t.React.createElement(t.RideRequestResponsePanel, {
-          requestId: "request-1",
-          owner: true,
-          canDecide: true,
-          refreshToken: 0,
-          onChanged: () => undefined,
-        }),
-      ),
+      withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
     );
     await view.findByText("Sami (@sami)");
     t.fireEvent.click(view.getByText("Accept"));
-    await t.waitFor(() =>
-      assert.deepEqual(calls, ["/requests/request-1/responses/response-1/accept"]),
+    await view.findByText("Selected driver");
+    assert.equal(Boolean(view.queryByText("Accept")), false);
+    assert.deepEqual(calls, ["/requests/request-1/responses/response-1/accept"]);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a late owner read cannot restore actions after the current read fails", async () => {
+  const t = await setup();
+  let calls = 0;
+  let finishObsolete!: (value: Response) => void;
+  const obsolete = new Promise<Response>((resolve) => {
+    finishObsolete = resolve;
+  });
+  const open = json({
+    items: [
+      {
+        ...response("OFFERED"),
+        driver: { displayName: "Sami", username: "sami", photoUrl: null },
+      },
+    ],
+  });
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return open;
+    if (calls === 2) return obsolete;
+    return json({ error: { message: "Access no longer confirmed" } }, 403);
+  };
+  const panel = (refreshToken: number) =>
+    t.wrap(
+      t.React.createElement(t.RideRequestResponsePanel, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: true,
+        refreshToken,
+        onChanged: () => undefined,
+      }),
     );
+  try {
+    const view = t.render(panel(0));
+    await view.findByText("Accept");
+    view.rerender(panel(1));
+    await t.waitFor(() => assert.equal(calls, 2));
+    view.rerender(panel(2));
+    await view.findByText("Retry");
+    await t.act(async () =>
+      finishObsolete(json({ items: [{ ...response("OFFERED"), driver: null }] })),
+    );
+    assert.equal(Boolean(view.queryByText("Accept")), false);
+    assert.equal(Boolean(view.queryByText("Sami (@sami)")), false);
+    assert.equal(Boolean(view.queryByText("HOOMA driver")), false);
   } finally {
     t.cleanup();
     globalThis.fetch = original;
