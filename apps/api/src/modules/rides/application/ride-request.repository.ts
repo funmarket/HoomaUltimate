@@ -5,6 +5,7 @@ import type {
   RideMineListQuery,
   RideRequestCommunityFeed,
   RideDestinationInput,
+  RideEndpointPolicy,
   RideMatchDayLeg,
   RidePickupInput,
   RidePrivateLocation,
@@ -18,10 +19,11 @@ import type {
 /** Create input after the service has resolved the pickup to its private location. */
 export type RideRequestCreateRecord = Omit<
   RideRequestCreateInput,
-  "pickupLocation" | "matchDayLeg"
+  "pickupLocation" | "matchDayLeg" | "endpointPolicy"
 > & {
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
+  readonly endpointPolicy?: RideEndpointPolicy | null | undefined;
   readonly pickupPlaceId?: string | null | undefined;
   readonly pickupEventId?: string | null | undefined;
 };
@@ -35,6 +37,7 @@ export type RideRequestUpdateRecord = Omit<RideRequestUpdateInput, "pickupLocati
 export interface RideRequestJourneyState {
   readonly context: RideContext;
   readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly endpointPolicy: RideEndpointPolicy | null;
   readonly destination: RideDestinationInput;
   readonly pickup: RidePickupInput | null;
 }

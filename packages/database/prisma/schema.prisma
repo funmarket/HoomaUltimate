@@ -275,6 +275,14 @@ enum RideContext {
   GENERAL
 }
 
+/// Restrictions a Ride request endpoint carries that matchDayLeg does not express. Null for historical
+/// and ordinary requests; set once at creation and immutable (see CANONICAL_MODEL §21).
+enum RideEndpointPolicy {
+  HOOMA_PLACE_DESTINATION
+  HOOMA_PLACE_PICKUP
+  CURRENT_LOCATION_PICKUP
+}
+
 enum RideMatchDayLeg {
   TO_GAME
   OFF_GAME
@@ -1291,6 +1299,7 @@ model RideRequest {
   requesterUserId        String
   context                RideContext       @default(MATCHDAY)
   matchDayLeg            RideMatchDayLeg?
+  endpointPolicy         RideEndpointPolicy?
   pickupPlaceId          String?
   pickupEventId          String?
   eventId                String?

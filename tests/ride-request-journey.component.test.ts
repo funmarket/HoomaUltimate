@@ -307,6 +307,7 @@ test("first acquisition and confirmation submits the correct point and nothing e
         longitude: firstFix.longitude,
       });
       assert.equal(calls[0]?.body?.pickupPlaceId, undefined);
+      assert.equal(calls[0]?.body?.endpointPolicy, "CURRENT_LOCATION_PICKUP");
     },
   );
 });
@@ -567,6 +568,7 @@ test("HOOMA Places offers published Events as its destination and sends the Even
       submitForm(view);
       await waitForRequest(calls);
       assert.deepEqual(calls[0]?.body?.destination, { type: "EVENT", eventId: watchEvent.id });
+      assert.equal(calls[0]?.body?.endpointPolicy, "HOOMA_PLACE_DESTINATION");
     },
   );
 });
@@ -625,6 +627,104 @@ test("editing the selected place text clears its canonical reference and sends a
 });
 
 /** Node.DOCUMENT_POSITION_FOLLOWING: a node that comes after this one in document order. */
+/** An edit loads its stored request first, so the replacement control appears after a render. */
+async function replaceCurrentLocationButton(view: View): Promise<string> {
+  await view.findByRole("button", { name: "Use my current location again" });
+  return "Use my current location again";
+}
+
+const pickMeUpEdit = {
+  context: "GENERAL",
+  endpointPolicy: "CURRENT_LOCATION_PICKUP",
+  pickupAreaLabel: "Current location",
+  pickupLocation: {
+    label: "Current location",
+    latitude: firstFix.latitude,
+    longitude: firstFix.longitude,
+  },
+};
+
+test("editing a Pick Me Up request shows its stored point, and an unrelated edit sends no pickup or policy", async () => {
+  const manage = ownerRequest(pickMeUpEdit);
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByText("PICKUP — CURRENT LOCATION");
+    assert.ok(view.getByRole("button", { name: "Use my current location again" }));
+    assert.equal(view.queryByLabelText("Pickup area"), null);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(
+      "pickupLocation" in (calls[0]?.body ?? {}),
+      false,
+      "the stored point is preserved",
+    );
+    assert.equal(
+      "endpointPolicy" in (calls[0]?.body ?? {}),
+      false,
+      "the policy is never sent on edit",
+    );
+  });
+});
+
+test("a Pick Me Up pickup is replaced on edit only by a fresh acquisition that is confirmed", async () => {
+  const manage = ownerRequest(pickMeUpEdit);
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage, geolocation: "manual" },
+    async (view, calls) => {
+      clickButton(view, await replaceCurrentLocationButton(view));
+      resolveFix(view, 0, secondFix);
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      submitBlocked(view, calls);
+
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.pickupLocation, {
+        label: "Current location",
+        latitude: secondFix.latitude,
+        longitude: secondFix.longitude,
+      });
+    },
+  );
+});
+
+test("a failed re-acquisition on edit keeps the stored Pick Me Up point", async () => {
+  const manage = ownerRequest(pickMeUpEdit);
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage, geolocation: "manual" },
+    async (view, calls) => {
+      clickButton(view, await replaceCurrentLocationButton(view));
+      failFix(view, 0, 1);
+      await view.findByRole("alert");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal("pickupLocation" in (calls[0]?.body ?? {}), false);
+    },
+  );
+});
+
+test("editing a HOOMA Places pickup keeps its direction fixed and sends neither pickup nor policy", async () => {
+  const manage = ownerRequest({
+    context: "GENERAL",
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    pickupPlaceId: approvedPlace.id,
+    pickupAreaLabel: approvedPlace.name,
+    pickupLocation: {
+      label: approvedPlace.name,
+      latitude: approvedPlace.latitude,
+      longitude: approvedPlace.longitude,
+    },
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByText("PICK UP FROM HOOMA PLACES");
+    assert.equal(view.queryByRole("radiogroup", { name: "HOOMA Places direction" }), null);
+    view.getByText("Pick Up From HOOMA Places", { selector: "strong" });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal("pickupLocation" in (calls[0]?.body ?? {}), false);
+    assert.equal("endpointPolicy" in (calls[0]?.body ?? {}), false);
+  });
+});
+
 const DOCUMENT_POSITION_FOLLOWING = 4;
 
 test("specialized journeys name themselves and drop the generic TRIP heading", async () => {

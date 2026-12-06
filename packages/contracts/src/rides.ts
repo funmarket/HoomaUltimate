@@ -63,6 +63,18 @@ export const rideContextSchema = z.enum(["MATCHDAY", "GENERAL"]);
 /** Match Day journey direction. Set at creation only; it is immutable afterwards. */
 export const rideMatchDayLegSchema = z.enum(["TO_GAME", "OFF_GAME"]);
 
+/**
+ * The endpoint restrictions matchDayLeg does not express. Set at creation only and immutable.
+ * HOOMA_PLACE_DESTINATION: a Ride To HOOMA Places destination. HOOMA_PLACE_PICKUP: a Pick Up From
+ * HOOMA Places pickup. CURRENT_LOCATION_PICKUP: a private device pickup (Pick Me Up).
+ * Rules are enforced by the Ride service (ride-journey rules), not by this shape.
+ */
+export const rideEndpointPolicySchema = z.enum([
+  "HOOMA_PLACE_DESTINATION",
+  "HOOMA_PLACE_PICKUP",
+  "CURRENT_LOCATION_PICKUP",
+]);
+
 export const rideCompensationBasisSchema = z.enum(["PER_SEAT", "TOTAL"]);
 
 const rideFreeCompensationTermsSchema = z
@@ -195,9 +207,15 @@ export const rideOfferCreateSchema = z.object({
 });
 
 // A journey leg is established at creation. Any update that sets, changes or removes it is rejected.
+// Create defaults (context, compensation) are not inherited: a partial edit must not rewrite stored values.
 export const rideOfferUpdateSchema = rideOfferCreateSchema
-  .omit({ matchDayLeg: true })
-  .extend({ matchDayLeg: z.never().optional() })
+  .omit({ matchDayLeg: true, context: true, compensationTerms: true, waypoints: true })
+  .extend({
+    context: rideContextSchema.optional(),
+    compensationTerms: rideOfferCompensationTermsSchema.optional(),
+    waypoints: z.array(rideWaypointInputSchema).max(20).optional(),
+    matchDayLeg: z.never().optional(),
+  })
   .partial();
 
 export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
@@ -231,6 +249,7 @@ export const rideRequestCreateSchema = z.object({
   pickupAreaLabel: areaLabelSchema,
   pickupLocation: ridePickupInputSchema.nullable().optional(),
   matchDayLeg: rideMatchDayLegSchema.optional(),
+  endpointPolicy: rideEndpointPolicySchema.optional(),
   desiredDepartureAt: z.string().datetime(),
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
@@ -239,9 +258,23 @@ export const rideRequestCreateSchema = z.object({
   audience: rideRequestAudienceCommandSchema.default({ scope: "GLOBAL" }),
 });
 
+// Journey identity (matchDayLeg, endpointPolicy) is established at creation. Any update that sets, changes or removes it is rejected.
+// Create defaults (context, compensation, audience) are not inherited: a partial edit must not rewrite stored values.
 export const rideRequestUpdateSchema = rideRequestCreateSchema
-  .omit({ matchDayLeg: true })
-  .extend({ matchDayLeg: z.never().optional() })
+  .omit({
+    matchDayLeg: true,
+    endpointPolicy: true,
+    context: true,
+    compensationTerms: true,
+    audience: true,
+  })
+  .extend({
+    context: rideContextSchema.optional(),
+    compensationTerms: rideRequestCompensationTermsSchema.optional(),
+    audience: rideRequestAudienceCommandSchema.optional(),
+    matchDayLeg: z.never().optional(),
+    endpointPolicy: z.never().optional(),
+  })
   .partial();
 
 export const rideParticipationRequestSchema = z.object({
@@ -401,6 +434,7 @@ export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
     .optional(),
   pickupLocation: ridePrivateLocationSchema.nullable().optional(),
   matchDayLeg: rideMatchDayLegSchema.nullable(),
+  endpointPolicy: rideEndpointPolicySchema.nullable(),
   pickupPlaceId: idSchema.nullable(),
   pickupEventId: idSchema.nullable(),
 });
@@ -489,6 +523,7 @@ export type RideMeetingPointInput = z.infer<typeof rideMeetingPointInputSchema>;
 export type RidePrivateLocation = z.infer<typeof ridePrivateLocationSchema>;
 export type RidePickupInput = z.input<typeof ridePickupInputSchema>;
 export type RideMatchDayLeg = z.infer<typeof rideMatchDayLegSchema>;
+export type RideEndpointPolicy = z.infer<typeof rideEndpointPolicySchema>;
 export type RideLocationSearchResult = z.infer<typeof rideLocationSearchResultSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;

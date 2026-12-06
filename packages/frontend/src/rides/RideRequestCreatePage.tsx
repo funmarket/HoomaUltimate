@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideRequest,
   RideRequestAudienceCommand,
+  RideEndpointPolicy,
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
@@ -155,6 +156,21 @@ const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState = {
   type: "CASH",
 };
 
+/**
+ * The endpoint policy a create shortcut starts with. Only the three endpoint restrictions are
+ * stored; every other shortcut is presentation only and stores nothing.
+ */
+function shortcutEndpointPolicy(
+  shortcut: string,
+  direction: "TO" | "FROM",
+): RideEndpointPolicy | null {
+  if (shortcut === "hooma-places") {
+    return direction === "FROM" ? "HOOMA_PLACE_PICKUP" : "HOOMA_PLACE_DESTINATION";
+  }
+  if (shortcut === "pick-me-up") return "CURRENT_LOCATION_PICKUP";
+  return null;
+}
+
 export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
@@ -169,8 +185,6 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     ...(shortcut ? { shortcut } : {}),
   }).toString()}`;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
-  const hoomaPlaces = shortcut === "hooma-places" && !editing;
-  const pickMeUp = shortcut === "pick-me-up" && !editing;
   const [pickupMode, setPickupMode] = useState<PickupMode>("MANUAL");
   const [pickupPlaceId, setPickupPlaceId] = useState("");
   const [pickupEventId, setPickupEventId] = useState("");
@@ -202,12 +216,16 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setDestination(next === "TO" ? { ...emptyDestination, type: "PLACE" } : emptyDestination);
     choosePickupMode(next === "FROM" && (hoomaPlaces || matchDayRide) ? "PLACE" : "MANUAL");
   }
-  /** Reads the requester's current device position. Nothing is stored until the requester confirms it. */
+  /**
+   * Reads the requester's current device position. Nothing is stored until the requester confirms it.
+   * A new request starts without a point; an edit keeps the stored point until a replacement is confirmed.
+   */
   function locatePickMeUp() {
-    // A new acquisition supersedes any earlier one and discards the previously confirmed point.
     const attempt = ++pickMeUpAttempt.current;
-    setPickupLocation(null);
-    setPickupAreaLabel("");
+    if (!editing) {
+      setPickupLocation(null);
+      setPickupAreaLabel("");
+    }
     setPickMeUpMessage("");
     setPickMeUpCandidate(null);
     if (!navigator.geolocation) {
@@ -266,6 +284,13 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [selectedCommunityId, setSelectedCommunityId] = useState("");
   const [memberships, setMemberships] = useState<HoomaMembership[]>([]);
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
+  // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
+  const journeyPolicy = editing
+    ? (existingRequest?.endpointPolicy ?? null)
+    : shortcutEndpointPolicy(shortcut, direction);
+  const hoomaPlaces =
+    journeyPolicy === "HOOMA_PLACE_DESTINATION" || journeyPolicy === "HOOMA_PLACE_PICKUP";
+  const pickMeUp = journeyPolicy === "CURRENT_LOCATION_PICKUP";
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
   const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
@@ -331,8 +356,12 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setDestination(
           destinationFormState(request.destination, request.customDestinationLocation),
         );
-        // The stored Match Day leg fixes the direction; the stored pickup reference fixes its mode.
-        setDirection(request.matchDayLeg === "OFF_GAME" ? "FROM" : "TO");
+        // The stored Match Day leg or endpoint policy fixes the direction; the stored pickup fixes its mode.
+        setDirection(
+          request.matchDayLeg === "OFF_GAME" || request.endpointPolicy === "HOOMA_PLACE_PICKUP"
+            ? "FROM"
+            : "TO",
+        );
         setPickupMode(request.pickupEventId ? "EVENT" : request.pickupPlaceId ? "PLACE" : "MANUAL");
         setPickupAreaLabel(request.pickupAreaLabel);
         setPickupLocation(request.pickupLocation ?? null);
@@ -475,6 +504,40 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     return pickupLocation;
   }
 
+  /**
+   * True while the form still shows the pickup stored on the request. An edit omits the pickup then,
+   * so the server keeps the stored point; only a changed pickup (a confirmed device point or a new
+   * reference) is sent as a replacement.
+   */
+  function pickupMatchesStored(): boolean {
+    if (!existingRequest) return false;
+    const current = pickupSubmission();
+    if (existingRequest.pickupEventId) {
+      return (
+        current !== null &&
+        "type" in current &&
+        current.type === "EVENT" &&
+        current.eventId === existingRequest.pickupEventId
+      );
+    }
+    if (existingRequest.pickupPlaceId) {
+      return (
+        current !== null &&
+        "type" in current &&
+        current.type === "PLACE" &&
+        current.placeId === existingRequest.pickupPlaceId
+      );
+    }
+    const stored = existingRequest.pickupLocation ?? null;
+    if (stored === null || current === null) return stored === current;
+    if ("type" in current) return false;
+    return (
+      current.label === stored.label &&
+      current.latitude === stored.latitude &&
+      current.longitude === stored.longitude
+    );
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
@@ -513,7 +576,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         context: matchDayRide ? "MATCHDAY" : rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
-        pickupLocation: pickupSubmission(),
+        ...(editing && pickupMatchesStored() ? {} : { pickupLocation: pickupSubmission() }),
         desiredDepartureAt: toIsoDateTime(desiredDepartureAt),
         passengerCount: Number(passengerCount),
         compensationTerms: buildRideRequestCompensationTerms(compensation),
@@ -536,6 +599,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         : await api.createRequest({
             ...baseInput,
             ...(matchDayRide ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
+            ...(journeyPolicy ? { endpointPolicy: journeyPolicy } : {}),
             audience: buildRideRequestAudience(
               writableAudienceChoice(audienceChoice),
               selectedCommunityId,
@@ -799,7 +863,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 ]}
               />
             ) : null}
-            {hoomaPlaces ? (
+            {hoomaPlaces && !editing ? (
               <RideChoiceSwitch
                 label="HOOMA Places direction"
                 selectedId={direction}
@@ -809,6 +873,15 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 ]}
                 onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
               />
+            ) : null}
+            {hoomaPlaces && editing ? (
+              <p className="ride-shortcut-guidance">
+                HOOMA Places direction:{" "}
+                <strong>
+                  {direction === "TO" ? "Ride To HOOMA Places" : "Pick Up From HOOMA Places"}
+                </strong>
+                . It is fixed once this Ride request is created.
+              </p>
             ) : null}
             {matchDayRide && !editing ? (
               <RideChoiceSwitch

@@ -461,6 +461,7 @@ test("Ride request owner and Community feed contracts expose truthful audience p
     ...validPublicRequest(),
     requesterUserId: "requester-1",
     matchDayLeg: null,
+    endpointPolicy: null,
     pickupPlaceId: null,
     pickupEventId: null,
     audience: {

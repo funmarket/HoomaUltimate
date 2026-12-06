@@ -13,6 +13,7 @@ import type {
   PublicRideMapLocation,
   PublicRideRequest,
   RideContext,
+  RideEndpointPolicy,
   RideMatchDayLeg,
   RideMeetingPointInput,
   RideMine,
@@ -121,6 +122,47 @@ function requestPickupWriteFields(pickup: ResolvedRidePickup) {
   };
 }
 
+/** The identity a stored ride carries: its Match Day direction and/or its endpoint policy. */
+type RideJourneyIdentity = {
+  readonly context: RideContext;
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly endpointPolicy?: RideEndpointPolicy | null | undefined;
+  readonly destination: RideOfferCreateInput["destination"];
+  readonly pickup: RidePickupInput | null;
+};
+
+/** Checks the restricted endpoint of a HOOMA Places or Pick Me Up journey. References are already resolved. */
+function assertEndpointPolicy(
+  policy: RideEndpointPolicy,
+  destination: RideOfferCreateInput["destination"],
+  pickup: ResolvedRidePickup,
+): void {
+  if (policy === "HOOMA_PLACE_DESTINATION") {
+    if (destination.type === "CUSTOM") {
+      throw new RideError(
+        "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+        "A Ride To HOOMA Places destination must be an approved HOOMA place or a published Event",
+      );
+    }
+    return;
+  }
+  if (policy === "HOOMA_PLACE_PICKUP") {
+    if ((pickup.kind === "PLACE" && pickup.placeId !== null) || pickup.kind === "EVENT") return;
+    throw new RideError(
+      "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+      "A Pick Up From HOOMA Places pickup must be an approved HOOMA place or a published Event",
+    );
+  }
+  // CURRENT_LOCATION_PICKUP: a private device point. The server cannot prove GPS provenance from
+  // coordinates, so this enforces the policy's shape only; the device flow is client policy.
+  if (pickup.kind !== "MANUAL" || !pickup.location) {
+    throw new RideError(
+      "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+      "A Pick Me Up pickup must be the requester's current location with map coordinates",
+    );
+  }
+}
+
 function matchDayDestinationError(): RideError {
   return new RideError(
     "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
@@ -182,15 +224,14 @@ export class RideService {
   async createOffer(driverUserId: string, input: RideOfferCreateInput) {
     const destination = await this.validateDestination(input.destination);
     const pickup = await this.resolvePickup(input.originLocation);
-    if (input.matchDayLeg) {
-      await this.assertMatchDayJourney({
-        context: input.context ?? "MATCHDAY",
-        leg: input.matchDayLeg,
-        destination: input.destination,
-        destinationEventType: destination.eventType,
-        pickup,
-      });
-    }
+    await this.assertJourney({
+      context: input.context ?? "MATCHDAY",
+      matchDayLeg: input.matchDayLeg ?? null,
+      endpointPolicy: null,
+      destination: input.destination,
+      destinationEventType: destination.eventType,
+      pickup,
+    });
     const offer = await this.withRidePolicy(() =>
       this.offers.create(driverUserId, {
         ...input,
@@ -363,15 +404,14 @@ export class RideService {
     }
     const destination = await this.validateDestination(input.destination);
     const pickup = await this.resolvePickup(input.pickupLocation);
-    if (input.matchDayLeg) {
-      await this.assertMatchDayJourney({
-        context: input.context ?? "MATCHDAY",
-        leg: input.matchDayLeg,
-        destination: input.destination,
-        destinationEventType: destination.eventType,
-        pickup,
-      });
-    }
+    await this.assertJourney({
+      context: input.context ?? "MATCHDAY",
+      matchDayLeg: input.matchDayLeg ?? null,
+      endpointPolicy: input.endpointPolicy ?? null,
+      destination: input.destination,
+      destinationEventType: destination.eventType,
+      pickup,
+    });
     await this.validateAudienceCommand(requesterUserId, input.audience);
     return this.withRidePolicy(() =>
       this.requests.create(requesterUserId, {
@@ -903,45 +943,92 @@ export class RideService {
   }
 
   /**
-   * Validates an edit against the stored journey. A ride with a Match Day direction is always
-   * re-validated in full, so a stored endpoint that has since become ineligible cannot be kept.
-   * Ordinary rides validate only what the edit changes.
+   * Validates an edit against the stored journey. A ride bound to a Match Day leg or an endpoint
+   * policy is always re-validated in full, so a stored endpoint that has since become ineligible
+   * cannot be kept. Ordinary rides validate only what the edit changes.
    */
   private async checkJourneyUpdate(
-    state: RideOfferJourneyState | RideRequestJourneyState,
+    state: RideJourneyIdentity,
     change: {
       readonly context: RideContext | undefined;
       readonly destination: RideOfferCreateInput["destination"] | undefined;
       readonly pickup: RidePickupInput | null | undefined;
     },
   ): Promise<ResolvedRidePickup | null> {
-    const legRide = state.matchDayLeg !== null;
+    const endpointPolicy = state.endpointPolicy ?? null;
+    const bound = state.matchDayLeg !== null || endpointPolicy !== null;
     const context = change.context ?? state.context;
-    if (legRide && context !== "MATCHDAY") {
+    if (state.matchDayLeg && context !== "MATCHDAY") {
       throw new RideError(
         "RIDE_MATCH_DAY_LEG_IMMUTABLE",
         "A Match Day journey direction cannot be removed or moved to another context",
       );
     }
+    if (endpointPolicy && context !== "GENERAL") {
+      throw new RideError(
+        "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+        "A HOOMA Places or Pick Me Up journey cannot change its context",
+      );
+    }
     const destination = change.destination ?? state.destination;
     let destinationEventType: RideEventType | null = null;
-    if (change.destination !== undefined || legRide) {
+    if (change.destination !== undefined || bound) {
       destinationEventType = (await this.validateDestination(destination)).eventType;
     }
-    if (change.pickup === undefined && !legRide) return null;
+    if (change.pickup === undefined && !bound) return null;
     const pickup = await this.resolvePickup(
       change.pickup === undefined ? state.pickup : change.pickup,
     );
-    if (state.matchDayLeg) {
+    await this.assertJourney({
+      context,
+      matchDayLeg: state.matchDayLeg,
+      endpointPolicy,
+      destination,
+      destinationEventType,
+      pickup,
+    });
+    return pickup;
+  }
+
+  /**
+   * The one authority for journey identity on creation and edit. matchDayLeg owns Match Day
+   * direction; endpointPolicy owns the endpoint restrictions it cannot express. They never coexist.
+   * Endpoints arrive already resolved: Place and Event references were checked for approval,
+   * publication and coordinates by validateDestination and resolvePickup.
+   */
+  private async assertJourney(journey: {
+    readonly context: RideContext;
+    readonly matchDayLeg: RideMatchDayLeg | null;
+    readonly endpointPolicy: RideEndpointPolicy | null;
+    readonly destination: RideOfferCreateInput["destination"];
+    readonly destinationEventType: RideEventType | null;
+    readonly pickup: ResolvedRidePickup;
+  }): Promise<void> {
+    if (journey.matchDayLeg && journey.endpointPolicy) {
+      throw new RideError(
+        "RIDE_JOURNEY_CONFLICT",
+        "A Match Day direction and an endpoint policy cannot be combined",
+      );
+    }
+    if (journey.endpointPolicy) {
+      if (journey.context !== "GENERAL") {
+        throw new RideError(
+          "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+          "A HOOMA Places or Pick Me Up journey applies only to ordinary GENERAL requests",
+        );
+      }
+      assertEndpointPolicy(journey.endpointPolicy, journey.destination, journey.pickup);
+      return;
+    }
+    if (journey.matchDayLeg) {
       await this.assertMatchDayJourney({
-        context,
-        leg: state.matchDayLeg,
-        destination,
-        destinationEventType,
-        pickup,
+        context: journey.context,
+        leg: journey.matchDayLeg,
+        destination: journey.destination,
+        destinationEventType: journey.destinationEventType,
+        pickup: journey.pickup,
       });
     }
-    return pickup;
   }
 
   /** Enforces the endpoint rules of a Match Day journey on the endpoint each direction restricts. */

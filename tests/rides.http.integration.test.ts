@@ -862,3 +862,150 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
     }
   }
 });
+
+test("Ride endpoint policy is enforced on the HTTP API and immutable on edit", async () => {
+  const container = createRideTestContainer();
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const requester = await register(base, `policy${Date.now().toString(36)}`);
+  const pickupPoint = { label: "Ma position", latitude: 36.852, longitude: 10.191 };
+
+  const createBody = (overrides: Record<string, unknown>) => ({
+    destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(120),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    expiresAt: futureDate(60),
+    note: null,
+    ...overrides,
+  });
+
+  try {
+    // Each bypass is refused with its own code and leaves no ride behind.
+    const bypasses: ReadonlyArray<readonly [string, Record<string, unknown>, string]> = [
+      [
+        "HOOMA destination on a custom stadium",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_DESTINATION" },
+        "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+      ],
+      [
+        "HOOMA pickup from a device point",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_PICKUP", pickupLocation: pickupPoint },
+        "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+      ],
+      [
+        "Pick Me Up without a device point",
+        { context: "GENERAL", endpointPolicy: "CURRENT_LOCATION_PICKUP" },
+        "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+      ],
+      [
+        "Pick Me Up on a Match Day context",
+        {
+          context: "MATCHDAY",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+      ],
+      [
+        "Pick Me Up combined with a Match Day leg",
+        {
+          context: "MATCHDAY",
+          matchDayLeg: "TO_GAME",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_JOURNEY_CONFLICT",
+      ],
+    ];
+    for (const [label, overrides, code] of bypasses) {
+      const response = await fetch(`${base}/api/v1/rides/requests`, {
+        method: "POST",
+        headers: headers(requester.cookie),
+        body: JSON.stringify(createBody(overrides)),
+      });
+      const payload = (await response.json()) as { error?: { code?: string } };
+      assert.equal(response.status, 400, label);
+      assert.equal(payload.error?.code, code, label);
+    }
+    assert.equal(
+      await db.rideRequest.count({ where: { requesterUserId: requester.userId } }),
+      0,
+      "a refused bypass must not persist a ride",
+    );
+
+    const created = await fetch(`${base}/api/v1/rides/requests`, {
+      method: "POST",
+      headers: headers(requester.cookie),
+      body: JSON.stringify(
+        createBody({
+          context: "GENERAL",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        }),
+      ),
+    });
+    assert.equal(created.status, 201);
+    const ride = (await created.json()) as { id: string; endpointPolicy: string | null };
+    assert.equal(ride.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    const stored = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(stored.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    assert.equal(stored.matchDayLeg, null);
+
+    // The policy is immutable: it cannot be sent, restated, moved to another context or removed.
+    const policyEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ endpointPolicy: null }),
+    });
+    assert.equal(policyEdit.status, 400);
+    const contextEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ context: "MATCHDAY" }),
+    });
+    assert.equal(contextEdit.status, 409);
+    assert.equal(
+      ((await contextEdit.json()) as { error?: { code?: string } }).error?.code,
+      "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+    );
+
+    // An unrelated edit keeps the stored device point.
+    const noteEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ note: "Ask at the gate" }),
+    });
+    assert.equal(noteEdit.status, 200, await noteEdit.clone().text());
+    const afterNote = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterNote.pickupLatitude?.toNumber(), pickupPoint.latitude);
+    assert.equal(afterNote.pickupLongitude?.toNumber(), pickupPoint.longitude);
+    assert.equal(afterNote.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    // An explicit replacement with a fresh point is the only way to change the stored pickup.
+    const replaced = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({
+        pickupLocation: { label: "Nouvelle position", latitude: 36.861, longitude: 10.2 },
+      }),
+    });
+    assert.equal(replaced.status, 200);
+    const afterReplace = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterReplace.pickupLatitude?.toNumber(), 36.861);
+    assert.equal(afterReplace.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    await db.rideRequest.deleteMany({ where: { requesterUserId: requester.userId } });
+  } finally {
+    server.close();
+    await db.webSession.deleteMany({ where: { userId: requester.userId } });
+    await db.webCredential.deleteMany({ where: { userId: requester.userId } });
+    await db.userPresentation.deleteMany({ where: { userId: requester.userId } });
+    await db.user.deleteMany({ where: { id: requester.userId } });
+  }
+});

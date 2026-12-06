@@ -781,6 +781,7 @@ test("Match Day direction requires the MATCHDAY context and is immutable on edit
   fixture.requests.journeyState = {
     context: "MATCHDAY",
     matchDayLeg: "TO_GAME",
+    endpointPolicy: null,
     destination: {
       type: "CUSTOM",
       customDestinationLabel: "Stadium",
@@ -802,6 +803,7 @@ test("editing a Match Day journey re-validates the stored pickup against current
   fixture.requests.journeyState = {
     context: "MATCHDAY",
     matchDayLeg: "OFF_GAME",
+    endpointPolicy: null,
     destination: {
       type: "CUSTOM",
       customDestinationLabel: "Stadium",
@@ -822,6 +824,216 @@ test("editing a Match Day journey re-validates the stored pickup against current
   await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
   assert.equal(fixture.requests.updateCalls, 1);
   assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
+});
+
+test("endpointPolicy is GENERAL-only and never combined with a Match Day leg", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const toPlace = {
+    ...requestCreateInput(),
+    destination: { type: "PLACE" as const, placeId: "place-x" },
+  };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toPlace,
+        context: "MATCHDAY",
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toPlace,
+        context: "MATCHDAY",
+        matchDayLeg: "TO_GAME",
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_JOURNEY_CONFLICT",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...toPlace,
+    context: "GENERAL",
+    endpointPolicy: "HOOMA_PLACE_DESTINATION",
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "HOOMA_PLACE_DESTINATION");
+  assert.equal(fixture.requests.createCalls, 1);
+});
+
+test("HOOMA Places destination policy accepts only canonical approved references", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        context: "GENERAL",
+        destination: customDestination(),
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+});
+
+test("HOOMA Places pickup policy requires an approved Place or Event, not a device point", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const base = { ...requestCreateInput(), context: "GENERAL" as const };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "HOOMA_PLACE_PICKUP",
+        pickupLocation: { label: "Lac 2", latitude: 36.8, longitude: 10.2 },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "HOOMA_PLACE_PICKUP",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...base,
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    pickupLocation: { type: "PLACE", placeId: "place-x" },
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "HOOMA_PLACE_PICKUP");
+  assert.equal(fixture.requests.lastCreateInput?.pickupPlaceId, "place-x");
+});
+
+test("Pick Me Up policy requires the device point and rejects canonical references", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const base = { ...requestCreateInput(), context: "GENERAL" as const };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "CURRENT_LOCATION_PICKUP",
+        pickupLocation: { type: "PLACE", placeId: "place-x" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "CURRENT_LOCATION_PICKUP",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...base,
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
+    pickupLocation: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+  assert.equal(fixture.requests.createCalls, 1);
+});
+
+test("endpointPolicy is immutable on update, unrelated edits keep the stored pickup, and replacement is explicit", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  // The contract never accepts a policy on update, even to restate it.
+  assert.equal(
+    rideRequestUpdateSchema.safeParse({ endpointPolicy: "CURRENT_LOCATION_PICKUP" }).success,
+    false,
+  );
+  assert.equal(rideRequestUpdateSchema.safeParse({ endpointPolicy: null }).success, false);
+
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
+    destination: customDestination(),
+    pickup: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
+  };
+  await fixture.service.updateRequest("requester-1", "request-1", { note: "Ask at the gate" });
+  assert.equal(fixture.requests.updateCalls, 1);
+  assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
+
+  // The service refuses to move the policy out of GENERAL.
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { context: "MATCHDAY" }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+  );
+  assert.equal(fixture.requests.updateCalls, 1);
+
+  // An explicit replacement sends a fresh device point, which the policy validates.
+  await fixture.service.updateRequest("requester-1", "request-1", {
+    pickupLocation: { label: "Nouvelle position", latitude: 36.81, longitude: 10.21 },
+  });
+  assert.equal(fixture.requests.updateCalls, 2);
+  await assert.rejects(
+    () =>
+      fixture.service.updateRequest("requester-1", "request-1", {
+        pickupLocation: { type: "PLACE", placeId: "place-x" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  assert.equal(fixture.requests.updateCalls, 2);
+});
+
+test("a stored HOOMA Places pickup stays eligible only while its canonical Place is", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = null;
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    destination: customDestination(),
+    pickup: { type: "PLACE", placeId: "place-gone" },
+  };
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" }),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_PICKUP_PLACE_NOT_FOUND",
+  );
+  assert.equal(fixture.requests.updateCalls, 0);
+});
+
+test("historical rides with no endpointPolicy edit without a policy", async () => {
+  const fixture = createServiceFixture();
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: null,
+    destination: customDestination(),
+    pickup: null,
+  };
+  await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
+  assert.equal(fixture.requests.updateCalls, 1);
+  assert.equal(fixture.requests.lastUpdateInput?.endpointPolicy, undefined);
+});
+
+test("partial Ride edits never inherit create defaults", () => {
+  assert.deepEqual(rideRequestUpdateSchema.parse({ note: "Ask at the gate" }), {
+    note: "Ask at the gate",
+  });
+  assert.deepEqual(rideOfferUpdateSchema.parse({ note: "Leaving after work" }), {
+    note: "Leaving after work",
+  });
 });
 
 function createServiceFixture(locationProvider: RideLocationProvider | null = null) {
@@ -969,6 +1181,7 @@ class FakeRideRequestRepository implements RideRequestRepository {
   public journeyState: RideRequestJourneyState | null = {
     context: "MATCHDAY",
     matchDayLeg: null,
+    endpointPolicy: null,
     destination: { type: "CUSTOM", customDestinationLabel: "Stadium" },
     pickup: null,
   };
@@ -1246,7 +1459,14 @@ function rideStatus(code: RideErrorCode): number {
     case "RIDE_MATCH_DAY_COORDINATES_REQUIRED":
       return 400;
     case "RIDE_MATCH_DAY_LEG_IMMUTABLE":
+    case "RIDE_ENDPOINT_POLICY_IMMUTABLE":
       return 409;
+    case "RIDE_JOURNEY_CONFLICT":
+    case "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED":
+    case "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE":
+    case "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE":
+    case "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED":
+      return 400;
     case "RIDE_DESTINATION_REQUIRED":
     case "RIDE_DESTINATION_STRATEGY_CONFLICT":
     case "RIDE_VEHICLE_PHOTO_REQUIRED":

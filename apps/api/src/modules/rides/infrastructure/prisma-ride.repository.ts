@@ -177,6 +177,7 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   customDestinationLatitude: true,
   customDestinationLongitude: true,
   matchDayLeg: true,
+  endpointPolicy: true,
   pickupPlaceId: true,
   pickupEventId: true,
   pickupLocationLabel: true,
@@ -928,6 +929,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           requesterUserId,
           context: input.context ?? "MATCHDAY",
           matchDayLeg: input.matchDayLeg ?? null,
+          endpointPolicy: input.endpointPolicy ?? null,
           ...rideDestinationData(input.destination),
           pickupAreaLabel: input.pickupAreaLabel,
           pickupLocationLabel: input.pickupLocation?.label ?? null,
@@ -961,6 +963,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       select: {
         context: true,
         matchDayLeg: true,
+        endpointPolicy: true,
         eventId: true,
         destinationPlaceId: true,
         customDestinationLabel: true,
@@ -977,6 +980,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     return {
       context: row.context,
       matchDayLeg: row.matchDayLeg,
+      endpointPolicy: row.endpointPolicy,
       destination: storedDestination(row),
       pickup: storedPickup({
         originPlaceId: row.pickupPlaceId,
@@ -1274,6 +1278,7 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
       row.pickupLongitude,
     ),
     matchDayLeg: row.matchDayLeg,
+    endpointPolicy: row.endpointPolicy,
     pickupPlaceId: row.pickupPlaceId,
     pickupEventId: row.pickupEventId,
     requesterUserId: row.requesterUserId,
