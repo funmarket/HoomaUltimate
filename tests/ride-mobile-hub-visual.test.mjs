@@ -131,7 +131,7 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
 
   // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
   for (const icon of ["FootballIcon", "PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {
-    assert.match(grid, new RegExp(`<${icon} size=\\{ICON_SIZE\\}`));
+    assert.match(grid, new RegExp(`<${icon} />`));
   }
   assert.doesNotMatch(grid, /rideIconAsset|RideStadiumIcon|RideMapPinPlusIcon|RideCarPlusIcon/);
   assert.doesNotMatch(gateway, /⌂|▰|🔒/);
@@ -141,13 +141,29 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   assert.match(gateway, /No public Ride offers are available yet\./);
   assert.match(gateway, /No public Ride requests yet\./);
 
+  for (const subtitle of [
+    "To the Game",
+    "Your local spots",
+    "I need a lift",
+    "Room for one more?",
+    "Going that way?",
+  ]) {
+    assert.ok(grid.includes(`copy: "${subtitle}"`), `approved card copy: ${subtitle}`);
+  }
+  assert.match(
+    grid,
+    /ride-feature-card__icon[\s\S]*?ride-feature-card__text[\s\S]*?ride-feature-card__title[\s\S]*?ride-feature-card__copy/,
+  );
+  assert.match(cssRule(css, ".ride-feature-card"), /align-items:\s*center/);
+  assert.match(cssRule(css, ".ride-feature-card__text"), /text-align:\s*center/);
+
   const gridCss = cssRule(css, ".ride-feature-grid");
   const featureTitle = cssRule(css, ".ride-feature-card__title");
   const featureCopy = cssRule(css, ".ride-feature-card__copy");
   assert.match(gridCss, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(featureTitle, /color:\s*var\(--ride-text-strong\)/);
   assert.doesNotMatch(featureCopy, /color:\s*var\(--ride-lime\)/);
-  assert.match(cssRule(css, ".ride-feature-card__icon"), /width:\s*22px/);
+  assert.match(cssRule(css, ".ride-feature-card__icon"), /aspect-ratio:\s*1/);
   assert.match(cssRule(css, ".ride-link"), /color:\s*var\(--ride-sky-silver\)/);
   assert.doesNotMatch(cssRule(css, ".ride-link"), /color:\s*var\(--ride-gold\)/);
   assert.match(css, /\.ride-empty-state \{[\s\S]*padding:\s*8px 10px/);
@@ -163,7 +179,7 @@ test("Drive shortcut grid keeps two columns at 360px and 320px, and inactive car
     /\.ride-feature-grid\s*\{[^}]*grid-template-columns:\s*1fr\s*;/,
     "no single-column override for the shortcut grid",
   );
-  assert.match(narrow, /\.ride-feature-card__title\s*\{[^}]*font-size/);
+  assert.doesNotMatch(narrow, /\.ride-feature-card__title\s*\{[^}]*font-size/);
   assert.doesNotMatch(cssRule(css, ".ride-feature-card--unavailable"), /opacity/);
   assert.match(source("packages/frontend/src/rides/RideFeatureGrid.tsx"), /aria-disabled="true"/);
 });
