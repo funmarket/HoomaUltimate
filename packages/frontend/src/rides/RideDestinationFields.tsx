@@ -330,6 +330,8 @@ export function AddressField({
   places,
   onSelectPlace,
   showMap = true,
+  prefillSearch = true,
+  preserveLabelOnMove = true,
 }: {
   readonly label: string;
   readonly text: string;
@@ -339,6 +341,9 @@ export function AddressField({
   readonly places?: readonly PublicPlaceSummary[];
   readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
   readonly showMap?: boolean;
+  /** Public destinations keep their text as the search and their label on a pin move; a private point passes false for both. */
+  readonly prefillSearch?: boolean;
+  readonly preserveLabelOnMove?: boolean;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
@@ -434,9 +439,9 @@ export function AddressField({
           <OsmLocationPicker
             initial={location ?? null}
             initialLabel={text}
-            prefillSearch
+            prefillSearch={prefillSearch}
             searchLocations={rideApi.searchLocations}
-            preserveLabelOnMove
+            preserveLabelOnMove={preserveLabelOnMove}
             labelMaxLength={160}
             searchErrorMessage={(reason) =>
               protectedError(

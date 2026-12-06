@@ -431,9 +431,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setNote(request.note ?? "");
         setAudienceChoice(request.audience.scope === "GLOBAL" ? "GLOBAL" : "SAVED");
         setAudienceDirty(false);
-        if (request.audience.scope === "COMMUNITY") {
-          setSelectedCommunityId(request.audience.communities[0]?.id ?? "");
-        }
+        // A saved audience is not a new choice: the community picker stays blank until the owner picks one.
       })
       .catch((reason) => {
         if (active) setError(protectedError(reason, "Unable to load this Ride request"));
@@ -785,6 +783,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               label="Stadium name or location"
               text={stadiumPickupText}
               location={pickupLocation}
+              prefillSearch={false}
+              preserveLabelOnMove={false}
               onTextChange={(value) => {
                 setStadiumPickupText(value);
                 setPickupLocation(null);

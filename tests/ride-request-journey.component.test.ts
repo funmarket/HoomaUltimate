@@ -644,6 +644,10 @@ test("a Match Day stadium pickup keeps the typed location private and sends the 
 
       // MAP opens the existing picker for the stadium pickup, the first MAP in the form.
       rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+      // The private picker's search starts empty, so the owner enters the search text explicitly.
+      rtl.fireEvent.change(await view.findByLabelText("Address or place"), {
+        target: { value: "Stade Olympique" },
+      });
       rtl.fireEvent.click(await view.findByRole("button", { name: "Search" }));
       rtl.fireEvent.click(await view.findByRole("button", { name: stadium.label }));
       rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
@@ -1268,6 +1272,77 @@ test("a chosen HOOMA that is no longer eligible is cleared and never replaced by
       submitForm(view);
       await waitForRequest(calls);
       assert.deepEqual(calls[0]?.body?.audience, {
+        scope: "COMMUNITY",
+        selection: "ONE",
+        communityId: hoomaB.id,
+      });
+    },
+  );
+});
+
+const savedStadium = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
+
+test("a confirmed Stadium pickup opens its private picker with an empty search, and Cancel keeps the saved point", async () => {
+  const manage = ownerRequest({
+    context: "MATCHDAY",
+    matchDayLeg: "OFF_GAME",
+    pickupLocation: savedStadium,
+    pickupAreaLabel: "Rades",
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByLabelText("Stadium name or location");
+    assert.equal(
+      (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
+      savedStadium.label,
+      "the saved description stays visible as the point's description",
+    );
+    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+    await view.findByLabelText("Address or place");
+    assert.equal(
+      (view.getByLabelText("Address or place") as HTMLInputElement).value,
+      "",
+      "the private search starts empty, not with the saved description",
+    );
+    assert.equal(calls.length, 0, "opening the picker writes nothing");
+    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    assert.equal(
+      (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
+      savedStadium.label,
+    );
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(
+      "pickupLocation" in (calls[0]?.body ?? {}),
+      false,
+      "a cancelled picker keeps the previously saved point",
+    );
+  });
+});
+
+test("a saved two-HOOMA request opens with no implicit community choice: One starts blank and only an explicit pick is written", async () => {
+  const manage = ownerRequest({
+    audience: { scope: "COMMUNITY", communities: [hoomaA, hoomaB] },
+  });
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage,
+      session: { status: 200, body: { communities: [hoomaA, hoomaB] } },
+    },
+    async (view, calls) => {
+      await waitForCommunityChoice(view, "One of my HOOMAs");
+      chooseShareWith(view, "ONE");
+      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      assert.equal(picker.value, "", "the first saved HOOMA is not pre-selected");
+      submitForm(view);
+      assert.equal(calls.length, 0, "no PATCH before the owner picks a HOOMA");
+      rtl.fireEvent.change(picker, { target: { value: hoomaB.id } });
+      submitForm(view);
+      await waitForRequest(calls);
+      const patches = calls.filter((call) => call.method === "PATCH");
+      assert.equal(patches.length, 1, "exactly one update is sent");
+      assert.deepEqual(patches[0]?.body?.audience, {
         scope: "COMMUNITY",
         selection: "ONE",
         communityId: hoomaB.id,

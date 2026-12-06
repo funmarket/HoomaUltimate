@@ -28,6 +28,8 @@ const contextSelector = await readFile(
   "utf8",
 );
 const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
+const ridesCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
+const rideMobileCss = await readFile("packages/frontend/src/rides/rides-mobile.css", "utf8");
 const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
 const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 
@@ -55,6 +57,11 @@ test("Ride request Share with is one labelled select with exactly three writable
   assert.doesNotMatch(
     requestCreatePage,
     /type="radio"|ride-audience-choice|name="ride-request-audience"/,
+  );
+  // Both Ride stylesheets: the retired card rules must survive in neither the base nor the mobile sheet.
+  assert.doesNotMatch(
+    `${ridesCss}\n${rideMobileCss}`,
+    /ride-audience-choice|ride-request-audience/,
   );
   assert.match(requestCreatePage, /Choose one HOOMA/);
   assert.doesNotMatch(
