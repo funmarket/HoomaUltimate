@@ -1,4 +1,6 @@
 import type {
+  RideLiftResponseForOwner,
+  RideLiftResponseForResponder,
   PublicRideOffer,
   PublicRideMapLocation,
   PublicRideOfferList,
@@ -288,6 +290,36 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         ridePath(`/requests/${encodeURIComponent(requestId)}`),
         { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    liftResponseMine: (requestId: string) =>
+      request<RideLiftResponseForResponder | null>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/lift-responses/mine`),
+      ),
+    createLiftResponse: (requestId: string) =>
+      request<RideLiftResponseForResponder>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/lift-responses`),
+        { method: "POST" },
+      ),
+    withdrawLiftResponse: (requestId: string) =>
+      request<RideLiftResponseForResponder>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/lift-responses/mine/withdraw`),
+        { method: "POST" },
+      ),
+    listLiftResponses: (requestId: string) =>
+      request<RideLiftResponseForOwner[]>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/lift-responses`),
+      ),
+    decideLiftResponse: (requestId: string, responseId: string, action: "accept" | "decline") =>
+      request<RideLiftResponseForResponder>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/lift-responses/${encodeURIComponent(responseId)}/${action}`,
+        ),
+        { method: "POST" },
       ),
     cancelRequest: (requestId: string) =>
       request<RideRequestForOwner>(

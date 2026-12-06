@@ -572,3 +572,26 @@ export type RideParticipationForPassengerList = z.infer<
   typeof rideParticipationForPassengerListSchema
 >;
 export type RideMine = z.infer<typeof rideMineSchema>;
+
+/** A responder's lift reply to a Ride request. Carries no contact details or exact pickup. */
+export type RideLiftResponseStatus =
+  "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "SUPERSEDED";
+
+export interface RideLiftResponseForResponder {
+  readonly id: string;
+  readonly rideRequestId: string;
+  readonly status: RideLiftResponseStatus;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly resolvedAt: string | null;
+}
+
+/** Owner view: the same reply plus the responder's public display identity. */
+export interface RideLiftResponseForOwner extends RideLiftResponseForResponder {
+  readonly responder: {
+    readonly userId: string;
+    readonly displayName: string;
+    readonly username: string;
+    readonly photoUrl: string | null;
+  };
+}

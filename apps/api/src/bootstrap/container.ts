@@ -94,6 +94,8 @@ import { MediaProcessingRequestImageProcessor } from "../modules/requests/infras
 import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-taxonomy.service.js";
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
+import { RideLiftResponseService } from "../modules/rides/application/ride-lift-response.service.js";
+import { PrismaRideLiftResponseRepository } from "../modules/rides/infrastructure/prisma-ride-lift-response.repository.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import {
@@ -460,6 +462,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
   const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
+  const rideLiftResponseRepository = new PrismaRideLiftResponseRepository(database);
   const locationProvider = new OpenStreetMapLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
     userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
@@ -484,6 +487,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideCommunityInteractionService = new RideCommunityInteractionService(
     rideCommunityInteractionRepository,
     rideReferenceReader,
+    userPresentationReader,
+  );
+  const rideLiftResponseService = new RideLiftResponseService(
+    rideLiftResponseRepository,
     userPresentationReader,
   );
   const whistleRepository = new PrismaWhistleRepository(database);
@@ -558,6 +565,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideService,
     rideCommunityInteractionService,
+    rideLiftResponseService,
     userNotificationService,
     whistleService,
     discoveryService,

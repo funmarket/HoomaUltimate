@@ -5,6 +5,7 @@ import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideDriveBackLink } from "./RideDriveBackLink";
+import { RideLiftResponsePanel } from "./RideLiftResponsePanel";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
@@ -277,6 +278,12 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
               ) : null}
             </div>
           ) : null}
+          <RideLiftResponsePanel
+            requestId={requestId}
+            isOwner={isOwner}
+            open={item.status === "OPEN" && requestUnexpired}
+            onChanged={() => setRefreshToken((value) => value + 1)}
+          />
           <a className="ride-button" href="/rides/mine">
             My Rides
           </a>

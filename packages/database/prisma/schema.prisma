@@ -394,6 +394,7 @@ model User {
   eventChatMessages             EventChatMessage[]
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
+  rideLiftResponses             RideRequestLiftResponse[]      @relation("RideLiftResponder")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   whistlesAuthored              WhistleMetadata[]
   notificationsReceived         UserNotification[]            @relation("UserNotificationRecipient")
@@ -1332,6 +1333,7 @@ model RideRequest {
   pickupEvent            Event?            @relation("RideRequestPickupEvent", fields: [pickupEventId], references: [id], onDelete: Restrict)
   communityAudiences     RideRequestCommunityAudience[]
   athletesCommunityAudiences RideRequestAthletesCommunityAudience[]
+  liftResponses          RideRequestLiftResponse[]
 
   @@index([audienceScope, status, expiresAt])
   @@index([context, status, desiredDepartureAt, id])
@@ -1364,6 +1366,33 @@ model RideRequestAthletesCommunityAudience {
 
   @@id([rideRequestId, athletesCommunityId])
   @@index([athletesCommunityId, rideRequestId])
+}
+
+enum RideLiftResponseStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  SUPERSEDED
+}
+
+/// A responder's "I can give you a lift" reply to one Ride request. Ride owns the request
+/// identity, responder identity, status and timestamps. It never stores contact details or
+/// exact pickup data, and it never grants audience access by itself.
+model RideRequestLiftResponse {
+  id              String                @id @default(cuid())
+  rideRequestId   String
+  responderUserId String
+  status          RideLiftResponseStatus @default(PENDING)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  resolvedAt      DateTime?
+  rideRequest     RideRequest           @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
+  responder       User                  @relation("RideLiftResponder", fields: [responderUserId], references: [id], onDelete: Cascade)
+
+  @@unique([rideRequestId, responderUserId])
+  @@index([rideRequestId, status])
+  @@index([responderUserId, status])
 }
 
 model RideParticipation {

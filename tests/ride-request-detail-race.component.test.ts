@@ -106,6 +106,12 @@ async function setup(
     const requestId = url.match(/\/requests\/([^/?]+)(?:\/[^/?]+)?(?:\?|$)/)?.[1];
     const community = new URLSearchParams(dom.window.location.search).get("community") ?? "public";
     const accessKey = `${community}:${requestId}`;
+    if (url.includes("/lift-responses")) {
+      // Lift replies are a separate Ride surface: a responder with no reply and an owner with none.
+      if (method === "GET" && url.endsWith("/mine")) return json(null);
+      if (method === "GET") return json([]);
+      return json({ error: { code: "RIDE_LIFT_RESPONSE_NOT_FOUND", message: "Not stubbed" } }, 404);
+    }
     if (url.includes("/api/public/v1/page-banners/"))
       return json({ error: { message: "off" } }, 404);
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
