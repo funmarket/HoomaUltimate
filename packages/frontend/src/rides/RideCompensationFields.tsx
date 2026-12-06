@@ -16,7 +16,7 @@ export type RideCompensationFormState = {
   readonly currency: CashCurrency;
   readonly basis: RideCompensationBasis;
   /**
-   * Form-only: the Split the cost preset (CASH, TOTAL, entered amount). It is never serialized and
+   * Form-only: the Split Gas preset (CASH, TOTAL, entered amount). It is never serialized and
    * never read back from stored terms, so a saved CASH/TOTAL offer reopens as Cash offer.
    */
   readonly split?: boolean | undefined;
@@ -68,7 +68,7 @@ type RideCompensationFieldsProps = {
   readonly mode: "offer" | "request";
   readonly value: RideCompensationFormState;
   readonly onChange: (value: RideCompensationFormState) => void;
-  /** Offer Seats only: offers the Split the cost preset beside Free and Cash. */
+  /** Offer Seats only: offers the Split Gas preset beside Free and Cash. */
   readonly splitTotal?: boolean;
 };
 
@@ -81,15 +81,19 @@ export function RideCompensationFields({
   const offersSplit = mode === "offer" && splitTotal;
   const splitSelected = offersSplit && value.split === true;
   const cashSelected = value.type === "CASH" && !splitSelected;
-  const freeLabel = mode === "offer" ? "Free ride" : "No cash offer";
-  const cashLabel = mode === "offer" ? "Charge cash" : "Offer cash";
+  const freeLabel = offersSplit ? "Free" : mode === "offer" ? "Free ride" : "No cash offer";
+  const cashLabel = offersSplit ? "Cash Offer" : mode === "offer" ? "Charge cash" : "Offer cash";
 
   function selectFree() {
     onChange({ ...value, type: "FREE", amount: "", split: false });
   }
 
   function selectSplit() {
-    onChange({ ...value, type: "CASH", basis: "TOTAL", split: true });
+    // Already the active preset: nothing changes, so an entered total is kept.
+    if (splitSelected) return;
+    // A genuine switch clears the amount, so a per-seat quote never becomes a whole-ride total.
+    // The currency stays; the amount must be entered again before a write is accepted.
+    onChange({ ...value, type: "CASH", basis: "TOTAL", amount: "", split: true });
   }
 
   function selectCash() {
@@ -131,7 +135,7 @@ export function RideCompensationFields({
             type="button"
             onClick={selectSplit}
           >
-            Split the cost
+            Split Gas
           </button>
         ) : null}
         <button

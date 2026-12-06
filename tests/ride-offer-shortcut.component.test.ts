@@ -171,60 +171,80 @@ async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[
   return writes.find((write) => write.method === "POST")?.body;
 }
 
-test("Offer Seats offers Free, Split the cost and Charge cash; On My Way keeps two terms", async () => {
+test("Offer Seats offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
   await withOfferCreatePage("", async (view) => {
-    for (const name of ["Free ride", "Split the cost", "Charge cash"])
-      view.getByRole("button", { name });
+    for (const name of ["Free", "Split Gas", "Cash Offer"]) view.getByRole("button", { name });
+    assert.equal(view.queryByRole("button", { name: "Free ride" }), null);
   });
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
+    view.getByRole("button", { name: "Free ride" });
     view.getByRole("button", { name: "Charge cash" });
-    assert.equal(view.queryByRole("button", { name: "Split the cost" }), null);
+    assert.equal(view.queryByRole("button", { name: "Split Gas" }), null);
   });
 });
 
-test("each Offer Seats terms choice publishes exactly its terms", async () => {
-  const cases: Array<[string, (view: ReturnType<Rtl["render"]>) => void, unknown]> = [
-    ["Free ride", () => {}, { type: "FREE" }],
-    [
-      "Split the cost",
-      (view) => {
-        rtl.fireEvent.click(view.getByRole("button", { name: "Split the cost" }));
-        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
-        assert.equal(view.queryByLabelText("Charge"), null, "a split total has no basis choice");
-      },
-      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "TOTAL" },
-    ],
-    [
-      "Charge cash, per seat",
-      (view) => {
-        rtl.fireEvent.click(view.getByRole("button", { name: "Charge cash" }));
-        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
-      },
-      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "PER_SEAT" },
-    ],
-    [
-      "Charge cash, total ride",
-      (view) => {
-        rtl.fireEvent.click(view.getByRole("button", { name: "Charge cash" }));
-        rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "10.500" } });
-        rtl.fireEvent.change(view.getByLabelText("Charge"), { target: { value: "TOTAL" } });
-      },
-      { type: "CASH", amountMinor: 10500, currency: "TND", basis: "TOTAL" },
-    ],
-  ];
-  for (const [label, choose, expected] of cases) {
-    const writes: OfferWrite[] = [];
-    await withOfferCreatePage(
-      "?context=GENERAL",
-      async (view) => {
-        await fillOfferRoute(view);
-        choose(view);
-        const body = await publishOffer(view, writes);
-        assert.deepEqual(body?.compensationTerms, expected, label);
-      },
-      { writes },
-    );
-  }
+test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, needs a total, and keeps it on reselect", async () => {
+  const writes: OfferWrite[] = [];
+  await withOfferCreatePage(
+    "?context=GENERAL",
+    async (view) => {
+      await fillOfferRoute(view);
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "20" } });
+      assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, "PER_SEAT");
+
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      assert.equal(
+        (view.getByLabelText("Amount") as HTMLInputElement).value,
+        "",
+        "the per-seat amount is cleared",
+      );
+      assert.equal(view.queryByLabelText("Charge"), null, "a Split Gas total has no basis choice");
+      rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(writes.length, 0, "no total entered means no write");
+
+      rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "50" } });
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      assert.equal(
+        (view.getByLabelText("Amount") as HTMLInputElement).value,
+        "50",
+        "reselecting the active preset keeps the total",
+      );
+
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      assert.equal(
+        (view.getByLabelText("Charge") as HTMLSelectElement).value,
+        "TOTAL",
+        "leaving Split Gas keeps TOTAL until the user changes it",
+      );
+      const body = await publishOffer(view, writes);
+      assert.deepEqual(body?.compensationTerms, {
+        type: "CASH",
+        amountMinor: 50000,
+        currency: "TND",
+        basis: "TOTAL",
+      });
+    },
+    { writes },
+  );
+});
+
+test("Free after Split Gas clears the total and publishes only FREE", async () => {
+  const writes: OfferWrite[] = [];
+  await withOfferCreatePage(
+    "?context=GENERAL",
+    async (view) => {
+      await fillOfferRoute(view);
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "50" } });
+      rtl.fireEvent.click(view.getByRole("button", { name: "Free" }));
+      assert.equal(view.queryByLabelText("Amount"), null, "Free shows no amount");
+      const body = await publishOffer(view, writes);
+      assert.deepEqual(body?.compensationTerms, { type: "FREE" });
+    },
+    { writes },
+  );
 });
 
 test("a saved offer reopens with its exact cash terms, and an unrelated edit keeps them", async () => {
@@ -243,7 +263,7 @@ test("a saved offer reopens with its exact cash terms, and an unrelated edit kee
           view.getByRole("button", { name: "Charge cash" }).getAttribute("aria-pressed"),
           "true",
         );
-        assert.equal(view.queryByRole("button", { name: "Split the cost" }), null);
+        assert.equal(view.queryByRole("button", { name: "Split Gas" }), null);
         assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, terms.basis);
         rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Bring a cooler" } });
         rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
@@ -269,7 +289,7 @@ test("a retired Split Gas or Ride Services link opens the ordinary Offer Seats f
         assert.equal(view.queryByRole("navigation", { name: "Split Gas role" }), null);
         assert.equal(view.queryByText("Offer transportation to people who need a ride."), null);
         view.getByLabelText("Where are you leaving from?");
-        view.getByRole("button", { name: "Split the cost" });
+        view.getByRole("button", { name: "Split Gas" });
         await fillOfferRoute(view);
         await publishOffer(view, writes);
         const createAnother = await view.findByRole("link", { name: "Create another" });
