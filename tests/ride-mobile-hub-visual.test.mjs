@@ -82,7 +82,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
 
   const actions = cssRule(css, ".page-banner__actions--ride");
   assert.match(actions, /grid-template-columns:\s*1fr 1fr/);
-  assert.match(css, /\.page-banner__actions--ride \.ride-banner-action--wide/);
+  assert.doesNotMatch(css, /ride-banner-action--wide/);
   assert.match(css, /min-height:\s*52px/);
   assert.match(css, /\.ride-button img/);
   const button = cssRule(css, ".ride-button");

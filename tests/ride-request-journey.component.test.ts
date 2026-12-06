@@ -99,7 +99,11 @@ function ownerRequest(overrides: Record<string, unknown> = {}) {
 }
 
 /** Stubs the HTTP surface the request page reads and records every write it makes. */
-function transportRoutes(calls: RecordedCall[], manage: unknown) {
+function transportRoutes(
+  calls: RecordedCall[],
+  manage: unknown,
+  patchError: { status: number; code: string; message: string } | null = null,
+) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
@@ -118,8 +122,14 @@ function transportRoutes(calls: RecordedCall[], manage: unknown) {
       return Response.json({ items: [], nextCursor: null });
     if (method === "POST" && url.pathname.endsWith("/api/v1/rides/requests"))
       return Response.json(ownerRequest({ id: "req-new" }));
-    if (method === "PATCH" && url.pathname.includes("/api/v1/rides/requests/"))
+    if (method === "PATCH" && url.pathname.includes("/api/v1/rides/requests/")) {
+      if (patchError)
+        return Response.json(
+          { error: { code: patchError.code, message: patchError.message } },
+          { status: patchError.status },
+        );
       return Response.json(ownerRequest());
+    }
     return Response.json({ code: "NOT_FOUND", message: "not stubbed" }, { status: 404 });
   };
 }
@@ -134,6 +144,7 @@ async function withRequestPage(
     readonly requestId?: string;
     readonly manage?: unknown;
     readonly geolocation?: Geolocation;
+    readonly patchError?: { status: number; code: string; message: string };
   },
   run: (view: View, calls: RecordedCall[]) => Promise<void>,
 ) {
@@ -176,7 +187,11 @@ async function withRequestPage(
       },
     },
   });
-  globalThis.fetch = transportRoutes(calls, options.manage ?? null) as typeof fetch;
+  globalThis.fetch = transportRoutes(
+    calls,
+    options.manage ?? null,
+    options.patchError ?? null,
+  ) as typeof fetch;
   try {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", {
@@ -723,6 +738,111 @@ test("editing a HOOMA Places pickup keeps its direction fixed and sends neither 
     assert.equal("pickupLocation" in (calls[0]?.body ?? {}), false);
     assert.equal("endpointPolicy" in (calls[0]?.body ?? {}), false);
   });
+});
+
+const hoomaPlaceDestinationEdit = {
+  context: "GENERAL",
+  endpointPolicy: "HOOMA_PLACE_DESTINATION",
+  destination: {
+    type: "PLACE",
+    placeId: approvedPlace.id,
+    name: approvedPlace.name,
+    city: approvedPlace.city,
+    houma: approvedPlace.houma,
+    address: approvedPlace.address,
+    latitude: approvedPlace.latitude,
+    longitude: approvedPlace.longitude,
+    status: "APPROVED",
+  },
+  pickupAreaLabel: "Menzah",
+  pickupLocation: null,
+};
+
+test("editing a HOOMA Places destination keeps Ride To fixed and sends neither pickup nor policy", async () => {
+  const manage = ownerRequest(hoomaPlaceDestinationEdit);
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByText("RIDE TO HOOMA PLACES");
+    assert.equal(view.queryByRole("navigation", { name: "HOOMA Places direction" }), null);
+    view.getByText("Ride To HOOMA Places", { selector: "strong" });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal("pickupLocation" in (calls[0]?.body ?? {}), false);
+    assert.equal("endpointPolicy" in (calls[0]?.body ?? {}), false);
+    assert.deepEqual(calls[0]?.body?.destination, { type: "PLACE", placeId: approvedPlace.id });
+  });
+});
+
+test("a server refusal on a HOOMA Places edit is shown and the stored destination stays in the form", async () => {
+  const manage = ownerRequest(hoomaPlaceDestinationEdit);
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage,
+      patchError: {
+        status: 400,
+        code: "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+        message:
+          "A Ride To HOOMA Places destination must be an approved HOOMA place or a published Event",
+      },
+    },
+    async (view, calls) => {
+      await view.findByText("RIDE TO HOOMA PLACES");
+      submitForm(view);
+      await view.findByText(/must be an approved HOOMA place or a published Event/);
+      assert.equal(calls.length, 1, "the refused save was sent once and not retried");
+      assert.equal(
+        view.getByRole("button", { name: "Save Ride request" }).hasAttribute("disabled"),
+        false,
+      );
+    },
+  );
+});
+
+test("a Pick Me Up replacement refused by the server keeps the request unchanged and shows the refusal", async () => {
+  const manage = ownerRequest(pickMeUpEdit);
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage,
+      geolocation: "manual",
+      patchError: {
+        status: 400,
+        code: "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+        message:
+          "A Pick Me Up pickup must be the requester's current location with map coordinates",
+      },
+    },
+    async (view, calls) => {
+      clickButton(view, await replaceCurrentLocationButton(view));
+      resolveFix(view, 0, secondFix);
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await view.findByText(/current location with map coordinates/);
+      assert.equal(calls.length, 1);
+      assert.deepEqual(calls[0]?.body?.pickupLocation, {
+        label: "Current location",
+        latitude: secondFix.latitude,
+        longitude: secondFix.longitude,
+      });
+    },
+  );
+});
+
+test("a timed-out re-acquisition on a Pick Me Up edit shows its own message and keeps the stored point", async () => {
+  const manage = ownerRequest(pickMeUpEdit);
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage, geolocation: "manual" },
+    async (view, calls) => {
+      clickButton(view, await replaceCurrentLocationButton(view));
+      failFix(view, 0, 3);
+      await view.findByText(/took too long/);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal("pickupLocation" in (calls[0]?.body ?? {}), false, "the stored point is kept");
+    },
+  );
 });
 
 const DOCUMENT_POSITION_FOLLOWING = 4;

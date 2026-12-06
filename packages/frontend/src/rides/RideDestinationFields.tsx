@@ -15,7 +15,7 @@ const OsmLocationPicker = lazy(() =>
 type DestinationChange = (destination: DestinationFormState) => void;
 
 /** A map point confirmed with the existing picker. Destinations and stadium pickups both store this. */
-export type ConfirmedMapPoint = { readonly latitude: number; readonly longitude: number };
+type ConfirmedMapPoint = { readonly latitude: number; readonly longitude: number };
 
 /**
  * The one destination control for a Ride request or offer. Its policy selects the endpoint rules:

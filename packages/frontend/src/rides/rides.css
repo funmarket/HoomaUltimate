@@ -63,10 +63,6 @@
   padding: 18px 12px 10px;
 }
 
-.page-banner__actions--ride .ride-banner-action--wide {
-  grid-column: 1 / -1;
-}
-
 .ride-privacy-chip {
   justify-self: center;
   display: inline-flex;
@@ -440,14 +436,6 @@
   color: var(--ride-text-muted);
   font-size: 0.95rem;
   line-height: 1.4;
-}
-
-.ride-context-selector {
-  border-color: color-mix(in srgb, var(--ride-sky-silver) 30%, transparent);
-}
-
-.ride-context-selector legend {
-  padding-inline: 4px;
 }
 
 .ride-segmented {
