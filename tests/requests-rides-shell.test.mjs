@@ -81,7 +81,8 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.match(rideDestinationFields, /RideApprovedPlaceSelect/);
   assert.match(rideApprovedPlaceSelect, /placesApi\s*\.\s*list\(\)/);
   assert.doesNotMatch(rideDestinationFields, /publicPlay\(\)/);
-  assert.match(rideDestinationFields, /destination\.type !== "EVENT"/);
+  // A stored Published event keeps its own selector in the ordinary destination until it is replaced.
+  assert.match(rideDestinationFields, /destination\.type === "EVENT"/);
   assert.match(rideDestinationFields, /destination\.type !== "PLACE"/);
   assert.doesNotMatch(
     rideDestinationFields,
