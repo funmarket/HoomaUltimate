@@ -39,7 +39,6 @@ import { RidePolicyError } from "../domain/ride-policy.js";
 import type {
   RideMeetingPointRepository,
   RideOfferCreateRecord,
-  RideOfferJourneyState,
   RideOfferListInput,
   RideOfferForOwnerRecord,
   RideOfferRepository,
@@ -59,7 +58,6 @@ import type {
 } from "./ride-vehicle-photo.repository.js";
 import type {
   RideRequestCreateRecord,
-  RideRequestJourneyState,
   RideRequestListInput,
   RideRequestRepository,
   RideRequestUpdateRecord,

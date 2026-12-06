@@ -539,6 +539,7 @@ test("a Match Day request keeps MATCHDAY context with no context selector", asyn
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText(/Ride context:/), null, "no fixed-context explanation");
     // A typed stadium name has no map point yet: the form asks for the MAP confirmation and sends nothing.
+    rtl.fireEvent.change(view.getByLabelText("Destination"), { target: { value: "CUSTOM" } });
     submitForm(view);
     await view.findByText(/Confirm the stadium on the map/);
     assert.equal(calls.length, 0, "no request is sent without a confirmed stadium");
@@ -1008,5 +1009,87 @@ test("a rapid repeated submit sends one create request", async () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     const creates = calls.filter((call) => call.path.endsWith("/api/v1/rides/requests"));
     assert.equal(creates.length, 1, "a second submit while saving must not write again");
+  });
+});
+
+test("reselecting the active HOOMA Places option keeps the chosen approved place", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=hooma-places" },
+    async (view, calls) => {
+      const select = (await view.findByLabelText("Approved place")) as HTMLSelectElement;
+      await view.findByRole("option", { name: new RegExp(approvedPlace.name) });
+      rtl.fireEvent.change(select, { target: { value: approvedPlace.id } });
+      clickButton(view, "Approved place");
+      assert.equal(
+        (view.getByLabelText("Approved place") as HTMLSelectElement).value,
+        approvedPlace.id,
+        "choosing the active option must not clear the place",
+      );
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.destination, { type: "PLACE", placeId: approvedPlace.id });
+    },
+  );
+});
+
+test("reselecting the active Match Day direction keeps the typed stadium venue", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    rtl.fireEvent.change(await view.findByLabelText("Destination"), {
+      target: { value: "CUSTOM" },
+    });
+    const stadium = (await view.findByLabelText("Stadium name or location")) as HTMLInputElement;
+    rtl.fireEvent.change(stadium, { target: { value: "Stade Olympique" } });
+    clickButton(view, "To The Game");
+    assert.equal(
+      (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
+      "Stade Olympique",
+      "choosing the active direction must not clear the stadium",
+    );
+  });
+});
+
+test("a real venue switch clears only the venue and keeps the note and passenger count", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    rtl.fireEvent.change(await view.findByLabelText("Note"), {
+      target: { value: "Meet at gate B" },
+    });
+    rtl.fireEvent.change(view.getByLabelText("Passengers"), { target: { value: "2" } });
+    rtl.fireEvent.change(view.getByLabelText("Destination"), { target: { value: "CUSTOM" } });
+    rtl.fireEvent.change(await view.findByLabelText("Stadium name or location"), {
+      target: { value: "Stade Olympique" },
+    });
+    rtl.fireEvent.change(view.getByLabelText("Destination"), { target: { value: "PLACE" } });
+    assert.equal(
+      view.queryByLabelText("Stadium name or location"),
+      null,
+      "the stadium text belonged to the replaced venue and is gone with it",
+    );
+    assert.equal((view.getByLabelText("Note") as HTMLInputElement).value, "Meet at gate B");
+    assert.equal((view.getByLabelText("Passengers") as HTMLInputElement).value, "2");
+  });
+});
+
+test("a Match Day To The Game request starts on HOOMA Pitches on its first render", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    await view.findByLabelText("Select football pitch");
+    assert.equal((view.getByLabelText("Destination") as HTMLSelectElement).value, "PLACE");
+    assert.equal(view.queryByLabelText("Stadium name or location"), null);
+  });
+});
+
+test("a stored To The Game stadium keeps its direction and venue over the create defaults", async () => {
+  const manage = ownerRequest({
+    context: "MATCHDAY",
+    matchDayLeg: "TO_GAME",
+    destination: { type: "CUSTOM", label: "Stade Olympique" },
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view) => {
+    await view.findByText("TO THE GAME");
+    assert.equal((view.getByLabelText("Destination") as HTMLSelectElement).value, "CUSTOM");
+    assert.equal(
+      (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
+      "Stade Olympique",
+    );
+    assert.equal(view.queryByLabelText("Select football pitch"), null);
   });
 });

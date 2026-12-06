@@ -39,6 +39,7 @@ import {
   errorMessage,
   emptyDestination,
   toIsoDateTime,
+  type DestinationFormState,
 } from "./ride-view-model";
 
 type RideRequestAudienceChoice = "GLOBAL" | "ONE" | "ALL_CURRENT" | "SAVED";
@@ -247,6 +248,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickMeUpMessage("");
   }
   function chooseDirection(next: "TO" | "FROM") {
+    if (next === direction) return;
     setDirection(next);
     setDestination(next === "TO" ? { ...emptyDestination, type: "PLACE" } : emptyDestination);
     choosePickupMode(next === "FROM" && (hoomaPlaces || matchDayRide) ? "PLACE" : "MANUAL");
@@ -302,7 +304,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickMeUpCandidate(null);
     setPickMeUpStatus("idle");
   }
-  const [destination, setDestination] = useState(emptyDestination);
+  // A new Match Day To The Game or HOOMA Places To ride starts on its first venue, not an empty choice.
+  const [destination, setDestination] = useState<DestinationFormState>(() =>
+    !editing &&
+    (shortcut === "match-day" ||
+      shortcutEndpointPolicy(shortcut, "TO") === "HOOMA_PLACE_DESTINATION")
+      ? { ...emptyDestination, type: "PLACE" }
+      : emptyDestination,
+  );
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
   // The typed Match Day stadium text is private until a map point is confirmed; the public area is separate.
@@ -404,7 +413,6 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setPickupMode(request.pickupEventId ? "EVENT" : request.pickupPlaceId ? "PLACE" : "MANUAL");
         setPickupAreaLabel(request.pickupAreaLabel);
         setPickupLocation(request.pickupLocation ?? null);
-        setStadiumPickupText(request.pickupLocation?.label ?? "");
         setStadiumPickupText(request.pickupLocation?.label ?? "");
         setPickupPlaceId(request.pickupPlaceId ?? "");
         setPickupEventId(request.pickupEventId ?? "");

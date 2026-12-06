@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import type { RideDestinationInput } from "@hooma/contracts/rides";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
@@ -13,6 +13,17 @@ const OsmLocationPicker = lazy(() =>
 );
 
 type DestinationChange = (destination: DestinationFormState) => void;
+
+/**
+ * The one venue-choice transition. Choosing the active option keeps its value; a real switch keeps
+ * nothing that belonged to the previous option. Every venue choice in a destination uses it.
+ */
+function switchVenue(
+  current: DestinationFormState,
+  next: DestinationFormState["type"],
+): DestinationFormState {
+  return current.type === next ? current : { ...emptyDestination, type: next };
+}
 
 /** A map point confirmed with the existing picker. Destinations and stadium pickups both store this. */
 type ConfirmedMapPoint = { readonly latitude: number; readonly longitude: number };
@@ -89,11 +100,12 @@ function FootballScopedDestination({
           { id: "ADDRESS", title: label },
           { id: "EVENT", title: "Watch football event" },
         ]}
-        onSelect={(id) =>
+        onSelect={(id) => {
+          if ((id === "EVENT") === isEvent) return;
           onChange(
             id === "EVENT" ? { ...emptyDestination, type: "EVENT" } : { ...emptyDestination },
-          )
-        }
+          );
+        }}
       />
       {isEvent ? (
         <RideEventSelect
@@ -122,11 +134,6 @@ function PlaceOrEventDestination({
   readonly onChange: DestinationChange;
 }) {
   const type = destination.type === "EVENT" ? "EVENT" : "PLACE";
-  useEffect(() => {
-    if (destination.type !== "PLACE" && destination.type !== "EVENT") {
-      onChange({ ...emptyDestination, type: "PLACE" });
-    }
-  }, [destination.type, onChange]);
 
   return (
     <>
@@ -137,9 +144,7 @@ function PlaceOrEventDestination({
           { id: "PLACE", title: "Approved place" },
           { id: "EVENT", title: "Published event" },
         ]}
-        onSelect={(id) =>
-          onChange({ ...emptyDestination, type: id === "EVENT" ? "EVENT" : "PLACE" })
-        }
+        onSelect={(id) => onChange(switchVenue(destination, id === "EVENT" ? "EVENT" : "PLACE"))}
       />
       {type === "EVENT" ? (
         <RideEventSelect
@@ -175,10 +180,7 @@ function PitchOrStadiumDestination({
         <select
           value={destination.type}
           onChange={(event) =>
-            onChange({
-              ...emptyDestination,
-              type: event.target.value as RideDestinationInput["type"],
-            })
+            onChange(switchVenue(destination, event.target.value as RideDestinationInput["type"]))
           }
         >
           <option value="PLACE">HOOMA Pitches</option>
