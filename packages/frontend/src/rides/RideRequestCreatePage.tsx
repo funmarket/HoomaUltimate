@@ -133,22 +133,55 @@ function eventAreaLabel(eventItem: PublicEvent): string {
   return eventItem.place?.houma ?? eventItem.place?.city ?? eventItem.venueName ?? eventItem.title;
 }
 
-/** Each shortcut's purpose, shown once in the page header as the design specification describes. */
-const SHORTCUT_SUBTITLE = new Map<string, string>([
+/** Each shortcut's title, eyebrow and purpose in the page header, as the Drive design specification names them. */
+const REQUEST_SHORTCUT_COPY = new Map<
+  string,
+  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
+>([
   [
     "match-day",
-    "Travel to a football venue or request a pickup from one. The chosen direction changes only the football endpoint.",
+    {
+      title: "Match Day Ride",
+      eyebrow: "FOOTBALL JOURNEYS",
+      purpose:
+        "Travel to a football venue or request a pickup from one. The chosen direction changes only the football endpoint.",
+    },
   ],
-  ["hooma-places", "Travel to an existing HOOMA place or request a pickup from one."],
+  [
+    "hooma-places",
+    {
+      title: "HOOMA Places",
+      eyebrow: "CANONICAL DESTINATIONS AND PICKUPS",
+      purpose:
+        "Travel to an existing HOOMA place or request pickup from one. Published Events are also eligible.",
+    },
+  ],
   [
     "split-gas",
-    "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
+    {
+      title: "Split Gas",
+      eyebrow: "FUEL-SHARING JOURNEY",
+      purpose:
+        "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
+    },
   ],
   [
     "pick-me-up",
-    "Request a ride from wherever you are now. The pickup is always freshly acquired from the device.",
+    {
+      title: "Pick Me Up",
+      eyebrow: "CURRENT LOCATION ONLY",
+      purpose:
+        "Request a ride from wherever you are now. The pickup is always freshly acquired from the device.",
+    },
   ],
 ]);
+/** The ordinary passenger request (Request a Ride), including a football-scoped or general entry. */
+const ORDINARY_REQUEST_COPY = {
+  title: "Request a Ride",
+  eyebrow: "PASSENGER REQUEST",
+  purpose:
+    "Find a lift to a destination. General transportation is available without a separate Anywhere Ride homepage card.",
+} as const;
 
 /** New Split Gas requests start as a CASH contribution with an empty amount. Requests carry no basis. */
 const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState = {
@@ -184,6 +217,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     ...(rideContext ? { context: rideContext } : {}),
     ...(shortcut ? { shortcut } : {}),
   }).toString()}`;
+  const requestCopy = REQUEST_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_REQUEST_COPY;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
   const [pickupMode, setPickupMode] = useState<PickupMode>("MANUAL");
   const [pickupPlaceId, setPickupPlaceId] = useState("");
@@ -329,7 +363,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           ]
         : [];
   const placeSource = matchDayRide ? ("pitches" as const) : ("places" as const);
-  const placeLabel = matchDayRide ? "HOOMA pitch" : "Approved place";
+  const placeLabel = matchDayRide ? "Select football pitch" : "Approved place";
   const eventSource = matchDayRide ? ("watch" as const) : ("published" as const);
   const eventLabelText = matchDayRide ? "Watch football event" : "Published event";
 
@@ -763,7 +797,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         ) : null}
       </>
     ) : null;
-  // Specialized journeys name their own journey; ordinary Ride requests keep the TRIP heading.
+  // A venue journey names its direction; Pick Me Up and the ordinary request need no journey heading.
   const journeyEyebrow = pickMeUp
     ? null
     : venueShortcut
@@ -774,7 +808,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         : hoomaPlaces
           ? "PICK UP FROM HOOMA PLACES"
           : "OFF THE GAME"
-      : "TRIP";
+      : null;
 
   if (editing && loadingExisting) {
     return (
@@ -796,18 +830,12 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
-          eyebrow={
-            editing
-              ? "MY REQUESTS"
-              : shortcut === "match-day"
-                ? "TAKE ME TO THE GAME"
-                : "PASSENGER REQUEST"
-          }
-          title={editing ? "Edit Ride request" : "Request a Ride"}
+          eyebrow={editing ? "MY REQUESTS" : requestCopy.eyebrow}
+          title={editing ? "Edit Ride request" : requestCopy.title}
           body={
             editing
               ? "Update your Ride request. Changes appear wherever this request is shown."
-              : (SHORTCUT_SUBTITLE.get(shortcut) ?? "Tell others where and when you need a ride.")
+              : requestCopy.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "Browse offers"}
@@ -910,6 +938,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 destination={destination}
                 onChange={setDestination}
                 destinationPolicy={destinationPolicy}
+                footballScoped={
+                  rideContext === "MATCHDAY" && !matchDayRide && !hoomaPlaces && !pickMeUp
+                }
+                destinationLabel={
+                  shortcut === "pick-me-up" || shortcut === "split-gas"
+                    ? "Where are you going?"
+                    : undefined
+                }
               />
               {venueShortcut ? ordinaryPickup : null}
               <label className="ride-field">
@@ -1058,7 +1094,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   : "Creating..."
                 : editing
                   ? "Save Ride request"
-                  : "Create Ride request"}
+                  : "Request a Ride"}
             </button>
           </form>
         )}

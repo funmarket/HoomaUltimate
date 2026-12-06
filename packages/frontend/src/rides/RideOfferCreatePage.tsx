@@ -31,17 +31,46 @@ import {
 } from "./ride-view-model";
 
 /**
- * Presentation-only guidance from a Drive shortcut marker. It changes the copy shown on a new
- * GENERAL offer, never the form rules or the server contract.
+ * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
+ * a new offer. It never changes the form rules or the server contract.
  */
-const SHORTCUT_SUBTITLE = new Map<string, string>([
-  ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
-  ["ride-services", "Offer transportation to people who need a ride."],
+const OFFER_SHORTCUT_COPY = new Map<
+  string,
+  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
+>([
+  [
+    "on-my-way",
+    {
+      title: "On My Way",
+      eyebrow: "ALREADY-PLANNED JOURNEY",
+      purpose: "You are already planning a journey. Share the seats you have available for it.",
+    },
+  ],
+  [
+    "ride-services",
+    {
+      title: "Offer Ride Services",
+      eyebrow: "GENERAL TRANSPORTATION OFFER",
+      purpose: "Offer transportation to people who need a ride.",
+    },
+  ],
   [
     "split-gas",
-    "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
+    {
+      title: "Split Gas",
+      eyebrow: "FUEL-SHARING JOURNEY",
+      purpose:
+        "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
+    },
   ],
 ]);
+/** The ordinary driver offer (Offer Seats). */
+const ORDINARY_OFFER_COPY = {
+  title: "Offer Seats",
+  eyebrow: "DRIVER OFFER",
+  purpose:
+    "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",
+} as const;
 
 /** New Split Gas offers start as a CASH total contribution; the amount stays empty for the driver to enter. */
 const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState = {
@@ -60,9 +89,9 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [shortcut] = useState(shortcutFromQuery);
-  // These shortcuts name their own journey: no generic TRIP heading, and their own origin and destination prompts.
-  const isOnMyWay = shortcut === "on-my-way";
-  const specializedJourney = isOnMyWay || shortcut === "ride-services";
+  // Each shortcut names its own journey: its own copy and origin and destination prompts.
+  const offerCopy = OFFER_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_OFFER_COPY;
+  const destinationPrompt = shortcut === "" ? "Address or approved place" : "Where are you going?";
   // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
   const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
@@ -256,13 +285,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
-          eyebrow={editing ? "MY OFFERS" : "OFFER A RIDE"}
-          title={editing ? "Edit Ride offer" : "Create a Ride offer"}
+          eyebrow={editing ? "MY OFFERS" : offerCopy.eyebrow}
+          title={editing ? "Edit Ride offer" : offerCopy.title}
           body={
             editing
               ? "Update your Ride offer. Passengers who have already joined stay attached to it."
-              : (SHORTCUT_SUBTITLE.get(shortcut) ??
-                "Choose an optional vehicle photo before publishing the Ride offer.")
+              : offerCopy.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
@@ -337,9 +365,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               />
             ) : null}
             <section className="ride-form-section">
-              {specializedJourney ? null : <p className="eyebrow">TRIP</p>}
               <label className="ride-field">
-                <span>{isOnMyWay ? "Where are you leaving from?" : "Origin area"}</span>
+                <span>
+                  {shortcut === "split-gas" ? "Address or place" : "Where are you leaving from?"}
+                </span>
                 <input
                   value={originAreaLabel}
                   onChange={(event) => setOriginAreaLabel(event.target.value)}
@@ -362,11 +391,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               <RideDestinationFields
                 destination={destination}
                 onChange={setDestination}
+                footballScoped={rideContext === "MATCHDAY"}
                 publicMapNotice
-                destinationLabel={isOnMyWay ? "Where are you going?" : "Address or approved place"}
+                destinationLabel={destinationPrompt}
               />
               <label className="ride-field">
-                <span>Departure time</span>
+                <span>Departure</span>
                 <input
                   type="datetime-local"
                   value={departureAt}
@@ -378,7 +408,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             <section className="ride-form-section">
               <p className="eyebrow">SEATS</p>
               <label className="ride-field">
-                <span>Total seats</span>
+                <span>Available seats</span>
                 <input
                   type="number"
                   min="1"
@@ -464,7 +494,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   : "Creating..."
                 : editing
                   ? "Save Ride offer"
-                  : "Create Ride offer"}
+                  : "Publish offer"}
             </button>
           </form>
         )}

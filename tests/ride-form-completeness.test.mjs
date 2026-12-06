@@ -195,14 +195,12 @@ test("On My Way and Offer Ride Services are GENERAL offer presets over the ordin
     "Offer Ride Services must link to the existing offer create page with GENERAL context",
   );
   // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
-  assert.ok(offerCreatePage.includes("SHORTCUT_SUBTITLE"));
-  assert.ok(offerCreatePage.includes('["on-my-way",'));
+  assert.ok(offerCreatePage.includes("OFFER_SHORTCUT_COPY"));
+  assert.ok(offerCreatePage.includes('"on-my-way",'));
   assert.ok(offerCreatePage.includes('"ride-services",'));
   assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
   // Specialized journeys name their own journey: no generic TRIP heading over On My Way or Ride Services.
-  assert.ok(
-    offerCreatePage.includes('{specializedJourney ? null : <p className="eyebrow">TRIP</p>}'),
-  );
+  assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
   assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
   assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);
@@ -220,7 +218,7 @@ test("Split Gas is a GENERAL fuel-contribution shortcut into the existing offer 
     assert.ok(source.includes('href: "/rides/offers/new?context=GENERAL&shortcut=split-gas"'));
     assert.ok(source.includes('href: "/rides/request?context=GENERAL&shortcut=split-gas"'));
     assert.ok(source.includes('shortcut === "split-gas" && !editing'));
-    assert.match(source, /"split-gas",\s*"/);
+    assert.match(source, /"split-gas",\s*\{/);
   }
   // New Split Gas offers: CASH, TOTAL basis, empty amount. Requests: CASH, no basis.
   assert.ok(

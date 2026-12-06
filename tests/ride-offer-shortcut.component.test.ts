@@ -87,8 +87,8 @@ test("an On My Way offer asks no ride-type question and shows its guidance", asy
 test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere choice", async () => {
   await withOfferCreatePage("", async (view) => {
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
-    assert.ok(view.getByText("TRIP"));
-    assert.ok(view.getByLabelText("Origin area"));
+    assert.equal(view.queryByText("TRIP"), null, "the ordinary offer has no generic TRIP heading");
+    assert.ok(view.getByLabelText("Where are you leaving from?"));
   });
 });
 
@@ -102,6 +102,6 @@ test("On My Way and Ride Services drop the generic TRIP heading and name their o
   await withOfferCreatePage("?context=GENERAL&shortcut=ride-services", async (view) => {
     assert.equal(view.queryByText("TRIP"), null, "Ride Services has no generic TRIP heading");
     assert.ok(view.getByText("Offer transportation to people who need a ride."));
-    view.getByLabelText("Origin area");
+    view.getByLabelText("Where are you leaving from?");
   });
 });

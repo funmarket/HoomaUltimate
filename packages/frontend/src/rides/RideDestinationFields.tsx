@@ -26,6 +26,7 @@ export function RideDestinationFields({
   destination,
   onChange,
   destinationPolicy,
+  footballScoped = false,
   publicMapNotice = false,
   destinationLabel = "Address or approved place",
 }: {
@@ -33,15 +34,26 @@ export function RideDestinationFields({
   readonly onChange: DestinationChange;
   /** "placeOrEvent": a HOOMA Places endpoint. "pitchOrStadium": a Match Day To The Game venue. */
   readonly destinationPolicy?: "placeOrEvent" | "pitchOrStadium" | undefined;
+  /** A football-scoped (MATCHDAY) ordinary entry also offers its eligible Watch football event. */
+  readonly footballScoped?: boolean;
   /** Ride offers publish their confirmed destination on the public map; requests do not. */
   readonly publicMapNotice?: boolean;
   /** The ordinary field's prompt, when a shortcut words the same endpoint differently. */
-  readonly destinationLabel?: string;
+  readonly destinationLabel?: string | undefined;
 }) {
   if (destinationPolicy === "placeOrEvent")
     return <PlaceOrEventDestination destination={destination} onChange={onChange} />;
   if (destinationPolicy === "pitchOrStadium")
     return <PitchOrStadiumDestination destination={destination} onChange={onChange} />;
+  if (footballScoped)
+    return (
+      <FootballScopedDestination
+        destination={destination}
+        onChange={onChange}
+        publicMapNotice={publicMapNotice}
+        label={destinationLabel}
+      />
+    );
   return (
     <OrdinaryDestination
       destination={destination}
@@ -49,6 +61,56 @@ export function RideDestinationFields({
       publicMapNotice={publicMapNotice}
       label={destinationLabel}
     />
+  );
+}
+
+/**
+ * An ordinary destination inside a football-scoped entry: the address or approved place field,
+ * or one eligible Watch football event. The address field and its MAP action are unchanged.
+ */
+function FootballScopedDestination({
+  destination,
+  onChange,
+  publicMapNotice,
+  label,
+}: {
+  readonly destination: DestinationFormState;
+  readonly onChange: DestinationChange;
+  readonly publicMapNotice: boolean;
+  readonly label: string;
+}) {
+  const isEvent = destination.type === "EVENT";
+  return (
+    <>
+      <RideChoiceSwitch
+        label="Football destination"
+        selectedId={isEvent ? "EVENT" : "ADDRESS"}
+        options={[
+          { id: "ADDRESS", title: label },
+          { id: "EVENT", title: "Watch football event" },
+        ]}
+        onSelect={(id) =>
+          onChange(
+            id === "EVENT" ? { ...emptyDestination, type: "EVENT" } : { ...emptyDestination },
+          )
+        }
+      />
+      {isEvent ? (
+        <RideEventSelect
+          source="watch"
+          label="Watch football event"
+          value={destination.eventId}
+          onChange={(eventItem) => onChange({ ...destination, eventId: eventItem?.id ?? "" })}
+        />
+      ) : (
+        <OrdinaryDestination
+          destination={destination}
+          onChange={onChange}
+          publicMapNotice={publicMapNotice}
+          label={label}
+        />
+      )}
+    </>
   );
 }
 
@@ -119,9 +181,9 @@ function PitchOrStadiumDestination({
             })
           }
         >
-          <option value="CUSTOM">Stadium</option>
-          <option value="EVENT">Watch football event</option>
           <option value="PLACE">HOOMA Pitches</option>
+          <option value="EVENT">Watch football event</option>
+          <option value="CUSTOM">Stadium</option>
         </select>
       </label>
       {destination.type === "EVENT" ? (
@@ -135,7 +197,7 @@ function PitchOrStadiumDestination({
       {destination.type === "PLACE" ? (
         <RideApprovedPlaceSelect
           source="pitches"
-          label="HOOMA pitch"
+          label="Select football pitch"
           value={destination.placeId}
           onChange={(place) => onChange({ ...destination, placeId: place?.id ?? "" })}
         />

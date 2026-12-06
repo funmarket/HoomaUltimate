@@ -235,7 +235,9 @@ function submitForm(view: View) {
 }
 
 async function fillDestination(view: View) {
-  const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
+  const input = (await view.findByLabelText(
+    /Address or approved place|Where are you going\?/,
+  )) as HTMLInputElement;
   rtl.fireEvent.change(input, { target: { value: "Stade Olympique" } });
 }
 
@@ -469,7 +471,11 @@ test("a Watch football event pickup is offered for Off The Game and sent as an E
     const eventSelect = (await view.findByLabelText("Watch football event")) as HTMLSelectElement;
     await view.findByRole("option", { name: /Derby Night/ });
     rtl.fireEvent.change(eventSelect, { target: { value: watchEvent.id } });
-    assert.equal(view.queryByLabelText("HOOMA pitch"), null, "the pitch selector is replaced");
+    assert.equal(
+      view.queryByLabelText("Select football pitch"),
+      null,
+      "the pitch selector is replaced",
+    );
 
     await fillDestination(view);
     submitForm(view);
@@ -495,7 +501,7 @@ test("a Pick Me Up request asks no ride-type question, shows no public-map notic
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText(/visible on the public map/), null);
     const locate = view.getByRole("button", { name: "Use my current location" });
-    const destination = view.getByLabelText("Address or approved place");
+    const destination = view.getByLabelText(/Address or approved place|Where are you going\?/);
     assert.ok(
       locate.compareDocumentPosition(destination) & 4,
       "Current Location must come before the destination field",
@@ -524,7 +530,7 @@ test("a persisted Match Day leg keeps MATCHDAY context and offers no context cha
     pickupLocation: { label: "North Pitch, 1 Road", latitude: 36.84, longitude: 10.2 },
   });
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
-    await view.findByLabelText("HOOMA pitch");
+    await view.findByLabelText("Select football pitch");
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(
       view.queryByRole("navigation", { name: "Match Day direction" }),
@@ -558,13 +564,13 @@ test("editing a stored Off The Game pitch pickup restores its pitch control and 
     pickupAreaLabel: "Menzah",
   });
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
-    await view.findByLabelText("HOOMA pitch");
+    await view.findByLabelText("Select football pitch");
     assert.equal(
       view.getByRole("button", { name: "HOOMA Pitches" }).getAttribute("aria-pressed"),
       "true",
     );
     clickButton(view, "Stadium");
-    assert.equal(view.queryByLabelText("HOOMA pitch"), null);
+    assert.equal(view.queryByLabelText("Select football pitch"), null);
     // The stale pitch reference and point are gone; a stadium pickup needs its MAP confirmation first.
     submitForm(view);
     await view.findByText(/Confirm the stadium pickup on the map/);
@@ -616,7 +622,9 @@ test("Create another from a Pick Me Up request keeps the shortcut and starts wit
 
 test("an approved place chosen in the address field keeps its canonical reference", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
-    const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
+    const input = (await view.findByLabelText(
+      /Address or approved place|Where are you going\?/,
+    )) as HTMLInputElement;
     rtl.fireEvent.focusIn(input);
     rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
     assert.match(input.value, /Cafe Thirteen/);
@@ -628,7 +636,9 @@ test("an approved place chosen in the address field keeps its canonical referenc
 
 test("editing the selected place text clears its canonical reference and sends an ordinary address", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
-    const input = (await view.findByLabelText("Address or approved place")) as HTMLInputElement;
+    const input = (await view.findByLabelText(
+      /Address or approved place|Where are you going\?/,
+    )) as HTMLInputElement;
     rtl.fireEvent.focusIn(input);
     rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
     rtl.fireEvent.change(input, { target: { value: "Ariana market" } });
@@ -863,12 +873,12 @@ test("specialized journeys name themselves and drop the generic TRIP heading", a
   });
 });
 
-test("an ordinary Ride request keeps TRIP and lists its pickup area before the destination", async () => {
+test("an ordinary Ride request has no generic TRIP heading and lists its pickup area before the destination", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
-    assert.ok(view.getByText("TRIP"));
+    assert.equal(view.queryByText("TRIP"), null);
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     const pickupArea = view.getByLabelText("Pickup area");
-    const destination = view.getByLabelText("Address or approved place");
+    const destination = view.getByLabelText(/Address or approved place|Where are you going\?/);
     assert.ok(
       pickupArea.compareDocumentPosition(destination) & DOCUMENT_POSITION_FOLLOWING,
       "pickup area precedes the destination",
@@ -880,7 +890,7 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
     clickButton(view, "Off The Game");
     const venue = view.getByRole("navigation", { name: "Off The Game pickup" });
-    const destination = view.getByLabelText("Address or approved place");
+    const destination = view.getByLabelText(/Address or approved place|Where are you going\?/);
     assert.ok(
       venue.compareDocumentPosition(destination) & DOCUMENT_POSITION_FOLLOWING,
       "the pickup venue precedes the destination",
