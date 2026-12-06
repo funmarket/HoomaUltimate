@@ -269,6 +269,70 @@ test("expiry while a reply waits: accept is refused, and the worker closes the r
   });
 });
 
+/** Holds the request row lock while real time passes the request deadline, then releases it. */
+async function holdThroughDeadline(requestId: string, writer: () => Promise<Response>) {
+  const deadline = new Date(Date.now() + 2_500);
+  await db.rideRequest.update({ where: { id: requestId }, data: { expiresAt: deadline } });
+  const held = await holdLocks(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "RideRequest" WHERE id = ${requestId} FOR UPDATE`;
+  });
+  // The write starts while the request is still open and unexpired, then blocks on the lock.
+  const pending = writer();
+  await waitForBlocked(1);
+  assert.ok(Date.now() < deadline.getTime(), "writer must have started before the deadline");
+  await new Promise((resolve) => setTimeout(resolve, deadline.getTime() - Date.now() + 200));
+  await held.release();
+  return pending;
+}
+
+test("a reply that waits on the lock through the deadline is refused and persists nothing", async () => {
+  await withServer(async (base) => {
+    const s = await scenario(base, "GLOBAL");
+    const late = await register(base, `lateexp${Date.now().toString(36)}${counter++}`);
+    try {
+      const result = await holdThroughDeadline(s.requestId, () => lift(s, base, late, ""));
+      assert.equal(result.status, 409);
+      assert.equal(await errorCode(result), "RIDE_REQUEST_NOT_MUTABLE");
+      assert.equal(
+        await db.rideRequestLiftResponse.count({
+          where: { rideRequestId: s.requestId, responderUserId: late.userId },
+        }),
+        0,
+      );
+      assert.deepEqual(
+        { response: (await persisted(s)).response, request: (await persisted(s)).request },
+        { response: "PENDING", request: "OPEN" },
+      );
+    } finally {
+      await cleanup(s);
+    }
+  });
+});
+
+test("an accept that waits on the lock through the deadline is refused and persists nothing", async () => {
+  await withServer(async (base) => {
+    const s = await scenario(base, "GLOBAL");
+    try {
+      const result = await holdThroughDeadline(s.requestId, () => decide(s, base, "accept"));
+      assert.equal(result.status, 409);
+      assert.equal(await errorCode(result), "RIDE_REQUEST_NOT_MUTABLE");
+      const state = await persisted(s);
+      assert.deepEqual(
+        { response: state.response, request: state.request, resolvedAt: state.resolvedAt },
+        { response: "PENDING", request: "OPEN", resolvedAt: null },
+      );
+      assert.equal(
+        await db.rideRequestLiftResponse.count({
+          where: { rideRequestId: s.requestId, status: "ACCEPTED" },
+        }),
+        0,
+      );
+    } finally {
+      await cleanup(s);
+    }
+  });
+});
+
 test("an audience edit that excludes the responder wins over a waiting accept", async () => {
   await withServer(async (base) => {
     const s = await scenario(base, "ATHLETES");

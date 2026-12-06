@@ -65,6 +65,16 @@ function failure(code: RideErrorCode): RideLiftWriteResult {
   return { ok: false, code };
 }
 
+/**
+ * Fresh database time, read inside the transaction. Lock waits (request row, membership rows) can
+ * outlast the request deadline, so expiry is decided here, immediately before the write, never
+ * against a time captured before the transaction began.
+ */
+async function transactionNow(tx: Pick<Prisma.TransactionClient, "$queryRaw">): Promise<Date> {
+  const [row] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
+  return row!.now;
+}
+
 export class PrismaRideLiftResponseRepository implements RideLiftResponseRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -141,6 +151,9 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
         select: { id: true },
       });
       if (existing) return failure("RIDE_LIFT_RESPONSE_EXISTS");
+      // Every blocking lock is behind us: re-decide expiry on a fresh clock right before the write.
+      if (locked.expiresAt <= (await transactionNow(tx)))
+        return failure("RIDE_REQUEST_NOT_MUTABLE");
       const created = await tx.rideRequestLiftResponse.create({
         data: {
           rideRequestId: input.rideRequestId,
@@ -225,6 +238,10 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
         );
         if (!stillEligible) return failure("RIDE_LIFT_RESPONDER_UNAVAILABLE");
 
+        // Membership share-locks may have waited past the deadline: fresh-clock expiry check
+        // immediately before the accept write.
+        const acceptedAt = await transactionNow(tx);
+        if (locked.expiresAt <= acceptedAt) return failure("RIDE_REQUEST_NOT_MUTABLE");
         // A concurrent withdrawal does not take the request lock, so the PENDING guard decides.
         if ((await resolve("ACCEPTED")).count !== 1)
           return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
