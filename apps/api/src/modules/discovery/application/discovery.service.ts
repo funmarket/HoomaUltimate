@@ -7,13 +7,21 @@ import {
   classifyTimedActivity,
   compareUrgency,
 } from "../domain/discovery-policy.js";
-import type { DiscoveryRecord, DiscoveryRepository } from "./discovery.repository.js";
+import type {
+  DiscoveryRecord,
+  DiscoveryRepository,
+  DiscoveryRideRequestRecord,
+  DiscoveryRideRequestSource,
+} from "./discovery.repository.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 export class DiscoveryService {
-  constructor(private readonly repository: DiscoveryRepository) {}
+  constructor(
+    private readonly repository: DiscoveryRepository,
+    private readonly rideRequests: DiscoveryRideRequestSource | null = null,
+  ) {}
 
   async now(
     now = new Date(),
@@ -21,13 +29,19 @@ export class DiscoveryService {
     focusCommunityId?: string,
   ): Promise<DiscoveryNowResponse> {
     const safeLimit = Math.max(1, Math.min(limit, 50));
-    const records = await this.repository.listCurrent({
-      now,
-      lookaheadUntil: new Date(now.getTime() + DISCOVERY_LOOKAHEAD_HOURS * HOUR),
-      justStartedSince: new Date(now.getTime() - DISCOVERY_JUST_STARTED_MINUTES * MINUTE),
-      gamerActiveSince: new Date(now.getTime() - DISCOVERY_GAMER_ACTIVE_HOURS * HOUR),
-      limit: safeLimit * 3,
-    });
+    const [currentRecords, rideRecords] = await Promise.all([
+      this.repository.listCurrent({
+        now,
+        lookaheadUntil: new Date(now.getTime() + DISCOVERY_LOOKAHEAD_HOURS * HOUR),
+        justStartedSince: new Date(now.getTime() - DISCOVERY_JUST_STARTED_MINUTES * MINUTE),
+        gamerActiveSince: new Date(now.getTime() - DISCOVERY_GAMER_ACTIVE_HOURS * HOUR),
+        limit: safeLimit * 3,
+      }),
+      this.rideRequests
+        ? this.rideRequests.listEveryoneRequests({ limit: safeLimit * 3 })
+        : Promise.resolve<DiscoveryRideRequestRecord[]>([]),
+    ]);
+    const records: DiscoveryRecord[] = [...currentRecords, ...rideRecords];
 
     const items = records
       .map((record) => projectRecord(record, now))
@@ -44,6 +58,31 @@ export class DiscoveryService {
 }
 
 function projectRecord(record: DiscoveryRecord, now: Date): DiscoveryNowItem | null {
+  if (record.kind === "RIDE_REQUEST") {
+    // Deadline is enforced here as well as in the Ride read, so a delayed refresh never shows a closed card.
+    if (record.expiresAt.getTime() <= now.getTime()) return null;
+    return {
+      id: `rides:${record.id}`,
+      sourceDomain: "RIDES",
+      activityType: "RIDE_REQUEST",
+      sourceId: record.id,
+      href: `/rides/requests/${encodeURIComponent(record.id)}`,
+      title: `NEEDS A RIDE · ${record.destinationTitle}`,
+      summary: `Pickup: ${record.pickupAreaLabel} · ${record.passengerCount} passenger${record.passengerCount === 1 ? "" : "s"}`,
+      sourceLabel: "RIDE · EVERYONE",
+      urgency: "ACTIVE",
+      startsAt: null,
+      endsAt: record.expiresAt.toISOString(),
+      occurredAt: record.createdAt.toISOString(),
+      context: {
+        communityId: null,
+        communityName: null,
+        city: null,
+        houma: null,
+      },
+    };
+  }
+
   if (record.kind === "EVENT") {
     const urgency = classifyTimedActivity(now, record.startsAt, record.endsAt);
     if (!urgency) return null;

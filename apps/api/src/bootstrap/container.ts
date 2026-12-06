@@ -110,6 +110,7 @@ import { UserNotificationService } from "../modules/notifications/application/us
 import { PrismaUserNotificationRepository } from "../modules/notifications/infrastructure/prisma-user-notification.repository.js";
 import { DiscoveryService } from "../modules/discovery/application/discovery.service.js";
 import { PrismaDiscoveryRepository } from "../modules/discovery/infrastructure/prisma-discovery.repository.js";
+import { RideRequestDiscoverySource } from "../modules/discovery/infrastructure/ride-request-discovery.source.js";
 import { ReadinessService } from "../modules/system/application/readiness.service.js";
 import { PrismaReadinessProbe } from "../modules/system/infrastructure/prisma-readiness.probe.js";
 import { RedisReadinessProbe } from "../modules/system/infrastructure/redis-readiness.probe.js";
@@ -499,7 +500,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userNotificationService,
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
-  const discoveryService = new DiscoveryService(discoveryRepository);
+  const discoveryService = new DiscoveryService(
+    discoveryRepository,
+    new RideRequestDiscoverySource(rideService),
+  );
 
   return {
     database,

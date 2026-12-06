@@ -1350,6 +1350,7 @@ Requirements when implemented:
 - no hidden permanent social graph;
 - no fake engagement counters;
 - no duplicated Event/Team/Place/Community records.
+- Everyone-scoped RideRequests that are `OPEN` and unexpired appear in Home HOOMA NOW as one card per canonical Ride ID (source `RIDES`, label `RIDE · EVERYONE`) linking to the existing request detail. The card shows only the public summary (coarse pickup area, public destination label, passenger count, deadline). Offers, HOOMA-scoped and Athletes-scoped Requests never appear on Home. A card leaves Home at its deadline and at the next refresh after a cancel, match, completion or audience change.
 
 ---
 

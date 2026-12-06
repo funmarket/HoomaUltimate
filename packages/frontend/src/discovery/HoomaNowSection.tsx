@@ -8,6 +8,7 @@ import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
 import { destinationLabel } from "../rides/ride-view-model";
+import { nextRideDiscoveryRefreshDelay } from "../rides/ride-discovery-refresh";
 import { minorUnitsToAmountLabel } from "../rides/ride-money";
 import { RideWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { createDiscoveryApi } from "./api";
@@ -229,7 +230,24 @@ export function HoomaNowSection() {
   const [error, setError] = useState("");
   const [focusCommunityId, setFocusCommunityId] = useState<string | undefined>();
   const [focusReady, setFocusReady] = useState(false);
+  const [clock, setClock] = useState(() => Date.now());
   const refreshSeconds = useRef(30);
+
+  // A card leaves Home at its own deadline even between server refreshes; the next refresh confirms it.
+  const visibleItems = useMemo(
+    () => items.filter((item) => !item.endsAt || Date.parse(item.endsAt) > clock),
+    [clock, items],
+  );
+
+  useEffect(() => {
+    const futureCutoffs = items
+      .map((item) => item.endsAt)
+      .filter((value): value is string => Boolean(value) && Date.parse(value ?? "") > clock);
+    const delay = nextRideDiscoveryRefreshDelay(futureCutoffs, clock);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [clock, items]);
 
   useEffect(() => {
     let active = true;
@@ -322,10 +340,10 @@ export function HoomaNowSection() {
           </button>
         </div>
       ) : null}
-      {!loading && !error && items.length === 0 ? (
+      {!loading && !error && visibleItems.length === 0 ? (
         <p className="hooma-now__state">Nothing urgent is happening right now. Check back soon.</p>
       ) : null}
-      {items.length > 0 ? <HoomaNowFeed items={items} /> : null}
+      {visibleItems.length > 0 ? <HoomaNowFeed items={visibleItems} /> : null}
       {error && items.length > 0 ? (
         <p className="hooma-now__refresh-warning" role="status">
           Live refresh paused. Showing the latest activity we have.

@@ -39,8 +39,27 @@ export interface DiscoveryGamerMatchRecord {
   readonly challengedHandle: string;
 }
 
+/** A public Everyone-scoped Ride request, already filtered to OPEN and unexpired by the Ride owner. */
+export interface DiscoveryRideRequestRecord {
+  readonly kind: "RIDE_REQUEST";
+  readonly id: string;
+  readonly destinationTitle: string;
+  readonly pickupAreaLabel: string;
+  readonly passengerCount: number;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
 export type DiscoveryRecord =
-  DiscoveryEventRecord | DiscoveryTeamGameRecord | DiscoveryGamerMatchRecord;
+  | DiscoveryEventRecord
+  | DiscoveryTeamGameRecord
+  | DiscoveryGamerMatchRecord
+  | DiscoveryRideRequestRecord;
+
+/** Narrow consumer port: Discovery reads only public Everyone Ride requests, never Ride lifecycle or audiences. */
+export interface DiscoveryRideRequestSource {
+  listEveryoneRequests(input: { readonly limit: number }): Promise<DiscoveryRideRequestRecord[]>;
+}
 
 export interface DiscoveryRepository {
   listCurrent(input: {

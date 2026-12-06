@@ -1,12 +1,13 @@
 import { z } from "zod";
 
-export const discoverySourceDomainSchema = z.enum(["EVENTS", "TEAMS", "GAMERS"]);
+export const discoverySourceDomainSchema = z.enum(["EVENTS", "TEAMS", "GAMERS", "RIDES"]);
 
 export const discoveryActivityTypeSchema = z.enum([
   "PLAY_EVENT",
   "WATCH_EVENT",
   "TEAM_GAME",
   "GAMER_MATCH_READY",
+  "RIDE_REQUEST",
 ]);
 
 export const discoveryUrgencySchema = z.enum([
