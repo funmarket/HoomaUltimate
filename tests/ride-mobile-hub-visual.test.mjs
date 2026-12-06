@@ -155,6 +155,12 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
     /ride-feature-card__icon[\s\S]*?ride-feature-card__text[\s\S]*?ride-feature-card__title[\s\S]*?ride-feature-card__copy/,
   );
   assert.match(cssRule(css, ".ride-feature-card"), /align-items:\s*center/);
+  assert.match(
+    cssRule(css, ".ride-feature-card"),
+    /grid-template-columns:\s*minmax\(var\(--ride-card-icon-size\), 1fr\)\s+minmax\(0, max-content\)\s+minmax\(var\(--ride-card-icon-size\), 1fr\)/,
+  );
+  assert.match(cssRule(css, ".ride-feature-card__icon"), /justify-self:\s*end/);
+
   assert.match(cssRule(css, ".ride-feature-card__text"), /text-align:\s*center/);
 
   const gridCss = cssRule(css, ".ride-feature-grid");
