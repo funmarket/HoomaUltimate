@@ -339,15 +339,16 @@ test("two authoritative denials clear every previously rendered Request projecti
   }
 });
 
-test("recoverable refresh failures preserve previously authorized detail", async () => {
+test("both failed Request reads withdraw unconfirmed owner access and offer Retry", async () => {
   const context = await setup("OPEN", {
     refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
     refreshOwner: failure(503, "SERVICE_UNAVAILABLE"),
   });
   try {
     await context.refresh();
-    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
-    assert.ok(context.view.getByText("Private pickup: Private pickup"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup") === null, true);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }) === null, true);
+    assert.ok(context.view.getByRole("button", { name: "Retry" }));
     assert.ok(context.view.getByText("SERVICE_UNAVAILABLE"));
   } finally {
     context.close();
@@ -580,7 +581,7 @@ test("a delayed lifecycle mutation cannot restore owner access after a valid pub
   }
 });
 
-test("a transient refresh failure does not discard a valid pending lifecycle mutation", async () => {
+test("a pending lifecycle mutation cannot restore private access after both reads fail", async () => {
   const mutation = deferred<Response>();
   const context = await setup("OPEN", {
     refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
@@ -590,8 +591,7 @@ test("a transient refresh failure does not discard a valid pending lifecycle mut
   try {
     context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
     await context.refresh();
-    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
-    assert.ok(context.view.getByRole("button", { name: "Mark matched" }).hasAttribute("disabled"));
+    assert.ok(context.view.getByRole("button", { name: "Retry" }));
     mutation.resolve(
       json({
         ...request("MATCHED"),
@@ -600,13 +600,9 @@ test("a transient refresh failure does not discard a valid pending lifecycle mut
         pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
       }),
     );
-    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · MATCHED")));
-    assert.ok(context.view.getByText("Private pickup: Private pickup"));
-    assert.equal(context.view.queryByText("Loading Ride request…"), null);
-    assert.equal(
-      context.view.getByRole("button", { name: "Mark fulfilled" }).hasAttribute("disabled"),
-      false,
-    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(context.view.queryByText("RIDE REQUEST · MATCHED") === null, true);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup") === null, true);
   } finally {
     context.close();
   }

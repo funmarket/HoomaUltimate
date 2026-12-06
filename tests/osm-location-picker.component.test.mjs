@@ -958,20 +958,34 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
   let departureAt = offer.departureAt;
   let participationStatus = "REQUESTED";
   let seatCount = 2;
-  globalThis.fetch = async (input) => {
+  let passenger = false;
+  let failOwnerRead = false;
+  let calls = 0;
+  globalThis.fetch = async (input, init) => {
     const url = String(input);
     const currentOffer = { ...offer, status, departureAt };
     const currentParticipation = { ...participation, status: participationStatus, seatCount };
+    if (url.endsWith(`/participations/${participation.id}/cancel`) && init?.method === "POST") {
+      calls++;
+      participationStatus = "CANCELLED";
+      return Response.json({ ...currentParticipation, status: participationStatus });
+    }
     if (url.endsWith("/map-location")) return Response.json(null);
     if (url.endsWith("/history"))
       return Response.json(
         { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
         { status: 404 },
       );
+    if (url.endsWith("/participations/me") && passenger) return Response.json(currentParticipation);
     if (url.endsWith("/participations/me"))
       return Response.json(
         { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
         { status: 404 },
+      );
+    if (url.endsWith("/manage") && (passenger || failOwnerRead))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_MANAGE_FORBIDDEN", message: "Owner access unavailable" } },
+        { status: failOwnerRead ? 503 : 403 },
       );
     if (url.endsWith("/manage"))
       return Response.json({
@@ -1028,6 +1042,26 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
     assert.ok(view.getByText("Mark Ride completed"));
+    fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    await waitFor(() => assert.ok(view.getByText("CANCELLED")));
+    assert.equal(view.queryByRole("button", { name: "Remove" }) === null, true);
+    assert.equal(calls, 1);
+    cleanup();
+
+    status = "OPEN";
+    departureAt = offer.departureAt;
+    participationStatus = "ACCEPTED";
+    passenger = true;
+    failOwnerRead = true;
+    view = mount();
+    await waitFor(() => assert.ok(view.getByRole("alert")));
+    assert.ok(view.getByText("Test destination"));
+    await waitFor(() => assert.ok(view.getByText("Authorized meeting point")));
+    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => assert.ok(view.getByText("CANCELLED")));
+    assert.equal(view.queryByText("Authorized meeting point") === null, true);
+    assert.equal(view.queryByRole("button", { name: "Cancel" }) === null, true);
+    assert.equal(calls, 2);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
