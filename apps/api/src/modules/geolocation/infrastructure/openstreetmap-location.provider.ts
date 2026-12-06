@@ -1,18 +1,14 @@
 import { createHash } from "node:crypto";
-import { RideLocationProviderError } from "../application/ride-location-provider-error.js";
+import { LocationProviderError } from "../application/location-provider-error.js";
 import type {
-  RideLocationProvider,
-  RideMapPreviewCoordinates,
-} from "../application/ride-map-preview.js";
-import { isLocationCoordinate, readRideLocationResponse } from "./ride-location-response.js";
+  LocationProvider,
+  LocationCoordinates,
+  LocationResult,
+} from "../application/location-provider.js";
+import { isLocationCoordinate, readLocationResponse } from "./location-response.js";
 import type { RedisClient } from "../../../infrastructure/redis/redis-client.js";
 
 type Fetcher = typeof fetch;
-type LocationResult = {
-  readonly label: string;
-  readonly latitude: number;
-  readonly longitude: number;
-};
 
 const CACHE_TTL_SECONDS = 86_400;
 const REQUEST_INTERVAL_MS = 1_100;
@@ -31,18 +27,18 @@ redis.call('SET', KEYS[1], tostring(slotAt + interval), 'PX', tostring(interval 
 return wait
 `;
 
-export interface OpenStreetMapRideLocationProviderOptions {
+export interface OpenStreetMapLocationProviderOptions {
   readonly baseUrl: string;
   readonly userAgent: string;
   readonly redis: Pick<RedisClient, "command">;
   readonly fetcher?: Fetcher;
 }
 
-export class OpenStreetMapRideLocationProvider implements RideLocationProvider {
+export class OpenStreetMapLocationProvider implements LocationProvider {
   private readonly baseUrl: URL;
   private readonly fetcher: Fetcher;
 
-  constructor(private readonly options: OpenStreetMapRideLocationProviderOptions) {
+  constructor(private readonly options: OpenStreetMapLocationProviderOptions) {
     this.baseUrl = new URL(options.baseUrl);
     this.baseUrl.pathname = `${this.baseUrl.pathname.replace(/\/+$/, "")}/`;
     this.fetcher = options.fetcher ?? fetch;
@@ -56,14 +52,14 @@ export class OpenStreetMapRideLocationProvider implements RideLocationProvider {
       url.searchParams.set("q", normalizedQuery);
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("limit", "5");
-      const payload = await readRideLocationResponse(
+      const payload = await readLocationResponse(
         this.fetcher,
         url,
         { provider: "openstreetmap", operation: "search" },
         this.requestHeaders(),
       );
       if (!Array.isArray(payload))
-        throw new RideLocationProviderError({
+        throw new LocationProviderError({
           provider: "openstreetmap",
           operation: "search",
           category: "invalid_response",
@@ -73,21 +69,21 @@ export class OpenStreetMapRideLocationProvider implements RideLocationProvider {
     });
   }
 
-  async reverseLocation(coordinates: RideMapPreviewCoordinates): Promise<LocationResult | null> {
+  async reverseLocation(coordinates: LocationCoordinates): Promise<LocationResult | null> {
     const key = `${coordinates.latitude.toFixed(6)},${coordinates.longitude.toFixed(6)}`;
     const results = await this.cached("reverse", key, async () => {
       const url = new URL("reverse", this.baseUrl);
       url.searchParams.set("lat", String(coordinates.latitude));
       url.searchParams.set("lon", String(coordinates.longitude));
       url.searchParams.set("format", "jsonv2");
-      const payload = await readRideLocationResponse(
+      const payload = await readLocationResponse(
         this.fetcher,
         url,
         { provider: "openstreetmap", operation: "reverse" },
         this.requestHeaders(),
       );
       if (!payload || typeof payload !== "object" || Array.isArray(payload))
-        throw new RideLocationProviderError({
+        throw new LocationProviderError({
           provider: "openstreetmap",
           operation: "reverse",
           category: "invalid_response",
@@ -113,7 +109,7 @@ export class OpenStreetMapRideLocationProvider implements RideLocationProvider {
       !isLocationCoordinate(latitude, 90) ||
       !isLocationCoordinate(longitude, 180)
     )
-      throw new RideLocationProviderError({
+      throw new LocationProviderError({
         provider: "openstreetmap",
         operation,
         category: "invalid_response",
@@ -178,7 +174,7 @@ export class OpenStreetMapRideLocationProvider implements RideLocationProvider {
       String(MAX_QUEUE_WAIT_MS),
     ]);
     if (typeof delay !== "number" || delay < 0)
-      throw new RideLocationProviderError({
+      throw new LocationProviderError({
         provider: "openstreetmap",
         operation,
         category: "rate_limited",
