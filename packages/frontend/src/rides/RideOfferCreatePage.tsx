@@ -257,6 +257,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
+          showDriveBackLink={!editing}
           eyebrow={editing ? "MY OFFERS" : offerCopy.eyebrow}
           title={editing ? "Edit Ride offer" : offerCopy.title}
           body={

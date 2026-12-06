@@ -858,6 +858,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
+          showDriveBackLink={!editing}
           eyebrow={editing ? "MY REQUESTS" : requestCopy.eyebrow}
           title={editing ? "Edit Ride request" : requestCopy.title}
           body={

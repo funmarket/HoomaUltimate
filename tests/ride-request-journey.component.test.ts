@@ -974,15 +974,18 @@ const DOCUMENT_POSITION_FOLLOWING = 4;
 
 test("specialized journeys name themselves and drop the generic TRIP heading", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
     assert.equal(view.queryByText("TRIP"), null, "Match Day has no generic TRIP heading");
     assert.ok(view.getByText("TO THE GAME"));
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
   });
   await withRequestPage({ search: "?context=GENERAL&shortcut=hooma-places" }, async (view) => {
+    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
     assert.equal(view.queryByText("TRIP"), null, "HOOMA Places has no generic TRIP heading");
     assert.ok(view.getByText("RIDE TO HOOMA PLACES"));
   });
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
+    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
     assert.equal(view.queryByText("TRIP"), null, "Pick Me Up has no generic TRIP heading");
     assert.ok(view.getByText("PICKUP — CURRENT LOCATION"));
   });
