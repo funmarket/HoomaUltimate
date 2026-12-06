@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { locationSearchInputSchema } from "./geolocation.js";
 import { cashCurrencySchema } from "./money.js";
 
 const idSchema = z.string().trim().min(1);
@@ -30,9 +31,7 @@ export const ridePickupInputSchema = z.union([
 ]);
 export const ridePrivateLocationSchema = privateLocationSchema;
 export const rideLocationSearchResultSchema = privateLocationSchema;
-export const rideLocationSearchInputSchema = z
-  .object({ query: z.string().trim().min(1).max(200) })
-  .strict();
+export const rideLocationSearchInputSchema = locationSearchInputSchema;
 export const rideLocationReverseInputSchema = z
   .object({
     latitude: z.number().finite().min(-90).max(90),
