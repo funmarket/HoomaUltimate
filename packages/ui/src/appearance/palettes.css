@@ -11,6 +11,10 @@
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
   --hooma-palette-danger: #ff9494;
+  --hooma-palette-matchday-gold: #ffce32;
+  --hooma-palette-matchday-green: #a8e941;
+  --hooma-palette-matchday-sheen: #d7ff61, #88e839 46%, #b7ff58 57%, #64bd28;
+  --hooma-palette-matchday-stadium: #a8df92;
   --hooma-palette-sport: #00261b;
   --hooma-palette-violet: #b99cf0;
   --hooma-palette-rose: #f5a0b8;
@@ -33,6 +37,10 @@
   --hooma-palette-accent: #286442;
   --hooma-palette-focus: #0862b5;
   --hooma-palette-danger: #9d2929;
+  --hooma-palette-matchday-gold: #966200;
+  --hooma-palette-matchday-green: #386f0e;
+  --hooma-palette-matchday-sheen: #487900, #386f0e 46%, #4e780a 57%, #287135;
+  --hooma-palette-matchday-stadium: #286d3d;
   --hooma-palette-sport: var(--hooma-palette-raised);
   --hooma-palette-violet: #6b3fbf;
   --hooma-palette-rose: #b03060;

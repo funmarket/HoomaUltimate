@@ -6,7 +6,7 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const sourceRoot = join(packageRoot, "src");
 const outputRoot = join(packageRoot, "dist");
 
-async function copyStyleAssets(sourceDir, outputDir) {
+async function copyCssTree(sourceDir, outputDir) {
   const entries = await readdir(sourceDir, { withFileTypes: true });
 
   for (const entry of entries) {
@@ -14,15 +14,15 @@ async function copyStyleAssets(sourceDir, outputDir) {
     const outputPath = join(outputDir, entry.name);
 
     if (entry.isDirectory()) {
-      await copyStyleAssets(sourcePath, outputPath);
+      await copyCssTree(sourcePath, outputPath);
       continue;
     }
 
-    if (!entry.isFile() || !/\.(css|svg)$/.test(entry.name)) continue;
+    if (!entry.isFile() || !entry.name.endsWith(".css")) continue;
 
     await mkdir(dirname(outputPath), { recursive: true });
     await copyFile(sourcePath, outputPath);
   }
 }
 
-await copyStyleAssets(sourceRoot, outputRoot);
+await copyCssTree(sourceRoot, outputRoot);

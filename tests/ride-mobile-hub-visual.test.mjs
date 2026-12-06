@@ -101,8 +101,8 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   const css = source("packages/frontend/src/rides/rides.css");
   const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
 
-  const order = ["Match Day Ride", "HOOMA Places", "Pick Me Up", "Offer Seats", "On My Way"];
-  const positions = order.map((label) => grid.indexOf(`title: "${label}"`));
+  const order = ["matchday", "places", "pickmeup", "offer", "onmyway"];
+  const positions = order.map((id) => grid.indexOf(`id: "${id}"`));
   assert.ok(
     positions.every((position) => position >= 0),
     "all five cards exist",
@@ -113,7 +113,7 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
     "cards follow the approved row-major order",
   );
   assert.doesNotMatch(grid, /ANYWHERE RIDE/);
-  assert.equal(grid.match(/title: "/g)?.length, 5, "exactly five cards");
+  assert.equal(grid.match(/^      title: /gm)?.length, 5, "exactly five cards");
   assert.doesNotMatch(grid, /title: "(Request a Ride|Split Gas|Offer Ride Services)"/);
   assert.match(css, /\.ride-feature-card--matchday\s*\{[^}]*grid-column:\s*1 \/ -1;/);
 
@@ -129,11 +129,19 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   assert.match(grid, /shortcut=pick-me-up/);
   assert.match(grid, /Coming soon/);
 
-  // Match Day has its own vector crest; the four other cards keep their shared icons.
-  assert.match(css, /url\("\.\/matchday-crest\.svg"\)/);
+  // Match Day uses the CC0 stadium SVG without a separate icon surface or a wrapping title.
+  const stadium = source("packages/frontend/src/rides/RideMatchdayStadiumIcon.tsx");
+  assert.match(stadium, /Travis Yunis.*CC0/);
+  assert.match(stadium, /<svg viewBox="2 13 96 78" fill="currentColor"/);
+  assert.match(grid, /icon: <RideMatchdayStadiumIcon \/>/);
+  assert.match(grid, /Match Day <span className="ride-matchday-ride-word">Ride<\/span>/);
   assert.match(
-    grid,
-    /<span>Match Day<\/span> <span className="ride-matchday-ride-word">Ride<\/span>/,
+    cssRule(css, ".ride-feature-card--matchday .ride-feature-card__title"),
+    /white-space:\s*nowrap/,
+  );
+  assert.doesNotMatch(
+    cssRule(css, ".ride-feature-card--matchday .ride-feature-card__icon"),
+    /background|border|box-shadow/,
   );
   assert.doesNotMatch(grid, /FootballIcon/);
   for (const icon of ["PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {

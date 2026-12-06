@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import type { RideContext } from "@hooma/contracts/rides";
 import { CrosshairIcon, NavigationIcon, PinIcon, SeatIcon } from "../ui/HoomaIcons";
 import { contextQuery } from "./RideContextSelector";
+import { RideMatchdayStadiumIcon } from "./RideMatchdayStadiumIcon";
 
 type Feature = {
   readonly id: string;
-  readonly title: string;
+  readonly title: ReactNode;
   readonly copy: string;
-  readonly icon?: ReactNode;
+  readonly icon: ReactNode;
   /** Absent while the shortcut's distinctive rule has no supported implementation yet. */
   readonly href?: string;
 };
@@ -25,8 +26,13 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
   return [
     {
       id: "matchday",
-      title: "Match Day Ride",
+      title: (
+        <>
+          Match Day <span className="ride-matchday-ride-word">Ride</span>
+        </>
+      ),
       copy: "To the Game",
+      icon: <RideMatchdayStadiumIcon />,
       href: "/rides/request?context=MATCHDAY&shortcut=match-day",
     },
     {
@@ -71,15 +77,7 @@ export function RideFeatureGrid({ context }: { readonly context?: RideContext })
               {feature.icon}
             </span>
             <span className="ride-feature-card__text">
-              <span className="ride-feature-card__title">
-                {feature.id === "matchday" ? (
-                  <>
-                    <span>Match Day</span> <span className="ride-matchday-ride-word">Ride</span>
-                  </>
-                ) : (
-                  feature.title
-                )}
-              </span>
+              <span className="ride-feature-card__title">{feature.title}</span>
               <span className="ride-feature-card__copy">{feature.copy}</span>
             </span>
           </>

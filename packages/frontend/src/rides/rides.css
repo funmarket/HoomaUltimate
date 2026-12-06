@@ -167,51 +167,36 @@
     background 160ms ease;
 }
 
-/* Match Day Ride is the one full-width shortcut; the rest pair in two columns below it. */
+/* The full-width shortcut fits one title line to its actual content lane. */
 .ride-feature-card--matchday {
-  --ride-card-icon-size: clamp(4rem, 18vw, 7rem);
-  --ride-card-title-size: clamp(1.875rem, 8vw, 2.5rem);
+  --ride-card-icon-size: clamp(1.875rem, 16cqi, 5rem);
+  --ride-card-title-size: clamp(1rem, 8.1cqi, 2.5rem);
   grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
   min-height: clamp(8rem, 24vw, 9.5rem);
+  container-type: inline-size;
 }
 
 .ride-feature-card--matchday .ride-feature-card__icon {
-  background: url("./matchday-crest.svg") center / contain no-repeat;
+  color: var(--hooma-palette-matchday-stadium);
 }
 
 .ride-feature-card--matchday .ride-feature-card__title {
-  color: color-mix(in srgb, #ffc519 53%, var(--ride-text-strong));
+  color: var(--hooma-palette-matchday-gold);
   letter-spacing: -0.025em;
   text-transform: uppercase;
-  overflow-wrap: normal;
-}
-
-.ride-feature-card--matchday .ride-feature-card__title > span {
   white-space: nowrap;
 }
 
 .ride-matchday-ride-word {
-  color: color-mix(in srgb, #67df1c 54%, var(--ride-text-strong));
+  color: var(--hooma-palette-matchday-green);
 }
 
 @supports (background-clip: text) {
   .ride-matchday-ride-word {
-    background: linear-gradient(
-      165deg,
-      color-mix(in srgb, #a6f326 56%, var(--ride-text-strong)) 0%,
-      color-mix(in srgb, #50bc18 48%, var(--ride-text-strong)) 48%,
-      color-mix(in srgb, #6de92c 54%, var(--ride-text-strong)) 60%,
-      color-mix(in srgb, #159226 48%, var(--ride-text-strong)) 100%
-    );
+    background: linear-gradient(165deg, var(--hooma-palette-matchday-sheen));
     background-clip: text;
     color: transparent;
-  }
-}
-
-/* Keep the fixed-width crest and the unbroken title clear of each other on small phones. */
-@media (max-width: 430px) {
-  .ride-feature-card--matchday {
-    grid-template-columns: var(--ride-card-icon-size) minmax(0, 1fr);
   }
 }
 
