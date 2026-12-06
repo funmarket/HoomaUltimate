@@ -46,7 +46,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   const webMain = source("apps/web/src/main.tsx");
   const webPackage = source("apps/web/package.json");
 
-  assert.match(gateway, /Request a Ride/);
+  assert.doesNotMatch(gateway, /ride-banner-action--wide/);
   assert.match(gateway, /Browse Offers/);
   assert.match(gateway, /My Rides/);
   assert.match(gateway, /href="\/rides\/mine"/);
@@ -57,7 +57,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   const actionCss = source("packages/frontend/src/rides/ride-page-banner-actions.css");
   assert.equal(
     [...actionsSource.matchAll(/className="hooma-outline-control ride-banner-action/g)].length,
-    3,
+    2,
   );
   assert.doesNotMatch(actionsSource, /ride-button--primary/);
   assert.doesNotMatch(css + actionCss, /data-theme|data-appearance/);

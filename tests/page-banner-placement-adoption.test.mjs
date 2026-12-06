@@ -97,11 +97,11 @@ test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", 
   const actions = source.indexOf("<RidePageBannerActions copy={copy} />");
   assert.ok(banner >= 0 && actions > banner);
   assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
-  // Top quick actions: Request a Ride, Browse Offers, My Rides.
-  for (const label of ["Request a Ride", "Browse Offers", "My Rides"]) {
+  // Top quick actions: Browse Offers, My Rides. Request a Ride is the grid card, not a banner action.
+  for (const label of ["Browse Offers", "My Rides"]) {
     assert.ok(source.includes(label));
   }
-  assert.ok(source.includes("href={`/rides/request${scopedQuery}`}"));
+  assert.ok(!source.includes("href={`/rides/request${scopedQuery}`}"));
   assert.ok(source.includes("href={`/rides/offers${scopedQuery}`}"));
   assert.ok(source.includes('href="/rides/mine"'));
   // Offer Seats moved into the shortcut grid and keeps its context-scoped link.

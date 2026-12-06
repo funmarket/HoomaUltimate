@@ -15,12 +15,7 @@ import {
 } from "./RideCompensationFields";
 import type { RideCompensationFormState } from "./RideCompensationFields";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
-import {
-  RideContextSelector,
-  contextQuery,
-  initialRideContext,
-  rideContextFromQuery,
-} from "./RideContextSelector";
+import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
@@ -41,10 +36,7 @@ import {
  */
 const SHORTCUT_SUBTITLE = new Map<string, string>([
   ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
-  [
-    "ride-services",
-    "Offer transportation to people who need a ride. Reuse the ordinary driver offer.",
-  ],
+  ["ride-services", "Offer transportation to people who need a ride."],
   [
     "split-gas",
     "Share travel costs using the existing driver offer or passenger request. The role switch changes which form appears.",
@@ -68,8 +60,9 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [shortcut] = useState(shortcutFromQuery);
-  // A shortcut or a scoped link has already established the journey context; the form does not ask again.
-  const contextEstablished = !editing && (shortcut !== "" || rideContextFromQuery() !== undefined);
+  // These shortcuts name their own journey: no generic TRIP heading, and their own origin and destination prompts.
+  const isOnMyWay = shortcut === "on-my-way";
+  const specializedJourney = isOnMyWay || shortcut === "ride-services";
   // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
   const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
@@ -344,17 +337,9 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               />
             ) : null}
             <section className="ride-form-section">
-              <p className="eyebrow">TRIP</p>
-              {contextEstablished ? null : (
-                <RideContextSelector value={rideContext} onChange={setRideContext} />
-              )}
-              <RideDestinationFields
-                destination={destination}
-                onChange={setDestination}
-                publicMapNotice
-              />
+              {specializedJourney ? null : <p className="eyebrow">TRIP</p>}
               <label className="ride-field">
-                <span>Origin area</span>
+                <span>{isOnMyWay ? "Where are you leaving from?" : "Origin area"}</span>
                 <input
                   value={originAreaLabel}
                   onChange={(event) => setOriginAreaLabel(event.target.value)}
@@ -373,6 +358,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   setOriginLocationEdited(true);
                   setOriginLocation(location);
                 }}
+              />
+              <RideDestinationFields
+                destination={destination}
+                onChange={setDestination}
+                publicMapNotice
+                destinationLabel={isOnMyWay ? "Where are you going?" : "Address or approved place"}
               />
               <label className="ride-field">
                 <span>Departure time</span>

@@ -117,9 +117,10 @@ test("Ride compensation fields are shared, mode-aware, and prevent stale cash su
   assert.doesNotMatch(compensationFields, /parseFloat|Math\.round\(.*\*|Number\(amount/);
 });
 
-test("Ride context journey is explicit and generic routes expose a selector", () => {
+test("Ride context journey is explicit; create forms show no Matchday/Anywhere selector", () => {
   assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
-  assert.match(gatewayPage, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
+  // The banner no longer offers Request a Ride: the eight-card grid is the journey-selection entry.
+  assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
   // Offer Seats moved from the banner actions into the shortcut grid; it keeps the same
   // context-scoped navigation and the gateway passes its context into the grid.
   assert.match(featureGrid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
@@ -127,16 +128,19 @@ test("Ride context journey is explicit and generic routes expose a selector", ()
   assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
   assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
-  // The ride-type selector is shown only when no shortcut or scoped link has set the context.
-  assert.match(offerCreatePage, /contextEstablished \? null : \(/);
-  assert.match(requestCreatePage, /contextEstablished \? null : \(/);
+  // The Matchday/Anywhere choice is obsolete on create forms: no page renders RideContextSelector.
+  assert.doesNotMatch(offerCreatePage, /RideContextSelector\b.*\/>|<RideContextSelector/);
+  assert.doesNotMatch(requestCreatePage, /<RideContextSelector/);
+  assert.doesNotMatch(offerCreatePage, /Ride type/);
+  assert.doesNotMatch(requestCreatePage, /Ride type/);
   assert.match(offerCreatePage, /publicMapNotice/);
   assert.doesNotMatch(requestCreatePage, /publicMapNotice/);
   assert.match(
     contextSelector,
     /return value === "GENERAL" \|\| value === "MATCHDAY" \? value : undefined/,
   );
-  assert.match(contextSelector, /return rideContextFromQuery\(\) \?\? "MATCHDAY"/);
+  assert.match(contextSelector, /return rideContextFromQuery\(\) \?\? "GENERAL"/);
+  assert.doesNotMatch(contextSelector, /RIDE_CONTEXTS|export function RideContextSelector/);
   assert.match(offerCreatePage, /initialRideContext\(\)/);
   assert.match(requestCreatePage, /initialRideContext\(\)/);
   assert.match(offerCreatePage, /\/rides\/offers/);
@@ -156,7 +160,8 @@ test("Ride offer list reads explicit context query while generic offers stay unf
 test("an ordinary destination is one Address or approved place field; Event choice stays policy-scoped", () => {
   // Ordinary destinations offer no Event type choice and no type dropdown.
   assert.match(destinationFields, /function OrdinaryDestination/);
-  assert.match(destinationFields, /label="Address or approved place"/);
+  assert.match(destinationFields, /destinationLabel = "Address or approved place"/);
+  assert.match(destinationFields, /export function AddressField/);
   assert.doesNotMatch(destinationFields, /<span>Destination type<\/span>/);
   assert.doesNotMatch(destinationFields, /eventDestinationEnabled/);
   assert.doesNotMatch(destinationFields, /<datalist/);
@@ -194,7 +199,10 @@ test("On My Way and Offer Ride Services are GENERAL offer presets over the ordin
   assert.ok(offerCreatePage.includes('["on-my-way",'));
   assert.ok(offerCreatePage.includes('"ride-services",'));
   assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
-  assert.ok(offerCreatePage.includes("contextEstablished ? null : ("));
+  // Specialized journeys name their own journey: no generic TRIP heading over On My Way or Ride Services.
+  assert.ok(
+    offerCreatePage.includes('{specializedJourney ? null : <p className="eyebrow">TRIP</p>}'),
+  );
   assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.ok(offerCreatePage.includes('<RideCompensationFields mode="offer"'));
   assert.equal(featureGrid.includes("/rides/offers/new?context=MATCHDAY&shortcut"), false);

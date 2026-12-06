@@ -14,6 +14,9 @@ const OsmLocationPicker = lazy(() =>
 
 type DestinationChange = (destination: DestinationFormState) => void;
 
+/** A map point confirmed with the existing picker. Destinations and stadium pickups both store this. */
+export type ConfirmedMapPoint = { readonly latitude: number; readonly longitude: number };
+
 /**
  * The one destination control for a Ride request or offer. Its policy selects the endpoint rules:
  * "placeOrEvent" for HOOMA Places, "pitchOrStadium" for a Match Day To The Game venue, and no
@@ -24,6 +27,7 @@ export function RideDestinationFields({
   onChange,
   destinationPolicy,
   publicMapNotice = false,
+  destinationLabel = "Address or approved place",
 }: {
   readonly destination: DestinationFormState;
   readonly onChange: DestinationChange;
@@ -31,6 +35,8 @@ export function RideDestinationFields({
   readonly destinationPolicy?: "placeOrEvent" | "pitchOrStadium" | undefined;
   /** Ride offers publish their confirmed destination on the public map; requests do not. */
   readonly publicMapNotice?: boolean;
+  /** The ordinary field's prompt, when a shortcut words the same endpoint differently. */
+  readonly destinationLabel?: string;
 }) {
   if (destinationPolicy === "placeOrEvent")
     return <PlaceOrEventDestination destination={destination} onChange={onChange} />;
@@ -41,6 +47,7 @@ export function RideDestinationFields({
       destination={destination}
       onChange={onChange}
       publicMapNotice={publicMapNotice}
+      label={destinationLabel}
     />
   );
 }
@@ -134,16 +141,23 @@ function PitchOrStadiumDestination({
         />
       ) : null}
       {destination.type === "CUSTOM" ? (
-        <AddressWithMap
+        <AddressField
           label="Stadium name or location"
           text={destination.customDestinationLabel}
-          destination={destination}
-          onChange={onChange}
+          location={destination.customDestinationLocation}
           onTextChange={(value) =>
             onChange({
               ...destination,
               customDestinationLabel: value,
               customDestinationLocation: null,
+            })
+          }
+          onLocationConfirm={(point, confirmedLabel) =>
+            onChange({
+              ...emptyDestination,
+              type: "CUSTOM",
+              customDestinationLabel: confirmedLabel,
+              customDestinationLocation: point,
             })
           }
         />
@@ -161,10 +175,12 @@ function OrdinaryDestination({
   destination,
   onChange,
   publicMapNotice,
+  label,
 }: {
   readonly destination: DestinationFormState;
   readonly onChange: DestinationChange;
   readonly publicMapNotice: boolean;
+  readonly label: string;
 }) {
   const { places } = useApprovedPlaces("places");
 
@@ -200,17 +216,24 @@ function OrdinaryDestination({
 
   return (
     <>
-      <AddressWithMap
-        label="Address or approved place"
+      <AddressField
+        label={label}
         text={text}
-        destination={destination}
-        onChange={onChange}
+        location={destination.type === "PLACE" ? null : destination.customDestinationLocation}
         onTextChange={(value) =>
           onChange({
             ...emptyDestination,
             type: "CUSTOM",
             customDestinationLabel: value,
             customDestinationLocation: null,
+          })
+        }
+        onLocationConfirm={(point, confirmedLabel) =>
+          onChange({
+            ...emptyDestination,
+            type: "CUSTOM",
+            customDestinationLabel: confirmedLabel,
+            customDestinationLocation: point,
           })
         }
         places={places}
@@ -230,24 +253,25 @@ function OrdinaryDestination({
 }
 
 /**
- * One text field with its MAP action. Optional approved places appear as suggestions while the
- * field is focused. The map picker is the existing one, prefilled with the typed text.
+ * One text field with its MAP action, shared by destinations and stadium pickups. Optional approved
+ * places appear as suggestions while the field is focused. The map picker is the existing one,
+ * prefilled with the typed text; a failed address search never blocks choosing a map point.
  */
-function AddressWithMap({
+export function AddressField({
   label,
   text,
-  destination,
-  onChange,
+  location,
   onTextChange,
+  onLocationConfirm,
   places,
   onSelectPlace,
   showMap = true,
 }: {
   readonly label: string;
   readonly text: string;
-  readonly destination: DestinationFormState;
-  readonly onChange: DestinationChange;
+  readonly location: ConfirmedMapPoint | null | undefined;
   readonly onTextChange: (value: string) => void;
+  readonly onLocationConfirm: (point: ConfirmedMapPoint, confirmedLabel: string) => void;
   readonly places?: readonly PublicPlaceSummary[];
   readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
   readonly showMap?: boolean;
@@ -338,13 +362,13 @@ function AddressWithMap({
           ) : null}
         </div>
       ) : null}
-      {showMap && destination.customDestinationLocation ? (
+      {showMap && location ? (
         <p>Map location confirmed. Changing the address clears it. Please choose it again.</p>
       ) : null}
       {pickerOpen ? (
         <Suspense fallback={<p>Loading map…</p>}>
           <OsmLocationPicker
-            initial={destination.customDestinationLocation ?? null}
+            initial={location ?? null}
             initialLabel={text}
             prefillSearch
             searchLocations={rideApi.searchLocations}
@@ -358,12 +382,7 @@ function AddressWithMap({
             }
             onCancel={() => setPickerOpen(false)}
             onConfirm={(point, confirmedLabel) => {
-              onChange({
-                ...emptyDestination,
-                type: "CUSTOM",
-                customDestinationLabel: confirmedLabel,
-                customDestinationLocation: point,
-              });
+              onLocationConfirm(point, confirmedLabel);
               setPickerOpen(false);
             }}
           />

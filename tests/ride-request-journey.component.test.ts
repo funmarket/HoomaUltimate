@@ -467,10 +467,10 @@ test("a Match Day request keeps MATCHDAY context with no context selector", asyn
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText(/Ride context:/), null, "no fixed-context explanation");
+    // A typed stadium name has no map point yet: the form asks for the MAP confirmation and sends nothing.
     submitForm(view);
-    await waitForRequest(calls);
-    assert.equal(calls[0]?.body?.context, "MATCHDAY");
-    assert.equal(calls[0]?.body?.matchDayLeg, "TO_GAME");
+    await view.findByText(/Confirm the stadium on the map/);
+    assert.equal(calls.length, 0, "no request is sent without a confirmed stadium");
   });
 });
 
@@ -522,15 +522,18 @@ test("a persisted Match Day leg keeps MATCHDAY context and offers no context cha
   });
 });
 
-test("a legacy MATCHDAY request without a journey leg keeps its ordinary context selector", async () => {
+test("a legacy MATCHDAY request without a journey leg keeps its context on edit with no selector", async () => {
   const manage = ownerRequest({ context: "MATCHDAY", matchDayLeg: null });
-  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view) => {
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByLabelText("Pickup area");
-    assert.ok(view.getByRole("radiogroup", { name: "Ride type" }));
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
   });
 });
 
-test("editing a stored Off The Game pitch pickup restores its pitch control and sends a stadium cleanly", async () => {
+test("editing a stored Off The Game pitch pickup restores its pitch control and blocks an unconfirmed stadium", async () => {
   const manage = ownerRequest({
     context: "MATCHDAY",
     matchDayLeg: "OFF_GAME",
@@ -546,15 +549,10 @@ test("editing a stored Off The Game pitch pickup restores its pitch control and 
     );
     clickButton(view, "Stadium");
     assert.equal(view.queryByLabelText("HOOMA pitch"), null);
+    // The stale pitch reference and point are gone; a stadium pickup needs its MAP confirmation first.
     submitForm(view);
-    await waitForRequest(calls);
-    assert.equal(calls[0]?.method, "PATCH");
-    assert.equal(
-      calls[0]?.body?.pickupLocation,
-      null,
-      "no stale pitch reference or point survives",
-    );
-    assert.equal(calls[0]?.body?.matchDayLeg, undefined, "the leg is never resent on edit");
+    await view.findByText(/Confirm the stadium pickup on the map/);
+    assert.equal(calls.length, 0, "no stale pitch reference or unconfirmed stadium is sent");
   });
 });
 
@@ -623,5 +621,60 @@ test("editing the selected place text clears its canonical reference and sends a
       type: "CUSTOM",
       customDestinationLabel: "Ariana market",
     });
+  });
+});
+
+/** Node.DOCUMENT_POSITION_FOLLOWING: a node that comes after this one in document order. */
+const DOCUMENT_POSITION_FOLLOWING = 4;
+
+test("specialized journeys name themselves and drop the generic TRIP heading", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    assert.equal(view.queryByText("TRIP"), null, "Match Day has no generic TRIP heading");
+    assert.ok(view.getByText("TO THE GAME"));
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+  });
+  await withRequestPage({ search: "?context=GENERAL&shortcut=hooma-places" }, async (view) => {
+    assert.equal(view.queryByText("TRIP"), null, "HOOMA Places has no generic TRIP heading");
+    assert.ok(view.getByText("RIDE TO HOOMA PLACES"));
+  });
+  await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
+    assert.equal(view.queryByText("TRIP"), null, "Pick Me Up has no generic TRIP heading");
+    assert.ok(view.getByText("PICKUP — CURRENT LOCATION"));
+  });
+});
+
+test("an ordinary Ride request keeps TRIP and lists its pickup area before the destination", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
+    assert.ok(view.getByText("TRIP"));
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    const pickupArea = view.getByLabelText("Pickup area");
+    const destination = view.getByLabelText("Address or approved place");
+    assert.ok(
+      pickupArea.compareDocumentPosition(destination) & DOCUMENT_POSITION_FOLLOWING,
+      "pickup area precedes the destination",
+    );
+  });
+});
+
+test("Off The Game lists its pickup venue before the ordinary destination; Stadium pickup uses the address field with MAP", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    clickButton(view, "Off The Game");
+    const venue = view.getByRole("navigation", { name: "Off The Game pickup" });
+    const destination = view.getByLabelText("Address or approved place");
+    assert.ok(
+      venue.compareDocumentPosition(destination) & DOCUMENT_POSITION_FOLLOWING,
+      "the pickup venue precedes the destination",
+    );
+    clickButton(view, "Stadium");
+    view.getByLabelText("Stadium name or location");
+    assert.equal(
+      view.queryByLabelText("Pickup area"),
+      null,
+      "a stadium replaces the private point",
+    );
+    assert.ok(
+      view.getAllByRole("button", { name: "MAP" }).length >= 2,
+      "the stadium pickup and the destination each offer MAP",
+    );
   });
 });
