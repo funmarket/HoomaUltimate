@@ -315,13 +315,13 @@ test("custom destination keeps its text, saves a point, and clears it when desti
   }
   const view = render(React.createElement(Form));
   try {
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await view.findByText("Confirm location");
     await choose(view, "click");
     fireEvent.click(view.getByText("Confirm location"));
     assert.equal(destination.customDestinationLabel, "Entered venue");
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
-    fireEvent.change(view.getByLabelText("Destination address or place"), {
+    fireEvent.change(view.getByLabelText("Address or approved place"), {
       target: { value: "Different venue" },
     });
     assert.equal(destination.customDestinationLocation, null);

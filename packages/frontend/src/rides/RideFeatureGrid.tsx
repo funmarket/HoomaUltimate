@@ -1,15 +1,6 @@
 import type { ReactNode } from "react";
 import type { RideContext } from "@hooma/contracts/rides";
-import {
-  CarIcon,
-  CrosshairIcon,
-  FootballIcon,
-  FuelIcon,
-  HandRaiseIcon,
-  NavigationIcon,
-  PinIcon,
-  SeatIcon,
-} from "../ui/HoomaIcons";
+import { CrosshairIcon, FootballIcon, NavigationIcon, PinIcon, SeatIcon } from "../ui/HoomaIcons";
 import { contextQuery } from "./RideContextSelector";
 
 type Feature = {
@@ -24,8 +15,8 @@ type Feature = {
 const ICON_SIZE = 22;
 
 /**
- * Two columns, row-major: Match Day Ride | HOOMA Places, Request a Ride | Offer Seats,
- * On My Way | Split Gas, Pick Me Up | Offer Ride Services.
+ * Match Day Ride spans the full width. Then HOOMA Places | Pick Me Up and Offer Seats | On My Way.
+ * The ordinary Request form is not a card: Ride Requests and the shortcuts reach it.
  *
  * A card links only when it enters an existing canonical workflow. Cards without an
  * `href` stay non-interactive until their rule is implemented. Icon colour is assigned
@@ -49,11 +40,11 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       icon: <PinIcon size={ICON_SIZE} />,
     },
     {
-      id: "request",
-      title: "Request a Ride",
-      copy: "Find a lift",
-      href: `/rides/request${scopedQuery}`,
-      icon: <HandRaiseIcon size={ICON_SIZE} />,
+      id: "pickmeup",
+      title: "Pick Me Up",
+      copy: "Current GPS pickup",
+      href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
+      icon: <CrosshairIcon size={ICON_SIZE} />,
     },
     {
       id: "offer",
@@ -68,27 +59,6 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
       copy: "Share your journey",
       href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
       icon: <NavigationIcon size={ICON_SIZE} />,
-    },
-    {
-      id: "splitgas",
-      title: "Split Gas",
-      copy: "Share travel costs",
-      href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
-      icon: <FuelIcon size={ICON_SIZE} />,
-    },
-    {
-      id: "pickmeup",
-      title: "Pick Me Up",
-      copy: "Current GPS pickup",
-      href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
-      icon: <CrosshairIcon size={ICON_SIZE} />,
-    },
-    {
-      id: "services",
-      title: "Offer Ride Services",
-      copy: "Offer transportation",
-      href: "/rides/offers/new?context=GENERAL&shortcut=ride-services",
-      icon: <CarIcon size={ICON_SIZE} />,
     },
   ];
 }

@@ -419,7 +419,7 @@ test("picker remains cancellable without GPS or a working map", () => {
   }
 });
 
-test("Ride composition stages/cancels a point and closes picker on destination type change", async () => {
+test("Ride composition stages/cancels a point and closes the picker when the address text changes", async () => {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (input) =>
     new Response(
@@ -454,24 +454,25 @@ test("Ride composition stages/cancels a point and closes picker on destination t
   }
   const view = render(React.createElement(Form));
   try {
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Cancel")));
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
     fireEvent.click(view.getByText("Cancel"));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 0, longitude: 0 });
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Confirm location")));
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
-    fireEvent.click(view.getByText("Choose on map"));
+    fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await waitFor(() => assert.ok(view.getByText("Cancel")));
-    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "PLACE" } });
-    assert.equal(destination.customDestinationLocation, undefined);
+    fireEvent.change(view.getByLabelText("Address or approved place"), {
+      target: { value: "Another address" },
+    });
+    assert.equal(destination.customDestinationLocation, null);
     assert.equal(maps.at(-1).removed, true);
-    fireEvent.change(view.getByLabelText("Destination type"), { target: { value: "CUSTOM" } });
     assert.equal(view.queryByText("Cancel"), null);
   } finally {
     cleanup();
@@ -1587,5 +1588,68 @@ test("direct Ride Request editing is locked when an OPEN record has expired by t
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
+  }
+});
+
+test("a private stadium point opens with an empty search, and moving its pin clears the stale description", async () => {
+  let searchCalls = 0;
+  const confirmed = [];
+  let cancelled = 0;
+  const saved = { latitude: 36.8065, longitude: 10.1815 };
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: saved,
+      initialLabel: "Stade Olympique, Gate 4",
+      prefillSearch: false,
+      preserveLabelOnMove: false,
+      searchLocations: async () => {
+        searchCalls++;
+        return [];
+      },
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel: () => cancelled++,
+    }),
+  );
+  try {
+    // The saved description shows as the point description, while the search starts empty and sends nothing.
+    assert.equal(view.getByLabelText("Address or place").value, "");
+    assert.equal(view.getByLabelText("Location description").value, "Stade Olympique, Gate 4");
+    assert.equal(searchCalls, 0, "opening the private picker sends no lookup");
+
+    // Moving the pin without a new description clears the stale label and blocks confirmation.
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10.3, lat: 36.9 } }));
+    assert.equal(view.getByLabelText("Location description").value, "");
+    assert.equal(view.getByText("Confirm location").disabled, true);
+
+    // Cancel leaves the caller's saved point untouched.
+    fireEvent.click(view.getByText("Cancel"));
+    assert.equal(cancelled, 1);
+    assert.deepEqual(confirmed, []);
+  } finally {
+    cleanup();
+  }
+
+  const second = render(
+    React.createElement(OsmLocationPicker, {
+      initial: saved,
+      initialLabel: "Stade Olympique, Gate 4",
+      prefillSearch: false,
+      preserveLabelOnMove: false,
+      searchLocations: async () => [],
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10.3, lat: 36.9 } }));
+    fireEvent.change(second.getByLabelText("Location description"), {
+      target: { value: "Stade Gate 9" },
+    });
+    await waitFor(() => assert.equal(second.getByText("Confirm location").disabled, false));
+    fireEvent.click(second.getByText("Confirm location"));
+    // The new point and its own description are confirmed together.
+    assert.deepEqual(confirmed, [{ latitude: 36.9, longitude: 10.3, label: "Stade Gate 9" }]);
+  } finally {
+    cleanup();
   }
 });

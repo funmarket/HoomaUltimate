@@ -7,23 +7,13 @@ import { createPlacesApi } from "../places/api";
 export type RideApprovedPlaceSource = "places" | "pitches";
 
 /**
- * The one approved-place selector used for Ride destinations and pickups. It reads the existing
- * public Place list, or the public approved pitch list, and emits the canonical Place summary.
- * Callers store only what their existing contract accepts (a placeId or private coordinates).
+ * The approved-place list shared by the Ride destination field and the approved-place selector.
+ * It reads the existing public Place list, or the public approved pitch list.
  */
-export function RideApprovedPlaceSelect({
-  source,
-  label,
-  value,
+export function useApprovedPlaces(
+  source: RideApprovedPlaceSource,
   requireCoordinates = false,
-  onChange,
-}: {
-  readonly source: RideApprovedPlaceSource;
-  readonly label: string;
-  readonly value: string;
-  readonly requireCoordinates?: boolean;
-  readonly onChange: (place: PublicPlaceSummary | null) => void;
-}) {
+): { readonly places: readonly PublicPlaceSummary[]; readonly loading: boolean } {
   const { transport } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
@@ -57,6 +47,27 @@ export function RideApprovedPlaceSelect({
     };
   }, [placesApi, pitchApi, requireCoordinates, source]);
 
+  return { places, loading };
+}
+
+/**
+ * The one approved-place selector used for Match Day and HOOMA Places endpoints. Callers store
+ * only what their existing contract accepts (a placeId or private coordinates).
+ */
+export function RideApprovedPlaceSelect({
+  source,
+  label,
+  value,
+  requireCoordinates = false,
+  onChange,
+}: {
+  readonly source: RideApprovedPlaceSource;
+  readonly label: string;
+  readonly value: string;
+  readonly requireCoordinates?: boolean;
+  readonly onChange: (place: PublicPlaceSummary | null) => void;
+}) {
+  const { places, loading } = useApprovedPlaces(source, requireCoordinates);
   return (
     <label className="ride-field">
       <span>{label}</span>
@@ -78,6 +89,6 @@ export function RideApprovedPlaceSelect({
   );
 }
 
-function placeLabel(place: PublicPlaceSummary): string {
+export function placeLabel(place: PublicPlaceSummary): string {
   return [place.name, place.houma, place.city].filter(Boolean).join(" - ");
 }

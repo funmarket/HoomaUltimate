@@ -863,6 +863,153 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
   }
 });
 
+test("Ride endpoint policy is enforced on the HTTP API and immutable on edit", async () => {
+  const container = createRideTestContainer();
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const requester = await register(base, `policy${Date.now().toString(36)}`);
+  const pickupPoint = { label: "Ma position", latitude: 36.852, longitude: 10.191 };
+
+  const createBody = (overrides: Record<string, unknown>) => ({
+    destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(120),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    expiresAt: futureDate(60),
+    note: null,
+    ...overrides,
+  });
+
+  try {
+    // Each bypass is refused with its own code and leaves no ride behind.
+    const bypasses: ReadonlyArray<readonly [string, Record<string, unknown>, string]> = [
+      [
+        "HOOMA destination on a custom stadium",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_DESTINATION" },
+        "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+      ],
+      [
+        "HOOMA pickup from a device point",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_PICKUP", pickupLocation: pickupPoint },
+        "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+      ],
+      [
+        "Pick Me Up without a device point",
+        { context: "GENERAL", endpointPolicy: "CURRENT_LOCATION_PICKUP" },
+        "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+      ],
+      [
+        "Pick Me Up on a Match Day context",
+        {
+          context: "MATCHDAY",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+      ],
+      [
+        "Pick Me Up combined with a Match Day leg",
+        {
+          context: "MATCHDAY",
+          matchDayLeg: "TO_GAME",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_JOURNEY_CONFLICT",
+      ],
+    ];
+    for (const [label, overrides, code] of bypasses) {
+      const response = await fetch(`${base}/api/v1/rides/requests`, {
+        method: "POST",
+        headers: headers(requester.cookie),
+        body: JSON.stringify(createBody(overrides)),
+      });
+      const payload = (await response.json()) as { error?: { code?: string } };
+      assert.equal(response.status, 400, label);
+      assert.equal(payload.error?.code, code, label);
+    }
+    assert.equal(
+      await db.rideRequest.count({ where: { requesterUserId: requester.userId } }),
+      0,
+      "a refused bypass must not persist a ride",
+    );
+
+    const created = await fetch(`${base}/api/v1/rides/requests`, {
+      method: "POST",
+      headers: headers(requester.cookie),
+      body: JSON.stringify(
+        createBody({
+          context: "GENERAL",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        }),
+      ),
+    });
+    assert.equal(created.status, 201);
+    const ride = (await created.json()) as { id: string; endpointPolicy: string | null };
+    assert.equal(ride.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    const stored = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(stored.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    assert.equal(stored.matchDayLeg, null);
+
+    // The policy is immutable: it cannot be sent, restated, moved to another context or removed.
+    const policyEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ endpointPolicy: null }),
+    });
+    assert.equal(policyEdit.status, 400);
+    const contextEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ context: "MATCHDAY" }),
+    });
+    assert.equal(contextEdit.status, 409);
+    assert.equal(
+      ((await contextEdit.json()) as { error?: { code?: string } }).error?.code,
+      "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+    );
+
+    // An unrelated edit keeps the stored device point.
+    const noteEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ note: "Ask at the gate" }),
+    });
+    assert.equal(noteEdit.status, 200, await noteEdit.clone().text());
+    const afterNote = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterNote.pickupLatitude?.toNumber(), pickupPoint.latitude);
+    assert.equal(afterNote.pickupLongitude?.toNumber(), pickupPoint.longitude);
+    assert.equal(afterNote.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    // An explicit replacement with a fresh point is the only way to change the stored pickup.
+    const replaced = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({
+        pickupLocation: { label: "Nouvelle position", latitude: 36.861, longitude: 10.2 },
+      }),
+    });
+    assert.equal(replaced.status, 200);
+    const afterReplace = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterReplace.pickupLatitude?.toNumber(), 36.861);
+    assert.equal(afterReplace.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    await db.rideRequest.deleteMany({ where: { requesterUserId: requester.userId } });
+  } finally {
+    server.close();
+    await db.webSession.deleteMany({ where: { userId: requester.userId } });
+    await db.webCredential.deleteMany({ where: { userId: requester.userId } });
+    await db.userPresentation.deleteMany({ where: { userId: requester.userId } });
+    await db.user.deleteMany({ where: { id: requester.userId } });
+  }
+});
+
 test("shared geolocation retains member authorization, Ride compatibility and owning venue writes", async () => {
   const container = createRideTestContainer();
   const calls: string[] = [];
@@ -976,5 +1123,124 @@ test("shared geolocation retains member authorization, Ride compatibility and ow
     await db.webCredential.deleteMany({ where: { userId: { in: users } } });
     await db.userPresentation.deleteMany({ where: { userId: { in: users } } });
     await db.user.deleteMany({ where: { id: { in: users } } });
+  }
+});
+
+test("a manual pickup's exact point stays private on public, Community and owner responses", async () => {
+  const container = createRideTestContainer();
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+  const owner = await register(base, `pickup-owner-${suffix}`);
+  const member = await register(base, `pickup-member-${suffix}`);
+  const outsider = await register(base, `pickup-outsider-${suffix}`);
+  const exact = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
+  const publicArea = "Rades public area";
+  const community = await db.community.create({
+    data: {
+      slug: `pickup-privacy-${suffix}`,
+      name: "Pickup privacy Community",
+      visibility: "PRIVATE",
+      status: "ACTIVE",
+      createdByUserId: owner.userId,
+      joinPolicy: "APPROVAL_REQUIRED",
+    },
+  });
+  await db.communityMembership.createMany({
+    data: [
+      { communityId: community.id, userId: owner.userId, role: "FOUNDER" },
+      { communityId: community.id, userId: member.userId, role: "MEMBER" },
+    ],
+  });
+  const created: string[] = [];
+  try {
+    const create = async (audience: Record<string, unknown>) => {
+      const response = await fetch(`${base}/api/v1/rides/requests`, {
+        method: "POST",
+        headers: headers(owner.cookie),
+        body: JSON.stringify({
+          context: "GENERAL",
+          destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+          pickupAreaLabel: publicArea,
+          pickupLocation: exact,
+          desiredDepartureAt: futureDate(120),
+          passengerCount: 1,
+          compensationTerms: { type: "FREE" },
+          expiresAt: futureDate(60),
+          note: null,
+          audience,
+        }),
+      });
+      assert.equal(response.status, 201, await response.clone().text());
+      const ride = (await response.json()) as { id: string };
+      created.push(ride.id);
+      return ride.id;
+    };
+    const globalId = await create({ scope: "GLOBAL" });
+    const communityId = await create({
+      scope: "COMMUNITY",
+      selection: "ONE",
+      communityId: community.id,
+    });
+
+    const exactForms = [exact.label, String(exact.latitude), String(exact.longitude)];
+    const assertNoExactPickup = (text: string, surface: string) => {
+      assert.doesNotMatch(text, /"pickupLocation"/, `${surface} exposes no private point`);
+      for (const value of exactForms)
+        assert.equal(text.includes(value), false, `${surface} exposes "${value}"`);
+    };
+
+    // Public discovery: the coarse area only.
+    const publicList = await fetch(`${base}/api/public/v1/rides/requests?limit=50`);
+    const publicText = await publicList.text();
+    assert.equal(publicList.status, 200);
+    const publicItem = (
+      JSON.parse(publicText).items as { id: string; pickupAreaLabel: string }[]
+    ).find((item) => item.id === globalId);
+    assert.equal(publicItem?.pickupAreaLabel, publicArea);
+    assertNoExactPickup(publicText, "public discovery");
+
+    // Community members: the same coarse area, and outsiders are refused the feed entirely.
+    const feed = await fetch(`${base}/api/v1/rides/communities/${community.id}/requests`, {
+      headers: headers(member.cookie),
+    });
+    const feedText = await feed.text();
+    assert.equal(feed.status, 200);
+    const feedItem = (JSON.parse(feedText).items as { id: string; pickupAreaLabel: string }[]).find(
+      (item) => item.id === communityId,
+    );
+    assert.equal(feedItem?.pickupAreaLabel, publicArea);
+    assertNoExactPickup(feedText, "Community feed");
+    const refused = await fetch(`${base}/api/v1/rides/communities/${community.id}/requests`, {
+      headers: headers(outsider.cookie),
+    });
+    assert.equal(refused.status, 403);
+
+    // The owner reads back the exact authorised point and the same coarse area.
+    const manage = await fetch(`${base}/api/v1/rides/requests/${globalId}/manage`, {
+      headers: headers(owner.cookie),
+    });
+    assert.equal(manage.status, 200);
+    const readback = (await manage.json()) as {
+      pickupAreaLabel: string;
+      pickupLocation: typeof exact;
+    };
+    assert.equal(readback.pickupAreaLabel, publicArea);
+    assert.deepEqual(readback.pickupLocation, exact);
+  } finally {
+    server.close();
+    await db.rideRequest.deleteMany({ where: { id: { in: created } } });
+    await db.rideRequestCommunityAudience.deleteMany({ where: { communityId: community.id } });
+    await db.communityMembership.deleteMany({ where: { communityId: community.id } });
+    await db.community.delete({ where: { id: community.id } });
+    for (const user of [owner, member, outsider]) {
+      await db.webSession.deleteMany({ where: { userId: user.userId } });
+      await db.webCredential.deleteMany({ where: { userId: user.userId } });
+      await db.userPresentation.deleteMany({ where: { userId: user.userId } });
+      await db.user.deleteMany({ where: { id: user.userId } });
+    }
   }
 });

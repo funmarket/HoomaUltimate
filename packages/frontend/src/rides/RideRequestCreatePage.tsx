@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideRequest,
   RideRequestAudienceCommand,
+  RideEndpointPolicy,
   RideRequestCreateInput,
   RideRequestForOwner,
   RideRequestUpdateInput,
@@ -18,14 +19,13 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import type { RideCompensationFormState } from "./RideCompensationFields";
 import { RideApprovedPlaceSelect } from "./RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
 import type { PublicEvent } from "@hooma/contracts/events";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
-import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
-import { RideDestinationFields } from "./RideDestinationFields";
+import { contextQuery, initialRideContext } from "./RideContextSelector";
+import { AddressField, RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -38,6 +38,7 @@ import {
   errorMessage,
   emptyDestination,
   toIsoDateTime,
+  type DestinationFormState,
 } from "./ride-view-model";
 
 type RideRequestAudienceChoice = "GLOBAL" | "ONE" | "ALL_CURRENT" | "SAVED";
@@ -132,41 +133,78 @@ function eventAreaLabel(eventItem: PublicEvent): string {
   return eventItem.place?.houma ?? eventItem.place?.city ?? eventItem.venueName ?? eventItem.title;
 }
 
-/** Presentation-only guidance from the Split Gas marker; it changes copy and defaults, never rules. */
-const SHORTCUT_GUIDANCE = new Map<string, string>([
+/** Each shortcut's title, eyebrow and purpose in the page header, as the Drive design specification names them. */
+const REQUEST_SHORTCUT_COPY = new Map<
+  string,
+  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
+>([
   [
-    "split-gas",
-    "Offer a share of the fuel cost for this journey. Enter the amount you will contribute.",
+    "match-day",
+    {
+      title: "Match Day Ride",
+      eyebrow: "FOOTBALL JOURNEYS",
+      purpose:
+        "Travel to a football venue or request a pickup from one. The chosen direction changes only the football endpoint.",
+    },
+  ],
+  [
+    "hooma-places",
+    {
+      title: "HOOMA Places",
+      eyebrow: "CANONICAL DESTINATIONS AND PICKUPS",
+      purpose:
+        "Travel to an existing HOOMA place or request pickup from one. Published Events are also eligible.",
+    },
   ],
   [
     "pick-me-up",
-    "Your pickup is your current device location. Confirm it before sharing the request. Your exact point stays private.",
+    {
+      title: "Pick Me Up",
+      eyebrow: "CURRENT LOCATION ONLY",
+      purpose:
+        "Request a ride from wherever you are now. The pickup is always freshly acquired from the device.",
+    },
   ],
 ]);
+/** The ordinary passenger request (Request a Ride), including a football-scoped or general entry. */
+const ORDINARY_REQUEST_COPY = {
+  title: "Request a Ride",
+  eyebrow: "PASSENGER REQUEST",
+  purpose: "Find a lift to a destination.",
+} as const;
 
-/** New Split Gas requests start as a CASH contribution with an empty amount. Requests carry no basis. */
-const SPLIT_GAS_REQUEST_COMPENSATION: RideCompensationFormState = {
-  ...defaultRideCompensationState,
-  type: "CASH",
-};
+/**
+ * The endpoint policy a create shortcut starts with. Only the three endpoint restrictions are
+ * stored; every other shortcut is presentation only and stores nothing.
+ */
+function shortcutEndpointPolicy(
+  shortcut: string,
+  direction: "TO" | "FROM",
+): RideEndpointPolicy | null {
+  if (shortcut === "hooma-places") {
+    return direction === "FROM" ? "HOOMA_PLACE_PICKUP" : "HOOMA_PLACE_DESTINATION";
+  }
+  if (shortcut === "pick-me-up") return "CURRENT_LOCATION_PICKUP";
+  return null;
+}
 
 export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
   const [rideContext, setRideContext] = useState(initialRideContext());
-  const [shortcut] = useState(
-    () => new URLSearchParams(window.location.search).get("shortcut") ?? "",
-  );
-  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
+  // Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary request.
+  const [shortcut] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+    return REQUEST_SHORTCUT_COPY.has(requested) ? requested : "";
+  });
   // A fresh form for the same shortcut; the new form starts with no confirmed pickup.
   const createAnotherHref = `/rides/request?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
     ...(shortcut ? { shortcut } : {}),
   }).toString()}`;
+  const requestCopy = REQUEST_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_REQUEST_COPY;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
-  const hoomaPlaces = shortcut === "hooma-places" && !editing;
-  const pickMeUp = shortcut === "pick-me-up" && !editing;
   const [pickupMode, setPickupMode] = useState<PickupMode>("MANUAL");
   const [pickupPlaceId, setPickupPlaceId] = useState("");
   const [pickupEventId, setPickupEventId] = useState("");
@@ -188,22 +226,28 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickupPlaceId("");
     setPickupEventId("");
     setPickupAreaLabel("");
+    setStadiumPickupText("");
     setPickupLocation(null);
     setPickMeUpCandidate(null);
     setPickMeUpStatus("idle");
     setPickMeUpMessage("");
   }
   function chooseDirection(next: "TO" | "FROM") {
+    if (next === direction) return;
     setDirection(next);
     setDestination(next === "TO" ? { ...emptyDestination, type: "PLACE" } : emptyDestination);
     choosePickupMode(next === "FROM" && (hoomaPlaces || matchDayRide) ? "PLACE" : "MANUAL");
   }
-  /** Reads the requester's current device position. Nothing is stored until the requester confirms it. */
+  /**
+   * Reads the requester's current device position. Nothing is stored until the requester confirms it.
+   * A new request starts without a point; an edit keeps the stored point until a replacement is confirmed.
+   */
   function locatePickMeUp() {
-    // A new acquisition supersedes any earlier one and discards the previously confirmed point.
     const attempt = ++pickMeUpAttempt.current;
-    setPickupLocation(null);
-    setPickupAreaLabel("");
+    if (!editing) {
+      setPickupLocation(null);
+      setPickupAreaLabel("");
+    }
     setPickMeUpMessage("");
     setPickMeUpCandidate(null);
     if (!navigator.geolocation) {
@@ -245,23 +289,36 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickMeUpCandidate(null);
     setPickMeUpStatus("idle");
   }
-  const [destination, setDestination] = useState(emptyDestination);
+  // A new Match Day To The Game or HOOMA Places To ride starts on its first venue, not an empty choice.
+  const [destination, setDestination] = useState<DestinationFormState>(() =>
+    !editing &&
+    (shortcut === "match-day" ||
+      shortcutEndpointPolicy(shortcut, "TO") === "HOOMA_PLACE_DESTINATION")
+      ? { ...emptyDestination, type: "PLACE" }
+      : emptyDestination,
+  );
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
+  // The typed Match Day stadium text is private until a map point is confirmed; the public area is separate.
+  const [stadiumPickupText, setStadiumPickupText] = useState("");
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
-  const [compensation, setCompensation] = useState(() =>
-    shortcut === "split-gas" && !editing
-      ? SPLIT_GAS_REQUEST_COMPENSATION
-      : defaultRideCompensationState,
-  );
+  const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
   const [audienceChoice, setAudienceChoice] = useState<RideRequestAudienceChoice>("GLOBAL");
   const [audienceDirty, setAudienceDirty] = useState(false);
   const [selectedCommunityId, setSelectedCommunityId] = useState("");
   const [memberships, setMemberships] = useState<HoomaMembership[]>([]);
+  const [membershipsFailed, setMembershipsFailed] = useState(false);
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
+  // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
+  const journeyPolicy = editing
+    ? (existingRequest?.endpointPolicy ?? null)
+    : shortcutEndpointPolicy(shortcut, direction);
+  const hoomaPlaces =
+    journeyPolicy === "HOOMA_PLACE_DESTINATION" || journeyPolicy === "HOOMA_PLACE_PICKUP";
+  const pickMeUp = journeyPolicy === "CURRENT_LOCATION_PICKUP";
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
   const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
@@ -269,6 +326,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [loadingMemberships, setLoadingMemberships] = useState(true);
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
+  // A ref, not state: a second submit in the same tick must see the first one already in flight.
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const requestPreviewGeneration = useRef(0);
   const [expiryVersion, setExpiryVersion] = useState(0);
@@ -300,18 +359,44 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           ]
         : [];
   const placeSource = matchDayRide ? ("pitches" as const) : ("places" as const);
-  const placeLabel = matchDayRide ? "HOOMA pitch" : "Pickup place";
+  const placeLabel = matchDayRide ? "Select football pitch" : "Approved place";
   const eventSource = matchDayRide ? ("watch" as const) : ("published" as const);
   const eventLabelText = matchDayRide ? "Watch football event" : "Published event";
 
   const hasCommunityMemberships = memberships.length > 0;
+  const selectedMembership = memberships.some((community) => community.id === selectedCommunityId);
+  // Community choices are selectable only after the lookup has answered with at least one membership.
+  const communityChoiceAvailable =
+    !loadingMemberships && !membershipsFailed && hasCommunityMemberships;
+  // An edit that leaves the audience untouched sends no audience, so a failed lookup never blocks it.
   const communityAudienceInvalid =
     editing && !audienceDirty
       ? false
       : audienceChoice === "SAVED" ||
-        (audienceChoice === "ONE" && !selectedCommunityId) ||
-        ((audienceChoice === "ONE" || audienceChoice === "ALL_CURRENT") &&
-          !hasCommunityMemberships);
+        (audienceChoice === "ALL_CURRENT" && !communityChoiceAvailable) ||
+        (audienceChoice === "ONE" && (!communityChoiceAvailable || !selectedMembership));
+
+  function communityAudienceBlockReason(): string {
+    if (membershipsFailed)
+      return "Your HOOMAs could not be loaded, so a community audience cannot be saved. Choose Everyone, or reload the page.";
+    if (loadingMemberships)
+      return "Your HOOMAs are still loading, so a community audience cannot be saved yet.";
+    if (!hasCommunityMemberships) return communityAudienceCopy;
+    if (audienceChoice === "ONE") return "Choose one HOOMA before saving this Ride request.";
+    return "Choose a new audience before saving this Ride request.";
+  }
+
+  const audienceHelp = communityAudienceInvalid
+    ? communityAudienceBlockReason()
+    : membershipsFailed
+      ? "Your HOOMAs could not be loaded, so community audiences are unavailable."
+      : audienceChoice === "GLOBAL"
+        ? "Visible in normal Ride request discovery."
+        : audienceChoice === "ONE"
+          ? "Only members of the HOOMA you choose can see it."
+          : audienceChoice === "ALL_CURRENT"
+            ? "Shared with every HOOMA where you are currently a member; the server resolves them when you save."
+            : "";
 
   useEffect(() => {
     if (!requestId) return;
@@ -327,11 +412,16 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setDestination(
           destinationFormState(request.destination, request.customDestinationLocation),
         );
-        // The stored Match Day leg fixes the direction; the stored pickup reference fixes its mode.
-        setDirection(request.matchDayLeg === "OFF_GAME" ? "FROM" : "TO");
+        // The stored Match Day leg or endpoint policy fixes the direction; the stored pickup fixes its mode.
+        setDirection(
+          request.matchDayLeg === "OFF_GAME" || request.endpointPolicy === "HOOMA_PLACE_PICKUP"
+            ? "FROM"
+            : "TO",
+        );
         setPickupMode(request.pickupEventId ? "EVENT" : request.pickupPlaceId ? "PLACE" : "MANUAL");
         setPickupAreaLabel(request.pickupAreaLabel);
         setPickupLocation(request.pickupLocation ?? null);
+        setStadiumPickupText(request.pickupLocation?.label ?? "");
         setPickupPlaceId(request.pickupPlaceId ?? "");
         setPickupEventId(request.pickupEventId ?? "");
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
@@ -341,9 +431,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setNote(request.note ?? "");
         setAudienceChoice(request.audience.scope === "GLOBAL" ? "GLOBAL" : "SAVED");
         setAudienceDirty(false);
-        if (request.audience.scope === "COMMUNITY") {
-          setSelectedCommunityId(request.audience.communities[0]?.id ?? "");
-        }
+        // A saved audience is not a new choice: the community picker stays blank until the owner picks one.
       })
       .catch((reason) => {
         if (active) setError(protectedError(reason, "Unable to load this Ride request"));
@@ -426,20 +514,17 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         if (!active) return;
         const rows = me?.communities ?? [];
         setMemberships(rows);
+        setMembershipsFailed(false);
+        // A chosen HOOMA that is no longer eligible is cleared; another HOOMA is never substituted.
         setSelectedCommunityId((current) =>
-          current && rows.some((community) => community.id === current)
-            ? current
-            : (rows[0]?.id ?? ""),
+          rows.some((community) => community.id === current) ? current : "",
         );
-        if (!rows.length && !editing) setAudienceChoice("GLOBAL");
       })
       .catch(() => {
         if (!active) return;
+        // The chosen intent is kept, but no community audience can be saved until the lookup succeeds.
         setMemberships([]);
-        if (!editing) {
-          setSelectedCommunityId("");
-          setAudienceChoice("GLOBAL");
-        }
+        setMembershipsFailed(true);
       })
       .finally(() => {
         if (active) setLoadingMemberships(false);
@@ -447,19 +532,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     return () => {
       active = false;
     };
-  }, [editing, hoomaApi]);
+  }, [hoomaApi]);
 
   const readOnly = editing && !requestIsEditable(existingRequest);
 
   function chooseAudience(choice: WritableRideRequestAudienceChoice) {
+    // Only the explicit choice changes the audience. The chosen HOOMA, if any, is kept until it is ineligible.
     setAudienceChoice(choice);
     setAudienceDirty(true);
-    if (
-      choice === "ONE" &&
-      !memberships.some((community) => community.id === selectedCommunityId)
-    ) {
-      setSelectedCommunityId(memberships[0]?.id ?? "");
-    }
   }
 
   /** Only the active mode is sent, so a reference can never override a newly chosen manual point. */
@@ -471,15 +551,64 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     return pickupLocation;
   }
 
+  /**
+   * True while the form still shows the pickup stored on the request. An edit omits the pickup then,
+   * so the server keeps the stored point; only a changed pickup (a confirmed device point or a new
+   * reference) is sent as a replacement.
+   */
+  function pickupMatchesStored(): boolean {
+    if (!existingRequest) return false;
+    const current = pickupSubmission();
+    if (existingRequest.pickupEventId) {
+      return (
+        current !== null &&
+        "type" in current &&
+        current.type === "EVENT" &&
+        current.eventId === existingRequest.pickupEventId
+      );
+    }
+    if (existingRequest.pickupPlaceId) {
+      return (
+        current !== null &&
+        "type" in current &&
+        current.type === "PLACE" &&
+        current.placeId === existingRequest.pickupPlaceId
+      );
+    }
+    const stored = existingRequest.pickupLocation ?? null;
+    if (stored === null || current === null) return stored === current;
+    if ("type" in current) return false;
+    return (
+      current.label === stored.label &&
+      current.latitude === stored.latitude &&
+      current.longitude === stored.longitude
+    );
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
+    if (savingRef.current) return;
     if (communityAudienceInvalid) {
-      setError(communityAudienceCopy);
+      setError(communityAudienceBlockReason());
       return;
     }
     if (pickupMode !== "MANUAL" && pickupSubmission() === null) {
       setError("Choose the pickup before saving this Ride request.");
+      return;
+    }
+    // A Match Day stadium, as destination or Off The Game pickup, needs a confirmed map point.
+    if (
+      matchDayRide &&
+      direction === "TO" &&
+      destination.type === "CUSTOM" &&
+      !destination.customDestinationLocation
+    ) {
+      setError("Confirm the stadium on the map before saving this Match Day Ride request.");
+      return;
+    }
+    if (matchDayRide && direction === "FROM" && pickupMode === "MANUAL" && !pickupLocation) {
+      setError("Confirm the stadium pickup on the map before saving this Match Day Ride request.");
       return;
     }
     if (pickMeUp && (pickMeUpStatus === "locating" || pickMeUpCandidate || !pickupLocation)) {
@@ -488,6 +617,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       );
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError("");
     try {
@@ -495,7 +625,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         context: matchDayRide ? "MATCHDAY" : rideContext,
         destination: destinationInput(destination),
         pickupAreaLabel: pickupAreaLabel.trim(),
-        pickupLocation: pickupSubmission(),
+        ...(editing && pickupMatchesStored() ? {} : { pickupLocation: pickupSubmission() }),
         desiredDepartureAt: toIsoDateTime(desiredDepartureAt),
         passengerCount: Number(passengerCount),
         compensationTerms: buildRideRequestCompensationTerms(compensation),
@@ -518,6 +648,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         : await api.createRequest({
             ...baseInput,
             ...(matchDayRide ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
+            ...(journeyPolicy ? { endpointPolicy: journeyPolicy } : {}),
             audience: buildRideRequestAudience(
               writableAudienceChoice(audienceChoice),
               selectedCommunityId,
@@ -534,9 +665,178 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         ),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
+
+  /** Pick Me Up's only pickup choice: the requester's current device position, confirmed explicitly. */
+  const currentLocationPickup =
+    pickupMode === "MANUAL" ? (
+      <section className="ride-private-location" aria-label="Current location pickup">
+        <p className="eyebrow">PICKUP — CURRENT LOCATION</p>
+        <p>Your pickup is your current device location. Your exact point stays private to you.</p>
+        <div className="ride-actions">
+          <button
+            type="button"
+            className="ride-button ride-button--primary"
+            onClick={locatePickMeUp}
+          >
+            {pickupLocation ? "Use my current location again" : "Use my current location"}
+          </button>
+          {pickMeUpStatus === "locating" ? <span role="status">Finding your location…</span> : null}
+        </div>
+        {pickMeUpStatus === "candidate" && pickMeUpCandidate ? (
+          <>
+            <p>
+              Position found (accuracy about {Math.round(pickMeUpCandidate.accuracy)} m). Confirm it
+              as your pickup point.
+            </p>
+            <div className="ride-actions">
+              <button
+                type="button"
+                className="ride-button ride-button--primary"
+                onClick={confirmPickMeUp}
+              >
+                Confirm this pickup point
+              </button>
+            </div>
+          </>
+        ) : null}
+        {pickupLocation && pickMeUpStatus !== "candidate" ? (
+          <p>Pickup point confirmed from your current location.</p>
+        ) : null}
+        {pickMeUpStatus === "failed" ? (
+          <p role="alert" className="ride-state error">
+            {pickMeUpMessage}
+          </p>
+        ) : null}
+      </section>
+    ) : null;
+
+  /** A Match Day Off The Game or HOOMA Places pickup venue: the choice, then its one value. */
+  const venueShortcut = hoomaPlaces || matchDayRide;
+  const pickupSelectors = (
+    <>
+      {pickupMode === "PLACE" ? (
+        <RideApprovedPlaceSelect
+          source={placeSource}
+          label={placeLabel}
+          value={pickupPlaceId}
+          requireCoordinates
+          onChange={(place) => {
+            const pickup = pickupFromPlace(place);
+            setPickupPlaceId(place?.id ?? "");
+            setPickupAreaLabel(pickup.areaLabel);
+            setPickupLocation(pickup.location);
+          }}
+        />
+      ) : null}
+      {pickupMode === "EVENT" ? (
+        <RideEventSelect
+          source={eventSource}
+          label={eventLabelText}
+          value={pickupEventId}
+          onChange={(eventItem) => {
+            setPickupEventId(eventItem?.id ?? "");
+            setPickupAreaLabel(eventItem ? eventAreaLabel(eventItem) : "");
+            setPickupLocation(null);
+          }}
+        />
+      ) : null}
+    </>
+  );
+  /**
+   * The public pickup area of a manual pickup: its own value, never the exact private label.
+   * Both manual pickup forms share it; exact details stay in the private point.
+   */
+  const publicPickupArea = (
+    <>
+      <label className="ride-field">
+        <span>Pickup area</span>
+        <input
+          value={pickupAreaLabel}
+          onChange={(event) => setPickupAreaLabel(event.target.value)}
+          placeholder="Public area only, not an exact private address"
+          required
+        />
+      </label>
+      <small>Only this general area is public. Exact pickup details stay private to you.</small>
+    </>
+  );
+  /** Off The Game (or a HOOMA Places pickup) starts with its venue. A Stadium pickup uses the shared address field. */
+  const pickupVenue =
+    pickupOptions.length > 0 ? (
+      <>
+        <RideChoiceSwitch
+          label={matchDayRide ? "Off The Game pickup" : "Pick up from HOOMA Places"}
+          selectedId={pickupMode}
+          options={pickupOptions}
+          onSelect={(id) =>
+            choosePickupMode(pickupOptions.find((option) => option.id === id)?.id ?? pickupMode)
+          }
+        />
+        {pickupSelectors}
+        {pickupMode === "MANUAL" ? (
+          <>
+            <AddressField
+              label="Stadium name or location"
+              text={stadiumPickupText}
+              location={pickupLocation}
+              prefillSearch={false}
+              preserveLabelOnMove={false}
+              onTextChange={(value) => {
+                setStadiumPickupText(value);
+                setPickupLocation(null);
+              }}
+              onLocationConfirm={(point, confirmedLabel) => {
+                setStadiumPickupText(confirmedLabel);
+                setPickupLocation({
+                  label: confirmedLabel,
+                  latitude: point.latitude,
+                  longitude: point.longitude,
+                });
+              }}
+            />
+            {publicPickupArea}
+          </>
+        ) : null}
+      </>
+    ) : null;
+  /** An ordinary pickup: an area and a private point. A stored Place or Event is kept until replaced. */
+  const ordinaryPickup =
+    pickupOptions.length === 0 ? (
+      <>
+        {pickupSelectors}
+        {pickupMode !== "MANUAL" ? (
+          <button type="button" className="ride-button" onClick={() => choosePickupMode("MANUAL")}>
+            Use a private point instead
+          </button>
+        ) : null}
+        {pickupMode === "MANUAL" && !pickMeUp ? (
+          <>
+            {publicPickupArea}
+            <RidePrivateLocationSelector
+              title="Private pickup point"
+              value={pickupLocation}
+              onChange={setPickupLocation}
+            />
+          </>
+        ) : null}
+      </>
+    ) : null;
+  // A venue journey names its direction; Pick Me Up and the ordinary request need no journey heading.
+  const journeyEyebrow = pickMeUp
+    ? null
+    : venueShortcut
+      ? direction === "TO"
+        ? hoomaPlaces
+          ? "RIDE TO HOOMA PLACES"
+          : "TO THE GAME"
+        : hoomaPlaces
+          ? "PICK UP FROM HOOMA PLACES"
+          : "OFF THE GAME"
+      : null;
 
   if (editing && loadingExisting) {
     return (
@@ -558,12 +858,12 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
-          eyebrow={editing ? "MY REQUESTS" : "TAKE ME TO THE GAME"}
-          title={editing ? "Edit Ride request" : "Request a Ride"}
+          eyebrow={editing ? "MY REQUESTS" : requestCopy.eyebrow}
+          title={editing ? "Edit Ride request" : requestCopy.title}
           body={
             editing
               ? "Update your Ride request. Changes appear wherever this request is shown."
-              : "Tell others where and when you need a ride."
+              : requestCopy.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "Browse offers"}
@@ -599,27 +899,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           </section>
         ) : readOnly ? null : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            {shortcut === "split-gas" && !editing ? (
-              <RideChoiceSwitch
-                label="Split Gas role"
-                selectedId="request"
-                options={[
-                  {
-                    id: "offer",
-                    title: "I'm driving",
-                    detail: "Offer seats",
-                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
-                  },
-                  {
-                    id: "request",
-                    title: "I need a ride",
-                    detail: "Request a ride",
-                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
-                  },
-                ]}
-              />
-            ) : null}
-            {hoomaPlaces ? (
+            {hoomaPlaces && !editing ? (
               <RideChoiceSwitch
                 label="HOOMA Places direction"
                 selectedId={direction}
@@ -629,6 +909,15 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 ]}
                 onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
               />
+            ) : null}
+            {hoomaPlaces && editing ? (
+              <p className="ride-shortcut-guidance">
+                HOOMA Places direction:{" "}
+                <strong>
+                  {direction === "TO" ? "Ride To HOOMA Places" : "Pick Up From HOOMA Places"}
+                </strong>
+                . It is fixed once this Ride request is created.
+              </p>
             ) : null}
             {matchDayRide && !editing ? (
               <RideChoiceSwitch
@@ -648,138 +937,21 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 once this Ride request is created.
               </p>
             ) : null}
-            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
-              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
-            ) : null}
             <section className="ride-form-section">
-              <p className="eyebrow">TRIP</p>
-              {matchDayRide ? (
-                <p className="ride-shortcut-guidance">
-                  Ride context: <strong>Match Day</strong>. A Match Day journey stays in its
-                  football context.
-                </p>
-              ) : (
-                <RideContextSelector value={rideContext} onChange={setRideContext} />
-              )}
+              {journeyEyebrow ? <p className="eyebrow">{journeyEyebrow}</p> : null}
+              {pickMeUp ? currentLocationPickup : null}
+              {pickupVenue}
+              {venueShortcut ? null : ordinaryPickup}
               <RideDestinationFields
-                context={rideContext}
                 destination={destination}
                 onChange={setDestination}
                 destinationPolicy={destinationPolicy}
+                footballScoped={
+                  rideContext === "MATCHDAY" && !matchDayRide && !hoomaPlaces && !pickMeUp
+                }
+                destinationLabel={shortcut === "pick-me-up" ? "Where are you going?" : undefined}
               />
-              {pickupOptions.length > 0 ? (
-                <RideChoiceSwitch
-                  label={matchDayRide ? "Off The Game pickup" : "Pick up from HOOMA Places"}
-                  selectedId={pickupMode}
-                  options={pickupOptions}
-                  onSelect={(id) =>
-                    choosePickupMode(
-                      pickupOptions.find((option) => option.id === id)?.id ?? pickupMode,
-                    )
-                  }
-                />
-              ) : null}
-              {pickupMode === "PLACE" ? (
-                <RideApprovedPlaceSelect
-                  source={placeSource}
-                  label={placeLabel}
-                  value={pickupPlaceId}
-                  requireCoordinates
-                  onChange={(place) => {
-                    const pickup = pickupFromPlace(place);
-                    setPickupPlaceId(place?.id ?? "");
-                    setPickupAreaLabel(pickup.areaLabel);
-                    setPickupLocation(pickup.location);
-                  }}
-                />
-              ) : null}
-              {pickupMode === "EVENT" ? (
-                <RideEventSelect
-                  source={eventSource}
-                  label={eventLabelText}
-                  value={pickupEventId}
-                  onChange={(eventItem) => {
-                    setPickupEventId(eventItem?.id ?? "");
-                    setPickupAreaLabel(eventItem ? eventAreaLabel(eventItem) : "");
-                    setPickupLocation(null);
-                  }}
-                />
-              ) : null}
-              {pickupMode !== "MANUAL" && pickupOptions.length === 0 ? (
-                <button
-                  type="button"
-                  className="ride-button"
-                  onClick={() => choosePickupMode("MANUAL")}
-                >
-                  Use a private point instead
-                </button>
-              ) : null}
-              {pickupMode === "MANUAL" && pickMeUp ? (
-                <section className="ride-private-location" aria-label="Current location pickup">
-                  <p>
-                    Your pickup is your current device location. Your exact point stays private to
-                    you.
-                  </p>
-                  <div className="ride-actions">
-                    <button
-                      type="button"
-                      className="ride-button ride-button--primary"
-                      onClick={locatePickMeUp}
-                    >
-                      {pickupLocation ? "Use my current location again" : "Use my current location"}
-                    </button>
-                    {pickMeUpStatus === "locating" ? (
-                      <span role="status">Finding your location…</span>
-                    ) : null}
-                  </div>
-                  {pickMeUpStatus === "candidate" && pickMeUpCandidate ? (
-                    <>
-                      <p>
-                        Position found (accuracy about {Math.round(pickMeUpCandidate.accuracy)} m).
-                        Confirm it as your pickup point.
-                      </p>
-                      <div className="ride-actions">
-                        <button
-                          type="button"
-                          className="ride-button ride-button--primary"
-                          onClick={confirmPickMeUp}
-                        >
-                          Confirm this pickup point
-                        </button>
-                      </div>
-                    </>
-                  ) : null}
-                  {pickupLocation && pickMeUpStatus !== "candidate" ? (
-                    <p>Pickup point confirmed from your current location.</p>
-                  ) : null}
-                  {pickMeUpStatus === "failed" ? (
-                    <p role="alert" className="ride-state error">
-                      {pickMeUpMessage}
-                    </p>
-                  ) : null}
-                </section>
-              ) : null}
-              {pickupMode === "MANUAL" && !pickMeUp ? (
-                <>
-                  <label className="ride-field">
-                    <span>Pickup area</span>
-                    <input
-                      value={pickupAreaLabel}
-                      onChange={(event) => setPickupAreaLabel(event.target.value)}
-                      placeholder="Public area only, not an exact private address"
-                      required
-                    />
-                  </label>
-                  <small>
-                    Only this general area is public. Exact pickup details stay private to you.
-                  </small>
-                  <RidePrivateLocationSelector
-                    title="Private pickup point"
-                    value={pickupLocation}
-                    onChange={setPickupLocation}
-                  />
-                </>
-              ) : null}
+              {venueShortcut ? ordinaryPickup : null}
               <label className="ride-field">
                 <span>Desired departure</span>
                 <input
@@ -813,73 +985,48 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               <div className="ride-form-section__header">
                 <p className="eyebrow">SHARE WITH</p>
               </div>
-              <fieldset className="ride-audience-choice" aria-describedby="ride-audience-help">
-                <legend>Who should see this Ride request?</legend>
-                {editing && audienceChoice === "SAVED" && existingRequest ? (
-                  <p className="ride-audience-current">
-                    Current saved audience: <strong>{savedAudienceLabel(existingRequest)}</strong>.
-                    It stays unchanged unless you choose a new option below.
-                  </p>
-                ) : null}
-                <label className={audienceChoice === "GLOBAL" ? "is-selected" : ""}>
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="GLOBAL"
-                    checked={audienceChoice === "GLOBAL"}
-                    onChange={() => chooseAudience("GLOBAL")}
-                  />
-                  <span>
-                    <strong>Everyone</strong>
-                    <small>Visible in normal Ride request discovery.</small>
-                  </span>
-                </label>
-                <label
-                  className={audienceChoice === "ONE" ? "is-selected" : ""}
-                  aria-disabled={!hasCommunityMemberships}
+              {editing && audienceChoice === "SAVED" && existingRequest ? (
+                <p className="ride-audience-current">
+                  Current saved audience: <strong>{savedAudienceLabel(existingRequest)}</strong>. It
+                  stays unchanged unless you choose a new option below.
+                </p>
+              ) : null}
+              <label className="ride-field">
+                <span>Share with</span>
+                <select
+                  value={audienceChoice}
+                  onChange={(event) =>
+                    chooseAudience(event.target.value as WritableRideRequestAudienceChoice)
+                  }
+                  aria-describedby="ride-audience-help"
                 >
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="ONE"
-                    checked={audienceChoice === "ONE"}
-                    disabled={!hasCommunityMemberships}
-                    onChange={() => chooseAudience("ONE")}
-                  />
-                  <span>
-                    <strong>One of my HOOMAs</strong>
-                    <small>Only members of the HOOMA you choose can see it.</small>
-                  </span>
-                </label>
-                <label
-                  className={audienceChoice === "ALL_CURRENT" ? "is-selected" : ""}
-                  aria-disabled={!hasCommunityMemberships}
-                >
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="ALL_CURRENT"
-                    checked={audienceChoice === "ALL_CURRENT"}
-                    disabled={!hasCommunityMemberships}
-                    onChange={() => chooseAudience("ALL_CURRENT")}
-                  />
-                  <span>
-                    <strong>All my HOOMAs</strong>
-                    <small>Share with every HOOMA where you are currently a member.</small>
-                  </span>
-                </label>
-              </fieldset>
-              {audienceChoice === "ONE" && hasCommunityMemberships ? (
+                  <option value="GLOBAL">Everyone</option>
+                  <option value="ONE" disabled={!communityChoiceAvailable}>
+                    One of my HOOMAs
+                  </option>
+                  <option value="ALL_CURRENT" disabled={!communityChoiceAvailable}>
+                    All my HOOMAs
+                  </option>
+                  {audienceChoice === "SAVED" ? (
+                    <option value="SAVED" disabled>
+                      Saved audience (unchanged)
+                    </option>
+                  ) : null}
+                </select>
+              </label>
+              {audienceChoice === "ONE" ? (
                 <label className="ride-field ride-community-select">
                   <span>Choose one HOOMA</span>
                   <select
-                    value={selectedCommunityId}
+                    value={selectedMembership ? selectedCommunityId : ""}
                     onChange={(event) => {
                       setSelectedCommunityId(event.target.value);
                       setAudienceDirty(true);
                     }}
+                    disabled={!communityChoiceAvailable}
                     required
                   >
+                    <option value="">Choose a HOOMA</option>
                     {memberships.map((community) => (
                       <option key={community.id} value={community.id}>
                         {community.name}
@@ -888,15 +1035,9 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   </select>
                 </label>
               ) : null}
-              {!loadingMemberships && !hasCommunityMemberships ? (
-                <p className="ride-audience-note" id="ride-audience-help">
-                  {communityAudienceCopy}
-                </p>
-              ) : (
-                <p className="ride-audience-note" id="ride-audience-help">
-                  All my HOOMAs is resolved by the server when this request is saved.
-                </p>
-              )}
+              <p className="ride-audience-note" id="ride-audience-help">
+                {audienceHelp}
+              </p>
             </section>
             <section className="ride-form-section">
               <p className="eyebrow">DETAILS</p>
@@ -926,7 +1067,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   : "Creating..."
                 : editing
                   ? "Save Ride request"
-                  : "Create Ride request"}
+                  : "Request a Ride"}
             </button>
           </form>
         )}

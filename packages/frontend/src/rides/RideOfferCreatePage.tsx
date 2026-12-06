@@ -13,9 +13,7 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import type { RideCompensationFormState } from "./RideCompensationFields";
-import { RideChoiceSwitch } from "./RideChoiceSwitch";
-import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
+import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
@@ -31,27 +29,34 @@ import {
 } from "./ride-view-model";
 
 /**
- * Presentation-only guidance from a Drive shortcut marker. It changes the copy shown on a new
- * GENERAL offer, never the form rules or the server contract.
+ * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
+ * a new offer. It never changes the form rules or the server contract.
  */
-const SHORTCUT_GUIDANCE = new Map<string, string>([
-  ["on-my-way", "You are already planning a journey. Share the seats you have available for it."],
-  ["ride-services", "Offer transportation to people who need a ride."],
+const OFFER_SHORTCUT_COPY = new Map<
+  string,
+  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
+>([
   [
-    "split-gas",
-    "Ask passengers to share fuel costs. Enter the total contribution for the journey.",
+    "on-my-way",
+    {
+      title: "On My Way",
+      eyebrow: "ALREADY-PLANNED JOURNEY",
+      purpose: "You are already planning a journey. Share the seats you have available for it.",
+    },
   ],
 ]);
+/** The ordinary driver offer (Offer Seats). */
+const ORDINARY_OFFER_COPY = {
+  title: "Offer Seats",
+  eyebrow: "DRIVER OFFER",
+  purpose:
+    "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",
+} as const;
 
-/** New Split Gas offers start as a CASH total contribution; the amount stays empty for the driver to enter. */
-const SPLIT_GAS_OFFER_COMPENSATION: RideCompensationFormState = {
-  ...defaultRideCompensationState,
-  type: "CASH",
-  basis: "TOTAL",
-};
-
+/** Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary offer. */
 function shortcutFromQuery(): string {
-  return new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  return OFFER_SHORTCUT_COPY.has(requested) ? requested : "";
 }
 
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
@@ -60,7 +65,14 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
   const [shortcut] = useState(shortcutFromQuery);
-  const shortcutGuide = SHORTCUT_GUIDANCE.get(shortcut);
+  // Each shortcut names its own journey: its own copy and origin and destination prompts.
+  const offerCopy = OFFER_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_OFFER_COPY;
+  const destinationPrompt = shortcut === "" ? "Address or approved place" : "Where are you going?";
+  // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
+  const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
+    ...(rideContext ? { context: rideContext } : {}),
+    ...(shortcut ? { shortcut } : {}),
+  }).toString()}`;
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
@@ -68,11 +80,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
   const [totalSeats, setTotalSeats] = useState("2");
-  const [compensation, setCompensation] = useState(() =>
-    shortcut === "split-gas" && !editing
-      ? SPLIT_GAS_OFFER_COMPENSATION
-      : defaultRideCompensationState,
-  );
+  const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
@@ -249,12 +257,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
-          eyebrow={editing ? "MY OFFERS" : "OFFER A RIDE"}
-          title={editing ? "Edit Ride offer" : "Create a Ride offer"}
+          eyebrow={editing ? "MY OFFERS" : offerCopy.eyebrow}
+          title={editing ? "Edit Ride offer" : offerCopy.title}
           body={
             editing
               ? "Update your Ride offer. Passengers who have already joined stay attached to it."
-              : "Choose an optional vehicle photo before publishing the Ride offer."
+              : offerCopy.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
@@ -301,49 +309,16 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               >
                 Manage offer
               </a>
-              <a
-                className="ride-button"
-                href={editing ? "/rides/mine" : `/rides/offers/new${contextQuery(rideContext)}`}
-              >
+              <a className="ride-button" href={editing ? "/rides/mine" : createAnotherHref}>
                 {editing ? "Back to My Rides" : "Create another"}
               </a>
             </div>
           </section>
         ) : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            {shortcut === "split-gas" && !editing ? (
-              <RideChoiceSwitch
-                label="Split Gas role"
-                selectedId="offer"
-                options={[
-                  {
-                    id: "offer",
-                    title: "I'm driving",
-                    detail: "Offer seats",
-                    href: "/rides/offers/new?context=GENERAL&shortcut=split-gas",
-                  },
-                  {
-                    id: "request",
-                    title: "I need a ride",
-                    detail: "Request a ride",
-                    href: "/rides/request?context=GENERAL&shortcut=split-gas",
-                  },
-                ]}
-              />
-            ) : null}
-            {shortcutGuide && !editing && rideContext === "GENERAL" ? (
-              <p className="ride-shortcut-guidance">{shortcutGuide}</p>
-            ) : null}
             <section className="ride-form-section">
-              <p className="eyebrow">TRIP</p>
-              <RideContextSelector value={rideContext} onChange={setRideContext} />
-              <RideDestinationFields
-                context={rideContext}
-                destination={destination}
-                onChange={setDestination}
-              />
               <label className="ride-field">
-                <span>Origin area</span>
+                <span>Where are you leaving from?</span>
                 <input
                   value={originAreaLabel}
                   onChange={(event) => setOriginAreaLabel(event.target.value)}
@@ -363,8 +338,15 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   setOriginLocation(location);
                 }}
               />
+              <RideDestinationFields
+                destination={destination}
+                onChange={setDestination}
+                footballScoped={rideContext === "MATCHDAY"}
+                publicMapNotice
+                destinationLabel={destinationPrompt}
+              />
               <label className="ride-field">
-                <span>Departure time</span>
+                <span>Departure</span>
                 <input
                   type="datetime-local"
                   value={departureAt}
@@ -376,7 +358,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             <section className="ride-form-section">
               <p className="eyebrow">SEATS</p>
               <label className="ride-field">
-                <span>Total seats</span>
+                <span>Available seats</span>
                 <input
                   type="number"
                   min="1"
@@ -387,7 +369,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
-            <RideCompensationFields mode="offer" value={compensation} onChange={setCompensation} />
+            <RideCompensationFields
+              mode="offer"
+              value={compensation}
+              onChange={setCompensation}
+              splitTotal={!editing && shortcut === ""}
+            />
             <section className="ride-form-section">
               <p className="eyebrow">VEHICLE</p>
               <div className="ride-form__grid">
@@ -462,7 +449,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   : "Creating..."
                 : editing
                   ? "Save Ride offer"
-                  : "Create Ride offer"}
+                  : "Publish offer"}
             </button>
           </form>
         )}
