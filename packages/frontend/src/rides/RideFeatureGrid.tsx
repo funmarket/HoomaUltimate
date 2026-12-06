@@ -12,8 +12,6 @@ type Feature = {
   readonly href?: string;
 };
 
-const ICON_SIZE = 22;
-
 /**
  * Match Day Ride spans the full width. Then HOOMA Places | Pick Me Up and Offer Seats | On My Way.
  * The ordinary Request form is not a card: Ride Requests and the shortcuts reach it.
@@ -28,37 +26,37 @@ function rideFeatures(context?: RideContext): readonly Feature[] {
     {
       id: "matchday",
       title: "Match Day Ride",
-      copy: "Pitches & stadiums",
+      copy: "To the Game",
       href: "/rides/request?context=MATCHDAY&shortcut=match-day",
-      icon: <FootballIcon size={ICON_SIZE} />,
+      icon: <FootballIcon />,
     },
     {
       id: "places",
       title: "HOOMA Places",
-      copy: "HOOMA destinations",
+      copy: "Your local spots",
       href: "/rides/request?context=GENERAL&shortcut=hooma-places",
-      icon: <PinIcon size={ICON_SIZE} />,
+      icon: <PinIcon />,
     },
     {
       id: "pickmeup",
       title: "Pick Me Up",
-      copy: "Current GPS pickup",
+      copy: "I need a lift",
       href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
-      icon: <CrosshairIcon size={ICON_SIZE} />,
+      icon: <CrosshairIcon />,
     },
     {
       id: "offer",
       title: "Offer Seats",
-      copy: "Share available seats",
+      copy: "Room for one more?",
       href: `/rides/offers/new${scopedQuery}`,
-      icon: <SeatIcon size={ICON_SIZE} />,
+      icon: <SeatIcon />,
     },
     {
       id: "onmyway",
       title: "On My Way",
-      copy: "Share your journey",
+      copy: "Going that way?",
       href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
-      icon: <NavigationIcon size={ICON_SIZE} />,
+      icon: <NavigationIcon />,
     },
   ];
 }
@@ -73,8 +71,10 @@ export function RideFeatureGrid({ context }: { readonly context?: RideContext })
             <span className="ride-feature-card__icon" aria-hidden="true">
               {feature.icon}
             </span>
-            <span className="ride-feature-card__title">{feature.title}</span>
-            <span className="ride-feature-card__copy">{feature.copy}</span>
+            <span className="ride-feature-card__text">
+              <span className="ride-feature-card__title">{feature.title}</span>
+              <span className="ride-feature-card__copy">{feature.copy}</span>
+            </span>
           </>
         );
         return feature.href ? (
