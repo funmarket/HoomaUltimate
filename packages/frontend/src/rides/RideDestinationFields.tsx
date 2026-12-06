@@ -371,7 +371,7 @@ export function AddressField({
             onKeyDown={(event) => {
               if (event.key === "Escape") setSuggestionsOpen(false);
             }}
-            placeholder="Stade Olympique, Fan Zone, derby night..."
+            placeholder="Address, landmark or approved place"
             required
           />
           {showMap ? (

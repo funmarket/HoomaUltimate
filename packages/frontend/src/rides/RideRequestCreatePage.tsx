@@ -240,6 +240,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickupPlaceId("");
     setPickupEventId("");
     setPickupAreaLabel("");
+    setStadiumPickupText("");
     setPickupLocation(null);
     setPickMeUpCandidate(null);
     setPickMeUpStatus("idle");
@@ -304,6 +305,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [destination, setDestination] = useState(emptyDestination);
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
+  // The typed Match Day stadium text is private until a map point is confirmed; the public area is separate.
+  const [stadiumPickupText, setStadiumPickupText] = useState("");
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));
   const [passengerCount, setPassengerCount] = useState("1");
@@ -332,6 +335,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [loadingMemberships, setLoadingMemberships] = useState(true);
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
+  // A ref, not state: a second submit in the same tick must see the first one already in flight.
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const requestPreviewGeneration = useRef(0);
   const [expiryVersion, setExpiryVersion] = useState(0);
@@ -399,6 +404,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         setPickupMode(request.pickupEventId ? "EVENT" : request.pickupPlaceId ? "PLACE" : "MANUAL");
         setPickupAreaLabel(request.pickupAreaLabel);
         setPickupLocation(request.pickupLocation ?? null);
+        setStadiumPickupText(request.pickupLocation?.label ?? "");
+        setStadiumPickupText(request.pickupLocation?.label ?? "");
         setPickupPlaceId(request.pickupPlaceId ?? "");
         setPickupEventId(request.pickupEventId ?? "");
         setDesiredDepartureAt(dateTimeInputValueFromIso(request.desiredDepartureAt));
@@ -575,6 +582,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
+    if (savingRef.current) return;
     if (communityAudienceInvalid) {
       setError(communityAudienceCopy);
       return;
@@ -603,6 +611,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       );
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError("");
     try {
@@ -650,6 +659,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         ),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -730,6 +740,24 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       ) : null}
     </>
   );
+  /**
+   * The public pickup area of a manual pickup: its own value, never the exact private label.
+   * Both manual pickup forms share it; exact details stay in the private point.
+   */
+  const publicPickupArea = (
+    <>
+      <label className="ride-field">
+        <span>Pickup area</span>
+        <input
+          value={pickupAreaLabel}
+          onChange={(event) => setPickupAreaLabel(event.target.value)}
+          placeholder="Public area only, not an exact private address"
+          required
+        />
+      </label>
+      <small>Only this general area is public. Exact pickup details stay private to you.</small>
+    </>
+  );
   /** Off The Game (or a HOOMA Places pickup) starts with its venue. A Stadium pickup uses the shared address field. */
   const pickupVenue =
     pickupOptions.length > 0 ? (
@@ -744,23 +772,26 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         />
         {pickupSelectors}
         {pickupMode === "MANUAL" ? (
-          <AddressField
-            label="Stadium name or location"
-            text={pickupAreaLabel}
-            location={pickupLocation}
-            onTextChange={(value) => {
-              setPickupAreaLabel(value);
-              setPickupLocation(null);
-            }}
-            onLocationConfirm={(point, confirmedLabel) => {
-              setPickupAreaLabel(confirmedLabel);
-              setPickupLocation({
-                label: confirmedLabel,
-                latitude: point.latitude,
-                longitude: point.longitude,
-              });
-            }}
-          />
+          <>
+            <AddressField
+              label="Stadium name or location"
+              text={stadiumPickupText}
+              location={pickupLocation}
+              onTextChange={(value) => {
+                setStadiumPickupText(value);
+                setPickupLocation(null);
+              }}
+              onLocationConfirm={(point, confirmedLabel) => {
+                setStadiumPickupText(confirmedLabel);
+                setPickupLocation({
+                  label: confirmedLabel,
+                  latitude: point.latitude,
+                  longitude: point.longitude,
+                });
+              }}
+            />
+            {publicPickupArea}
+          </>
         ) : null}
       </>
     ) : null;
@@ -776,18 +807,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         ) : null}
         {pickupMode === "MANUAL" && !pickMeUp ? (
           <>
-            <label className="ride-field">
-              <span>Pickup area</span>
-              <input
-                value={pickupAreaLabel}
-                onChange={(event) => setPickupAreaLabel(event.target.value)}
-                placeholder="Public area only, not an exact private address"
-                required
-              />
-            </label>
-            <small>
-              Only this general area is public. Exact pickup details stay private to you.
-            </small>
+            {publicPickupArea}
             <RidePrivateLocationSelector
               title="Private pickup point"
               value={pickupLocation}

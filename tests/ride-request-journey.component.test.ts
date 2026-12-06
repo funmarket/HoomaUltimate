@@ -9,6 +9,7 @@ import test from "node:test";
  * jsdom globals exist, as elsewhere in this directory.
  */
 
+import { registerHooks } from "node:module";
 import type * as RtlTypes from "@testing-library/react";
 
 type Rtl = typeof RtlTypes;
@@ -31,6 +32,50 @@ type View = ReturnType<Rtl["render"]> & {
 };
 
 let rtl: Rtl;
+
+// The real map picker mounts under jsdom only with a MapLibre stand-in; WebGL is unavailable here.
+class MapFake {
+  handlers: Record<string, unknown> = {};
+  center = { lng: 0, lat: 0 };
+  keyboard = { disableRotation() {} };
+  touchZoomRotate = { disableRotation() {} };
+  constructor(options: { center?: [number, number] } = {}) {
+    this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
+  }
+  addControl() {}
+  on(event: string, callback: unknown) {
+    this.handlers[event] = callback;
+  }
+  getCenter() {
+    return this.center;
+  }
+  flyTo() {}
+  remove() {}
+}
+class MarkerFake {
+  setLngLat() {
+    return this;
+  }
+  addTo() {
+    return this;
+  }
+  on() {}
+}
+(globalThis as Record<string, unknown>).__requestMapHarness = { Map: MapFake, Marker: MarkerFake };
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "maplibre-gl") {
+      const source =
+        "export const Map=globalThis.__requestMapHarness.Map, Marker=globalThis.__requestMapHarness.Marker; export class NavigationControl{}; export function setWorkerUrl(){}";
+      return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
+    }
+    if (specifier.includes("?worker&url"))
+      return { url: "data:text/javascript,export default '/worker.js'", shortCircuit: true };
+    if (specifier.endsWith(".css"))
+      return { url: "data:text/javascript,export default {}", shortCircuit: true };
+    return next(specifier, context);
+  },
+});
 
 const now = "2030-06-12T12:00:00.000Z";
 const future = "2030-06-13T12:00:00.000Z";
@@ -103,6 +148,7 @@ function transportRoutes(
   calls: RecordedCall[],
   manage: unknown,
   patchError: { status: number; code: string; message: string } | null = null,
+  searchResults: readonly unknown[] = [],
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -113,6 +159,7 @@ function transportRoutes(
     if (url.pathname.endsWith("/api/public/v1/rides/requests"))
       return Response.json({ items: [], nextCursor: null });
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
+    if (url.pathname.endsWith("/rides/locations/search")) return Response.json(searchResults);
     if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
     if (url.pathname.endsWith("/api/public/v1/pitch"))
       return Response.json([{ place: pitchPlace }]);
@@ -145,6 +192,7 @@ async function withRequestPage(
     readonly manage?: unknown;
     readonly geolocation?: Geolocation;
     readonly patchError?: { status: number; code: string; message: string };
+    readonly searchResults?: readonly unknown[];
   },
   run: (view: View, calls: RecordedCall[]) => Promise<void>,
 ) {
@@ -191,6 +239,7 @@ async function withRequestPage(
     calls,
     options.manage ?? null,
     options.patchError ?? null,
+    options.searchResults ?? [],
   ) as typeof fetch;
   try {
     const React = await import("react");
@@ -555,6 +604,48 @@ test("a legacy MATCHDAY request without a journey leg keeps its context on edit 
   });
 });
 
+test("a Match Day stadium pickup keeps the typed location private and sends the public area on its own", async () => {
+  const stadium = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
+  await withRequestPage(
+    { search: "?context=MATCHDAY&shortcut=match-day", searchResults: [stadium] },
+    async (view, calls) => {
+      clickButton(view, "Off The Game");
+      clickButton(view, "Stadium");
+      const stadiumField = view.getByLabelText("Stadium name or location") as HTMLInputElement;
+      rtl.fireEvent.change(stadiumField, { target: { value: "Stade Olympique" } });
+      rtl.fireEvent.change(view.getByLabelText("Pickup area"), { target: { value: "Rades" } });
+      // Typing alone is not a confirmed point: the page sends nothing, and the public area is untouched.
+      submitBlocked(view, calls);
+      assert.equal(
+        (view.getByLabelText("Pickup area") as HTMLInputElement).value,
+        "Rades",
+        "typing the stadium never overwrites the public area",
+      );
+
+      // MAP opens the existing picker for the stadium pickup, the first MAP in the form.
+      rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+      rtl.fireEvent.click(await view.findByRole("button", { name: "Search" }));
+      rtl.fireEvent.click(await view.findByRole("button", { name: stadium.label }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+
+      await fillDestination(view);
+      submitForm(view);
+      await rtl.waitFor(() => {
+        if (!calls.some((call) => call.path.endsWith("/api/v1/rides/requests")))
+          throw new Error("no create request was sent");
+      });
+      const body = calls.find((call) => call.path.endsWith("/api/v1/rides/requests"))?.body;
+      assert.equal(body?.pickupAreaLabel, "Rades", "the public area is its own value");
+      assert.deepEqual(body?.pickupLocation, stadium, "the confirmed private point is sent");
+      assert.doesNotMatch(
+        JSON.stringify(body?.pickupAreaLabel ?? ""),
+        /Stade Olympique/,
+        "the exact stadium label never becomes the public area",
+      );
+    },
+  );
+});
+
 test("editing a stored Off The Game pitch pickup restores its pitch control and blocks an unconfirmed stadium", async () => {
   const manage = ownerRequest({
     context: "MATCHDAY",
@@ -897,14 +988,25 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
     );
     clickButton(view, "Stadium");
     view.getByLabelText("Stadium name or location");
-    assert.equal(
-      view.queryByLabelText("Pickup area"),
-      null,
-      "a stadium replaces the private point",
-    );
+    view.getByLabelText("Pickup area");
     assert.ok(
       view.getAllByRole("button", { name: "MAP" }).length >= 2,
       "the stadium pickup and the destination each offer MAP",
     );
+  });
+});
+
+test("a rapid repeated submit sends one create request", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
+    await fillDestination(view);
+    submitForm(view);
+    submitForm(view);
+    await rtl.waitFor(() => {
+      if (!calls.some((call) => call.path.endsWith("/api/v1/rides/requests")))
+        throw new Error("no create request was sent");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const creates = calls.filter((call) => call.path.endsWith("/api/v1/rides/requests"));
+    assert.equal(creates.length, 1, "a second submit while saving must not write again");
   });
 });
