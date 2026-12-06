@@ -64,16 +64,16 @@ test("Pitch style segments preserve the ordered cascade after removing unused se
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  // Preserve the exact ordered cascade after removing the old public booking heading rules
-  // and the unused pricing base selector from the three existing selector lists.
+  // Preserve the exact ordered cascade after removing the old owner month-grid selectors,
+  // public booking heading rules, and unused pricing base selector.
   assert.doesNotMatch(
     JSON.stringify(cascade),
     /pitch-place-availability__heading|pitch-rate-form__base/,
   );
-  assert.equal(cascade.length, 290);
+  assert.equal(cascade.length, 284);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "ce0cf85227df070d7282089556022e2b7b455ee3eb924f1d354c9ab949e51704",
-    "ordered surviving selectors, declarations, and media blocks retain their exact cascade",
+    "497f87b7bfa19b8aacafeb46c7370ed3eabe7f6ce5bbe7453b69e5de32d7bb93",
+    "the day-strip selector cascade retains its exact order and declarations",
   );
 });

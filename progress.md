@@ -12,6 +12,12 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 
 ## Durable implementation evidence and Pitch checklist
 
+- The Pitch owner field calendar uses the existing selected-day schedule and booking operations
+  with a horizontally scrollable 21-day date strip. Three date cards fit the available width;
+  previous/next controls move by seven days and Today returns to the current date. Date cards
+  retain per-field availability, unpaid, paid, confirmed-free, completed, and blocked summaries.
+  The obsolete owner month-grid component and its presentation styles were removed.
+
 ### Pitch architecture recovery
 
 - Pitch presentation styles, contracts, API routes and booking persistence are divided into

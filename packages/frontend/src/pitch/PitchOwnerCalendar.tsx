@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+import type { PitchOwnerCalendarMonth, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
+import { PitchOwnerDayStrip } from "./PitchOwnerDayStrip";
 import { PitchDaySchedule } from "./PitchDaySchedule";
 import {
   PitchScheduleBlockEditor,
@@ -11,7 +11,7 @@ import {
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
-  shiftPitchCalendarMonth,
+  shiftPitchCalendarDate,
 } from "./pitch-calendar-time";
 import type { PitchManagedResources } from "./usePitchManagedResources";
 import {
@@ -39,6 +39,7 @@ export function PitchOwnerCalendar({
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const today = pitchCalendarToday(venueTimeZone);
   const [selectedDate, setSelectedDate] = useState(today);
+  const [stripStartDate, setStripStartDate] = useState(today);
   const [month, setMonth] = useState(() => pitchCalendarMonth(today));
   const [blockEditorPreset, setBlockEditorPreset] = useState<BlockEditorPreset | null>(null);
   const [blockSaving, setBlockSaving] = useState(false);
@@ -64,7 +65,7 @@ export function PitchOwnerCalendar({
     resources[0] ??
     null;
   const resourceId = selectedResource?.id ?? "";
-  const { monthData, loadingMonth } = usePitchOwnerCalendarMonth(
+  const { monthData } = usePitchOwnerCalendarMonth(
     api,
     placeId,
     resourceId,
@@ -72,6 +73,26 @@ export function PitchOwnerCalendar({
     protectedError,
     setError,
     calendarReadEpoch,
+  );
+  const firstStripMonth = pitchCalendarMonth(stripStartDate);
+  const lastStripMonth = pitchCalendarMonth(shiftPitchCalendarDate(stripStartDate, 20));
+  const adjacentMonth =
+    firstStripMonth === lastStripMonth
+      ? null
+      : month === firstStripMonth
+        ? lastStripMonth
+        : firstStripMonth;
+  const { monthData: adjacentMonthData } = usePitchOwnerCalendarMonth(
+    api,
+    placeId,
+    adjacentMonth ? resourceId : "",
+    adjacentMonth ?? month,
+    protectedError,
+    setError,
+    calendarReadEpoch,
+  );
+  const summaryMonths = [monthData, adjacentMonthData].filter(
+    (item): item is PitchOwnerCalendarMonth => item !== null,
   );
   const { dayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
@@ -86,9 +107,11 @@ export function PitchOwnerCalendar({
   const isArchived =
     Boolean(selectedResource?.archivedAt) ||
     monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
+    adjacentMonthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
     dayData?.unavailableReason === "RESOURCE_ARCHIVED";
   const pitchNotApproved =
     monthData?.unavailableReason === "PITCH_NOT_APPROVED" ||
+    adjacentMonthData?.unavailableReason === "PITCH_NOT_APPROVED" ||
     dayData?.unavailableReason === "PITCH_NOT_APPROVED";
   const canManageBlocks = Boolean(selectedResource && !isArchived && !pitchNotApproved);
   // Offline operations do not require online hours or pricing. A saved venue
@@ -152,13 +175,16 @@ export function PitchOwnerCalendar({
     setError,
   );
 
-  function changeMonth(amount: number) {
-    const nextMonth = shiftPitchCalendarMonth(month, amount);
-    selectCalendarContext({ date: `${nextMonth}-01`, bookingId: null });
+  function shiftDays(amount: number) {
+    const nextDate = shiftPitchCalendarDate(stripStartDate, amount);
+    setStripStartDate(nextDate);
+    selectCalendarContext({ date: nextDate, bookingId: null });
   }
 
   function goToday() {
-    selectCalendarContext({ date: pitchCalendarToday(venueTimeZone), bookingId: null });
+    const nextToday = pitchCalendarToday(venueTimeZone);
+    setStripStartDate(nextToday);
+    selectCalendarContext({ date: nextToday, bookingId: null });
   }
 
   function toggleBooking(slot: PitchOwnerCalendarSlot) {
@@ -190,6 +216,9 @@ export function PitchOwnerCalendar({
       if (field) setSelection({ placeId, id: field.id, archived: Boolean(field.archivedAt) });
     }
     if (date !== selectedDate) setSelectedDate(date);
+    if (date < stripStartDate || date > shiftPitchCalendarDate(stripStartDate, 20)) {
+      setStripStartDate(date);
+    }
     const targetMonth = pitchCalendarMonth(date);
     if (targetMonth !== month) setMonth(targetMonth);
     if (bookingId !== expandedBookingId) setExpandedBookingId(bookingId);
@@ -294,15 +323,14 @@ export function PitchOwnerCalendar({
             </select>
           </label>
           {selectedResource ? (
-            <PitchCalendarMonthGrid
-              month={month}
-              monthData={monthData}
+            <PitchOwnerDayStrip
+              startDate={stripStartDate}
+              monthData={summaryMonths}
               selectedDate={selectedDate}
               today={today}
-              loading={loadingMonth}
-              onMonthChange={changeMonth}
               onToday={goToday}
               onSelectDate={(date) => selectCalendarContext({ date, bookingId: null })}
+              onShift={shiftDays}
             />
           ) : null}
           {unavailableReason ? (

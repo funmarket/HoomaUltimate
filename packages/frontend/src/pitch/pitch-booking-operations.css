@@ -106,27 +106,6 @@
   color: var(--app-text-secondary, #c8c3b8);
 }
 @media (max-width: 520px) {
-  .pitch-owner-calendar__grid {
-    gap: 3px;
-  }
-
-  .pitch-owner-calendar__day,
-  .pitch-owner-calendar__blank {
-    min-height: 56px;
-    border-radius: 7px;
-  }
-
-  .pitch-owner-calendar__day {
-    gap: 2px;
-    padding-inline: 0;
-  }
-
-  .pitch-owner-calendar__marker {
-    width: 8px;
-    height: 8px;
-    flex-basis: 8px;
-  }
-
   .pitch-owner-calendar__slot {
     grid-template-columns: minmax(85px, 0.8fr) minmax(0, 1fr);
   }

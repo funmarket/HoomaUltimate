@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   pitchCalendarDateKey,
-  pitchCalendarMonthCells,
   pitchCalendarMonth,
   pitchVenueLocalDateTimeToIso,
-  shiftPitchCalendarMonth,
+  shiftPitchCalendarDate,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
 test("Pitch calendar groups UTC instants by venue-local date across midnight and DST", () => {
@@ -23,14 +22,10 @@ test("Pitch calendar groups UTC instants by venue-local date across midnight and
   );
 });
 
-test("Pitch calendar month navigation handles year boundaries and stable cell dates", () => {
-  assert.equal(shiftPitchCalendarMonth("2026-12", 1), "2027-01");
-  assert.equal(shiftPitchCalendarMonth("2027-01", -1), "2026-12");
+test("Pitch calendar date navigation handles month and year boundaries", () => {
+  assert.equal(shiftPitchCalendarDate("2026-12-29", 7), "2027-01-05");
+  assert.equal(shiftPitchCalendarDate("2027-01-03", -7), "2026-12-27");
   assert.equal(pitchCalendarMonth("2026-11-30"), "2026-11");
-  const cells = pitchCalendarMonthCells("2026-11");
-  assert.equal(cells.length % 7, 0);
-  assert.equal(cells.includes("2026-11-01"), true);
-  assert.equal(cells.includes("2026-11-30"), true);
 });
 
 test("Pitch block form converts venue-local times and rejects DST gaps or ambiguous times", () => {
