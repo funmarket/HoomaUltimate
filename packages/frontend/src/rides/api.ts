@@ -1,6 +1,7 @@
 import type {
   RideLiftResponseForOwner,
   RideLiftResponseForResponder,
+  RideLiftResponseReceipt,
   PublicRideOffer,
   PublicRideMapLocation,
   PublicRideOfferList,
@@ -258,6 +259,25 @@ export function createRideApi(transport: HoomaTransport) {
           }).toString()}`,
         ),
       ),
+    listAthletesCommunityRequests: (athletesCommunityId: string, query?: RideListQuery) =>
+      request<RideRequestCommunityFeed>(
+        transport,
+        ridePath(
+          `/athletes-communities/${encodeURIComponent(athletesCommunityId)}/requests?${new URLSearchParams(
+            {
+              limit: String(query?.limit ?? 20),
+              ...(query?.cursor ? { cursor: query.cursor } : {}),
+            },
+          ).toString()}`,
+        ),
+      ),
+    getAthletesCommunityRequest: (athletesCommunityId: string, requestId: string) =>
+      request<PublicRideRequest>(
+        transport,
+        ridePath(
+          `/athletes-communities/${encodeURIComponent(athletesCommunityId)}/requests/${encodeURIComponent(requestId)}`,
+        ),
+      ),
     getCommunityRequest: (communityId: string, requestId: string) =>
       request<PublicRideRequest>(
         transport,
@@ -291,6 +311,13 @@ export function createRideApi(transport: HoomaTransport) {
         ridePath(`/requests/${encodeURIComponent(requestId)}`),
         { method: "PATCH", body: JSON.stringify(input) },
       ),
+    liftReceipt: (requestId: string) =>
+      request<RideLiftResponseReceipt>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/lift-responses/mine/receipt`),
+      ),
+    listLiftReceipts: () =>
+      request<RideLiftResponseReceipt[]>(transport, ridePath("/lift-responses/mine")),
     liftResponseMine: (requestId: string) =>
       request<RideLiftResponseForResponder | null>(
         transport,

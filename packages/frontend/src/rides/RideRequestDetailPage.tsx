@@ -25,14 +25,18 @@ function isDetailAccessDenied(reason: unknown, communityScoped: boolean): boolea
     (reason.status === 404 && reason.code === "RIDE_REQUEST_NOT_FOUND") ||
     (communityScoped &&
       reason.status === 403 &&
-      reason.code === "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN")
+      (reason.code === "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN" ||
+        reason.code === "RIDE_REQUEST_ATHLETES_FEED_FORBIDDEN"))
   );
 }
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const communityId = new URLSearchParams(window.location.search).get("community");
+  const searchParams = new URLSearchParams(window.location.search);
+  const communityId = searchParams.get("community");
+  // An exact Athletes target; a HOOMA target takes precedence and the two are never mixed.
+  const athletesCommunityId = communityId ? null : searchParams.get("athletes");
   const [item, setItem] = useState<PublicRideRequest | RideRequestForOwner | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -47,7 +51,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const currentIsOwner = useRef(isOwner);
   currentItem.current = item;
   currentIsOwner.current = isOwner;
-  const contextIdentity = `${communityId ?? "public"}:${requestId}`;
+  const contextIdentity = `${
+    communityId ?? (athletesCommunityId ? `athletes-${athletesCommunityId}` : "public")
+  }:${requestId}`;
   const currentContextIdentity = useRef(contextIdentity);
   currentContextIdentity.current = contextIdentity;
   const displayedContextIdentity = useRef<string | null>(null);
@@ -65,7 +71,11 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     }
     setError("");
     const load = Promise.allSettled([
-      communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
+      communityId
+        ? api.getCommunityRequest(communityId, requestId)
+        : athletesCommunityId
+          ? api.getAthletesCommunityRequest(athletesCommunityId, requestId)
+          : api.getRequest(requestId),
       api.manageRequest(requestId),
     ]);
     void load
@@ -102,7 +112,10 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           }
 
           setManageUnavailable(false);
-          const detailDenied = isDetailAccessDenied(publicResult.reason, communityId !== null);
+          const detailDenied = isDetailAccessDenied(
+            publicResult.reason,
+            communityId !== null || athletesCommunityId !== null,
+          );
           const cachedPathDenied =
             currentIsOwner.current || (detailDenied && !currentIsOwner.current);
           if (
@@ -133,7 +146,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     return () => {
       active = false;
     };
-  }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken]);
+  }, [
+    api,
+    athletesCommunityId,
+    communityId,
+    contextIdentity,
+    protectedError,
+    requestId,
+    refreshToken,
+  ]);
   async function update(action: "match" | "complete" | "cancel") {
     const generation = ++mutationGeneration.current;
     const authorizationGeneration = ownerAuthorizationGeneration.current;

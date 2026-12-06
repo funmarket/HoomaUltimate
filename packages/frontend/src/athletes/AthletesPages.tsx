@@ -10,6 +10,7 @@ import { useHoomaFrontend } from "../context";
 import { successNavigationState } from "../interaction-feedback";
 import { AthletesWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { AthletesCalendar } from "./AthletesCalendar";
+import { RideAthletesRequestsPanel } from "../rides/RideAthletesRequestsPanel";
 import { AthletesPhotoBoard } from "./AthletesPhotoBoard";
 import { ActiveAthletesList } from "./ActiveAthletesList";
 import { AthletesRequestsPane } from "./AthletesRequestsPane";
@@ -497,6 +498,9 @@ function AthletesDetailContent({
           </div>
           <div className="hooma-lane--content">
             <AthletesWhistleBoard athletesCommunityId={id} />
+          </div>
+          <div className="hooma-lane--content">
+            <RideAthletesRequestsPanel athletesCommunityId={id} />
           </div>
           <div className="hooma-lane--content">
             <section className="athletes-surface athletes-section">

@@ -6,14 +6,7 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
-
-const STATUS_COPY: Record<RideLiftResponseForResponder["status"], string> = {
-  PENDING: "Your lift reply is waiting for the requester.",
-  ACCEPTED: "The requester accepted your lift.",
-  DECLINED: "The requester chose someone else for this Ride.",
-  WITHDRAWN: "You withdrew your lift reply.",
-  SUPERSEDED: "This Ride was matched with another lift.",
-};
+import { LIFT_STATUS_COPY as STATUS_COPY, liftReceiptHref } from "./ride-lift-view-model";
 
 /**
  * Lift replies for one Ride request. The owner sees and decides replies; an eligible
@@ -146,6 +139,9 @@ export function RideLiftResponsePanel({
       ) : mine ? (
         <>
           <p>{STATUS_COPY[mine.status]}</p>
+          <a className="ride-link" href={liftReceiptHref(requestId)}>
+            View your reply
+          </a>
           {mine.status === "PENDING" ? (
             <button
               className="ride-button"

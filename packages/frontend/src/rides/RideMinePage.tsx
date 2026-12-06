@@ -8,6 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideDriveBackLink } from "./RideDriveBackLink";
+import { RideLiftReplies } from "./RideLiftReplies";
 import { RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -407,6 +408,8 @@ export function RideMinePage() {
                 onLoad={() => void loadMore("requests")}
               />
             </section>
+
+            <RideLiftReplies />
 
             <section className="ride-home-panel panel">
               <RideMineHeading

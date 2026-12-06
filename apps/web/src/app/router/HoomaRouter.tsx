@@ -50,6 +50,7 @@ import {
   DonationsPage,
   DonationDetailPage,
   RequestsPage,
+  RideLiftReceiptPage,
   RideMinePage,
   RideOfferCreatePage,
   RideOfferDetailPage,
@@ -283,6 +284,11 @@ function RideRequestEditRoute() {
   return <RideRequestCreatePage requestId={requiredParam("requestId", requestId)} />;
 }
 
+function RideLiftReceiptRoute() {
+  const { requestId } = useParams();
+  return <RideLiftReceiptPage requestId={requiredParam("requestId", requestId)} />;
+}
+
 function RideRequestDetailRoute() {
   const { requestId } = useParams();
   return <RideRequestDetailPage requestId={requiredParam("requestId", requestId)} />;
@@ -367,6 +373,7 @@ function HoomaRoutes() {
               <Route path="/rides/requests" element={<RideRequestsPage />} />
               <Route path="/rides/requests/:requestId" element={<RideRequestDetailRoute />} />
               <Route path="/rides/requests/:requestId/edit" element={<RideRequestEditRoute />} />
+              <Route path="/rides/requests/:requestId/lift" element={<RideLiftReceiptRoute />} />
               <Route path="/rides/offers" element={<RideOffersPage />} />
               <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
               <Route path="/rides/offers/:offerId/edit" element={<RideOfferEditRoute />} />
