@@ -188,19 +188,17 @@ export function NavigationIcon(props: IconProps) {
 export function FootballIcon(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="10" fill="#fff" />
       <path
-        d="M12 8.6 14.7 10.6 13.7 13.7H10.3L9.3 10.6Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
+        d="M12 7.8 16 10.7 14.5 15.4H9.5L8 10.7ZM12 2 8.1 2.8 7.5 5.2 12 7.8 16.5 5.2 15.9 2.8ZM21 7.6 18.7 7.7 16 10.7 17.7 14.8 21.5 15.1 22 11.9ZM18 20 17.7 17.8 14.5 15.4 10.7 18.2 10.8 21.9 14.6 21.7ZM3.5 17.3 6.2 17.7 9.5 15.4 8 10.7 4.1 10.3 2 12.7 2.7 15.8Z"
+        fill="#111"
       />
       <path
-        d="M12 8.6V3.8M14.7 10.6 19.4 9.1M13.7 13.7l2.6 3.9M10.3 13.7l-2.6 3.9M9.3 10.6 4.6 9.1"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
+        d="m7.5 5.2-3.4 5.1m12.4-5.1 2.2 2.5m2.8 7.4-3.8 2.7m-6.9 4.1-4.6-4.2"
+        stroke="#111"
+        strokeWidth="0.7"
       />
+      <circle cx="12" cy="12" r="10" stroke="#777" strokeWidth="0.9" />
     </SvgIcon>
   );
 }
@@ -223,25 +221,11 @@ export function SeatIcon(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path
-        d="M7.5 4.5h9A1.5 1.5 0 0 1 18 6v7.5H6V6a1.5 1.5 0 0 1 1.5-1.5Z"
+        d="m13.2 6.8.7-2.9a1 1 0 0 1 1.2-.75l1.5.35a1 1 0 0 1 .75 1.2l-.7 2.9ZM4 16.3h5.5l2.7-7.7a1.9 1.9 0 0 1 2.2-1.2l1.4.35a1.7 1.7 0 0 1 1.1 2.2l-3.4 9.1a1.8 1.8 0 0 1-1.7 1.15H4.7l-2-1.2a1.45 1.45 0 0 1 1.3-2.7ZM9.5 16.3l4.35 1.2M20.2 11.7v5.2m-2.6-2.6h5.2"
         stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <rect
-        x="3.5"
-        y="13.5"
-        width="17"
-        height="3"
-        rx="1.2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M6.5 16.5v2.5M17.5 16.5v2.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
+        strokeWidth="1.65"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </SvgIcon>
   );
