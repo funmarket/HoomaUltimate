@@ -6,6 +6,7 @@ import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
 } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride repository integration tests");
@@ -13,6 +14,7 @@ if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride repository 
 const db = getDatabaseClient();
 const offerRepository = new PrismaRideOfferRepository(db);
 const requestRepository = new PrismaRideRequestRepository(db);
+const responseRepository = new PrismaRideRequestResponseRepository(db);
 
 test("Ride owner can save and reload a confirmed custom destination without exposing it in the public DTO", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
@@ -595,6 +597,81 @@ test("Ride cash compensation currency is enforced by PostgreSQL constraints", as
     await db.rideOffer.deleteMany({ where: { id: { in: [validOfferId, invalidOfferId] } } });
     await db.rideRequest.deleteMany({ where: { id: { in: [validRequestId, invalidRequestId] } } });
     await db.user.deleteMany({ where: { id: { in: [driver.id, requester.id] } } });
+  }
+});
+
+test("Request driver responses: one response per driver and exactly one winner under competing Accepts", async () => {
+  const requester = await db.user.create({ data: {} });
+  const drivers = await Promise.all([1, 2, 3].map(() => db.user.create({ data: {} })));
+  const request = await requestRepository.create(requester.id, {
+    destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+    note: null,
+  });
+  try {
+    await db.rideRequest.update({
+      where: { id: request.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    const submitted = await Promise.all(
+      drivers.map((driver) =>
+        responseRepository.submit({ rideRequestId: request.id, driverUserId: driver.id }),
+      ),
+    );
+    const repeated = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: drivers[0].id,
+    });
+    assert.equal(repeated.id, submitted[0].id);
+    assert.equal(
+      await db.rideRequestDriverResponse.count({ where: { rideRequestId: request.id } }),
+      3,
+    );
+    await assert.rejects(
+      responseRepository.submit({ rideRequestId: request.id, driverUserId: requester.id }),
+      { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
+    );
+
+    const decisions = await Promise.allSettled(
+      submitted.map((response) =>
+        responseRepository.decide({
+          rideRequestId: request.id,
+          responseId: response.id,
+          requesterUserId: requester.id,
+          decision: "ACCEPTED",
+        }),
+      ),
+    );
+    assert.equal(decisions.filter((decision) => decision.status === "fulfilled").length, 1);
+    const stored = await db.rideRequestDriverResponse.findMany({
+      where: { rideRequestId: request.id },
+    });
+    assert.equal(stored.filter((response) => response.status === "ACCEPTED").length, 1);
+    assert.equal(stored.filter((response) => response.status === "REJECTED").length, 2);
+    assert.equal(
+      (await requestRepository.getForRequester(request.id, requester.id))?.status,
+      "MATCHED",
+    );
+    const other = submitted.find(
+      (response) => response.id !== stored.find((r) => r.status === "ACCEPTED")?.id,
+    );
+    await assert.rejects(
+      responseRepository.decide({
+        rideRequestId: request.id,
+        responseId: other?.id ?? "",
+        requesterUserId: requester.id,
+        decision: "ACCEPTED",
+      }),
+    );
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: request.id } });
+    await db.rideRequest.deleteMany({ where: { id: request.id } });
+    await db.user.deleteMany({
+      where: { id: { in: [requester.id, ...drivers.map((d) => d.id)] } },
+    });
   }
 });
 

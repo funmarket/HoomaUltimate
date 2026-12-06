@@ -4,7 +4,13 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
-import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import {
+  destinationLabel,
+  errorMessage,
+  formatRideTime,
+  isDriverSelectionRequest,
+} from "./ride-view-model";
+import { RideRequestResponsePanel } from "./RideRequestResponses";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 function isOwnerAccessDenied(reason: unknown): boolean {
@@ -189,6 +195,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     );
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
   const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
+  const driverSelection = ownerItem !== null && isDriverSelectionRequest(ownerItem);
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
   const canUpdateLifecycle =
     isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
@@ -221,13 +228,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
                   >
                     Edit request
                   </a>
-                  <button
-                    className="ride-button"
-                    disabled={busy}
-                    onClick={() => void update("match")}
-                  >
-                    Mark matched
-                  </button>
+                  {driverSelection ? null : (
+                    <button
+                      className="ride-button"
+                      disabled={busy}
+                      onClick={() => void update("match")}
+                    >
+                      Mark matched
+                    </button>
+                  )}
                 </>
               ) : null}
               {canUpdateLifecycle ? (
@@ -259,6 +268,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             My Rides
           </a>
         </div>
+        {!isOwner || driverSelection ? (
+          <RideRequestResponsePanel
+            requestId={requestId}
+            owner={isOwner}
+            canDecide={item.status === "OPEN" && requestUnexpired}
+            refreshToken={refreshToken}
+            onChanged={() => setRefreshToken((value) => value + 1)}
+          />
+        ) : null}
       </section>
     </div>
   );

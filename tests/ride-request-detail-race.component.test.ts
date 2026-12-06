@@ -108,6 +108,7 @@ async function setup(
     const accessKey = `${community}:${requestId}`;
     if (url.includes("/api/public/v1/page-banners/"))
       return json({ error: { message: "off" } }, 404);
+    if (url.endsWith("/responses/me")) return json({ response: null, canRespond: false });
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
       publicReads++;
       const requestRead = (publicReadsByRequest.get(accessKey) ?? 0) + 1;

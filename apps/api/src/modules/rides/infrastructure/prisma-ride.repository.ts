@@ -25,6 +25,8 @@ import type {
   RideRequestForOwnerList,
   RideRequestStatus,
   RideDestinationInput,
+  RideEndpointPolicy,
+  RideMatchDayLeg,
   RideWaypoint,
   RidePickupInput,
 } from "@hooma/contracts/rides";
@@ -149,7 +151,7 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   },
 });
 
-const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+export const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   id: true,
   context: true,
   status: true,
@@ -1251,7 +1253,7 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
   };
 }
 
-function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
+export function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
   return {
     id: row.id,
     context: row.context,
@@ -1502,7 +1504,7 @@ async function lockRideOffer(
   return rows[0] ?? null;
 }
 
-async function lockRideRequest(
+export async function lockRideRequest(
   tx: Prisma.TransactionClient,
   rideRequestId: string,
 ): Promise<{
@@ -1510,6 +1512,9 @@ async function lockRideRequest(
   readonly requesterUserId: string;
   readonly status: RideRequestStatus;
   readonly expiresAt: Date;
+  readonly audienceScope: "GLOBAL" | "COMMUNITY";
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly endpointPolicy: RideEndpointPolicy | null;
 } | null> {
   const rows = await tx.$queryRaw<
     Array<{
@@ -1517,9 +1522,12 @@ async function lockRideRequest(
       requesterUserId: string;
       status: RideRequestStatus;
       expiresAt: Date;
+      audienceScope: "GLOBAL" | "COMMUNITY";
+      matchDayLeg: RideMatchDayLeg | null;
+      endpointPolicy: RideEndpointPolicy | null;
     }>
   >(
-    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt", "audienceScope" AS "audienceScope", "matchDayLeg" AS "matchDayLeg", "endpointPolicy" AS "endpointPolicy" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
   );
   return rows[0] ?? null;
 }

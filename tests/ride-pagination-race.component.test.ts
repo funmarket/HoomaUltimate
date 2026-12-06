@@ -203,6 +203,8 @@ async function mount(
       }
       return json({ items: [request("request-one", "First request")], nextCursor: "cursor-2" });
     }
+    if (kind === "mine" && url.includes("/api/v1/rides/mine/responses?"))
+      return json({ items: [], nextCursor: null });
     if (kind === "mine" && url.includes("/api/v1/rides/mine?")) {
       const params = new URL(url).searchParams;
       const collection = params.has("offerCursor")

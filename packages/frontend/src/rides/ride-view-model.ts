@@ -110,3 +110,14 @@ export function passengerLabel(participation: {
   if (presentation) return `${presentation.displayName} (@${presentation.username})`;
   return `Passenger ${participation.passengerUserId.slice(0, 8)}`;
 }
+
+/**
+ * Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver, read
+ * from the stored journey identity. The server enforces the same rule; this only hides the manual action.
+ */
+export function isDriverSelectionRequest(request: {
+  readonly matchDayLeg: unknown;
+  readonly endpointPolicy: unknown;
+}): boolean {
+  return request.matchDayLeg != null || request.endpointPolicy != null;
+}

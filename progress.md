@@ -207,6 +207,7 @@ or Product Owner release approval.
 - Ride supports Community-targeted Request projection without transferring RideRequest ownership to Communities or HOOMA NOW.
 - Ride uses the shared Whistle engine through Ride-owned authorization rather than a separate chat/message store.
 - Ride cash terms are advertised Ride terms; Ride does not become a payment processor merely because a record mentions cash.
+- Driver responses to Match Day Ride, HOOMA Places and Pick Me Up Requests are implemented as one Ride-owned slice (`RideRequestDriverResponse`, its own contract, repository, service, routes and one shared Request-detail panel): eligible drivers offer a lift, the owner accepts or declines, one winner is enforced by the Request row lock and a partial unique index, status-only matching is refused for these Requests, and My Rides shows each driver's response outcome beside the Request state. The migration and the concurrent-Accept behaviour have not been run against PostgreSQL, and signed-in phone rendering has not been verified. Accepted-driver cancellation, reopening, MATCHED expiry and pickup disclosure to an accepted driver remain undecided and unimplemented.
 
 ### Gamers
 

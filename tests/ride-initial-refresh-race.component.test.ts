@@ -117,6 +117,7 @@ async function renderWithDeferredInitial(kind: string) {
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/api/v1/rides/mine/responses?")) return json({ items: [], nextCursor: null });
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);

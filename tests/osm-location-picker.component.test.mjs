@@ -305,6 +305,9 @@ test("Request owner data and controls load independently of successful public de
   globalThis.fetch = async (input) => {
     const url = String(input);
     requestedUrls.push(url);
+    if (url.endsWith("/responses/me")) {
+      return Response.json({ response: null, canRespond: false });
+    }
     const body = url.includes("/manage") ? ownerRequest : publicRequest;
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   };
@@ -1470,6 +1473,9 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
   });
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/mine/responses")) {
+      return Response.json({ items: [], nextCursor: null });
+    }
     if (url.pathname.endsWith("/rides/mine")) {
       const offerCursor = url.searchParams.get("offerCursor");
       if (offerCursor) {

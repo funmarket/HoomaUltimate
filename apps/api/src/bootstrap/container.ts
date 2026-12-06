@@ -94,12 +94,14 @@ import { MediaProcessingRequestImageProcessor } from "../modules/requests/infras
 import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-taxonomy.service.js";
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
+import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
 } from "../modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
@@ -479,6 +481,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideReferenceReader,
   );
+  const rideRequestResponseService = new RideRequestResponseService(
+    new PrismaRideRequestResponseRepository(database),
+    rideRequestRepository,
+    userPresentationReader,
+    rideReferenceReader,
+  );
   const rideCommunityInteractionService = new RideCommunityInteractionService(
     rideCommunityInteractionRepository,
     rideReferenceReader,
@@ -552,6 +560,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideRequestResponseService,
     rideCommunityInteractionService,
     userNotificationService,
     whistleService,

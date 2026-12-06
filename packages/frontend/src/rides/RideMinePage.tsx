@@ -5,10 +5,16 @@ import type {
   RideRequestForOwner,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
-import { createRideApi } from "./api";
+import { createRideApi, type RideMineResponseList } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideHistoryIcon } from "./RideIcons";
-import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import {
+  destinationLabel,
+  errorMessage,
+  formatRideTime,
+  isDriverSelectionRequest,
+} from "./ride-view-model";
+import { RideMineResponseCard } from "./RideRequestResponses";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 const EMPTY_MINE: RideMine = {
@@ -16,6 +22,8 @@ const EMPTY_MINE: RideMine = {
   requests: { items: [], nextCursor: null },
   participations: { items: [], nextCursor: null },
 };
+
+const EMPTY_RESPONSES: RideMineResponseList = { items: [], nextCursor: null };
 
 function rideContextLabel(context: "MATCHDAY" | "GENERAL"): string {
   return context === "MATCHDAY" ? "Matchday" : "Anywhere";
@@ -60,10 +68,38 @@ async function fetchMineCollection<K extends keyof RideMine>(
   return { items, nextCursor } as RideMine[K];
 }
 
+/** The driver's own responses, deepened by the pages already loaded. */
+async function fetchResponsePages(
+  api: ReturnType<typeof createRideApi>,
+  pageDepth: number,
+): Promise<RideMineResponseList> {
+  const items: RideMineResponseList["items"] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let nextCursor: string | null = null;
+  for (let index = 0; index < pageDepth; index++) {
+    const page = await api.getMyRequestResponses({
+      limit: 20,
+      ...(cursor ? { responseCursor: cursor } : {}),
+    });
+    for (const item of page.items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+    nextCursor = page.nextCursor;
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+  return { items, nextCursor };
+}
+
 export function RideMinePage() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [mine, setMine] = useState<RideMine>(EMPTY_MINE);
+  const [responses, setResponses] = useState<RideMineResponseList>(EMPTY_RESPONSES);
+  const [loadingResponses, setLoadingResponses] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
@@ -72,7 +108,7 @@ export function RideMinePage() {
     "offers" | "requests" | "participations" | null
   >(null);
   const pageGeneration = useRef(0);
-  const loadedPages = useRef({ offers: 1, requests: 1, participations: 1 });
+  const loadedPages = useRef({ offers: 1, requests: 1, participations: 1, responses: 1 });
   const refreshCount = useRef(0);
   const paginationInFlight = useRef<{
     readonly generation: number;
@@ -84,13 +120,15 @@ export function RideMinePage() {
   useEffect(() => {
     let active = true;
     const generation = ++pageGeneration.current;
-    loadedPages.current = { offers: 1, requests: 1, participations: 1 };
+    loadedPages.current = { offers: 1, requests: 1, participations: 1, responses: 1 };
     setLoading(true);
     setError("");
-    void api
-      .getMyRides({ limit: 20 })
-      .then((payload) => {
-        if (active && generation === pageGeneration.current) setMine(payload);
+    void Promise.all([api.getMyRides({ limit: 20 }), fetchResponsePages(api, 1)])
+      .then(([payload, responsePage]) => {
+        if (active && generation === pageGeneration.current) {
+          setMine(payload);
+          setResponses(responsePage);
+        }
       })
       .catch((reason) => {
         if (active && generation === pageGeneration.current)
@@ -122,11 +160,12 @@ export function RideMinePage() {
           participations:
             loadedPages.current.participations +
             (paginationIsCurrent && pendingPagination?.collection === "participations" ? 1 : 0),
+          responses: loadedPages.current.responses,
         };
         const generation = ++pageGeneration.current;
         if (paginationIsCurrent) setLoadingCollection(null);
         try {
-          const [offers, requests, participations] = await Promise.all([
+          const [offers, requests, participations, responsePages] = await Promise.all([
             fetchMineCollection("offers", requestedPages.offers, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { offerCursor: cursor } : {}) }),
             ),
@@ -136,9 +175,11 @@ export function RideMinePage() {
             fetchMineCollection("participations", requestedPages.participations, (cursor) =>
               api.getMyRides({ limit: 20, ...(cursor ? { participationCursor: cursor } : {}) }),
             ),
+            fetchResponsePages(api, requestedPages.responses),
           ]);
           if (generation !== pageGeneration.current) return;
           setMine({ offers, requests, participations });
+          setResponses(responsePages);
           loadedPages.current = requestedPages;
           setError("");
           setLoading(false);
@@ -210,6 +251,33 @@ export function RideMinePage() {
       await request;
     } finally {
       if (generation === pageGeneration.current) setLoadingCollection(null);
+    }
+  }
+
+  async function loadMoreResponses() {
+    const cursor = responses.nextCursor;
+    if (!cursor || loadingResponses || refreshCount.current > 0) return;
+    setLoadingResponses(true);
+    setError("");
+    const generation = pageGeneration.current;
+    try {
+      const page = await api.getMyRequestResponses({ limit: 20, responseCursor: cursor });
+      if (generation !== pageGeneration.current) return;
+      setResponses((current) => ({
+        items: [
+          ...current.items,
+          ...page.items.filter(
+            (item) => !current.items.some((existing) => existing.id === item.id),
+          ),
+        ],
+        nextCursor: page.nextCursor,
+      }));
+      loadedPages.current.responses += 1;
+    } catch (reason) {
+      if (generation === pageGeneration.current)
+        setError(protectedError(reason, "More Ride history could not be loaded"));
+    } finally {
+      setLoadingResponses(false);
     }
   }
 
@@ -339,14 +407,16 @@ export function RideMinePage() {
                             <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
                               Edit request
                             </a>
-                            <button
-                              className="ride-link"
-                              type="button"
-                              disabled={busyRequestId === request.id}
-                              onClick={() => void updateRequestLifecycle(request.id, "match")}
-                            >
-                              Mark as matched
-                            </button>
+                            {isDriverSelectionRequest(request) ? null : (
+                              <button
+                                className="ride-link"
+                                type="button"
+                                disabled={busyRequestId === request.id}
+                                onClick={() => void updateRequestLifecycle(request.id, "match")}
+                              >
+                                Mark as matched
+                              </button>
+                            )}
                             <button
                               className="ride-link"
                               type="button"
@@ -398,6 +468,25 @@ export function RideMinePage() {
                 nextCursor={mine.requests.nextCursor}
                 loading={loadingCollection === "requests" || refreshing}
                 onLoad={() => void loadMore("requests")}
+              />
+            </section>
+
+            <section className="ride-home-panel panel">
+              <RideMineHeading title="My Driver Responses" count={responses.items.length} />
+              <div className="ride-recent-list">
+                {responses.items.map((response) => (
+                  <RideMineResponseCard response={response} now={clock} key={response.id} />
+                ))}
+              </div>
+              <RideMineEmpty
+                show={!responses.items.length}
+                label="No responses to passenger requests yet."
+              />
+              <RideMineMore
+                collection="responses"
+                nextCursor={responses.nextCursor}
+                loading={loadingResponses || refreshing}
+                onLoad={() => void loadMoreResponses()}
               />
             </section>
 
