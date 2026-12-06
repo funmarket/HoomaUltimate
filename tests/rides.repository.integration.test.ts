@@ -675,6 +675,69 @@ test("Request driver responses: one response per driver and exactly one winner u
   }
 });
 
+test("Community Request responses honor membership revocation at submit and at selection", async () => {
+  const requester = await db.user.create({ data: {} });
+  const [member, leaver] = await Promise.all([1, 2].map(() => db.user.create({ data: {} })));
+  const community = await db.community.create({
+    data: { slug: `drive-b-${requester.id}`, name: "Drive B", createdByUserId: requester.id },
+  });
+  const request = await requestRepository.create(requester.id, {
+    destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+    note: null,
+    audience: { scope: "COMMUNITY", selection: "ONE", communityId: community.id },
+  });
+  try {
+    await db.communityMembership.createMany({
+      data: [requester, member, leaver].map((user) => ({
+        communityId: community.id,
+        userId: user.id,
+      })),
+    });
+    await db.rideRequest.update({
+      where: { id: request.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    const pending = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: leaver.id,
+    });
+    await responseRepository.submit({ rideRequestId: request.id, driverUserId: member.id });
+
+    await db.communityMembership.updateMany({
+      where: { communityId: community.id, userId: leaver.id },
+      data: { leftAt: new Date() },
+    });
+    await assert.rejects(
+      responseRepository.decide({
+        rideRequestId: request.id,
+        responseId: pending.id,
+        requesterUserId: requester.id,
+        decision: "ACCEPTED",
+      }),
+      { code: "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE" },
+    );
+
+    const outsider = await db.user.create({ data: {} });
+    try {
+      await assert.rejects(
+        responseRepository.submit({ rideRequestId: request.id, driverUserId: outsider.id }),
+        { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
+      );
+    } finally {
+      await db.user.deleteMany({ where: { id: outsider.id } });
+    }
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: request.id } });
+    await db.rideRequest.deleteMany({ where: { id: request.id } });
+    await db.community.deleteMany({ where: { id: community.id } });
+    await db.user.deleteMany({ where: { id: { in: [requester.id, member.id, leaver.id] } } });
+  }
+});
+
 interface RideFixture {
   readonly driver: { readonly id: string };
   readonly passengers: ReadonlyArray<{ readonly id: string }>;

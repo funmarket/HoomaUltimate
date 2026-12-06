@@ -28,13 +28,8 @@ export class RideRequestResponseService {
     private readonly communityMemberships: RideCommunityMembershipReader,
   ) {}
 
-  async respond(driverUserId: string, rideRequestId: string): Promise<RideRequestResponse> {
-    const request = await this.requireRequest(rideRequestId);
-    // A repeated submission is the saved response; it needs no new audience decision.
-    const existing = await this.responses.getForDriver(rideRequestId, driverUserId);
-    if (existing) return existing;
-
-    if (!(await this.mayRespond(driverUserId, request))) throw responseForbidden();
+  // Eligibility (audience, self, expiry) is decided inside the repository write under the Request lock.
+  respond(driverUserId: string, rideRequestId: string): Promise<RideRequestResponse> {
     return this.responses.submit({ rideRequestId, driverUserId });
   }
 
@@ -121,11 +116,4 @@ export class RideRequestResponseService {
     });
     return audience !== null;
   }
-}
-
-function responseForbidden(): RideError {
-  return new RideError(
-    "RIDE_REQUEST_RESPONSE_FORBIDDEN",
-    "This Ride request does not accept your response",
-  );
 }

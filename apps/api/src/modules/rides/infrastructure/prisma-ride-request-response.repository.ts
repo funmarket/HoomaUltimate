@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@hooma/database";
+import type { Prisma, PrismaClient } from "@hooma/database";
 import type {
   RideMineResponseList,
   RideMineResponseListQuery,
@@ -10,6 +10,7 @@ import type {
   RideRequestResponseRepository,
   RideRespondableRequest,
 } from "../application/ride-request-response.repository.js";
+import { lockActiveCommunityMemberships } from "../../communities/boundary/community-membership.persistence.js";
 import { RideError } from "../domain/ride-error.js";
 import { assertRideRequestStatusTransition } from "../domain/ride-policy.js";
 import {
@@ -17,6 +18,7 @@ import {
   isDriverSelectionRequest,
 } from "../domain/ride-request-response-policy.js";
 import {
+  communityRequestAudienceWhere,
   lockRideRequest,
   publicRideRequestSelect,
   serializePublicRideRequest,
@@ -152,6 +154,13 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "This Ride request is no longer open");
       }
 
+      if (!(await driverMatchesCommunityAudience(tx, request, input.driverUserId))) {
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_FORBIDDEN",
+          "This Ride request does not accept your response",
+        );
+      }
+
       const created = await tx.rideRequestDriverResponse.create({
         data: { rideRequestId: input.rideRequestId, driverUserId: input.driverUserId },
         select: responseSelect,
@@ -191,6 +200,16 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         );
       }
 
+      if (
+        input.decision === "ACCEPTED" &&
+        !(await driverMatchesCommunityAudience(tx, request, response.driverUserId))
+      ) {
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE",
+          "This driver is no longer eligible for this Ride request",
+        );
+      }
+
       const decided = await tx.rideRequestDriverResponse.update({
         where: { id: response.id },
         data: { status: input.decision, respondedAt: now },
@@ -215,4 +234,34 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       return serializeResponse(decided);
     });
   }
+}
+
+/**
+ * Community audience decision for a write, made under the Request lock: audience rows cannot change
+ * while it is held, and the Community-owned lock makes a concurrent leave, removal or archive wait
+ * for this transaction (or be seen by it). Global Requests have no Community audience.
+ */
+async function driverMatchesCommunityAudience(
+  tx: Prisma.TransactionClient,
+  request: {
+    readonly id: string;
+    readonly requesterUserId: string;
+    readonly audienceScope: string;
+  },
+  driverUserId: string,
+): Promise<boolean> {
+  if (request.audienceScope !== "COMMUNITY") return true;
+  const audiences = await tx.rideRequestCommunityAudience.findMany({
+    where: { rideRequestId: request.id },
+    select: { communityId: true },
+  });
+  await lockActiveCommunityMemberships(tx, {
+    communityIds: audiences.map((audience) => audience.communityId),
+    userIds: [request.requesterUserId, driverUserId],
+  });
+  const eligible = await tx.rideRequest.findFirst({
+    where: communityRequestAudienceWhere({ viewerUserId: driverUserId, rideRequestId: request.id }),
+    select: { id: true },
+  });
+  return eligible !== null;
 }

@@ -45,43 +45,22 @@ function canEditRequest(request: RideRequestForOwner, now = Date.now()): boolean
   return request.status === "OPEN" && Date.parse(request.expiresAt) > now;
 }
 
-async function fetchMineCollection<K extends keyof RideMine>(
-  collection: K,
-  pageDepth: number,
-  fetchPage: (cursor?: string) => Promise<RideMine>,
-): Promise<RideMine[K]> {
-  const items: Array<RideMine[K]["items"][number]> = [];
-  const seen = new Set<string>();
-  let cursor: string | undefined;
-  let nextCursor: string | null = null;
-  for (let index = 0; index < pageDepth; index++) {
-    const page = await fetchPage(cursor);
-    for (const item of page[collection].items) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      items.push(item);
-    }
-    nextCursor = page[collection].nextCursor;
-    if (!nextCursor) break;
-    cursor = nextCursor;
-  }
-  return { items, nextCursor } as RideMine[K];
+interface MinePage<T> {
+  readonly items: readonly T[];
+  readonly nextCursor: string | null;
 }
 
-/** The driver's own responses, deepened by the pages already loaded. */
-async function fetchResponsePages(
-  api: ReturnType<typeof createRideApi>,
+/** Rereads the pages already loaded for one My Rides list, de-duplicating by id. */
+async function fetchPages<T extends { readonly id: string }>(
   pageDepth: number,
-): Promise<RideMineResponseList> {
-  const items: RideMineResponseList["items"] = [];
+  readPage: (cursor?: string) => Promise<MinePage<T>>,
+): Promise<{ items: T[]; nextCursor: string | null }> {
+  const items: T[] = [];
   const seen = new Set<string>();
   let cursor: string | undefined;
   let nextCursor: string | null = null;
   for (let index = 0; index < pageDepth; index++) {
-    const page = await api.getMyRequestResponses({
-      limit: 20,
-      ...(cursor ? { responseCursor: cursor } : {}),
-    });
+    const page = await readPage(cursor);
     for (const item of page.items) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
@@ -93,6 +72,36 @@ async function fetchResponsePages(
   }
   return { items, nextCursor };
 }
+
+/** Appends a newly loaded page without repeating items already shown. */
+function appendPage<T extends { readonly id: string }>(
+  current: MinePage<T>,
+  page: MinePage<T>,
+): { items: T[]; nextCursor: string | null } {
+  return {
+    items: [
+      ...current.items,
+      ...page.items.filter((item) => !current.items.some((existing) => existing.id === item.id)),
+    ],
+    nextCursor: page.nextCursor,
+  };
+}
+
+function fetchMineCollection<K extends keyof RideMine>(
+  collection: K,
+  pageDepth: number,
+  fetchPage: (cursor?: string) => Promise<RideMine>,
+): Promise<RideMine[K]> {
+  return fetchPages<RideMine[K]["items"][number]>(
+    pageDepth,
+    async (cursor) => (await fetchPage(cursor))[collection],
+  ) as Promise<RideMine[K]>;
+}
+
+const fetchResponsePages = (api: ReturnType<typeof createRideApi>, pageDepth: number) =>
+  fetchPages(pageDepth, (cursor) =>
+    api.getMyRequestResponses({ limit: 20, ...(cursor ? { responseCursor: cursor } : {}) }),
+  );
 
 export function RideMinePage() {
   const { transport, protectedError } = useHoomaFrontend();
@@ -227,15 +236,10 @@ export function RideMinePage() {
         if (generation !== pageGeneration.current) return;
         setMine((current) => ({
           ...current,
-          [collection]: {
-            items: [
-              ...current[collection].items,
-              ...page[collection].items.filter(
-                (item) => !current[collection].items.some((existing) => existing.id === item.id),
-              ),
-            ],
-            nextCursor: page[collection].nextCursor,
-          },
+          [collection]: appendPage<{ readonly id: string }>(
+            current[collection],
+            page[collection],
+          ) as RideMine[typeof collection],
         }));
         loadedPages.current[collection] += 1;
       } catch (reason) {
@@ -263,15 +267,7 @@ export function RideMinePage() {
     try {
       const page = await api.getMyRequestResponses({ limit: 20, responseCursor: cursor });
       if (generation !== pageGeneration.current) return;
-      setResponses((current) => ({
-        items: [
-          ...current.items,
-          ...page.items.filter(
-            (item) => !current.items.some((existing) => existing.id === item.id),
-          ),
-        ],
-        nextCursor: page.nextCursor,
-      }));
+      setResponses((current) => appendPage(current, page));
       loadedPages.current.responses += 1;
     } catch (reason) {
       if (generation === pageGeneration.current)

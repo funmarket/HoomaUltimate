@@ -876,33 +876,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     readonly rideRequestId: string;
   }) {
     const row = await this.db.rideRequest.findFirst({
-      where: {
-        id: input.rideRequestId,
-        audienceScope: "COMMUNITY",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-        communityAudiences: {
-          some: {
-            community: {
-              status: "ACTIVE",
-              memberships: {
-                some: { userId: input.viewerUserId, leftAt: null },
-              },
-            },
-          },
-        },
-        requester: {
-          communityMemberships: {
-            some: {
-              leftAt: null,
-              community: {
-                status: "ACTIVE",
-                rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } },
-              },
-            },
-          },
-        },
-      },
+      where: communityRequestAudienceWhere(input),
       select: { requesterUserId: true },
     });
     return row ? { requesterUserId: row.requesterUserId } : null;
@@ -1502,6 +1476,43 @@ async function lockRideOffer(
   );
 
   return rows[0] ?? null;
+}
+
+/**
+ * The single Community audience rule for a Request: it is open and unexpired, targets an active
+ * Community the viewer belongs to, and its requester still belongs to an active targeted Community.
+ */
+export function communityRequestAudienceWhere(input: {
+  readonly viewerUserId: string;
+  readonly rideRequestId: string;
+}): Prisma.RideRequestWhereInput {
+  return {
+    id: input.rideRequestId,
+    audienceScope: "COMMUNITY",
+    status: "OPEN",
+    expiresAt: { gt: new Date() },
+    communityAudiences: {
+      some: {
+        community: {
+          status: "ACTIVE",
+          memberships: {
+            some: { userId: input.viewerUserId, leftAt: null },
+          },
+        },
+      },
+    },
+    requester: {
+      communityMemberships: {
+        some: {
+          leftAt: null,
+          community: {
+            status: "ACTIVE",
+            rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } },
+          },
+        },
+      },
+    },
+  };
 }
 
 export async function lockRideRequest(

@@ -14,7 +14,6 @@ const at = new Date("2026-08-30T12:00:00.000Z").toISOString();
 
 function createFixture(request: Partial<RideRespondableRequest> = {}, communityVisible = true) {
   const stored = new Map<string, RideRequestResponse>();
-  let submits = 0;
   const base: RideRespondableRequest = {
     id: "request-1",
     requesterUserId: "requester-1",
@@ -30,7 +29,6 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
     getForDriver: async (_requestId: string, driverUserId: string) =>
       stored.get(driverUserId) ?? null,
     submit: async ({ driverUserId }: { driverUserId: string }) => {
-      submits += 1;
       const response: RideRequestResponse = {
         id: `response-${driverUserId}`,
         rideRequestId: base.id,
@@ -51,36 +49,28 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
     {} as UserPresentationReader,
     {} as RideCommunityMembershipReader,
   );
-  return { service, submits: () => submits };
+  return { service };
 }
 
-const forbidden = (error: unknown) =>
-  (error as { code?: string }).code === "RIDE_REQUEST_RESPONSE_FORBIDDEN";
+const canRespond = async (fixture: ReturnType<typeof createFixture>, userId: string) =>
+  (await fixture.service.getMyResponseState(userId, "request-1")).canRespond;
 
-test("an eligible driver saves one pending response and a duplicate submit returns it", async () => {
-  const { service, submits } = createFixture();
-  const first = await service.respond("driver-1", "request-1");
-  assert.equal(first.status, "OFFERED");
-  const again = await service.respond("driver-1", "request-1");
-  assert.equal(again.id, first.id);
-  assert.equal(submits(), 1);
-  assert.deepEqual(await service.getMyResponseState("driver-1", "request-1"), {
-    response: first,
+test("the response state offers a lift only to eligible drivers and returns a saved response", async () => {
+  const fixture = createFixture();
+  assert.equal(await canRespond(fixture, "driver-1"), true);
+  const saved = await fixture.service.respond("driver-1", "request-1");
+  assert.equal(saved.status, "OFFERED");
+  assert.deepEqual(await fixture.service.getMyResponseState("driver-1", "request-1"), {
+    response: saved,
     canRespond: false,
   });
 });
 
-test("the Request owner, ordinary Requests and Community outsiders cannot respond", async () => {
-  await assert.rejects(createFixture().service.respond("requester-1", "request-1"), forbidden);
-  await assert.rejects(
-    createFixture({ matchDayLeg: null }).service.respond("driver-1", "request-1"),
-    forbidden,
-  );
-  const community = createFixture({ audienceScope: "COMMUNITY" }, false);
-  await assert.rejects(community.service.respond("outsider-1", "request-1"), forbidden);
-  assert.equal(community.submits(), 0);
+test("the response state hides the offer from the owner, ordinary Requests and Community outsiders", async () => {
+  assert.equal(await canRespond(createFixture(), "requester-1"), false);
+  assert.equal(await canRespond(createFixture({ matchDayLeg: null }), "driver-1"), false);
   assert.equal(
-    (await community.service.getMyResponseState("outsider-1", "request-1")).canRespond,
+    await canRespond(createFixture({ audienceScope: "COMMUNITY" }, false), "outsider-1"),
     false,
   );
 });
