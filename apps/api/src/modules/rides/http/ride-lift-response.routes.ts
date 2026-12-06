@@ -6,6 +6,24 @@ import type { RideLiftResponseService } from "../application/ride-lift-response.
 export function createRideLiftResponseRouter(service: RideLiftResponseService): Router {
   const router = Router();
 
+  router.get(
+    "/lift-responses/mine",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(await service.listMyReceipts(getAuth(request).userId));
+    }),
+  );
+
+  router.get(
+    "/requests/:requestId/lift-responses/mine/receipt",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.getMyReceipt(getAuth(request).userId, String(request.params.requestId)),
+      );
+    }),
+  );
+
   router.post(
     "/requests/:requestId/lift-responses",
     asyncHandler(async (request, response) => {

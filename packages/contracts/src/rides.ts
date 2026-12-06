@@ -595,3 +595,19 @@ export interface RideLiftResponseForOwner extends RideLiftResponseForResponder {
     readonly photoUrl: string | null;
   };
 }
+
+/**
+ * The responder's private receipt: their own reply plus the minimal public-safe trip context.
+ * It never carries exact pickup, GPS, contact details or private map URLs; the governing rule
+ * keeps exact Request pickup requester-only.
+ */
+export interface RideLiftResponseReceipt extends RideLiftResponseForResponder {
+  readonly request: {
+    readonly id: string;
+    readonly status: PublicRideRequest["status"];
+    readonly destination: PublicRideRequest["destination"];
+    readonly pickupAreaLabel: string;
+    readonly desiredDepartureAt: string;
+    readonly passengerCount: number;
+  };
+}

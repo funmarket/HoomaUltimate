@@ -38,6 +38,11 @@ export async function expireDueRides(
       where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
       data: { status: "EXPIRED", updatedAt: now },
     });
+    // Replies still waiting on a request that just expired are no longer actionable.
+    await tx.rideRequestLiftResponse.updateMany({
+      where: { status: "PENDING", rideRequest: { status: "EXPIRED" } },
+      data: { status: "SUPERSEDED", resolvedAt: now },
+    });
     return { expiredOffers, expiredRequests: requests.count };
   });
 }

@@ -151,7 +151,7 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   },
 });
 
-const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+export const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   id: true,
   context: true,
   status: true,
@@ -234,7 +234,7 @@ type MineRideOfferRow = Prisma.RideOfferGetPayload<{
 type OwnerRideOfferRow = Prisma.RideOfferGetPayload<{
   select: typeof ownerRideOfferSelect;
 }>;
-type PublicRideRequestRow = Prisma.RideRequestGetPayload<{
+export type PublicRideRequestRow = Prisma.RideRequestGetPayload<{
   select: typeof publicRideRequestSelect;
 }>;
 type OwnerRideRequestRow = Prisma.RideRequestGetPayload<{
@@ -1181,6 +1181,15 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         select: ownerRideRequestSelect,
       });
 
+      // A manual match, fulfilment or cancel closes the request, so replies still waiting on it
+      // are no longer actionable. No accepted driver is invented by a manual transition.
+      if (status !== "OPEN") {
+        await tx.rideRequestLiftResponse.updateMany({
+          where: { rideRequestId, status: "PENDING" },
+          data: { status: "SUPERSEDED", resolvedAt: new Date() },
+        });
+      }
+
       return serializeOwnerRideRequest(updated);
     });
   }
@@ -1361,7 +1370,7 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
   };
 }
 
-function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
+export function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
   return {
     id: row.id,
     context: row.context,
@@ -1626,7 +1635,7 @@ async function lockRideOffer(
   return rows[0] ?? null;
 }
 
-async function lockRideRequest(
+export async function lockRideRequest(
   tx: Prisma.TransactionClient,
   rideRequestId: string,
 ): Promise<{

@@ -1,12 +1,21 @@
-import { Prisma, type PrismaClient } from "@hooma/database";
+import type { Prisma } from "@hooma/database";
+import { type PrismaClient } from "@hooma/database";
+import type { RideLiftResponseReceipt } from "@hooma/contracts/rides";
 import type { RideErrorCode } from "../domain/ride-error.js";
 import type {
-  RideLiftCreateResult,
-  RideLiftRequestGate,
-  RideLiftResolveResult,
   RideLiftResponseRecord,
   RideLiftResponseRepository,
+  RideLiftWriteResult,
 } from "../application/ride-lift-response.repository.js";
+import {
+  lockRideRequest,
+  publicRideRequestSelect,
+  serializePublicRideRequest,
+} from "./prisma-ride.repository.js";
+import {
+  isRequestAudienceVisibleToViewer,
+  type RideRequestAudienceTarget,
+} from "./prisma-ride-reference.readers.js";
 
 const responseSelect = {
   id: true,
@@ -18,147 +27,148 @@ const responseSelect = {
   resolvedAt: true,
 } as const;
 
-type ResponseRow = {
-  id: string;
-  rideRequestId: string;
-  responderUserId: string;
-  status: RideLiftResponseRecord["status"];
-  createdAt: Date;
-  updatedAt: Date;
-  resolvedAt: Date | null;
+const audienceSelect = {
+  requesterUserId: true,
+  audienceScope: true,
+  communityAudiences: { select: { communityId: true } },
+  athletesCommunityAudiences: { select: { athletesCommunityId: true } },
+} as const;
+
+const receiptRequestSelect = { ...publicRideRequestSelect, ...audienceSelect } as const;
+
+type AudienceRow = {
+  requesterUserId: string;
+  audienceScope: RideRequestAudienceTarget["audienceScope"];
+  communityAudiences: Array<{ communityId: string }>;
+  athletesCommunityAudiences: Array<{ athletesCommunityId: string }>;
 };
 
-function toRecord(row: ResponseRow): RideLiftResponseRecord {
-  return { ...row };
+/** Thrown inside a transaction to roll back every earlier write of a lost race. */
+class LiftRollback extends Error {
+  constructor(readonly code: RideErrorCode) {
+    super(code);
+  }
+}
+
+function audienceTarget(row: AudienceRow): RideRequestAudienceTarget {
+  return {
+    audienceScope: row.audienceScope,
+    requesterUserId: row.requesterUserId,
+    communityIds: row.communityAudiences.map((audience) => audience.communityId),
+    athletesCommunityIds: row.athletesCommunityAudiences.map(
+      (audience) => audience.athletesCommunityId,
+    ),
+  };
+}
+
+function failure(code: RideErrorCode): RideLiftWriteResult {
+  return { ok: false, code };
 }
 
 export class PrismaRideLiftResponseRepository implements RideLiftResponseRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async findRequestGate(rideRequestId: string): Promise<RideLiftRequestGate | null> {
+  async findRequestOwner(rideRequestId: string): Promise<string | null> {
     const row = await this.db.rideRequest.findUnique({
       where: { id: rideRequestId },
-      select: {
-        id: true,
-        requesterUserId: true,
-        status: true,
-        expiresAt: true,
-        audienceScope: true,
-        communityAudiences: { select: { communityId: true } },
-        athletesCommunityAudiences: { select: { athletesCommunityId: true } },
-      },
+      select: { requesterUserId: true },
     });
-    if (!row) return null;
-    return {
-      id: row.id,
-      requesterUserId: row.requesterUserId,
-      status: row.status,
-      expiresAt: row.expiresAt,
-      audienceScope: row.audienceScope,
-      communityIds: row.communityAudiences.map((audience) => audience.communityId),
-      athletesCommunityIds: row.athletesCommunityAudiences.map(
-        (audience) => audience.athletesCommunityId,
-      ),
-    };
+    return row?.requesterUserId ?? null;
   }
 
-  async activeCommunityIds(userId: string, communityIds: readonly string[]): Promise<string[]> {
-    if (communityIds.length === 0) return [];
-    const rows = await this.db.communityMembership.findMany({
-      where: {
-        userId,
-        communityId: { in: [...communityIds] },
-        leftAt: null,
-        community: { status: "ACTIVE" },
-      },
-      select: { communityId: true },
+  async canViewerSeeRequest(rideRequestId: string, viewerUserId: string): Promise<boolean> {
+    const row = await this.db.rideRequest.findUnique({
+      where: { id: rideRequestId },
+      select: audienceSelect,
     });
-    return rows.map((row) => row.communityId);
-  }
-
-  async activeAthletesCommunityIds(
-    userId: string,
-    athletesCommunityIds: readonly string[],
-  ): Promise<string[]> {
-    if (athletesCommunityIds.length === 0) return [];
-    const rows = await this.db.athletesMembership.findMany({
-      where: {
-        userId,
-        athletesCommunityId: { in: [...athletesCommunityIds] },
-        leftAt: null,
-        athletesCommunity: { status: "ACTIVE" },
-      },
-      select: { athletesCommunityId: true },
-    });
-    return rows.map((row) => row.athletesCommunityId);
+    return row
+      ? isRequestAudienceVisibleToViewer(this.db, audienceTarget(row), viewerUserId)
+      : false;
   }
 
   async findResponseByResponder(
     rideRequestId: string,
     responderUserId: string,
   ): Promise<RideLiftResponseRecord | null> {
-    const row = await this.db.rideRequestLiftResponse.findUnique({
+    return this.db.rideRequestLiftResponse.findUnique({
       where: { rideRequestId_responderUserId: { rideRequestId, responderUserId } },
       select: responseSelect,
     });
-    return row ? toRecord(row) : null;
   }
 
-  async findResponseById(
-    rideRequestId: string,
-    responseId: string,
-  ): Promise<RideLiftResponseRecord | null> {
-    const row = await this.db.rideRequestLiftResponse.findFirst({
-      where: { id: responseId, rideRequestId },
-      select: responseSelect,
-    });
-    return row ? toRecord(row) : null;
-  }
-
-  async listResponses(rideRequestId: string): Promise<RideLiftResponseRecord[]> {
-    const rows = await this.db.rideRequestLiftResponse.findMany({
+  listResponses(rideRequestId: string): Promise<RideLiftResponseRecord[]> {
+    return this.db.rideRequestLiftResponse.findMany({
       where: { rideRequestId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: responseSelect,
     });
-    return rows.map(toRecord);
   }
 
-  async createPending(
-    rideRequestId: string,
-    responderUserId: string,
-  ): Promise<RideLiftCreateResult> {
-    try {
-      const row = await this.db.rideRequestLiftResponse.create({
-        data: { rideRequestId, responderUserId, status: "PENDING" },
+  async createPending(input: {
+    readonly rideRequestId: string;
+    readonly responderUserId: string;
+    readonly now: Date;
+  }): Promise<RideLiftWriteResult> {
+    return this.db.$transaction(async (tx) => {
+      // Same canonical lock the owner lifecycle and audience edits use: create, cancel, manual
+      // match and audience edits for this request serialize here.
+      const locked = await lockRideRequest(tx, input.rideRequestId);
+      if (!locked) return failure("RIDE_REQUEST_NOT_FOUND");
+      if (locked.requesterUserId === input.responderUserId)
+        return failure("RIDE_LIFT_RESPONSE_SELF_FORBIDDEN");
+      if (locked.status !== "OPEN" || locked.expiresAt <= input.now)
+        return failure("RIDE_REQUEST_NOT_MUTABLE");
+
+      const row = await tx.rideRequest.findUniqueOrThrow({
+        where: { id: input.rideRequestId },
+        select: audienceSelect,
+      });
+      const visible = await isRequestAudienceVisibleToViewer(
+        tx,
+        audienceTarget(row),
+        input.responderUserId,
+        { lockMemberships: true },
+      );
+      if (!visible) return failure("RIDE_REQUEST_NOT_FOUND");
+
+      const existing = await tx.rideRequestLiftResponse.findUnique({
+        where: {
+          rideRequestId_responderUserId: {
+            rideRequestId: input.rideRequestId,
+            responderUserId: input.responderUserId,
+          },
+        },
+        select: { id: true },
+      });
+      if (existing) return failure("RIDE_LIFT_RESPONSE_EXISTS");
+      const created = await tx.rideRequestLiftResponse.create({
+        data: {
+          rideRequestId: input.rideRequestId,
+          responderUserId: input.responderUserId,
+          status: "PENDING",
+        },
         select: responseSelect,
       });
-      return { ok: true, response: toRecord(row) };
-    } catch (error) {
-      // The unique (rideRequestId, responderUserId) index is the one-response-per-responder guard.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return { ok: false, code: "RIDE_LIFT_RESPONSE_EXISTS" };
-      }
-      throw error;
-    }
+      return { ok: true, response: created };
+    });
   }
 
   async withdrawPending(
     rideRequestId: string,
     responderUserId: string,
-  ): Promise<RideLiftResolveResult> {
-    const now = new Date();
-    const updated = await this.db.rideRequestLiftResponse.updateMany({
+  ): Promise<RideLiftWriteResult> {
+    // The PENDING guard is the write's own condition: it cannot overwrite an accept or decline.
+    const changed = await this.db.rideRequestLiftResponse.updateMany({
       where: { rideRequestId, responderUserId, status: "PENDING" },
-      data: { status: "WITHDRAWN", resolvedAt: now },
+      data: { status: "WITHDRAWN", resolvedAt: new Date() },
     });
     const row = await this.db.rideRequestLiftResponse.findUnique({
       where: { rideRequestId_responderUserId: { rideRequestId, responderUserId } },
       select: responseSelect,
     });
-    if (!row) return { ok: false, code: "RIDE_LIFT_RESPONSE_NOT_FOUND" };
-    if (updated.count === 0) return { ok: false, code: "RIDE_LIFT_RESPONSE_NOT_PENDING" };
-    return { ok: true, response: toRecord(row) };
+    if (!row) return failure("RIDE_LIFT_RESPONSE_NOT_FOUND");
+    if (changed.count === 0) return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
+    return { ok: true, response: row };
   }
 
   async resolveForOwner(input: {
@@ -167,56 +177,129 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
     readonly responseId: string;
     readonly action: "ACCEPT" | "DECLINE";
     readonly now: Date;
-  }): Promise<RideLiftResolveResult> {
-    return this.db.$transaction(async (tx) => {
-      // Lock the request row first. Owner match, accept and the MATCHED transition all serialize
-      // on this row, so two racing accepts cannot both succeed.
-      const locked = await tx.$queryRaw<
-        Array<{ id: string; requesterUserId: string; status: string; expiresAt: Date }>
-      >`SELECT "id", "requesterUserId", "status", "expiresAt" FROM "RideRequest" WHERE "id" = ${input.rideRequestId} FOR UPDATE`;
-      const request = locked[0];
-      if (!request) return failure("RIDE_REQUEST_NOT_FOUND");
-      if (request.requesterUserId !== input.ownerUserId)
-        return failure("RIDE_REQUEST_MANAGE_FORBIDDEN");
+  }): Promise<RideLiftWriteResult> {
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const locked = await lockRideRequest(tx, input.rideRequestId);
+        if (!locked) return failure("RIDE_REQUEST_NOT_FOUND");
+        if (locked.requesterUserId !== input.ownerUserId)
+          return failure("RIDE_REQUEST_MANAGE_FORBIDDEN");
 
-      const current = await tx.rideRequestLiftResponse.findFirst({
-        where: { id: input.responseId, rideRequestId: input.rideRequestId },
-        select: responseSelect,
-      });
-      if (!current) return failure("RIDE_LIFT_RESPONSE_NOT_FOUND");
-      if (current.status !== "PENDING") return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
-
-      if (input.action === "DECLINE") {
-        const row = await tx.rideRequestLiftResponse.update({
-          where: { id: current.id },
-          data: { status: "DECLINED", resolvedAt: input.now },
+        const current = await tx.rideRequestLiftResponse.findFirst({
+          where: { id: input.responseId, rideRequestId: input.rideRequestId },
           select: responseSelect,
         });
-        return { ok: true, response: toRecord(row) };
-      }
+        if (!current) return failure("RIDE_LIFT_RESPONSE_NOT_FOUND");
+        if (current.status !== "PENDING") return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
 
-      if (request.status === "MATCHED") return failure("RIDE_LIFT_REQUEST_ALREADY_MATCHED");
-      if (request.status !== "OPEN" || request.expiresAt <= input.now)
-        return failure("RIDE_REQUEST_NOT_MUTABLE");
+        const resolve = (status: "ACCEPTED" | "DECLINED") =>
+          tx.rideRequestLiftResponse.updateMany({
+            where: { id: current.id, status: "PENDING" },
+            data: { status, resolvedAt: input.now },
+          });
+        const reload = () =>
+          tx.rideRequestLiftResponse.findUniqueOrThrow({
+            where: { id: current.id },
+            select: responseSelect,
+          });
 
-      const accepted = await tx.rideRequestLiftResponse.update({
-        where: { id: current.id },
-        data: { status: "ACCEPTED", resolvedAt: input.now },
-        select: responseSelect,
+        if (input.action === "DECLINE") {
+          if ((await resolve("DECLINED")).count !== 1)
+            return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
+          return { ok: true, response: await reload() };
+        }
+
+        // Accept: every condition is evaluated here, under the request lock, at commit time.
+        if (locked.status === "MATCHED") return failure("RIDE_LIFT_REQUEST_ALREADY_MATCHED");
+        if (locked.status !== "OPEN" || locked.expiresAt <= input.now)
+          return failure("RIDE_REQUEST_NOT_MUTABLE");
+        const row = await tx.rideRequest.findUniqueOrThrow({
+          where: { id: input.rideRequestId },
+          select: audienceSelect,
+        });
+        const stillEligible = await isRequestAudienceVisibleToViewer(
+          tx,
+          audienceTarget(row),
+          current.responderUserId,
+          { lockMemberships: true },
+        );
+        if (!stillEligible) return failure("RIDE_LIFT_RESPONDER_UNAVAILABLE");
+
+        // A concurrent withdrawal does not take the request lock, so the PENDING guard decides.
+        if ((await resolve("ACCEPTED")).count !== 1)
+          return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
+        await tx.rideRequestLiftResponse.updateMany({
+          where: { rideRequestId: input.rideRequestId, status: "PENDING", id: { not: current.id } },
+          data: { status: "SUPERSEDED", resolvedAt: input.now },
+        });
+        const matched = await tx.rideRequest.updateMany({
+          where: { id: input.rideRequestId, status: "OPEN" },
+          data: { status: "MATCHED" },
+        });
+        if (matched.count !== 1) throw new LiftRollback("RIDE_LIFT_REQUEST_ALREADY_MATCHED");
+        return { ok: true, response: await reload() };
       });
-      await tx.rideRequestLiftResponse.updateMany({
-        where: { rideRequestId: input.rideRequestId, status: "PENDING", id: { not: current.id } },
-        data: { status: "SUPERSEDED", resolvedAt: input.now },
-      });
-      await tx.rideRequest.update({
-        where: { id: input.rideRequestId },
-        data: { status: "MATCHED" },
-      });
-      return { ok: true, response: toRecord(accepted) };
-    });
+    } catch (error) {
+      if (error instanceof LiftRollback) return failure(error.code);
+      throw error;
+    }
   }
-}
 
-function failure(code: RideErrorCode): RideLiftResolveResult {
-  return { ok: false, code };
+  async findReceipt(
+    responderUserId: string,
+    rideRequestId: string,
+  ): Promise<RideLiftResponseReceipt | null> {
+    const row = await this.db.rideRequestLiftResponse.findUnique({
+      where: { rideRequestId_responderUserId: { rideRequestId, responderUserId } },
+      select: { ...responseSelect, rideRequest: { select: receiptRequestSelect } },
+    });
+    return row ? this.toReceipt(row, responderUserId) : null;
+  }
+
+  async listReceipts(responderUserId: string, limit: number): Promise<RideLiftResponseReceipt[]> {
+    const rows = await this.db.rideRequestLiftResponse.findMany({
+      where: { responderUserId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: { ...responseSelect, rideRequest: { select: receiptRequestSelect } },
+    });
+    const receipts: RideLiftResponseReceipt[] = [];
+    for (const row of rows) {
+      const receipt = await this.toReceipt(row, responderUserId);
+      if (receipt) receipts.push(receipt);
+    }
+    return receipts;
+  }
+
+  /** A receipt exists only while the responder can still see the request's audience. */
+  private async toReceipt(
+    row: RideLiftResponseRecord & {
+      rideRequest: Prisma.RideRequestGetPayload<{ select: typeof receiptRequestSelect }>;
+    },
+    responderUserId: string,
+  ): Promise<RideLiftResponseReceipt | null> {
+    const visible = await isRequestAudienceVisibleToViewer(
+      this.db,
+      audienceTarget(row.rideRequest),
+      responderUserId,
+    );
+    if (!visible) return null;
+    const request = serializePublicRideRequest(row.rideRequest);
+    return {
+      id: row.id,
+      rideRequestId: row.rideRequestId,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      resolvedAt: row.resolvedAt?.toISOString() ?? null,
+      request: {
+        id: request.id,
+        status: request.status,
+        destination: request.destination,
+        pickupAreaLabel: request.pickupAreaLabel,
+        desiredDepartureAt: request.desiredDepartureAt,
+        passengerCount: request.passengerCount,
+      },
+    };
+  }
 }

@@ -1,18 +1,5 @@
-import type { RideLiftResponseStatus } from "@hooma/contracts/rides";
+import type { RideLiftResponseReceipt, RideLiftResponseStatus } from "@hooma/contracts/rides";
 import type { RideErrorCode } from "../domain/ride-error.js";
-
-export type RideLiftAudienceScope = "GLOBAL" | "COMMUNITY" | "ATHLETES_COMMUNITY";
-
-/** The request facts lift responses need. Audience targets are Ride-owned identifiers only. */
-export interface RideLiftRequestGate {
-  readonly id: string;
-  readonly requesterUserId: string;
-  readonly status: "OPEN" | "MATCHED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-  readonly expiresAt: Date;
-  readonly audienceScope: RideLiftAudienceScope;
-  readonly communityIds: readonly string[];
-  readonly athletesCommunityIds: readonly string[];
-}
 
 export interface RideLiftResponseRecord {
   readonly id: string;
@@ -24,43 +11,44 @@ export interface RideLiftResponseRecord {
   readonly resolvedAt: Date | null;
 }
 
-export type RideLiftCreateResult =
-  | { readonly ok: true; readonly response: RideLiftResponseRecord }
-  | { readonly ok: false; readonly code: "RIDE_LIFT_RESPONSE_EXISTS" };
-
-export type RideLiftResolveResult =
+/** Every write returns either the stored response or one explicit domain failure code. */
+export type RideLiftWriteResult =
   | { readonly ok: true; readonly response: RideLiftResponseRecord }
   | { readonly ok: false; readonly code: RideErrorCode };
 
+/**
+ * Persistence port for Ride lift responses. Every write re-checks request state, expiry and the
+ * audience inside the same transaction that locks the Ride request row, so no earlier service
+ * check can go stale between the check and the commit.
+ */
 export interface RideLiftResponseRepository {
-  findRequestGate(rideRequestId: string): Promise<RideLiftRequestGate | null>;
-  /** Subset of the given HOOMA community IDs where the user is an active member of an active community. */
-  activeCommunityIds(userId: string, communityIds: readonly string[]): Promise<string[]>;
-  /** Subset of the given Athletes community IDs where the user is an active member of an active community. */
-  activeAthletesCommunityIds(
-    userId: string,
-    athletesCommunityIds: readonly string[],
-  ): Promise<string[]>;
+  /** The request owner, or null when the request does not exist. */
+  findRequestOwner(rideRequestId: string): Promise<string | null>;
+  /** Re-checked visibility of a request to a viewer, using the Ride audience authority. */
+  canViewerSeeRequest(rideRequestId: string, viewerUserId: string): Promise<boolean>;
   findResponseByResponder(
     rideRequestId: string,
     responderUserId: string,
   ): Promise<RideLiftResponseRecord | null>;
-  findResponseById(
-    rideRequestId: string,
-    responseId: string,
-  ): Promise<RideLiftResponseRecord | null>;
   listResponses(rideRequestId: string): Promise<RideLiftResponseRecord[]>;
-  createPending(rideRequestId: string, responderUserId: string): Promise<RideLiftCreateResult>;
-  withdrawPending(rideRequestId: string, responderUserId: string): Promise<RideLiftResolveResult>;
-  /**
-   * Owner decision on one response. ACCEPT also moves the request to MATCHED and supersedes
-   * the other pending responses in the same transaction, after locking the request row.
-   */
+  createPending(input: {
+    readonly rideRequestId: string;
+    readonly responderUserId: string;
+    readonly now: Date;
+  }): Promise<RideLiftWriteResult>;
+  withdrawPending(rideRequestId: string, responderUserId: string): Promise<RideLiftWriteResult>;
   resolveForOwner(input: {
     readonly rideRequestId: string;
     readonly ownerUserId: string;
     readonly responseId: string;
     readonly action: "ACCEPT" | "DECLINE";
     readonly now: Date;
-  }): Promise<RideLiftResolveResult>;
+  }): Promise<RideLiftWriteResult>;
+  /** The responder's receipt for one request, or null when no visible reply exists. */
+  findReceipt(
+    responderUserId: string,
+    rideRequestId: string,
+  ): Promise<RideLiftResponseReceipt | null>;
+  /** The responder's own replies, newest first, limited to requests still visible to them. */
+  listReceipts(responderUserId: string, limit: number): Promise<RideLiftResponseReceipt[]>;
 }

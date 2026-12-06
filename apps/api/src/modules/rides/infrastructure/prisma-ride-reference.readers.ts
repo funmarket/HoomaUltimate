@@ -288,3 +288,44 @@ export async function isActiveCommunityMember(
   });
   return membership !== null;
 }
+
+/** The audience facts that decide who may see (and so reply to) one Ride request. */
+export interface RideRequestAudienceTarget {
+  readonly audienceScope: "GLOBAL" | "COMMUNITY" | "ATHLETES_COMMUNITY";
+  readonly communityIds: readonly string[];
+  readonly athletesCommunityIds: readonly string[];
+  readonly requesterUserId: string;
+}
+
+/**
+ * The one Ride audience authority for who may see a request: GLOBAL is visible to any signed-in
+ * viewer; a HOOMA or Athletes request is visible only when the viewer AND the requester are both
+ * active members of the same targeted, active community. HOOMA and Athletes memberships stay
+ * distinct and an empty target set fails closed. With `lockMemberships` (transaction client only)
+ * the active membership rows are share-locked first, so a concurrent removal waits for this
+ * transaction instead of slipping past a check that is already stale at commit.
+ */
+export async function isRequestAudienceVisibleToViewer(
+  db: Prisma.TransactionClient | PrismaClient,
+  target: RideRequestAudienceTarget,
+  viewerUserId: string,
+  options: { readonly lockMemberships?: boolean } = {},
+): Promise<boolean> {
+  if (target.audienceScope === "GLOBAL") return true;
+  const community = target.audienceScope === "COMMUNITY";
+  const ids = community ? target.communityIds : target.athletesCommunityIds;
+  if (ids.length === 0) return false;
+  if (options.lockMemberships) {
+    const table = Prisma.raw(community ? '"CommunityMembership"' : '"AthletesMembership"');
+    const column = Prisma.raw(community ? '"communityId"' : '"athletesCommunityId"');
+    await db.$queryRaw(
+      Prisma.sql`SELECT "userId" FROM ${table} WHERE ${column} IN (${Prisma.join([...ids])}) AND "userId" IN (${Prisma.join([viewerUserId, target.requesterUserId])}) AND "leftAt" IS NULL FOR SHARE`,
+    );
+  }
+  const isActive = community ? isActiveCommunityMember : isActiveAthletesMember;
+  for (const id of ids) {
+    if ((await isActive(db, viewerUserId, id)) && (await isActive(db, target.requesterUserId, id)))
+      return true;
+  }
+  return false;
+}

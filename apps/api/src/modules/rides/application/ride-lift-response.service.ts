@@ -1,20 +1,21 @@
 import type {
   RideLiftResponseForOwner,
   RideLiftResponseForResponder,
+  RideLiftResponseReceipt,
 } from "@hooma/contracts/rides";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import type {
-  RideLiftRequestGate,
   RideLiftResponseRecord,
   RideLiftResponseRepository,
 } from "./ride-lift-response.repository.js";
 
+const RECEIPT_LIMIT = 50;
+
 /**
- * Ride-owned lift responses. Visibility re-uses the same audience rule as the scoped Ride
- * reads: GLOBAL is public, a COMMUNITY or ATHLETES_COMMUNITY request is visible only when the
- * viewer AND the requester are active members of the same targeted community. Outsiders get
- * the same not-found answer as the scoped reads. Membership is re-checked on every call.
+ * Ride-owned lift responses. Authorization that decides a write lives in the repository
+ * transaction; this service only maps domain failures to errors, enforces ownership and shapes
+ * DTOs. Reads re-check visibility on every call, so a removed member loses access immediately.
  */
 export class RideLiftResponseService {
   constructor(
@@ -26,41 +27,46 @@ export class RideLiftResponseService {
     responderUserId: string,
     rideRequestId: string,
   ): Promise<RideLiftResponseForResponder> {
-    const gate = await this.requireGate(rideRequestId);
-    if (gate.requesterUserId === responderUserId) {
-      throw new RideError(
-        "RIDE_LIFT_RESPONSE_SELF_FORBIDDEN",
-        "You cannot give a lift on your own Ride request",
-      );
-    }
-    this.assertOpen(gate, new Date());
-    await this.assertVisibleToResponder(responderUserId, gate);
-
-    const created = await this.repository.createPending(rideRequestId, responderUserId);
-    if (!created.ok) {
-      throw new RideError(
-        "RIDE_LIFT_RESPONSE_EXISTS",
-        "You have already responded to this Ride request",
-      );
-    }
-    return toResponderView(created.response);
+    const result = await this.repository.createPending({
+      rideRequestId,
+      responderUserId,
+      now: new Date(),
+    });
+    if (!result.ok) throw new RideError(result.code, liftMessage(result.code));
+    return toResponderView(result.response);
   }
 
   async getMyResponse(
     responderUserId: string,
     rideRequestId: string,
   ): Promise<RideLiftResponseForResponder | null> {
-    const gate = await this.requireGate(rideRequestId);
-    await this.assertVisibleToResponder(responderUserId, gate);
+    await this.requireVisible(responderUserId, rideRequestId);
     const response = await this.repository.findResponseByResponder(rideRequestId, responderUserId);
     return response ? toResponderView(response) : null;
+  }
+
+  /** Private receipt: the responder's own reply and minimal safe context, reloadable after close. */
+  async getMyReceipt(
+    responderUserId: string,
+    rideRequestId: string,
+  ): Promise<RideLiftResponseReceipt> {
+    const receipt = await this.repository.findReceipt(responderUserId, rideRequestId);
+    if (!receipt)
+      throw new RideError(
+        "RIDE_LIFT_RESPONSE_NOT_FOUND",
+        liftMessage("RIDE_LIFT_RESPONSE_NOT_FOUND"),
+      );
+    return receipt;
+  }
+
+  listMyReceipts(responderUserId: string): Promise<RideLiftResponseReceipt[]> {
+    return this.repository.listReceipts(responderUserId, RECEIPT_LIMIT);
   }
 
   async withdrawMyResponse(
     responderUserId: string,
     rideRequestId: string,
   ): Promise<RideLiftResponseForResponder> {
-    await this.requireGate(rideRequestId);
     const result = await this.repository.withdrawPending(rideRequestId, responderUserId);
     if (!result.ok) throw new RideError(result.code, liftMessage(result.code));
     return toResponderView(result.response);
@@ -70,8 +76,7 @@ export class RideLiftResponseService {
     ownerUserId: string,
     rideRequestId: string,
   ): Promise<RideLiftResponseForOwner[]> {
-    const gate = await this.requireGate(rideRequestId);
-    this.assertOwner(gate, ownerUserId);
+    await this.requireOwner(ownerUserId, rideRequestId);
     const responses = await this.repository.listResponses(rideRequestId);
     const presentations = await this.userPresentations.findByUserIds(
       responses.map((response) => response.responderUserId),
@@ -99,83 +104,29 @@ export class RideLiftResponseService {
     responseId: string,
     action: "ACCEPT" | "DECLINE",
   ): Promise<RideLiftResponseForResponder> {
-    const gate = await this.requireGate(rideRequestId);
-    this.assertOwner(gate, ownerUserId);
-    const now = new Date();
-    if (action === "ACCEPT") {
-      this.assertOpen(gate, now);
-      const response = await this.repository.findResponseById(rideRequestId, responseId);
-      if (!response)
-        throw new RideError(
-          "RIDE_LIFT_RESPONSE_NOT_FOUND",
-          liftMessage("RIDE_LIFT_RESPONSE_NOT_FOUND"),
-        );
-      // A responder who lost visibility since replying cannot be accepted.
-      await this.assertVisibleToResponder(response.responderUserId, gate);
-    }
     const result = await this.repository.resolveForOwner({
       rideRequestId,
       ownerUserId,
       responseId,
       action,
-      now,
+      now: new Date(),
     });
     if (!result.ok) throw new RideError(result.code, liftMessage(result.code));
     return toResponderView(result.response);
   }
 
-  private async requireGate(rideRequestId: string): Promise<RideLiftRequestGate> {
-    const gate = await this.repository.findRequestGate(rideRequestId);
-    if (!gate) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-    return gate;
-  }
-
-  private assertOwner(gate: RideLiftRequestGate, ownerUserId: string): void {
-    if (gate.requesterUserId !== ownerUserId) {
+  private async requireOwner(ownerUserId: string, rideRequestId: string): Promise<void> {
+    const requesterUserId = await this.repository.findRequestOwner(rideRequestId);
+    if (!requesterUserId) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+    if (requesterUserId !== ownerUserId) {
       throw new RideError("RIDE_REQUEST_MANAGE_FORBIDDEN", "Ride request owner access required");
     }
   }
 
-  private assertOpen(gate: RideLiftRequestGate, now: Date): void {
-    if (gate.status !== "OPEN" || gate.expiresAt <= now) {
-      throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "This Ride request is no longer open");
+  private async requireVisible(viewerUserId: string, rideRequestId: string): Promise<void> {
+    if (!(await this.repository.canViewerSeeRequest(rideRequestId, viewerUserId))) {
+      throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
     }
-  }
-
-  private async assertVisibleToResponder(
-    viewerUserId: string,
-    gate: RideLiftRequestGate,
-  ): Promise<void> {
-    if (gate.audienceScope === "GLOBAL") return;
-    const visible =
-      gate.audienceScope === "COMMUNITY"
-        ? await this.sharedActiveMembership(
-            viewerUserId,
-            gate.requesterUserId,
-            gate.communityIds,
-            (userId, ids) => this.repository.activeCommunityIds(userId, ids),
-          )
-        : await this.sharedActiveMembership(
-            viewerUserId,
-            gate.requesterUserId,
-            gate.athletesCommunityIds,
-            (userId, ids) => this.repository.activeAthletesCommunityIds(userId, ids),
-          );
-    if (!visible) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-  }
-
-  /** True when viewer and requester are both active in at least one targeted community. */
-  private async sharedActiveMembership(
-    viewerUserId: string,
-    requesterUserId: string,
-    targetIds: readonly string[],
-    activeIdsFor: (userId: string, ids: readonly string[]) => Promise<string[]>,
-  ): Promise<boolean> {
-    if (targetIds.length === 0) return false;
-    const viewerIds = await activeIdsFor(viewerUserId, targetIds);
-    if (viewerIds.length === 0) return false;
-    const shared = await activeIdsFor(requesterUserId, viewerIds);
-    return shared.length > 0;
   }
 }
 
@@ -198,6 +149,16 @@ function liftMessage(code: string): string {
       return "This lift response is no longer pending";
     case "RIDE_LIFT_REQUEST_ALREADY_MATCHED":
       return "This Ride request already has an accepted lift";
+    case "RIDE_LIFT_RESPONSE_EXISTS":
+      return "You have already responded to this Ride request";
+    case "RIDE_LIFT_RESPONSE_SELF_FORBIDDEN":
+      return "You cannot give a lift on your own Ride request";
+    case "RIDE_REQUEST_NOT_MUTABLE":
+      return "This Ride request is no longer open";
+    case "RIDE_REQUEST_NOT_FOUND":
+      return "Ride request not found";
+    case "RIDE_REQUEST_MANAGE_FORBIDDEN":
+      return "Ride request owner access required";
     default:
       return "Lift response could not be changed";
   }
