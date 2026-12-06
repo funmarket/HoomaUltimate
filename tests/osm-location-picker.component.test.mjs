@@ -1117,6 +1117,8 @@ test("Ride Requests retains its second cursor page and removes records no longer
   let secondPageReads = 0;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    // Athletes audience eligibility: an empty list is a valid answer (the create page reads it on mount).
+    if (url.pathname.endsWith("/rides/audience/athletes-communities")) return Response.json([]);
     if (url.pathname.endsWith("/rides/requests")) {
       if (url.searchParams.get("cursor")) {
         secondPageReads++;
@@ -1260,6 +1262,8 @@ test("Ride Requests reconcile a Load more request that overlaps automatic refres
   let pageTwoReads = 0;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    // Athletes audience eligibility: an empty list is a valid answer (the create page reads it on mount).
+    if (url.pathname.endsWith("/rides/audience/athletes-communities")) return Response.json([]);
     if (url.pathname.endsWith("/rides/requests")) {
       if (url.searchParams.get("cursor")) {
         pageTwoReads++;
@@ -1332,6 +1336,8 @@ test("Ride gateway refresh removes inactive previews and retains its Matchday fi
       offerReads++;
       return Response.json({ items: offerReads === 1 ? [offer] : [], nextCursor: null });
     }
+    // Athletes audience eligibility: an empty list is a valid answer (the create page reads it on mount).
+    if (url.pathname.endsWith("/rides/audience/athletes-communities")) return Response.json([]);
     if (url.pathname.endsWith("/rides/requests")) {
       assert.equal(url.searchParams.get("context"), "MATCHDAY");
       requestReads++;
@@ -1382,6 +1388,8 @@ test("recent Ride request preview refresh leaves the creation form draft intact"
   };
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    // Athletes audience eligibility: an empty list is a valid answer (the create page reads it on mount).
+    if (url.pathname.endsWith("/rides/audience/athletes-communities")) return Response.json([]);
     if (url.pathname.endsWith("/rides/requests")) {
       requestReads++;
       return Response.json({ items: requestReads === 1 ? [request] : [], nextCursor: null });
@@ -1567,6 +1575,7 @@ test("direct Ride Request editing is locked when an OPEN record has expired by t
   };
   globalThis.fetch = async (input) => {
     const url = String(input);
+    if (url.endsWith("/rides/audience/athletes-communities")) return Response.json([]);
     if (url.endsWith("/requests/expired-request-edit/manage")) return Response.json(request);
     if (url.endsWith("/auth/session"))
       return Response.json(
