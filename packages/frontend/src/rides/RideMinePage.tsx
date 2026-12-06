@@ -7,6 +7,7 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
+import { RideDriveBackLink } from "./RideDriveBackLink";
 import { RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -253,6 +254,7 @@ export function RideMinePage() {
     <div className="hooma-lane--content">
       <section className="ride-page ride-mine">
         <header className="ride-section-header panel">
+          <RideDriveBackLink />
           <p className="eyebrow">MY RIDES</p>
           <h1>Your Ride activity</h1>
           <p>Your offers, requests and trips — all in one place.</p>

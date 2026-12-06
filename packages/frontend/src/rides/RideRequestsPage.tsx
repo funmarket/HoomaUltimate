@@ -169,6 +169,7 @@ export function RideRequestsPage() {
     <div className="hooma-lane--content">
       <section className="ride-page">
         <RideSectionHeader
+          showDriveBackLink
           eyebrow="RIDE REQUESTS"
           title="People looking for a Ride"
           body="Browse active public requests. Exact pickup locations remain private."

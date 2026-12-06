@@ -182,6 +182,7 @@ export function RideOffersPage() {
     <div className="hooma-lane--content">
       <section className="ride-page">
         <RideSectionHeader
+          showDriveBackLink
           eyebrow="RIDE OFFERS"
           title="Drivers heading out"
           body="Public Ride offers come from the Ride API. Exact meeting points stay private."

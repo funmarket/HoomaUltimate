@@ -12,6 +12,7 @@ import { createRideApi } from "./api";
 import { isExpectedPrivateMiss } from "./ride-private";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
+import { RideDriveBackLink } from "./RideDriveBackLink";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
@@ -483,6 +484,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-detail">
+        <RideDriveBackLink />
         <article className="ride-detail-card panel">
           <div className="ride-detail-card__photo">
             {offer.hasVehiclePhoto ? (

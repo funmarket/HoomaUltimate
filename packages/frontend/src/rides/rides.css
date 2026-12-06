@@ -135,6 +135,21 @@
   text-decoration: underline;
 }
 
+/* Request detail header: status, destination and pickup share one text column. The
+ * destination wraps naturally in either script (mixed Arabic/Latin addresses); long
+ * unbroken strings break instead of widening the column or pushing the back link. */
+.ride-request-header-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ride-request-header-copy h1,
+.ride-request-header-copy p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .ride-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -4,6 +4,7 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
+import { RideDriveBackLink } from "./RideDriveBackLink";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
@@ -36,6 +37,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [manageUnavailable, setManageUnavailable] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const readGeneration = useRef(0);
   const ownerAuthorizationGeneration = useRef(0);
@@ -77,27 +79,31 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           if (ownerResult.status === "fulfilled") {
             setItem(ownerResult.value);
             setIsOwner(true);
+            setManageUnavailable(false);
             displayedContextIdentity.current = contextIdentity;
             setError("");
             return;
           }
+          // Owner controls and private fields come only from a successful protected read.
+          // A denial is the normal public view; a transport or 5xx failure is a retryable
+          // "management unavailable" state that never reveals owner controls.
           const ownerDenied = isOwnerAccessDenied(ownerResult.reason);
-          if (ownerDenied || publicResult.status === "fulfilled") {
-            ownerAuthorizationGeneration.current++;
-            mutationGeneration.current++;
-            setBusy(false);
-          }
+          ownerAuthorizationGeneration.current++;
+          mutationGeneration.current++;
+          setBusy(false);
           if (publicResult.status === "fulfilled") {
             setItem(publicResult.value);
             setIsOwner(false);
+            setManageUnavailable(!ownerDenied);
             displayedContextIdentity.current = contextIdentity;
             setError("");
             return;
           }
 
+          setManageUnavailable(false);
           const detailDenied = isDetailAccessDenied(publicResult.reason, communityId !== null);
           const cachedPathDenied =
-            (ownerDenied && currentIsOwner.current) || (detailDenied && !currentIsOwner.current);
+            currentIsOwner.current || (detailDenied && !currentIsOwner.current);
           if (
             cachedPathDenied ||
             !currentItem.current ||
@@ -185,6 +191,11 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     return (
       <div className="hooma-lane--content">
         <p className="ride-state panel error">{error || "Ride request not found."}</p>
+        {error ? (
+          <button className="ride-button" onClick={() => setRefreshToken((value) => value + 1)}>
+            Try again
+          </button>
+        ) : null}
       </div>
     );
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
@@ -196,10 +207,21 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         {error ? <p className="ride-state panel error">{error}</p> : null}
+        {manageUnavailable ? (
+          <div className="ride-state panel warning" role="status">
+            <p>Ride management couldn&apos;t load.</p>
+            <button className="ride-button" onClick={() => setRefreshToken((value) => value + 1)}>
+              Try again
+            </button>
+          </div>
+        ) : null}
         <header className="ride-section-header panel">
-          <p className="eyebrow">RIDE REQUEST · {item.status}</p>
-          <h1>{destinationLabel(item.destination)}</h1>
-          <p>Pickup area: {item.pickupAreaLabel}</p>
+          <RideDriveBackLink />
+          <div className="ride-request-header-copy">
+            <p className="eyebrow">RIDE REQUEST · {item.status}</p>
+            <h1 dir="auto">{destinationLabel(item.destination)}</h1>
+            <p dir="auto">Pickup area: {item.pickupAreaLabel}</p>
+          </div>
         </header>
         <div className="ride-form panel">
           <p>Departure: {formatRideTime(item.desiredDepartureAt)}</p>

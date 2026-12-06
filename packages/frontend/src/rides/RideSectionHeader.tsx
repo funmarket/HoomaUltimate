@@ -1,3 +1,5 @@
+import { RideDriveBackLink } from "./RideDriveBackLink";
+
 export function RideSectionHeader({
   eyebrow,
   title,
@@ -16,11 +18,7 @@ export function RideSectionHeader({
   return (
     <header className="ride-section-header">
       <div>
-        {showDriveBackLink ? (
-          <a className="ride-back-link" href="/rides">
-            <span aria-hidden="true">←</span> Drive
-          </a>
-        ) : null}
+        {showDriveBackLink ? <RideDriveBackLink /> : null}
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         <p>{body}</p>
