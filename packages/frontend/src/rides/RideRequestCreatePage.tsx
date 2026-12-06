@@ -310,6 +310,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [audienceDirty, setAudienceDirty] = useState(false);
   const [selectedCommunityId, setSelectedCommunityId] = useState("");
   const [memberships, setMemberships] = useState<HoomaMembership[]>([]);
+  const [membershipsFailed, setMembershipsFailed] = useState(false);
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
   // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
   const journeyPolicy = editing
@@ -363,13 +364,39 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const eventLabelText = matchDayRide ? "Watch football event" : "Published event";
 
   const hasCommunityMemberships = memberships.length > 0;
+  const selectedMembership = memberships.some((community) => community.id === selectedCommunityId);
+  // Community choices are selectable only after the lookup has answered with at least one membership.
+  const communityChoiceAvailable =
+    !loadingMemberships && !membershipsFailed && hasCommunityMemberships;
+  // An edit that leaves the audience untouched sends no audience, so a failed lookup never blocks it.
   const communityAudienceInvalid =
     editing && !audienceDirty
       ? false
       : audienceChoice === "SAVED" ||
-        (audienceChoice === "ONE" && !selectedCommunityId) ||
-        ((audienceChoice === "ONE" || audienceChoice === "ALL_CURRENT") &&
-          !hasCommunityMemberships);
+        (audienceChoice === "ALL_CURRENT" && !communityChoiceAvailable) ||
+        (audienceChoice === "ONE" && (!communityChoiceAvailable || !selectedMembership));
+
+  function communityAudienceBlockReason(): string {
+    if (membershipsFailed)
+      return "Your HOOMAs could not be loaded, so a community audience cannot be saved. Choose Everyone, or reload the page.";
+    if (loadingMemberships)
+      return "Your HOOMAs are still loading, so a community audience cannot be saved yet.";
+    if (!hasCommunityMemberships) return communityAudienceCopy;
+    if (audienceChoice === "ONE") return "Choose one HOOMA before saving this Ride request.";
+    return "Choose a new audience before saving this Ride request.";
+  }
+
+  const audienceHelp = communityAudienceInvalid
+    ? communityAudienceBlockReason()
+    : membershipsFailed
+      ? "Your HOOMAs could not be loaded, so community audiences are unavailable."
+      : audienceChoice === "GLOBAL"
+        ? "Visible in normal Ride request discovery."
+        : audienceChoice === "ONE"
+          ? "Only members of the HOOMA you choose can see it."
+          : audienceChoice === "ALL_CURRENT"
+            ? "Shared with every HOOMA where you are currently a member; the server resolves them when you save."
+            : "";
 
   useEffect(() => {
     if (!requestId) return;
@@ -489,20 +516,17 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         if (!active) return;
         const rows = me?.communities ?? [];
         setMemberships(rows);
+        setMembershipsFailed(false);
+        // A chosen HOOMA that is no longer eligible is cleared; another HOOMA is never substituted.
         setSelectedCommunityId((current) =>
-          current && rows.some((community) => community.id === current)
-            ? current
-            : (rows[0]?.id ?? ""),
+          rows.some((community) => community.id === current) ? current : "",
         );
-        if (!rows.length && !editing) setAudienceChoice("GLOBAL");
       })
       .catch(() => {
         if (!active) return;
+        // The chosen intent is kept, but no community audience can be saved until the lookup succeeds.
         setMemberships([]);
-        if (!editing) {
-          setSelectedCommunityId("");
-          setAudienceChoice("GLOBAL");
-        }
+        setMembershipsFailed(true);
       })
       .finally(() => {
         if (active) setLoadingMemberships(false);
@@ -510,19 +534,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     return () => {
       active = false;
     };
-  }, [editing, hoomaApi]);
+  }, [hoomaApi]);
 
   const readOnly = editing && !requestIsEditable(existingRequest);
 
   function chooseAudience(choice: WritableRideRequestAudienceChoice) {
+    // Only the explicit choice changes the audience. The chosen HOOMA, if any, is kept until it is ineligible.
     setAudienceChoice(choice);
     setAudienceDirty(true);
-    if (
-      choice === "ONE" &&
-      !memberships.some((community) => community.id === selectedCommunityId)
-    ) {
-      setSelectedCommunityId(memberships[0]?.id ?? "");
-    }
   }
 
   /** Only the active mode is sent, so a reference can never override a newly chosen manual point. */
@@ -573,7 +592,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     if (editing && !requestIsEditable(existingRequest)) return;
     if (savingRef.current) return;
     if (communityAudienceInvalid) {
-      setError(communityAudienceCopy);
+      setError(communityAudienceBlockReason());
       return;
     }
     if (pickupMode !== "MANUAL" && pickupSubmission() === null) {
@@ -966,73 +985,48 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               <div className="ride-form-section__header">
                 <p className="eyebrow">SHARE WITH</p>
               </div>
-              <fieldset className="ride-audience-choice" aria-describedby="ride-audience-help">
-                <legend>Who should see this Ride request?</legend>
-                {editing && audienceChoice === "SAVED" && existingRequest ? (
-                  <p className="ride-audience-current">
-                    Current saved audience: <strong>{savedAudienceLabel(existingRequest)}</strong>.
-                    It stays unchanged unless you choose a new option below.
-                  </p>
-                ) : null}
-                <label className={audienceChoice === "GLOBAL" ? "is-selected" : ""}>
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="GLOBAL"
-                    checked={audienceChoice === "GLOBAL"}
-                    onChange={() => chooseAudience("GLOBAL")}
-                  />
-                  <span>
-                    <strong>Everyone</strong>
-                    <small>Visible in normal Ride request discovery.</small>
-                  </span>
-                </label>
-                <label
-                  className={audienceChoice === "ONE" ? "is-selected" : ""}
-                  aria-disabled={!hasCommunityMemberships}
+              {editing && audienceChoice === "SAVED" && existingRequest ? (
+                <p className="ride-audience-current">
+                  Current saved audience: <strong>{savedAudienceLabel(existingRequest)}</strong>. It
+                  stays unchanged unless you choose a new option below.
+                </p>
+              ) : null}
+              <label className="ride-field">
+                <span>Share with</span>
+                <select
+                  value={audienceChoice}
+                  onChange={(event) =>
+                    chooseAudience(event.target.value as WritableRideRequestAudienceChoice)
+                  }
+                  aria-describedby="ride-audience-help"
                 >
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="ONE"
-                    checked={audienceChoice === "ONE"}
-                    disabled={!hasCommunityMemberships}
-                    onChange={() => chooseAudience("ONE")}
-                  />
-                  <span>
-                    <strong>One of my HOOMAs</strong>
-                    <small>Only members of the HOOMA you choose can see it.</small>
-                  </span>
-                </label>
-                <label
-                  className={audienceChoice === "ALL_CURRENT" ? "is-selected" : ""}
-                  aria-disabled={!hasCommunityMemberships}
-                >
-                  <input
-                    type="radio"
-                    name="ride-request-audience"
-                    value="ALL_CURRENT"
-                    checked={audienceChoice === "ALL_CURRENT"}
-                    disabled={!hasCommunityMemberships}
-                    onChange={() => chooseAudience("ALL_CURRENT")}
-                  />
-                  <span>
-                    <strong>All my HOOMAs</strong>
-                    <small>Share with every HOOMA where you are currently a member.</small>
-                  </span>
-                </label>
-              </fieldset>
-              {audienceChoice === "ONE" && hasCommunityMemberships ? (
+                  <option value="GLOBAL">Everyone</option>
+                  <option value="ONE" disabled={!communityChoiceAvailable}>
+                    One of my HOOMAs
+                  </option>
+                  <option value="ALL_CURRENT" disabled={!communityChoiceAvailable}>
+                    All my HOOMAs
+                  </option>
+                  {audienceChoice === "SAVED" ? (
+                    <option value="SAVED" disabled>
+                      Saved audience (unchanged)
+                    </option>
+                  ) : null}
+                </select>
+              </label>
+              {audienceChoice === "ONE" ? (
                 <label className="ride-field ride-community-select">
                   <span>Choose one HOOMA</span>
                   <select
-                    value={selectedCommunityId}
+                    value={selectedMembership ? selectedCommunityId : ""}
                     onChange={(event) => {
                       setSelectedCommunityId(event.target.value);
                       setAudienceDirty(true);
                     }}
+                    disabled={!communityChoiceAvailable}
                     required
                   >
+                    <option value="">Choose a HOOMA</option>
                     {memberships.map((community) => (
                       <option key={community.id} value={community.id}>
                         {community.name}
@@ -1041,15 +1035,9 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   </select>
                 </label>
               ) : null}
-              {!loadingMemberships && !hasCommunityMemberships ? (
-                <p className="ride-audience-note" id="ride-audience-help">
-                  {communityAudienceCopy}
-                </p>
-              ) : (
-                <p className="ride-audience-note" id="ride-audience-help">
-                  All my HOOMAs is resolved by the server when this request is saved.
-                </p>
-              )}
+              <p className="ride-audience-note" id="ride-audience-help">
+                {audienceHelp}
+              </p>
             </section>
             <section className="ride-form-section">
               <p className="eyebrow">DETAILS</p>

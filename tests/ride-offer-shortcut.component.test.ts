@@ -163,6 +163,11 @@ async function fillOfferRoute(view: ReturnType<Rtl["render"]>) {
 }
 
 /** Publishes the form and returns the body of the single offer write it sent. */
+/** The visible save error on the create form. */
+function errorText(view: ReturnType<Rtl["render"]>): string {
+  return view.container.querySelector("p.error")?.textContent ?? "";
+}
+
 async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[]) {
   rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
   await rtl.waitFor(() => {
@@ -183,13 +188,14 @@ test("Offer Seats offers Free, Split Gas and Cash Offer; On My Way keeps Free ri
   });
 });
 
-test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, needs a total, and keeps it on reselect", async () => {
+test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, reports the missing total, and submits the entered total while still selected", async () => {
   const writes: OfferWrite[] = [];
   await withOfferCreatePage(
     "?context=GENERAL",
     async (view) => {
       await fillOfferRoute(view);
       rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      rtl.fireEvent.change(view.getByLabelText("Currency"), { target: { value: "USD" } });
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "20" } });
       assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, "PER_SEAT");
 
@@ -199,10 +205,19 @@ test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, n
         "",
         "the per-seat amount is cleared",
       );
+      assert.equal(
+        (view.getByLabelText("Currency") as HTMLSelectElement).value,
+        "USD",
+        "the currency is kept",
+      );
       assert.equal(view.queryByLabelText("Charge"), null, "a Split Gas total has no basis choice");
+
       rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      assert.equal(writes.length, 0, "no total entered means no write");
+      await rtl.waitFor(() => {
+        if (!/Enter a valid amount/.test(errorText(view)))
+          throw new Error("no validation error yet");
+      });
+      assert.equal(writes.length, 0, "a blank Split Gas total sends no write");
 
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "50" } });
       rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
@@ -212,18 +227,38 @@ test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, n
         "reselecting the active preset keeps the total",
       );
 
-      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
-      assert.equal(
-        (view.getByLabelText("Charge") as HTMLSelectElement).value,
-        "TOTAL",
-        "leaving Split Gas keeps TOTAL until the user changes it",
-      );
       const body = await publishOffer(view, writes);
       assert.deepEqual(body?.compensationTerms, {
         type: "CASH",
-        amountMinor: 50000,
-        currency: "TND",
+        amountMinor: 5000,
+        currency: "USD",
         basis: "TOTAL",
+      });
+      assert.equal(
+        writes.filter((write) => write.method === "POST").length,
+        1,
+        "exactly one offer is published",
+      );
+    },
+    { writes },
+  );
+});
+
+test("a fresh Cash Offer publishes its per-seat price in the chosen currency", async () => {
+  const writes: OfferWrite[] = [];
+  await withOfferCreatePage(
+    "?context=GENERAL",
+    async (view) => {
+      await fillOfferRoute(view);
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      rtl.fireEvent.change(view.getByLabelText("Currency"), { target: { value: "EUR" } });
+      rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "12.5" } });
+      const body = await publishOffer(view, writes);
+      assert.deepEqual(body?.compensationTerms, {
+        type: "CASH",
+        amountMinor: 1250,
+        currency: "EUR",
+        basis: "PER_SEAT",
       });
     },
     { writes },

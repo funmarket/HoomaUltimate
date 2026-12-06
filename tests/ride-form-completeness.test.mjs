@@ -29,8 +29,6 @@ const contextSelector = await readFile(
 );
 const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
 const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
-const ridesCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
-const rideMobileCss = await readFile("packages/frontend/src/rides/rides-mobile.css", "utf8");
 const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 
 test("Ride create forms build explicit context compensation and audience contract input", () => {
@@ -47,31 +45,28 @@ test("Ride create forms build explicit context compensation and audience contrac
   assert.doesNotMatch(requestCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
 });
 
-test("Ride request Share With UI exposes exactly three audience choices and one visible question", () => {
+test("Ride request Share with is one labelled select with exactly three writable audience choices", () => {
   assert.match(requestCreatePage, />SHARE WITH</);
-  assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 1);
-  assert.match(requestCreatePage, />Everyone</);
-  assert.match(requestCreatePage, /Visible in normal Ride request discovery\./);
-  assert.match(requestCreatePage, />One of my HOOMAs</);
-  assert.match(requestCreatePage, /Only members of the HOOMA you choose can see it\./);
-  assert.match(requestCreatePage, />All my HOOMAs</);
-  assert.match(requestCreatePage, /Share with every HOOMA where you are currently a member\./);
-  assert.match(
+  assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 0);
+  assert.match(requestCreatePage, /<span>Share with<\/span>\s*<select/);
+  assert.match(requestCreatePage, /<option value="GLOBAL">Everyone<\/option>/);
+  assert.match(requestCreatePage, /<option value="ONE"[^>]*>\s*One of my HOOMAs\s*<\/option>/);
+  assert.match(requestCreatePage, /<option value="ALL_CURRENT"[^>]*>\s*All my HOOMAs\s*<\/option>/);
+  assert.doesNotMatch(
     requestCreatePage,
-    /Join or create a HOOMA to share this Ride request with a community\./,
+    /type="radio"|ride-audience-choice|name="ride-request-audience"/,
+  );
+  assert.match(requestCreatePage, /Choose one HOOMA/);
+  assert.doesNotMatch(
+    requestCreatePage,
+    /setSelectedCommunityId\(\(current\) =>\s*current && rows/,
   );
 });
 
-test("Ride audience selector is phone-first in authoritative Ride CSS and expands only on wider screens", () => {
-  assert.match(ridesCss, /\.ride-audience-choice\s*\{[^}]*grid-template-columns:\s*1fr/s);
-  assert.match(ridesCss, /@media \(min-width: 721px\)/);
-  assert.match(ridesCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(ridesCss, /overflow-wrap:\s*anywhere/);
-  assert.doesNotMatch(
-    rideMobileCss,
-    /grid-template-columns:\s*repeat\(3|grid-template-columns:\s*1fr/,
-  );
-  assert.doesNotMatch(`${ridesCss}\n${rideMobileCss}`, /!important/);
+test("Ride audience choices never fall back to Everyone or another HOOMA", () => {
+  assert.doesNotMatch(requestCreatePage, /setAudienceChoice\("GLOBAL"\)/);
+  assert.doesNotMatch(requestCreatePage, /memberships\[0\]\?\.id/);
+  assert.match(requestCreatePage, /membershipsFailed/);
 });
 
 test("Ride request success copy keeps one canonical request across audience choices", () => {

@@ -143,19 +143,26 @@ function ownerRequest(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** The signed-in response the page reads for its HOOMA memberships; a non-200 status is a lookup failure. */
+type SessionStub = { readonly status: number; readonly body: unknown };
+
 /** Stubs the HTTP surface the request page reads and records every write it makes. */
 function transportRoutes(
   calls: RecordedCall[],
   manage: unknown,
   patchError: { status: number; code: string; message: string } | null = null,
   searchResults: readonly unknown[] = [],
+  session: SessionStub = { status: 200, body: null },
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
     if (method !== "GET") calls.push({ method, path: url.pathname, body });
-    if (url.pathname.endsWith("/api/public/v1/auth/session")) return Response.json(null);
+    if (url.pathname.endsWith("/api/public/v1/auth/session"))
+      return session.status === 200
+        ? Response.json(session.body)
+        : Response.json({ code: "INTERNAL", message: "lookup failed" }, { status: session.status });
     if (url.pathname.endsWith("/api/public/v1/rides/requests"))
       return Response.json({ items: [], nextCursor: null });
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
@@ -193,6 +200,7 @@ async function withRequestPage(
     readonly geolocation?: Geolocation;
     readonly patchError?: { status: number; code: string; message: string };
     readonly searchResults?: readonly unknown[];
+    readonly session?: SessionStub;
   },
   run: (view: View, calls: RecordedCall[]) => Promise<void>,
 ) {
@@ -240,6 +248,7 @@ async function withRequestPage(
     options.manage ?? null,
     options.patchError ?? null,
     options.searchResults ?? [],
+    options.session,
   ) as typeof fetch;
   try {
     const React = await import("react");
@@ -1102,4 +1111,167 @@ test("a stored To The Game stadium keeps its direction and venue over the create
     );
     assert.equal(view.queryByLabelText("Select football pitch"), null);
   });
+});
+
+const hoomaA = { id: "c-1", name: "Lac HOOMA" };
+const hoomaB = { id: "c-2", name: "Ariana HOOMA" };
+
+/** The visible save error, which repeats the audience note when a community choice is blocked. */
+function errorText(view: View): string {
+  return view.container.querySelector("p.error")?.textContent ?? "";
+}
+
+function errorNote(view: View): string {
+  return view.container.querySelector("#ride-audience-help")?.textContent ?? "";
+}
+
+/** Waits until a community choice has loaded its memberships and can be selected. */
+async function waitForCommunityChoice(view: View, name: string) {
+  await rtl.waitFor(() => {
+    if ((view.getByRole("option", { name }) as HTMLOptionElement).disabled)
+      throw new Error(`${name} is still unavailable`);
+  });
+}
+
+function chooseShareWith(view: View, value: "GLOBAL" | "ONE" | "ALL_CURRENT") {
+  rtl.fireEvent.change(view.getByLabelText("Share with"), { target: { value } });
+}
+
+test("Share with sends exactly the Everyone, one HOOMA and all-HOOMAs payloads", async () => {
+  await withRequestPage(
+    {
+      search: "?context=GENERAL",
+      session: { status: 200, body: { communities: [hoomaA, hoomaB] } },
+    },
+    async (view, calls) => {
+      await fillDestination(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.audience, { scope: "GLOBAL" });
+    },
+  );
+
+  await withRequestPage(
+    {
+      search: "?context=GENERAL",
+      session: { status: 200, body: { communities: [hoomaA, hoomaB] } },
+    },
+    async (view, calls) => {
+      await fillDestination(view);
+      await waitForCommunityChoice(view, "One of my HOOMAs");
+      assert.equal(
+        view.queryByLabelText("Choose one HOOMA"),
+        null,
+        "no picker before One is chosen",
+      );
+      chooseShareWith(view, "ONE");
+      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      assert.equal(picker.value, "", "no HOOMA is substituted for the owner");
+      submitForm(view);
+      assert.equal(calls.length, 0, "an empty HOOMA choice blocks the write");
+      assert.match(errorText(view), /Choose one HOOMA before saving/);
+      rtl.fireEvent.change(picker, { target: { value: hoomaB.id } });
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.audience, {
+        scope: "COMMUNITY",
+        selection: "ONE",
+        communityId: hoomaB.id,
+      });
+    },
+  );
+
+  await withRequestPage(
+    {
+      search: "?context=GENERAL",
+      session: { status: 200, body: { communities: [hoomaA, hoomaB] } },
+    },
+    async (view, calls) => {
+      await fillDestination(view);
+      await waitForCommunityChoice(view, "All my HOOMAs");
+      chooseShareWith(view, "ALL_CURRENT");
+      assert.equal(view.queryByLabelText("Choose one HOOMA"), null, "All shows no picker");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.audience, { scope: "COMMUNITY", selection: "ALL_CURRENT" });
+    },
+  );
+});
+
+test("a failed HOOMA lookup blocks a community audience with no public write and keeps Everyone explicit", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL", session: { status: 500, body: null } },
+    async (view, calls) => {
+      await fillDestination(view);
+      await rtl.waitFor(() => {
+        if (!/could not be loaded/.test(errorNote(view)))
+          throw new Error("lookup failure not shown");
+      });
+      assert.equal(
+        (view.getByRole("option", { name: "All my HOOMAs" }) as HTMLOptionElement).disabled,
+        true,
+      );
+      // A forced change to a community choice must still be refused by the submit guard, not only by a label.
+      chooseShareWith(view, "ALL_CURRENT");
+      submitForm(view);
+      assert.equal(calls.length, 0, "no request may be sent while the community lookup has failed");
+      assert.match(errorText(view), /Choose Everyone/);
+      chooseShareWith(view, "GLOBAL");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.audience, { scope: "GLOBAL" });
+    },
+  );
+});
+
+test("a saved community audience survives a failed lookup: a note-only edit omits the audience", async () => {
+  const manage = ownerRequest({
+    audience: { scope: "COMMUNITY", communities: [hoomaA] },
+  });
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage, session: { status: 500, body: null } },
+    async (view, calls) => {
+      await view.findByText(/Lac HOOMA/);
+      assert.equal(view.queryByText(/Current saved audience: Everyone/), null);
+      rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Bring a helmet" } });
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(
+        "audience" in (calls[0]?.body ?? {}),
+        false,
+        "no audience is written on a note edit",
+      );
+      assert.equal(calls[0]?.body?.note, "Bring a helmet");
+    },
+  );
+});
+
+test("a chosen HOOMA that is no longer eligible is cleared and never replaced by another", async () => {
+  const manage = ownerRequest({
+    audience: { scope: "COMMUNITY", communities: [hoomaA] },
+  });
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage,
+      session: { status: 200, body: { communities: [hoomaB] } },
+    },
+    async (view, calls) => {
+      await waitForCommunityChoice(view, "One of my HOOMAs");
+      chooseShareWith(view, "ONE");
+      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      assert.equal(picker.value, "", "the ineligible HOOMA is not pre-selected");
+      submitForm(view);
+      assert.equal(calls.length, 0, "no write under One until an eligible HOOMA is chosen");
+      rtl.fireEvent.change(picker, { target: { value: hoomaB.id } });
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(calls[0]?.body?.audience, {
+        scope: "COMMUNITY",
+        selection: "ONE",
+        communityId: hoomaB.id,
+      });
+    },
+  );
 });
