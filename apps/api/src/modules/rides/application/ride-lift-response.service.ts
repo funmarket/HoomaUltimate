@@ -30,7 +30,6 @@ export class RideLiftResponseService {
     const result = await this.repository.createPending({
       rideRequestId,
       responderUserId,
-      now: new Date(),
     });
     if (!result.ok) throw new RideError(result.code, liftMessage(result.code));
     return toResponderView(result.response);
@@ -109,7 +108,6 @@ export class RideLiftResponseService {
       ownerUserId,
       responseId,
       action,
-      now: new Date(),
     });
     if (!result.ok) throw new RideError(result.code, liftMessage(result.code));
     return toResponderView(result.response);

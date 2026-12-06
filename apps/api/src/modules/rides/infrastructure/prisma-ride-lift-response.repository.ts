@@ -117,7 +117,6 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
   async createPending(input: {
     readonly rideRequestId: string;
     readonly responderUserId: string;
-    readonly now: Date;
   }): Promise<RideLiftWriteResult> {
     return this.db.$transaction(async (tx) => {
       // Same canonical lock the owner lifecycle and audience edits use: create, cancel, manual
@@ -126,7 +125,7 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
       if (!locked) return failure("RIDE_REQUEST_NOT_FOUND");
       if (locked.requesterUserId === input.responderUserId)
         return failure("RIDE_LIFT_RESPONSE_SELF_FORBIDDEN");
-      if (locked.status !== "OPEN" || locked.expiresAt <= input.now)
+      if (locked.status !== "OPEN" || locked.expiresAt <= (await transactionNow(tx)))
         return failure("RIDE_REQUEST_NOT_MUTABLE");
 
       const row = await tx.rideRequest.findUniqueOrThrow({
@@ -189,7 +188,6 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
     readonly ownerUserId: string;
     readonly responseId: string;
     readonly action: "ACCEPT" | "DECLINE";
-    readonly now: Date;
   }): Promise<RideLiftWriteResult> {
     try {
       return await this.db.$transaction(async (tx) => {
@@ -205,10 +203,10 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
         if (!current) return failure("RIDE_LIFT_RESPONSE_NOT_FOUND");
         if (current.status !== "PENDING") return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
 
-        const resolve = (status: "ACCEPTED" | "DECLINED") =>
+        const resolve = (status: "ACCEPTED" | "DECLINED", resolvedAt = new Date()) =>
           tx.rideRequestLiftResponse.updateMany({
             where: { id: current.id, status: "PENDING" },
-            data: { status, resolvedAt: input.now },
+            data: { status, resolvedAt },
           });
         const reload = () =>
           tx.rideRequestLiftResponse.findUniqueOrThrow({
@@ -224,7 +222,7 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
 
         // Accept: every condition is evaluated here, under the request lock, at commit time.
         if (locked.status === "MATCHED") return failure("RIDE_LIFT_REQUEST_ALREADY_MATCHED");
-        if (locked.status !== "OPEN" || locked.expiresAt <= input.now)
+        if (locked.status !== "OPEN" || locked.expiresAt <= (await transactionNow(tx)))
           return failure("RIDE_REQUEST_NOT_MUTABLE");
         const row = await tx.rideRequest.findUniqueOrThrow({
           where: { id: input.rideRequestId },
@@ -238,16 +236,19 @@ export class PrismaRideLiftResponseRepository implements RideLiftResponseReposit
         );
         if (!stillEligible) return failure("RIDE_LIFT_RESPONDER_UNAVAILABLE");
 
-        // Membership share-locks may have waited past the deadline: fresh-clock expiry check
-        // immediately before the accept write.
+        // Lock order stays request -> membership -> reply. The reply row lock can itself wait
+        // (a concurrent withdrawal does not take the request lock), so it is taken first and the
+        // deadline is decided on a fresh wall clock only after every wait, at the write boundary.
+        // Every reply of this request is locked in id order, so the accept and supersede writes
+        // below cannot wait after the clock is read.
+        await tx.$queryRaw`SELECT id FROM "RideRequestLiftResponse" WHERE "rideRequestId" = ${input.rideRequestId} ORDER BY id FOR UPDATE`;
         const acceptedAt = await transactionNow(tx);
         if (locked.expiresAt <= acceptedAt) return failure("RIDE_REQUEST_NOT_MUTABLE");
-        // A concurrent withdrawal does not take the request lock, so the PENDING guard decides.
-        if ((await resolve("ACCEPTED")).count !== 1)
+        if ((await resolve("ACCEPTED", acceptedAt)).count !== 1)
           return failure("RIDE_LIFT_RESPONSE_NOT_PENDING");
         await tx.rideRequestLiftResponse.updateMany({
           where: { rideRequestId: input.rideRequestId, status: "PENDING", id: { not: current.id } },
-          data: { status: "SUPERSEDED", resolvedAt: input.now },
+          data: { status: "SUPERSEDED", resolvedAt: acceptedAt },
         });
         const matched = await tx.rideRequest.updateMany({
           where: { id: input.rideRequestId, status: "OPEN" },

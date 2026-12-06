@@ -34,7 +34,6 @@ export interface RideLiftResponseRepository {
   createPending(input: {
     readonly rideRequestId: string;
     readonly responderUserId: string;
-    readonly now: Date;
   }): Promise<RideLiftWriteResult>;
   withdrawPending(rideRequestId: string, responderUserId: string): Promise<RideLiftWriteResult>;
   resolveForOwner(input: {
@@ -42,7 +41,6 @@ export interface RideLiftResponseRepository {
     readonly ownerUserId: string;
     readonly responseId: string;
     readonly action: "ACCEPT" | "DECLINE";
-    readonly now: Date;
   }): Promise<RideLiftWriteResult>;
   /** The responder's receipt for one request, or null when no visible reply exists. */
   findReceipt(

@@ -269,13 +269,19 @@ test("expiry while a reply waits: accept is refused, and the worker closes the r
   });
 });
 
-/** Holds the request row lock while real time passes the request deadline, then releases it. */
-async function holdThroughDeadline(requestId: string, writer: () => Promise<Response>) {
+/**
+ * Holds a row lock while real time passes the request deadline, then releases it. The request is
+ * still OPEN when the lock is released: no expiry worker runs, so only the write's own clock check
+ * can refuse it.
+ */
+async function holdThroughDeadline(
+  requestId: string,
+  lock: (tx: Parameters<Parameters<typeof holdLocks>[0]>[0]) => Promise<void>,
+  writer: () => Promise<Response>,
+) {
   const deadline = new Date(Date.now() + 2_500);
   await db.rideRequest.update({ where: { id: requestId }, data: { expiresAt: deadline } });
-  const held = await holdLocks(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "RideRequest" WHERE id = ${requestId} FOR UPDATE`;
-  });
+  const held = await holdLocks(lock);
   // The write starts while the request is still open and unexpired, then blocks on the lock.
   const pending = writer();
   await waitForBlocked(1);
@@ -285,12 +291,18 @@ async function holdThroughDeadline(requestId: string, writer: () => Promise<Resp
   return pending;
 }
 
-test("a reply that waits on the lock through the deadline is refused and persists nothing", async () => {
+test("a reply that waits on the request row through the deadline is refused and persists nothing", async () => {
   await withServer(async (base) => {
     const s = await scenario(base, "GLOBAL");
     const late = await register(base, `lateexp${Date.now().toString(36)}${counter++}`);
     try {
-      const result = await holdThroughDeadline(s.requestId, () => lift(s, base, late, ""));
+      const result = await holdThroughDeadline(
+        s.requestId,
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "RideRequest" WHERE id = ${s.requestId} FOR UPDATE`;
+        },
+        () => lift(s, base, late, ""),
+      );
       assert.equal(result.status, 409);
       assert.equal(await errorCode(result), "RIDE_REQUEST_NOT_MUTABLE");
       assert.equal(
@@ -309,11 +321,23 @@ test("a reply that waits on the lock through the deadline is refused and persist
   });
 });
 
-test("an accept that waits on the lock through the deadline is refused and persists nothing", async () => {
+test("an accept that waits on the reply row through the deadline is refused and changes nothing", async () => {
   await withServer(async (base) => {
     const s = await scenario(base, "GLOBAL");
+    const other = await register(base, `othrep${Date.now().toString(36)}${counter++}`);
     try {
-      const result = await holdThroughDeadline(s.requestId, () => decide(s, base, "accept"));
+      const otherReply = await lift(s, base, other, "");
+      assert.equal(otherReply.status, 201);
+      const { id: otherId } = (await otherReply.json()) as { id: string };
+      // The request row is free, so the accept passes the request and audience checks and then
+      // blocks on the candidate reply row, which another writer holds past the deadline.
+      const result = await holdThroughDeadline(
+        s.requestId,
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "RideRequestLiftResponse" WHERE id = ${s.responseId} FOR UPDATE`;
+        },
+        () => decide(s, base, "accept"),
+      );
       assert.equal(result.status, 409);
       assert.equal(await errorCode(result), "RIDE_REQUEST_NOT_MUTABLE");
       const state = await persisted(s);
@@ -321,9 +345,14 @@ test("an accept that waits on the lock through the deadline is refused and persi
         { response: state.response, request: state.request, resolvedAt: state.resolvedAt },
         { response: "PENDING", request: "OPEN", resolvedAt: null },
       );
+      const untouched = await db.rideRequestLiftResponse.findUniqueOrThrow({
+        where: { id: otherId },
+        select: { status: true, resolvedAt: true },
+      });
+      assert.deepEqual(untouched, { status: "PENDING", resolvedAt: null });
       assert.equal(
         await db.rideRequestLiftResponse.count({
-          where: { rideRequestId: s.requestId, status: "ACCEPTED" },
+          where: { rideRequestId: s.requestId, status: { not: "PENDING" } },
         }),
         0,
       );
@@ -411,10 +440,9 @@ for (const scope of ["ATHLETES", "HOOMA"] as const) {
               where: { userId: during.responder.userId, leftAt: { not: null } },
               select: { leftAt: true },
             }));
-        assert.ok(
-          state.resolvedAt && left.leftAt && left.leftAt >= state.resolvedAt,
-          "removal committed after the accept",
-        );
+        // Queuing is proven by waitForBlocked(2) above; leftAt is an application-side timestamp
+        // taken when the removal request arrived, so it is not an ordering witness.
+        assert.ok(left.leftAt, "the queued removal applied after the accept committed");
       } finally {
         await cleanup(during);
       }
