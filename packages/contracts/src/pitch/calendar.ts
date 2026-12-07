@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pitchRentalCurrencySchema } from "./profile.js";
+import { pitchSetupMissingSchema } from "./setup.js";
 
 export const pitchOwnerCalendarMonthQuerySchema = z
   .object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
@@ -139,6 +140,7 @@ export const pitchOwnerCalendarMonthSchema = z
     unavailableReason: z
       .enum(["PITCH_NOT_APPROVED", "RESOURCE_ARCHIVED", "SETUP_INCOMPLETE"])
       .nullable(),
+    setupMissing: pitchSetupMissingSchema,
     days: z.array(pitchOwnerCalendarDaySummarySchema).max(31),
   })
   .strict();
@@ -219,6 +221,7 @@ export const pitchOwnerCalendarDaySchema = z
     unavailableReason: z
       .enum(["PITCH_NOT_APPROVED", "RESOURCE_ARCHIVED", "SETUP_INCOMPLETE"])
       .nullable(),
+    setupMissing: pitchSetupMissingSchema,
     slots: z.array(pitchOwnerCalendarSlotSchema).max(1500),
   })
   .strict();
