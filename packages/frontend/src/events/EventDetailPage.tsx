@@ -4,6 +4,7 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
+import { EventVenueDirections } from "./EventVenueDirections";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
 
@@ -186,7 +187,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     }
   }
 
-  if (!event)
+  if (!event || event.id !== eventId)
     return error ? (
       <div className="hooma-lane--content">
         <p className="error">{error}</p>
@@ -487,6 +488,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             {error ? <p className="error">{error}</p> : null}
           </section>
         )}
+
+        {event.place && event.status === "PUBLISHED" ? (
+          <EventVenueDirections key={`${eventId}:${event.place.id}`} eventId={eventId} />
+        ) : null}
 
         <EventWhistleBoard eventId={eventId} />
 

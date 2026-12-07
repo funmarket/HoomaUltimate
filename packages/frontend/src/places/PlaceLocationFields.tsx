@@ -140,7 +140,7 @@ function PlaceMapPicker({
         preserveLabelOnMove
         labelMaxLength={300}
         searchLocations={(query) => searchLocations(transport, query)}
-        lookupAddress={(point) => reverseLocation(transport, point)}
+        lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
         searchErrorMessage={(error) =>
           protectedError(error, "Location search is temporarily unavailable")
         }

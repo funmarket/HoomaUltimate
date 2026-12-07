@@ -9,9 +9,14 @@ export function searchLocations(transport: HoomaTransport, query: string) {
   });
 }
 
-export function reverseLocation(transport: HoomaTransport, coordinates: GeographicCoordinates) {
+export function reverseLocation(
+  transport: HoomaTransport,
+  coordinates: GeographicCoordinates,
+  signal?: AbortSignal,
+) {
   return request<GeocodedLocation | null>(transport, "/api/v1/geolocation/reverse", {
     method: "POST",
     body: JSON.stringify(coordinates),
+    ...(signal ? { signal } : {}),
   });
 }

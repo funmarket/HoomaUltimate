@@ -1,22 +1,12 @@
-import type {
-  GeographicCoordinates,
-  GeoJsonPosition,
-} from "@hooma/contracts/geolocation/coordinates";
+import type { DrivingRoute } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+
+export type { DrivingRoute } from "@hooma/contracts/geolocation";
 
 export type DrivingRouteRequest = {
   readonly profile: "DRIVING";
   /** Origin, intermediate stops in the requested order, then destination. */
   readonly points: readonly GeographicCoordinates[];
-};
-
-export type DrivingRoute = {
-  readonly distanceMeters: number;
-  readonly durationSeconds: number;
-  readonly geometry: {
-    readonly type: "LineString";
-    readonly coordinates: readonly Readonly<GeoJsonPosition>[];
-  };
-  readonly calculatedAt: number;
 };
 
 const providerFailures = [

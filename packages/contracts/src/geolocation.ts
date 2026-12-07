@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { GeoJsonPosition } from "./geolocation/coordinates.js";
 
 export const locationSearchInputSchema = z
   .object({ query: z.string().trim().min(1).max(200) })
@@ -16,3 +17,17 @@ export type GeocodedLocation = {
   readonly latitude: number;
   readonly longitude: number;
 };
+
+export type DrivingRoute = {
+  readonly distanceMeters: number;
+  readonly durationSeconds: number;
+  readonly geometry: {
+    readonly type: "LineString";
+    readonly coordinates: readonly Readonly<GeoJsonPosition>[];
+  };
+  readonly calculatedAt: number;
+};
+
+export type DrivingDirectionsResult =
+  | { readonly ok: true; readonly route: DrivingRoute }
+  | { readonly ok: false; readonly reason: "UNAVAILABLE" | "NO_ROUTE" };

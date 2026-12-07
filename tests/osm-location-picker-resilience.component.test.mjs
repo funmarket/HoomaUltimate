@@ -528,3 +528,47 @@ test("an explicit address lookup preserves the selected coordinates and cannot r
     cleanup();
   }
 });
+
+test("opt-in labels map taps and drag ends without letting a stale lookup replace the latest point", async () => {
+  const requests = [];
+  const committed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async () => [],
+      lookupAddress: (point, signal) => {
+        const lookup = deferred();
+        requests.push({ ...lookup, point, signal });
+        return lookup.promise;
+      },
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 2, lat: 1 } }));
+    assert.equal(requests.length, 0);
+    fireEvent.click(
+      view.getByRole("checkbox", { name: "Look up addresses automatically as I move the point" }),
+    );
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    assert.deepEqual(requests[0].point, { longitude: 10, latitude: 36 });
+    act(() => {
+      const marker = markers.at(-1);
+      marker.position = { lng: 11, lat: 37 };
+      marker.handlers.dragend();
+    });
+    assert.equal(requests[0].signal.aborted, true);
+    assert.deepEqual(requests[1].point, { longitude: 11, latitude: 37 });
+    await act(async () =>
+      requests[1].resolve({ latitude: 0, longitude: 0, label: "Current address" }),
+    );
+    await act(async () =>
+      requests[0].resolve({ latitude: 36, longitude: 10, label: "Old address" }),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+    assert.deepEqual(committed, [{ latitude: 37, longitude: 11, label: "Current address" }]);
+  } finally {
+    cleanup();
+  }
+});

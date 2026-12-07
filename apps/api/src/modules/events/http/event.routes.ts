@@ -8,6 +8,7 @@ import {
   eventFormationSchema,
   eventUpdateSchema,
 } from "@hooma/contracts";
+import { eventDirectionsInputSchema } from "@hooma/contracts/events";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import type { IdentityService } from "../../identity/application/identity.service.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -161,6 +162,36 @@ export function createEventMemberRouter(
         await service.getManaged(getAuth(request).userId, String(request.params.eventId)),
       ),
     ),
+  );
+  router.get(
+    "/:eventId/directions",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.getDirectionsVenue(getAuth(request).userId, String(request.params.eventId)),
+      );
+    }),
+  );
+  router.post(
+    "/:eventId/directions",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      const { origin } = eventDirectionsInputSchema.parse(request.body);
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      response.once("close", cancel);
+      try {
+        const result = await service.getDrivingDirections(
+          getAuth(request).userId,
+          String(request.params.eventId),
+          origin,
+          controller.signal,
+        );
+        if (!controller.signal.aborted) response.json(result);
+      } finally {
+        response.off("close", cancel);
+      }
+    }),
   );
   router.patch(
     "/:eventId",

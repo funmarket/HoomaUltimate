@@ -8,7 +8,7 @@ import { osmRasterStyle } from "./osm-raster-style";
 setWorkerUrl(workerUrl);
 
 export function OsmRasterMap(props: OsmRasterMapProps) {
-  const { latitude, longitude, label } = props;
+  const { latitude, longitude, label, routeGeometry } = props;
   const container = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<MapLibreMap | null>(null);
   const [mapError, setMapError] = useState(false);
@@ -20,7 +20,8 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     try {
       map = new MapLibreMap({
         container: container.current,
-        style: osmRasterStyle,
+        // A personal route can reveal the user's origin through third-party tile URLs.
+        style: routeGeometry ? { version: 8, sources: {}, layers: [] } : osmRasterStyle,
         center: [longitude, latitude],
         zoom: 14,
         minZoom: 0,
@@ -72,11 +73,45 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     marker.title = label;
     new Marker({ element: marker, anchor: "bottom" }).setLngLat([longitude, latitude]).addTo(map);
 
+    if (routeGeometry) {
+      const path = routeGeometry.coordinates.map(([lng, lat]): [number, number] => [lng, lat]);
+      map.once("load", () => {
+        if (mapInstance.current !== map) return;
+        const lineColor = getComputedStyle(map.getContainer())
+          .getPropertyValue("--hooma-palette-info")
+          .trim();
+        map.addSource("hooma-driving-route", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            properties: {},
+            geometry: { type: "LineString", coordinates: path },
+          },
+        });
+        map.addLayer({
+          id: "hooma-driving-route",
+          type: "line",
+          source: "hooma-driving-route",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": lineColor || "#afcfe6", "line-width": 5 },
+        });
+        const lower: [number, number] = [longitude, latitude];
+        const upper: [number, number] = [longitude, latitude];
+        for (const [lng, lat] of path) {
+          lower[0] = Math.min(lower[0], lng);
+          lower[1] = Math.min(lower[1], lat);
+          upper[0] = Math.max(upper[0], lng);
+          upper[1] = Math.max(upper[1], lat);
+        }
+        map.fitBounds([lower, upper], { padding: 35, maxZoom: 15, duration: 0 });
+      });
+    }
+
     return () => {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [latitude, longitude, label]);
+  }, [latitude, longitude, label, routeGeometry]);
 
   if (mapError) {
     return (

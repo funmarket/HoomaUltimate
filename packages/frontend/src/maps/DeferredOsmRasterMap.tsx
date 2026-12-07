@@ -1,3 +1,4 @@
+import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface OsmRasterMapProps {
@@ -5,6 +6,7 @@ export interface OsmRasterMapProps {
   readonly longitude: number;
   readonly label: string;
   readonly failureFallback?: ReactNode;
+  readonly routeGeometry?: DrivingRoute["geometry"];
 }
 
 export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
