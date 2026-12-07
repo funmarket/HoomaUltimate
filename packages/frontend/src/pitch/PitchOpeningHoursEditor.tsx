@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  PITCH_SCHEDULE_MAX_WINDOWS,
   pitchResourceScheduleReplaceSchema,
   type PitchResourceScheduleEntry,
   type PitchWeekday,
@@ -80,6 +81,8 @@ export function PitchOpeningHoursEditor({
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [drafts, setDrafts] = useState<WindowDraft[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -88,12 +91,16 @@ export function PitchOpeningHoursEditor({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoaded(false);
+    setDrafts([]);
     setError("");
     setStatus("");
     void api
       .listSchedule(placeId, resourceId)
-      .then((loaded) => {
-        if (active) setDrafts(toDrafts(loaded));
+      .then((entries) => {
+        if (!active) return;
+        setDrafts(toDrafts(entries));
+        setLoaded(true);
       })
       .catch((reason) => {
         if (active) setError(protectedError(reason, "Unable to load opening hours"));
@@ -104,9 +111,13 @@ export function PitchOpeningHoursEditor({
     return () => {
       active = false;
     };
-  }, [api, placeId, protectedError, resourceId]);
+  }, [api, placeId, protectedError, resourceId, reloadKey]);
+
+  // While a save is pending the draft is frozen so the saved result matches what was submitted.
+  const locked = readOnly || saving;
 
   function update(index: number, patch: Partial<WindowDraft>) {
+    if (locked) return;
     setStatus("");
     setDrafts((rows) =>
       rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
@@ -114,18 +125,26 @@ export function PitchOpeningHoursEditor({
   }
 
   function copyToAllDays() {
+    if (locked) return;
     setStatus("");
-    setDrafts((rows) => {
-      const source = rows.filter((row) => row.weekday === copySource);
-      return WEEKDAYS.flatMap((day) =>
-        day === copySource ? source : source.map((row) => ({ ...row, weekday: day })),
+    const source = drafts.filter((row) => row.weekday === copySource);
+    if (source.length * WEEKDAYS.length > PITCH_SCHEDULE_MAX_WINDOWS) {
+      setError(
+        `Copying would create more than ${PITCH_SCHEDULE_MAX_WINDOWS} windows. Remove some windows first.`,
       );
-    });
+      return;
+    }
+    setError("");
+    setDrafts(
+      WEEKDAYS.flatMap((day) =>
+        day === copySource ? source : source.map((row) => ({ ...row, weekday: day })),
+      ),
+    );
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly) return;
+    if (locked || !loaded) return;
     setSaving(true);
     setError("");
     setStatus("");
@@ -150,6 +169,21 @@ export function PitchOpeningHoursEditor({
   }
 
   if (loading) return <p className="status">Loading opening hours…</p>;
+  if (!loaded) {
+    // A failed read must never leave a writable empty schedule that could overwrite saved hours.
+    return (
+      <div>
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button type="button" onClick={() => setReloadKey((key) => key + 1)}>
+          Retry loading opening hours
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form className="pitch-rate-form" onSubmit={(event) => void save(event)}>
@@ -181,7 +215,7 @@ export function PitchOpeningHoursEditor({
                 Day
                 <select
                   value={draft.weekday}
-                  disabled={readOnly}
+                  disabled={locked}
                   onChange={(event) =>
                     update(index, { weekday: event.target.value as PitchWeekday })
                   }
@@ -200,7 +234,7 @@ export function PitchOpeningHoursEditor({
                   inputMode="numeric"
                   placeholder="08:00"
                   value={draft.startTime}
-                  disabled={readOnly}
+                  disabled={locked}
                   onChange={(event) => update(index, { startTime: event.target.value })}
                 />
               </label>
@@ -211,7 +245,7 @@ export function PitchOpeningHoursEditor({
                   inputMode="numeric"
                   placeholder="23:00 or 24:00"
                   value={draft.endTime}
-                  disabled={readOnly}
+                  disabled={locked}
                   onChange={(event) => update(index, { endTime: event.target.value })}
                 />
               </label>
@@ -223,6 +257,7 @@ export function PitchOpeningHoursEditor({
               {!readOnly ? (
                 <button
                   type="button"
+                  disabled={locked}
                   aria-label={`Remove ${dayLabel(draft.weekday)} ${draft.startTime}-${draft.endTime}`}
                   onClick={() => {
                     setStatus("");
@@ -241,7 +276,7 @@ export function PitchOpeningHoursEditor({
           <div>
             <button
               type="button"
-              disabled={drafts.length >= 28}
+              disabled={locked || drafts.length >= PITCH_SCHEDULE_MAX_WINDOWS}
               onClick={() => {
                 setStatus("");
                 setDrafts((rows) => [
@@ -258,6 +293,7 @@ export function PitchOpeningHoursEditor({
               Copy hours from
               <select
                 value={copySource}
+                disabled={locked}
                 onChange={(event) => setCopySource(event.target.value as PitchWeekday)}
               >
                 {WEEKDAYS.map((day) => (
@@ -267,7 +303,7 @@ export function PitchOpeningHoursEditor({
                 ))}
               </select>
             </label>
-            <button type="button" onClick={copyToAllDays}>
+            <button type="button" disabled={locked} onClick={copyToAllDays}>
               Copy to all days
             </button>
           </div>

@@ -16,6 +16,7 @@ async function withEditor(
     saved: () => number;
   }) => Promise<void>,
   readOnly = false,
+  options: { failGets?: number; holdPut?: Promise<void> } = {},
 ) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
@@ -37,13 +38,21 @@ async function withEditor(
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
     calls.push({ path: new URL(String(input)).pathname, method: init?.method ?? "GET", body });
-    if (init?.method === "PUT") return putResponse(body);
+    if (init?.method === "PUT") {
+      if (options.holdPut) await options.holdPut;
+      return putResponse(body);
+    }
+    if (failedGets < (options.failGets ?? 0)) {
+      failedGets += 1;
+      return json({ error: { code: "PITCH_SCHEDULE_UNAVAILABLE", message: "down" } }, 500);
+    }
     return new Response(
       JSON.stringify(initial.map((entry, index) => ({ id: `w${index}`, ...entry }))),
       { status: 200, headers: { "content-type": "application/json" } },
     );
   }) as typeof fetch;
   let savedCount = 0;
+  let failedGets = 0;
   async function mount() {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", {
@@ -74,7 +83,12 @@ async function withEditor(
   try {
     const view = await mount();
     const { cleanup, fireEvent, waitFor } = await import("@testing-library/react");
-    await waitFor(() => assert.ok(view.queryByText("Weekly opening hours")));
+    await waitFor(() =>
+      assert.ok(
+        view.queryByText("Weekly opening hours") ||
+          view.queryByRole("button", { name: "Retry loading opening hours" }),
+      ),
+    );
     await run({ view, calls, fireEvent, waitFor, saved: () => savedCount });
     cleanup();
   } finally {
@@ -154,5 +168,63 @@ test("opening hours are view-only without edit controls", async () => {
       assert.equal(view.queryByRole("button", { name: "Save opening hours" }), null);
     },
     true,
+  );
+});
+
+test("a failed schedule read offers retry and never a writable empty schedule", async () => {
+  await withEditor(
+    [{ weekday: "MONDAY", startMinute: 480, endMinute: 1380 }],
+    () => json([]),
+    async ({ view, calls, fireEvent, waitFor }) => {
+      assert.equal(view.queryByRole("button", { name: "Save opening hours" }), null);
+      assert.equal(view.queryByRole("button", { name: "Add opening window" }), null);
+      assert.ok(!calls.some((call) => call.method === "PUT"));
+      fireEvent.click(view.getByRole("button", { name: "Retry loading opening hours" }));
+      await waitFor(() => assert.ok(view.queryByText("15 60-minute slots")));
+      assert.ok(view.getByRole("button", { name: "Save opening hours" }));
+    },
+    false,
+    { failGets: 1 },
+  );
+});
+
+test("copying hours that would exceed the window cap is refused without changing the draft", async () => {
+  const windows = Array.from({ length: 5 }, (_, index) => ({
+    weekday: "MONDAY",
+    startMinute: 480 + index * 120,
+    endMinute: 540 + index * 120,
+  }));
+  await withEditor(
+    windows,
+    () => json([]),
+    async ({ view, fireEvent }) => {
+      fireEvent.click(view.getByRole("button", { name: "Copy to all days" }));
+      assert.match(view.getByRole("alert").textContent ?? "", /more than 28 windows/);
+      assert.equal(view.getAllByLabelText("Opens").length, 5);
+    },
+  );
+});
+
+test("a pending save freezes the draft and ignores a second submit", async () => {
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await withEditor(
+    [{ weekday: "MONDAY", startMinute: 480, endMinute: 1380 }],
+    (body) =>
+      json((body as unknown[]).map((entry, index) => ({ id: `n${index}`, ...(entry as object) }))),
+    async ({ view, calls, fireEvent, waitFor, saved }) => {
+      fireEvent.click(view.getByRole("button", { name: "Save opening hours" }));
+      await waitFor(() => assert.ok(view.getByRole("button", { name: "Saving…" })));
+      assert.equal((view.getByLabelText("Opens") as HTMLInputElement).disabled, true);
+      fireEvent.submit(view.getByRole("button", { name: "Saving…" }).closest("form")!);
+      release();
+      await waitFor(() => assert.ok(view.queryByRole("status")));
+      assert.equal(calls.filter((call) => call.method === "PUT").length, 1);
+      assert.equal(saved(), 1);
+    },
+    false,
+    { holdPut: hold },
   );
 });
