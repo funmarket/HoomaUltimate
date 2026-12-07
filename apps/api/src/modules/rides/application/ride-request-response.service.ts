@@ -13,6 +13,7 @@ import {
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
+import type { RideRequestRepository } from "./ride-request.repository.js";
 import type {
   RideRequestResponseRepository,
   RideRespondableRequest,
@@ -25,6 +26,7 @@ import type {
 export class RideRequestResponseService {
   constructor(
     private readonly responses: RideRequestResponseRepository,
+    private readonly requests: RideRequestRepository,
     private readonly userPresentations: UserPresentationReader,
   ) {}
 
@@ -116,11 +118,12 @@ export class RideRequestResponseService {
       return false;
     }
     if (request.audienceScope === "GLOBAL") return true;
-    // Both users active in at least one of the same targeted Communities (the write path decides again).
-    return this.responses.hasSharedCommunityAudience({
+    // The existing Request visibility rule: a Community Request the driver can already see. The write
+    // path applies the same rule again at save time.
+    const visible = await this.requests.getCommunityWhistleContext({
+      viewerUserId: driverUserId,
       rideRequestId: request.id,
-      requesterUserId: request.requesterUserId,
-      driverUserId,
     });
+    return visible !== null;
   }
 }

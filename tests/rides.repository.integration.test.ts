@@ -675,7 +675,7 @@ test("Request driver responses: one response per driver and exactly one winner u
   }
 });
 
-test("Community Request responses honor membership revocation at submit and at selection", async () => {
+test("Community Request replies need Request visibility, and selecting a saved reply ignores later membership changes", async () => {
   const requester = await db.user.create({ data: {} });
   const [member, leaver] = await Promise.all([1, 2].map(() => db.user.create({ data: {} })));
   const community = await db.community.create({
@@ -709,20 +709,7 @@ test("Community Request responses honor membership revocation at submit and at s
     });
     await responseRepository.submit({ rideRequestId: request.id, driverUserId: member.id });
 
-    await db.communityMembership.updateMany({
-      where: { communityId: community.id, userId: leaver.id },
-      data: { leftAt: new Date() },
-    });
-    await assert.rejects(
-      responseRepository.decide({
-        rideRequestId: request.id,
-        responseId: pending.id,
-        requesterUserId: requester.id,
-        decision: "ACCEPTED",
-      }),
-      { code: "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE" },
-    );
-
+    // A driver who cannot see the Community Request cannot reply.
     const outsider = await db.user.create({ data: {} });
     try {
       await assert.rejects(
@@ -732,6 +719,34 @@ test("Community Request responses honor membership revocation at submit and at s
     } finally {
       await db.user.deleteMany({ where: { id: outsider.id } });
     }
+
+    // After a reply is saved, leaving the Community does not block the owner's decision.
+    await db.communityMembership.updateMany({
+      where: { communityId: community.id, userId: leaver.id },
+      data: { leftAt: new Date() },
+    });
+    const selected = await responseRepository.decide({
+      rideRequestId: request.id,
+      responseId: pending.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+    assert.equal(selected.status, "ACCEPTED");
+    assert.equal(
+      (await db.rideRequest.findUniqueOrThrow({ where: { id: request.id } })).status,
+      "MATCHED",
+    );
+    const saved = await db.rideRequestDriverResponse.findMany({
+      where: { rideRequestId: request.id },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.deepEqual(
+      saved.map((row) => [row.driverUserId, row.status]),
+      [
+        [leaver.id, "ACCEPTED"],
+        [member.id, "REJECTED"],
+      ],
+    );
   } finally {
     if (requestId) {
       await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: requestId } });
@@ -739,131 +754,6 @@ test("Community Request responses honor membership revocation at submit and at s
     }
     await db.community.deleteMany({ where: { id: community.id } });
     await db.user.deleteMany({ where: { id: { in: [requester.id, member.id, leaver.id] } } });
-  }
-});
-
-test("Community Request responses need one shared targeted Community, not separate ones", async () => {
-  const requester = await db.user.create({ data: {} });
-  const [driverB, secondDriverB] = await Promise.all(
-    [1, 2].map(() => db.user.create({ data: {} })),
-  );
-  const [communityA, communityB] = await Promise.all(
-    ["a", "b"].map((key) =>
-      db.community.create({
-        data: {
-          slug: `drive-${key}-${requester.id}`,
-          name: `Drive ${key}`,
-          createdByUserId: requester.id,
-        },
-      }),
-    ),
-  );
-  const requestIds: string[] = [];
-  const createTargetedRequest = async () => {
-    const request = await requestRepository.create(requester.id, {
-      destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
-      pickupAreaLabel: "Ariana",
-      desiredDepartureAt: futureDate(90).toISOString(),
-      passengerCount: 1,
-      expiresAt: futureDate(30).toISOString(),
-      note: null,
-      audience: { scope: "COMMUNITY", selection: "ALL_CURRENT" },
-    });
-    requestIds.push(request.id);
-    await db.rideRequest.update({
-      where: { id: request.id },
-      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
-    });
-    return request.id;
-  };
-  try {
-    // The requester is in A and B, so both are targeted; the drivers are only in B.
-    await db.communityMembership.createMany({
-      data: [
-        { communityId: communityA.id, userId: requester.id },
-        { communityId: communityB.id, userId: requester.id },
-        { communityId: communityB.id, userId: driverB.id },
-        { communityId: communityB.id, userId: secondDriverB.id },
-      ],
-    });
-    const accepted = await createTargetedRequest();
-    const blocked = await createTargetedRequest();
-    const targeted = await db.rideRequestCommunityAudience.findMany({
-      where: { rideRequestId: accepted },
-      select: { communityId: true },
-    });
-    assert.deepEqual(
-      targeted.map((row) => row.communityId).sort(),
-      [communityA.id, communityB.id].sort(),
-    );
-
-    // Both users share B: a reply is allowed and the owner can accept it.
-    const acceptedReply = await responseRepository.submit({
-      rideRequestId: accepted,
-      driverUserId: driverB.id,
-    });
-    const pendingReply = await responseRepository.submit({
-      rideRequestId: blocked,
-      driverUserId: driverB.id,
-    });
-    const selected = await responseRepository.decide({
-      rideRequestId: accepted,
-      responseId: acceptedReply.id,
-      requesterUserId: requester.id,
-      decision: "ACCEPTED",
-    });
-    assert.equal(selected.status, "ACCEPTED");
-    assert.equal(
-      (await db.rideRequest.findUniqueOrThrow({ where: { id: accepted } })).status,
-      "MATCHED",
-    );
-
-    // The requester leaves B but stays in A, where the drivers are not members.
-    await db.communityMembership.updateMany({
-      where: { communityId: communityB.id, userId: requester.id },
-      data: { leftAt: new Date() },
-    });
-    assert.equal(
-      await responseRepository.hasSharedCommunityAudience({
-        rideRequestId: blocked,
-        requesterUserId: requester.id,
-        driverUserId: secondDriverB.id,
-      }),
-      false,
-    );
-    await assert.rejects(
-      responseRepository.submit({ rideRequestId: blocked, driverUserId: secondDriverB.id }),
-      { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
-    );
-    await assert.rejects(
-      responseRepository.decide({
-        rideRequestId: blocked,
-        responseId: pendingReply.id,
-        requesterUserId: requester.id,
-        decision: "ACCEPTED",
-      }),
-      { code: "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE" },
-    );
-
-    // Nothing was selected and the Request did not change.
-    assert.equal(
-      (await db.rideRequest.findUniqueOrThrow({ where: { id: blocked } })).status,
-      "OPEN",
-    );
-    const saved = await db.rideRequestDriverResponse.findMany({
-      where: { rideRequestId: blocked },
-    });
-    assert.deepEqual(
-      saved.map((row) => [row.driverUserId, row.status]),
-      [[driverB.id, "OFFERED"]],
-    );
-  } finally {
-    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: { in: requestIds } } });
-    await db.rideRequest.deleteMany({ where: { id: { in: requestIds } } });
-    await db.community.deleteMany({ where: { id: { in: [communityA.id, communityB.id] } } });
-    await db.user.deleteMany({
-      where: { id: { in: [requester.id, driverB.id, secondDriverB.id] } },
-    });
   }
 });
 

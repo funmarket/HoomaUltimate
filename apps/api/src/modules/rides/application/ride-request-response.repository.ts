@@ -32,15 +32,6 @@ export interface RideRequestResponsePage {
 }
 
 export interface RideRequestResponseRepository {
-  /**
-   * Whether the driver and the requester are both active members of at least one of the same active
-   * Communities the Request targets (separate targeted Communities do not count).
-   */
-  hasSharedCommunityAudience(input: {
-    readonly rideRequestId: string;
-    readonly requesterUserId: string;
-    readonly driverUserId: string;
-  }): Promise<boolean>;
   getRespondableRequest(rideRequestId: string): Promise<RideRespondableRequest | null>;
   getForDriver(rideRequestId: string, driverUserId: string): Promise<RideRequestResponse | null>;
   /** One cursor page, oldest first. Null when the actor does not own the Request. */
