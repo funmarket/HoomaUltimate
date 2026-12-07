@@ -59,3 +59,12 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(deferred, /rootMargin:\s*"300px"/);
   assert.match(deferred, /Interactive map unavailable\. Use View on map for directions\./);
 });
+
+test("shared OSM renderer keeps one map instance for coordinate and route updates", () => {
+  const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
+  assert.match(renderer, /const routeMode = Boolean\(routeGeometry\)/);
+  assert.match(renderer, /\}, \[routeMode\]\)/);
+  assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
+  assert.match(renderer, /GeoJSONSource\)\.setData\(/);
+  assert.match(renderer, /activeMap\.fitBounds\(/);
+});

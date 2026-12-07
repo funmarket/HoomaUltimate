@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Map as MapLibreMap, Marker, setWorkerUrl } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
@@ -7,22 +7,43 @@ import { osmRasterStyle } from "./osm-raster-style";
 
 setWorkerUrl(workerUrl);
 
+const routeStyle = { version: 8 as const, sources: {}, layers: [] };
+
+function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometry"]>) {
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: {
+      type: "LineString" as const,
+      coordinates: routeGeometry.coordinates.map(([longitude, latitude]): [number, number] => [
+        longitude,
+        latitude,
+      ]),
+    },
+  };
+}
+
 export function OsmRasterMap(props: OsmRasterMapProps) {
   const { latitude, longitude, label, routeGeometry } = props;
+  const routeMode = Boolean(routeGeometry);
+  const latestProps = useRef(props);
+  latestProps.current = props;
   const container = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<MapLibreMap | null>(null);
+  const markerInstance = useRef<Marker | null>(null);
   const [mapError, setMapError] = useState(false);
 
   useEffect(() => {
     if (!container.current) return;
     setMapError(false);
+    const initial = latestProps.current;
     let map: MapLibreMap;
     try {
       map = new MapLibreMap({
         container: container.current,
         // A personal route can reveal the user's origin through third-party tile URLs.
-        style: routeGeometry ? { version: 8, sources: {}, layers: [] } : osmRasterStyle,
-        center: [longitude, latitude],
+        style: routeMode ? routeStyle : osmRasterStyle,
+        center: [initial.longitude, initial.latitude],
         zoom: 14,
         minZoom: 0,
         maxZoom: 19,
@@ -46,6 +67,8 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     function failMap() {
       if (mapInstance.current !== map) return;
       mapInstance.current = null;
+      markerInstance.current?.remove();
+      markerInstance.current = null;
       map.remove();
       setMapError(true);
     }
@@ -66,52 +89,87 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (failedTileCount > 0 && !loadedRasterTile) failMap();
     });
 
-    const marker = document.createElement("button");
-    marker.type = "button";
-    marker.className = "osm-map-marker";
-    marker.setAttribute("aria-label", label);
-    marker.title = label;
-    new Marker({ element: marker, anchor: "bottom" }).setLngLat([longitude, latitude]).addTo(map);
+    const markerElement = document.createElement("button");
+    markerElement.type = "button";
+    markerElement.className = "osm-map-marker";
+    markerElement.setAttribute("aria-label", initial.label);
+    markerElement.title = initial.label;
+    markerInstance.current = new Marker({ element: markerElement, anchor: "bottom" })
+      .setLngLat([initial.longitude, initial.latitude])
+      .addTo(map);
 
-    if (routeGeometry) {
-      const path = routeGeometry.coordinates.map(([lng, lat]): [number, number] => [lng, lat]);
-      map.once("load", () => {
-        if (mapInstance.current !== map) return;
-        const lineColor = getComputedStyle(map.getContainer())
+    return () => {
+      markerInstance.current?.remove();
+      markerInstance.current = null;
+      if (mapInstance.current === map) map.remove();
+      mapInstance.current = null;
+    };
+  }, [routeMode]);
+
+  useEffect(() => {
+    const marker = markerInstance.current;
+    const map = mapInstance.current;
+    if (!marker || !map) return;
+    marker.setLngLat([longitude, latitude]);
+    const element = marker.getElement();
+    element.setAttribute("aria-label", label);
+    element.title = label;
+    map.jumpTo({ center: [longitude, latitude] });
+  }, [latitude, longitude, label, routeMode]);
+
+  useEffect(() => {
+    const currentMap = mapInstance.current;
+    if (!currentMap) return;
+    const activeMap = currentMap;
+    let active = true;
+
+    function updateRoute() {
+      if (!active || mapInstance.current !== activeMap || !activeMap.isStyleLoaded()) return;
+      const hasSource = activeMap.getSource("hooma-driving-route");
+      const hasLayer = activeMap.getLayer("hooma-driving-route");
+      if (!routeGeometry) {
+        if (hasLayer) activeMap.removeLayer("hooma-driving-route");
+        if (hasSource) activeMap.removeSource("hooma-driving-route");
+        return;
+      }
+
+      const feature = routeFeature(routeGeometry);
+      if (hasSource) {
+        (hasSource as GeoJSONSource).setData(feature);
+      } else {
+        activeMap.addSource("hooma-driving-route", { type: "geojson", data: feature });
+      }
+      if (!hasLayer) {
+        const lineColor = getComputedStyle(activeMap.getContainer())
           .getPropertyValue("--hooma-palette-info")
           .trim();
-        map.addSource("hooma-driving-route", {
-          type: "geojson",
-          data: {
-            type: "Feature",
-            properties: {},
-            geometry: { type: "LineString", coordinates: path },
-          },
-        });
-        map.addLayer({
+        activeMap.addLayer({
           id: "hooma-driving-route",
           type: "line",
           source: "hooma-driving-route",
           layout: { "line-join": "round", "line-cap": "round" },
           paint: { "line-color": lineColor || "#afcfe6", "line-width": 5 },
         });
-        const lower: [number, number] = [longitude, latitude];
-        const upper: [number, number] = [longitude, latitude];
-        for (const [lng, lat] of path) {
-          lower[0] = Math.min(lower[0], lng);
-          lower[1] = Math.min(lower[1], lat);
-          upper[0] = Math.max(upper[0], lng);
-          upper[1] = Math.max(upper[1], lat);
-        }
-        map.fitBounds([lower, upper], { padding: 35, maxZoom: 15, duration: 0 });
-      });
+      }
+
+      const lower: [number, number] = [longitude, latitude];
+      const upper: [number, number] = [longitude, latitude];
+      for (const [lng, lat] of routeGeometry.coordinates) {
+        lower[0] = Math.min(lower[0], lng);
+        lower[1] = Math.min(lower[1], lat);
+        upper[0] = Math.max(upper[0], lng);
+        upper[1] = Math.max(upper[1], lat);
+      }
+      activeMap.fitBounds([lower, upper], { padding: 35, maxZoom: 15, duration: 0 });
     }
 
+    if (activeMap.isStyleLoaded()) updateRoute();
+    else activeMap.once("load", updateRoute);
     return () => {
-      if (mapInstance.current === map) map.remove();
-      mapInstance.current = null;
+      active = false;
+      activeMap.off("load", updateRoute);
     };
-  }, [latitude, longitude, label, routeGeometry]);
+  }, [routeGeometry, routeMode, latitude, longitude]);
 
   if (mapError) {
     return (
