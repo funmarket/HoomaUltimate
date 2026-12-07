@@ -346,6 +346,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             canDecide={item.status === "OPEN" && requestUnexpired}
             selectionLive={selectionLive}
             departureAt={item.desiredDepartureAt}
+            rideLabel={directionLabel}
             refreshToken={refreshToken}
             onChanged={retry}
           />

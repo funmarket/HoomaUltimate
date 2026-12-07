@@ -16,6 +16,7 @@ export interface RideRespondableRequest {
   readonly requesterUserId: string;
   readonly status: RideRequestStatus;
   readonly expiresAt: Date;
+  readonly desiredDepartureAt: Date;
   readonly audienceScope: "GLOBAL" | "COMMUNITY";
   readonly matchDayLeg: RideMatchDayLeg | null;
   readonly endpointPolicy: RideEndpointPolicy | null;

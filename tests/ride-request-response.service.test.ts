@@ -18,6 +18,7 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
     requesterUserId: "requester-1",
     status: "OPEN",
     expiresAt: new Date(Date.now() + 60 * 60_000),
+    desiredDepartureAt: new Date("2026-12-09T17:16:00.000Z"),
     audienceScope: "GLOBAL",
     matchDayLeg: "TO_GAME",
     endpointPolicy: null,
@@ -59,6 +60,7 @@ test("the response state offers a lift only to eligible drivers and returns a sa
     response: saved,
     canRespond: false,
     selectionLive: false,
+    requestedDepartureAt: null,
   });
 });
 
@@ -86,9 +88,14 @@ test("the selected driver's state is live only while the Request is MATCHED, wha
     return fixture.service.getMyResponseState("driver-1", "request-1");
   };
   const past = new Date(Date.now() - 60_000);
-  assert.equal((await accepted("MATCHED", past)).selectionLive, true);
+  const live = await accepted("MATCHED", past);
+  assert.equal(live.selectionLive, true);
+  // The selected driver gets the saved requested time, in the same ISO form as every other timestamp.
+  assert.equal(live.requestedDepartureAt, "2026-12-09T17:16:00.000Z");
   for (const status of ["COMPLETED", "CANCELLED", "EXPIRED"] as const) {
-    assert.equal((await accepted(status, past)).selectionLive, false, status);
+    const closed = await accepted(status, past);
+    assert.equal(closed.selectionLive, false, status);
+    assert.equal(closed.requestedDepartureAt, null, status);
   }
 });
 

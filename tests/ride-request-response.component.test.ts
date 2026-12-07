@@ -401,7 +401,12 @@ test("the private coordination card opens for the owner and the selected driver 
       return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
     }
     if (url.includes("/responses/mine") || url.endsWith("/responses/me")) {
-      return json({ response: response("ACCEPTED"), canRespond: false, selectionLive: live });
+      return json({
+        response: response("ACCEPTED"),
+        canRespond: false,
+        selectionLive: live,
+        requestedDepartureAt: live ? "2026-12-09T17:16:00.000Z" : null,
+      });
     }
     return json({
       items: [
@@ -421,10 +426,11 @@ test("the private coordination card opens for the owner and the selected driver 
         canDecide: false,
         selectionLive: true,
         departureAt: at,
+        rideLabel: "Match Day · Ride to the game",
       }),
     );
     await owner.findByText("Ride Coordination");
-    assert.ok(owner.getByText("Pick Me Up · Passenger view"));
+    assert.ok(owner.getByText("Match Day · Ride to the game · Passenger view"));
     assert.ok(owner.getByText("Sami (@sami)", { selector: "dd" }));
     await t.waitFor(() => assert.deepEqual(whistleReads.slice(0, 1), ["response-1"]));
     t.cleanup();
@@ -454,7 +460,10 @@ test("the private coordination card opens for the owner and the selected driver 
       }),
     );
     await driver.findByText("Ride Coordination");
-    assert.ok(driver.getByText("Pick Me Up · Driver view"));
+    // The closed view has no Request to label, and the time comes from the driver's own state read.
+    assert.ok(driver.getByText("Ride request · Driver view"));
+    assert.ok(driver.getByText("Requested departure"));
+    assert.ok(driver.getByText(/Dec (9|10)/));
     t.cleanup();
 
     // Fulfilled, cancelled or expired: the server reports the selection as no longer live.

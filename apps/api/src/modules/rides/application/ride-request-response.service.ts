@@ -45,13 +45,15 @@ export class RideRequestResponseService {
     const request = await this.requireRequest(rideRequestId);
     const response = await this.responses.getForDriver(rideRequestId, driverUserId);
     if (response) {
+      const selectionLive = isSelectedResponseLive({
+        responseStatus: response.status,
+        requestStatus: request.status,
+      });
       return {
         response,
         canRespond: false,
-        selectionLive: isSelectedResponseLive({
-          responseStatus: response.status,
-          requestStatus: request.status,
-        }),
+        selectionLive,
+        requestedDepartureAt: selectionLive ? request.desiredDepartureAt.toISOString() : null,
       };
     }
     const open = request.status === "OPEN" && request.expiresAt.getTime() > Date.now();
@@ -59,6 +61,7 @@ export class RideRequestResponseService {
       response: null,
       canRespond: open && (await this.mayRespond(driverUserId, request)),
       selectionLive: false,
+      requestedDepartureAt: null,
     };
   }
 

@@ -64,6 +64,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         requesterUserId: true,
         status: true,
         expiresAt: true,
+        desiredDepartureAt: true,
         audienceScope: true,
         matchDayLeg: true,
         endpointPolicy: true,

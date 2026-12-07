@@ -35,6 +35,9 @@ const CLOSED_PENDING_LABEL = "No decision";
 /** Headline when the page only knows the Request could not be loaded, not why. */
 const SAVED_RESPONSE_LABEL = "Response saved";
 
+/** Where the Request's journey label is unavailable (for example the closed view), never a guessed one. */
+const RIDE_REQUEST_LABEL = "Ride request";
+
 const OWNER_OUTCOME: Record<ResponseStatus, string> = {
   OFFERED: "Pending",
   ACCEPTED: "Selected driver",
@@ -58,6 +61,7 @@ export function RideRequestResponsePanel({
   canDecide,
   selectionLive = false,
   departureAt = null,
+  rideLabel = null,
   refreshToken,
   onChanged,
 }: {
@@ -70,6 +74,8 @@ export function RideRequestResponsePanel({
   readonly selectionLive?: boolean;
   /** The Request's desired departure when the page can show it. */
   readonly departureAt?: string | null;
+  /** The Request's own journey label (`rideDirectionLabel`), or null where the Request is unavailable. */
+  readonly rideLabel?: string | null;
   readonly refreshToken: number;
   readonly onChanged: () => void;
 }) {
@@ -234,7 +240,7 @@ export function RideRequestResponsePanel({
             ) : null}
             {response.status === "ACCEPTED" && selectionLive ? (
               <RideCoordinationCard
-                product="Pick Me Up"
+                product={rideLabel ?? RIDE_REQUEST_LABEL}
                 viewer="Passenger"
                 statusLabel="Accepted"
                 timeLabel="Requested departure"
@@ -277,11 +283,11 @@ export function RideRequestResponsePanel({
         <p className="muted">Exact pickup details stay private.</p>
         {driverState.selectionLive === true ? (
           <RideCoordinationCard
-            product="Pick Me Up"
+            product={rideLabel ?? RIDE_REQUEST_LABEL}
             viewer="Driver"
             statusLabel="Accepted"
             timeLabel="Requested departure"
-            time={departureAt}
+            time={driverState.requestedDepartureAt ?? departureAt}
             whistle={<RideRequestResponseWhistleBoard responseId={driverState.response.id} />}
           />
         ) : null}

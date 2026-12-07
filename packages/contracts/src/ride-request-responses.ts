@@ -28,6 +28,11 @@ export const rideRequestResponseStateSchema = z.object({
    * is still MATCHED), so the private coordination card is open to them. Server-derived.
    */
   selectionLive: z.boolean(),
+  /**
+   * The Request's saved desired departure, only while `selectionLive`: the selected driver already saw
+   * it when responding. No pickup or coordinates. Null whenever the selection is not live.
+   */
+  requestedDepartureAt: z.string().datetime().nullable(),
 });
 
 /** A response as the Request owner reads it: the same facts plus the responding driver. */

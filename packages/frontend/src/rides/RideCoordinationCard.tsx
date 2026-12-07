@@ -23,7 +23,8 @@ export function RideCoordinationCard({
   controls,
   whistle,
 }: {
-  readonly product: "Offer Seats" | "Pick Me Up";
+  /** The journey's own label: "Offer Seats", or the Request's `rideDirectionLabel`. */
+  readonly product: string;
   readonly viewer: "Driver" | "Passenger";
   /** The Ride's current status as the caller already presents it (for example "Accepted"). */
   readonly statusLabel: string;
