@@ -80,11 +80,26 @@ test("original Pitch publishers can edit only before another active owner and Pl
     for (const place of places) {
       assert.equal(await repository.canEditPitchListing(place.id, publisher.id), true);
       assert.equal(await repository.canEditPitchListing(place.id, unrelated.id), false);
+      const location = {
+        address: `25 Confirmed Pitch Road ${place.submissionOrigin}`,
+        latitude: 36.8123456,
+        longitude: 10.1787654,
+      };
       const updated = await placeService.updatePitchListing(publisher.id, place.id, {
+        ...location,
         description: `Edited by publisher ${place.submissionOrigin}`,
       });
       assert.equal(updated?.description, `Edited by publisher ${place.submissionOrigin}`);
       assert.equal(updated?.moderationStatus, "APPROVED");
+      const reopened = await placeService.getPublic(place.id);
+      assert.deepEqual(
+        {
+          address: reopened.address,
+          latitude: reopened.latitude,
+          longitude: reopened.longitude,
+        },
+        location,
+      );
       assert.equal(updated?.submissionOrigin, place.submissionOrigin);
       const summaryResult = await pitchRepository.updateListingSummary(publisher.id, place.id, {
         summary: `Pitch summary edited by ${place.submissionOrigin}`,

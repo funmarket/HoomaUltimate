@@ -40,6 +40,23 @@ test("Place venue country and timezone stay null until a verified owner supplies
   );
 
   try {
+    const point = {
+      address: "2 Confirmed Venue Road",
+      latitude: 36.8001234,
+      longitude: 10.1801234,
+    };
+    await service.update(owner.id, place.id, point);
+    const reopened = await service.getPublic(place.id);
+    assert.deepEqual(
+      { address: reopened.address, latitude: reopened.latitude, longitude: reopened.longitude },
+      point,
+    );
+    await assert.rejects(
+      service.update(outsider.id, place.id, { ...point, address: "Unauthorized edit" }),
+      (error: unknown) => error instanceof AppError && error.statusCode === 403,
+    );
+    assert.equal((await service.getPublic(place.id)).address, point.address);
+
     const historical = await service.getPublic(place.id);
     assert.equal(historical.countryCode, null);
     assert.equal(historical.timezone, null);

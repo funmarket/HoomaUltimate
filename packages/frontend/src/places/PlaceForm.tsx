@@ -1,3 +1,4 @@
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useState, type FormEvent, type ReactNode, type ReactElement } from "react";
 import type {
   PlaceSuggestionInput,
@@ -65,6 +66,7 @@ export function PlaceForm(props: PlaceFormProps) {
   const [imageUrls, setImageUrls] = useState<string[]>(() => imageDrafts(initialPlace, maxImages));
   const [imageFiles, setImageFiles] = useState<readonly File[]>([]);
   const [imageError, setImageError] = useState("");
+  const [locationError, setLocationError] = useState("");
   const [location, setLocation] = useState<PlaceLocationDraft>({
     address: initialPlace?.address ?? "",
     latitude: initialPlace?.latitude?.toString() ?? "",
@@ -102,6 +104,18 @@ export function PlaceForm(props: PlaceFormProps) {
     const data = new FormData(event.currentTarget);
     const optionalText = (name: string) => String(data.get(name) ?? "").trim() || null;
     const optionalNumber = (value: string) => (value.trim() ? Number(value) : null);
+    const coordinates = {
+      latitude: optionalNumber(location.latitude),
+      longitude: optionalNumber(location.longitude),
+    };
+    if (
+      (coordinates.latitude !== null || coordinates.longitude !== null) &&
+      !isGeographicCoordinates(coordinates)
+    ) {
+      setLocationError("Enter a valid latitude and longitude together, or clear both.");
+      return;
+    }
+    setLocationError("");
     const menuItems = showMenu
       ? menu
           .map((item) => ({ name: item.name.trim(), price: Number(item.price), currency: "TND" }))
@@ -121,8 +135,7 @@ export function PlaceForm(props: PlaceFormProps) {
       address: location.address.trim(),
       city: optionalText("city"),
       houma: optionalText("houma"),
-      latitude: optionalNumber(location.latitude),
-      longitude: optionalNumber(location.longitude),
+      ...coordinates,
       phone: optionalText("phone"),
       email: optionalText("email"),
       websiteUrl: optionalText("websiteUrl"),
@@ -237,10 +250,14 @@ export function PlaceForm(props: PlaceFormProps) {
 
       <PlaceLocationFields
         value={location}
-        onChange={setLocation}
+        onChange={(next) => {
+          setLocationError("");
+          setLocation(next);
+        }}
         city={initialPlace?.city ?? null}
         houma={initialPlace?.houma ?? null}
       />
+      {locationError ? <p role="alert">{locationError}</p> : null}
 
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">

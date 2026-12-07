@@ -49,6 +49,16 @@ function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string 
 export function createPitchApi(transport: HoomaTransport) {
   return {
     searchAvailability: (query: PitchAvailabilitySearchQuery) => {
+      const isCoordinateSearch =
+        query.lat !== undefined || query.lng !== undefined || query.radiusKm !== undefined;
+      if (isCoordinateSearch) {
+        return request<PitchAvailabilitySearchResult>(transport, "/api/public/v1/pitch/search", {
+          method: "POST",
+          body: JSON.stringify(query),
+          cache: "no-store",
+          headers: { "cache-control": "no-store" },
+        });
+      }
       const params = new URLSearchParams();
       for (const [key, value] of Object.entries(query)) {
         if (value !== undefined && value !== null && value !== "") params.set(key, String(value));

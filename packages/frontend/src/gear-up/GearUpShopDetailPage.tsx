@@ -7,6 +7,8 @@ import {
 } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { PlaceGallery } from "../places/PlaceGallery";
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
+import { openStreetMapHref } from "../places/place-map-location";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
@@ -17,15 +19,6 @@ const PAYMENT_LABELS: Record<GearUpPaymentMethod, string> = {
   CRYPTO: "Crypto",
   CARD_BY_PHONE: "Card by phone",
 };
-
-function mapHref(shop: PublicGearUpShop): string {
-  const place = shop.place;
-  const query =
-    place.latitude != null && place.longitude != null
-      ? `${place.latitude},${place.longitude}`
-      : [place.address, place.houma, place.city].filter(Boolean).join(", ");
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
 
 function provenanceLabel(shop: PublicGearUpShop): string {
   return shop.place.submissionOrigin === "OWNER" ? "By Owner" : "FanHub";
@@ -147,8 +140,8 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
                 Call Shop
               </a>
             ) : null}
-            <a href={mapHref(shop)} target="_blank" rel="noreferrer">
-              Directions
+            <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
+              View on OpenStreetMap
             </a>
             {shop.place.websiteUrl ? (
               <a href={shop.place.websiteUrl} target="_blank" rel="noreferrer">
@@ -157,6 +150,10 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
             ) : null}
           </div>
         </header>
+      </div>
+
+      <div className="hooma-lane--content">
+        <PlaceLocationMap place={shop.place} onDemand />
       </div>
 
       {shop.paymentMethods.length ? (
@@ -208,8 +205,8 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
               </p>
               <div>
                 {shop.place.phone ? <a href={`tel:${shop.place.phone}`}>Call Shop</a> : null}
-                <a href={mapHref(shop)} target="_blank" rel="noreferrer">
-                  Directions
+                <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
+                  View on OpenStreetMap
                 </a>
               </div>
             </div>

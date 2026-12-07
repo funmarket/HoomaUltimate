@@ -123,8 +123,25 @@ function isForeignInfrastructureImport(rel, file, specifier) {
 
 for (const file of await walk(root)) {
   const rel = relative(file);
-  if (!sourceExtensions.has(path.extname(file))) continue;
+  const isSource = sourceExtensions.has(path.extname(file));
+  const isGeographicSurface =
+    (rel.startsWith("apps/") ||
+      rel.startsWith("packages/") ||
+      rel === ".env.example" ||
+      rel === "package.json" ||
+      rel === "package-lock.json") &&
+    (isSource || /(?:\.html|\.css|package(?:-lock)?\.json|\.env\.example)$/.test(rel));
+  if (!isSource && !isGeographicSurface) continue;
   const source = await readFile(file, "utf8");
+  if (isGeographicSurface) {
+    forbid(
+      file,
+      source,
+      /(?:@googlemaps\/|@react-google-maps\/|google-map-react|GOOGLE_MAPS|maps\.googleapis\.com|(?:places|routes)\.googleapis\.com|maps\.google\.[a-z.]+|google\.[a-z.]+\/maps\b|maps\.app\.goo\.gl|goo\.gl\/maps)/i,
+      "Use the approved OpenStreetMap and driving stack for geographic functionality",
+    );
+  }
+  if (!isSource) continue;
 
   if (
     (rel.startsWith("apps/api/src/") || rel.startsWith("scripts/")) &&
