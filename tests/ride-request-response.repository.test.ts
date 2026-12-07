@@ -36,12 +36,13 @@ function createRepository(options: { eligible: boolean; audienceScope: "GLOBAL" 
         steps.push("read-audience");
         return [{ communityId: "community-1" }];
       },
-    },
-    rideRequest: {
+      // The shared-Community decision: one targeted Community where both users are active.
       findFirst: async () => {
         steps.push("audience-decision");
-        return options.eligible ? { id: "request-1" } : null;
+        return options.eligible ? { communityId: "community-1" } : null;
       },
+    },
+    rideRequest: {
       update: async () => ({ id: "request-1" }),
     },
     rideRequestDriverResponse: {

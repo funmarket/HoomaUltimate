@@ -19,7 +19,6 @@ import {
   isDriverSelectionRequest,
 } from "../domain/ride-request-response-policy.js";
 import {
-  communityRequestAudienceWhere,
   lockRideRequest,
   publicRideRequestSelect,
   serializePublicRideRequest,
@@ -69,6 +68,14 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         endpointPolicy: true,
       },
     });
+  }
+
+  async hasSharedCommunityAudience(input: {
+    readonly rideRequestId: string;
+    readonly requesterUserId: string;
+    readonly driverUserId: string;
+  }): Promise<boolean> {
+    return (await findSharedCommunityId(this.db, input)) !== null;
   }
 
   async getForDriver(
@@ -153,21 +160,12 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
     const base = `/rides/requests/${encodeURIComponent(request.id)}`;
     if (request.audienceScope !== "COMMUNITY") return base;
-    const audience = await this.db.rideRequestCommunityAudience.findFirst({
-      where: {
-        rideRequestId: request.id,
-        community: {
-          status: "ACTIVE",
-          AND: [
-            { memberships: { some: { userId: driverUserId, leftAt: null } } },
-            { memberships: { some: { userId: request.requesterUserId, leftAt: null } } },
-          ],
-        },
-      },
-      orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
-      select: { communityId: true },
+    const communityId = await findSharedCommunityId(this.db, {
+      rideRequestId: request.id,
+      requesterUserId: request.requesterUserId,
+      driverUserId,
     });
-    return audience ? `${base}?community=${encodeURIComponent(audience.communityId)}` : null;
+    return communityId ? `${base}?community=${encodeURIComponent(communityId)}` : null;
   }
 
   async submit(input: {
@@ -285,9 +283,39 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
 }
 
 /**
- * Community audience decision for a write, made under the Request lock: audience rows cannot change
- * while it is held, and the Community-owned lock makes a concurrent leave, removal or archive wait
- * for this transaction (or be seen by it). Global Requests have no Community audience.
+ * The Ride-owned Community rule for driver responses: the driver and the requester must both be active
+ * members of at least one of the same active Communities the Request targets. Membership in two
+ * different targeted Communities does not count. Returns that Community, or null when none is shared.
+ */
+async function findSharedCommunityId(
+  client: Pick<Prisma.TransactionClient, "rideRequestCommunityAudience">,
+  input: {
+    readonly rideRequestId: string;
+    readonly requesterUserId: string;
+    readonly driverUserId: string;
+  },
+): Promise<string | null> {
+  const shared = await client.rideRequestCommunityAudience.findFirst({
+    where: {
+      rideRequestId: input.rideRequestId,
+      community: {
+        status: "ACTIVE",
+        AND: [
+          { memberships: { some: { userId: input.driverUserId, leftAt: null } } },
+          { memberships: { some: { userId: input.requesterUserId, leftAt: null } } },
+        ],
+      },
+    },
+    orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
+    select: { communityId: true },
+  });
+  return shared?.communityId ?? null;
+}
+
+/**
+ * Community decision for a write, made under the Request lock: audience rows cannot change while it is
+ * held, and the Community-owned lock makes a concurrent leave, removal or archive wait for this
+ * transaction (or be seen by it). Global Requests have no Community audience.
  */
 async function driverMatchesCommunityAudience(
   tx: Prisma.TransactionClient,
@@ -307,9 +335,10 @@ async function driverMatchesCommunityAudience(
     communityIds: audiences.map((audience) => audience.communityId),
     userIds: [request.requesterUserId, driverUserId],
   });
-  const eligible = await tx.rideRequest.findFirst({
-    where: communityRequestAudienceWhere({ viewerUserId: driverUserId, rideRequestId: request.id }),
-    select: { id: true },
+  const shared = await findSharedCommunityId(tx, {
+    rideRequestId: request.id,
+    requesterUserId: request.requesterUserId,
+    driverUserId,
   });
-  return eligible !== null;
+  return shared !== null;
 }

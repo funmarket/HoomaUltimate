@@ -483,7 +483,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const rideRequestResponseService = new RideRequestResponseService(
     new PrismaRideRequestResponseRepository(database),
-    rideRequestRepository,
     userPresentationReader,
   );
   const rideCommunityInteractionService = new RideCommunityInteractionService(
