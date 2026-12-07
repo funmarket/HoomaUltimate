@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { publicRideRequestSchema, ridePassengerPresentationSchema } from "./rides.js";
+import {
+  publicRideRequestSchema,
+  ridePassengerPresentationSchema,
+  rideEndpointPolicySchema,
+  rideMatchDayLegSchema,
+} from "./rides.js";
 
 const idSchema = z.string().trim().min(1);
 
@@ -17,8 +22,9 @@ export const rideRequestResponseSchema = z.object({
 
 /**
  * The signed-in viewer's own response to a Request and whether they may respond now. The server
- * decides eligibility (audience, ownership, journey type, OPEN state), so no journey identity
- * is exposed to the driver.
+ * decides eligibility (audience, ownership, journey type, OPEN state). Journey identity is not
+ * exposed to a driver who has only seen an open Request, only to the selected driver of a live
+ * selection (see `matchDayLeg` / `endpointPolicy`).
  */
 export const rideRequestResponseStateSchema = z.object({
   response: rideRequestResponseSchema.nullable(),
@@ -33,6 +39,14 @@ export const rideRequestResponseStateSchema = z.object({
    * it when responding. No pickup or coordinates. Null whenever the selection is not live.
    */
   requestedDepartureAt: z.string().datetime().nullable(),
+  /**
+   * The Request's saved journey direction enums, only while `selectionLive`, so the selected driver's
+   * card can name the canonical Request type (`rideDirectionLabel`). Enums only: no pickup place,
+   * event id or coordinates. Null when not live or when the Request has none; absent from an older API,
+   * where the card keeps its generic label.
+   */
+  matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
+  endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
 });
 
 /** A response as the Request owner reads it: the same facts plus the responding driver. */

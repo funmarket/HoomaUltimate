@@ -61,6 +61,8 @@ test("the response state offers a lift only to eligible drivers and returns a sa
     canRespond: false,
     selectionLive: false,
     requestedDepartureAt: null,
+    matchDayLeg: null,
+    endpointPolicy: null,
   });
 });
 
@@ -92,10 +94,15 @@ test("the selected driver's state is live only while the Request is MATCHED, wha
   assert.equal(live.selectionLive, true);
   // The selected driver gets the saved requested time, in the same ISO form as every other timestamp.
   assert.equal(live.requestedDepartureAt, "2026-12-09T17:16:00.000Z");
+  // And the direction enums only (no pickup, place or event), so the card can name the Request type.
+  assert.equal(live.matchDayLeg, "TO_GAME");
+  assert.equal(live.endpointPolicy, null);
   for (const status of ["COMPLETED", "CANCELLED", "EXPIRED"] as const) {
     const closed = await accepted(status, past);
     assert.equal(closed.selectionLive, false, status);
     assert.equal(closed.requestedDepartureAt, null, status);
+    assert.equal(closed.matchDayLeg, null, status);
+    assert.equal(closed.endpointPolicy, null, status);
   }
 });
 

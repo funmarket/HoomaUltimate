@@ -283,7 +283,7 @@ export function RideRequestResponsePanel({
         <p className="muted">Exact pickup details stay private.</p>
         {driverState.selectionLive === true ? (
           <RideCoordinationCard
-            product={rideLabel ?? RIDE_REQUEST_LABEL}
+            product={rideDirectionLabel(driverState) ?? rideLabel ?? RIDE_REQUEST_LABEL}
             viewer="Driver"
             statusLabel="Accepted"
             timeLabel="Requested departure"

@@ -394,6 +394,7 @@ test("the private coordination card opens for the owner and the selected driver 
   const original = globalThis.fetch;
   const whistleReads: string[] = [];
   let live = true;
+  let direction: { matchDayLeg?: string | null; endpointPolicy?: string | null } = {};
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/whistles/contexts/RIDE_REQUEST_RESPONSE/")) {
@@ -406,6 +407,7 @@ test("the private coordination card opens for the owner and the selected driver 
         canRespond: false,
         selectionLive: live,
         requestedDepartureAt: live ? "2026-12-09T17:16:00.000Z" : null,
+        ...(live ? direction : {}),
       });
     }
     return json({
@@ -465,6 +467,29 @@ test("the private coordination card opens for the owner and the selected driver 
     assert.ok(driver.getByText("Requested departure"));
     assert.ok(driver.getByText(/Dec (9|10)/));
     t.cleanup();
+
+    // The selected driver's own state names the canonical Request type, for every direction.
+    for (const [fields, label] of [
+      [{ endpointPolicy: "CURRENT_LOCATION_PICKUP" }, "Pick Me Up · From the passenger"],
+      [{ matchDayLeg: "TO_GAME" }, "Match Day · Ride to the game"],
+      [{ matchDayLeg: "OFF_GAME" }, "Match Day · Ride from the game"],
+      [{ endpointPolicy: "HOOMA_PLACE_DESTINATION" }, "HOOMA Places · Ride to a place"],
+      [{ endpointPolicy: "HOOMA_PLACE_PICKUP" }, "HOOMA Places · Pick up from a place"],
+    ] as const) {
+      direction = fields;
+      const labelled = t.render(
+        withParentRefresh(t, {
+          requestId: "request-1",
+          owner: false,
+          closed: true,
+          canDecide: false,
+        }),
+      );
+      await labelled.findByText("Ride Coordination");
+      assert.ok(labelled.getByText(`${label} · Driver view`), label);
+      t.cleanup();
+    }
+    direction = {};
 
     // Fulfilled, cancelled or expired: the server reports the selection as no longer live.
     live = false;

@@ -54,6 +54,8 @@ export class RideRequestResponseService {
         canRespond: false,
         selectionLive,
         requestedDepartureAt: selectionLive ? request.desiredDepartureAt.toISOString() : null,
+        matchDayLeg: selectionLive ? request.matchDayLeg : null,
+        endpointPolicy: selectionLive ? request.endpointPolicy : null,
       };
     }
     const open = request.status === "OPEN" && request.expiresAt.getTime() > Date.now();
@@ -62,6 +64,8 @@ export class RideRequestResponseService {
       canRespond: open && (await this.mayRespond(driverUserId, request)),
       selectionLive: false,
       requestedDepartureAt: null,
+      matchDayLeg: null,
+      endpointPolicy: null,
     };
   }
 
