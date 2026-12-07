@@ -220,6 +220,24 @@ test("RideService derives requester identity and exposes request owner/public bo
   assert.equal(fixture.requests.updateCalls, 0);
 });
 
+test("RideService blocks status-only Mark matched for driver-selection Requests and keeps it for ordinary ones", async () => {
+  const fixture = createServiceFixture();
+  const matched = await fixture.service.matchRequest("requester-1", "request-1");
+  assert.equal(matched?.status, "MATCHED");
+
+  for (const covered of [
+    { matchDayLeg: "TO_GAME" },
+    { endpointPolicy: "CURRENT_LOCATION_PICKUP" },
+  ]) {
+    fixture.requests.ownerRequest = { ...ownerRequest(), ...covered } as RideRequestForOwner;
+    await assert.rejects(
+      () => fixture.service.matchRequest("requester-1", "request-1"),
+      (error) =>
+        error instanceof RideError && error.code === "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
+    );
+  }
+});
+
 test("RideService enforces offer owner authorization before mutation and status changes", async () => {
   const fixture = createServiceFixture();
   fixture.offers.ownerOffer = null;

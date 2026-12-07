@@ -20,6 +20,12 @@ import type {
   RidePrivateLocation,
   RideLocationSearchResult,
 } from "@hooma/contracts/rides";
+import type {
+  RideMineResponseList,
+  RideRequestResponse,
+  RideRequestResponseListForOwner,
+  RideRequestResponseState,
+} from "@hooma/contracts/ride-request-responses";
 import { request, requestBlob, type HoomaTransport } from "../http";
 
 export type {
@@ -36,6 +42,14 @@ export type {
   RideRequestForOwner,
   RideRequestUpdateInput,
 };
+export type {
+  RideMineResponse,
+  RideMineResponseList,
+  RideRequestResponse,
+  RideRequestResponseForOwner,
+  RideRequestResponseListForOwner,
+  RideRequestResponseState,
+} from "@hooma/contracts/ride-request-responses";
 
 export type RideListQuery = {
   readonly cursor?: string;
@@ -51,6 +65,11 @@ export type RideMineQuery = {
   readonly offerCursor?: string;
   readonly requestCursor?: string;
   readonly participationCursor?: string;
+};
+
+export type RideMineResponseQuery = {
+  readonly limit?: number;
+  readonly responseCursor?: string;
 };
 
 export type RideVehiclePhotoMetadata = {
@@ -305,5 +324,48 @@ export function createRideApi(transport: HoomaTransport) {
           method: "POST",
         },
       ),
+    respondToRequest: (requestId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/responses`),
+        { method: "POST" },
+      ),
+    getMyRequestResponse: (requestId: string) =>
+      request<RideRequestResponseState>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/responses/me`),
+      ),
+    listRequestResponses: (requestId: string, cursor?: string) => {
+      const params = new URLSearchParams({ limit: "20" });
+      if (cursor) params.set("cursor", cursor);
+      return request<RideRequestResponseListForOwner>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/responses?${params.toString()}`),
+      );
+    },
+    acceptRequestResponse: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/accept`,
+        ),
+        { method: "POST" },
+      ),
+    rejectRequestResponse: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/reject`,
+        ),
+        { method: "POST" },
+      ),
+    getMyRequestResponses: (query: RideMineResponseQuery = {}) => {
+      const params = new URLSearchParams({ limit: String(query.limit ?? 20) });
+      if (query.responseCursor) params.set("responseCursor", query.responseCursor);
+      return request<RideMineResponseList>(
+        transport,
+        ridePath(`/mine/responses?${params.toString()}`),
+      );
+    },
   };
 }

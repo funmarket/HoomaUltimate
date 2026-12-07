@@ -4,7 +4,14 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
-import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import {
+  destinationLabel,
+  errorMessage,
+  formatRideTime,
+  isDriverSelectionRequest,
+  rideDirectionLabel,
+} from "./ride-view-model";
+import { RideRequestResponsePanel } from "./RideRequestResponses";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 
 function isOwnerAccessDenied(reason: unknown): boolean {
@@ -35,6 +42,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [ownerReadFailed, setOwnerReadFailed] = useState(false);
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
   const readGeneration = useRef(0);
@@ -57,6 +65,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       setLoading(true);
       setItem(null);
       setIsOwner(false);
+      setOwnerReadFailed(false);
       setBusy(false);
       displayedContextIdentity.current = null;
     }
@@ -77,12 +86,14 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           if (ownerResult.status === "fulfilled") {
             setItem(ownerResult.value);
             setIsOwner(true);
+            setOwnerReadFailed(false);
             displayedContextIdentity.current = contextIdentity;
             setError("");
             return;
           }
           const ownerDenied = isOwnerAccessDenied(ownerResult.reason);
-          if (ownerDenied || publicResult.status === "fulfilled") {
+          setOwnerReadFailed(!ownerDenied || publicResult.status === "rejected");
+          if (currentIsOwner.current) {
             ownerAuthorizationGeneration.current++;
             mutationGeneration.current++;
             setBusy(false);
@@ -91,13 +102,14 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             setItem(publicResult.value);
             setIsOwner(false);
             displayedContextIdentity.current = contextIdentity;
-            setError("");
+            setError(
+              ownerDenied ? "" : errorMessage(ownerResult.reason, "Unable to load owner controls"),
+            );
             return;
           }
 
           const detailDenied = isDetailAccessDenied(publicResult.reason, communityId !== null);
-          const cachedPathDenied =
-            (ownerDenied && currentIsOwner.current) || (detailDenied && !currentIsOwner.current);
+          const cachedPathDenied = currentIsOwner.current || detailDenied;
           if (
             cachedPathDenied ||
             !currentItem.current ||
@@ -107,7 +119,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             setIsOwner(false);
             displayedContextIdentity.current = null;
           }
-          const reason = ownerDenied ? ownerResult.reason : publicResult.reason;
+          const reason = ownerResult.reason;
           setError(
             protectedError(reason, errorMessage(reason, "Ride request could not be loaded")),
           );
@@ -181,24 +193,38 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
         <p className="ride-state panel">Loading Ride request…</p>
       </div>
     );
+  const retry = () => setRefreshToken((value) => value + 1);
+  const failure = error ? (
+    <div className="ride-state panel error" role="alert">
+      <p>{error}</p>
+      {ownerReadFailed ? (
+        <button className="ride-button" type="button" onClick={retry}>
+          Retry
+        </button>
+      ) : null}
+    </div>
+  ) : null;
   if (!item)
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel error">{error || "Ride request not found."}</p>
+        {failure ?? <p className="ride-state panel error">Ride request not found.</p>}
       </div>
     );
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
   const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
+  const driverSelection = ownerItem !== null && isDriverSelectionRequest(ownerItem);
+  const directionLabel = rideDirectionLabel(item);
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
   const canUpdateLifecycle =
     isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
-        {error ? <p className="ride-state panel error">{error}</p> : null}
+        {failure}
         <header className="ride-section-header panel">
           <p className="eyebrow">RIDE REQUEST · {item.status}</p>
           <h1>{destinationLabel(item.destination)}</h1>
+          {directionLabel ? <p className="muted">{directionLabel}</p> : null}
           <p>Pickup area: {item.pickupAreaLabel}</p>
         </header>
         <div className="ride-form panel">
@@ -221,13 +247,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
                   >
                     Edit request
                   </a>
-                  <button
-                    className="ride-button"
-                    disabled={busy}
-                    onClick={() => void update("match")}
-                  >
-                    Mark matched
-                  </button>
+                  {driverSelection ? null : (
+                    <button
+                      className="ride-button"
+                      disabled={busy}
+                      onClick={() => void update("match")}
+                    >
+                      Mark matched
+                    </button>
+                  )}
                 </>
               ) : null}
               {canUpdateLifecycle ? (
@@ -259,6 +287,16 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             My Rides
           </a>
         </div>
+        {!ownerReadFailed && (!isOwner || driverSelection) ? (
+          <RideRequestResponsePanel
+            key={`${contextIdentity}:${isOwner}`}
+            requestId={requestId}
+            owner={isOwner}
+            canDecide={item.status === "OPEN" && requestUnexpired}
+            refreshToken={refreshToken}
+            onChanged={retry}
+          />
+        ) : null}
       </section>
     </div>
   );

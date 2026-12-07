@@ -108,6 +108,7 @@ async function setup(
     const accessKey = `${community}:${requestId}`;
     if (url.includes("/api/public/v1/page-banners/"))
       return json({ error: { message: "off" } }, 404);
+    if (url.endsWith("/responses/me")) return json({ response: null, canRespond: false });
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
       publicReads++;
       const requestRead = (publicReadsByRequest.get(accessKey) ?? 0) + 1;
@@ -338,16 +339,65 @@ test("two authoritative denials clear every previously rendered Request projecti
   }
 });
 
-test("recoverable refresh failures preserve previously authorized detail", async () => {
+// DELIBERATE TRADEOFF (owner decision): when both reads fail, a previously rendered private owner view
+// is no longer confirmed as current, so it is withdrawn instead of being shown as if it were fresh.
+// This changes what the screen shows only. Ownership and the server's write authorization are unchanged.
+test("both failed Request reads withdraw unconfirmed owner access, offer Retry, and Retry restores it", async () => {
+  const ownerRecord = (id: string) =>
+    json({
+      ...request("OPEN", id),
+      requesterUserId: "owner-1",
+      audience: { scope: "GLOBAL" },
+      pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+    });
   const context = await setup("OPEN", {
-    refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
-    refreshOwner: failure(503, "SERVICE_UNAVAILABLE"),
+    refreshPublic: (count) =>
+      count === 2 ? failure(503, "SERVICE_UNAVAILABLE") : json(request("OPEN")),
+    refreshOwner: (count, id) =>
+      count === 2 ? failure(503, "SERVICE_UNAVAILABLE") : ownerRecord(id),
+  });
+  try {
+    await context.refresh();
+    assert.equal(context.view.queryByText("Private pickup: Private pickup") === null, true);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }) === null, true);
+    assert.ok(context.view.getByRole("button", { name: "Retry" }));
+    assert.ok(context.view.getByText("SERVICE_UNAVAILABLE"));
+    context.fireEvent.click(context.view.getByRole("button", { name: "Retry" }));
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Private pickup: Private pickup")),
+    );
+    assert.ok(context.view.getByRole("button", { name: "Mark matched" }));
+  } finally {
+    context.close();
+  }
+});
+
+// DELIBERATE TRADEOFF (owner decision): a temporary owner-read failure is neither proof that the viewer
+// is not the owner nor fresh confirmation of owner access. A successful public read stays visible, the
+// private pickup and owner controls stay hidden until the owner read succeeds again, and Retry is offered.
+test("a temporary owner-read failure keeps the public Request, hides private owner controls and recovers", async () => {
+  const context = await setup("OPEN", {
+    refreshPublic: json(request("OPEN")),
+    refreshOwner: (count, id) =>
+      count === 2
+        ? failure(503, "SERVICE_UNAVAILABLE")
+        : json({
+            ...request("OPEN", id),
+            requesterUserId: "owner-1",
+            audience: { scope: "GLOBAL" },
+            pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
+          }),
   });
   try {
     await context.refresh();
     assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
-    assert.ok(context.view.getByText("Private pickup: Private pickup"));
-    assert.ok(context.view.getByText("SERVICE_UNAVAILABLE"));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup") === null, true);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }) === null, true);
+    assert.ok(context.view.getByRole("button", { name: "Retry" }));
+    context.fireEvent.click(context.view.getByRole("button", { name: "Retry" }));
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Private pickup: Private pickup")),
+    );
   } finally {
     context.close();
   }
@@ -579,7 +629,9 @@ test("a delayed lifecycle mutation cannot restore owner access after a valid pub
   }
 });
 
-test("a transient refresh failure does not discard a valid pending lifecycle mutation", async () => {
+// DELIBERATE TRADEOFF (owner decision): an earlier write may have succeeded on the server, but its late
+// response must not repaint the private screen after the read state changed. Retry reads the saved result.
+test("a pending lifecycle mutation cannot restore private access after both reads fail", async () => {
   const mutation = deferred<Response>();
   const context = await setup("OPEN", {
     refreshPublic: failure(503, "SERVICE_UNAVAILABLE"),
@@ -589,8 +641,7 @@ test("a transient refresh failure does not discard a valid pending lifecycle mut
   try {
     context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
     await context.refresh();
-    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
-    assert.ok(context.view.getByRole("button", { name: "Mark matched" }).hasAttribute("disabled"));
+    assert.ok(context.view.getByRole("button", { name: "Retry" }));
     mutation.resolve(
       json({
         ...request("MATCHED"),
@@ -599,13 +650,9 @@ test("a transient refresh failure does not discard a valid pending lifecycle mut
         pickupLocation: { label: "Private pickup", latitude: 36.8, longitude: 10.2 },
       }),
     );
-    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · MATCHED")));
-    assert.ok(context.view.getByText("Private pickup: Private pickup"));
-    assert.equal(context.view.queryByText("Loading Ride request…"), null);
-    assert.equal(
-      context.view.getByRole("button", { name: "Mark fulfilled" }).hasAttribute("disabled"),
-      false,
-    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(context.view.queryByText("RIDE REQUEST · MATCHED") === null, true);
+    assert.equal(context.view.queryByText("Private pickup: Private pickup") === null, true);
   } finally {
     context.close();
   }
@@ -855,3 +902,16 @@ for (const [initialStatus, action, finalStatus] of [
     }
   });
 }
+
+test("a driver sees the saved journey direction from the public Request read, never a private pickup", async () => {
+  const context = await setup("OPEN", {
+    initialPublic: json({ ...request("OPEN"), matchDayLeg: "OFF_GAME", endpointPolicy: null }),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+  });
+  try {
+    assert.ok(context.view.getByText("Match Day · Ride from the game"));
+    assert.equal(context.view.queryByText(/Private pickup/) === null, true);
+  } finally {
+    context.close();
+  }
+});

@@ -77,7 +77,7 @@ function mine(label: string) {
   };
 }
 
-async function renderWithDeferredInitial(kind: string) {
+async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   const globals = {
     window: dom.window,
@@ -117,6 +117,10 @@ async function renderWithDeferredInitial(kind: string) {
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/api/v1/rides/mine/responses?"))
+      return responseStatus === 200
+        ? json({ items: [], nextCursor: null })
+        : json({ error: { message: "Driver response history unavailable" } }, responseStatus);
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
@@ -234,3 +238,23 @@ for (const kind of ["gateway", "offers", "requests", "mine", "request-create"] a
     }
   });
 }
+
+test("My Rides keeps existing history visible when driver responses fail on load and refresh", async () => {
+  const context = await renderWithDeferredInitial("mine", 503);
+  try {
+    context.initial.resolve(json(mine("Initial Airport")));
+    await context.waitFor(() => {
+      assert.ok(context.view.getAllByText("Initial Airport").length);
+      assert.ok(context.view.getByText("Driver response history unavailable"));
+    });
+    context.refresh();
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Fresh Airport").length));
+    assert.ok(context.view.getByText("Driver response history unavailable"));
+    assert.equal(
+      Boolean(context.view.queryByText(/My Rides could not be (loaded|refreshed)/)),
+      false,
+    );
+  } finally {
+    context.close();
+  }
+});

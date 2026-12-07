@@ -305,6 +305,9 @@ test("Request owner data and controls load independently of successful public de
   globalThis.fetch = async (input) => {
     const url = String(input);
     requestedUrls.push(url);
+    if (url.endsWith("/responses/me")) {
+      return Response.json({ response: null, canRespond: false });
+    }
     const body = url.includes("/manage") ? ownerRequest : publicRequest;
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   };
@@ -955,20 +958,34 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
   let departureAt = offer.departureAt;
   let participationStatus = "REQUESTED";
   let seatCount = 2;
-  globalThis.fetch = async (input) => {
+  let passenger = false;
+  let failOwnerRead = false;
+  let calls = 0;
+  globalThis.fetch = async (input, init) => {
     const url = String(input);
     const currentOffer = { ...offer, status, departureAt };
     const currentParticipation = { ...participation, status: participationStatus, seatCount };
+    if (url.endsWith(`/participations/${participation.id}/cancel`) && init?.method === "POST") {
+      calls++;
+      participationStatus = "CANCELLED";
+      return Response.json({ ...currentParticipation, status: participationStatus });
+    }
     if (url.endsWith("/map-location")) return Response.json(null);
     if (url.endsWith("/history"))
       return Response.json(
         { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
         { status: 404 },
       );
+    if (url.endsWith("/participations/me") && passenger) return Response.json(currentParticipation);
     if (url.endsWith("/participations/me"))
       return Response.json(
         { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
         { status: 404 },
+      );
+    if (url.endsWith("/manage") && (passenger || failOwnerRead))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_MANAGE_FORBIDDEN", message: "Owner access unavailable" } },
+        { status: failOwnerRead ? 503 : 403 },
       );
     if (url.endsWith("/manage"))
       return Response.json({
@@ -1025,6 +1042,26 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
     assert.ok(view.getByText("Mark Ride completed"));
+    fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    await waitFor(() => assert.ok(view.getByText("CANCELLED")));
+    assert.equal(view.queryByRole("button", { name: "Remove" }) === null, true);
+    assert.equal(calls, 1);
+    cleanup();
+
+    status = "OPEN";
+    departureAt = offer.departureAt;
+    participationStatus = "ACCEPTED";
+    passenger = true;
+    failOwnerRead = true;
+    view = mount();
+    await waitFor(() => assert.ok(view.getByRole("alert")));
+    assert.ok(view.getByText("Test destination"));
+    await waitFor(() => assert.ok(view.getByText("Authorized meeting point")));
+    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => assert.ok(view.getByText("CANCELLED")));
+    assert.equal(view.queryByText("Authorized meeting point") === null, true);
+    assert.equal(view.queryByRole("button", { name: "Cancel" }) === null, true);
+    assert.equal(calls, 2);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
@@ -1470,6 +1507,9 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
   });
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith("/rides/mine/responses")) {
+      return Response.json({ items: [], nextCursor: null });
+    }
     if (url.pathname.endsWith("/rides/mine")) {
       const offerCursor = url.searchParams.get("offerCursor");
       if (offerCursor) {
@@ -1651,5 +1691,124 @@ test("a private stadium point opens with an empty search, and moving its pin cle
     assert.deepEqual(confirmed, [{ latitude: 36.9, longitude: 10.3, label: "Stade Gate 9" }]);
   } finally {
     cleanup();
+  }
+});
+
+async function renderSignedOutOffer(options) {
+  const previousFetch = globalThis.fetch;
+  const { offer } = offerFixture();
+  const saved = { ...offer, availableSeats: options.availableSeats ?? 1 };
+  const writes = [];
+  const reads = { manage: 0 };
+  const unauthorized = () =>
+    Response.json({ error: { code: "AUTH_REQUIRED", message: "Sign in" } }, { status: 401 });
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if ((init?.method ?? "GET") !== "GET") {
+      writes.push(`${init.method} ${url}`);
+      return Response.json({}, { status: 201 });
+    }
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/manage")) {
+      reads.manage++;
+      return options.manage(reads.manage, unauthorized);
+    }
+    if (url.endsWith("/participations/me"))
+      return options.participation(reads.manage, unauthorized);
+    if (url.endsWith("/history") || url.endsWith("/origin"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith(`/${offer.id}`)) return Response.json(saved);
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      {
+        transport: {
+          baseUrl: "http://localhost",
+          authenticationHref: (returnTo) => `/auth?returnTo=${encodeURIComponent(returnTo)}`,
+        },
+      },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  return {
+    view,
+    offer,
+    writes,
+    done() {
+      cleanup();
+      globalThis.fetch = previousFetch;
+    },
+  };
+}
+
+const notOwner = () =>
+  Response.json({ error: { code: "RIDE_OFFER_MANAGE_FORBIDDEN", message: "No" } }, { status: 403 });
+const noParticipation = () =>
+  Response.json(
+    { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+    { status: 404 },
+  );
+
+test("a signed-out viewer of an open Offer with seats is offered Sign in that returns to the same Offer", async () => {
+  const t = await renderSignedOutOffer({
+    manage: (_n, unauthorized) => unauthorized(),
+    participation: (_n, unauthorized) => unauthorized(),
+  });
+  try {
+    await waitFor(() => assert.ok(t.view.getByText("Sign in to request a seat on this Ride.")));
+    assert.equal(
+      t.view.getByText("Sign in").getAttribute("href"),
+      `/auth?returnTo=${encodeURIComponent(`/rides/offers/${t.offer.id}`)}`,
+    );
+    assert.equal(t.view.queryByText(/not accepting new participation/), null);
+    assert.equal(t.view.queryByText("Seats requested"), null);
+    assert.deepEqual(t.writes, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("a temporary protected-read failure on an open Offer is not shown as signed out or closed, and Retry recovers", async () => {
+  const t = await renderSignedOutOffer({
+    manage: (attempt) =>
+      attempt === 1
+        ? Response.json(
+            { error: { code: "SERVICE_UNAVAILABLE", message: "Try later" } },
+            { status: 503 },
+          )
+        : notOwner(),
+    participation: () => noParticipation(),
+  });
+  try {
+    await waitFor(() =>
+      assert.ok(t.view.getByText(/seat request status could not be confirmed right now/)),
+    );
+    assert.equal(t.view.queryByText("Sign in"), null);
+    assert.equal(t.view.queryByText(/not accepting new participation/), null);
+    assert.equal(t.view.queryByText("Seats requested"), null);
+    fireEvent.click(t.view.getByText("Retry"));
+    await waitFor(() => assert.ok(t.view.getByText("Seats requested")));
+    assert.deepEqual(t.writes, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("only a full Offer is called closed, and it never offers Sign in", async () => {
+  const t = await renderSignedOutOffer({
+    availableSeats: 0,
+    manage: (_n, unauthorized) => unauthorized(),
+    participation: (_n, unauthorized) => unauthorized(),
+  });
+  try {
+    await waitFor(() => assert.ok(t.view.getByText(/not accepting new participation requests/)));
+    assert.equal(t.view.queryByText("Sign in"), null);
+  } finally {
+    t.done();
   }
 });

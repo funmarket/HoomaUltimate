@@ -25,6 +25,8 @@ import type {
   RideRequestForOwnerList,
   RideRequestStatus,
   RideDestinationInput,
+  RideEndpointPolicy,
+  RideMatchDayLeg,
   RideWaypoint,
   RidePickupInput,
 } from "@hooma/contracts/rides";
@@ -149,7 +151,7 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   },
 });
 
-const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+export const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   id: true,
   context: true,
   status: true,
@@ -164,6 +166,8 @@ const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   compensationCurrency: true,
   compensationBasis: true,
   note: true,
+  matchDayLeg: true,
+  endpointPolicy: true,
   expiresAt: true,
   createdAt: true,
   updatedAt: true,
@@ -176,8 +180,6 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   ...publicRideRequestSelect,
   customDestinationLatitude: true,
   customDestinationLongitude: true,
-  matchDayLeg: true,
-  endpointPolicy: true,
   pickupPlaceId: true,
   pickupEventId: true,
   pickupLocationLabel: true,
@@ -874,33 +876,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     readonly rideRequestId: string;
   }) {
     const row = await this.db.rideRequest.findFirst({
-      where: {
-        id: input.rideRequestId,
-        audienceScope: "COMMUNITY",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-        communityAudiences: {
-          some: {
-            community: {
-              status: "ACTIVE",
-              memberships: {
-                some: { userId: input.viewerUserId, leftAt: null },
-              },
-            },
-          },
-        },
-        requester: {
-          communityMemberships: {
-            some: {
-              leftAt: null,
-              community: {
-                status: "ACTIVE",
-                rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } },
-              },
-            },
-          },
-        },
-      },
+      where: communityRequestAudienceWhere(input),
       select: { requesterUserId: true },
     });
     return row ? { requesterUserId: row.requesterUserId } : null;
@@ -1251,7 +1227,7 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
   };
 }
 
-function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
+export function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideRequest {
   return {
     id: row.id,
     context: row.context,
@@ -1262,6 +1238,8 @@ function serializePublicRideRequest(row: PublicRideRequestRow): PublicRideReques
     passengerCount: row.passengerCount,
     compensationTerms: serializeRequestCompensation(row),
     note: row.note,
+    matchDayLeg: row.matchDayLeg ?? null,
+    endpointPolicy: row.endpointPolicy ?? null,
     expiresAt: row.expiresAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -1277,8 +1255,8 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
       row.pickupLatitude,
       row.pickupLongitude,
     ),
-    matchDayLeg: row.matchDayLeg,
-    endpointPolicy: row.endpointPolicy,
+    matchDayLeg: row.matchDayLeg ?? null,
+    endpointPolicy: row.endpointPolicy ?? null,
     pickupPlaceId: row.pickupPlaceId,
     pickupEventId: row.pickupEventId,
     requesterUserId: row.requesterUserId,
@@ -1502,7 +1480,44 @@ async function lockRideOffer(
   return rows[0] ?? null;
 }
 
-async function lockRideRequest(
+/**
+ * The single Community audience rule for a Request: it is open and unexpired, targets an active
+ * Community the viewer belongs to, and its requester still belongs to an active targeted Community.
+ */
+export function communityRequestAudienceWhere(input: {
+  readonly viewerUserId: string;
+  readonly rideRequestId: string;
+}): Prisma.RideRequestWhereInput {
+  return {
+    id: input.rideRequestId,
+    audienceScope: "COMMUNITY",
+    status: "OPEN",
+    expiresAt: { gt: new Date() },
+    communityAudiences: {
+      some: {
+        community: {
+          status: "ACTIVE",
+          memberships: {
+            some: { userId: input.viewerUserId, leftAt: null },
+          },
+        },
+      },
+    },
+    requester: {
+      communityMemberships: {
+        some: {
+          leftAt: null,
+          community: {
+            status: "ACTIVE",
+            rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } },
+          },
+        },
+      },
+    },
+  };
+}
+
+export async function lockRideRequest(
   tx: Prisma.TransactionClient,
   rideRequestId: string,
 ): Promise<{
@@ -1510,6 +1525,9 @@ async function lockRideRequest(
   readonly requesterUserId: string;
   readonly status: RideRequestStatus;
   readonly expiresAt: Date;
+  readonly audienceScope: "GLOBAL" | "COMMUNITY";
+  readonly matchDayLeg: RideMatchDayLeg | null;
+  readonly endpointPolicy: RideEndpointPolicy | null;
 } | null> {
   const rows = await tx.$queryRaw<
     Array<{
@@ -1517,9 +1535,12 @@ async function lockRideRequest(
       requesterUserId: string;
       status: RideRequestStatus;
       expiresAt: Date;
+      audienceScope: "GLOBAL" | "COMMUNITY";
+      matchDayLeg: RideMatchDayLeg | null;
+      endpointPolicy: RideEndpointPolicy | null;
     }>
   >(
-    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt", "audienceScope" AS "audienceScope", "matchDayLeg" AS "matchDayLeg", "endpointPolicy" AS "endpointPolicy" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
   );
   return rows[0] ?? null;
 }

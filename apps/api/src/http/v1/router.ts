@@ -17,6 +17,7 @@ import { createRequestMemberRouter } from "../../modules/requests/http/request.r
 import { createRideCommunityInteractionRouter } from "../../modules/rides/http/ride-community-interaction.routes.js";
 import { createLocationMemberRouter } from "../../modules/geolocation/http/location.routes.js";
 import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js";
+import { createRideRequestResponseRouter } from "../../modules/rides/http/ride-request-response.routes.js";
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
 import { createGearUpMemberRouter } from "../../modules/gear-up/http/gear-up.routes.js";
@@ -126,6 +127,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use("/rides", createRideMemberRouter(container.rideService));
+  router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
   router.use(
     "/rides",
     createRideCommunityInteractionRouter(container.rideCommunityInteractionService),

@@ -36,6 +36,7 @@ import type { UserPresentationReader } from "../../identity/application/user-pre
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import { RidePolicyError } from "../domain/ride-policy.js";
+import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
 import type {
   RideMeetingPointRepository,
   RideOfferCreateRecord,
@@ -453,7 +454,15 @@ export class RideService {
     return this.setRequestStatus(requesterUserId, rideRequestId, "CANCELLED");
   }
 
-  matchRequest(requesterUserId: string, rideRequestId: string) {
+  async matchRequest(requesterUserId: string, rideRequestId: string) {
+    const request = await this.requireRequestOwner(requesterUserId, rideRequestId);
+    // Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver.
+    if (isDriverSelectionRequest(request)) {
+      throw new RideError(
+        "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
+        "This Ride request is matched by selecting a responding driver",
+      );
+    }
     return this.setRequestStatus(requesterUserId, rideRequestId, "MATCHED");
   }
 

@@ -6,6 +6,7 @@ import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
 } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride repository integration tests");
@@ -13,6 +14,7 @@ if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride repository 
 const db = getDatabaseClient();
 const offerRepository = new PrismaRideOfferRepository(db);
 const requestRepository = new PrismaRideRequestRepository(db);
+const responseRepository = new PrismaRideRequestResponseRepository(db);
 
 test("Ride owner can save and reload a confirmed custom destination without exposing it in the public DTO", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
@@ -595,6 +597,163 @@ test("Ride cash compensation currency is enforced by PostgreSQL constraints", as
     await db.rideOffer.deleteMany({ where: { id: { in: [validOfferId, invalidOfferId] } } });
     await db.rideRequest.deleteMany({ where: { id: { in: [validRequestId, invalidRequestId] } } });
     await db.user.deleteMany({ where: { id: { in: [driver.id, requester.id] } } });
+  }
+});
+
+test("Request driver responses: one response per driver and exactly one winner under competing Accepts", async () => {
+  const requester = await db.user.create({ data: {} });
+  const drivers = await Promise.all([1, 2, 3].map(() => db.user.create({ data: {} })));
+  const request = await requestRepository.create(requester.id, {
+    destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+    note: null,
+  });
+  try {
+    await db.rideRequest.update({
+      where: { id: request.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    const submitted = await Promise.all(
+      drivers.map((driver) =>
+        responseRepository.submit({ rideRequestId: request.id, driverUserId: driver.id }),
+      ),
+    );
+    const repeated = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: drivers[0].id,
+    });
+    assert.equal(repeated.id, submitted[0].id);
+    assert.equal(
+      await db.rideRequestDriverResponse.count({ where: { rideRequestId: request.id } }),
+      3,
+    );
+    await assert.rejects(
+      responseRepository.submit({ rideRequestId: request.id, driverUserId: requester.id }),
+      { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
+    );
+
+    const decisions = await Promise.allSettled(
+      submitted.map((response) =>
+        responseRepository.decide({
+          rideRequestId: request.id,
+          responseId: response.id,
+          requesterUserId: requester.id,
+          decision: "ACCEPTED",
+        }),
+      ),
+    );
+    assert.equal(decisions.filter((decision) => decision.status === "fulfilled").length, 1);
+    const stored = await db.rideRequestDriverResponse.findMany({
+      where: { rideRequestId: request.id },
+    });
+    assert.equal(stored.filter((response) => response.status === "ACCEPTED").length, 1);
+    assert.equal(stored.filter((response) => response.status === "REJECTED").length, 2);
+    assert.equal(
+      (await requestRepository.getForRequester(request.id, requester.id))?.status,
+      "MATCHED",
+    );
+    const other = submitted.find(
+      (response) => response.id !== stored.find((r) => r.status === "ACCEPTED")?.id,
+    );
+    await assert.rejects(
+      responseRepository.decide({
+        rideRequestId: request.id,
+        responseId: other?.id ?? "",
+        requesterUserId: requester.id,
+        decision: "ACCEPTED",
+      }),
+    );
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: request.id } });
+    await db.rideRequest.deleteMany({ where: { id: request.id } });
+    await db.user.deleteMany({
+      where: { id: { in: [requester.id, ...drivers.map((d) => d.id)] } },
+    });
+  }
+});
+
+test("Community Request replies need Request visibility, and selecting a saved reply ignores later membership changes", async () => {
+  const requester = await db.user.create({ data: {} });
+  const [member, leaver] = await Promise.all([1, 2].map(() => db.user.create({ data: {} })));
+  const community = await db.community.create({
+    data: { slug: `drive-b-${requester.id}`, name: "Drive B", createdByUserId: requester.id },
+  });
+  let requestId: string | undefined;
+  try {
+    await db.communityMembership.createMany({
+      data: [requester, member, leaver].map((user) => ({
+        communityId: community.id,
+        userId: user.id,
+      })),
+    });
+    const request = await requestRepository.create(requester.id, {
+      destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+      pickupAreaLabel: "Ariana",
+      desiredDepartureAt: futureDate(90).toISOString(),
+      passengerCount: 1,
+      expiresAt: futureDate(30).toISOString(),
+      note: null,
+      audience: { scope: "COMMUNITY", selection: "ONE", communityId: community.id },
+    });
+    requestId = request.id;
+    await db.rideRequest.update({
+      where: { id: request.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    const pending = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: leaver.id,
+    });
+    await responseRepository.submit({ rideRequestId: request.id, driverUserId: member.id });
+
+    // A driver who cannot see the Community Request cannot reply.
+    const outsider = await db.user.create({ data: {} });
+    try {
+      await assert.rejects(
+        responseRepository.submit({ rideRequestId: request.id, driverUserId: outsider.id }),
+        { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
+      );
+    } finally {
+      await db.user.deleteMany({ where: { id: outsider.id } });
+    }
+
+    // After a reply is saved, leaving the Community does not block the owner's decision.
+    await db.communityMembership.updateMany({
+      where: { communityId: community.id, userId: leaver.id },
+      data: { leftAt: new Date() },
+    });
+    const selected = await responseRepository.decide({
+      rideRequestId: request.id,
+      responseId: pending.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+    assert.equal(selected.status, "ACCEPTED");
+    assert.equal(
+      (await db.rideRequest.findUniqueOrThrow({ where: { id: request.id } })).status,
+      "MATCHED",
+    );
+    const saved = await db.rideRequestDriverResponse.findMany({
+      where: { rideRequestId: request.id },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.deepEqual(
+      saved.map((row) => [row.driverUserId, row.status]),
+      [
+        [leaver.id, "ACCEPTED"],
+        [member.id, "REJECTED"],
+      ],
+    );
+  } finally {
+    if (requestId) {
+      await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: requestId } });
+      await db.rideRequest.deleteMany({ where: { id: requestId } });
+    }
+    await db.community.deleteMany({ where: { id: community.id } });
+    await db.user.deleteMany({ where: { id: { in: [requester.id, member.id, leaver.id] } } });
   }
 });
 

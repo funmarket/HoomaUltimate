@@ -1,0 +1,372 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+const at = "2026-12-01T10:00:00.000Z";
+const response = (status: string) => ({
+  id: "response-1",
+  rideRequestId: "request-1",
+  status,
+  createdAt: at,
+  respondedAt: null,
+});
+
+async function setup() {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+  for (const [key, value] of Object.entries({
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+  }))
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const testing = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RideRequestResponsePanel, RideMineResponseCard } =
+    await import("../packages/frontend/src/rides/RideRequestResponses");
+  const wrap = (child: unknown) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      child as never,
+    );
+  return { React, wrap, RideRequestResponsePanel, RideMineResponseCard, ...testing };
+}
+
+type ResponsePanelProps = Parameters<
+  Awaited<ReturnType<typeof setup>>["RideRequestResponsePanel"]
+>[0];
+
+function withParentRefresh(
+  t: Awaited<ReturnType<typeof setup>>,
+  props: Omit<ResponsePanelProps, "refreshToken" | "onChanged">,
+) {
+  function Parent() {
+    const [refreshToken, setRefreshToken] = t.React.useState(0);
+    return t.React.createElement(t.RideRequestResponsePanel, {
+      ...props,
+      refreshToken,
+      onChanged: () => setRefreshToken((value) => value + 1),
+    });
+  }
+  return t.wrap(t.React.createElement(Parent));
+}
+
+test("a driver offers a lift and reads the saved pending response back", async () => {
+  const t = await setup();
+  const calls: string[] = [];
+  let saved = false;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push(`${init?.method ?? "GET"} ${url.replace("http://api.test/api/v1/rides", "")}`);
+    if (init?.method === "POST") {
+      saved = true;
+      return json(response("OFFERED"), 201);
+    }
+    return json(
+      saved
+        ? { response: response("OFFERED"), canRespond: false }
+        : { response: null, canRespond: true },
+    );
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: false, canDecide: false }),
+    );
+    t.fireEvent.click(await view.findByText("Offer a lift"));
+    await view.findByText("Pending");
+    assert.ok(calls.includes("POST /requests/request-1/responses"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the Request owner accepts a responding driver through the existing Request owner endpoint", async () => {
+  const t = await setup();
+  const calls: string[] = [];
+  let accepted = false;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (init?.method === "POST") {
+      calls.push(url.replace("http://api.test/api/v1/rides", ""));
+      accepted = true;
+      return json(response("ACCEPTED"));
+    }
+    return json({
+      items: [
+        {
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+    });
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
+    );
+    await view.findByText("Sami (@sami)");
+    t.fireEvent.click(view.getByText("Accept"));
+    await view.findByText("Selected driver");
+    assert.equal(Boolean(view.queryByText("Accept")), false);
+    assert.deepEqual(calls, ["/requests/request-1/responses/response-1/accept"]);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a late owner read cannot restore actions after the current read fails", async () => {
+  const t = await setup();
+  let calls = 0;
+  let finishObsolete!: (value: Response) => void;
+  const obsolete = new Promise<Response>((resolve) => {
+    finishObsolete = resolve;
+  });
+  const open = json({
+    items: [
+      {
+        ...response("OFFERED"),
+        driver: { displayName: "Sami", username: "sami", photoUrl: null },
+      },
+    ],
+  });
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return open;
+    if (calls === 2) return obsolete;
+    return json({ error: { message: "Access no longer confirmed" } }, 403);
+  };
+  const panel = (refreshToken: number) =>
+    t.wrap(
+      t.React.createElement(t.RideRequestResponsePanel, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: true,
+        refreshToken,
+        onChanged: () => undefined,
+      }),
+    );
+  try {
+    const view = t.render(panel(0));
+    await view.findByText("Accept");
+    view.rerender(panel(1));
+    await t.waitFor(() => assert.equal(calls, 2));
+    view.rerender(panel(2));
+    await view.findByText("Retry");
+    await t.act(async () =>
+      finishObsolete(json({ items: [{ ...response("OFFERED"), driver: null }] })),
+    );
+    assert.equal(Boolean(view.queryByText("Accept")), false);
+    assert.equal(Boolean(view.queryByText("Sami (@sami)")), false);
+    assert.equal(Boolean(view.queryByText("HOOMA driver")), false);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("My Rides keeps the response outcome separate from the Request state", async () => {
+  const t = await setup();
+  const request = (status: string, expiresAt: string) => ({
+    id: "request-1",
+    context: "MATCHDAY",
+    status,
+    destination: { type: "CUSTOM", label: "Stadium" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: at,
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    note: null,
+    expiresAt,
+    createdAt: at,
+    updatedAt: at,
+  });
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  try {
+    const expired = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("ACCEPTED"),
+          request: request("MATCHED", at),
+          detailHref: null,
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(expired.getByText(/Accepted · Request expired/));
+    assert.equal(expired.container.querySelector("a"), null);
+    t.cleanup();
+    const open = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: "/rides/requests/request-1",
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(open.getByText(/Pending · Request open/));
+    assert.equal(
+      open.container.querySelector("a")?.getAttribute("href"),
+      "/rides/requests/request-1",
+    );
+    t.cleanup();
+
+    // Community history opens only through the server-decided Community context.
+    const community = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: "/rides/requests/request-1?community=community-1",
+        } as never,
+        now,
+      }),
+    );
+    assert.equal(
+      community.container.querySelector("a")?.getAttribute("href"),
+      "/rides/requests/request-1?community=community-1",
+    );
+    t.cleanup();
+
+    // No authorized context: the saved response stays visible without a broken link.
+    const noContext = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: null,
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(noContext.getByText(/Pending · Request open/));
+    assert.equal(noContext.container.querySelector("a"), null);
+    t.cleanup();
+
+    // The saved direction comes from stored enums, and a pending response on a closed Request says so.
+    const closed = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: {
+            ...request("CANCELLED", "2026-12-03T00:00:00.000Z"),
+            matchDayLeg: "TO_GAME",
+            endpointPolicy: null,
+          },
+          detailHref: null,
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(closed.getByText("Match Day · Ride to the game"));
+    assert.ok(closed.getByText(/Pending · Request cancelled/));
+    assert.ok(closed.getByText("No decision is pending from you now"));
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("the owner reads every driver response through the cursor, without duplicates", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const row = (id: string, status = "OFFERED") => ({
+    ...response(status),
+    id,
+    driver: { displayName: `Driver ${id}`, username: id, photoUrl: null },
+  });
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    urls.push(url);
+    return url.includes("cursor=response-2")
+      ? json({ items: [row("response-2"), row("response-3")], nextCursor: null })
+      : json({ items: [row("response-1"), row("response-2")], nextCursor: "response-2" });
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
+    );
+    await t.waitFor(() => assert.ok(view.getByText(/Driver response-1/)));
+    assert.equal(view.queryByText(/Driver response-3/), null);
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await t.waitFor(() => assert.ok(view.getByText(/Driver response-3/)));
+    assert.equal(view.getAllByText(/Driver response-2/).length, 1);
+    assert.equal(view.queryByText("Show more drivers"), null);
+    assert.ok(urls.some((url) => url.includes("cursor=response-2")));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a refresh keeps the pages the owner loaded and a late page cannot extend a newer view", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const row = (id: string) => ({
+    ...response("OFFERED"),
+    id,
+    driver: { displayName: `Driver ${id}`, username: id, photoUrl: null },
+  });
+  let finishLatePage: (value: Response) => void = () => undefined;
+  const latePage = new Promise<Response>((resolve) => {
+    finishLatePage = resolve;
+  });
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes("cursor=c2")) return latePage;
+    if (url.includes("cursor=c1")) return json({ items: [row("r2")], nextCursor: "c2" });
+    return json({ items: [row("r1")], nextCursor: "c1" });
+  };
+  // One provider and one transport for the whole test, as in the app; the parent drives the refresh.
+  let refresh: () => void = () => undefined;
+  function Parent() {
+    const [refreshToken, setRefreshToken] = t.React.useState(0);
+    refresh = () => setRefreshToken((value) => value + 1);
+    return t.React.createElement(t.RideRequestResponsePanel, {
+      requestId: "request-1",
+      owner: true,
+      canDecide: true,
+      refreshToken,
+      onChanged: refresh,
+    });
+  }
+  try {
+    const view = t.render(t.wrap(t.React.createElement(Parent)));
+    await view.findByText(/Driver r1/);
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await view.findByText(/Driver r2/);
+
+    // Page three is requested, then the periodic refresh starts before it answers.
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await t.waitFor(() => assert.ok(urls.some((url) => url.includes("cursor=c2"))));
+    await t.act(async () => refresh());
+    await t.waitFor(() => assert.equal(urls.filter((url) => !url.includes("cursor")).length, 2));
+
+    // The refresh re-walks the pages already loaded instead of falling back to page one.
+    await view.findByText(/Driver r2/);
+    assert.ok(view.getByText(/Driver r1/));
+
+    await t.act(async () => finishLatePage(json({ items: [row("r3")], nextCursor: null })));
+    assert.equal(view.queryByText(/Driver r3/), null);
+    assert.ok(view.getByText("Show more drivers"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});

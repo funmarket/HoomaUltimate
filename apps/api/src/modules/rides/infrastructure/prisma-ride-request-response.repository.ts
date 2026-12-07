@@ -1,0 +1,285 @@
+import type { PrismaClient } from "@hooma/database";
+import type {
+  RideMineResponseList,
+  RideMineResponseListQuery,
+  RideRequestResponse,
+  RideRequestResponseOwnerListQuery,
+  RideRequestResponseStatus,
+} from "@hooma/contracts/ride-request-responses";
+import type {
+  RideRequestResponsePage,
+  RideRequestResponseRepository,
+  RideRespondableRequest,
+} from "../application/ride-request-response.repository.js";
+import { RideError } from "../domain/ride-error.js";
+import { assertRideRequestStatusTransition } from "../domain/ride-policy.js";
+import {
+  canTransitionRideRequestResponseStatus,
+  isDriverSelectionRequest,
+} from "../domain/ride-request-response-policy.js";
+import {
+  communityRequestAudienceWhere,
+  lockRideRequest,
+  publicRideRequestSelect,
+  serializePublicRideRequest,
+} from "./prisma-ride.repository.js";
+
+const responseSelect = {
+  id: true,
+  rideRequestId: true,
+  driverUserId: true,
+  status: true,
+  createdAt: true,
+  respondedAt: true,
+} as const;
+
+type ResponseRow = {
+  readonly id: string;
+  readonly rideRequestId: string;
+  readonly driverUserId: string;
+  readonly status: RideRequestResponseStatus;
+  readonly createdAt: Date;
+  readonly respondedAt: Date | null;
+};
+
+function serializeResponse(row: ResponseRow): RideRequestResponse {
+  return {
+    id: row.id,
+    rideRequestId: row.rideRequestId,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    respondedAt: row.respondedAt?.toISOString() ?? null,
+  };
+}
+
+export class PrismaRideRequestResponseRepository implements RideRequestResponseRepository {
+  constructor(private readonly db: PrismaClient) {}
+
+  async getRespondableRequest(rideRequestId: string): Promise<RideRespondableRequest | null> {
+    return this.db.rideRequest.findUnique({
+      where: { id: rideRequestId },
+      select: {
+        id: true,
+        requesterUserId: true,
+        status: true,
+        expiresAt: true,
+        audienceScope: true,
+        matchDayLeg: true,
+        endpointPolicy: true,
+      },
+    });
+  }
+
+  async getForDriver(
+    rideRequestId: string,
+    driverUserId: string,
+  ): Promise<RideRequestResponse | null> {
+    const row = await this.db.rideRequestDriverResponse.findUnique({
+      where: { rideRequestId_driverUserId: { rideRequestId, driverUserId } },
+      select: responseSelect,
+    });
+    return row ? serializeResponse(row) : null;
+  }
+
+  async listForRequester(
+    rideRequestId: string,
+    requesterUserId: string,
+    query: RideRequestResponseOwnerListQuery,
+  ): Promise<RideRequestResponsePage | null> {
+    const owned = await this.db.rideRequest.findFirst({
+      where: { id: rideRequestId, requesterUserId },
+      select: { id: true },
+    });
+    if (!owned) return null;
+    const rows = await this.db.rideRequestDriverResponse.findMany({
+      where: { rideRequestId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      select: responseSelect,
+    });
+    return {
+      items: rows
+        .slice(0, query.limit)
+        .map((row) => ({ ...serializeResponse(row), driverUserId: row.driverUserId })),
+      nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
+    };
+  }
+
+  async listForDriver(
+    driverUserId: string,
+    query: RideMineResponseListQuery,
+  ): Promise<RideMineResponseList> {
+    const rows = await this.db.rideRequestDriverResponse.findMany({
+      where: { driverUserId },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: query.limit + 1,
+      ...(query.responseCursor ? { cursor: { id: query.responseCursor }, skip: 1 } : {}),
+      select: {
+        ...responseSelect,
+        rideRequest: { select: { ...publicRideRequestSelect, requesterUserId: true } },
+      },
+    });
+    const page = rows.slice(0, query.limit);
+    const items = await Promise.all(
+      page.map(async (row) => ({
+        ...serializeResponse(row),
+        request: serializePublicRideRequest(row.rideRequest),
+        detailHref: await this.detailHrefFor(row.rideRequest, driverUserId),
+      })),
+    );
+    return {
+      items,
+      nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * Where the driver may open this Request now. Only an open Request has a detail route. A Global one
+   * is public; a Community one needs a Community the driver and the requester are both active in, and
+   * with none there is no link rather than a guessed or broadened one.
+   */
+  private async detailHrefFor(
+    request: {
+      readonly id: string;
+      readonly status: string;
+      readonly expiresAt: Date;
+      readonly audienceScope: string;
+      readonly requesterUserId: string;
+    },
+    driverUserId: string,
+  ): Promise<string | null> {
+    if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
+    const base = `/rides/requests/${encodeURIComponent(request.id)}`;
+    if (request.audienceScope !== "COMMUNITY") return base;
+    const audience = await this.db.rideRequestCommunityAudience.findFirst({
+      where: {
+        rideRequestId: request.id,
+        community: {
+          status: "ACTIVE",
+          AND: [
+            { memberships: { some: { userId: driverUserId, leftAt: null } } },
+            { memberships: { some: { userId: request.requesterUserId, leftAt: null } } },
+          ],
+        },
+      },
+      orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
+      select: { communityId: true },
+    });
+    return audience ? `${base}?community=${encodeURIComponent(audience.communityId)}` : null;
+  }
+
+  async submit(input: {
+    readonly rideRequestId: string;
+    readonly driverUserId: string;
+  }): Promise<RideRequestResponse> {
+    return this.db.$transaction(async (tx) => {
+      const request = await lockRideRequest(tx, input.rideRequestId);
+      if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+
+      // A repeated submission returns the saved response and never reopens a declined one.
+      const existing = await tx.rideRequestDriverResponse.findUnique({
+        where: {
+          rideRequestId_driverUserId: {
+            rideRequestId: input.rideRequestId,
+            driverUserId: input.driverUserId,
+          },
+        },
+        select: responseSelect,
+      });
+      if (existing) return serializeResponse(existing);
+
+      // Fresh time after the lock wait, so a response cannot land after expiry.
+      const now = new Date();
+      if (request.requesterUserId === input.driverUserId || !isDriverSelectionRequest(request)) {
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_FORBIDDEN",
+          "This Ride request does not accept your response",
+        );
+      }
+      if (request.status !== "OPEN" || request.expiresAt <= now) {
+        throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "This Ride request is no longer open");
+      }
+
+      // A driver may reply only to an open Request they can already see: the existing Request visibility
+      // rule, which also judges expiry when it runs, immediately before the save.
+      if (request.audienceScope === "COMMUNITY") {
+        const visible = await tx.rideRequest.findFirst({
+          where: communityRequestAudienceWhere({
+            viewerUserId: input.driverUserId,
+            rideRequestId: input.rideRequestId,
+          }),
+          select: { id: true },
+        });
+        if (!visible) {
+          throw new RideError(
+            "RIDE_REQUEST_RESPONSE_FORBIDDEN",
+            "This Ride request does not accept your response",
+          );
+        }
+      }
+
+      const created = await tx.rideRequestDriverResponse.create({
+        data: { rideRequestId: input.rideRequestId, driverUserId: input.driverUserId },
+        select: responseSelect,
+      });
+      return serializeResponse(created);
+    });
+  }
+
+  async decide(input: {
+    readonly rideRequestId: string;
+    readonly responseId: string;
+    readonly requesterUserId: string;
+    readonly decision: "ACCEPTED" | "REJECTED";
+  }): Promise<RideRequestResponse> {
+    return this.db.$transaction(async (tx) => {
+      const request = await lockRideRequest(tx, input.rideRequestId);
+      if (!request || request.requesterUserId !== input.requesterUserId) {
+        throw new RideError("RIDE_REQUEST_MANAGE_FORBIDDEN", "Ride request owner access required");
+      }
+      const response = await tx.rideRequestDriverResponse.findFirst({
+        where: { id: input.responseId, rideRequestId: input.rideRequestId },
+        select: responseSelect,
+      });
+      if (!response) {
+        throw new RideError("RIDE_REQUEST_RESPONSE_NOT_FOUND", "Ride request response not found");
+      }
+
+      // Fresh time after the lock wait, so a selection cannot land after expiry.
+      const now = new Date();
+      if (request.status !== "OPEN" || request.expiresAt <= now) {
+        throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "This Ride request is no longer open");
+      }
+      if (!canTransitionRideRequestResponseStatus(response.status, input.decision)) {
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE",
+          "This response has already been decided",
+        );
+      }
+
+      const decided = await tx.rideRequestDriverResponse.update({
+        where: { id: response.id },
+        data: { status: input.decision, respondedAt: now },
+        select: responseSelect,
+      });
+      if (input.decision === "ACCEPTED") {
+        await tx.rideRequestDriverResponse.updateMany({
+          where: {
+            rideRequestId: input.rideRequestId,
+            status: "OFFERED",
+            id: { not: response.id },
+          },
+          data: { status: "REJECTED", respondedAt: now },
+        });
+        assertRideRequestStatusTransition(request.status, "MATCHED");
+        await tx.rideRequest.update({
+          where: { id: input.rideRequestId },
+          data: { status: "MATCHED" },
+          select: { id: true },
+        });
+      }
+      return serializeResponse(decided);
+    });
+  }
+}

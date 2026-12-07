@@ -270,6 +270,13 @@ enum RideParticipationStatus {
   COMPLETED
 }
 
+/// A driver's response to a published Ride Request. The Request owner selects at most one.
+enum RideRequestResponseStatus {
+  OFFERED
+  ACCEPTED
+  REJECTED
+}
+
 enum RideContext {
   MATCHDAY
   GENERAL
@@ -394,6 +401,7 @@ model User {
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
+  rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
   whistlesAuthored              WhistleMetadata[]
   notificationsReceived         UserNotification[]            @relation("UserNotificationRecipient")
   notificationsActed            UserNotification[]            @relation("UserNotificationActor")
@@ -1329,6 +1337,7 @@ model RideRequest {
   pickupPlace            Place?            @relation("RideRequestPickupPlace", fields: [pickupPlaceId], references: [id], onDelete: Restrict)
   pickupEvent            Event?            @relation("RideRequestPickupEvent", fields: [pickupEventId], references: [id], onDelete: Restrict)
   communityAudiences     RideRequestCommunityAudience[]
+  driverResponses        RideRequestDriverResponse[]
 
   @@index([audienceScope, status, expiresAt])
   @@index([context, status, desiredDepartureAt, id])
@@ -1349,6 +1358,23 @@ model RideRequestCommunityAudience {
 
   @@id([rideRequestId, communityId])
   @@index([communityId, rideRequestId])
+}
+
+/// One driver's saved response to one Ride Request. At most one response per Request is ACCEPTED
+/// (partial unique index in migration SQL). The selection also sets the Request to MATCHED.
+model RideRequestDriverResponse {
+  id            String                    @id @default(cuid())
+  rideRequestId String
+  driverUserId  String
+  status        RideRequestResponseStatus @default(OFFERED)
+  createdAt     DateTime                  @default(now())
+  respondedAt   DateTime?
+  rideRequest   RideRequest               @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
+  driver        User                      @relation("RideRequestDriverResponseDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
+
+  @@unique([rideRequestId, driverUserId])
+  @@index([rideRequestId, status, createdAt])
+  @@index([driverUserId, createdAt, id])
 }
 
 model RideParticipation {
