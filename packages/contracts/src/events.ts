@@ -1,15 +1,8 @@
 import { z } from "zod";
-import { locationReverseInputSchema } from "./geolocation.js";
-import type { GeographicCoordinates } from "./geolocation/coordinates.js";
+import { drivingDirectionsInputSchema, type DirectionsVenue } from "./geolocation.js";
 
-export const eventDirectionsInputSchema = z.object({ origin: locationReverseInputSchema }).strict();
-
-export type EventDirectionsVenue = {
-  readonly coordinates: GeographicCoordinates;
-  readonly label: string;
-  readonly address: string;
-  readonly routingAvailable: boolean;
-};
+export const eventDirectionsInputSchema = drivingDirectionsInputSchema;
+export type EventDirectionsVenue = DirectionsVenue;
 
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
 export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";

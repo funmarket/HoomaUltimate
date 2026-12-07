@@ -577,3 +577,44 @@ test("opt-in labels map taps and drag ends without letting a stale lookup replac
     cleanup();
   }
 });
+
+test("GPS-first discards an unconfirmed device point after permission loss", async () => {
+  const permission = new window.EventTarget();
+  permission.state = "granted";
+  Object.defineProperty(navigator, "permissions", {
+    configurable: true,
+    value: { query: async () => permission },
+  });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(success) {
+        success({ coords: { latitude: 36, longitude: 10, accuracy: 10 }, timestamp: Date.now() });
+      },
+    },
+  });
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      presentation: "gps-first",
+      initialLabel: "Meeting place",
+      searchLocations: async () => [],
+      onConfirm: () => assert.fail("A revoked draft cannot be confirmed"),
+      onCancel() {},
+    }),
+  );
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Use current location" }));
+    const confirm = view.getByRole("button", { name: "Confirm location" });
+    await waitFor(() => assert.equal(confirm.disabled, false));
+    await act(async () => {
+      permission.state = "denied";
+      permission.dispatchEvent(new window.Event("change"));
+    });
+    assert.equal(confirm.disabled, true);
+    assert.match(view.getByRole("alert").textContent, /Location permission changed/);
+  } finally {
+    cleanup();
+    Reflect.deleteProperty(navigator, "permissions");
+  }
+});

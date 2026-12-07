@@ -44,6 +44,26 @@ test("Athletes Calendar contracts accept a valid IANA timezone and bounded inter
   assert.equal(parsed.photoUrl, "https://images.example.test/evening-run.webp");
 });
 
+test("Calendar meeting-point updates distinguish omission from a clear and reject incomplete points", () => {
+  assert.equal(
+    athletesCalendarUpdateSchema.parse({ title: "Updated training" }).meetingPoint,
+    undefined,
+  );
+  assert.equal(athletesCalendarUpdateSchema.parse({ meetingPoint: null }).meetingPoint, null);
+  assert.deepEqual(
+    athletesCalendarUpdateSchema.parse({
+      meetingPoint: { latitude: 0, longitude: 10, label: " North entrance " },
+    }).meetingPoint,
+    { latitude: 0, longitude: 10, label: "North entrance" },
+  );
+  for (const meetingPoint of [
+    { latitude: 1, label: "Missing longitude" },
+    { latitude: 91, longitude: 10, label: "Out of range" },
+    { latitude: 1, longitude: 10, label: " " },
+  ])
+    assert.equal(athletesCalendarUpdateSchema.safeParse({ meetingPoint }).success, false);
+});
+
 test("Athletes Calendar contracts accept uploaded event media and reject two photo sources", () => {
   const parsed = athletesCalendarCreateSchema.parse({
     title: "Evening run",

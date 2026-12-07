@@ -12,6 +12,23 @@ export const locationReverseInputSchema = z
   })
   .strict();
 
+export const labeledGeographicPointSchema = locationReverseInputSchema.extend({
+  label: z.string().trim().min(1).max(240),
+});
+
+export type LabeledGeographicPoint = Readonly<z.infer<typeof labeledGeographicPointSchema>>;
+
+export type DirectionsVenue = {
+  readonly coordinates: Pick<LabeledGeographicPoint, "latitude" | "longitude">;
+  readonly label: string;
+  readonly address: string;
+  readonly routingAvailable: boolean;
+};
+
+export const drivingDirectionsInputSchema = z
+  .object({ origin: locationReverseInputSchema })
+  .strict();
+
 const locationText = z.string().trim().min(1).max(300);
 
 export const geocodedLocationSchema = locationReverseInputSchema.extend({

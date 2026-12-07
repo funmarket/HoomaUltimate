@@ -21,6 +21,7 @@ function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometr
 export function OsmRasterMap(props: OsmRasterMapProps) {
   const { latitude, longitude, label, routeGeometry } = props;
   const routeMode = Boolean(routeGeometry);
+  const tileFree = routeMode || props.tileFree === true;
   const latestProps = useRef(props);
   latestProps.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
         container: container.current,
         // A personal route can reveal the user's origin through third-party tile URLs.
         ...osmMapOptions,
-        style: routeMode ? tileFreeRouteStyle : osmRasterStyle,
+        style: tileFree ? tileFreeRouteStyle : osmRasterStyle,
         center: [initial.longitude, initial.latitude],
         zoom: 14,
         minZoom: 0,
@@ -107,7 +108,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [routeMode, retryKey]);
+  }, [routeMode, tileFree, retryKey]);
 
   useEffect(() => {
     const marker = markerInstance.current;
@@ -118,7 +119,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     element.setAttribute("aria-label", label);
     element.title = label;
     if (typeof map.jumpTo === "function") map.jumpTo({ center: [longitude, latitude] });
-  }, [latitude, longitude, label, routeMode]);
+  }, [latitude, longitude, label, routeMode, tileFree]);
 
   useEffect(() => {
     const geometry = routeGeometry;
@@ -168,7 +169,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       active = false;
       activeMap.off("load", updateRoute);
     };
-  }, [routeGeometry, routeMode, latitude, longitude, retryKey]);
+  }, [routeGeometry, routeMode, tileFree, latitude, longitude, retryKey]);
 
   if (mapError) {
     return (

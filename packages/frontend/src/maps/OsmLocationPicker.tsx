@@ -36,7 +36,10 @@ export function OsmLocationPicker({
   readonly preserveLabelOnMove?: boolean;
   readonly labelMaxLength?: number;
   readonly presentation?: "full" | "lite" | "gps-first";
-  readonly searchLocations: (query: string) => Promise<readonly LocationSearchResult[]>;
+  readonly searchLocations: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<readonly LocationSearchResult[]>;
   readonly lookupAddress?: (
     point: MapPoint,
     signal: AbortSignal,
@@ -48,12 +51,15 @@ export function OsmLocationPicker({
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
-  const selectRef = useRef<((point: MapPoint, candidateLabel?: string) => void) | null>(null);
+  const selectRef = useRef<
+    ((point: MapPoint, candidateLabel?: string, deviceFix?: boolean) => void) | null
+  >(null);
   const deviceLocation = useRef<DeviceLocationSession | null>(null);
   const selectionRequest = useRef<AbortController | null>(null);
   const activeRef = useRef(false);
   const selectionVersion = useRef(0);
   const confirmedVersion = useRef<number | null>(null);
+  const selectedFromDevice = useRef(false);
   const labelEditedSinceSelection = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(
     initial && isGeographicCoordinates(initial) ? initial : null,
@@ -80,7 +86,7 @@ export function OsmLocationPicker({
   }
 
   // Private callers do not supply address lookup. Public Place editors can opt in per session.
-  function selectPoint(next: MapPoint, candidateLabel?: string) {
+  function selectPoint(next: MapPoint, candidateLabel?: string, deviceFix = false) {
     if (!activeRef.current) return;
     const longitude =
       next.longitude < -180 || next.longitude > 180
@@ -92,6 +98,7 @@ export function OsmLocationPicker({
       return;
     }
     invalidateSelection();
+    selectedFromDevice.current = deviceFix;
     currentPoint.current = normalized;
     syncMarker(normalized);
     setPending(null);
@@ -126,7 +133,22 @@ export function OsmLocationPicker({
     activeRef.current = true;
     const session = createDeviceLocationSession(createBrowserDeviceLocation());
     deviceLocation.current = session;
+    const stopObserving = session.subscribePermission(() => {
+      const permission = session.getPermission();
+      if (!selectedFromDevice.current || (permission !== "DENIED" && permission !== "PROMPT"))
+        return;
+      selectedFromDevice.current = false;
+      invalidateSelection();
+      currentPoint.current = null;
+      markerRef.current?.remove?.();
+      markerRef.current = null;
+      setPoint(null);
+      setLabel("");
+      setPending(null);
+      setError("Location permission changed. Search for an address or choose a map point.");
+    });
     return () => {
+      stopObserving();
       invalidateSelection();
       session.dispose();
       deviceLocation.current = null;
@@ -207,8 +229,10 @@ export function OsmLocationPicker({
     setResults([]);
     setPending("search");
     const version = invalidateSelection();
+    const controller = new AbortController();
+    selectionRequest.current = controller;
     try {
-      const matches = await searchLocations(query);
+      const matches = await searchLocations(query, controller.signal);
       if (!activeRef.current || version !== selectionVersion.current) return;
       if (
         !Array.isArray(matches) ||
@@ -232,7 +256,10 @@ export function OsmLocationPicker({
             "Address search is unavailable. You can still choose a map point or use GPS.",
         );
     } finally {
-      if (activeRef.current && version === selectionVersion.current) setPending(null);
+      if (activeRef.current && version === selectionVersion.current) {
+        selectionRequest.current = null;
+        setPending(null);
+      }
     }
   }
 
@@ -270,7 +297,7 @@ export function OsmLocationPicker({
       return;
     }
     const next = result.location.coordinates;
-    selectRef.current?.(next);
+    selectRef.current?.(next, undefined, true);
     mapRef.current?.flyTo({ center: toGeoJsonPosition(next), zoom: 16 });
   }
 

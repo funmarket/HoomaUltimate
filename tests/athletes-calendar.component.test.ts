@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { registerHooks } from "node:module";
 import type { AthletesCalendarEntryView } from "@hooma/contracts/athletes";
 import { JSDOM } from "jsdom";
 
@@ -25,6 +26,26 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
   Object.defineProperty(globalThis, "FormData", {
     value: dom.window.FormData,
     configurable: true,
+  });
+
+  const mapImports = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier.endsWith(".css") || specifier.includes("?worker&url")) {
+        return { url: 'data:text/javascript,export default "/worker.js"', shortCircuit: true };
+      }
+      return next(specifier, context);
+    },
+  });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(success: PositionCallback) {
+        success({
+          coords: { latitude: 36.81, longitude: 10.18, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition);
+      },
+    },
   });
 
   const React = await import("react");
@@ -55,11 +76,12 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
       });
     }
 
-    if (method === "POST") {
+    if (method === "POST" || method === "PATCH") {
       const body = JSON.parse(String(init?.body ?? "{}")) as {
         title: string;
         description: string | null;
         location: string | null;
+        meetingPoint?: AthletesCalendarEntryView["meetingPoint"];
         startsAt: string;
         endsAt: string;
         timezone: string;
@@ -72,6 +94,8 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
         title: body.title,
         description: body.description,
         location: body.location,
+        meetingPoint:
+          body.meetingPoint === undefined ? (entries[0]?.meetingPoint ?? null) : body.meetingPoint,
         startsAt: body.startsAt,
         endsAt: body.endsAt,
         timezone: body.timezone,
@@ -116,6 +140,15 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
     fireEvent.change(title, { target: { value: "Evening training" } });
     assert.equal(title.value, "Evening training");
 
+    fireEvent.click(view.getByRole("button", { name: "Add meeting point" }));
+    fireEvent.click(await view.findByRole("button", { name: "Use current location" }));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "North gate" },
+    });
+    const confirm = view.getByRole("button", { name: "Confirm location" }) as HTMLButtonElement;
+    await waitFor(() => assert.equal(confirm.disabled, false));
+    assert.equal(view.queryByRole("region", { name: "Choose location on map" }), null);
+    fireEvent.click(confirm);
     fireEvent.click(view.getByRole("button", { name: "Save plan" }));
 
     await waitFor(() => assert.equal(requests.length, 1));
@@ -126,7 +159,20 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
 
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "Calendar" })));
     await waitFor(() => assert.ok(view.getByText("Evening training")));
+    assert.deepEqual((request.body as { meetingPoint: unknown }).meetingPoint, {
+      latitude: 36.81,
+      longitude: 10.18,
+      label: "North gate",
+    });
+    await view.findByText("Meeting point: North gate");
+    fireEvent.click(view.getByRole("button", { name: "Edit", exact: true }));
+    fireEvent.click(view.getByRole("button", { name: "Remove meeting point" }));
+    fireEvent.click(view.getByRole("button", { name: "Save plan" }));
+    await waitFor(() => assert.equal(requests.length, 2));
+    assert.equal((requests[1]?.body as { meetingPoint: unknown }).meetingPoint, null);
+    await waitFor(() => assert.equal(view.queryByText("Meeting point: North gate"), null));
   } finally {
+    mapImports.deregister();
     globalThis.fetch = originalFetch;
     cleanup();
     dom.window.close();

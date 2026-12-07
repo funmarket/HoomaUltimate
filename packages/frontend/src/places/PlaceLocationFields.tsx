@@ -171,10 +171,10 @@ function PlaceMapPicker({
         prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}
         preserveLabelOnMove
         labelMaxLength={300}
-        searchLocations={async (query) => {
+        searchLocations={async (query, signal) => {
           const [places, external] = await Promise.allSettled([
             loadCatalog(),
-            searchLocations(transport, query),
+            searchLocations(transport, query, signal),
           ]);
           const matches = reconcilePlaceLocations(
             places.status === "fulfilled" ? places.value : [],

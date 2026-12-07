@@ -1,3 +1,4 @@
+import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import {
   ATHLETES_PHOTO_CONTENT_TYPES,
   ATHLETES_PHOTO_MAX_BYTES,
@@ -22,6 +23,7 @@ import {
   shiftMonth,
   todayKey,
 } from "./athletes-calendar-time";
+import { MeetingPointDirections, MeetingPointEditor } from "./AthletesMeetingPoint";
 import { useAthletesCalendar } from "./useAthletesCalendar";
 
 type Props = {
@@ -33,6 +35,7 @@ type EntryForm = {
   title: string;
   description: string;
   location: string;
+  meetingPoint?: LabeledGeographicPoint | null;
   photoUrl: string;
   startsAt: string;
   endsAt: string;
@@ -192,6 +195,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
         title: String(data.get("title") ?? "").trim(),
         description: String(data.get("description") ?? "").trim() || null,
         location: String(data.get("location") ?? "").trim() || null,
+        ...(draft.meetingPoint !== undefined ? { meetingPoint: draft.meetingPoint } : {}),
         startsAt: localInputToIso(String(data.get("startsAt") ?? "")),
         endsAt: localInputToIso(String(data.get("endsAt") ?? "")),
         timezone,
@@ -384,6 +388,18 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
               {entry.location ? (
                 <span className="athletes-calendar__address">{entry.location}</span>
               ) : null}
+              {entry.meetingPoint ? (
+                <>
+                  <p>Meeting point: {entry.meetingPoint.label}</p>
+                  {!entry.cancelledAt ? (
+                    <MeetingPointDirections
+                      key={`${entry.id}:${entry.updatedAt}`}
+                      communityId={athletesCommunityId}
+                      entryId={entry.id}
+                    />
+                  ) : null}
+                </>
+              ) : null}
               {entry.description ? <p>{entry.description}</p> : null}
               {entry.cancelledAt ? (
                 <span className="athletes-calendar__cancelled">Cancelled</span>
@@ -501,6 +517,15 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
               defaultValue={draft.location}
             />
           </label>
+          <MeetingPointEditor
+            point={
+              draft.meetingPoint === undefined
+                ? (editingEntry?.meetingPoint ?? null)
+                : draft.meetingPoint
+            }
+            disabled={busy}
+            onChange={(meetingPoint) => setDraft((current) => ({ ...current, meetingPoint }))}
+          />
           <label>
             Event photo link
             <input

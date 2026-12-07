@@ -5,6 +5,7 @@ export interface OsmRasterMapProps {
   readonly latitude: number;
   readonly longitude: number;
   readonly label: string;
+  readonly tileFree?: boolean;
   readonly failureFallback?: ReactNode;
   readonly routeGeometry?: DrivingRoute["geometry"];
 }
