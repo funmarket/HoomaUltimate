@@ -121,4 +121,9 @@ export interface RideMeetingPointRepository {
     readonly participationId: string;
     readonly viewerUserId: string;
   }): Promise<RideMeetingPoint | null>;
+  /** The driver or accepted passenger of a live accepted participation; nobody else. */
+  canUseParticipationCoordination(input: {
+    readonly participationId: string;
+    readonly viewerUserId: string;
+  }): Promise<boolean>;
 }

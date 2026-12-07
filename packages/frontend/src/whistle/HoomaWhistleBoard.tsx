@@ -11,7 +11,7 @@ const WHISTLE_ACTIVE_REFRESH_INTERVAL_MS = 10_000;
 const WHISTLE_QUIET_REFRESH_INTERVAL_MS = 30_000;
 const WHISTLE_HIDDEN_REFRESH_INTERVAL_MS = 60_000;
 
-type BoardContext = "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE";
+type BoardContext = "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE" | "RIDE_PARTICIPATION";
 
 type WhistleBoardProps = {
   readonly contextType: BoardContext;
@@ -79,7 +79,9 @@ function WhistleBoard({
             ? cursor
               ? api.whistles.ride(contextId, cursor)
               : api.whistles.ride(contextId)
-            : listEventWhistles(transport, contextId, cursor),
+            : contextType === "RIDE_PARTICIPATION"
+              ? api.whistles.rideParticipation(contextId, cursor)
+              : listEventWhistles(transport, contextId, cursor),
     [api, contextId, contextType, transport],
   );
 
@@ -93,7 +95,10 @@ function WhistleBoard({
         setError("");
       } catch (reason) {
         if (
-          (contextType === "EVENT" || contextType === "ATHLETES" || contextType === "RIDE") &&
+          (contextType === "EVENT" ||
+            contextType === "ATHLETES" ||
+            contextType === "RIDE" ||
+            contextType === "RIDE_PARTICIPATION") &&
           reason instanceof HoomaApiError &&
           (reason.status === 401 || reason.status === 403)
         ) {
@@ -160,6 +165,8 @@ function WhistleBoard({
         await api.whistles.sendToAthletes(contextId, body);
       } else if (contextType === "RIDE") {
         await api.whistles.sendToRide(contextId, body);
+      } else if (contextType === "RIDE_PARTICIPATION") {
+        await api.whistles.sendToRideParticipation(contextId, body);
       } else {
         await sendEventWhistle(transport, contextId, body);
       }
@@ -173,7 +180,10 @@ function WhistleBoard({
   }
 
   if (
-    (contextType === "EVENT" || contextType === "ATHLETES" || contextType === "RIDE") &&
+    (contextType === "EVENT" ||
+      contextType === "ATHLETES" ||
+      contextType === "RIDE" ||
+      contextType === "RIDE_PARTICIPATION") &&
     !loading &&
     !authorized
   )
@@ -298,6 +308,23 @@ export function RideWhistleBoard({
       emptyTitle="Quiet on this Ride request."
       emptyText="Whistles here stay attached to this exact Ride request."
       canCompose={canCompose}
+    />
+  );
+}
+
+/** The private Whistle of one accepted Offer participation: its driver and accepted passenger only. */
+export function RideParticipationWhistleBoard({
+  participationId,
+}: {
+  readonly participationId: string;
+}) {
+  return (
+    <WhistleBoard
+      contextType="RIDE_PARTICIPATION"
+      contextId={participationId}
+      eyebrow="RIDE · PRIVATE"
+      emptyTitle="No messages yet."
+      emptyText="Only the driver and this accepted passenger can read this."
     />
   );
 }

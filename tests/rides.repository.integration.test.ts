@@ -411,8 +411,214 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     assert.equal(driverView?.label, meetingPoint.label);
     assert.equal(passengerView?.label, meetingPoint.label);
     assert.equal(outsiderView, null);
+
+    // The private Whistle of this participation follows the same parties and the same liveness rule.
+    const pendingOther = await db.rideParticipation.create({
+      data: {
+        rideOfferId: fixture.offer.id,
+        passengerUserId: fixture.passengers[1]!.id,
+        seatCount: 1,
+      },
+    });
+    const canUse = (participationId: string, viewerUserId: string) =>
+      offerRepository.canUseParticipationCoordination({ participationId, viewerUserId });
+    assert.equal(await canUse(request.id, fixture.driver.id), true);
+    assert.equal(await canUse(request.id, fixture.passengers[0]!.id), true);
+    assert.equal(await canUse(request.id, fixture.passengers[1]!.id), false);
+    assert.equal(await canUse(pendingOther.id, fixture.driver.id), false);
+    assert.equal(await canUse(pendingOther.id, fixture.passengers[1]!.id), false);
+    assert.equal(await canUse("missing-participation", fixture.driver.id), false);
+
+    await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "CANCELLED");
+    assert.equal(await canUse(request.id, fixture.driver.id), false);
+    assert.equal(await canUse(request.id, fixture.passengers[0]!.id), false);
   } finally {
     await cleanupRideFixture(fixture);
+  }
+});
+
+test("Accepted seats keep private coordination past pickup until completion or cancellation, and never block expiry of abandoned Offers", async () => {
+  const late = await db.user.create({ data: {} });
+  const completeFlow = await createRideFixture({ totalSeats: 1, passengerCount: 2 });
+  const cancelFlow = await createRideFixture({ totalSeats: 2, passengerCount: 2 });
+  const abandoned = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
+  const crowdDriver = await db.user.create({ data: {} });
+  const crowdPassenger = await db.user.create({ data: {} });
+  const crowdOfferIds: string[] = [];
+  const canUse = (participationId: string, viewerUserId: string) =>
+    offerRepository.canUseParticipationCoordination({ participationId, viewerUserId });
+  const request = async (fixture: RideFixture, passenger: number) => {
+    const requested = await offerRepository.requestParticipation(
+      fixture.offer.id,
+      fixture.passengers[passenger]!.id,
+      { seatCount: 1 },
+    );
+    assert.ok(requested);
+    return requested.id;
+  };
+  const accept = async (fixture: RideFixture, participationId: string) => {
+    const accepted = await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId,
+      actorUserId: fixture.driver.id,
+      status: "ACCEPTED",
+    });
+    assert.equal(accepted?.status, "ACCEPTED");
+  };
+  const pickupPassed = (...offerIds: string[]) =>
+    db.rideOffer.updateMany({
+      where: { id: { in: offerIds } },
+      data: { departureAt: new Date(Date.now() - 1_000) },
+    });
+
+  try {
+    // Complete flow: one accepted seat (Offer becomes FULL) and one pending request.
+    const pendingId = await request(completeFlow, 1);
+    const seatId = await request(completeFlow, 0);
+    await accept(completeFlow, seatId);
+    // Cancel flow: two accepted seats.
+    const firstSeatId = await request(cancelFlow, 0);
+    const secondSeatId = await request(cancelFlow, 1);
+    await accept(cancelFlow, firstSeatId);
+    await accept(cancelFlow, secondSeatId);
+    // Abandoned Offer: pending request only, no accepted seat.
+    const abandonedPendingId = await request(abandoned, 0);
+    // 101 older Offers that each keep an accepted seat: more than one Worker batch (100).
+    for (let index = 0; index < 101; index++) {
+      const crowdOffer = await offerRepository.create(crowdDriver.id, {
+        destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+        originAreaLabel: "Lac 2",
+        departureAt: futureDate(60).toISOString(),
+        totalSeats: 2,
+        vehicleMake: "Dacia",
+        vehicleModel: "Sandero",
+        vehicleColor: "White",
+        note: null,
+        waypoints: [],
+      });
+      crowdOfferIds.push(crowdOffer.id);
+    }
+    await db.rideParticipation.createMany({
+      data: crowdOfferIds.map((rideOfferId) => ({
+        rideOfferId,
+        passengerUserId: crowdPassenger.id,
+        seatCount: 1,
+        status: "ACCEPTED" as const,
+        respondedAt: new Date(),
+      })),
+    });
+    await db.rideOffer.updateMany({
+      where: { id: { in: crowdOfferIds } },
+      data: { departureAt: new Date(Date.now() - 2 * 60 * 60_000) },
+    });
+
+    await pickupPassed(completeFlow.offer.id, cancelFlow.offer.id, abandoned.offer.id);
+
+    // Pickup time closes new bookings and pending decisions...
+    assert.equal(
+      await offerRepository.requestParticipation(completeFlow.offer.id, late.id, { seatCount: 1 }),
+      null,
+    );
+    assert.equal(
+      await offerRepository.updateParticipationStatus({
+        rideOfferId: completeFlow.offer.id,
+        participationId: pendingId,
+        actorUserId: completeFlow.driver.id,
+        status: "ACCEPTED",
+      }),
+      null,
+    );
+
+    // ...and the Worker, oldest-first with a batch of 100, still reaches the abandoned Offer.
+    const result = await expireDueRides(db, new Date());
+    assert.equal(result.expiredOffers, 1);
+    const statusOf = async (id: string) =>
+      (await db.rideOffer.findUniqueOrThrow({ where: { id } })).status;
+    assert.equal(await statusOf(abandoned.offer.id), "EXPIRED");
+    assert.equal(
+      (await db.rideParticipation.findUniqueOrThrow({ where: { id: abandonedPendingId } })).status,
+      "CANCELLED",
+    );
+    assert.equal(await statusOf(completeFlow.offer.id), "FULL");
+    assert.equal(await statusOf(cancelFlow.offer.id), "FULL");
+    for (const id of crowdOfferIds.slice(0, 3)) assert.equal(await statusOf(id), "OPEN");
+    assert.equal(
+      await db.rideOffer.count({ where: { id: { in: crowdOfferIds }, status: "OPEN" } }),
+      101,
+    );
+    // The pending request on a kept Offer is closed, the accepted seat is untouched.
+    const pending = await db.rideParticipation.findUniqueOrThrow({ where: { id: pendingId } });
+    assert.equal(pending.status, "CANCELLED");
+    assert.equal(
+      (await db.rideParticipation.findUniqueOrThrow({ where: { id: seatId } })).status,
+      "ACCEPTED",
+    );
+
+    // The accepted pair keeps the card through pickup; nobody else has it.
+    assert.equal(await canUse(seatId, completeFlow.driver.id), true);
+    assert.equal(await canUse(seatId, completeFlow.passengers[0]!.id), true);
+    assert.equal(await canUse(seatId, completeFlow.passengers[1]!.id), false);
+    assert.equal(await canUse(seatId, late.id), false);
+
+    // The driver deliberately confirms departure after pickup time, then completes: access closes.
+    assert.equal(
+      (
+        await offerRepository.updateStatus(
+          completeFlow.offer.id,
+          completeFlow.driver.id,
+          "DEPARTED",
+        )
+      )?.status,
+      "DEPARTED",
+    );
+    assert.equal(await canUse(seatId, completeFlow.passengers[0]!.id), true);
+    assert.equal(
+      (
+        await offerRepository.updateStatus(
+          completeFlow.offer.id,
+          completeFlow.driver.id,
+          "COMPLETED",
+        )
+      )?.status,
+      "COMPLETED",
+    );
+    assert.equal(await canUse(seatId, completeFlow.driver.id), false);
+    assert.equal(await canUse(seatId, completeFlow.passengers[0]!.id), false);
+
+    // Removing one accepted seat cuts only that passenger; cancelling the Offer cuts the rest.
+    assert.equal(await canUse(firstSeatId, cancelFlow.driver.id), true);
+    assert.equal(await canUse(secondSeatId, cancelFlow.passengers[1]!.id), true);
+    assert.equal(
+      (
+        await offerRepository.updateParticipationStatus({
+          rideOfferId: cancelFlow.offer.id,
+          participationId: secondSeatId,
+          actorUserId: cancelFlow.driver.id,
+          status: "CANCELLED",
+        })
+      )?.status,
+      "CANCELLED",
+    );
+    assert.equal(await canUse(secondSeatId, cancelFlow.passengers[1]!.id), false);
+    assert.equal(await canUse(firstSeatId, cancelFlow.passengers[0]!.id), true);
+    assert.ok(
+      await offerRepository.updateStatus(cancelFlow.offer.id, cancelFlow.driver.id, "CANCELLED"),
+    );
+    assert.equal(await canUse(firstSeatId, cancelFlow.driver.id), false);
+    assert.equal(await canUse(firstSeatId, cancelFlow.passengers[0]!.id), false);
+
+    // Past pickup time an Offer with no accepted seat cannot be confirmed departed.
+    assert.equal(
+      await offerRepository.updateStatus(abandoned.offer.id, abandoned.driver.id, "DEPARTED"),
+      null,
+    );
+  } finally {
+    await db.rideParticipation.deleteMany({ where: { rideOfferId: { in: crowdOfferIds } } });
+    await db.rideOffer.deleteMany({ where: { id: { in: crowdOfferIds } } });
+    await db.user.deleteMany({ where: { id: { in: [crowdDriver.id, crowdPassenger.id] } } });
+    await cleanupRideFixture({ ...completeFlow, extraUserIds: [late.id] });
+    await cleanupRideFixture(cancelFlow);
+    await cleanupRideFixture(abandoned);
   }
 });
 
