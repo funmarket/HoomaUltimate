@@ -430,7 +430,8 @@ export function RideMinePage() {
                             </button>
                           </>
                         ) : request.status === "MATCHED" &&
-                          Date.parse(request.expiresAt) > clock ? (
+                          (Date.parse(request.expiresAt) > clock ||
+                            isDriverSelectionRequest(request)) ? (
                           <>
                             <button
                               className="ride-link"

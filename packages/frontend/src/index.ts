@@ -46,6 +46,7 @@ export * from "./teams/TeamEditPage";
 export * from "./teams/TeamLineupPage";
 export * from "./teams/team-offer-api";
 export * from "./teams/TeamOffersPanel";
+export { DrivingJourney } from "./maps/DrivingJourney";
 export * from "./game-location/GameLocationPicker";
 export * from "./gear-up/GearUpPage";
 export * from "./gear-up/AddGearUpShopPage";

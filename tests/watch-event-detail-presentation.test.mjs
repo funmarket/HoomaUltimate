@@ -80,3 +80,61 @@ test("Play event detail keeps its existing domain presentation", () => {
   assert.match(page, /Temporary event chat/);
   assert.match(page, /Check in/);
 });
+
+test("the Event venue opens on demand and never asks for GPS while routing is disabled", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+  const globals = new Map();
+  for (const key of ["window", "document", "navigator", "HTMLElement", "Node", "React", "fetch"]) {
+    globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    if (key in dom.window && key !== "fetch")
+      Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true });
+  }
+  const paths = [];
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (url) => {
+      paths.push(String(url));
+      return Response.json({
+        coordinates: { latitude: 36.8, longitude: 10.18 },
+        label: "Test Pitch",
+        address: "Test Street",
+        routingAvailable: false,
+      });
+    },
+  });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: () => assert.fail("disabled directions must not request GPS") },
+  });
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+  const { render, fireEvent, cleanup } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const { EventVenueDirections } =
+    await import("../packages/frontend/src/events/EventVenueDirections.tsx");
+  try {
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(EventVenueDirections, { eventId: "event-1" }),
+      ),
+    );
+    assert.deepEqual(paths, []);
+    const details = view.container.querySelector("details");
+    details.open = true;
+    fireEvent(details, new dom.window.Event("toggle"));
+    await view.findByText("Driving directions are currently unavailable.");
+    assert.deepEqual(paths, ["http://localhost/api/v1/events/event-1/directions"]);
+    assert.ok(view.getByRole("link", { name: "Open venue in OpenStreetMap" }));
+    assert.equal(view.queryByText("Use my location for driving directions"), null);
+  } finally {
+    cleanup();
+    for (const [key, descriptor] of globals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    dom.window.close();
+  }
+});

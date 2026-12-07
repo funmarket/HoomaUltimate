@@ -532,3 +532,107 @@ test("EventService rejects formation players outside the confirmed event roster"
       error instanceof Error && error.message.includes("confirmed or attended RSVP"),
   );
 });
+
+test("Event directions check visibility before Place lookup and keep disabled routing unavailable", async () => {
+  let canAccess = false;
+  let placeReads = 0;
+  const service = new EventService(
+    {
+      ...repositoryStub(() => {}),
+      access: async () => playAccess({ playVisibility: "PRIVATE", placeId: "place-1" }),
+      canAccessPlay: async () => canAccess,
+      getPublic: async () => ({ placeId: "place-1", status: "PUBLISHED" }) as never,
+    },
+    {} as CommunityCoachAuthorizer,
+    {
+      ...approvedPlaces(),
+      getPublic: async (id) => {
+        placeReads++;
+        return { ...publicPlace(id), latitude: 0, longitude: 0 };
+      },
+    },
+  );
+  const signal = new AbortController().signal;
+  await assert.rejects(
+    service.getDrivingDirections("viewer", "match", { latitude: 37, longitude: 10 }, signal),
+    {
+      code: "EVENT_NOT_FOUND",
+    },
+  );
+  assert.equal(placeReads, 0);
+
+  canAccess = true;
+  assert.deepEqual(await service.getDirectionsVenue("viewer", "match"), {
+    coordinates: { latitude: 0, longitude: 0 },
+    address: "1 Test Street",
+    label: "Test Place",
+    routingAvailable: false,
+  });
+  assert.deepEqual(
+    await service.getDrivingDirections("viewer", "match", { latitude: 37, longitude: 10 }, signal),
+    {
+      ok: false,
+      reason: "UNAVAILABLE",
+    },
+  );
+});
+
+test("Event directions route to the authorized canonical Place and recheck access before returning geometry", async () => {
+  let canAccess = true;
+  let revokeAfterDispatch = false;
+  const routingCalls: unknown[] = [];
+  const service = new EventService(
+    {
+      ...repositoryStub(() => {}),
+      access: async () => playAccess({ playVisibility: "PRIVATE", placeId: "place-1" }),
+      canAccessPlay: async () => canAccess,
+      getPublic: async () => ({ placeId: "place-1", status: "PUBLISHED" }) as never,
+    },
+    {} as CommunityCoachAuthorizer,
+    {
+      ...approvedPlaces(),
+      getPublic: async (id) => ({ ...publicPlace(id), latitude: 36.8, longitude: 10.18 }),
+    },
+    undefined,
+    {
+      calculate: async (request) => {
+        routingCalls.push(request);
+        if (revokeAfterDispatch) canAccess = false;
+        return {
+          ok: true,
+          payload: {
+            distanceMeters: 1200,
+            durationSeconds: 180,
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [10, 37],
+                [10.18, 36.8],
+              ],
+            },
+          },
+        };
+      },
+    },
+  );
+
+  const origin = { latitude: 37, longitude: 10 };
+  const signal = new AbortController().signal;
+  const result = await service.getDrivingDirections("viewer", "match", origin, signal);
+  assert.deepEqual(routingCalls[0], {
+    profile: "DRIVING",
+    points: [origin, { latitude: 36.8, longitude: 10.18 }],
+  });
+  assert.ok(result.ok);
+  assert.equal(result.route.distanceMeters, 1200);
+  assert.equal(result.route.durationSeconds, 180);
+  assert.deepEqual(result.route.geometry.coordinates, [
+    [10, 37],
+    [10.18, 36.8],
+  ]);
+
+  revokeAfterDispatch = true;
+  await assert.rejects(service.getDrivingDirections("viewer", "match", origin, signal), {
+    code: "EVENT_NOT_FOUND",
+  });
+});

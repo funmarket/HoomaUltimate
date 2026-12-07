@@ -1,3 +1,7 @@
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
+import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import { randomUUID } from "node:crypto";
 import {
   ATHLETES_PHOTO_MAX_BYTES,
@@ -48,6 +52,7 @@ function serialize(record: AthletesCalendarRecord): AthletesCalendarEntry {
     title: record.title,
     description: record.description,
     location: record.location,
+    meetingPoint: record.meetingPoint ?? null,
     photoUrl: record.photoUrl,
     photoMediaId: record.photoMediaId,
     startsAt: record.startsAt.toISOString(),
@@ -140,6 +145,7 @@ export class AthletesCalendarService {
     private readonly storage: ObjectStorage | null,
     private readonly mediaStorageScope: MediaStorageScope | null,
     private readonly processor: AthletesCalendarMediaProcessor,
+    private readonly drivingRoutes?: RoutingProvider,
   ) {}
 
   async list(
@@ -161,6 +167,50 @@ export class AthletesCalendarService {
       userId,
     );
     return { items: page.items.map(serializeView), nextCursor: page.nextCursor };
+  }
+
+  async getDirectionsVenue(
+    userId: string,
+    athletesCommunityId: string,
+    entryId: string,
+  ): Promise<DirectionsVenue | null> {
+    await this.authorization.requireMemberContent(userId, athletesCommunityId);
+    const entry = await this.repository.getForCommunity(athletesCommunityId, entryId);
+    if (!entry || entry.cancelledAt || !entry.meetingPoint) return null;
+    const { latitude, longitude, label } = entry.meetingPoint;
+    return {
+      coordinates: { latitude, longitude },
+      label,
+      address: label,
+      routingAvailable: this.drivingRoutes !== undefined,
+    };
+  }
+
+  async getDrivingDirections(
+    userId: string,
+    athletesCommunityId: string,
+    entryId: string,
+    origin: GeographicCoordinates,
+    signal: AbortSignal,
+  ): Promise<DrivingDirectionsResult> {
+    const venue = await this.getDirectionsVenue(userId, athletesCommunityId, entryId);
+    if (!venue || !this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
+    const result = await calculateDrivingRoute(
+      this.drivingRoutes,
+      { profile: "DRIVING", points: [origin, venue.coordinates] },
+      { signal, timeoutMs: 5_000 },
+    );
+    if (!result.ok)
+      return { ok: false, reason: result.reason === "NO_ROUTE" ? "NO_ROUTE" : "UNAVAILABLE" };
+    const current = await this.getDirectionsVenue(userId, athletesCommunityId, entryId);
+    if (
+      signal.aborted ||
+      !current ||
+      current.coordinates.latitude !== venue.coordinates.latitude ||
+      current.coordinates.longitude !== venue.coordinates.longitude
+    )
+      return { ok: false, reason: "UNAVAILABLE" };
+    return result;
   }
 
   async uploadMedia(
@@ -336,6 +386,7 @@ export class AthletesCalendarService {
           title: input.title,
           description: input.description ?? null,
           location: input.location ?? null,
+          meetingPoint: input.meetingPoint ?? null,
           ...mediaFields(media, input.photoUrl ?? null),
           startsAt,
           endsAt,
@@ -386,6 +437,7 @@ export class AthletesCalendarService {
         title: input.title ?? current.title,
         description: input.description === undefined ? current.description : input.description,
         location: input.location === undefined ? current.location : input.location,
+        meetingPoint: input.meetingPoint === undefined ? current.meetingPoint : input.meetingPoint,
         ...mediaFields(nextMedia, nextPhotoUrl),
         startsAt,
         endsAt,

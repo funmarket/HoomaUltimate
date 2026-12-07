@@ -956,6 +956,9 @@ for (const [status, outcome] of [
     });
     try {
       await context.waitFor(() => assert.ok(context.view.getByText(outcome)));
+      // Only the page that merely could not load the Request says "Response saved", never "Pending".
+      assert.equal(!!context.view.queryByText("Response saved"), status === "OFFERED");
+      assert.equal(context.view.queryByText("Pending"), null);
       assert.ok(context.view.getByRole("link", { name: "My Rides" }));
       assert.equal(context.view.queryByText(/owner access required/i), null);
       assert.equal(context.view.queryByRole("button", { name: "Offer a lift" }), null);
