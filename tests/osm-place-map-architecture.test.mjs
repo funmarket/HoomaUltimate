@@ -63,7 +63,8 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
 test("shared OSM renderer keeps one map instance for coordinate and route updates", () => {
   const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
   assert.match(renderer, /const routeMode = Boolean\(routeGeometry\)/);
-  assert.match(renderer, /\}, \[routeMode\]\)/);
+  assert.match(renderer, /\}, \[routeMode, retryKey\]\)/);
+  assert.match(renderer, /Retry map/);
   assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
   assert.match(renderer, /GeoJSONSource\)\.setData\(/);
   assert.match(renderer, /activeMap\.fitBounds\(/);

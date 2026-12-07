@@ -33,6 +33,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
   const markerInstance = useRef<Marker | null>(null);
   const markerElementInstance = useRef<HTMLButtonElement | null>(null);
   const [mapError, setMapError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!container.current) return;
@@ -112,7 +113,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [routeMode]);
+  }, [routeMode, retryKey]);
 
   useEffect(() => {
     const marker = markerInstance.current;
@@ -182,11 +183,23 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
 
   if (mapError) {
     return (
-      props.failureFallback ?? (
-        <p className="osm-map-message">
-          Interactive map unavailable. Use View on map for directions.
-        </p>
-      )
+      <div className="osm-map-recovery">
+        {props.failureFallback ?? (
+          <p className="osm-map-message">
+            Interactive map unavailable. Use View on map for directions.
+          </p>
+        )}
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action"
+          onClick={() => {
+            setMapError(false);
+            setRetryKey((key) => key + 1);
+          }}
+        >
+          Retry map
+        </button>
+      </div>
     );
   }
 

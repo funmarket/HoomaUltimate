@@ -89,6 +89,25 @@ const { RideRequestCreatePage } =
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
 const { RidePrivateMeetingPointMap } =
   await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+const { OsmRasterMap } = await import("../packages/frontend/src/maps/OsmRasterMap.tsx");
+
+test("a failed shared map can retry after its renderer becomes available", async () => {
+  const before = maps.length;
+  constructorFails = true;
+  const view = render(
+    React.createElement(OsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    await view.findByRole("button", { name: "Retry map" });
+    constructorFails = false;
+    fireEvent.click(view.getByRole("button", { name: "Retry map" }));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.equal(view.queryByRole("button", { name: "Retry map" }), null);
+  } finally {
+    constructorFails = false;
+    view.unmount();
+  }
+});
 
 test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
   const before = maps.length;

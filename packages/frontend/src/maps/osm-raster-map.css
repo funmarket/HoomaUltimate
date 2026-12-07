@@ -156,6 +156,12 @@
   background: transparent;
 }
 
+.osm-map-recovery {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
 .osm-map-section .maplibregl-ctrl-attrib {
   color: #222;
   background: #fffe;
