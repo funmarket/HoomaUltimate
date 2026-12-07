@@ -32,11 +32,22 @@ export const rideRequestResponseForOwnerSchema = rideRequestResponseSchema.exten
 
 export const rideRequestResponseListForOwnerSchema = z.object({
   items: z.array(rideRequestResponseForOwnerSchema),
+  nextCursor: z.string().min(1).nullable(),
+});
+
+export const rideRequestResponseOwnerQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: idSchema.optional(),
 });
 
 /** A driver's own response with the Request's public summary, whose status is the current one. */
 export const rideMineResponseSchema = rideRequestResponseSchema.extend({
   request: publicRideRequestSchema,
+  /**
+   * Where the Request detail can currently be opened for this driver, or null. Server-decided: a
+   * Community Request is linked only with a Community the driver and requester are both active in.
+   */
+  detailHref: z.string().min(1).nullable(),
 });
 
 export const rideMineResponseListSchema = z.object({
@@ -53,6 +64,8 @@ export type RideRequestResponseStatus = z.infer<typeof rideRequestResponseStatus
 export type RideRequestResponse = z.infer<typeof rideRequestResponseSchema>;
 export type RideRequestResponseState = z.infer<typeof rideRequestResponseStateSchema>;
 export type RideRequestResponseForOwner = z.infer<typeof rideRequestResponseForOwnerSchema>;
+export type RideRequestResponseOwnerQuery = z.input<typeof rideRequestResponseOwnerQuerySchema>;
+export type RideRequestResponseOwnerListQuery = z.infer<typeof rideRequestResponseOwnerQuerySchema>;
 export type RideRequestResponseListForOwner = z.infer<typeof rideRequestResponseListForOwnerSchema>;
 export type RideMineResponse = z.infer<typeof rideMineResponseSchema>;
 export type RideMineResponseList = z.infer<typeof rideMineResponseListSchema>;

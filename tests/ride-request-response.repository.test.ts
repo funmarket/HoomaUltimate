@@ -138,3 +138,105 @@ test("selecting a driver rechecks Community membership under the lock and refuse
   });
   assert.equal(left.steps.includes("select-driver"), false);
 });
+
+const savedAt = new Date("2026-12-01T10:00:00.000Z");
+const responseRow = (id: string) => ({
+  id,
+  rideRequestId: "request-1",
+  driverUserId: `driver-${id}`,
+  status: "OFFERED",
+  createdAt: savedAt,
+  respondedAt: null,
+});
+
+test("the owner list pages by cursor and reports whether more drivers remain", async () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const db = {
+    rideRequest: { findFirst: async () => ({ id: "request-1" }) },
+    rideRequestDriverResponse: {
+      findMany: async (args: Record<string, unknown>) => {
+        seen.push(args);
+        return ["r1", "r2", "r3"].map(responseRow);
+      },
+    },
+  };
+  const repository = new PrismaRideRequestResponseRepository(db as unknown as PrismaClient);
+  const page = await repository.listForRequester("request-1", "requester-1", {
+    limit: 2,
+    cursor: "r0",
+  });
+  assert.deepEqual(
+    page?.items.map((item) => item.id),
+    ["r1", "r2"],
+  );
+  assert.equal(page?.nextCursor, "r2");
+  assert.equal(seen[0]?.take, 3);
+  assert.deepEqual(seen[0]?.cursor, { id: "r0" });
+  assert.deepEqual(seen[0]?.orderBy, [{ createdAt: "asc" }, { id: "asc" }]);
+});
+
+test("a driver's history link needs an authorized Community context and never guesses one", async () => {
+  const future = new Date(Date.now() + 3_600_000);
+  const requestRow = (id: string, audienceScope: string, status = "OPEN") => ({
+    id,
+    context: "GENERAL",
+    status,
+    audienceScope,
+    requesterUserId: "requester-1",
+    destinationPlaceId: null,
+    eventId: null,
+    customDestinationLabel: "Stadium",
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: future,
+    passengerCount: 1,
+    compensationType: "FREE",
+    compensationAmountMinor: null,
+    compensationCurrency: null,
+    compensationBasis: null,
+    note: null,
+    matchDayLeg: "TO_GAME",
+    endpointPolicy: null,
+    expiresAt: future,
+    createdAt: savedAt,
+    updatedAt: savedAt,
+    destinationEvent: null,
+    destinationPlace: null,
+  });
+  let authorized: string | null = "community-1";
+  const audienceQueries: Array<Record<string, unknown>> = [];
+  const db = {
+    rideRequestDriverResponse: {
+      findMany: async () =>
+        [
+          ["global", "GLOBAL", "OPEN"],
+          ["shared", "COMMUNITY", "OPEN"],
+          ["closed", "COMMUNITY", "CANCELLED"],
+        ].map(([id, scope, status]) => ({
+          ...responseRow(`${id}`),
+          rideRequest: requestRow(`${id}`, `${scope}`, `${status}`),
+        })),
+    },
+    rideRequestCommunityAudience: {
+      findFirst: async (args: Record<string, unknown>) => {
+        audienceQueries.push(args);
+        return authorized ? { communityId: authorized } : null;
+      },
+    },
+  };
+  const repository = new PrismaRideRequestResponseRepository(db as unknown as PrismaClient);
+  const withContext = await repository.listForDriver("driver-1", { limit: 20 });
+  assert.deepEqual(
+    withContext.items.map((item) => item.detailHref),
+    ["/rides/requests/global", "/rides/requests/shared?community=community-1", null],
+  );
+  assert.equal(withContext.items[0]?.request.matchDayLeg, "TO_GAME");
+  assert.equal(audienceQueries.length, 1);
+  assert.match(JSON.stringify(audienceQueries[0]), /requester-1/);
+
+  authorized = null;
+  const without = await repository.listForDriver("driver-1", { limit: 20 });
+  assert.deepEqual(
+    without.items.map((item) => item.detailHref),
+    ["/rides/requests/global", null, null],
+  );
+});

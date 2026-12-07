@@ -30,7 +30,11 @@ export function createRideRequestResponseRouter(service: RideRequestResponseServ
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.listForRequester(getAuth(request).userId, String(request.params.requestId)),
+        await service.listForRequester(
+          getAuth(request).userId,
+          String(request.params.requestId),
+          request.query,
+        ),
       );
     }),
   );

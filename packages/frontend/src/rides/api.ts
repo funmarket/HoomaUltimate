@@ -335,11 +335,14 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         ridePath(`/requests/${encodeURIComponent(requestId)}/responses/me`),
       ),
-    listRequestResponses: (requestId: string) =>
-      request<RideRequestResponseListForOwner>(
+    listRequestResponses: (requestId: string, cursor?: string) => {
+      const params = new URLSearchParams({ limit: "20" });
+      if (cursor) params.set("cursor", cursor);
+      return request<RideRequestResponseListForOwner>(
         transport,
-        ridePath(`/requests/${encodeURIComponent(requestId)}/responses`),
-      ),
+        ridePath(`/requests/${encodeURIComponent(requestId)}/responses?${params.toString()}`),
+      );
+    },
     acceptRequestResponse: (requestId: string, responseId: string) =>
       request<RideRequestResponse>(
         transport,

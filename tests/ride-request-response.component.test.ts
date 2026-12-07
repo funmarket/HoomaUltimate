@@ -197,7 +197,11 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
   try {
     const expired = t.render(
       t.React.createElement(t.RideMineResponseCard, {
-        response: { ...response("ACCEPTED"), request: request("MATCHED", at) } as never,
+        response: {
+          ...response("ACCEPTED"),
+          request: request("MATCHED", at),
+          detailHref: null,
+        } as never,
         now,
       }),
     );
@@ -209,13 +213,102 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
         response: {
           ...response("OFFERED"),
           request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: "/rides/requests/request-1",
         } as never,
         now,
       }),
     );
     assert.ok(open.getByText(/Pending · Request open/));
-    assert.ok(open.container.querySelector("a"));
+    assert.equal(
+      open.container.querySelector("a")?.getAttribute("href"),
+      "/rides/requests/request-1",
+    );
+    t.cleanup();
+
+    // Community history opens only through the server-decided Community context.
+    const community = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: "/rides/requests/request-1?community=community-1",
+        } as never,
+        now,
+      }),
+    );
+    assert.equal(
+      community.container.querySelector("a")?.getAttribute("href"),
+      "/rides/requests/request-1?community=community-1",
+    );
+    t.cleanup();
+
+    // No authorized context: the saved response stays visible without a broken link.
+    const noContext = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+          detailHref: null,
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(noContext.getByText(/Pending · Request open/));
+    assert.equal(noContext.container.querySelector("a"), null);
+    t.cleanup();
+
+    // The saved direction comes from stored enums, and a pending response on a closed Request says so.
+    const closed = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("OFFERED"),
+          request: {
+            ...request("CANCELLED", "2026-12-03T00:00:00.000Z"),
+            matchDayLeg: "TO_GAME",
+            endpointPolicy: null,
+          },
+          detailHref: null,
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(closed.getByText("Match Day · Ride to the game"));
+    assert.ok(closed.getByText(/Pending · Request cancelled/));
+    assert.ok(closed.getByText("No decision is pending from you now"));
   } finally {
     t.cleanup();
+  }
+});
+
+test("the owner reads every driver response through the cursor, without duplicates", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const row = (id: string, status = "OFFERED") => ({
+    ...response(status),
+    id,
+    driver: { displayName: `Driver ${id}`, username: id, photoUrl: null },
+  });
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    urls.push(url);
+    return url.includes("cursor=response-2")
+      ? json({ items: [row("response-2"), row("response-3")], nextCursor: null })
+      : json({ items: [row("response-1"), row("response-2")], nextCursor: "response-2" });
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
+    );
+    await t.waitFor(() => assert.ok(view.getByText(/Driver response-1/)));
+    assert.equal(view.queryByText(/Driver response-3/), null);
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await t.waitFor(() => assert.ok(view.getByText(/Driver response-3/)));
+    assert.equal(view.getAllByText(/Driver response-2/).length, 1);
+    assert.equal(view.queryByText("Show more drivers"), null);
+    assert.ok(urls.some((url) => url.includes("cursor=response-2")));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
   }
 });

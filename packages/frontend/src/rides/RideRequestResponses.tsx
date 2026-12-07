@@ -8,7 +8,12 @@ import {
   type RideRequestResponseForOwner,
   type RideRequestResponseState,
 } from "./api";
-import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
+import {
+  destinationLabel,
+  errorMessage,
+  formatRideTime,
+  rideDirectionLabel,
+} from "./ride-view-model";
 import { RideHistoryIcon } from "./RideIcons";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
@@ -53,6 +58,8 @@ export function RideRequestResponsePanel({
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [driverState, setDriverState] = useState<RideRequestResponseState | null>(null);
   const [responses, setResponses] = useState<readonly RideRequestResponseForOwner[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -71,7 +78,9 @@ export function RideRequestResponsePanel({
     setLoadError("");
     const read = owner
       ? api.listRequestResponses(requestId).then((list) => {
-          if (active) setResponses(list.items);
+          if (!active) return;
+          setResponses(list.items);
+          setNextCursor(list.nextCursor);
         })
       : api.getMyRequestResponse(requestId).then((state) => {
           if (active) setDriverState(state);
@@ -81,6 +90,7 @@ export function RideRequestResponsePanel({
         if (!active) return;
         // A failed read must not leave authorization-dependent actions available.
         setResponses([]);
+        setNextCursor(null);
         setDriverState(null);
         const signedOut = reason instanceof HoomaApiError && reason.status === 401;
         setLoadError(signedOut ? "" : errorMessage(reason, "Driver responses could not be loaded"));
@@ -92,6 +102,28 @@ export function RideRequestResponsePanel({
       active = false;
     };
   }, [api, owner, refreshToken, requestId]);
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    const generation = mutationGeneration.current;
+    setLoadingMore(true);
+    setActionError("");
+    try {
+      const list = await api.listRequestResponses(requestId, nextCursor);
+      if (generation !== mutationGeneration.current) return;
+      // A response decided meanwhile keeps its newest saved state; pages never duplicate a row.
+      setResponses((current) => {
+        const seen = new Set(current.map((response) => response.id));
+        return [...current, ...list.items.filter((response) => !seen.has(response.id))];
+      });
+      setNextCursor(list.nextCursor);
+    } catch (reason) {
+      if (generation === mutationGeneration.current)
+        setActionError(protectedError(reason, "More driver responses could not be loaded"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>, failure: string) {
     const generation = ++mutationGeneration.current;
@@ -170,6 +202,16 @@ export function RideRequestResponsePanel({
         {loaded && !responses.length && !loadError ? (
           <p className="muted">No drivers have responded yet.</p>
         ) : null}
+        {nextCursor && !loadError ? (
+          <button
+            className="ride-button"
+            type="button"
+            disabled={loadingMore || busy}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? "Loading…" : "Show more drivers"}
+          </button>
+        ) : null}
       </section>
     );
   }
@@ -228,6 +270,9 @@ export function RideMineResponseCard({
 }) {
   const request = response.request;
   const open = request.status === "OPEN" && Date.parse(request.expiresAt) > now;
+  const direction = rideDirectionLabel(request);
+  // A pending response on a Request that has closed needs nothing from the driver any more.
+  const closedPending = response.status === "OFFERED" && !open;
   const body = (
     <>
       <span className="ride-recent-card__avatar" aria-hidden="true">
@@ -235,9 +280,11 @@ export function RideMineResponseCard({
       </span>
       <span className="ride-recent-card__body">
         <strong>{destinationLabel(request.destination)}</strong>
+        {direction ? <span>{direction}</span> : null}
         <span>
           {DRIVER_OUTCOME[response.status].label} · {requestStateLabel(request, now)}
         </span>
+        {closedPending ? <span>No decision is pending from you now</span> : null}
         <span>
           {formatRideTime(request.desiredDepartureAt)} · {request.passengerCount} passenger
           {request.passengerCount === 1 ? "" : "s"} from {request.pickupAreaLabel}
@@ -245,9 +292,10 @@ export function RideMineResponseCard({
       </span>
     </>
   );
-  // A closed Request has left the public detail route, so only an open one links back to it.
-  return open ? (
-    <a className="ride-recent-card" href={`/rides/requests/${encodeURIComponent(request.id)}`}>
+  // The server decides where this Request can be opened for this driver (null when nowhere), and a
+  // closed Request has left the detail route, so history stays visible without a broken link.
+  return open && response.detailHref ? (
+    <a className="ride-recent-card" href={response.detailHref}>
       {body}
     </a>
   ) : (

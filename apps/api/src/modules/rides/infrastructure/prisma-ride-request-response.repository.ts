@@ -3,10 +3,11 @@ import type {
   RideMineResponseList,
   RideMineResponseListQuery,
   RideRequestResponse,
+  RideRequestResponseOwnerListQuery,
   RideRequestResponseStatus,
 } from "@hooma/contracts/ride-request-responses";
 import type {
-  RideRequestResponseRecord,
+  RideRequestResponsePage,
   RideRequestResponseRepository,
   RideRespondableRequest,
 } from "../application/ride-request-response.repository.js";
@@ -23,9 +24,6 @@ import {
   publicRideRequestSelect,
   serializePublicRideRequest,
 } from "./prisma-ride.repository.js";
-
-/** Owner reads are bounded; each driver has at most one response per Request. */
-const OWNER_RESPONSE_LIMIT = 100;
 
 const responseSelect = {
   id: true,
@@ -87,7 +85,8 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
   async listForRequester(
     rideRequestId: string,
     requesterUserId: string,
-  ): Promise<readonly RideRequestResponseRecord[] | null> {
+    query: RideRequestResponseOwnerListQuery,
+  ): Promise<RideRequestResponsePage | null> {
     const owned = await this.db.rideRequest.findFirst({
       where: { id: rideRequestId, requesterUserId },
       select: { id: true },
@@ -96,10 +95,16 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     const rows = await this.db.rideRequestDriverResponse.findMany({
       where: { rideRequestId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: OWNER_RESPONSE_LIMIT,
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       select: responseSelect,
     });
-    return rows.map((row) => ({ ...serializeResponse(row), driverUserId: row.driverUserId }));
+    return {
+      items: rows
+        .slice(0, query.limit)
+        .map((row) => ({ ...serializeResponse(row), driverUserId: row.driverUserId })),
+      nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
+    };
   }
 
   async listForDriver(
@@ -111,15 +116,58 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: query.limit + 1,
       ...(query.responseCursor ? { cursor: { id: query.responseCursor }, skip: 1 } : {}),
-      select: { ...responseSelect, rideRequest: { select: publicRideRequestSelect } },
+      select: {
+        ...responseSelect,
+        rideRequest: { select: { ...publicRideRequestSelect, requesterUserId: true } },
+      },
     });
-    return {
-      items: rows.slice(0, query.limit).map((row) => ({
+    const page = rows.slice(0, query.limit);
+    const items = await Promise.all(
+      page.map(async (row) => ({
         ...serializeResponse(row),
         request: serializePublicRideRequest(row.rideRequest),
+        detailHref: await this.detailHrefFor(row.rideRequest, driverUserId),
       })),
+    );
+    return {
+      items,
       nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
     };
+  }
+
+  /**
+   * Where the driver may open this Request now. Only an open Request has a detail route. A Global one
+   * is public; a Community one needs a Community the driver and the requester are both active in, and
+   * with none there is no link rather than a guessed or broadened one.
+   */
+  private async detailHrefFor(
+    request: {
+      readonly id: string;
+      readonly status: string;
+      readonly expiresAt: Date;
+      readonly audienceScope: string;
+      readonly requesterUserId: string;
+    },
+    driverUserId: string,
+  ): Promise<string | null> {
+    if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
+    const base = `/rides/requests/${encodeURIComponent(request.id)}`;
+    if (request.audienceScope !== "COMMUNITY") return base;
+    const audience = await this.db.rideRequestCommunityAudience.findFirst({
+      where: {
+        rideRequestId: request.id,
+        community: {
+          status: "ACTIVE",
+          AND: [
+            { memberships: { some: { userId: driverUserId, leftAt: null } } },
+            { memberships: { some: { userId: request.requesterUserId, leftAt: null } } },
+          ],
+        },
+      },
+      orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
+      select: { communityId: true },
+    });
+    return audience ? `${base}?community=${encodeURIComponent(audience.communityId)}` : null;
   }
 
   async submit(input: {

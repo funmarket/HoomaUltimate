@@ -3,9 +3,13 @@ import type {
   RideMineResponseQuery,
   RideRequestResponse,
   RideRequestResponseListForOwner,
+  RideRequestResponseOwnerQuery,
   RideRequestResponseState,
 } from "@hooma/contracts/ride-request-responses";
-import { rideMineResponseQuerySchema } from "@hooma/contracts/ride-request-responses";
+import {
+  rideMineResponseQuerySchema,
+  rideRequestResponseOwnerQuerySchema,
+} from "@hooma/contracts/ride-request-responses";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
@@ -48,11 +52,17 @@ export class RideRequestResponseService {
   async listForRequester(
     requesterUserId: string,
     rideRequestId: string,
+    input: RideRequestResponseOwnerQuery = {},
   ): Promise<RideRequestResponseListForOwner> {
-    const records = await this.responses.listForRequester(rideRequestId, requesterUserId);
-    if (!records) {
+    const page = await this.responses.listForRequester(
+      rideRequestId,
+      requesterUserId,
+      rideRequestResponseOwnerQuerySchema.parse(input),
+    );
+    if (!page) {
       throw new RideError("RIDE_REQUEST_MANAGE_FORBIDDEN", "Ride request owner access required");
     }
+    const records = page.items;
     const presentations = await this.userPresentations.findByUserIds(
       records.map((record) => record.driverUserId),
     );
@@ -71,6 +81,7 @@ export class RideRequestResponseService {
         ...response,
         driver: byUserId.get(driverUserId) ?? null,
       })),
+      nextCursor: page.nextCursor,
     };
   }
 

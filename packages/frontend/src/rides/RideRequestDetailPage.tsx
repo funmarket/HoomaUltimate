@@ -9,6 +9,7 @@ import {
   errorMessage,
   formatRideTime,
   isDriverSelectionRequest,
+  rideDirectionLabel,
 } from "./ride-view-model";
 import { RideRequestResponsePanel } from "./RideRequestResponses";
 import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
@@ -212,6 +213,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
   const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
   const driverSelection = ownerItem !== null && isDriverSelectionRequest(ownerItem);
+  const directionLabel = rideDirectionLabel(item);
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
   const canUpdateLifecycle =
     isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
@@ -222,6 +224,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
         <header className="ride-section-header panel">
           <p className="eyebrow">RIDE REQUEST · {item.status}</p>
           <h1>{destinationLabel(item.destination)}</h1>
+          {directionLabel ? <p className="muted">{directionLabel}</p> : null}
           <p>Pickup area: {item.pickupAreaLabel}</p>
         </header>
         <div className="ride-form panel">

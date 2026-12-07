@@ -7,6 +7,7 @@ import type {
   RideMineResponseList,
   RideMineResponseListQuery,
   RideRequestResponse,
+  RideRequestResponseOwnerListQuery,
 } from "@hooma/contracts/ride-request-responses";
 
 /** What a response needs to know about its Request. Contains no pickup or coordinates. */
@@ -25,14 +26,20 @@ export interface RideRequestResponseRecord extends RideRequestResponse {
   readonly driverUserId: string;
 }
 
+export interface RideRequestResponsePage {
+  readonly items: readonly RideRequestResponseRecord[];
+  readonly nextCursor: string | null;
+}
+
 export interface RideRequestResponseRepository {
   getRespondableRequest(rideRequestId: string): Promise<RideRespondableRequest | null>;
   getForDriver(rideRequestId: string, driverUserId: string): Promise<RideRequestResponse | null>;
-  /** Null when the actor does not own the Request. */
+  /** One cursor page, oldest first. Null when the actor does not own the Request. */
   listForRequester(
     rideRequestId: string,
     requesterUserId: string,
-  ): Promise<readonly RideRequestResponseRecord[] | null>;
+    query: RideRequestResponseOwnerListQuery,
+  ): Promise<RideRequestResponsePage | null>;
   listForDriver(
     driverUserId: string,
     query: RideMineResponseListQuery,

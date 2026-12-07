@@ -403,6 +403,9 @@ export const publicRideRequestSchema = z.object({
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema,
   note: z.string().nullable(),
+  /** Saved journey direction, enums only: no pickup place, event or coordinates. */
+  matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
+  endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
   expiresAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
