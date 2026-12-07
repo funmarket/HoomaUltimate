@@ -8,6 +8,7 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
+import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
   /** Reports every successful field-list read so setup guidance reuses it instead of refetching. */
+  /** Called after weekly hours save so setup guidance re-reads cached schedules. */
+  readonly onScheduleSaved?: () => void;
   readonly onResourcesLoaded?: (
     placeId: string,
     resources: readonly PitchResourceSummary[],
@@ -65,6 +68,7 @@ export function PitchResourceManager({
   readOnly,
   venueTimeZoneReady,
   onResourcesLoaded,
+  onScheduleSaved,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -76,6 +80,7 @@ export function PitchResourceManager({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
+  const [hoursResourceId, setHoursResourceId] = useState<string | null>(null);
 
   const latestRead = useRef(0);
   const loadResources = useCallback(async () => {
@@ -222,9 +227,23 @@ export function PitchResourceManager({
                     </button>
                   </div>
                 ) : readOnly ? (
-                  <button type="button" onClick={() => void manageRates(resource)}>
-                    {pricingResourceId === resource.id ? "Close rates" : "View rates"}
-                  </button>
+                  <>
+                    <button type="button" onClick={() => void manageRates(resource)}>
+                      {pricingResourceId === resource.id ? "Close rates" : "View rates"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
+                      }
+                    >
+                      {hoursResourceId === resource.id
+                        ? "Close hours"
+                        : readOnly
+                          ? "View hours"
+                          : "Manage hours"}
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button type="button" onClick={() => startEditing(resource)}>
@@ -233,12 +252,33 @@ export function PitchResourceManager({
                     <button type="button" onClick={() => void manageRates(resource)}>
                       {pricingResourceId === resource.id ? "Close rates" : "Manage rates"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
+                      }
+                    >
+                      {hoursResourceId === resource.id
+                        ? "Close hours"
+                        : readOnly
+                          ? "View hours"
+                          : "Manage hours"}
+                    </button>
                     <button type="button" onClick={() => setArchivingId(resource.id)}>
                       Archive
                     </button>
                   </>
                 )}
               </div>
+            ) : null}
+            {hoursResourceId === resource.id ? (
+              <PitchOpeningHoursEditor
+                placeId={placeId}
+                resourceId={resource.id}
+                readOnly={readOnly}
+                slotDurationMinutes={resource.slotDurationMinutes}
+                onSaved={() => onScheduleSaved?.()}
+              />
             ) : null}
             {pricingResourceId === resource.id ? (
               <PitchResourcePricingEditor

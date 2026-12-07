@@ -20,6 +20,7 @@ import type {
   PitchOperationalProfileUpdateInput,
   ManagedPitchApprovedState,
   PitchResourceCreateInput,
+  PitchResourceScheduleEntry,
   PitchResourceScheduleSummary,
   PitchResourceSummary,
   PitchResourceUpdateInput,
@@ -165,6 +166,16 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchResourceScheduleSummary[]>(
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+      ),
+    replaceSchedule: (
+      placeId: string,
+      resourceId: string,
+      entries: readonly PitchResourceScheduleEntry[],
+    ) =>
+      request<PitchResourceScheduleSummary[]>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/schedule`,
+        { method: "PUT", body: JSON.stringify(entries) },
       ),
     createResource: (placeId: string, input: PitchResourceCreateInput) =>
       request<PitchResourceSummary>(

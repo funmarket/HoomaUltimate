@@ -1,0 +1,281 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  pitchResourceScheduleReplaceSchema,
+  type PitchResourceScheduleEntry,
+  type PitchWeekday,
+} from "@hooma/contracts/pitch";
+import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
+import { createPitchApi } from "./api";
+import { minuteLabel, minuteValue } from "./pitch-minutes";
+
+type Props = {
+  readonly placeId: string;
+  readonly resourceId: string;
+  readonly readOnly: boolean;
+  /** Rental slot length of this field; used only for the bookable-slot preview. */
+  readonly slotDurationMinutes: number;
+  readonly onSaved: () => void;
+};
+
+type WindowDraft = { weekday: PitchWeekday; startTime: string; endTime: string };
+
+const WEEKDAYS: readonly PitchWeekday[] = [
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+  "SUNDAY",
+];
+
+const dayLabel = (day: PitchWeekday) => day[0] + day.slice(1).toLowerCase();
+
+function toDrafts(entries: readonly PitchResourceScheduleEntry[]): WindowDraft[] {
+  return [...entries]
+    .sort(
+      (a, b) =>
+        WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday) || a.startMinute - b.startMinute,
+    )
+    .map((entry) => ({
+      weekday: entry.weekday,
+      startTime: minuteLabel(entry.startMinute),
+      endTime: minuteLabel(entry.endMinute),
+    }));
+}
+
+function parseDrafts(drafts: readonly WindowDraft[]): PitchResourceScheduleEntry[] {
+  const entries = drafts.map((draft) => {
+    const startMinute = minuteValue(draft.startTime, false);
+    const endMinute = minuteValue(draft.endTime, true);
+    if (startMinute === null || endMinute === null) {
+      throw new Error("Enter times as HH:MM; an end time of 24:00 is allowed.");
+    }
+    return { weekday: draft.weekday, startMinute, endMinute };
+  });
+  const parsed = pitchResourceScheduleReplaceSchema.safeParse(entries);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Check the opening hours.");
+  }
+  return parsed.data;
+}
+
+/** Whole rental slots that fit in a window; the server stays authoritative for bookability. */
+function slotCount(draft: WindowDraft, slotDurationMinutes: number): number | null {
+  const start = minuteValue(draft.startTime, false);
+  const end = minuteValue(draft.endTime, true);
+  if (start === null || end === null || end <= start || slotDurationMinutes <= 0) return null;
+  return Math.floor((end - start) / slotDurationMinutes);
+}
+
+export function PitchOpeningHoursEditor({
+  placeId,
+  resourceId,
+  readOnly,
+  slotDurationMinutes,
+  onSaved,
+}: Props) {
+  const { transport, protectedError } = useHoomaFrontend();
+  const api = useMemo(() => createPitchApi(transport), [transport]);
+  const [drafts, setDrafts] = useState<WindowDraft[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [copySource, setCopySource] = useState<PitchWeekday>("MONDAY");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setStatus("");
+    void api
+      .listSchedule(placeId, resourceId)
+      .then((loaded) => {
+        if (active) setDrafts(toDrafts(loaded));
+      })
+      .catch((reason) => {
+        if (active) setError(protectedError(reason, "Unable to load opening hours"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, placeId, protectedError, resourceId]);
+
+  function update(index: number, patch: Partial<WindowDraft>) {
+    setStatus("");
+    setDrafts((rows) =>
+      rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function copyToAllDays() {
+    setStatus("");
+    setDrafts((rows) => {
+      const source = rows.filter((row) => row.weekday === copySource);
+      return WEEKDAYS.flatMap((day) =>
+        day === copySource ? source : source.map((row) => ({ ...row, weekday: day })),
+      );
+    });
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (readOnly) return;
+    setSaving(true);
+    setError("");
+    setStatus("");
+    try {
+      const saved = await api.replaceSchedule(placeId, resourceId, parseDrafts(drafts));
+      setDrafts(toDrafts(saved));
+      setStatus("Opening hours saved.");
+      onSaved();
+    } catch (reason) {
+      if (reason instanceof HoomaApiError && reason.code === "PITCH_ACTIVE_BOOKING_CONFLICT") {
+        setError(
+          "Active bookings fall outside these hours. Keep those times open or resolve the bookings first.",
+        );
+      } else if (reason instanceof Error && !(reason instanceof HoomaApiError)) {
+        setError(reason.message);
+      } else {
+        setError(protectedError(reason, "Unable to save opening hours"));
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <p className="status">Loading opening hours…</p>;
+
+  return (
+    <form className="pitch-rate-form" onSubmit={(event) => void save(event)}>
+      <h4>Weekly opening hours</h4>
+      <p className="muted">
+        Times are in the venue time zone. Days without a window are closed. For hours past midnight,
+        add the part after midnight to the next day.
+      </p>
+      {readOnly ? <p className="muted">Opening hours are view only.</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {status ? (
+        <p className="status" role="status">
+          {status}
+        </p>
+      ) : null}
+      <div className="pitch-rate-form__rules">
+        {drafts.length === 0 ? (
+          <p className="muted">No opening hours yet: every day is closed.</p>
+        ) : null}
+        {drafts.map((draft, index) => {
+          const slots = slotCount(draft, slotDurationMinutes);
+          return (
+            <div className="pitch-rate-form__rule" key={`${resourceId}-hours-${index}`}>
+              <label>
+                Day
+                <select
+                  value={draft.weekday}
+                  disabled={readOnly}
+                  onChange={(event) =>
+                    update(index, { weekday: event.target.value as PitchWeekday })
+                  }
+                >
+                  {WEEKDAYS.map((day) => (
+                    <option key={day} value={day}>
+                      {dayLabel(day)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Opens
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="08:00"
+                  value={draft.startTime}
+                  disabled={readOnly}
+                  onChange={(event) => update(index, { startTime: event.target.value })}
+                />
+              </label>
+              <label>
+                Closes
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="23:00 or 24:00"
+                  value={draft.endTime}
+                  disabled={readOnly}
+                  onChange={(event) => update(index, { endTime: event.target.value })}
+                />
+              </label>
+              <span className="muted">
+                {slots === null
+                  ? ""
+                  : `${slots} ${slotDurationMinutes}-minute slot${slots === 1 ? "" : "s"}`}
+              </span>
+              {!readOnly ? (
+                <button
+                  type="button"
+                  aria-label={`Remove ${dayLabel(draft.weekday)} ${draft.startTime}-${draft.endTime}`}
+                  onClick={() => {
+                    setStatus("");
+                    setDrafts((rows) => rows.filter((_, rowIndex) => rowIndex !== index));
+                  }}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {!readOnly ? (
+        <>
+          <div>
+            <button
+              type="button"
+              disabled={drafts.length >= 28}
+              onClick={() => {
+                setStatus("");
+                setDrafts((rows) => [
+                  ...rows,
+                  { weekday: "MONDAY", startTime: "08:00", endTime: "23:00" },
+                ]);
+              }}
+            >
+              Add opening window
+            </button>
+          </div>
+          <div className="pitch-rate-form__base">
+            <label>
+              Copy hours from
+              <select
+                value={copySource}
+                onChange={(event) => setCopySource(event.target.value as PitchWeekday)}
+              >
+                {WEEKDAYS.map((day) => (
+                  <option key={day} value={day}>
+                    {dayLabel(day)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={copyToAllDays}>
+              Copy to all days
+            </button>
+          </div>
+          <button type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save opening hours"}
+          </button>
+        </>
+      ) : null}
+    </form>
+  );
+}

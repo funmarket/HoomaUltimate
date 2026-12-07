@@ -31,6 +31,8 @@ export function PitchManagePage() {
     readonly placeId: string;
     readonly resources: readonly PitchResourceSummary[];
   } | null>(null);
+  const [scheduleVersion, setScheduleVersion] = useState(0);
+  const handleScheduleSaved = useCallback(() => setScheduleVersion((version) => version + 1), []);
   const handleResourcesLoaded = useCallback(
     (loadedPlaceId: string, resources: readonly PitchResourceSummary[]) =>
       setLoadedResources({ placeId: loadedPlaceId, resources }),
@@ -151,6 +153,7 @@ export function PitchManagePage() {
             {approved ? (
               <PitchSetupChecklist
                 key={management.place.id}
+                scheduleVersion={scheduleVersion}
                 placeId={management.place.id}
                 countryCode={management.place.countryCode}
                 timeZone={management.place.timezone}
@@ -165,6 +168,7 @@ export function PitchManagePage() {
               <PitchResourceManager
                 placeId={management.place.id}
                 onResourcesLoaded={handleResourcesLoaded}
+                onScheduleSaved={handleScheduleSaved}
                 readOnly={!management.verifiedOwnership}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,
