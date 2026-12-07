@@ -1,6 +1,6 @@
 import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { createPlacesApi } from "./api";
@@ -129,6 +129,18 @@ function PlaceMapPicker({
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
+  const catalog = useRef<ReturnType<typeof placesApi.list> | null>(null);
+
+  function loadCatalog() {
+    if (catalog.current) return catalog.current;
+    const attempt = placesApi.list();
+    catalog.current = attempt;
+    void attempt.catch(() => {
+      if (catalog.current === attempt) catalog.current = null;
+    });
+    return attempt;
+  }
+
   const [addressError, setAddressError] = useState("");
   const coordinates = {
     latitude: value.latitude.trim() ? Number(value.latitude) : null,
@@ -144,7 +156,7 @@ function PlaceMapPicker({
         labelMaxLength={300}
         searchLocations={async (query) => {
           const [places, external] = await Promise.allSettled([
-            placesApi.list(),
+            loadCatalog(),
             searchLocations(transport, query),
           ]);
           const matches = reconcilePlaceLocations(

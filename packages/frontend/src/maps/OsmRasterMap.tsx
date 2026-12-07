@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { Map as MapLibreMap, Marker, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
-import { osmRasterStyle } from "./osm-raster-style";
-
-setWorkerUrl(workerUrl);
-
-const routeStyle = { version: 8 as const, sources: {}, layers: [] };
+import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
 
 function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometry"]>) {
   return {
@@ -44,13 +39,12 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       map = new MapLibreMap({
         container: container.current,
         // A personal route can reveal the user's origin through third-party tile URLs.
-        style: routeMode ? routeStyle : osmRasterStyle,
+        ...osmMapOptions,
+        style: routeMode ? tileFreeRouteStyle : osmRasterStyle,
         center: [initial.longitude, initial.latitude],
         zoom: 14,
         minZoom: 0,
         maxZoom: 19,
-        attributionControl: { compact: false },
-        cooperativeGestures: true,
         scrollZoom: false,
         dragRotate: false,
         pitchWithRotate: false,

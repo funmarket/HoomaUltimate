@@ -363,6 +363,11 @@ test("search failure without WebGL remains visible and GPS still supplies a poin
       target: { value: "My chosen point" },
     });
     await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+    mapFails = false;
+    fireEvent.click(view.getByRole("button", { name: "Retry map" }));
+    await waitFor(() => assert.equal(view.getByText("Select map center").disabled, false));
+    assert.deepEqual(markers.at(-1).position, { lng: 0, lat: 0 });
+    assert.equal(view.getByLabelText("Location description").value, "My chosen point");
     fireEvent.click(view.getByText("Confirm location"));
     assert.deepEqual(committed, [{ latitude: 0, longitude: 0, label: "My chosen point" }]);
   } finally {

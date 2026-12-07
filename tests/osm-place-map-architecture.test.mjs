@@ -49,7 +49,8 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(style, /attribution:/);
   assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
   assert.doesNotMatch(mapCss, /\.osm-map-canvas-wrap \.maplibregl-map\s*\{[^}]*height:\s*100%/s);
-  assert.match(renderer, /setWorkerUrl\(workerUrl\)/);
+  assert.match(style, /setWorkerUrl\(workerUrl\)/);
+  assert.doesNotMatch(renderer, /setWorkerUrl/);
   assert.match(renderer, /scrollZoom:\s*false/);
   assert.match(renderer, /if \("tile" in event\)/);
   assert.match(renderer, /failedTileCount > 0 && !loadedRasterTile/);

@@ -89,6 +89,11 @@ test("canonical venue matches preserve identity and nearby discovery uses valid 
     { ...point, label: cafe.address, canonicalPlace: { id: cafe.id, name: cafe.name } },
     other,
   ]);
+  const aliasOnly = {
+    ...other,
+    external: { ...other.external, names: { fr: "Café", ar: "مقهى" } },
+  };
+  assert.deepEqual(reconcilePlaceLocations([], "مَقْهَى", [other, aliasOnly]), [aliasOnly, other]);
   const near = makePlace("near", "Another place", 10.15);
   const far = makePlace("far", "Distant place", 11);
   const unmapped = makePlace("unmapped", "Unmapped place", null);

@@ -18,6 +18,28 @@ class MapFake {
     this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
     maps.push(this);
   }
+  sources = new Map();
+  layers = new Map();
+  isStyleLoaded() {
+    return true;
+  }
+  getSource(id) {
+    return this.sources.get(id);
+  }
+  getLayer(id) {
+    return this.layers.get(id);
+  }
+  addSource(id, source) {
+    this.sources.set(id, source);
+  }
+  addLayer(layer) {
+    this.layers.set(layer.id, layer);
+  }
+  getContainer() {
+    return this.options.container;
+  }
+  fitBounds() {}
+  off() {}
   addControl() {}
   on(event, callback) {
     this.handlers[event] = callback;
@@ -65,7 +87,15 @@ registerHooks({
 });
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
-for (const name of ["window", "document", "navigator", "HTMLElement", "Node", "Event"])
+for (const name of [
+  "window",
+  "document",
+  "navigator",
+  "HTMLElement",
+  "Node",
+  "Event",
+  "getComputedStyle",
+])
   Object.defineProperty(globalThis, name, {
     value: name === "window" ? dom.window : dom.window[name],
     configurable: true,
@@ -125,6 +155,32 @@ test("the deferred viewer mounts near the viewport and releases its renderer off
   }
   assert.equal(disconnects, 1);
   assert.equal(maps.at(-1).removed, true);
+});
+
+test("removing driving geometry disposes the route renderer before showing venue tiles", () => {
+  const coordinates = { latitude: 36.8, longitude: 10.2, label: "Venue" };
+  const geometry = {
+    type: "LineString",
+    coordinates: [
+      [10.1, 36.7],
+      [10.2, 36.8],
+    ],
+  };
+  const view = render(
+    React.createElement(OsmRasterMap, { ...coordinates, routeGeometry: geometry }),
+  );
+  try {
+    const privateMap = maps.at(-1);
+    assert.deepEqual(Object.keys(privateMap.options.style.sources), []);
+    assert.ok(privateMap.getSource("hooma-driving-route"));
+    view.rerender(React.createElement(OsmRasterMap, coordinates));
+    assert.equal(privateMap.removed, true);
+    assert.notEqual(maps.at(-1), privateMap);
+    assert.ok(maps.at(-1).options.style.sources.openstreetmap);
+    assert.equal(maps.at(-1).getSource("hooma-driving-route"), undefined);
+  } finally {
+    view.unmount();
+  }
 });
 
 test("a failed shared map can retry after its renderer becomes available", async () => {

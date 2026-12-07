@@ -1,7 +1,6 @@
-import type { GeocodedLocation } from "@hooma/contracts/geolocation";
+import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
   isGeographicCoordinates,
@@ -13,14 +12,10 @@ import {
   createDeviceLocationSession,
   type DeviceLocationSession,
 } from "./device/device-location-session";
-import { osmRasterStyle } from "./osm-raster-style";
-
-setWorkerUrl(workerUrl);
+import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
 
 export type MapPoint = GeographicCoordinates;
-export type LocationSearchResult = GeocodedLocation & {
-  readonly canonicalPlace?: { readonly id: string; readonly name: string };
-};
+export type LocationSearchResult = GeographicLocationCandidate;
 
 export function OsmLocationPicker({
   initial,
@@ -61,6 +56,9 @@ export function OsmLocationPicker({
   const [point, setPoint] = useState<MapPoint | null>(
     initial && isGeographicCoordinates(initial) ? initial : null,
   );
+  const currentPoint = useRef(point);
+  currentPoint.current = point;
+  const [mapAttempt, setMapAttempt] = useState(0);
   const [label, setLabel] = useState(initialLabel ?? "");
   const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
   const [pending, setPending] = useState<"search" | "gps" | "address" | null>(null);
@@ -91,6 +89,8 @@ export function OsmLocationPicker({
       return;
     }
     invalidateSelection();
+    currentPoint.current = normalized;
+    syncMarker(normalized);
     setPending(null);
     setPoint(normalized);
     setResults([]);
@@ -113,18 +113,6 @@ export function OsmLocationPicker({
     if (candidateLabel === undefined && automaticAddress && moved && !preserveEditedLabel) {
       void findAddress(normalized);
     }
-
-    const map = mapRef.current;
-    if (!map) return;
-    if (!markerRef.current) {
-      markerRef.current = new Marker({ draggable: true })
-        .setLngLat([longitude, next.latitude])
-        .addTo(map);
-      markerRef.current.on("dragend", () => {
-        const position = markerRef.current?.getLngLat();
-        if (position) selectRef.current?.({ longitude: position.lng, latitude: position.lat });
-      });
-    } else markerRef.current.setLngLat([longitude, next.latitude]);
   }
 
   useEffect(() => {
@@ -135,58 +123,79 @@ export function OsmLocationPicker({
     activeRef.current = true;
     const session = createDeviceLocationSession(createBrowserDeviceLocation());
     deviceLocation.current = session;
-    let map: MapLibreMap | null = null;
-    try {
-      if (container.current) {
-        map = new MapLibreMap({
-          container: container.current,
-          style: osmRasterStyle,
-          center:
-            initial && isGeographicCoordinates(initial)
-              ? [initial.longitude, initial.latitude]
-              : [0, 0],
-          zoom: initial && isGeographicCoordinates(initial) ? 14 : 1,
-          attributionControl: { compact: false },
-          cooperativeGestures: true,
-        });
-        mapRef.current = map;
-        map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-        map.on("error", () => {
-          if (activeRef.current)
-            setMapError("The map could not load completely. Address search is still available.");
-        });
-        map.on("click", (event) =>
-          selectRef.current?.({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }),
-        );
-        if (initial && isGeographicCoordinates(initial)) {
-          markerRef.current = new Marker({ draggable: true })
-            .setLngLat([initial.longitude, initial.latitude])
-            .addTo(map);
-          markerRef.current.on("dragend", () => {
-            const position = markerRef.current?.getLngLat();
-            if (position) selectRef.current?.({ longitude: position.lng, latitude: position.lat });
-          });
-        }
-        setMapReady(true);
-      }
-    } catch {
-      map?.remove();
-      map = null;
-      mapRef.current = null;
-      setMapReady(false);
-      setMapError("Map unavailable. You can still search for an address or use GPS.");
-    }
     return () => {
       invalidateSelection();
       session.dispose();
       deviceLocation.current = null;
       activeRef.current = false;
-      selectRef.current = null;
-      markerRef.current = null;
-      mapRef.current = null;
-      map?.remove();
     };
   }, []);
+
+  useEffect(() => {
+    const node = container.current;
+    if (!node) return;
+    let map: MapLibreMap | null = null;
+    setMapError("");
+    setMapReady(false);
+
+    function release() {
+      markerRef.current?.remove?.();
+      markerRef.current = null;
+      mapRef.current = null;
+      const previous = map;
+      map = null;
+      previous?.remove();
+    }
+
+    function fail() {
+      release();
+      setMapReady(false);
+      setMapError("Map unavailable. You can still search for an address or use GPS.");
+    }
+
+    try {
+      const position = currentPoint.current;
+      map = new MapLibreMap({
+        ...osmMapOptions,
+        container: node,
+        style: osmRasterStyle,
+        center: position ? toGeoJsonPosition(position) : [0, 0],
+        zoom: position ? 14 : 1,
+      });
+      const activeMap = map;
+      mapRef.current = activeMap;
+      activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      activeMap.on("error", (event) => {
+        if (map !== activeMap) return;
+        if (event && !("tile" in event)) fail();
+        else setMapError("The map could not load completely. Address search is still available.");
+      });
+      activeMap.on("click", (event) => {
+        if (map === activeMap)
+          selectRef.current?.({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+      });
+      if (position) syncMarker(position);
+      setMapReady(true);
+    } catch {
+      fail();
+    }
+    return release;
+  }, [mapAttempt]);
+
+  function syncMarker(point: MapPoint) {
+    const map = mapRef.current;
+    if (!map) return;
+    const position = toGeoJsonPosition(point);
+    if (!markerRef.current) {
+      const marker = new Marker({ draggable: true }).setLngLat(position).addTo(map);
+      markerRef.current = marker;
+      marker.on("dragend", () => {
+        if (markerRef.current !== marker) return;
+        const next = marker.getLngLat();
+        selectRef.current?.({ longitude: next.lng, latitude: next.lat });
+      });
+    } else markerRef.current.setLngLat(position);
+  }
 
   async function findLocations() {
     const query = search.trim();
@@ -332,7 +341,7 @@ export function OsmLocationPicker({
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
                 }}
               >
-                {result.canonicalPlace
+                {"canonicalPlace" in result
                   ? `${result.canonicalPlace.name} · ${result.label}`
                   : result.label}
               </button>
@@ -346,7 +355,18 @@ export function OsmLocationPicker({
         role="region"
         aria-label="Choose location on map"
       />
-      {mapError ? <p role="alert">{mapError}</p> : null}
+      {mapError ? (
+        <div className="osm-map-recovery">
+          <p role="alert">{mapError}</p>
+          <button
+            type="button"
+            className="osm-location-picker__button"
+            onClick={() => setMapAttempt((attempt) => attempt + 1)}
+          >
+            Retry map
+          </button>
+        </div>
+      ) : null}
       {pending ? (
         <p role="status">
           {pending === "search"

@@ -185,6 +185,8 @@ Shared geolocation owns the authenticated search and explicit point-to-address l
 
 Places discovery filters the existing public Spots projection and can order mapped Spots near a fresh device fix in page memory. The address picker reconciles canonical Spots and external candidates at the Places boundary. Shared Maps only displays the resulting label and point; the owning domain still controls eligibility and persistence.
 
+MapLibre viewers and pickers share a worker and OpenStreetMap style configuration. The picker owns a draft selection and can restart its renderer without restarting GPS or dropping the draft. DrivingJourney renders an already-authorized route, with optional departure time supplied by the owning workflow. Its Lite preview mounts geometry on demand. The route owner removes the route when authorization ends. Route geometry uses a tile-free style.
+
 Pitch presentation CSS is split into responsibility-labeled segments behind the existing
 `pitch.css` and `pitch-detail.css` entry points. Their imports preserve the pre-extraction rule,
 declaration, and media-query order exactly; theme ownership does not regroup or reorder the cascade.

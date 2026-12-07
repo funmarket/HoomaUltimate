@@ -44,6 +44,13 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
 
 export type GeocodedLocation = Readonly<z.infer<typeof geocodedLocationSchema>>;
 
+export const canonicalPlaceLocationSchema = geocodedLocationSchema.omit({ external: true }).extend({
+  canonicalPlace: z.object({ id: z.string().min(1), name: locationText }).strict(),
+});
+
+export type CanonicalPlaceLocation = Readonly<z.infer<typeof canonicalPlaceLocationSchema>>;
+export type GeographicLocationCandidate = GeocodedLocation | CanonicalPlaceLocation;
+
 export type DrivingRoute = {
   readonly distanceMeters: number;
   readonly durationSeconds: number;

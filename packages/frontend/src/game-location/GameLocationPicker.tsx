@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 
+import { matchesPlaceQuery } from "../places/place-discovery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 
@@ -32,15 +33,10 @@ export function GameLocationPicker({
     return () => form.removeEventListener("reset", handleReset);
   }, []);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return pitches;
-    return pitches.filter(({ place }) =>
-      [place.name, place.city, place.houma, place.address]
-        .filter((value): value is string => Boolean(value))
-        .some((value) => value.toLowerCase().includes(needle)),
-    );
-  }, [pitches, query]);
+  const filtered = useMemo(
+    () => pitches.filter(({ place }) => matchesPlaceQuery(place, query)),
+    [pitches, query],
+  );
 
   const selected = pitches.find((pitch) => pitch.place.id === selectedPlaceId) ?? null;
 

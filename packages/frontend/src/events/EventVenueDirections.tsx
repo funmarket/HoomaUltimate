@@ -33,6 +33,10 @@ function EventDirectionsPanel({ eventId }: { readonly eventId: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    setVenue(undefined);
+    setRoute(null);
+    setError("");
+    setPending(false);
     void api.directionsVenue(eventId, controller.signal).then(
       (result) => {
         if (!controller.signal.aborted) setVenue(result);
@@ -47,6 +51,7 @@ function EventDirectionsPanel({ eventId }: { readonly eventId: string }) {
     return () => {
       controller.abort();
       request.current?.abort();
+      request.current = null;
     };
   }, [api, eventId, protectedError]);
 
@@ -72,7 +77,11 @@ function EventDirectionsPanel({ eventId }: { readonly eventId: string }) {
       );
       if (controller.signal.aborted) return;
       if (!position.ok) {
-        setError("Unable to read your location for directions. You can still view the venue.");
+        setError(
+          position.reason === "PERMISSION_DENIED"
+            ? "Location access is denied. You can still view the venue."
+            : "Unable to read your location for directions. You can still view the venue.",
+        );
         return;
       }
 
@@ -122,7 +131,12 @@ function EventDirectionsPanel({ eventId }: { readonly eventId: string }) {
         Open venue in OpenStreetMap
       </a>
       {route ? (
-        <DrivingJourney route={route} destination={venue.coordinates} label={venue.label} />
+        <DrivingJourney
+          route={route}
+          destination={venue.coordinates}
+          label={venue.label}
+          presentation="lite"
+        />
       ) : (
         <DeferredOsmRasterMap {...venue.coordinates} label={venue.label} />
       )}
