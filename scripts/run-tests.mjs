@@ -19,9 +19,21 @@ const args = [
   ...(mode === "integration" ? ["--test-concurrency=1"] : []),
   ...files.map((name) => `tests/${name}`),
 ];
+// Unit/component test processes have grown past 13 GB RSS on shared runners (osm-location-picker,
+// place-location-form), ending CI jobs with "runner received a shutdown signal". A bounded old
+// space makes V8 collect instead of accumulating; an explicit NODE_OPTIONS value wins.
+const unitHeapMb = Number(process.env.HOOMA_UNIT_TEST_HEAP_MB ?? 1536);
+const env =
+  mode === "integration" || process.env.NODE_OPTIONS?.includes("max-old-space-size")
+    ? process.env
+    : {
+        ...process.env,
+        NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=${unitHeapMb}`.trim(),
+      };
 const child = spawn(process.platform === "win32" ? "npx.cmd" : "npx", args, {
   stdio: "inherit",
   shell: false,
+  env,
 });
 child.on("exit", (code, signal) => {
   if (signal) process.kill(process.pid, signal);
