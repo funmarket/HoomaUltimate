@@ -2082,7 +2082,9 @@ test("an accepted seat opens its own private Whistle card for the driver and the
     whistleStatus = 403;
     view = mount();
     await waitFor(() => assert.ok(view.getByText("ACCEPTED")));
-    await waitFor(() => assert.equal(view.queryByText("RIDE · PRIVATE"), null));
+    await waitFor(() =>
+      assert.ok(!view.queryByText("RIDE · PRIVATE"), "The refused Whistle card should be removed"),
+    );
     cleanup();
 
     // A chat outage keeps the saved acceptance visible and never says the acceptance failed.
