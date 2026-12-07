@@ -20,13 +20,15 @@ async function read<T>(
   protectedRead = true,
 ) {
   try {
-    return { value: await result, confirmed: true, error: "" };
+    return { value: await result, confirmed: true, signedOut: false, error: "" };
   } catch (reason) {
     const signedOut = protectedRead && expected(reason, 401, "AUTH_REQUIRED");
     const absent = expected(reason, status, code);
     return {
       value: null,
       confirmed: absent,
+      // A confirmed signed-out session (401 AUTH_REQUIRED on a protected read), not a failed read.
+      signedOut,
       error: absent || signedOut ? "" : errorMessage(reason, fallback),
     };
   }

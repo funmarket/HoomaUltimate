@@ -312,3 +312,61 @@ test("the owner reads every driver response through the cursor, without duplicat
     globalThis.fetch = original;
   }
 });
+
+test("a refresh keeps the pages the owner loaded and a late page cannot extend a newer view", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const row = (id: string) => ({
+    ...response("OFFERED"),
+    id,
+    driver: { displayName: `Driver ${id}`, username: id, photoUrl: null },
+  });
+  let finishLatePage: (value: Response) => void = () => undefined;
+  const latePage = new Promise<Response>((resolve) => {
+    finishLatePage = resolve;
+  });
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes("cursor=c2")) return latePage;
+    if (url.includes("cursor=c1")) return json({ items: [row("r2")], nextCursor: "c2" });
+    return json({ items: [row("r1")], nextCursor: "c1" });
+  };
+  // One provider and one transport for the whole test, as in the app; the parent drives the refresh.
+  let refresh: () => void = () => undefined;
+  function Parent() {
+    const [refreshToken, setRefreshToken] = t.React.useState(0);
+    refresh = () => setRefreshToken((value) => value + 1);
+    return t.React.createElement(t.RideRequestResponsePanel, {
+      requestId: "request-1",
+      owner: true,
+      canDecide: true,
+      refreshToken,
+      onChanged: refresh,
+    });
+  }
+  try {
+    const view = t.render(t.wrap(t.React.createElement(Parent)));
+    await view.findByText(/Driver r1/);
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await view.findByText(/Driver r2/);
+
+    // Page three is requested, then the periodic refresh starts before it answers.
+    t.fireEvent.click(view.getByText("Show more drivers"));
+    await t.waitFor(() => assert.ok(urls.some((url) => url.includes("cursor=c2"))));
+    await t.act(async () => refresh());
+    await t.waitFor(() => assert.equal(urls.filter((url) => !url.includes("cursor")).length, 2));
+
+    // The refresh re-walks the pages already loaded instead of falling back to page one.
+    await view.findByText(/Driver r2/);
+    assert.ok(view.getByText(/Driver r1/));
+
+    await t.act(async () => finishLatePage(json({ items: [row("r3")], nextCursor: null })));
+    assert.equal(view.queryByText(/Driver r3/), null);
+    assert.ok(view.getByText("Show more drivers"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});

@@ -23,13 +23,14 @@ import {
 } from "./ride-discovery-refresh";
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [offer, setOffer] = useState<PublicRideOffer | null>(null);
   const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
   const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [hasAuthorizedHistory, setHasAuthorizedHistory] = useState(false);
   const [canJoin, setCanJoin] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [myParticipation, setMyParticipation] = useState<RideParticipation | null>(null);
   const [passengerMeetingPoint, setPassengerMeetingPoint] = useState<RideMeetingPoint | null>(null);
   const [driverMeetingPoint, setDriverMeetingPoint] = useState<RideMeetingPoint | null>(null);
@@ -127,6 +128,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       setOffer(null);
       setOwnerOffer(null);
       setCanJoin(false);
+      setSignedOut(false);
       setMyParticipation(null);
       setHasAuthorizedHistory(false);
       passengerMeetingPointParticipationId.current = "";
@@ -154,6 +156,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             (read) => read.error,
           )?.error ?? "";
         setCanJoin(Boolean(publicOffer && ownerRead.confirmed && participationRead.confirmed));
+        setSignedOut(ownerRead.signedOut || participationRead.signedOut);
         if (!visibleOffer) {
           setOffer(null);
           setOwnerOffer(null);
@@ -734,12 +737,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             seatCount={seatCount}
             setSeatCount={setSeatCount}
             availableSeats={offer.availableSeats}
-            canRequestParticipation={
-              canJoin &&
-              offer.status === "OPEN" &&
-              offer.availableSeats > 0 &&
-              Date.parse(offer.departureAt) > Date.now()
+            joinState={
+              offer.status !== "OPEN" ||
+              offer.availableSeats <= 0 ||
+              Date.parse(offer.departureAt) <= Date.now()
+                ? "closed"
+                : signedOut
+                  ? "signed-out"
+                  : canJoin
+                    ? "ready"
+                    : "unconfirmed"
             }
+            signInHref={authenticationHref(`/rides/offers/${encodeURIComponent(offerId)}`)}
           />
         )}
       </section>
@@ -756,7 +765,8 @@ function PassengerParticipationPanel({
   seatCount,
   setSeatCount,
   availableSeats,
-  canRequestParticipation,
+  joinState,
+  signInHref,
 }: {
   readonly busy: boolean;
   readonly meetingPoint: RideMeetingPoint | null;
@@ -766,7 +776,9 @@ function PassengerParticipationPanel({
   readonly seatCount: string;
   readonly setSeatCount: (value: string) => void;
   readonly availableSeats: number;
-  readonly canRequestParticipation: boolean;
+  /** closed: saved status, capacity or departure says so. The other three are about the viewer's session. */
+  readonly joinState: "ready" | "signed-out" | "unconfirmed" | "closed";
+  readonly signInHref: string | null;
 }) {
   if (myParticipation) {
     return (
@@ -808,10 +820,35 @@ function PassengerParticipationPanel({
     );
   }
 
-  if (!canRequestParticipation) {
+  if (joinState === "closed") {
     return (
       <section className="ride-form panel">
         <p className="ride-state">This Ride is not accepting new participation requests.</p>
+      </section>
+    );
+  }
+  if (joinState === "signed-out") {
+    return (
+      <section className="ride-form panel">
+        <p className="eyebrow">JOIN THIS RIDE</p>
+        <p className="ride-state">Sign in to request a seat on this Ride.</p>
+        {signInHref ? (
+          <a className="ride-button ride-button--primary" href={signInHref}>
+            Sign in
+          </a>
+        ) : (
+          <span className="muted">Open HOOMA through Telegram to authenticate.</span>
+        )}
+      </section>
+    );
+  }
+  if (joinState === "unconfirmed") {
+    // The page's own error panel above carries the reason and its Retry.
+    return (
+      <section className="ride-form panel">
+        <p className="ride-state">
+          Your seat request status could not be confirmed right now. This Ride still has seats.
+        </p>
       </section>
     );
   }

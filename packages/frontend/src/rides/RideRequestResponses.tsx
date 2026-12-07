@@ -14,6 +14,7 @@ import {
   formatRideTime,
   rideDirectionLabel,
 } from "./ride-view-model";
+import { loadRideDiscoveryPages } from "./ride-discovery-refresh";
 import { RideHistoryIcon } from "./RideIcons";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
@@ -65,8 +66,13 @@ export function RideRequestResponsePanel({
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const mutationGeneration = useRef(0);
+  // Owner pages already loaded, kept across refreshes, and the newest read: a result from an older
+  // refresh or another Request must never replace or extend what the owner is looking at.
+  const pageDepth = useRef(1);
+  const readGeneration = useRef(0);
 
   useEffect(() => {
+    pageDepth.current = 1;
     return () => {
       mutationGeneration.current++;
     };
@@ -74,11 +80,16 @@ export function RideRequestResponsePanel({
 
   useEffect(() => {
     let active = true;
+    const generation = ++readGeneration.current;
+    setLoadingMore(false);
     setLoaded(false);
     setLoadError("");
     const read = owner
-      ? api.listRequestResponses(requestId).then((list) => {
-          if (!active) return;
+      ? loadRideDiscoveryPages(
+          (cursor) => api.listRequestResponses(requestId, cursor),
+          pageDepth.current,
+        ).then((list) => {
+          if (!active || generation !== readGeneration.current) return;
           setResponses(list.items);
           setNextCursor(list.nextCursor);
         })
@@ -89,6 +100,7 @@ export function RideRequestResponsePanel({
       .catch((reason) => {
         if (!active) return;
         // A failed read must not leave authorization-dependent actions available.
+        pageDepth.current = 1;
         setResponses([]);
         setNextCursor(null);
         setDriverState(null);
@@ -100,17 +112,20 @@ export function RideRequestResponsePanel({
       });
     return () => {
       active = false;
+      readGeneration.current++;
     };
   }, [api, owner, refreshToken, requestId]);
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     const generation = mutationGeneration.current;
+    const read = readGeneration.current;
     setLoadingMore(true);
     setActionError("");
     try {
       const list = await api.listRequestResponses(requestId, nextCursor);
-      if (generation !== mutationGeneration.current) return;
+      if (generation !== mutationGeneration.current || read !== readGeneration.current) return;
+      pageDepth.current += 1;
       // A response decided meanwhile keeps its newest saved state; pages never duplicate a row.
       setResponses((current) => {
         const seen = new Set(current.map((response) => response.id));
@@ -121,7 +136,7 @@ export function RideRequestResponsePanel({
       if (generation === mutationGeneration.current)
         setActionError(protectedError(reason, "More driver responses could not be loaded"));
     } finally {
-      setLoadingMore(false);
+      if (read === readGeneration.current) setLoadingMore(false);
     }
   }
 

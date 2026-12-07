@@ -1693,3 +1693,122 @@ test("a private stadium point opens with an empty search, and moving its pin cle
     cleanup();
   }
 });
+
+async function renderSignedOutOffer(options) {
+  const previousFetch = globalThis.fetch;
+  const { offer } = offerFixture();
+  const saved = { ...offer, availableSeats: options.availableSeats ?? 1 };
+  const writes = [];
+  const reads = { manage: 0 };
+  const unauthorized = () =>
+    Response.json({ error: { code: "AUTH_REQUIRED", message: "Sign in" } }, { status: 401 });
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if ((init?.method ?? "GET") !== "GET") {
+      writes.push(`${init.method} ${url}`);
+      return Response.json({}, { status: 201 });
+    }
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/manage")) {
+      reads.manage++;
+      return options.manage(reads.manage, unauthorized);
+    }
+    if (url.endsWith("/participations/me"))
+      return options.participation(reads.manage, unauthorized);
+    if (url.endsWith("/history") || url.endsWith("/origin"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith(`/${offer.id}`)) return Response.json(saved);
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      {
+        transport: {
+          baseUrl: "http://localhost",
+          authenticationHref: (returnTo) => `/auth?returnTo=${encodeURIComponent(returnTo)}`,
+        },
+      },
+      React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+    ),
+  );
+  return {
+    view,
+    offer,
+    writes,
+    done() {
+      cleanup();
+      globalThis.fetch = previousFetch;
+    },
+  };
+}
+
+const notOwner = () =>
+  Response.json({ error: { code: "RIDE_OFFER_MANAGE_FORBIDDEN", message: "No" } }, { status: 403 });
+const noParticipation = () =>
+  Response.json(
+    { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+    { status: 404 },
+  );
+
+test("a signed-out viewer of an open Offer with seats is offered Sign in that returns to the same Offer", async () => {
+  const t = await renderSignedOutOffer({
+    manage: (_n, unauthorized) => unauthorized(),
+    participation: (_n, unauthorized) => unauthorized(),
+  });
+  try {
+    await waitFor(() => assert.ok(t.view.getByText("Sign in to request a seat on this Ride.")));
+    assert.equal(
+      t.view.getByText("Sign in").getAttribute("href"),
+      `/auth?returnTo=${encodeURIComponent(`/rides/offers/${t.offer.id}`)}`,
+    );
+    assert.equal(t.view.queryByText(/not accepting new participation/), null);
+    assert.equal(t.view.queryByText("Seats requested"), null);
+    assert.deepEqual(t.writes, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("a temporary protected-read failure on an open Offer is not shown as signed out or closed, and Retry recovers", async () => {
+  const t = await renderSignedOutOffer({
+    manage: (attempt) =>
+      attempt === 1
+        ? Response.json(
+            { error: { code: "SERVICE_UNAVAILABLE", message: "Try later" } },
+            { status: 503 },
+          )
+        : notOwner(),
+    participation: () => noParticipation(),
+  });
+  try {
+    await waitFor(() =>
+      assert.ok(t.view.getByText(/seat request status could not be confirmed right now/)),
+    );
+    assert.equal(t.view.queryByText("Sign in"), null);
+    assert.equal(t.view.queryByText(/not accepting new participation/), null);
+    assert.equal(t.view.queryByText("Seats requested"), null);
+    fireEvent.click(t.view.getByText("Retry"));
+    await waitFor(() => assert.ok(t.view.getByText("Seats requested")));
+    assert.deepEqual(t.writes, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("only a full Offer is called closed, and it never offers Sign in", async () => {
+  const t = await renderSignedOutOffer({
+    availableSeats: 0,
+    manage: (_n, unauthorized) => unauthorized(),
+    participation: (_n, unauthorized) => unauthorized(),
+  });
+  try {
+    await waitFor(() => assert.ok(t.view.getByText(/not accepting new participation requests/)));
+    assert.equal(t.view.queryByText("Sign in"), null);
+  } finally {
+    t.done();
+  }
+});
