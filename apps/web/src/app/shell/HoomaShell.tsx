@@ -94,7 +94,12 @@ export function HoomaShell({
         sections={accountSections}
         identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
         notificationControl={
-          <UserNotificationControl enabled={Boolean(me)} telegramRuntime={hasTelegramIdentity} />
+          <UserNotificationControl
+            key={me?.id ?? "anonymous"}
+            enabled={Boolean(me)}
+            viewerId={me?.id ?? null}
+            telegramRuntime={hasTelegramIdentity}
+          />
         }
         onHome={() =>
           navigateWithPageBannerPrefetch(

@@ -387,6 +387,18 @@
   color: var(--hooma-palette-muted);
   font-size: 13px;
 }
+.hooma-notification-refresh {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.hooma-notification-refresh:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .hooma-notification-list {
   flex: 1;
   min-height: 0;

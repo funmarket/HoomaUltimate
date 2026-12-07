@@ -289,3 +289,11 @@ and unread-count regression checks, API typecheck and architecture checks passed
 Real HTTP Whistle creation between the isolated accounts also delivered only to the recipient
 in both authenticated transports, without exposing the message body. Browser rendering remains
 unverified: Chromium startup was denied by the execution environment socket policy.
+
+## Global Notifications N02 — draft implementation
+
+- The shared bell receives the canonical `me.id` as its account scope and is remounted when that identity changes; stale list and recovery responses from an earlier account are ignored.
+- The server unread total remains authoritative. A successful read updates the local item/count and refreshes from the server; a failed read does not optimistically erase the notice.
+- The existing 30-second poll, visible-tab refresh and manual refresh share one in-flight list request per account. Refresh failures preserve the last successful items/count and expose a retry action.
+- Focused notification component tests pass 11/11, including account-switch race, coalescing, and refresh retry. Web typecheck, changed-source ESLint and Prettier checks pass locally.
+- Draft PR exact-head CI, merge and deployment are pending. N01 browser and physical Telegram acceptance remain outstanding.

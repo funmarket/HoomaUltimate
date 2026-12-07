@@ -1269,6 +1269,8 @@ For `USER_DIRECT`:
 
 ## 21.6 Notifications
 
+N02 keeps bell state scoped to the canonical signed-in User ID. Account changes clear prior inbox state and ignore late responses from the previous account. The server-reported unread total remains authoritative; successful read actions refresh the inbox, and failed reads or refreshes preserve the last known state while offering a visible retry. Polling, visibility-triggered refresh and manual refresh share a coalesced list request so they do not issue overlapping inbox reads for the same account.
+
 The shared Web/Telegram inbox resolves its recipient from authenticated canonical User identity.
 Inbox list and read responses are private and must not be cached. Marking a notice read applies
 the same recipient, supported-context and password-recovery expiry rules as listing it. Foreign,

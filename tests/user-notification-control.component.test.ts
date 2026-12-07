@@ -147,7 +147,7 @@ async function renderBell(dom) {
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true }),
+      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
     ),
   );
 
@@ -201,7 +201,7 @@ test("notification bell shows unread moderation notice and marks it read", async
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true }),
+        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
       ),
     );
 
@@ -271,7 +271,7 @@ test("bell shows a cleared sanction and resyncs when the server rejects the read
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true }),
+        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
       ),
     );
 
@@ -308,6 +308,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     "../apps/web/src/notifications/UserNotificationControl"
   );
   const originalFetch = globalThis.fetch;
+  let unreadCount = 5;
 
   try {
     globalThis.fetch = async (input, init) => {
@@ -315,7 +316,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
         // The server total is larger than the visible list; the UI must report the server value.
         return json({
-          unreadCount: 5,
+          unreadCount,
           items: [
             {
               id: "n9",
@@ -330,6 +331,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
         });
       }
       if (init?.method === "POST" && url.pathname === "/api/v1/notifications/n9/read") {
+        unreadCount = 4;
         return json({ ok: true });
       }
       return json({ error: { message: "unexpected" } }, 500);
@@ -339,7 +341,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true }),
+        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
       ),
     );
 
@@ -401,7 +403,7 @@ test("booking notification marks read before following its server supplied deep 
     const view = render(React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true, onNavigate: (href: string) => {
+      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1", onNavigate: (href: string) => {
         sequence.push("navigate");
         navigations.push(href);
       } }),
@@ -541,6 +543,153 @@ test("touch/coarse pointers keep the bell click-toggle behaviour", async () => {
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("a failed refresh keeps the last server unread state and Retry recovers", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  let listCalls = 0;
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        listCalls += 1;
+        if (listCalls === 2) throw new Error("temporary network failure");
+        return json({
+          unreadCount: listCalls > 2 ? 2 : 1,
+          items: [{
+            id: "retry-notice", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+            strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+          }],
+        });
+      }
+      return json({ error: { message: "unexpected" } }, 500);
+    };
+
+    const view = render(React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+    ));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    fireEvent.click(view.getByRole("button", { name: "Refresh notifications" }));
+    await waitFor(() => assert.ok(view.getByRole("alert").textContent?.includes("temporary network failure")));
+    assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    assert.ok(view.getByRole("button", { name: /Yellow card warning/i }));
+
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 2 unread/i })));
+    assert.equal(view.queryByRole("alert"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("account switching discards an older in-flight inbox response", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  let resolveFirst!: (response: Response) => void;
+  let calls = 0;
+
+  try {
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return await new Promise<Response>((resolve) => { resolveFirst = resolve; });
+      return json({
+        unreadCount: 4,
+        items: [{
+          id: "account-b-notice", type: "MODERATION_SANCTION_CLEARED", actorUserId: "admin-1",
+          strikeNumber: null, expiresAt: null, createdAt: "2026-09-19T12:00:00.000Z", readAt: null,
+        }],
+      });
+    };
+
+    const transport = { baseUrl: "http://api.test" };
+    const renderControl = (viewerId: string) => React.createElement(
+      HoomaFrontendProvider,
+      { transport },
+      React.createElement(UserNotificationControl, { enabled: true, viewerId }),
+    );
+    const view = render(renderControl("account-a"));
+    await waitFor(() => assert.equal(calls, 1));
+    view.rerender(renderControl("account-b"));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 4 unread/i }));
+    assert.ok(view.getByRole("button", { name: /Sanction cleared/i }));
+    assert.ok(view.getByText(/Lifted/i));
+
+    await act(async () => {
+      resolveFirst(json({
+        unreadCount: 1,
+        items: [{
+          id: "account-a-notice", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+          strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+        }],
+      }));
+    });
+    assert.equal(view.queryByRole("button", { name: /Yellow card warning/i }), null);
+    assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i }));
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("visibility refreshes coalesce while one inbox request is already running", async () => {
+  const dom = installDom();
+  Object.defineProperty(dom.window.document, "visibilityState", { configurable: true, value: "visible" });
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  let resolveList!: (response: Response) => void;
+  let listCalls = 0;
+
+  try {
+    globalThis.fetch = async () => {
+      listCalls += 1;
+      return await new Promise<Response>((resolve) => { resolveList = resolve; });
+    };
+    const view = render(React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+    ));
+    await waitFor(() => assert.equal(listCalls, 1));
+    dom.window.document.dispatchEvent(new dom.window.Event("visibilitychange"));
+    dom.window.document.dispatchEvent(new dom.window.Event("visibilitychange"));
+    assert.equal(listCalls, 1);
+
+    await act(async () => {
+      resolveList(json({ unreadCount: 3, items: [] }));
+    });
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 3 unread/i })));
+    assert.equal(listCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
     dom.window.close();
   }
 });
