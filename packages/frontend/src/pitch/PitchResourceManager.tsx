@@ -14,6 +14,8 @@ type Props = {
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
+  /** Called after a successful field or pricing change so setup guidance can re-read backend state. */
+  readonly onChanged?: () => void;
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -55,7 +57,7 @@ function optionLabel<T extends string>(options: readonly (readonly [T, string])[
   return options.find(([key]) => key === value)?.[1] ?? value;
 }
 
-export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: Props) {
+export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, onChanged }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
@@ -82,6 +84,11 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
     setLoading(true);
     void loadResources();
   }, [loadResources]);
+
+  const reloadAfterChange = useCallback(async () => {
+    await loadResources();
+    onChanged?.();
+  }, [loadResources, onChanged]);
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
@@ -110,7 +117,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
       if (editingId) await api.updateResource(placeId, editingId, form);
       else await api.createResource(placeId, form);
       resetForm();
-      await loadResources();
+      await reloadAfterChange();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch field"));
     } finally {
@@ -125,7 +132,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
       await api.archiveResource(placeId, resourceId);
       setArchivingId(null);
       if (editingId === resourceId) resetForm();
-      await loadResources();
+      await reloadAfterChange();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -228,7 +235,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
                 placeId={placeId}
                 resourceId={resource.id}
                 readOnly={readOnly}
-                onSaved={loadResources}
+                onSaved={reloadAfterChange}
               />
             ) : null}
           </article>

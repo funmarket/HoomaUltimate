@@ -127,6 +127,8 @@ or Product Owner release approval.
 | G — Owner operations   | Paid/unpaid presentation                 | EXISTING AND VERIFIED — existing owner calendar projects backend payment state.                                   |
 | G — Owner operations   | Booking details                          | EXISTING AND VERIFIED — authorized owner booking cards remain in the existing calendar.                           |
 | G — Owner operations   | Existing blocks and payment confirmation | EXISTING AND VERIFIED — current block and receipt actions are preserved.                                          |
+| G — Owner operations   | Phone reservations without pricing setup | VERIFIED IN COMPONENT TESTS — blocks need only an approved Pitch, an active field and a venue time zone.          |
+| G — Owner operations   | Setup checklist (`setupMissing`)         | VERIFIED — additive Pitch-owned field; component, service and PostgreSQL tests pass; browser widths pending.      |
 | H — Final acceptance   | Independent review                       | PENDING — independent source review of the complete correction branch.                                            |
 | H — Final acceptance   | PostgreSQL regressions                   | PASS — 71 focused Pitch/Places tests; protected Ride/Drive suites not run.                                        |
 | H — Final acceptance   | Full CI                                  | PENDING — prior CI #3397 tested `f5ee911a758f9a7a49eba758105aff3112991e64`, not this correction source.           |

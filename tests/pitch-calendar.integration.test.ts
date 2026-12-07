@@ -109,6 +109,7 @@ test("Pitch calendar is owner-authorized and reflects opening hours bookings and
 
   try {
     const month = await service.getMonth(owner.id, place.id, resource.id, { month: "2032-03" });
+    assert.deepEqual(month.setupMissing, [], "configured field reports no missing setup");
     const monday = month.days.find((day) => day.date === "2032-03-01");
     assert.deepEqual(monday, {
       date: "2032-03-01",

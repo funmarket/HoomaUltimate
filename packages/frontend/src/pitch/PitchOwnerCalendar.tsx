@@ -24,6 +24,20 @@ type Props = { readonly placeId: string; readonly venueTimeZone: string | null }
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
+const SETUP_GAP_LABELS = {
+  COUNTRY: "venue country",
+  TIMEZONE: "venue time zone",
+  BASE_RATE: "field rate",
+  CURRENCY: "field currency",
+} as const;
+
+function setupGapLabel(missing: readonly string[] | undefined): string {
+  const labels = (missing ?? []).flatMap((item) =>
+    item in SETUP_GAP_LABELS ? [SETUP_GAP_LABELS[item as keyof typeof SETUP_GAP_LABELS]] : [],
+  );
+  return labels.length ? `: ${labels.join(", ")}` : "";
+}
+
 export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -254,7 +268,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
                 ? "This field is archived and cannot accept new bookings."
                 : monthData.unavailableReason === "PITCH_NOT_APPROVED"
                   ? "This Pitch is not currently approved for bookings."
-                  : "Booking setup is incomplete. Confirm the venue time zone and field pricing for online bookings."}
+                  : `Booking setup is incomplete for online bookings${setupGapLabel(monthData.setupMissing)}.`}
             </p>
           ) : null}
           {!venueTimeZone ? (

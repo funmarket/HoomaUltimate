@@ -1,11 +1,13 @@
 import {
   pitchOwnerCalendarDayQuerySchema,
   pitchOwnerCalendarMonthQuerySchema,
+  pitchSetupMissing,
   type PitchOwnerCalendarDay,
   type PitchOwnerCalendarMonth,
   type PitchOwnerCalendarSlot,
   type PitchPublicCalendarSchedule,
   type PitchPublicCalendarMonth,
+  type PitchSetupItem,
 } from "@hooma/contracts/pitch";
 import type { PitchCalendarRepository, PitchCalendarSource } from "./pitch-calendar.repository.js";
 import { PitchCalendarError } from "./pitch-calendar.error.js";
@@ -59,15 +61,21 @@ function bookability(source: PitchCalendarSource): {
 } {
   if (source.resourceArchived) return { bookable: false, unavailableReason: "RESOURCE_ARCHIVED" };
   if (!source.pitchApproved) return { bookable: false, unavailableReason: "PITCH_NOT_APPROVED" };
-  if (
-    !source.countryCode ||
-    !source.timeZone ||
-    source.baseRateMinor === null ||
-    !source.currency
-  ) {
+  // Weekly opening hours (SCHEDULE) are guidance only and never gate bookability.
+  if (setupMissingFor(source).some((item) => item !== "SCHEDULE")) {
     return { bookable: false, unavailableReason: "SETUP_INCOMPLETE" };
   }
   return { bookable: true, unavailableReason: null };
+}
+
+function setupMissingFor(source: PitchCalendarSource): PitchSetupItem[] {
+  return pitchSetupMissing({
+    countryCode: source.countryCode,
+    timeZone: source.timeZone,
+    baseRateMinor: source.baseRateMinor,
+    currency: source.currency,
+    scheduleWindowCount: source.schedules.length,
+  });
 }
 
 function scheduleForDate(source: PitchCalendarSource, date: string) {
@@ -270,6 +278,7 @@ function buildDay(
     timeZone: source.timeZone,
     bookable: state.bookable,
     unavailableReason: state.unavailableReason,
+    setupMissing: setupMissingFor(source),
     slots,
   };
 }
@@ -505,6 +514,7 @@ export class PitchCalendarService {
       timeZone: source.timeZone,
       bookable: state.bookable,
       unavailableReason: state.unavailableReason,
+      setupMissing: setupMissingFor(source),
       days,
     };
   }

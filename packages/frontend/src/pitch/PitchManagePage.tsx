@@ -7,6 +7,7 @@ import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
 import { PitchResourceManager } from "./PitchResourceManager";
+import { PitchSetupChecklist } from "./PitchSetupChecklist";
 import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
@@ -26,6 +27,8 @@ export function PitchManagePage() {
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [setupRefreshKey, setSetupRefreshKey] = useState(0);
+  const refreshSetup = useCallback(() => setSetupRefreshKey((key) => key + 1), []);
 
   const loadManagement = useCallback(async () => {
     if (!placeId) {
@@ -36,11 +39,12 @@ export function PitchManagePage() {
     setError("");
     try {
       setManagement(await api.manage(placeId));
+      refreshSetup();
     } catch (reason) {
       setManagement(null);
       setError(protectedError(reason, "Unable to load Pitch management"));
     }
-  }, [api, placeId, protectedError]);
+  }, [api, placeId, protectedError, refreshSetup]);
 
   useEffect(() => {
     setLoading(true);
@@ -139,8 +143,17 @@ export function PitchManagePage() {
               />
             )}
             {approved ? (
+              <PitchSetupChecklist
+                placeId={management.place.id}
+                countryCode={management.place.countryCode}
+                timeZone={management.place.timezone}
+                refreshKey={setupRefreshKey}
+              />
+            ) : null}
+            {approved ? (
               <PitchResourceManager
                 placeId={management.place.id}
+                onChanged={refreshSetup}
                 readOnly={!management.verifiedOwnership}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,

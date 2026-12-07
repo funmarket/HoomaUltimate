@@ -17,6 +17,7 @@ test("Pitch contract families have one modular definition and a compatibility ba
     "availability.ts",
     "bookings.ts",
     "calendar.ts",
+    "setup.ts",
     "watches.ts",
     "events.ts",
   ];
