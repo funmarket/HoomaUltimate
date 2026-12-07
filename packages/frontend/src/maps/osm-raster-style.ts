@@ -1,4 +1,14 @@
-import type { StyleSpecification } from "maplibre-gl";
+import { setWorkerUrl, type MapOptions, type StyleSpecification } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+setWorkerUrl(workerUrl);
+
+export const osmMapOptions = {
+  attributionControl: { compact: false },
+  cooperativeGestures: true,
+} satisfies Partial<MapOptions>;
+
+export const tileFreeRouteStyle: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
 export const osmRasterStyle: StyleSpecification = {
   version: 8,

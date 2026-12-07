@@ -393,6 +393,7 @@ Rules:
 - active same-community FOUNDER, MODERATOR, and MEMBER memberships may list Calendar entries; only the active same-community FOUNDER may create, edit, or cancel them;
 - Calendar reads use ordinary active-member authorization and bounded interval-overlap queries without acquiring the Athletes lifecycle row lock;
 - Founder Calendar create/edit/cancel mutations reuse the existing Athletes community exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction;
+- Athletes Calendar meeting latitude, longitude and label are stored together or all absent. The existing address stays independent. Omitted updates preserve the point and explicit null clears it inside the existing Founder transaction. Member-only directions check the current entry and membership before calculating and again before returning a route; no private point is sent as a URL parameter;
 - only an active same-community Athletes member may create or change an RSVP; RSVP writes take a shared `FOR SHARE` lifecycle guard, recheck active membership and same-community/non-cancelled Calendar scope in that transaction, then upsert the one canonical row;
 - independent RSVP shared guards may coexist, while archive, member removal, Calendar cancellation, and other exclusive lifecycle writers conflict with them;
 - RSVP rows are retained when membership ends, but current `GOING | MAYBE | NOT_GOING` aggregate counts include only Users with an active same-community AthletesMembership (`leftAt == null`);
@@ -994,7 +995,7 @@ Whistle is one shared transient signal engine. PostgreSQL owns metadata only:
 WhistleMetadata
   id
   authorUserId
-  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
+  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | RIDE_REQUEST_RESPONSE | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
   contextId
   createdAt
   expiresAt

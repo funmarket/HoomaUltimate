@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 
+import { matchesPlaceQuery } from "../places/place-discovery";
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
+
 type LocationMode = "none" | "pitch" | "manual";
 
 export function GameLocationPicker({
@@ -12,6 +16,7 @@ export function GameLocationPicker({
   readonly initialPlaceId?: string;
   readonly disabled?: boolean;
 }) {
+  const selectionEdited = useRef(false);
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const [mode, setMode] = useState<LocationMode>("none");
   const [query, setQuery] = useState("");
@@ -21,6 +26,7 @@ export function GameLocationPicker({
     const form = fieldsetRef.current?.form;
     if (!form) return;
     const handleReset = () => {
+      selectionEdited.current = true;
       setMode("none");
       setQuery("");
       setSelectedPlaceId("");
@@ -29,26 +35,26 @@ export function GameLocationPicker({
     return () => form.removeEventListener("reset", handleReset);
   }, []);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return pitches;
-    return pitches.filter(({ place }) =>
-      [place.name, place.city, place.houma, place.address]
-        .filter((value): value is string => Boolean(value))
-        .some((value) => value.toLowerCase().includes(needle)),
-    );
-  }, [pitches, query]);
+  const filtered = useMemo(
+    () => pitches.filter(({ place }) => matchesPlaceQuery(place, query)),
+    [pitches, query],
+  );
 
   const selected = pitches.find((pitch) => pitch.place.id === selectedPlaceId) ?? null;
 
   useEffect(() => {
-    if (initialPlaceId && pitches.some((pitch) => pitch.place.id === initialPlaceId)) {
+    if (
+      !selectionEdited.current &&
+      initialPlaceId &&
+      pitches.some((pitch) => pitch.place.id === initialPlaceId)
+    ) {
       setMode("pitch");
       setSelectedPlaceId(initialPlaceId);
     }
   }, [initialPlaceId, pitches]);
 
   function chooseMode(nextMode: LocationMode) {
+    selectionEdited.current = true;
     setMode(nextMode);
     if (nextMode !== "pitch") {
       setSelectedPlaceId("");
@@ -106,7 +112,20 @@ export function GameLocationPicker({
               autoComplete="off"
             />
           </label>
-          <input type="hidden" name="placeId" value={selectedPlaceId} />
+          <input type="hidden" name="placeId" value={selected?.place.id ?? ""} />
+          {selected && hasMapCoordinates(selected.place) ? (
+            <div>
+              <PlaceLocationMap key={selected.place.id} place={selected.place} onDemand />
+              <a
+                className="hooma-outline-control hooma-action"
+                href={openStreetMapHref(selected.place)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View on OpenStreetMap
+              </a>
+            </div>
+          ) : null}
 
           {selected ? (
             <div className="game-location-picker__selected">
@@ -124,7 +143,13 @@ export function GameLocationPicker({
                   {[selected.place.city, selected.place.houma].filter(Boolean).join(" · ")}
                 </span>
               </div>
-              <button type="button" onClick={() => setSelectedPlaceId("")}>
+              <button
+                type="button"
+                onClick={() => {
+                  selectionEdited.current = true;
+                  setSelectedPlaceId("");
+                }}
+              >
                 Change
               </button>
             </div>
@@ -136,7 +161,10 @@ export function GameLocationPicker({
                     key={pitch.place.id}
                     type="button"
                     className="game-location-picker__result"
-                    onClick={() => setSelectedPlaceId(pitch.place.id)}
+                    onClick={() => {
+                      selectionEdited.current = true;
+                      setSelectedPlaceId(pitch.place.id);
+                    }}
                   >
                     {pitch.place.imageUrl ? (
                       <img src={pitch.place.imageUrl} alt="" />

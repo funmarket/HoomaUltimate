@@ -4,6 +4,14 @@ import {
   type EventFormationInput,
   type EventUpdateInput,
 } from "@hooma/contracts";
+import type { EventDirectionsVenue } from "@hooma/contracts/events";
+import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import {
+  isGeographicCoordinates,
+  type GeographicCoordinates,
+} from "@hooma/contracts/geolocation/coordinates";
+import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
+import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { CommunityCoachAuthorizer } from "../../communities/application/community-coach.authorizer.js";
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
@@ -27,6 +35,7 @@ export class EventService {
     private readonly communities: CommunityCoachAuthorizer,
     private readonly places: EventPlaceAccess,
     private readonly pitch?: ApprovedPitchReader,
+    private readonly drivingRoutes?: RoutingProvider,
   ) {}
 
   listPublic(input: Omit<EventPublicListInput, "from"> & { from?: Date }) {
@@ -79,6 +88,50 @@ export class EventService {
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
     return this.getPublic(eventId);
+  }
+
+  async getDirectionsVenue(userId: string, eventId: string): Promise<EventDirectionsVenue | null> {
+    const event = await this.getVisible(eventId, userId);
+    if (event.status !== "PUBLISHED" || !event.placeId) return null;
+    const place = await this.places.getPublic(event.placeId);
+    if (!isGeographicCoordinates(place)) return null;
+    return {
+      coordinates: { latitude: place.latitude, longitude: place.longitude },
+      label: place.name,
+      address: place.address,
+      routingAvailable: this.drivingRoutes !== undefined,
+    };
+  }
+
+  async getDrivingDirections(
+    userId: string,
+    eventId: string,
+    origin: GeographicCoordinates,
+    signal: AbortSignal,
+  ): Promise<DrivingDirectionsResult> {
+    const venue = await this.getDirectionsVenue(userId, eventId);
+    if (!venue || !this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
+
+    const result = await calculateDrivingRoute(
+      this.drivingRoutes,
+      { profile: "DRIVING", points: [origin, venue.coordinates] },
+      { signal, timeoutMs: 5_000 },
+    );
+    if (!result.ok) {
+      return { ok: false, reason: result.reason === "NO_ROUTE" ? "NO_ROUTE" : "UNAVAILABLE" };
+    }
+
+    // A route result must not survive a venue change or loss of access while routing.
+    const current = await this.getDirectionsVenue(userId, eventId);
+    if (
+      !current ||
+      signal.aborted ||
+      current.coordinates.latitude !== venue.coordinates.latitude ||
+      current.coordinates.longitude !== venue.coordinates.longitude
+    ) {
+      return { ok: false, reason: "UNAVAILABLE" };
+    }
+    return result;
   }
 
   async getManaged(userId: string, eventId: string) {

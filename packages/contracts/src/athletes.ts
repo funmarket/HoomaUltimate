@@ -1,3 +1,4 @@
+import { labeledGeographicPointSchema } from "./geolocation.js";
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 
@@ -252,6 +253,7 @@ export const athletesCalendarCreateSchema = z
     title: z.string().trim().min(1).max(100),
     description: optionalText(600),
     location: optionalText(200),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: optionalUrl,
     photoMediaId: optionalId,
     startsAt: z.string().datetime(),
@@ -275,6 +277,7 @@ export const athletesCalendarUpdateSchema = z
     title: z.string().trim().min(1).max(100).optional(),
     description: optionalText(600),
     location: optionalText(200),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: optionalUrl,
     photoMediaId: optionalId,
     startsAt: z.string().datetime().optional(),
@@ -301,6 +304,7 @@ export const athletesCalendarEntrySchema = z
     title: z.string().min(1),
     description: z.string().nullable(),
     location: z.string().nullable(),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: z.string().url().nullable(),
     photoMediaId: z.string().min(1).nullable(),
     startsAt: z.string().datetime(),

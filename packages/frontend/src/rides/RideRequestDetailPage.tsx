@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
+import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
@@ -61,6 +63,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [refreshToken, setRefreshToken] = useState(0);
   const readGeneration = useRef(0);
   const ownerAuthorizationGeneration = useRef(0);
+  const authorizedOwnerApi = useRef<typeof api | null>(null);
   const mutationGeneration = useRef(0);
   const currentItem = useRef(item);
   const currentIsOwner = useRef(isOwner);
@@ -99,6 +102,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           )
         ) {
           if (ownerResult.status === "fulfilled") {
+            authorizedOwnerApi.current = api;
             setItem(ownerResult.value);
             setIsOwner(true);
             setOwnerReadFailed(false);
@@ -258,12 +262,24 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       </div>
     );
   const ownerItem = isOwner ? (item as RideRequestForOwner) : null;
+  const pickupLocation = ownerItem?.pickupLocation;
+  const privatePickupPoint =
+    displayedContextIdentity.current === contextIdentity &&
+    authorizedOwnerApi.current === api &&
+    ownerItem?.endpointPolicy === "CURRENT_LOCATION_PICKUP" &&
+    isGeographicCoordinates(pickupLocation)
+      ? pickupLocation
+      : null;
   const requestUnexpired = Date.parse(item.expiresAt) > Date.now();
   const driverSelection = ownerItem !== null && isDriverSelectionRequest(ownerItem);
   const directionLabel = rideDirectionLabel(item);
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
+  // A driver-selection Request is MATCHED only through its selected driver, who stays live until the
+  // owner fulfils or cancels, even past the original expiry. Nothing else outlasts expiry.
+  const selectionLive = driverSelection && item.status === "MATCHED";
   const canUpdateLifecycle =
-    isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
+    isOwner &&
+    ((requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED")) || selectionLive);
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
@@ -283,6 +299,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           {item.note ? <p>{item.note}</p> : null}
           {ownerItem?.pickupLocation ? (
             <p>Private pickup: {ownerItem.pickupLocation.label}</p>
+          ) : null}
+          {privatePickupPoint ? (
+            <DeferredOsmRasterMap
+              latitude={privatePickupPoint.latitude}
+              longitude={privatePickupPoint.longitude}
+              label="Private pickup point"
+              tileFree
+              failureFallback={<p className="osm-map-message">Private pickup map unavailable.</p>}
+            />
           ) : null}
           {isOwner ? (
             <div className="ride-actions">
@@ -340,6 +365,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             requestId={requestId}
             owner={isOwner}
             canDecide={item.status === "OPEN" && requestUnexpired}
+            selectionLive={selectionLive}
+            departureAt={item.desiredDepartureAt}
+            rideLabel={directionLabel}
             refreshToken={refreshToken}
             onChanged={retry}
           />

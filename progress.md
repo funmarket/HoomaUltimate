@@ -205,6 +205,7 @@ or Product Owner release approval.
 - Ride has domain-owned offers, requests, participation, compensation terms, destination/reference policy, private meeting-point handling and vehicle-photo metadata.
 - Ride lifecycle now distinguishes scheduled cutoff from explicit departure/completion, expires due Offers and Requests through the existing Worker with immediate query filtering, reconciles participations atomically, and retains closed records for authorized history. Public discovery refreshes at the earliest visible cutoff; private location coordinates are persisted as validated pairs and remain behind owner/participation authorization.
 - Accepted-seat private coordination: each accepted participation has its own private Whistle conversation (`RIDE_PARTICIPATION` context, additive enum migration) shown to the driver and that passenger, authorized by Ride through the same liveness rule as the meeting point. The Worker no longer expires Offers that carry an accepted seat at `departureAt` (selection-query exclusion, so they cannot fill the oldest-100 batch; pending requests are closed); the driver can confirm departure or cancel after pickup time only while an accepted seat exists, and completion or cancellation closes access. Verified on real PostgreSQL (booking closure, retained access, completion/cancellation closure, 101-Offer batch) and in a two-account browser run; phone-width and Telegram checks, the pickup-origin read after pickup time and hosted behavior remain unverified.
+- Request-side private coordination (Pick Me Up, Match Day, HOOMA Places): one shared `RideCoordinationCard` (header, status, pickup/requested time, counterpart, authorized meeting-point section, Maps-owned optional route section, lifecycle controls, private Whistle) now serves Offer Seats and Pick Me Up for both roles. A live Request selection (response `ACCEPTED` + Request `MATCHED`) has a `RIDE_REQUEST_RESPONSE` Whistle context (additive enum migration) for the owner and selected driver; the Worker no longer expires it at `expiresAt`, the owner can still Fulfill or Cancel it, and the driver reopens the card from My Rides (server `detailHref` + `selectionLive` on the response state). The Request-side card is labelled from the existing `rideDirectionLabel` ("Ride request" where the Request is unavailable), and the selected driver's response state carries the saved `requestedDepartureAt` only while the selection is live. Route metrics (road distance, driving time, ETA, View journey) are a reserved slot owned by the Global Maps layer and render nothing until genuine data exists. Verified on real PostgreSQL, the real API and a two-account browser run at 320/360/430 px; Telegram and hosted behaviour are not verified.
 - Ride discovery and My Rides support cursor pagination; Request detail/navigation is separate from Request creation; map previews prefer confirmed coordinates; vehicle photos can be selected before creation and retried against the same Offer after upload failure.
 - Ride detail background refresh preserves an authorized meeting-point editor and draft, while lifecycle changes invalidate stale private reads, saves and map responses. Public discovery and My Rides refresh preserve loaded cursor depth across pagination, and geocoding uses authenticated Ride POST bodies.
 - Ride picker callbacks reject stale async selections without nested forms; geocoder unavailability is an explicit recoverable API error. Active Offer public detail/map/photo reads share departure eligibility, historical photo access is authenticated, and map-location status and coordinates come from one repeatable-read snapshot. Existing incomplete private-location pairs are retained by NOT VALID constraints while new writes enforce pair/range/label integrity.
@@ -268,3 +269,22 @@ A durable milestone belongs here only when it remains useful after branch heads,
 For present-tense questions such as “what is open?”, “what is deployed?”, “what is the current head?”, or “what should merge next?”, inspect the live repository/runtime instead of reading this ledger.
 
 For behavior claims, trace the current owning source, contracts, migrations, tests and runtime evidence as appropriate. If the current implementation contradicts this ledger, the live implementation proves what exists and this ledger must be corrected without inventing replacement behavior.
+
+## Private recipient inbox responses
+
+Notification list and read responses now explicitly use `Cache-Control: private, no-store`.
+The read mutation applies the same recipient/context/recovery-expiry predicate as the inbox,
+including at the database write. Unknown, foreign, hidden-context and expired recovery IDs share
+one not-found response. Accessible repeated reads preserve the original timestamp, and expired
+sanction metadata remains visible under the existing policy. No schema, producer audience,
+Ride mechanics or external notification delivery changed.
+
+The existing recovery HTTP integration file now verifies two isolated accounts, canonical
+Web/Telegram identity parity, cache headers on success and not-found responses, ignored forged
+recipient inputs, persistent read state and unchanged hidden rows. These cases and the existing
+booking notification integration passed against disposable PostgreSQL and Redis. Existing bell
+and unread-count regression checks, API typecheck and architecture checks passed.
+
+Real HTTP Whistle creation between the isolated accounts also delivered only to the recipient
+in both authenticated transports, without exposing the message body. Browser rendering remains
+unverified: Chromium startup was denied by the execution environment socket policy.

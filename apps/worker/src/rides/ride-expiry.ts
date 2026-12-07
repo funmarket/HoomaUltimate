@@ -58,10 +58,23 @@ export async function expireDueRides(
       },
       data: { status: "CANCELLED", cancelledAt: now },
     });
-    const requests = await tx.rideRequest.updateMany({
-      where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
+    // An OPEN Request expires at expiresAt. Its status is the guard, so a response accepted at the same
+    // moment (which moves it to MATCHED) is never expired from under the owner.
+    const open = await tx.rideRequest.updateMany({
+      where: { status: "OPEN", expiresAt: { lte: now } },
       data: { status: "EXPIRED", updatedAt: now },
     });
-    return { expiredOffers, expiredRequests: requests.count };
+    // A MATCHED Request expires too, except one with a selected driver still ACCEPTED: that selection
+    // stays live until the owner fulfils or cancels it. A MATCHED Request cannot gain an ACCEPTED
+    // response later, so this condition is stable for the statement.
+    const matched = await tx.rideRequest.updateMany({
+      where: {
+        status: "MATCHED",
+        expiresAt: { lte: now },
+        driverResponses: { none: { status: "ACCEPTED" } },
+      },
+      data: { status: "EXPIRED", updatedAt: now },
+    });
+    return { expiredOffers, expiredRequests: open.count + matched.count };
   });
 }

@@ -503,6 +503,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     athletesService,
     rideService,
     userNotificationService,
+    rideRequestResponseService,
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
   const discoveryService = new DiscoveryService(discoveryRepository);

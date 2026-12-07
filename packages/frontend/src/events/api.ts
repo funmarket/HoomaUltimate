@@ -1,5 +1,7 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
-import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type { EventDirectionsVenue, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
 
 export type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
@@ -79,6 +81,18 @@ export function createEventApi(transport: HoomaTransport) {
       request<PublicEventPage>(transport, publicWatchPath(query)),
     publicDetail: (id: string) =>
       request<PublicEvent>(transport, `/api/public/v1/events/${encodeURIComponent(id)}`),
+    directionsVenue: (id: string, signal: AbortSignal) =>
+      request<EventDirectionsVenue | null>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/directions`,
+        { signal },
+      ),
+    drivingDirections: (id: string, origin: GeographicCoordinates, signal: AbortSignal) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/directions`,
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     manage: (id: string) =>
       request<PublicEvent>(transport, `/api/v1/events/${encodeURIComponent(id)}/manage`),
     incomingInvites: () =>
@@ -163,10 +177,11 @@ export function createEventApi(transport: HoomaTransport) {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    checkIn: (id: string, latitude?: number, longitude?: number) =>
+    checkIn: (id: string, latitude?: number, longitude?: number, signal?: AbortSignal) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/check-in`, {
         method: "POST",
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
+        ...(signal ? { signal } : {}),
       }),
     chat: (id: string) =>
       request<EventChatRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/chat`),

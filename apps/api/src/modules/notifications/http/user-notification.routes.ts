@@ -5,6 +5,10 @@ import type { UserNotificationService } from "../application/user-notification.s
 
 export function createUserNotificationRouter(service: UserNotificationService): Router {
   const router = Router();
+  router.use((_request, response, next) => {
+    response.setHeader("Cache-Control", "private, no-store");
+    next();
+  });
   router.get(
     "/",
     asyncHandler(async (request, response) => {

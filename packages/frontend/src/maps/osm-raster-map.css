@@ -96,6 +96,9 @@
     var(--app-surface) 33%
   );
   background-size: 200% 100%;
+}
+
+.osm-map-skeleton[aria-busy="true"] {
   animation: osm-map-loading 1.4s ease-in-out infinite;
 }
 
@@ -156,6 +159,12 @@
   background: transparent;
 }
 
+.osm-map-recovery {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
 .osm-map-section .maplibregl-ctrl-attrib {
   color: #222;
   background: #fffe;
@@ -175,4 +184,42 @@
   .osm-map-skeleton {
     animation: none;
   }
+}
+
+.osm-event-directions,
+.osm-event-directions__body {
+  min-width: 0;
+}
+
+.osm-event-directions > summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 48px;
+  padding-inline: 12px;
+}
+
+.osm-event-directions__body {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.osm-journey-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.osm-journey-metrics dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.osm-location-picker__auto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
 }

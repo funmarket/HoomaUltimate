@@ -11,7 +11,12 @@ const WHISTLE_ACTIVE_REFRESH_INTERVAL_MS = 10_000;
 const WHISTLE_QUIET_REFRESH_INTERVAL_MS = 30_000;
 const WHISTLE_HIDDEN_REFRESH_INTERVAL_MS = 60_000;
 
-type BoardContext = "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE" | "RIDE_PARTICIPATION";
+type BoardContext =
+  "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE" | "RIDE_PARTICIPATION" | "RIDE_REQUEST_RESPONSE";
+
+/** Private Ride contexts: a refusal means the viewer has no access (now), so the board stays hidden. */
+const isPrivateRideContext = (contextType: BoardContext) =>
+  contextType === "RIDE_PARTICIPATION" || contextType === "RIDE_REQUEST_RESPONSE";
 
 type WhistleBoardProps = {
   readonly contextType: BoardContext;
@@ -81,7 +86,9 @@ function WhistleBoard({
               : api.whistles.ride(contextId)
             : contextType === "RIDE_PARTICIPATION"
               ? api.whistles.rideParticipation(contextId, cursor)
-              : listEventWhistles(transport, contextId, cursor),
+              : contextType === "RIDE_REQUEST_RESPONSE"
+                ? api.whistles.rideRequestResponse(contextId, cursor)
+                : listEventWhistles(transport, contextId, cursor),
     [api, contextId, contextType, transport],
   );
 
@@ -98,7 +105,7 @@ function WhistleBoard({
           (contextType === "EVENT" ||
             contextType === "ATHLETES" ||
             contextType === "RIDE" ||
-            contextType === "RIDE_PARTICIPATION") &&
+            isPrivateRideContext(contextType)) &&
           reason instanceof HoomaApiError &&
           (reason.status === 401 || reason.status === 403)
         ) {
@@ -167,6 +174,8 @@ function WhistleBoard({
         await api.whistles.sendToRide(contextId, body);
       } else if (contextType === "RIDE_PARTICIPATION") {
         await api.whistles.sendToRideParticipation(contextId, body);
+      } else if (contextType === "RIDE_REQUEST_RESPONSE") {
+        await api.whistles.sendToRideRequestResponse(contextId, body);
       } else {
         await sendEventWhistle(transport, contextId, body);
       }
@@ -183,7 +192,7 @@ function WhistleBoard({
     (contextType === "EVENT" ||
       contextType === "ATHLETES" ||
       contextType === "RIDE" ||
-      contextType === "RIDE_PARTICIPATION") &&
+      isPrivateRideContext(contextType)) &&
     !loading &&
     !authorized
   )
@@ -325,6 +334,19 @@ export function RideParticipationWhistleBoard({
       eyebrow="RIDE · PRIVATE"
       emptyTitle="No messages yet."
       emptyText="Only the driver and this accepted passenger can read this."
+    />
+  );
+}
+
+/** The private Whistle of one live Request selection: the Request owner and the selected driver only. */
+export function RideRequestResponseWhistleBoard({ responseId }: { readonly responseId: string }) {
+  return (
+    <WhistleBoard
+      contextType="RIDE_REQUEST_RESPONSE"
+      contextId={responseId}
+      eyebrow="RIDE · PRIVATE"
+      emptyTitle="No messages yet."
+      emptyText="Only the passenger and the selected driver can read this."
     />
   );
 }

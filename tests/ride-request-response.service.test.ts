@@ -18,6 +18,7 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
     requesterUserId: "requester-1",
     status: "OPEN",
     expiresAt: new Date(Date.now() + 60 * 60_000),
+    desiredDepartureAt: new Date("2026-12-09T17:16:00.000Z"),
     audienceScope: "GLOBAL",
     matchDayLeg: "TO_GAME",
     endpointPolicy: null,
@@ -58,6 +59,8 @@ test("the response state offers a lift only to eligible drivers and returns a sa
   assert.deepEqual(await fixture.service.getMyResponseState("driver-1", "request-1"), {
     response: saved,
     canRespond: false,
+    selectionLive: false,
+    requestedDepartureAt: null,
   });
 });
 
@@ -68,4 +71,50 @@ test("the response state hides the offer from the owner, ordinary Requests and C
     await canRespond(createFixture({ audienceScope: "COMMUNITY" }, false), "outsider-1"),
     false,
   );
+});
+
+test("the selected driver's state is live only while the Request is MATCHED, whatever the clock says", async () => {
+  const accepted = (status: RideRespondableRequest["status"], expiresAt: Date) => {
+    const fixture = createFixture({ status, expiresAt });
+    const responses = (fixture.service as unknown as { responses: RideRequestResponseRepository })
+      .responses;
+    responses.getForDriver = async () => ({
+      id: "response-1",
+      rideRequestId: "request-1",
+      status: "ACCEPTED",
+      createdAt: at,
+      respondedAt: at,
+    });
+    return fixture.service.getMyResponseState("driver-1", "request-1");
+  };
+  const past = new Date(Date.now() - 60_000);
+  const live = await accepted("MATCHED", past);
+  assert.equal(live.selectionLive, true);
+  // The selected driver gets the saved requested time, in the same ISO form as every other timestamp.
+  assert.equal(live.requestedDepartureAt, "2026-12-09T17:16:00.000Z");
+  for (const status of ["COMPLETED", "CANCELLED", "EXPIRED"] as const) {
+    const closed = await accepted(status, past);
+    assert.equal(closed.selectionLive, false, status);
+    assert.equal(closed.requestedDepartureAt, null, status);
+  }
+});
+
+test("the private Whistle opens only through the repository's live-selection decision", async () => {
+  const asked: unknown[] = [];
+  const responses = {
+    canUseCoordination: async (input: unknown) => {
+      asked.push(input);
+      return (input as { viewerUserId: string }).viewerUserId === "driver-1";
+    },
+  } as unknown as RideRequestResponseRepository;
+  const service = new RideRequestResponseService(
+    responses,
+    {} as RideRequestRepository,
+    {} as UserPresentationReader,
+  );
+  await service.requireResponseWhistle("driver-1", "response-1");
+  await assert.rejects(service.requireResponseWhistle("stranger-1", "response-1"), {
+    code: "RIDE_REQUEST_RESPONSE_WHISTLE_FORBIDDEN",
+  });
+  assert.deepEqual(asked[0], { responseId: "response-1", viewerUserId: "driver-1" });
 });

@@ -217,7 +217,14 @@ function LegacyGearUpProductRoute() {
 
 function PlaceEditRoute() {
   const { placeId } = useParams();
-  return <PlaceEditPage placeId={requiredParam("placeId", placeId)} />;
+  const id = requiredParam("placeId", placeId);
+  return <PlaceEditPage key={id} placeId={id} />;
+}
+
+function PitchListingEditRoute() {
+  const { search } = useLocation();
+  const placeId = new URLSearchParams(search).get("placeId");
+  return <PitchListingEditPage key={placeId} />;
 }
 
 function LegacyAddPlaceRoute() {
@@ -350,7 +357,7 @@ function HoomaRoutes() {
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
               <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
-              <Route path="/pitch/edit" element={<PitchListingEditPage />} />
+              <Route path="/pitch/edit" element={<PitchListingEditRoute />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
               <Route path="/requests/new" element={<RequestCreatePage />} />
               <Route path="/requests" element={<RequestsPage tab="requests" />} />

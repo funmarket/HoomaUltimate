@@ -36,19 +36,48 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
     fetcher: async (input, init) => {
       requestUrl = String(input);
       requestHeaders = init?.headers;
-      return jsonResponse([{ display_name: "Tunis, Tunisia", lat: "36.8065", lon: "10.1815" }]);
+      return jsonResponse([
+        {
+          display_name: "Tunis, Tunisia",
+          lat: "36.8065",
+          lon: "10.1815",
+          osm_type: "relation",
+          osm_id: 123,
+          category: "boundary",
+          type: "administrative",
+          namedetails: { name: "تونس", "name:fr": "Tunis", "name:en": "Tunis", private: "ignored" },
+          address: { city: "Tunis", country: "Tunisia", state: 7, private: "ignored" },
+        },
+      ]);
     },
   });
 
-  assert.deepEqual(await provider.searchLocations(" Tunis   Tunisia "), [
-    { label: "Tunis, Tunisia", latitude: 36.8065, longitude: 10.1815 },
+  const result = await provider.searchLocations(" Tunis   Tunisia ");
+  const wire = JSON.parse(JSON.stringify(result));
+  assert.deepEqual(wire, [
+    {
+      label: "Tunis, Tunisia",
+      latitude: 36.8065,
+      longitude: 10.1815,
+      external: {
+        provider: "openstreetmap",
+        reference: "relation/123",
+        category: "boundary",
+        type: "administrative",
+        names: { local: "تونس", fr: "Tunis", en: "Tunis" },
+        address: { locality: "Tunis", country: "Tunisia" },
+      },
+    },
   ]);
+  assert.deepEqual(await provider.searchLocations("Tunis Tunisia"), wire);
   const url = new URL(requestUrl);
   assert.equal(url.origin, "https://nominatim.openstreetmap.org");
   assert.equal(url.pathname, "/search");
   assert.equal(url.searchParams.get("q"), "Tunis Tunisia");
   assert.equal(url.searchParams.get("format"), "jsonv2");
   assert.equal(url.searchParams.get("limit"), "5");
+  assert.equal(url.searchParams.get("addressdetails"), "1");
+  assert.equal(url.searchParams.get("namedetails"), "1");
   assert.equal(
     new Headers(requestHeaders).get("user-agent"),
     "HOOMA Ride (https://hooma.example.test)",
@@ -92,11 +121,15 @@ test("reverse lookup preserves the requested point and returns the OpenStreetMap
     },
   });
 
-  assert.deepEqual(await provider.reverseLocation({ latitude: 36.8, longitude: 10.1 }), {
-    label: "Tunis",
-    latitude: 36.8,
-    longitude: 10.1,
-  });
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await provider.reverseLocation({ latitude: 36.8, longitude: 10.1 }))),
+    {
+      label: "Tunis",
+      external: { provider: "openstreetmap", names: {}, address: {} },
+      latitude: 36.8,
+      longitude: 10.1,
+    },
+  );
 });
 
 test("malformed geocoder results fail closed with sanitized diagnostics", async () => {
@@ -161,4 +194,25 @@ test("search fails closed when the shared provider queue is full", async () => {
     return true;
   });
   assert.equal(fetchCalled, false);
+});
+
+test("explicit point lookup uses the common throttle and bypasses the shared result cache", async () => {
+  const redis = new FakeRedis();
+  const provider = new OpenStreetMapLocationProvider({
+    baseUrl: "https://nominatim.openstreetmap.org",
+    userAgent: "HOOMA (https://hooma.example.test)",
+    redis,
+    fetcher: async () => jsonResponse({ display_name: "Tunis", lat: "36.8", lon: "10.1" }),
+  });
+  const point = { latitude: 0, longitude: 0 };
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await provider.reverseLocation(point, { bypassCache: true }))),
+    {
+      ...point,
+      label: "Tunis",
+      external: { provider: "openstreetmap", names: {}, address: {} },
+    },
+  );
+  assert.equal(redis.commands.length, 1);
+  assert.equal(redis.commands[0]?.[0], "EVAL");
 });

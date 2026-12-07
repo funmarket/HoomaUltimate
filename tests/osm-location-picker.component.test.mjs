@@ -18,6 +18,28 @@ class MapFake {
     this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
     maps.push(this);
   }
+  sources = new Map();
+  layers = new Map();
+  isStyleLoaded() {
+    return true;
+  }
+  getSource(id) {
+    return this.sources.get(id);
+  }
+  getLayer(id) {
+    return this.layers.get(id);
+  }
+  addSource(id, source) {
+    this.sources.set(id, source);
+  }
+  addLayer(layer) {
+    this.layers.set(layer.id, layer);
+  }
+  getContainer() {
+    return this.options.container;
+  }
+  fitBounds() {}
+  off() {}
   addControl() {}
   on(event, callback) {
     this.handlers[event] = callback;
@@ -65,7 +87,15 @@ registerHooks({
 });
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
-for (const name of ["window", "document", "navigator", "HTMLElement", "Node", "Event"])
+for (const name of [
+  "window",
+  "document",
+  "navigator",
+  "HTMLElement",
+  "Node",
+  "Event",
+  "getComputedStyle",
+])
   Object.defineProperty(globalThis, name, {
     value: name === "window" ? dom.window : dom.window[name],
     configurable: true,
@@ -89,6 +119,87 @@ const { RideRequestCreatePage } =
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
 const { RidePrivateMeetingPointMap } =
   await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+const { OsmRasterMap } = await import("../packages/frontend/src/maps/OsmRasterMap.tsx");
+
+test("the deferred viewer mounts near the viewport and releases its renderer offscreen", async () => {
+  const { DeferredOsmRasterMap } =
+    await import("../packages/frontend/src/maps/DeferredOsmRasterMap.tsx");
+  let report;
+  let disconnects = 0;
+  class Observer {
+    constructor(callback) {
+      report = (isIntersecting) => callback([{ isIntersecting }]);
+    }
+    observe() {}
+    disconnect() {
+      disconnects++;
+    }
+  }
+  window.IntersectionObserver = globalThis.IntersectionObserver = Observer;
+  const before = maps.length;
+  const view = render(
+    React.createElement(DeferredOsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    assert.equal(maps.length, before);
+    await act(async () => report(true));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    await act(async () => report(false));
+    assert.equal(maps.at(-1).removed, true);
+    await act(async () => report(true));
+    assert.equal(maps.length, before + 2);
+  } finally {
+    view.unmount();
+    delete window.IntersectionObserver;
+    delete globalThis.IntersectionObserver;
+  }
+  assert.equal(disconnects, 1);
+  assert.equal(maps.at(-1).removed, true);
+});
+
+test("removing driving geometry disposes the route renderer before showing venue tiles", () => {
+  const coordinates = { latitude: 36.8, longitude: 10.2, label: "Venue" };
+  const geometry = {
+    type: "LineString",
+    coordinates: [
+      [10.1, 36.7],
+      [10.2, 36.8],
+    ],
+  };
+  const view = render(
+    React.createElement(OsmRasterMap, { ...coordinates, routeGeometry: geometry }),
+  );
+  try {
+    const privateMap = maps.at(-1);
+    assert.deepEqual(Object.keys(privateMap.options.style.sources), []);
+    assert.ok(privateMap.getSource("hooma-driving-route"));
+    view.rerender(React.createElement(OsmRasterMap, coordinates));
+    assert.equal(privateMap.removed, true);
+    assert.notEqual(maps.at(-1), privateMap);
+    assert.ok(maps.at(-1).options.style.sources.openstreetmap);
+    assert.equal(maps.at(-1).getSource("hooma-driving-route"), undefined);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a failed shared map can retry after its renderer becomes available", async () => {
+  const before = maps.length;
+  constructorFails = true;
+  const view = render(
+    React.createElement(OsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    await view.findByRole("button", { name: "Retry map" });
+    constructorFails = false;
+    fireEvent.click(view.getByRole("button", { name: "Retry map" }));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.equal(view.queryByRole("button", { name: "Retry map" }), null);
+  } finally {
+    constructorFails = false;
+    view.unmount();
+  }
+});
 
 test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
   const before = maps.length;
@@ -277,7 +388,7 @@ test("picker search does not nest forms or submit its containing Ride form", asy
   }
 });
 
-test("Request owner data and controls load independently of successful public detail", async () => {
+test("Pick Me Up detail shows the owner pickup on a tile-free map and removes it on access loss", async () => {
   const previousFetch = globalThis.fetch;
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
@@ -298,15 +409,23 @@ test("Request owner data and controls load independently of successful public de
   const ownerRequest = {
     ...publicRequest,
     requesterUserId: "owner-1",
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
     audience: { scope: "GLOBAL" },
     pickupLocation: { label: "Private address", latitude: 36, longitude: 10 },
   };
   const requestedUrls = [];
+  let canManage = true;
   globalThis.fetch = async (input) => {
     const url = String(input);
     requestedUrls.push(url);
     if (url.endsWith("/responses/me")) {
       return Response.json({ response: null, canRespond: false });
+    }
+    if (url.includes("/responses?")) {
+      return Response.json({ items: [], nextCursor: null });
+    }
+    if (url.includes("/manage") && !canManage) {
+      return Response.json({ error: { code: "RIDE_REQUEST_MANAGE_FORBIDDEN" } }, { status: 403 });
     }
     const body = url.includes("/manage") ? ownerRequest : publicRequest;
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -320,9 +439,23 @@ test("Request owner data and controls load independently of successful public de
   );
   try {
     await view.findByText("Private pickup: Private address");
+    await view.findByRole("region", { name: "Map showing Private pickup point" });
+    const privateMap = maps.at(-1);
+    assert.deepEqual(privateMap.options.center, [10, 36]);
+    assert.deepEqual(privateMap.options.style.sources, {});
     assert.ok(requestedUrls.some((url) => url.endsWith("/api/v1/rides/requests/request-1/manage")));
     assert.ok(view.getByText("Edit request"));
-    assert.ok(view.getByText("Mark matched"));
+    assert.equal(view.queryByText("Mark matched"), null);
+    canManage = false;
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    try {
+      fireEvent(document, new window.Event("visibilitychange"));
+      await waitFor(() => assert.equal(privateMap.removed, true));
+      assert.equal(view.queryByText("Private pickup: Private address"), null);
+      assert.equal(view.queryByRole("region", { name: "Map showing Private pickup point" }), null);
+    } finally {
+      delete document.visibilityState;
+    }
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
@@ -361,7 +494,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
-    act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    act(() =>
+      success({ coords: { latitude: 50, longitude: 20, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 36, 10" },
     });
@@ -370,9 +505,11 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => failure({ code: 1 }));
-    assert.match(view.getByRole("alert").textContent, /Unable to read/);
+    await waitFor(() => assert.match(view.getByRole("alert").textContent, /Unable to read/));
     fireEvent.click(view.getByText("Use current location"));
-    act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    act(() =>
+      success({ coords: { latitude: 35, longitude: 9, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 35, 9" },
     });
@@ -381,14 +518,16 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
     fireEvent.click(view.getByText("Use current location"));
     view.unmount();
-    act(() => success({ coords: { latitude: 40, longitude: 12 } }));
+    act(() =>
+      success({ coords: { latitude: 40, longitude: 12, accuracy: 12 }, timestamp: Date.now() }),
+    );
     assert.equal(confirmed.length, 0);
   } finally {
     cleanup();
   }
 });
 
-test("picker remains cancellable without GPS or a working map", () => {
+test("picker remains cancellable without GPS or a working map", async () => {
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
   let cancelled = 0;
   const props = {
@@ -402,7 +541,7 @@ test("picker remains cancellable without GPS or a working map", () => {
   };
   let view = render(React.createElement(OsmLocationPicker, props));
   fireEvent.click(view.getByText("Use current location"));
-  assert.match(view.getByRole("alert").textContent, /not available/);
+  await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
   act(() => maps.at(-1).handlers.error());
   assert.ok(view.getByText(/could not load/));
   cleanup();
@@ -413,7 +552,7 @@ test("picker remains cancellable without GPS or a working map", () => {
     assert.equal(view.getByText("Select map center").disabled, true);
     fireEvent.click(view.getByText("Use current location"));
     assert.ok(view.getByText(/Map unavailable/));
-    assert.ok(view.getByText(/Current location is not available/));
+    await view.findByText(/Current location is not available/);
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {
@@ -1033,6 +1172,8 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
       assert.ok(view.getByText("Meeting points are read-only after departure or offer closure.")),
     );
     assert.equal(view.queryByText("Save meeting point") === null, true);
+    // Past pickup time only bookings close; the Offer is not called closed while it still has a seat.
+    assert.ok(view.getByText("New bookings are closed."));
     // An accepted seat keeps the Offer open past pickup: the driver confirms departure or cancels.
     assert.ok(view.getByText("Confirm departure"));
     assert.ok(view.getByText("Cancel Ride offer"));
@@ -1052,6 +1193,7 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     view = mount();
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.ok(view.getByText("Ride underway. New bookings are closed."));
     assert.ok(view.getByText("Mark Ride completed"));
     fireEvent.click(view.getByRole("button", { name: "Remove" }));
     await waitFor(() => assert.ok(view.getByText("CANCELLED")));
@@ -1831,6 +1973,7 @@ test("an accepted seat opens its own private Whistle card for the driver and the
   const whistleReads = [];
   let whistleStatus = 200;
   let passenger = false;
+  let sharedPoint = null;
   globalThis.fetch = async (input) => {
     const url = String(input);
     const board = url.match(/\/whistles\/contexts\/RIDE_PARTICIPATION\/([^/?]+)/);
@@ -1873,6 +2016,7 @@ test("an accepted seat opens its own private Whistle card for the driver and the
       });
     if (url.endsWith("/origin"))
       return Response.json({ label: "Origin", latitude: 36.7, longitude: 10.1 });
+    if (url.includes("/meeting-point") && sharedPoint) return Response.json(sharedPoint);
     if (url.includes("/meeting-point"))
       return Response.json(
         { error: { code: "RIDE_MEETING_POINT_NOT_AVAILABLE", message: "None" } },
@@ -1905,13 +2049,42 @@ test("an accepted seat opens its own private Whistle card for the driver and the
     view = mount();
     await waitFor(() => assert.ok(view.getByText("RIDE · PRIVATE")));
     await waitFor(() => assert.deepEqual([...new Set(whistleReads)], [participation.id]));
+    // The shared card holds the Whistle and the meeting-point state: not shared yet, then authorized.
+    const card = () => view.container.querySelector(".ride-coordination");
+    assert.ok(card()?.textContent?.includes("Offer Seats · Passenger view"));
+    assert.ok(card()?.textContent?.includes("RIDE · PRIVATE"));
+    await waitFor(() =>
+      assert.ok(
+        card()?.textContent?.includes("The driver has not shared the exact meeting point yet."),
+      ),
+    );
     cleanup();
+    sharedPoint = {
+      id: "meeting-point-1",
+      participationId: participation.id,
+      label: "Gate 3",
+      latitude: 36.8,
+      longitude: 10.2,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    view = mount();
+    await waitFor(() => assert.ok(card()?.textContent?.includes("Gate 3")));
+    assert.ok(card()?.textContent?.includes("RIDE · PRIVATE"));
+    assert.equal(
+      card()?.textContent?.includes("The driver has not shared the exact meeting point yet."),
+      false,
+    );
+    cleanup();
+    sharedPoint = null;
 
     // The server refusing the room (not a party, or the ride is no longer live) shows no card.
     whistleStatus = 403;
     view = mount();
     await waitFor(() => assert.ok(view.getByText("ACCEPTED")));
-    await waitFor(() => assert.equal(view.queryByText("RIDE · PRIVATE"), null));
+    await waitFor(() =>
+      assert.ok(!view.queryByText("RIDE · PRIVATE"), "The refused Whistle card should be removed"),
+    );
     cleanup();
 
     // A chat outage keeps the saved acceptance visible and never says the acceptance failed.

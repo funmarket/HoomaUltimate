@@ -1,8 +1,10 @@
 import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
-import { searchLocations } from "../maps/location-api";
+import { reverseLocation, searchLocations } from "../maps/location-api";
+import { createPlacesApi } from "./api";
+import { reconcilePlaceLocations } from "./place-discovery";
 import { hasMapCoordinates } from "./place-map-location";
 
 const OsmLocationPicker = lazy(() =>
@@ -25,10 +27,10 @@ type Props = {
 };
 
 export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"full" | "gps-first" | null>(null);
 
   function edit(draft: PlaceLocationDraft) {
-    setOpen(false);
+    setMode(null);
     onChange(draft);
   }
 
@@ -62,14 +64,28 @@ export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
       <button
         type="button"
         className="hooma-outline-control hooma-action"
-        aria-expanded={open}
-        onClick={() => setOpen((shown) => !shown)}
+        aria-expanded={mode === "full"}
+        onClick={() => setMode((current) => (current === "full" ? null : "full"))}
       >
-        {open ? "Close location picker" : "Choose on map or search"}
+        {mode === "full" ? "Close location picker" : "Choose on map or search"}
       </button>
-      {open ? (
+      <button
+        type="button"
+        className="hooma-outline-control hooma-action"
+        aria-expanded={mode === "gps-first"}
+        onClick={() => setMode((current) => (current === "gps-first" ? null : "gps-first"))}
+      >
+        {mode === "gps-first" ? "Close GPS-first picker" : "Choose with GPS"}
+      </button>
+      {mode ? (
         <Suspense fallback={<p role="status">Loading location picker…</p>}>
-          <PlaceMapPicker value={value} onConfirm={edit} onCancel={() => setOpen(false)} />
+          <PlaceMapPicker
+            key={mode}
+            presentation={mode}
+            value={value}
+            onConfirm={edit}
+            onCancel={() => setMode(null)}
+          />
         </Suspense>
       ) : null}
       <div className="hooma-form__grid">
@@ -117,15 +133,30 @@ export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
 }
 
 function PlaceMapPicker({
+  presentation,
   value,
   onConfirm,
   onCancel,
 }: {
   readonly value: PlaceLocationDraft;
+  readonly presentation: "full" | "gps-first";
   readonly onConfirm: (draft: PlaceLocationDraft) => void;
   readonly onCancel: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
+  const catalog = useRef<ReturnType<typeof placesApi.list> | null>(null);
+
+  function loadCatalog() {
+    if (catalog.current) return catalog.current;
+    const attempt = placesApi.list();
+    catalog.current = attempt;
+    void attempt.catch(() => {
+      if (catalog.current === attempt) catalog.current = null;
+    });
+    return attempt;
+  }
+
   const [addressError, setAddressError] = useState("");
   const coordinates = {
     latitude: value.latitude.trim() ? Number(value.latitude) : null,
@@ -134,12 +165,26 @@ function PlaceMapPicker({
   return (
     <>
       <OsmLocationPicker
+        presentation={presentation}
         initial={hasMapCoordinates(coordinates) ? coordinates : null}
         initialLabel={value.address}
         prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}
         preserveLabelOnMove
         labelMaxLength={300}
-        searchLocations={(query) => searchLocations(transport, query)}
+        searchLocations={async (query, signal) => {
+          const [places, external] = await Promise.allSettled([
+            loadCatalog(),
+            searchLocations(transport, query, signal),
+          ]);
+          const matches = reconcilePlaceLocations(
+            places.status === "fulfilled" ? places.value : [],
+            query,
+            external.status === "fulfilled" ? external.value : [],
+          );
+          if (external.status === "rejected" && !matches.length) throw external.reason;
+          return matches;
+        }}
+        lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
         searchErrorMessage={(error) =>
           protectedError(error, "Location search is temporarily unavailable")
         }
