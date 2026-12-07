@@ -388,7 +388,7 @@ test("picker search does not nest forms or submit its containing Ride form", asy
   }
 });
 
-test("Request owner data and controls load independently of successful public detail", async () => {
+test("Pick Me Up detail shows the owner pickup on a tile-free map and removes it on access loss", async () => {
   const previousFetch = globalThis.fetch;
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
@@ -409,15 +409,23 @@ test("Request owner data and controls load independently of successful public de
   const ownerRequest = {
     ...publicRequest,
     requesterUserId: "owner-1",
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
     audience: { scope: "GLOBAL" },
     pickupLocation: { label: "Private address", latitude: 36, longitude: 10 },
   };
   const requestedUrls = [];
+  let canManage = true;
   globalThis.fetch = async (input) => {
     const url = String(input);
     requestedUrls.push(url);
     if (url.endsWith("/responses/me")) {
       return Response.json({ response: null, canRespond: false });
+    }
+    if (url.includes("/responses?")) {
+      return Response.json({ items: [], nextCursor: null });
+    }
+    if (url.includes("/manage") && !canManage) {
+      return Response.json({ error: { code: "RIDE_REQUEST_MANAGE_FORBIDDEN" } }, { status: 403 });
     }
     const body = url.includes("/manage") ? ownerRequest : publicRequest;
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -431,9 +439,23 @@ test("Request owner data and controls load independently of successful public de
   );
   try {
     await view.findByText("Private pickup: Private address");
+    await view.findByRole("region", { name: "Map showing Private pickup point" });
+    const privateMap = maps.at(-1);
+    assert.deepEqual(privateMap.options.center, [10, 36]);
+    assert.deepEqual(privateMap.options.style.sources, {});
     assert.ok(requestedUrls.some((url) => url.endsWith("/api/v1/rides/requests/request-1/manage")));
     assert.ok(view.getByText("Edit request"));
-    assert.ok(view.getByText("Mark matched"));
+    assert.equal(view.queryByText("Mark matched"), null);
+    canManage = false;
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    try {
+      fireEvent(document, new window.Event("visibilitychange"));
+      await waitFor(() => assert.equal(privateMap.removed, true));
+      assert.equal(view.queryByText("Private pickup: Private address"), null);
+      assert.equal(view.queryByRole("region", { name: "Map showing Private pickup point" }), null);
+    } finally {
+      delete document.visibilityState;
+    }
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
