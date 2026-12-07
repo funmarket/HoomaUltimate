@@ -35,7 +35,7 @@ export function PitchScheduleBlockEditor({
   readonly resources: readonly PitchResourceSummary[];
   readonly resourceId: string;
   readonly date: string;
-  readonly timeZone: string | null;
+  readonly timeZone: string;
   readonly initialStartsAt?: string;
   readonly initialEndsAt?: string;
   readonly saving: boolean;
@@ -90,7 +90,7 @@ export function PitchScheduleBlockEditor({
       <div>
         <p className="eyebrow">RESERVE TIME OFFLINE</p>
         <small>Record an owner block or a phone reservation on this field.</small>
-        <small>{timeZone ? `Times use venue time · ${timeZone}` : "Times use UTC"}</small>
+        <small>{`Times use venue time · ${timeZone}`}</small>
       </div>
       <label>
         Field

@@ -176,7 +176,17 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     }
   }
 
+  // Offline blocks need an approved Pitch, an active field and a venue time zone to interpret
+  // the owner's local times. They do not need online-booking pricing, so SETUP_INCOMPLETE
+  // (missing country, base rate or currency) must not lock them.
+  const offlineBlockUnavailable =
+    !venueTimeZone ||
+    Boolean(selectedResource?.archivedAt) ||
+    monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
+    monthData?.unavailableReason === "PITCH_NOT_APPROVED";
+
   function openBlockEditor(slot?: AvailableSlot) {
+    if (!venueTimeZone) return;
     setBlockEditorPreset(slot ? { startsAt: slot.startsAt, endsAt: slot.endsAt } : {});
   }
 
@@ -244,12 +254,12 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
                 ? "This field is archived and cannot accept new bookings."
                 : monthData.unavailableReason === "PITCH_NOT_APPROVED"
                   ? "This Pitch is not currently approved for bookings."
-                  : "Booking setup is incomplete. Confirm the venue time zone and field pricing."}
+                  : "Booking setup is incomplete. Confirm the venue time zone and field pricing for online bookings."}
             </p>
           ) : null}
           {!venueTimeZone ? (
-            <p className="pitch-owner-calendar__notice">
-              Venue time zone is not configured; event times are shown in UTC.
+            <p className="pitch-owner-calendar__notice" role="status">
+              Set the venue time zone to record phone reservations or blocks.
             </p>
           ) : null}
           <div className="pitch-owner-calendar__block-toolbar">
@@ -257,16 +267,12 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               className="button button--secondary"
               type="button"
               onClick={() => openBlockEditor()}
-              disabled={
-                blockSaving ||
-                Boolean(selectedResource?.archivedAt) ||
-                Boolean(monthData?.unavailableReason)
-              }
+              disabled={blockSaving || offlineBlockUnavailable}
             >
               Add phone reservation or block
             </button>
           </div>
-          {blockEditorPreset ? (
+          {blockEditorPreset && venueTimeZone ? (
             <PitchScheduleBlockEditor
               key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
               resources={resources}

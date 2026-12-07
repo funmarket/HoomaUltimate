@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import {
   pitchCalendarToday,
   pitchVenueLocalDateTimeToIso,
@@ -287,3 +287,147 @@ function shiftMonth(month: string) {
   const shifted = new Date(Date.UTC(year!, monthNumber!, 1));
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+
+type OfflineGateScenario = {
+  readonly venueTimeZone: string | null;
+  readonly unavailableReason:
+    "SETUP_INCOMPLETE" | "PITCH_NOT_APPROVED" | "RESOURCE_ARCHIVED" | null;
+  readonly archivedAt: string | null;
+  /** Visible once the month read has resolved, so gating is asserted on loaded data. */
+  readonly loadedNotice: RegExp;
+};
+
+async function mountOfflineGateCalendar(t: TestContext, scenario: OfflineGateScenario) {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch/manage?placeId=place-1",
+  });
+  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    let body: unknown = [];
+    if (url.pathname.endsWith("/resources")) {
+      body = [{ id: "field-1", name: "North field", archivedAt: scenario.archivedAt }];
+    } else if (url.pathname.endsWith("/calendar/month")) {
+      body = {
+        resourceId: "field-1",
+        resourceName: "North field",
+        month: url.searchParams.get("month"),
+        timeZone: scenario.venueTimeZone,
+        bookable: scenario.unavailableReason === null,
+        unavailableReason: scenario.unavailableReason,
+        days: [],
+      };
+    } else if (url.pathname.endsWith("/calendar/day")) {
+      body = {
+        resourceId: "field-1",
+        resourceName: "North field",
+        date: url.searchParams.get("date"),
+        timeZone: scenario.venueTimeZone,
+        bookable: scenario.unavailableReason === null,
+        unavailableReason: scenario.unavailableReason,
+        slots: [],
+      };
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const { PitchOwnerCalendar } =
+    await import("../packages/frontend/src/pitch/PitchOwnerCalendar.tsx");
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(PitchOwnerCalendar, {
+        placeId: "place-1",
+        venueTimeZone: scenario.venueTimeZone,
+      }),
+    ),
+  );
+  t.after(() => {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  });
+  await waitFor(() => assert.ok(view.getByText(scenario.loadedNotice)));
+  return { view, waitFor };
+}
+
+function offlineButton(view: {
+  getByRole: (role: string, options: { name: string }) => HTMLElement;
+}) {
+  return view.getByRole("button", { name: "Add phone reservation or block" }) as HTMLButtonElement;
+}
+
+test("Pitch owner can record a phone reservation when only online pricing setup is incomplete", async (t) => {
+  const { view } = await mountOfflineGateCalendar(t, {
+    venueTimeZone: "Africa/Tunis",
+    unavailableReason: "SETUP_INCOMPLETE",
+    archivedAt: null,
+    loadedNotice: /Booking setup is incomplete/,
+  });
+  assert.equal(
+    offlineButton(view).disabled,
+    false,
+    "offline blocks do not depend on a base rate or currency",
+  );
+});
+
+test("Pitch owner phone reservations stay disabled, with a reason, until the venue time zone is set", async (t) => {
+  const { view } = await mountOfflineGateCalendar(t, {
+    venueTimeZone: null,
+    unavailableReason: "SETUP_INCOMPLETE",
+    archivedAt: null,
+    loadedNotice: /Booking setup is incomplete/,
+  });
+  assert.equal(offlineButton(view).disabled, true);
+  assert.ok(view.getByText(/Set the venue time zone to record phone reservations or blocks/i));
+  assert.equal(view.queryByText(/shown in UTC/i), null, "never fall back to UTC silently");
+  assert.equal(view.queryByLabelText("Start time"), null);
+});
+
+test("Pitch owner phone reservations stay disabled for unapproved Pitches and archived fields", async (t) => {
+  for (const scenario of [
+    {
+      unavailableReason: "PITCH_NOT_APPROVED",
+      archivedAt: null,
+      loadedNotice: /not currently approved/,
+    },
+    {
+      unavailableReason: "RESOURCE_ARCHIVED",
+      archivedAt: "2030-01-01T00:00:00.000Z",
+      loadedNotice: /archived and cannot accept new bookings/,
+    },
+  ] as const) {
+    await t.test(scenario.unavailableReason, async (subtest) => {
+      const { view } = await mountOfflineGateCalendar(subtest, {
+        venueTimeZone: "Africa/Tunis",
+        ...scenario,
+      });
+      assert.equal(offlineButton(view).disabled, true);
+    });
+  }
+});
