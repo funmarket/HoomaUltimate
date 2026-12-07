@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
+
 type LocationMode = "none" | "pitch" | "manual";
 
 export function GameLocationPicker({
@@ -107,6 +110,19 @@ export function GameLocationPicker({
             />
           </label>
           <input type="hidden" name="placeId" value={selectedPlaceId} />
+          {selected && hasMapCoordinates(selected.place) ? (
+            <div>
+              <PlaceLocationMap key={selected.place.id} place={selected.place} onDemand />
+              <a
+                className="hooma-outline-control hooma-action"
+                href={openStreetMapHref(selected.place)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View on OpenStreetMap
+              </a>
+            </div>
+          ) : null}
 
           {selected ? (
             <div className="game-location-picker__selected">

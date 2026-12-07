@@ -5,5 +5,8 @@ export type LocationResult = GeocodedLocation;
 
 export interface LocationProvider {
   searchLocations(query: string): Promise<readonly LocationResult[]>;
-  reverseLocation(coordinates: LocationCoordinates): Promise<LocationResult | null>;
+  reverseLocation(
+    coordinates: LocationCoordinates,
+    options?: { readonly bypassCache: true },
+  ): Promise<LocationResult | null>;
 }

@@ -361,7 +361,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
-    act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    act(() =>
+      success({ coords: { latitude: 50, longitude: 20, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 36, 10" },
     });
@@ -370,9 +372,11 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => failure({ code: 1 }));
-    assert.match(view.getByRole("alert").textContent, /Unable to read/);
+    await waitFor(() => assert.match(view.getByRole("alert").textContent, /Unable to read/));
     fireEvent.click(view.getByText("Use current location"));
-    act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    act(() =>
+      success({ coords: { latitude: 35, longitude: 9, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 35, 9" },
     });
@@ -381,14 +385,16 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
     fireEvent.click(view.getByText("Use current location"));
     view.unmount();
-    act(() => success({ coords: { latitude: 40, longitude: 12 } }));
+    act(() =>
+      success({ coords: { latitude: 40, longitude: 12, accuracy: 12 }, timestamp: Date.now() }),
+    );
     assert.equal(confirmed.length, 0);
   } finally {
     cleanup();
   }
 });
 
-test("picker remains cancellable without GPS or a working map", () => {
+test("picker remains cancellable without GPS or a working map", async () => {
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
   let cancelled = 0;
   const props = {
@@ -402,7 +408,7 @@ test("picker remains cancellable without GPS or a working map", () => {
   };
   let view = render(React.createElement(OsmLocationPicker, props));
   fireEvent.click(view.getByText("Use current location"));
-  assert.match(view.getByRole("alert").textContent, /not available/);
+  await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
   act(() => maps.at(-1).handlers.error());
   assert.ok(view.getByText(/could not load/));
   cleanup();
@@ -413,7 +419,7 @@ test("picker remains cancellable without GPS or a working map", () => {
     assert.equal(view.getByText("Select map center").disabled, true);
     fireEvent.click(view.getByText("Use current location"));
     assert.ok(view.getByText(/Map unavailable/));
-    assert.ok(view.getByText(/Current location is not available/));
+    await view.findByText(/Current location is not available/);
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {

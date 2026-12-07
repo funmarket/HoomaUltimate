@@ -19,7 +19,12 @@ test("Ride map rendering and location lookup use MapLibre/OpenStreetMap without 
   assert.match(config, /RIDE_NOMINATIM_BASE_URL/);
   assert.match(container, /OpenStreetMapLocationProvider/);
   assert.match(rasterStyle, /https:\/\/tile\.openstreetmap\.org/);
-  assert.match(picker, /navigator\.geolocation\.getCurrentPosition/);
+  assert.match(picker, /createDeviceLocationSession\(createBrowserDeviceLocation\(\)\)/);
+  assert.doesNotMatch(picker, /navigator\.geolocation/);
+  assert.doesNotMatch(
+    source("packages/frontend/src/gear-up/GearUpShopDetailPage.tsx"),
+    /google\.com\/maps|maps\.google/,
+  );
   assert.match(rideBackend, /provider: "openstreetmap"/);
   assert.doesNotMatch(
     `${config}\n${container}\n${envExample}`,

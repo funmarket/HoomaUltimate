@@ -100,6 +100,10 @@
       "types": "./src/geolocation.ts",
       "default": "./dist/geolocation.js"
     },
+    "./geolocation/coordinates": {
+      "types": "./src/geolocation/coordinates.ts",
+      "default": "./dist/geolocation/coordinates.js"
+    },
     "./ride-request-responses": {
       "types": "./src/ride-request-responses.ts",
       "default": "./dist/ride-request-responses.js"

@@ -69,9 +69,11 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     });
   }
 
-  async reverseLocation(coordinates: LocationCoordinates): Promise<LocationResult | null> {
-    const key = `${coordinates.latitude.toFixed(6)},${coordinates.longitude.toFixed(6)}`;
-    const results = await this.cached("reverse", key, async () => {
+  async reverseLocation(
+    coordinates: LocationCoordinates,
+    options?: { readonly bypassCache: true },
+  ): Promise<LocationResult | null> {
+    const lookup = async () => {
       const url = new URL("reverse", this.baseUrl);
       url.searchParams.set("lat", String(coordinates.latitude));
       url.searchParams.set("lon", String(coordinates.longitude));
@@ -90,9 +92,13 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           status: 200,
         });
       const result = this.parseResult(payload, "reverse");
-      return [{ ...result, latitude: coordinates.latitude, longitude: coordinates.longitude }];
-    });
-    return results[0] ?? null;
+      return [result];
+    };
+    const key = `${coordinates.latitude.toFixed(6)},${coordinates.longitude.toFixed(6)}`;
+    const [result] = options?.bypassCache
+      ? await this.reserveRequestSlot("reverse").then(lookup)
+      : await this.cached("reverse", key, lookup);
+    return result ? { label: result.label, ...coordinates } : null;
   }
 
   private requestHeaders(): HeadersInit {

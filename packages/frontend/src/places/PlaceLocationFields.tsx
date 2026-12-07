@@ -2,7 +2,7 @@ import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
 import { lazy, Suspense, useState } from "react";
 import { useHoomaFrontend } from "../context";
-import { searchLocations } from "../maps/location-api";
+import { reverseLocation, searchLocations } from "../maps/location-api";
 import { hasMapCoordinates } from "./place-map-location";
 
 const OsmLocationPicker = lazy(() =>
@@ -140,6 +140,7 @@ function PlaceMapPicker({
         preserveLabelOnMove
         labelMaxLength={300}
         searchLocations={(query) => searchLocations(transport, query)}
+        lookupAddress={(point) => reverseLocation(transport, point)}
         searchErrorMessage={(error) =>
           protectedError(error, "Location search is temporarily unavailable")
         }

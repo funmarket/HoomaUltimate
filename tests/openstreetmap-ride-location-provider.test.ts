@@ -162,3 +162,20 @@ test("search fails closed when the shared provider queue is full", async () => {
   });
   assert.equal(fetchCalled, false);
 });
+
+test("explicit point lookup uses the common throttle and bypasses the shared result cache", async () => {
+  const redis = new FakeRedis();
+  const provider = new OpenStreetMapLocationProvider({
+    baseUrl: "https://nominatim.openstreetmap.org",
+    userAgent: "HOOMA (https://hooma.example.test)",
+    redis,
+    fetcher: async () => jsonResponse({ display_name: "Tunis", lat: "36.8", lon: "10.1" }),
+  });
+  const point = { latitude: 0, longitude: 0 };
+  assert.deepEqual(await provider.reverseLocation(point, { bypassCache: true }), {
+    ...point,
+    label: "Tunis",
+  });
+  assert.equal(redis.commands.length, 1);
+  assert.equal(redis.commands[0]?.[0], "EVAL");
+});

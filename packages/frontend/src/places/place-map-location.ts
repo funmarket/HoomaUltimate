@@ -1,3 +1,4 @@
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 
 type Coordinates = Pick<PublicPlaceSummary, "latitude" | "longitude">;
@@ -6,14 +7,7 @@ type PlaceAddress = Coordinates & Pick<PublicPlaceSummary, "address" | "city" | 
 export function hasMapCoordinates(
   place: Coordinates,
 ): place is { latitude: number; longitude: number } {
-  return (
-    place.latitude !== null &&
-    place.longitude !== null &&
-    Number.isFinite(place.latitude) &&
-    Number.isFinite(place.longitude) &&
-    Math.abs(place.latitude) <= 90 &&
-    Math.abs(place.longitude) <= 180
-  );
+  return isGeographicCoordinates(place);
 }
 
 export function openStreetMapHref(place: PlaceAddress): string {
