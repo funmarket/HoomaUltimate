@@ -23,6 +23,11 @@ export const rideRequestResponseSchema = z.object({
 export const rideRequestResponseStateSchema = z.object({
   response: rideRequestResponseSchema.nullable(),
   canRespond: z.boolean(),
+  /**
+   * The viewer is the selected driver of a live selection (their response is ACCEPTED and the Request
+   * is still MATCHED), so the private coordination card is open to them. Server-derived.
+   */
+  selectionLive: z.boolean(),
 });
 
 /** A response as the Request owner reads it: the same facts plus the responding driver. */

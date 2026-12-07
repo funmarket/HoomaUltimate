@@ -1073,7 +1073,17 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       const current = await lockRideRequest(tx, rideRequestId);
       if (!current) return null;
       if (current.requesterUserId !== requesterUserId) return null;
-      if (status !== "CANCELLED" && current.expiresAt <= new Date()) return null;
+      if (status !== "CANCELLED" && current.expiresAt <= new Date()) {
+        // The one exception to expiry: a MATCHED Request whose selected driver is still ACCEPTED stays
+        // the owner's to fulfil. The Worker leaves it alone for the same reason.
+        const selected =
+          status === "COMPLETED" &&
+          current.status === "MATCHED" &&
+          (await tx.rideRequestDriverResponse.count({
+            where: { rideRequestId, status: "ACCEPTED" },
+          })) > 0;
+        if (!selected) return null;
+      }
 
       assertRideRequestStatusTransition(current.status, status);
 

@@ -48,7 +48,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
     rideRequest: {
       updateMany: async (args: unknown) => {
         requestUpdates.push(args);
-        return { count: 3 };
+        return { count: requestUpdates.length === 1 ? 1 : 2 };
       },
     },
   };
@@ -82,8 +82,20 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
     },
     data: { status: "CANCELLED", cancelledAt: now },
   });
+  // OPEN Requests expire on their own status, so a response accepted at that moment (which makes the
+  // Request MATCHED) is never expired under the owner. A MATCHED Request expires too, except one whose
+  // selected driver is still ACCEPTED: that selection stays live until the owner fulfils or cancels.
+  assert.equal(requestUpdates.length, 2);
   assert.deepEqual(requestUpdates[0], {
-    where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
+    where: { status: "OPEN", expiresAt: { lte: now } },
+    data: { status: "EXPIRED", updatedAt: now },
+  });
+  assert.deepEqual(requestUpdates[1], {
+    where: {
+      status: "MATCHED",
+      expiresAt: { lte: now },
+      driverResponses: { none: { status: "ACCEPTED" } },
+    },
     data: { status: "EXPIRED", updatedAt: now },
   });
 });

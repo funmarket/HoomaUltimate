@@ -12,7 +12,10 @@ import {
 } from "@hooma/contracts/ride-request-responses";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
-import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
+import {
+  isDriverSelectionRequest,
+  isSelectedResponseLive,
+} from "../domain/ride-request-response-policy.js";
 import type { RideRequestRepository } from "./ride-request.repository.js";
 import type {
   RideRequestResponseRepository,
@@ -41,11 +44,21 @@ export class RideRequestResponseService {
   ): Promise<RideRequestResponseState> {
     const request = await this.requireRequest(rideRequestId);
     const response = await this.responses.getForDriver(rideRequestId, driverUserId);
-    if (response) return { response, canRespond: false };
+    if (response) {
+      return {
+        response,
+        canRespond: false,
+        selectionLive: isSelectedResponseLive({
+          responseStatus: response.status,
+          requestStatus: request.status,
+        }),
+      };
+    }
     const open = request.status === "OPEN" && request.expiresAt.getTime() > Date.now();
     return {
       response: null,
       canRespond: open && (await this.mayRespond(driverUserId, request)),
+      selectionLive: false,
     };
   }
 
@@ -83,6 +96,17 @@ export class RideRequestResponseService {
       })),
       nextCursor: page.nextCursor,
     };
+  }
+
+  /** Private Whistle of a live selection: the Request owner and the selected driver only. */
+  async requireResponseWhistle(viewerUserId: string, responseId: string): Promise<void> {
+    const allowed = await this.responses.canUseCoordination({ responseId, viewerUserId });
+    if (!allowed) {
+      throw new RideError(
+        "RIDE_REQUEST_RESPONSE_WHISTLE_FORBIDDEN",
+        "Ride Whistle is open only to the Request owner and the selected driver",
+      );
+    }
   }
 
   accept(requesterUserId: string, rideRequestId: string, responseId: string) {

@@ -63,4 +63,13 @@ export interface RideRequestResponseRepository {
     readonly requesterUserId: string;
     readonly decision: "ACCEPTED" | "REJECTED";
   }): Promise<RideRequestResponse>;
+  /**
+   * Whether this viewer is the Request owner or the selected driver of a live selection: the response
+   * is ACCEPTED and its Request is MATCHED. Anyone else, any other response and any closed Request
+   * (fulfilled, cancelled, expired) is refused.
+   */
+  canUseCoordination(input: {
+    readonly responseId: string;
+    readonly viewerUserId: string;
+  }): Promise<boolean>;
 }
