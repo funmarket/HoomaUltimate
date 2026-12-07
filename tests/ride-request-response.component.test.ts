@@ -273,8 +273,8 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
       }),
     );
     assert.ok(closed.getByText("Match Day · Ride to the game"));
-    assert.ok(closed.getByText(/Pending · Request cancelled/));
-    assert.ok(closed.getByText("No decision is pending from you now"));
+    assert.ok(closed.getByText(/No decision · Request cancelled/));
+    assert.equal(closed.queryByText(/Pending/) === null, true);
   } finally {
     t.cleanup();
   }
