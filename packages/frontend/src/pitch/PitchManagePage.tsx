@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PitchManagementState } from "@hooma/contracts/pitch";
+import type { PitchManagementState, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -7,6 +7,7 @@ import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
 import { PitchResourceManager } from "./PitchResourceManager";
+import { PitchSetupChecklist } from "./PitchSetupChecklist";
 import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
@@ -26,6 +27,15 @@ export function PitchManagePage() {
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadedResources, setLoadedResources] = useState<{
+    readonly placeId: string;
+    readonly resources: readonly PitchResourceSummary[];
+  } | null>(null);
+  const handleResourcesLoaded = useCallback(
+    (loadedPlaceId: string, resources: readonly PitchResourceSummary[]) =>
+      setLoadedResources({ placeId: loadedPlaceId, resources }),
+    [],
+  );
 
   const loadManagement = useCallback(async () => {
     if (!placeId) {
@@ -139,8 +149,22 @@ export function PitchManagePage() {
               />
             )}
             {approved ? (
+              <PitchSetupChecklist
+                key={management.place.id}
+                placeId={management.place.id}
+                countryCode={management.place.countryCode}
+                timeZone={management.place.timezone}
+                resources={
+                  loadedResources?.placeId === management.place.id
+                    ? loadedResources.resources
+                    : null
+                }
+              />
+            ) : null}
+            {approved ? (
               <PitchResourceManager
                 placeId={management.place.id}
+                onResourcesLoaded={handleResourcesLoaded}
                 readOnly={!management.verifiedOwnership}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,

@@ -295,6 +295,7 @@ type OfflineGateScenario = {
   readonly archivedAt: string | null;
   /** Visible once the month read has resolved, so gating is asserted on loaded data. */
   readonly loadedNotice: RegExp;
+  readonly setupMissing?: readonly string[];
 };
 
 async function mountOfflineGateCalendar(t: TestContext, scenario: OfflineGateScenario) {
@@ -327,6 +328,7 @@ async function mountOfflineGateCalendar(t: TestContext, scenario: OfflineGateSce
         timeZone: scenario.venueTimeZone,
         bookable: scenario.unavailableReason === null,
         unavailableReason: scenario.unavailableReason,
+        setupMissing: scenario.setupMissing ?? [],
         days: [],
       };
     } else if (url.pathname.endsWith("/calendar/day")) {
@@ -337,6 +339,7 @@ async function mountOfflineGateCalendar(t: TestContext, scenario: OfflineGateSce
         timeZone: scenario.venueTimeZone,
         bookable: scenario.unavailableReason === null,
         unavailableReason: scenario.unavailableReason,
+        setupMissing: scenario.setupMissing ?? [],
         slots: [],
       };
     }
@@ -430,4 +433,18 @@ test("Pitch owner phone reservations stay disabled for unapproved Pitches and ar
       assert.equal(offlineButton(view).disabled, true);
     });
   }
+});
+
+test("Pitch owner calendar names the specific missing online-booking setup, ignoring opening hours", async (t) => {
+  const { view } = await mountOfflineGateCalendar(t, {
+    venueTimeZone: "Africa/Tunis",
+    unavailableReason: "SETUP_INCOMPLETE",
+    archivedAt: null,
+    setupMissing: ["BASE_RATE", "CURRENCY", "SCHEDULE"],
+    loadedNotice: /Booking setup is incomplete/,
+  });
+  const notice = view.getByText(/Booking setup is incomplete/);
+  assert.match(notice.textContent ?? "", /field rate, field currency/);
+  assert.doesNotMatch(notice.textContent ?? "", /opening hours|schedule/i);
+  assert.equal(offlineButton(view).disabled, false);
 });

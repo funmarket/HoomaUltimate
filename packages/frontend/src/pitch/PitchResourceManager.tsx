@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   PitchResourceCreateInput,
   PitchResourceEnvironment,
@@ -14,6 +14,11 @@ type Props = {
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
+  /** Reports every successful field-list read so setup guidance reuses it instead of refetching. */
+  readonly onResourcesLoaded?: (
+    placeId: string,
+    resources: readonly PitchResourceSummary[],
+  ) => void;
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -55,7 +60,12 @@ function optionLabel<T extends string>(options: readonly (readonly [T, string])[
   return options.find(([key]) => key === value)?.[1] ?? value;
 }
 
-export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: Props) {
+export function PitchResourceManager({
+  placeId,
+  readOnly,
+  venueTimeZoneReady,
+  onResourcesLoaded,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
@@ -67,16 +77,23 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
   const [error, setError] = useState("");
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
 
+  const latestRead = useRef(0);
   const loadResources = useCallback(async () => {
+    const read = ++latestRead.current;
     setError("");
     try {
-      setResources(await api.listResources(placeId));
+      const loaded = await api.listResources(placeId);
+      // A newer read (or another venue) supersedes this response.
+      if (read !== latestRead.current) return;
+      setResources(loaded);
+      onResourcesLoaded?.(placeId, loaded);
     } catch (reason) {
+      if (read !== latestRead.current) return;
       setError(protectedError(reason, "Unable to load Pitch fields"));
     } finally {
       setLoading(false);
     }
-  }, [api, placeId, protectedError]);
+  }, [api, placeId, protectedError, onResourcesLoaded]);
 
   useEffect(() => {
     setLoading(true);
