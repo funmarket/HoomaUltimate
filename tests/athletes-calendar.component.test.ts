@@ -36,14 +36,18 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
       return next(specifier, context);
     },
   });
+  let deliverPosition: PositionCallback | undefined;
+  let requestedLocationOptions: PositionOptions | undefined;
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
     value: {
-      getCurrentPosition(success: PositionCallback) {
-        success({
-          coords: { latitude: 36.81, longitude: 10.18, accuracy: 10 },
-          timestamp: Date.now(),
-        } as GeolocationPosition);
+      getCurrentPosition(
+        success: PositionCallback,
+        _failure: PositionErrorCallback,
+        options?: PositionOptions,
+      ) {
+        requestedLocationOptions = options;
+        deliverPosition = success;
       },
     },
   });
@@ -54,7 +58,7 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
     writable: true,
     configurable: true,
   });
-  const { fireEvent, render, waitFor, cleanup } = await import("@testing-library/react");
+  const { act, fireEvent, render, waitFor, cleanup } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { AthletesCalendar } = await import("../packages/frontend/src/athletes/AthletesCalendar");
 
@@ -164,7 +168,20 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
     assert.equal(title.value, "Evening training");
 
     fireEvent.click(view.getByRole("button", { name: "Add meeting point" }));
-    fireEvent.click(await view.findByRole("button", { name: "Use current location" }));
+    const useLocation = await view.findByRole("button", { name: "Use current location" });
+    fireEvent.click(useLocation);
+    assert.equal(requestedLocationOptions?.maximumAge, 0);
+    const deliver = deliverPosition;
+    assert.ok(deliver, "GPS acquisition must call the browser adapter");
+    await act(async () => {
+      deliver({
+        coords: { latitude: 36.81, longitude: 10.18, accuracy: 10 },
+        timestamp: Date.now(),
+      } as GeolocationPosition);
+    });
+    assert.ok(!view.queryByText("Getting your location…"));
+    assert.ok(!view.queryByRole("alert"), view.queryByRole("alert")?.textContent ?? "");
+
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "North gate" },
     });
