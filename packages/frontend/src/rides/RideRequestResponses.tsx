@@ -28,6 +28,10 @@ const DRIVER_OUTCOME: Record<ResponseStatus, { label: string; detail: string }> 
 
 /** A reply still pending on a Request that can no longer be decided needs nothing from the driver. */
 const CLOSED_PENDING_DETAIL = "No decision is pending from you now";
+/** Headline when the Request's closed state is known (My Rides); the state suffix names how it closed. */
+const CLOSED_PENDING_LABEL = "No decision";
+/** Headline when the page only knows the Request could not be loaded, not why. */
+const SAVED_RESPONSE_LABEL = "Response saved";
 
 const OWNER_OUTCOME: Record<ResponseStatus, string> = {
   OFFERED: "Pending",
@@ -241,16 +245,15 @@ export function RideRequestResponsePanel({
 
   if (!driverState) return loadError ? errors : null;
   if (driverState.response) {
-    const outcome = DRIVER_OUTCOME[driverState.response.status];
+    const outcome =
+      closed && driverState.response.status === "OFFERED"
+        ? { label: SAVED_RESPONSE_LABEL, detail: CLOSED_PENDING_DETAIL }
+        : DRIVER_OUTCOME[driverState.response.status];
     return (
       <section className="ride-form panel">
         <p className="eyebrow">YOUR RESPONSE</p>
         <h2>{outcome.label}</h2>
-        <p>
-          {closed && driverState.response.status === "OFFERED"
-            ? CLOSED_PENDING_DETAIL
-            : outcome.detail}
-        </p>
+        <p>{outcome.detail}</p>
         <p className="muted">Exact pickup details stay private.</p>
         {errors}
       </section>
@@ -309,9 +312,9 @@ export function RideMineResponseCard({
         <strong>{destinationLabel(request.destination)}</strong>
         {direction ? <span>{direction}</span> : null}
         <span>
-          {DRIVER_OUTCOME[response.status].label} · {requestStateLabel(request, now)}
+          {closedPending ? CLOSED_PENDING_LABEL : DRIVER_OUTCOME[response.status].label} ·{" "}
+          {requestStateLabel(request, now)}
         </span>
-        {closedPending ? <span>{CLOSED_PENDING_DETAIL}</span> : null}
         <span>
           {formatRideTime(request.desiredDepartureAt)} · {request.passengerCount} passenger
           {request.passengerCount === 1 ? "" : "s"} from {request.pickupAreaLabel}

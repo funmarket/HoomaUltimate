@@ -1033,6 +1033,8 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
       assert.ok(view.getByText("Meeting points are read-only after departure or offer closure.")),
     );
     assert.equal(view.queryByText("Save meeting point") === null, true);
+    // Past pickup time only bookings close; the Offer is not called closed while it still has a seat.
+    assert.ok(view.getByText("New bookings are closed."));
     // An accepted seat keeps the Offer open past pickup: the driver confirms departure or cancels.
     assert.ok(view.getByText("Confirm departure"));
     assert.ok(view.getByText("Cancel Ride offer"));
@@ -1052,6 +1054,7 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     view = mount();
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.ok(view.getByText("Ride underway. New bookings are closed."));
     assert.ok(view.getByText("Mark Ride completed"));
     fireEvent.click(view.getByRole("button", { name: "Remove" }));
     await waitFor(() => assert.ok(view.getByText("CANCELLED")));

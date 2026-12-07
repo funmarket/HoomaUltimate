@@ -23,6 +23,16 @@ import {
   startRideLifecycleRefresh,
 } from "./ride-discovery-refresh";
 
+/**
+ * Why an Offer is no longer publicly bookable, from the status already loaded: wording only. An OPEN or
+ * FULL Offer here is past its pickup time; a DEPARTED one is underway and keeps its private coordination.
+ */
+function closedOfferNotice(status: string): string {
+  if (status === "DEPARTED") return "Ride underway. New bookings are closed.";
+  if (status === "OPEN" || status === "FULL") return "New bookings are closed.";
+  return "This Ride is closed. Authorized history remains available.";
+}
+
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
@@ -554,9 +564,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             </figcaption>
           </figure>
         ) : (
-          <p className="ride-state panel">
-            This Ride is closed. Authorized history remains available.
-          </p>
+          <p className="ride-state panel">{closedOfferNotice(offer.status)}</p>
         )}
 
         {notice ? <p className="ride-state panel success">{notice}</p> : null}
