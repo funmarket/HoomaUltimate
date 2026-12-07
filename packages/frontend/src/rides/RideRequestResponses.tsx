@@ -16,6 +16,8 @@ import {
 } from "./ride-view-model";
 import { loadRideDiscoveryPages } from "./ride-discovery-refresh";
 import { RideHistoryIcon } from "./RideIcons";
+import { RideCoordinationCard } from "./RideCoordinationCard";
+import { RideRequestResponseWhistleBoard } from "../whistle/HoomaWhistleBoard";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
 
@@ -28,6 +30,13 @@ const DRIVER_OUTCOME: Record<ResponseStatus, { label: string; detail: string }> 
 
 /** A reply still pending on a Request that can no longer be decided needs nothing from the driver. */
 const CLOSED_PENDING_DETAIL = "No decision is pending from you now";
+/** Headline when the Request's closed state is known (My Rides); the state suffix names how it closed. */
+const CLOSED_PENDING_LABEL = "No decision";
+/** Headline when the page only knows the Request could not be loaded, not why. */
+const SAVED_RESPONSE_LABEL = "Response saved";
+
+/** Where the Request's journey label is unavailable (for example the closed view), never a guessed one. */
+const RIDE_REQUEST_LABEL = "Ride request";
 
 const OWNER_OUTCOME: Record<ResponseStatus, string> = {
   OFFERED: "Pending",
@@ -50,6 +59,9 @@ export function RideRequestResponsePanel({
   owner,
   closed = false,
   canDecide,
+  selectionLive = false,
+  departureAt = null,
+  rideLabel = null,
   refreshToken,
   onChanged,
 }: {
@@ -58,6 +70,12 @@ export function RideRequestResponsePanel({
   /** The Request itself can no longer be viewed: show only the driver's saved outcome, never an offer. */
   readonly closed?: boolean;
   readonly canDecide: boolean;
+  /** Owner view: the Request is MATCHED with its selected driver, so the private card is open. */
+  readonly selectionLive?: boolean;
+  /** The Request's desired departure when the page can show it. */
+  readonly departureAt?: string | null;
+  /** The Request's own journey label (`rideDirectionLabel`), or null where the Request is unavailable. */
+  readonly rideLabel?: string | null;
   readonly refreshToken: number;
   readonly onChanged: () => void;
 }) {
@@ -220,6 +238,18 @@ export function RideRequestResponsePanel({
                 </button>
               </div>
             ) : null}
+            {response.status === "ACCEPTED" && selectionLive ? (
+              <RideCoordinationCard
+                product={rideLabel ?? RIDE_REQUEST_LABEL}
+                viewer="Passenger"
+                statusLabel="Accepted"
+                timeLabel="Requested departure"
+                time={departureAt}
+                counterpartLabel="Your driver"
+                counterpartName={driverLabel(response)}
+                whistle={<RideRequestResponseWhistleBoard responseId={response.id} />}
+              />
+            ) : null}
           </article>
         ))}
         {loaded && !responses.length && !loadError ? (
@@ -241,17 +271,26 @@ export function RideRequestResponsePanel({
 
   if (!driverState) return loadError ? errors : null;
   if (driverState.response) {
-    const outcome = DRIVER_OUTCOME[driverState.response.status];
+    const outcome =
+      closed && driverState.response.status === "OFFERED"
+        ? { label: SAVED_RESPONSE_LABEL, detail: CLOSED_PENDING_DETAIL }
+        : DRIVER_OUTCOME[driverState.response.status];
     return (
       <section className="ride-form panel">
         <p className="eyebrow">YOUR RESPONSE</p>
         <h2>{outcome.label}</h2>
-        <p>
-          {closed && driverState.response.status === "OFFERED"
-            ? CLOSED_PENDING_DETAIL
-            : outcome.detail}
-        </p>
+        <p>{outcome.detail}</p>
         <p className="muted">Exact pickup details stay private.</p>
+        {driverState.selectionLive === true ? (
+          <RideCoordinationCard
+            product={rideLabel ?? RIDE_REQUEST_LABEL}
+            viewer="Driver"
+            statusLabel="Accepted"
+            timeLabel="Requested departure"
+            time={driverState.requestedDepartureAt ?? departureAt}
+            whistle={<RideRequestResponseWhistleBoard responseId={driverState.response.id} />}
+          />
+        ) : null}
         {errors}
       </section>
     );
@@ -275,8 +314,10 @@ export function RideRequestResponsePanel({
 }
 
 /** Whether the Request is still open for matching, using the stored expiry rather than worker timing. */
-function requestStateLabel(request: PublicRideRequest, now: number): string {
+function requestStateLabel(request: PublicRideRequest, now: number, selected: boolean): string {
+  // A live selection outlasts the original expiry: it ends when the owner fulfils or cancels.
   if (
+    !selected &&
     (request.status === "OPEN" || request.status === "MATCHED") &&
     Date.parse(request.expiresAt) <= now
   )
@@ -297,6 +338,7 @@ export function RideMineResponseCard({
 }) {
   const request = response.request;
   const open = request.status === "OPEN" && Date.parse(request.expiresAt) > now;
+  const selected = response.status === "ACCEPTED" && request.status === "MATCHED";
   const direction = rideDirectionLabel(request);
   // A pending response on a Request that has closed needs nothing from the driver any more.
   const closedPending = response.status === "OFFERED" && !open;
@@ -309,9 +351,9 @@ export function RideMineResponseCard({
         <strong>{destinationLabel(request.destination)}</strong>
         {direction ? <span>{direction}</span> : null}
         <span>
-          {DRIVER_OUTCOME[response.status].label} · {requestStateLabel(request, now)}
+          {closedPending ? CLOSED_PENDING_LABEL : DRIVER_OUTCOME[response.status].label} ·{" "}
+          {requestStateLabel(request, now, selected)}
         </span>
-        {closedPending ? <span>{CLOSED_PENDING_DETAIL}</span> : null}
         <span>
           {formatRideTime(request.desiredDepartureAt)} · {request.passengerCount} passenger
           {request.passengerCount === 1 ? "" : "s"} from {request.pickupAreaLabel}
@@ -321,7 +363,7 @@ export function RideMineResponseCard({
   );
   // The server decides where this Request can be opened for this driver (null when nowhere), and a
   // closed Request has left the detail route, so history stays visible without a broken link.
-  return open && response.detailHref ? (
+  return (open || selected) && response.detailHref ? (
     <a className="ride-recent-card" href={response.detailHref}>
       {body}
     </a>

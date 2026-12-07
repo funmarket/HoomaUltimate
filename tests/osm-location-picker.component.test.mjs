@@ -1033,6 +1033,8 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
       assert.ok(view.getByText("Meeting points are read-only after departure or offer closure.")),
     );
     assert.equal(view.queryByText("Save meeting point") === null, true);
+    // Past pickup time only bookings close; the Offer is not called closed while it still has a seat.
+    assert.ok(view.getByText("New bookings are closed."));
     // An accepted seat keeps the Offer open past pickup: the driver confirms departure or cancels.
     assert.ok(view.getByText("Confirm departure"));
     assert.ok(view.getByText("Cancel Ride offer"));
@@ -1052,6 +1054,7 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     view = mount();
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.ok(view.getByText("Ride underway. New bookings are closed."));
     assert.ok(view.getByText("Mark Ride completed"));
     fireEvent.click(view.getByRole("button", { name: "Remove" }));
     await waitFor(() => assert.ok(view.getByText("CANCELLED")));
@@ -1831,6 +1834,7 @@ test("an accepted seat opens its own private Whistle card for the driver and the
   const whistleReads = [];
   let whistleStatus = 200;
   let passenger = false;
+  let sharedPoint = null;
   globalThis.fetch = async (input) => {
     const url = String(input);
     const board = url.match(/\/whistles\/contexts\/RIDE_PARTICIPATION\/([^/?]+)/);
@@ -1873,6 +1877,7 @@ test("an accepted seat opens its own private Whistle card for the driver and the
       });
     if (url.endsWith("/origin"))
       return Response.json({ label: "Origin", latitude: 36.7, longitude: 10.1 });
+    if (url.includes("/meeting-point") && sharedPoint) return Response.json(sharedPoint);
     if (url.includes("/meeting-point"))
       return Response.json(
         { error: { code: "RIDE_MEETING_POINT_NOT_AVAILABLE", message: "None" } },
@@ -1905,7 +1910,34 @@ test("an accepted seat opens its own private Whistle card for the driver and the
     view = mount();
     await waitFor(() => assert.ok(view.getByText("RIDE · PRIVATE")));
     await waitFor(() => assert.deepEqual([...new Set(whistleReads)], [participation.id]));
+    // The shared card holds the Whistle and the meeting-point state: not shared yet, then authorized.
+    const card = () => view.container.querySelector(".ride-coordination");
+    assert.ok(card()?.textContent?.includes("Offer Seats · Passenger view"));
+    assert.ok(card()?.textContent?.includes("RIDE · PRIVATE"));
+    await waitFor(() =>
+      assert.ok(
+        card()?.textContent?.includes("The driver has not shared the exact meeting point yet."),
+      ),
+    );
     cleanup();
+    sharedPoint = {
+      id: "meeting-point-1",
+      participationId: participation.id,
+      label: "Gate 3",
+      latitude: 36.8,
+      longitude: 10.2,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    view = mount();
+    await waitFor(() => assert.ok(card()?.textContent?.includes("Gate 3")));
+    assert.ok(card()?.textContent?.includes("RIDE · PRIVATE"));
+    assert.equal(
+      card()?.textContent?.includes("The driver has not shared the exact meeting point yet."),
+      false,
+    );
+    cleanup();
+    sharedPoint = null;
 
     // The server refusing the room (not a party, or the ride is no longer live) shows no card.
     whistleStatus = 403;

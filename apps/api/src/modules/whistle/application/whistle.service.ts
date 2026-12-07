@@ -6,7 +6,10 @@ import type { EventMemberContentAuthorizer } from "../../events/application/even
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
 import type { WhistleNotificationNotifier } from "../../notifications/application/whistle-notification.notifier.js";
-import type { RideWhistleAccessAuthorizer } from "../../rides/application/ride-whistle-access.authorizer.js";
+import type {
+  RideRequestResponseWhistleAuthorizer,
+  RideWhistleAccessAuthorizer,
+} from "../../rides/application/ride-whistle-access.authorizer.js";
 import type {
   WhistleContextType,
   WhistleListCursor,
@@ -85,6 +88,7 @@ export class WhistleService {
     private readonly athletes: AthletesMemberContentAuthorizer,
     private readonly rides?: RideWhistleAccessAuthorizer,
     private readonly notifications?: WhistleNotificationNotifier,
+    private readonly rideResponses?: RideRequestResponseWhistleAuthorizer,
   ) {}
 
   private async authorizeContext(
@@ -128,6 +132,17 @@ export class WhistleService {
         );
       }
       await this.rides.requireParticipationWhistle(userId, contextId);
+      return {};
+    }
+    if (contextType === "RIDE_REQUEST_RESPONSE") {
+      if (!this.rideResponses) {
+        throw new AppError(
+          409,
+          "WHISTLE_CONTEXT_NOT_ENABLED",
+          "RIDE_REQUEST_RESPONSE Whistle context is not enabled yet",
+        );
+      }
+      await this.rideResponses.requireResponseWhistle(userId, contextId);
       return {};
     }
     throw new AppError(

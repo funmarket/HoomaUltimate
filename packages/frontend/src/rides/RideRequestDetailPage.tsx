@@ -262,8 +262,12 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const driverSelection = ownerItem !== null && isDriverSelectionRequest(ownerItem);
   const directionLabel = rideDirectionLabel(item);
   const canEdit = isOwner && item.status === "OPEN" && requestUnexpired;
+  // A driver-selection Request is MATCHED only through its selected driver, who stays live until the
+  // owner fulfils or cancels, even past the original expiry. Nothing else outlasts expiry.
+  const selectionLive = driverSelection && item.status === "MATCHED";
   const canUpdateLifecycle =
-    isOwner && requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED");
+    isOwner &&
+    ((requestUnexpired && (item.status === "OPEN" || item.status === "MATCHED")) || selectionLive);
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
@@ -340,6 +344,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             requestId={requestId}
             owner={isOwner}
             canDecide={item.status === "OPEN" && requestUnexpired}
+            selectionLive={selectionLive}
+            departureAt={item.desiredDepartureAt}
+            rideLabel={directionLabel}
             refreshToken={refreshToken}
             onChanged={retry}
           />

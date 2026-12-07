@@ -16,6 +16,7 @@ import { assertRideRequestStatusTransition } from "../domain/ride-policy.js";
 import {
   canTransitionRideRequestResponseStatus,
   isDriverSelectionRequest,
+  isSelectedResponseLive,
 } from "../domain/ride-request-response-policy.js";
 import {
   communityRequestAudienceWhere,
@@ -63,11 +64,39 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         requesterUserId: true,
         status: true,
         expiresAt: true,
+        desiredDepartureAt: true,
         audienceScope: true,
         matchDayLeg: true,
         endpointPolicy: true,
       },
     });
+  }
+
+  async canUseCoordination(input: {
+    readonly responseId: string;
+    readonly viewerUserId: string;
+  }): Promise<boolean> {
+    const row = await this.db.rideRequestDriverResponse.findUnique({
+      where: { id: input.responseId },
+      select: {
+        status: true,
+        driverUserId: true,
+        rideRequest: { select: { status: true, requesterUserId: true } },
+      },
+    });
+    if (
+      !row ||
+      !isSelectedResponseLive({
+        responseStatus: row.status,
+        requestStatus: row.rideRequest.status,
+      })
+    ) {
+      return false;
+    }
+    return (
+      input.viewerUserId === row.driverUserId ||
+      input.viewerUserId === row.rideRequest.requesterUserId
+    );
   }
 
   async getForDriver(
@@ -125,7 +154,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       page.map(async (row) => ({
         ...serializeResponse(row),
         request: serializePublicRideRequest(row.rideRequest),
-        detailHref: await this.detailHrefFor(row.rideRequest, driverUserId),
+        detailHref: await this.detailHrefFor(row.rideRequest, driverUserId, row.status),
       })),
     );
     return {
@@ -135,7 +164,8 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
   }
 
   /**
-   * Where the driver may open this Request now. Only an open Request has a detail route. A Global one
+   * Where the driver may open this Request now. An open Request has a detail route, and so does a live
+   * selection of this driver (to reopen the private card). A Global one
    * is public; a Community one needs a Community the driver and the requester are both active in, and
    * with none there is no link rather than a guessed or broadened one.
    */
@@ -148,9 +178,12 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       readonly requesterUserId: string;
     },
     driverUserId: string,
+    responseStatus: RideRequestResponseStatus,
   ): Promise<string | null> {
-    if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
     const base = `/rides/requests/${encodeURIComponent(request.id)}`;
+    // The selected driver reopens the private coordination card for as long as the selection is live.
+    if (isSelectedResponseLive({ responseStatus, requestStatus: request.status })) return base;
+    if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
     if (request.audienceScope !== "COMMUNITY") return base;
     const audience = await this.db.rideRequestCommunityAudience.findFirst({
       where: {

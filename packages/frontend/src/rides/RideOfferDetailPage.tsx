@@ -15,6 +15,7 @@ import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
@@ -22,6 +23,16 @@ import {
   isCurrentRideOperation,
   startRideLifecycleRefresh,
 } from "./ride-discovery-refresh";
+
+/**
+ * Why an Offer is no longer publicly bookable, from the status already loaded: wording only. An OPEN or
+ * FULL Offer here is past its pickup time; a DEPARTED one is underway and keeps its private coordination.
+ */
+function closedOfferNotice(status: string): string {
+  if (status === "DEPARTED") return "Ride underway. New bookings are closed.";
+  if (status === "OPEN" || status === "FULL") return "New bookings are closed.";
+  return "This Ride is closed. Authorized history remains available.";
+}
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
@@ -554,9 +565,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             </figcaption>
           </figure>
         ) : (
-          <p className="ride-state panel">
-            This Ride is closed. Authorized history remains available.
-          </p>
+          <p className="ride-state panel">{closedOfferNotice(offer.status)}</p>
         )}
 
         {notice ? <p className="ride-state panel success">{notice}</p> : null}
@@ -657,7 +666,16 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     ) : null}
                   </div>
                   {participation.status === "ACCEPTED" ? (
-                    <RideParticipationWhistleBoard participationId={participation.id} />
+                    <RideCoordinationCard
+                      product="Offer Seats"
+                      viewer="Driver"
+                      statusLabel="Accepted"
+                      timeLabel="Pickup time"
+                      time={ownerOffer.departureAt}
+                      counterpartLabel="Passenger"
+                      counterpartName={passengerLabel(participation)}
+                      whistle={<RideParticipationWhistleBoard participationId={participation.id} />}
+                    />
                   ) : null}
                 </article>
               ))}
@@ -737,6 +755,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         ) : (
           <PassengerParticipationPanel
             busy={busy}
+            departureAt={offer.departureAt}
             meetingPoint={passengerMeetingPoint}
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
@@ -765,6 +784,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
 function PassengerParticipationPanel({
   busy,
+  departureAt,
   meetingPoint,
   myParticipation,
   onRequestSeat,
@@ -776,6 +796,7 @@ function PassengerParticipationPanel({
   signInHref,
 }: {
   readonly busy: boolean;
+  readonly departureAt: string;
   readonly meetingPoint: RideMeetingPoint | null;
   readonly myParticipation: RideParticipation | null;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
@@ -807,20 +828,21 @@ function PassengerParticipationPanel({
           </button>
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (
-          <RideParticipationWhistleBoard participationId={myParticipation.id} />
-        ) : null}
-        {myParticipation.status === "ACCEPTED" ? (
-          <div className="ride-meeting-point">
-            <strong>Private meeting point</strong>
-            {meetingPoint ? (
-              <>
-                <span>{meetingPoint.label}</span>
-                <RidePrivateMeetingPointMap meetingPoint={meetingPoint} />
-              </>
-            ) : (
-              <span>The driver has not shared the exact meeting point yet.</span>
-            )}
-          </div>
+          <RideCoordinationCard
+            product="Offer Seats"
+            viewer="Passenger"
+            statusLabel="Accepted"
+            timeLabel="Pickup time"
+            time={departureAt}
+            meetingPoint={
+              <RideCoordinationMeetingPoint
+                meetingPoint={meetingPoint}
+                sharedLabel="Private meeting point"
+                notSharedText="The driver has not shared the exact meeting point yet."
+              />
+            }
+            whistle={<RideParticipationWhistleBoard participationId={myParticipation.id} />}
+          />
         ) : (
           <p className="muted">
             Exact meeting details remain private until the driver accepts this Ride participation.
