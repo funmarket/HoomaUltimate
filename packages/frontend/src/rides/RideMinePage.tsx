@@ -15,7 +15,11 @@ import {
   isDriverSelectionRequest,
 } from "./ride-view-model";
 import { RideMineResponseCard } from "./RideRequestResponses";
-import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import {
+  loadRideDiscoveryPages,
+  nextRideDiscoveryRefreshDelay,
+  startRideLifecycleRefresh,
+} from "./ride-discovery-refresh";
 
 const EMPTY_MINE: RideMine = {
   offers: { items: [], nextCursor: null },
@@ -52,29 +56,6 @@ interface MinePage<T> {
   readonly nextCursor: string | null;
 }
 
-/** Rereads the pages already loaded for one My Rides list, de-duplicating by id. */
-async function fetchPages<T extends { readonly id: string }>(
-  pageDepth: number,
-  readPage: (cursor?: string) => Promise<MinePage<T>>,
-): Promise<{ items: T[]; nextCursor: string | null }> {
-  const items: T[] = [];
-  const seen = new Set<string>();
-  let cursor: string | undefined;
-  let nextCursor: string | null = null;
-  for (let index = 0; index < pageDepth; index++) {
-    const page = await readPage(cursor);
-    for (const item of page.items) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      items.push(item);
-    }
-    nextCursor = page.nextCursor;
-    if (!nextCursor) break;
-    cursor = nextCursor;
-  }
-  return { items, nextCursor };
-}
-
 /** Appends a newly loaded page without repeating items already shown. */
 function appendPage<T extends { readonly id: string }>(
   current: MinePage<T>,
@@ -94,15 +75,17 @@ function fetchMineCollection<K extends keyof RideMine>(
   pageDepth: number,
   fetchPage: (cursor?: string) => Promise<RideMine>,
 ): Promise<RideMine[K]> {
-  return fetchPages<RideMine[K]["items"][number]>(
-    pageDepth,
+  return loadRideDiscoveryPages<RideMine[K]["items"][number]>(
     async (cursor) => (await fetchPage(cursor))[collection],
+    pageDepth,
   ) as Promise<RideMine[K]>;
 }
 
 const fetchResponsePages = (api: ReturnType<typeof createRideApi>, pageDepth: number) =>
-  fetchPages(pageDepth, (cursor) =>
-    api.getMyRequestResponses({ limit: 20, ...(cursor ? { responseCursor: cursor } : {}) }),
+  loadRideDiscoveryPages(
+    (cursor) =>
+      api.getMyRequestResponses({ limit: 20, ...(cursor ? { responseCursor: cursor } : {}) }),
+    pageDepth,
   );
 
 export function RideMinePage() {
