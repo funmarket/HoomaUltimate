@@ -227,14 +227,15 @@ export function RideMinePage() {
   );
 
   useEffect(() => {
-    const timestamps = mine.requests.items
-      .map((request) => request.expiresAt)
-      .filter((timestamp) => Date.parse(timestamp) > clock);
+    const timestamps = [
+      ...mine.requests.items.map((request) => request.expiresAt),
+      ...responses.items.map((response) => response.request.expiresAt),
+    ].filter((timestamp) => Date.parse(timestamp) > clock);
     const delay = nextRideDiscoveryRefreshDelay(timestamps, clock);
     if (delay === null) return;
     const timer = window.setTimeout(() => setClock(Date.now()), delay);
     return () => window.clearTimeout(timer);
-  }, [clock, mine.requests.items]);
+  }, [clock, mine.requests.items, responses.items]);
 
   async function loadMore(collection: MineCollection) {
     const cursor = collection === "responses" ? responses.nextCursor : mine[collection].nextCursor;
