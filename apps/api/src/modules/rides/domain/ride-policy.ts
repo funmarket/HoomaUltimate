@@ -203,6 +203,24 @@ export function toPublicRideOffer(input: RidePublicOfferProjectionInput): Public
   };
 }
 
+/**
+ * An accepted participation is live while its Offer can still carry the journey: OPEN, FULL or
+ * DEPARTED. The clock is deliberately not part of the rule: pickup time closes new bookings, but the
+ * accepted pair keeps private coordination (meeting point, private Whistle) until the driver completes
+ * or cancels the Offer, or the seat is cancelled or removed. Private coordination follows this one rule.
+ */
+export function isAcceptedParticipationLive(input: {
+  readonly participationStatus: string;
+  readonly offerStatus: string;
+}): boolean {
+  return (
+    input.participationStatus === "ACCEPTED" &&
+    (input.offerStatus === "OPEN" ||
+      input.offerStatus === "FULL" ||
+      input.offerStatus === "DEPARTED")
+  );
+}
+
 export function canViewRideMeetingPoint(input: {
   readonly viewerUserId: string | null;
   readonly driverUserId: string;

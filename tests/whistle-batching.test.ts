@@ -229,6 +229,50 @@ test("Ride Whistle authorizes through Ride domain and notifies owner without bod
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
 });
 
+test("a participation Whistle authorizes through Ride, keeps its own context, and sends no notification", async () => {
+  const calls: Array<[string, string]> = [];
+  const created: Array<{ contextType: string; contextId: string }> = [];
+  const notifications: Array<Record<string, unknown>> = [];
+  const service = serviceWith({
+    rides: {
+      async requireParticipationWhistle(userId: string, participationId: string) {
+        calls.push([userId, participationId]);
+      },
+    },
+    repository: {
+      async createWithDailyQuota(input) {
+        created.push({ contextType: input.contextType, contextId: input.contextId });
+        return {
+          id: input.id,
+          authorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt,
+        };
+      },
+      async quotaUsed() {
+        return 1;
+      },
+    },
+    notifications: {
+      async notifyWhistle(input: Record<string, unknown>) {
+        notifications.push(input);
+      },
+    },
+  });
+
+  await service.list("driver-1", "RIDE_PARTICIPATION", "participation-1");
+  await service.create("passenger-1", "RIDE_PARTICIPATION", "participation-1", "On my way");
+
+  assert.deepEqual(calls, [
+    ["driver-1", "participation-1"],
+    ["passenger-1", "participation-1"],
+  ]);
+  assert.deepEqual(created, [{ contextType: "RIDE_PARTICIPATION", contextId: "participation-1" }]);
+  assert.equal(notifications.length, 0);
+});
+
 test("direct User Whistle remains USER_DIRECT and notifies only recipient without body", async () => {
   const created: Array<{ contextType: string; contextId: string; dailyLimit: number }> = [];
   const notifications: Array<Record<string, unknown>> = [];

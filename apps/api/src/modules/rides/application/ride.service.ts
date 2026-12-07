@@ -585,6 +585,19 @@ export class RideService {
     return meetingPoint;
   }
 
+  async requireParticipationWhistle(viewerUserId: string, participationId: string): Promise<void> {
+    const allowed = await this.meetingPoints.canUseParticipationCoordination({
+      participationId,
+      viewerUserId,
+    });
+    if (!allowed) {
+      throw new RideError(
+        "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN",
+        "Ride Whistle is open only to the driver and the accepted passenger",
+      );
+    }
+  }
+
   async getMyRides(actorUserId: string, input: RideMineQuery = {}): Promise<RideMine> {
     const query = normalizeMineQuery(input);
     const [offers, requests, participations] = await Promise.all([

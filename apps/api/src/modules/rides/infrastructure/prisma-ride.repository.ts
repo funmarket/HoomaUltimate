@@ -58,6 +58,7 @@ import {
   assertRideParticipationStatusTransition,
   assertRideRequestStatusTransition,
   canViewRideMeetingPoint,
+  isAcceptedParticipationLive,
 } from "../domain/ride-policy.js";
 import { RideError } from "../domain/ride-error.js";
 
@@ -516,7 +517,14 @@ export class PrismaRideOfferRepository
     return this.db.$transaction(async (tx) => {
       const current = await lockRideOffer(tx, rideOfferId);
       if (!current || current.driverUserId !== driverUserId) return null;
-      if (status === "DEPARTED" && current.departureAt <= new Date()) return null;
+      // Past pickup time only an Offer that still carries an accepted seat can be confirmed as departed
+      // (the Worker leaves exactly those Offers open); an abandoned Offer is left to expire.
+      if (status === "DEPARTED" && current.departureAt <= new Date()) {
+        const acceptedSeats = await tx.rideParticipation.count({
+          where: { rideOfferId, status: "ACCEPTED" },
+        });
+        if (!acceptedSeats) return null;
+      }
 
       assertRideOfferStatusTransition(current.status, status);
 
@@ -725,17 +733,17 @@ export class PrismaRideOfferRepository
           select: {
             status: true,
             passengerUserId: true,
-            rideOffer: { select: { driverUserId: true, status: true, departureAt: true } },
+            rideOffer: { select: { driverUserId: true, status: true } },
           },
         },
       },
     });
     if (
       !row ||
-      row.participation.status !== "ACCEPTED" ||
-      !["OPEN", "FULL", "DEPARTED"].includes(row.participation.rideOffer.status) ||
-      (["OPEN", "FULL"].includes(row.participation.rideOffer.status) &&
-        row.participation.rideOffer.departureAt <= new Date())
+      !isAcceptedParticipationLive({
+        participationStatus: row.participation.status,
+        offerStatus: row.participation.rideOffer.status,
+      })
     ) {
       return null;
     }
@@ -747,6 +755,34 @@ export class PrismaRideOfferRepository
     });
 
     return allowed ? serializeRideMeetingPoint(row) : null;
+  }
+
+  async canUseParticipationCoordination(input: {
+    readonly participationId: string;
+    readonly viewerUserId: string;
+  }): Promise<boolean> {
+    const row = await this.db.rideParticipation.findUnique({
+      where: { id: input.participationId },
+      select: {
+        status: true,
+        passengerUserId: true,
+        rideOffer: { select: { driverUserId: true, status: true } },
+      },
+    });
+    if (
+      !row ||
+      !isAcceptedParticipationLive({
+        participationStatus: row.status,
+        offerStatus: row.rideOffer.status,
+      })
+    ) {
+      return false;
+    }
+    return canViewRideMeetingPoint({
+      viewerUserId: input.viewerUserId,
+      driverUserId: row.rideOffer.driverUserId,
+      acceptedPassengerUserId: row.passengerUserId,
+    });
   }
 }
 
