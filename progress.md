@@ -266,3 +266,22 @@ A durable milestone belongs here only when it remains useful after branch heads,
 For present-tense questions such as “what is open?”, “what is deployed?”, “what is the current head?”, or “what should merge next?”, inspect the live repository/runtime instead of reading this ledger.
 
 For behavior claims, trace the current owning source, contracts, migrations, tests and runtime evidence as appropriate. If the current implementation contradicts this ledger, the live implementation proves what exists and this ledger must be corrected without inventing replacement behavior.
+
+## Private recipient inbox responses
+
+Notification list and read responses now explicitly use `Cache-Control: private, no-store`.
+The read mutation applies the same recipient/context/recovery-expiry predicate as the inbox,
+including at the database write. Unknown, foreign, hidden-context and expired recovery IDs share
+one not-found response. Accessible repeated reads preserve the original timestamp, and expired
+sanction metadata remains visible under the existing policy. No schema, producer audience,
+Ride mechanics or external notification delivery changed.
+
+The existing recovery HTTP integration file now verifies two isolated accounts, canonical
+Web/Telegram identity parity, cache headers on success and not-found responses, ignored forged
+recipient inputs, persistent read state and unchanged hidden rows. These cases and the existing
+booking notification integration passed against disposable PostgreSQL and Redis. Existing bell
+and unread-count regression checks, API typecheck and architecture checks passed.
+
+Real HTTP Whistle creation between the isolated accounts also delivered only to the recipient
+in both authenticated transports, without exposing the message body. Browser rendering remains
+unverified: Chromium startup was denied by the execution environment socket policy.

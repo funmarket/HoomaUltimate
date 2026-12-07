@@ -1269,6 +1269,13 @@ For `USER_DIRECT`:
 
 ## 21.6 Notifications
 
+The shared Web/Telegram inbox resolves its recipient from authenticated canonical User identity.
+Inbox list and read responses are private and must not be cached. Marking a notice read applies
+the same recipient, supported-context and password-recovery expiry rules as listing it. Foreign,
+unknown, unsupported-context and expired recovery notices return the same not-found result.
+Repeated reads of an accessible notice succeed without changing its original read timestamp.
+Sanction expiry describes the sanction and does not hide its historical notification.
+
 A durable notification may indicate that a Whistle exists, for example “Youssef sent you a Whistle,” but must never contain the Whistle body.
 
 Actual Telegram notification delivery, when enabled, requires real configured delivery with retry/idempotency; setting a delivered timestamp without an attempt is not sufficient.

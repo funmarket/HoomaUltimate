@@ -206,3 +206,143 @@ test("linked Telegram recovery uses HOOMA notifications and resets the Web passw
     await cleanupTestAccounts();
   }
 });
+
+test("inbox HTTP is private and read state is scoped to the same visible canonical recipient", async () => {
+  await cleanupTestAccounts();
+  const container = createContainer(config);
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const recipientCookie = await registerWeb(
+      base,
+      "recovery_cryptotemplar",
+      "recipient test password",
+    );
+    const otherCookie = await registerWeb(base, "recovery_unlinked", "other account test password");
+    const recipient = await db.webCredential.findUniqueOrThrow({
+      where: { loginUsername: "recovery_cryptotemplar" },
+    });
+    const other = await db.webCredential.findUniqueOrThrow({
+      where: { loginUsername: "recovery_unlinked" },
+    });
+    await db.telegramIdentity.create({
+      data: { userId: recipient.userId, telegramUserId: BigInt(telegramUserId) },
+    });
+    await container.userNotificationService.notifyModerationSanction({
+      recipientUserId: recipient.userId,
+      actorUserId: other.userId,
+      sanctionId: "n01-sanction",
+      actionType: "YELLOW_CARD_WARNING",
+      strikeNumber: 1,
+      expiresAt: new Date(0),
+      createdAt: new Date(),
+    });
+    const visible = await db.userNotification.findFirstOrThrow({
+      where: { recipientUserId: recipient.userId },
+    });
+    const hidden = await db.userNotification.create({
+      data: {
+        recipientUserId: recipient.userId,
+        type: "DIRECT_USER_WHISTLE",
+        contextType: "TEAM",
+        contextId: "n01-hidden",
+      },
+    });
+    const expired = await db.userNotification.create({
+      data: {
+        recipientUserId: recipient.userId,
+        type: "PASSWORD_RECOVERY",
+        contextType: "USER_DIRECT",
+        contextId: recipient.userId,
+        expiresAt: new Date(0),
+      },
+    });
+    const webHeaders = { cookie: recipientCookie, origin: config.WEB_ORIGIN };
+    const telegramHeaders = {
+      authorization: `tma ${telegramInitData}`,
+      origin: config.TELEGRAM_ORIGIN,
+    };
+    const readPage = async (headers: Record<string, string>) => {
+      const response = await fetch(`${base}/api/v1/notifications?recipientUserId=${other.userId}`, {
+        headers,
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      return (await response.json()) as {
+        unreadCount: number;
+        items: Array<{ id: string; readAt: string | null }>;
+      };
+    };
+    const webPage = await readPage(webHeaders);
+    assert.deepEqual(await readPage(telegramHeaders), webPage);
+    assert.equal(webPage.unreadCount, 1);
+    assert.deepEqual(
+      webPage.items.map((item) => item.id),
+      [visible.id],
+    );
+    assert.deepEqual(await readPage({ cookie: otherCookie }), { unreadCount: 0, items: [] });
+    const mark = async (id: string, headers: Record<string, string>, status: number) => {
+      const response = await fetch(`${base}/api/v1/notifications/${id}/read`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ recipientUserId: recipient.userId }),
+      });
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      return response.json();
+    };
+    const inaccessible = await mark(
+      visible.id,
+      { cookie: otherCookie, origin: config.WEB_ORIGIN },
+      404,
+    );
+    assert.deepEqual(await mark("n01-unknown", webHeaders, 404), inaccessible);
+    for (const headers of [webHeaders, telegramHeaders]) {
+      assert.deepEqual(await mark(hidden.id, headers, 404), inaccessible);
+      assert.deepEqual(await mark(expired.id, headers, 404), inaccessible);
+    }
+    assert.deepEqual(await mark(visible.id, webHeaders, 200), { ok: true });
+    const saved = await db.userNotification.findUniqueOrThrow({ where: { id: visible.id } });
+    assert.ok(saved.readAt);
+    assert.deepEqual(await mark(visible.id, telegramHeaders, 200), { ok: true });
+    assert.deepEqual(
+      (await db.userNotification.findUniqueOrThrow({ where: { id: visible.id } })).readAt,
+      saved.readAt,
+    );
+    const reopened = await readPage(telegramHeaders);
+    assert.equal(reopened.unreadCount, 0);
+    assert.equal(reopened.items[0]?.readAt, saved.readAt.toISOString());
+    assert.equal(
+      await db.userNotification.count({
+        where: { id: { in: [hidden.id, expired.id] }, readAt: null },
+      }),
+      2,
+    );
+    // Exercise an existing domain producer through HTTP, not a fixture-only inbox insert.
+    const sent = await fetch(`${base}/api/v1/whistles/users/recovery_cryptotemplar`, {
+      method: "POST",
+      headers: {
+        cookie: otherCookie,
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ body: "N01 private isolated message" }),
+    });
+    assert.equal(sent.status, 201);
+    const delivered = await readPage(telegramHeaders);
+    assert.equal(delivered.unreadCount, 1);
+    assert.equal(delivered.items.length, 2);
+    assert.ok(!JSON.stringify(delivered).includes("N01 private isolated message"));
+    assert.deepEqual(await readPage(webHeaders), delivered);
+    assert.deepEqual(await readPage({ cookie: otherCookie }), { unreadCount: 0, items: [] });
+    assert.equal((await fetch(`${base}/api/v1/notifications`)).status, 401);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await cleanupTestAccounts();
+  }
+});
