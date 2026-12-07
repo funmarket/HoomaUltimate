@@ -187,6 +187,8 @@ Places discovery filters the existing public Spots projection and can order mapp
 
 MapLibre viewers and pickers share a worker and OpenStreetMap style configuration. The picker owns a draft selection and can restart its renderer without restarting GPS or dropping the draft. DrivingJourney renders an already-authorized route, with optional departure time supplied by the owning workflow. Its Lite preview mounts geometry on demand. The route owner removes the route when authorization ends. Route geometry uses a tile-free style.
 
+Places, Pitch listing and Gear Up forms can open the same picker in GPS-first mode, which acquires a fresh fix and leaves the interactive renderer closed until requested. Search and opt-in address resolution use the existing provider. The shared form saves the confirmed address and coordinate pair through the owning consumer and rejects partial manual coordinates. Switching managed venues remounts the editor to prevent an old draft from crossing venue IDs. Event check-in also uses a bounded GPS session and retains its existing optional-location submission.
+
 Pitch presentation CSS is split into responsibility-labeled segments behind the existing
 `pitch.css` and `pitch-detail.css` entry points. Their imports preserve the pre-extraction rule,
 declaration, and media-query order exactly; theme ownership does not regroup or reorder the cascade.

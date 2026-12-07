@@ -23,6 +23,7 @@ export function OsmLocationPicker({
   prefillSearch = false,
   preserveLabelOnMove = false,
   labelMaxLength = 240,
+  presentation = "full",
   searchLocations,
   searchErrorMessage,
   lookupAddress,
@@ -34,6 +35,7 @@ export function OsmLocationPicker({
   readonly prefillSearch?: boolean;
   readonly preserveLabelOnMove?: boolean;
   readonly labelMaxLength?: number;
+  readonly presentation?: "full" | "lite" | "gps-first";
   readonly searchLocations: (query: string) => Promise<readonly LocationSearchResult[]>;
   readonly lookupAddress?: (
     point: MapPoint,
@@ -58,6 +60,7 @@ export function OsmLocationPicker({
   );
   const currentPoint = useRef(point);
   currentPoint.current = point;
+  const [mapOpen, setMapOpen] = useState(presentation === "full");
   const [mapAttempt, setMapAttempt] = useState(0);
   const [label, setLabel] = useState(initialLabel ?? "");
   const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
@@ -133,7 +136,7 @@ export function OsmLocationPicker({
 
   useEffect(() => {
     const node = container.current;
-    if (!node) return;
+    if (!mapOpen || !node) return;
     let map: MapLibreMap | null = null;
     setMapError("");
     setMapReady(false);
@@ -180,7 +183,7 @@ export function OsmLocationPicker({
       fail();
     }
     return release;
-  }, [mapAttempt]);
+  }, [mapAttempt, mapOpen]);
 
   function syncMarker(point: MapPoint) {
     const map = mapRef.current;
@@ -244,7 +247,12 @@ export function OsmLocationPicker({
     labelEditedSinceSelection.current = false;
     setPending("gps");
     const result = await session.acquire(
-      { freshness: "RECENT_ALLOWED", highAccuracy: true, maximumAgeMs: 60_000, timeoutMs: 10_000 },
+      {
+        freshness: presentation === "gps-first" ? "FRESH_REQUIRED" : "RECENT_ALLOWED",
+        highAccuracy: true,
+        maximumAgeMs: presentation === "gps-first" ? 0 : 60_000,
+        timeoutMs: 10_000,
+      },
       controller.signal,
     );
     if (!activeRef.current || version !== selectionVersion.current) return;
@@ -294,12 +302,25 @@ export function OsmLocationPicker({
     }
   }
 
+  const gpsAction = (
+    <button
+      type="button"
+      className="osm-location-picker__button"
+      disabled={pending === "gps"}
+      onClick={() => void useCurrentLocation()}
+    >
+      Use current location
+    </button>
+  );
+
   return (
     <div className="osm-location-picker">
       <p>
-        Choose a map point, use GPS, or search for an address. Then confirm the location and
-        description.
+        {presentation === "gps-first"
+          ? "Use a fresh device location, then confirm the point and description. You can also search for an address."
+          : "Choose a map point, use GPS, or search for an address. Then confirm the location and description."}
       </p>
+      {presentation === "gps-first" ? gpsAction : null}
       <div className="osm-location-picker__search">
         <label className="osm-location-picker__field">
           <span>Address or place</span>
@@ -349,12 +370,28 @@ export function OsmLocationPicker({
           ))}
         </ul>
       ) : null}
-      <div
-        className="osm-map-canvas"
-        ref={container}
-        role="region"
-        aria-label="Choose location on map"
-      />
+      {presentation !== "full" ? (
+        <button
+          type="button"
+          className="osm-location-picker__button"
+          aria-expanded={mapOpen}
+          onClick={() => {
+            setMapReady(false);
+            setMapError("");
+            setMapOpen((open) => !open);
+          }}
+        >
+          {mapOpen ? "Hide map" : "Show map"}
+        </button>
+      ) : null}
+      {mapOpen ? (
+        <div
+          className="osm-map-canvas"
+          ref={container}
+          role="region"
+          aria-label="Choose location on map"
+        />
+      ) : null}
       {mapError ? (
         <div className="osm-map-recovery">
           <p role="alert">{mapError}</p>
@@ -430,14 +467,7 @@ export function OsmLocationPicker({
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="osm-location-picker__actions">
-        <button
-          type="button"
-          className="osm-location-picker__button"
-          disabled={pending === "gps"}
-          onClick={() => void useCurrentLocation()}
-        >
-          Use current location
-        </button>
+        {presentation !== "gps-first" ? gpsAction : null}
         <button
           type="button"
           className="osm-location-picker__button"

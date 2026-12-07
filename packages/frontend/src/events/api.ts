@@ -177,10 +177,11 @@ export function createEventApi(transport: HoomaTransport) {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    checkIn: (id: string, latitude?: number, longitude?: number) =>
+    checkIn: (id: string, latitude?: number, longitude?: number, signal?: AbortSignal) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/check-in`, {
         method: "POST",
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
+        ...(signal ? { signal } : {}),
       }),
     chat: (id: string) =>
       request<EventChatRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/chat`),

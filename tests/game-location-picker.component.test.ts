@@ -22,35 +22,33 @@ test("Play location picker preselects only the requested approved Pitch", async 
       configurable: true,
       writable: true,
     });
-    const { cleanup, render, waitFor } = await import("@testing-library/react");
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
     const { GameLocationPicker } =
       await import("../packages/frontend/src/game-location/GameLocationPicker.tsx");
+    const pitches = [
+      {
+        place: {
+          id: "place-1",
+          name: "North Pitch",
+          city: "Tunis",
+          houma: null,
+          address: "1 Road",
+          imageUrl: null,
+        },
+      },
+      {
+        place: {
+          id: "place-2",
+          name: "South Pitch",
+          city: "Tunis",
+          houma: null,
+          address: "2 Road",
+          imageUrl: null,
+        },
+      },
+    ] as never[];
     const view = render(
-      React.createElement(GameLocationPicker, {
-        initialPlaceId: "place-1",
-        pitches: [
-          {
-            place: {
-              id: "place-1",
-              name: "North Pitch",
-              city: "Tunis",
-              houma: null,
-              address: "1 Road",
-              imageUrl: null,
-            },
-          },
-          {
-            place: {
-              id: "place-2",
-              name: "South Pitch",
-              city: "Tunis",
-              houma: null,
-              address: "2 Road",
-              imageUrl: null,
-            },
-          },
-        ] as never,
-      }),
+      React.createElement(GameLocationPicker, { initialPlaceId: "place-1", pitches }),
     );
 
     await waitFor(() => assert.ok(view.getByText("Selected HOOMA Pitch")));
@@ -59,6 +57,11 @@ test("Play location picker preselects only the requested approved Pitch", async 
       (view.container.querySelector('input[name="placeId"]') as HTMLInputElement).value,
       "place-1",
     );
+    fireEvent.click(view.getByRole("button", { name: "Clear" }));
+    view.rerender(
+      React.createElement(GameLocationPicker, { initialPlaceId: "place-1", pitches: [...pitches] }),
+    );
+    assert.equal(view.container.querySelector('input[name="placeId"]'), null);
     cleanup();
   } finally {
     for (const [key, descriptor] of previous) {

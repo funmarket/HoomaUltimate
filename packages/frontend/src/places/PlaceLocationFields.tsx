@@ -27,10 +27,10 @@ type Props = {
 };
 
 export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"full" | "gps-first" | null>(null);
 
   function edit(draft: PlaceLocationDraft) {
-    setOpen(false);
+    setMode(null);
     onChange(draft);
   }
 
@@ -64,14 +64,28 @@ export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
       <button
         type="button"
         className="hooma-outline-control hooma-action"
-        aria-expanded={open}
-        onClick={() => setOpen((shown) => !shown)}
+        aria-expanded={mode === "full"}
+        onClick={() => setMode((current) => (current === "full" ? null : "full"))}
       >
-        {open ? "Close location picker" : "Choose on map or search"}
+        {mode === "full" ? "Close location picker" : "Choose on map or search"}
       </button>
-      {open ? (
+      <button
+        type="button"
+        className="hooma-outline-control hooma-action"
+        aria-expanded={mode === "gps-first"}
+        onClick={() => setMode((current) => (current === "gps-first" ? null : "gps-first"))}
+      >
+        {mode === "gps-first" ? "Close GPS-first picker" : "Choose with GPS"}
+      </button>
+      {mode ? (
         <Suspense fallback={<p role="status">Loading location picker…</p>}>
-          <PlaceMapPicker value={value} onConfirm={edit} onCancel={() => setOpen(false)} />
+          <PlaceMapPicker
+            key={mode}
+            presentation={mode}
+            value={value}
+            onConfirm={edit}
+            onCancel={() => setMode(null)}
+          />
         </Suspense>
       ) : null}
       <div className="hooma-form__grid">
@@ -119,11 +133,13 @@ export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
 }
 
 function PlaceMapPicker({
+  presentation,
   value,
   onConfirm,
   onCancel,
 }: {
   readonly value: PlaceLocationDraft;
+  readonly presentation: "full" | "gps-first";
   readonly onConfirm: (draft: PlaceLocationDraft) => void;
   readonly onCancel: () => void;
 }) {
@@ -149,6 +165,7 @@ function PlaceMapPicker({
   return (
     <>
       <OsmLocationPicker
+        presentation={presentation}
         initial={hasMapCoordinates(coordinates) ? coordinates : null}
         initialLabel={value.address}
         prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}

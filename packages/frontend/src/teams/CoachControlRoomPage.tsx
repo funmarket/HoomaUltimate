@@ -382,8 +382,8 @@ function CreateChallengeCard({
           const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
           const address = placeId ? null : String(data.get("address") || "").trim() || null;
           void onRun(
-            () =>
-              api.createChallenge({
+            async () => {
+              await api.createChallenge({
                 challengerTeamId: team.id,
                 challengedTeamId: String(data.get("challengedTeamId")),
                 format: String(data.get("format")) as TeamChallengeCreateInput["format"],
@@ -393,10 +393,12 @@ function CreateChallengeCard({
                 placeId,
                 venueName,
                 address,
-              }),
+              });
+              form.reset();
+            },
             "Challenge sent.",
             false,
-          ).then(() => form.reset());
+          );
         }}
       >
         <label>
