@@ -238,18 +238,18 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     recipientUserId: string,
     notificationId: string,
   ): Promise<UserNotificationReadOutcome> {
-    // Read first so a repeat call stays idempotent while an unknown or foreign id is
-    // reported as "not_found" instead of a fake success.
-    const existing = await this.db.userNotification.findFirst({
-      where: { id: notificationId, recipientUserId },
-      select: { readAt: true },
-    });
-    if (!existing) return "not_found";
-    if (existing.readAt !== null) return "already_read";
+    // Apply the inbox visibility predicate at the write, including recovery expiry.
+    // A repeated read preserves its original timestamp; inaccessible IDs share one outcome.
+    const where = { ...recipientNotificationWhere(recipientUserId), id: notificationId };
     const updated = await this.db.userNotification.updateMany({
-      where: { id: notificationId, recipientUserId, readAt: null },
+      where: { ...where, readAt: null },
       data: { readAt: new Date() },
     });
-    return updated.count > 0 ? "marked_read" : "already_read";
+    if (updated.count > 0) return "marked_read";
+    const existing = await this.db.userNotification.findFirst({
+      where: { ...recipientNotificationWhere(recipientUserId), id: notificationId },
+      select: { id: true },
+    });
+    return existing ? "already_read" : "not_found";
   }
 }
