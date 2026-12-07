@@ -6,7 +6,13 @@ import type {
   PitchRentalQuote,
   PublicPitch,
 } from "@hooma/contracts/pitch";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
+import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import {
+  createDeviceLocationSession,
+  type DeviceLocationSession,
+} from "../maps/device/device-location-session";
 import { PageBanner } from "../page-banner/PageBanner";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
@@ -34,8 +40,15 @@ export function PitchPage() {
   const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
   const filterQuery = serializePitchSearchFilters(filters);
   const searchActive = searchParams.has("date");
+  const [nearbyLocation, setNearbyLocation] = useState<GeographicCoordinates | null>(null);
+  const [nearbyRevision, setNearbyRevision] = useState(0);
+  const [nearbyPending, setNearbyPending] = useState(false);
+  const [nearbyError, setNearbyError] = useState("");
+  const nearbyRequest = useRef(0);
+  const deviceSession = useRef<DeviceLocationSession | null>(null);
+  const locationAbort = useRef<AbortController | null>(null);
   const selectedBookingResourceId = searchParams.get("bookResource");
-  const searchContext = pitchBookingInteractionContext(searchParams, searchActive, filterQuery);
+  const searchContext = `${pitchBookingInteractionContext(searchParams, searchActive, filterQuery)}:nearby-${nearbyRevision}`;
   const rebookResourceId = searchParams.get("rebookResourceId");
   const rebookPreferredStart = searchParams.get("rebookPreferredStart");
   const [items, setItems] = useState<PublicPitch[]>([]);
@@ -43,8 +56,11 @@ export function PitchPage() {
     () => ({
       ...filters,
       ...(selectedBookingResourceId ? { resourceId: selectedBookingResourceId } : {}),
+      ...(nearbyLocation
+        ? { lat: nearbyLocation.latitude, lng: nearbyLocation.longitude, radiusKm: 25 }
+        : {}),
     }),
-    [filters, selectedBookingResourceId],
+    [filters, nearbyLocation, selectedBookingResourceId],
   );
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
@@ -92,6 +108,70 @@ export function PitchPage() {
     setAvailability,
     setQuotedBooking,
   });
+
+  useEffect(
+    () => () => {
+      nearbyRequest.current += 1;
+      locationAbort.current?.abort();
+      deviceSession.current?.dispose();
+      locationAbort.current = null;
+      deviceSession.current = null;
+    },
+    [],
+  );
+
+  async function searchNearby() {
+    nearbyRequest.current += 1;
+    const requestId = nearbyRequest.current;
+    locationAbort.current?.abort();
+    deviceSession.current?.dispose();
+    const controller = new AbortController();
+    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    locationAbort.current = controller;
+    deviceSession.current = session;
+    setNearbyPending(true);
+    setNearbyError("");
+    try {
+      const result = await session.acquire(
+        {
+          freshness: "FRESH_REQUIRED",
+          timeoutMs: 10_000,
+          maximumAgeMs: 0,
+          highAccuracy: true,
+        },
+        controller.signal,
+      );
+      if (requestId !== nearbyRequest.current) return;
+      if (!result.ok) {
+        const messages = {
+          PERMISSION_DENIED: "Location permission was denied. You can still search by area.",
+          UNAVAILABLE: "Your location is unavailable. You can still search by area.",
+          TIMEOUT: "Location took too long. Try again or search by area.",
+          UNSUPPORTED: "This device does not support location. You can still search by area.",
+          CANCELLED: "",
+          INVALID_OPTIONS: "Location could not be requested. Try again.",
+          INVALID_POSITION: "Your device returned an invalid location. Try again.",
+          STALE_POSITION: "A fresh location was unavailable. Try again.",
+          LOW_ACCURACY: "Your location was not accurate enough. Try again.",
+        } as const;
+        setNearbyError(messages[result.reason]);
+        return;
+      }
+      setNearbyLocation(result.location.coordinates);
+      setNearbyRevision((revision) => revision + 1);
+      if (!searchParams.has("date")) setSearchParams(serializePitchSearchFilters(filters));
+    } catch {
+      if (requestId === nearbyRequest.current)
+        setNearbyError("Unable to get your location. You can still search by area.");
+    } finally {
+      if (requestId === nearbyRequest.current) {
+        setNearbyPending(false);
+        session.dispose();
+        deviceSession.current = null;
+        locationAbort.current = null;
+      }
+    }
+  }
 
   useLayoutEffect(() => {
     if (previousSearchContext.current === searchContext) return;
@@ -174,11 +254,9 @@ export function PitchPage() {
     const nextFilters = serializePitchSearchFilters(
       parsePitchSearchFilters(nextSearchParams.toString(), today),
     );
-    const requestContext = pitchBookingInteractionContext(
-      nextSearchParams,
-      nextSearchParams.has("date"),
-      nextFilters,
-    );
+    const requestContext =
+      pitchBookingInteractionContext(nextSearchParams, nextSearchParams.has("date"), nextFilters) +
+      `:nearby-${nearbyRevision}`;
     previousSearchContext.current = requestContext;
     currentSearchContext.current = requestContext;
     const key = `${slot.resourceId}:${slot.startsAt}`;
@@ -242,11 +320,12 @@ export function PitchPage() {
           : "Your reservation is confirmed.",
       );
       const clearedSearchParams = new URLSearchParams(serializePitchSearchFilters(filters));
-      const clearedContext = pitchBookingInteractionContext(
-        clearedSearchParams,
-        clearedSearchParams.has("date"),
-        filterQuery,
-      );
+      const clearedContext =
+        pitchBookingInteractionContext(
+          clearedSearchParams,
+          clearedSearchParams.has("date"),
+          filterQuery,
+        ) + `:nearby-${nearbyRevision}`;
       previousSearchContext.current = clearedContext;
       currentSearchContext.current = clearedContext;
       setSearchParams(clearedSearchParams, { replace: true });
@@ -322,6 +401,13 @@ export function PitchPage() {
             key={filterQuery}
             filters={filters}
             onSearch={(nextFilters) => {
+              nearbyRequest.current += 1;
+              locationAbort.current?.abort();
+              deviceSession.current?.dispose();
+              setNearbyLocation(null);
+              setNearbyRevision((revision) => revision + 1);
+              setNearbyPending(false);
+              setNearbyError("");
               quoteRequestSequence.current += 1;
               bookingRequestSequence.current += 1;
               setPendingSlot(null);
@@ -332,6 +418,24 @@ export function PitchPage() {
               setSearchParams(serializePitchSearchFilters(nextFilters));
             }}
           />
+          <div className="pitch-search-nearby">
+            <button type="button" onClick={() => void searchNearby()} disabled={nearbyPending}>
+              {nearbyPending ? "Finding your location…" : "Use my current location"}
+            </button>
+            <p className="muted">
+              Uses one fresh location for this search; it is not saved to your profile.
+            </p>
+            {nearbyLocation ? (
+              <p className="muted" role="status">
+                Searching within 25 km of your current location.
+              </p>
+            ) : null}
+            {nearbyError ? (
+              <p className="error" role="alert">
+                {nearbyError}
+              </p>
+            ) : null}
+          </div>
         </section>
         <div className="pitch-bookings-entry">
           <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
