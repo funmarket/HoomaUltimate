@@ -9,6 +9,8 @@ type Props = {
   readonly timeZone: string | null;
   /** Fields already loaded by the field manager for this venue; null until it has loaded. */
   readonly resources: readonly PitchResourceSummary[] | null;
+  /** Bump after any successful weekly-hours change so cached schedule counts are re-read. */
+  readonly scheduleVersion?: number;
 };
 
 type FieldSetup = {
@@ -29,22 +31,31 @@ type Row = {
  * editors write, derives gaps with the shared Pitch setup rule, and links to those editors. It owns
  * no setup state and never disables an operation.
  */
-export function PitchSetupChecklist({ placeId, countryCode, timeZone, resources }: Props) {
+export function PitchSetupChecklist({
+  placeId,
+  countryCode,
+  timeZone,
+  resources,
+  scheduleVersion = 0,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  // Schedule window counts are cached per venue + field. They only change through the schedule
-  // editor, so a resource reload (pricing, archive, new field) never re-requests known schedules.
+  // Schedule window counts are cached per venue + field + scheduleVersion. They change only
+  // through the schedule editor (which bumps scheduleVersion), so a resource reload (pricing,
+  // archive, new field) never re-requests known schedules.
   const [schedules, setSchedules] = useState<{
     readonly placeId: string;
+    readonly version: number;
     readonly counts: Readonly<Record<string, number>>;
-  }>({ placeId, counts: {} });
+  }>({ placeId, version: scheduleVersion, counts: {} });
   const [error, setError] = useState("");
 
   const active = useMemo(
     () => (resources ?? []).filter((resource) => !resource.archivedAt),
     [resources],
   );
-  const knownCounts = schedules.placeId === placeId ? schedules.counts : {};
+  const cacheCurrent = schedules.placeId === placeId && schedules.version === scheduleVersion;
+  const knownCounts = cacheCurrent ? schedules.counts : {};
 
   useEffect(() => {
     if (!resources) return;
@@ -63,8 +74,11 @@ export function PitchSetupChecklist({ placeId, countryCode, timeZone, resources 
         if (cancelled) return;
         setSchedules((current) => ({
           placeId,
+          version: scheduleVersion,
           counts: {
-            ...(current.placeId === placeId ? current.counts : {}),
+            ...(current.placeId === placeId && current.version === scheduleVersion
+              ? current.counts
+              : {}),
             ...Object.fromEntries(loaded),
           },
         }));
@@ -76,7 +90,7 @@ export function PitchSetupChecklist({ placeId, countryCode, timeZone, resources 
       cancelled = true;
     };
     // knownCounts is read only to decide what is missing; it changes only via this effect.
-  }, [api, placeId, protectedError, resources, active]);
+  }, [api, placeId, protectedError, resources, active, scheduleVersion]);
 
   const ready =
     resources !== null && active.every((resource) => knownCounts[resource.id] !== undefined);

@@ -9,6 +9,7 @@ type Props = {
   countryCode: string | null;
   timeZone: string | null;
   resources: Field[] | null;
+  scheduleVersion?: number;
 };
 
 const resource = (field: Field) => ({
@@ -191,5 +192,25 @@ test("setup checklist never shows one venue's setup under another venue", async 
     await waitFor(() => assert.ok(view.container.querySelector('[data-setup-row="hours"]')));
     assert.match(rowState(view.container, "hours").text, /South/);
     assert.ok(calls.some((path) => path.includes("/place-2/resources/f2/schedule")));
+  });
+});
+
+test("setup checklist re-reads cached schedules only when the schedule version changes", async () => {
+  const windows: Record<string, number> = { f1: 0 };
+  await withChecklist(windows, async ({ render, waitFor, calls }) => {
+    const base = {
+      placeId: "place-1",
+      countryCode: "TN",
+      timeZone: "Africa/Tunis",
+      resources: [north({ baseRateMinor: 40_000, currency: "TND" })],
+    };
+    const { view, rerender } = render({ ...base, scheduleVersion: 0 });
+    await waitFor(() => assert.equal(rowState(view.container, "hours").done, "false"));
+    windows.f1 = 4;
+    rerender({ ...base, scheduleVersion: 0 });
+    assert.equal(calls.length, 1, "same version keeps the cached count");
+    rerender({ ...base, scheduleVersion: 1 });
+    await waitFor(() => assert.equal(rowState(view.container, "hours").done, "true"));
+    assert.equal(calls.length, 2);
   });
 });
