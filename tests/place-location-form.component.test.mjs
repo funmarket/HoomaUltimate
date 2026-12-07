@@ -41,6 +41,7 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
   const queries = [];
   const lookups = [];
   let fail = false;
+  let canonical = [];
   let matches = [{ label: "Confirmed venue", latitude: 36.8, longitude: 10.17 }];
   Object.defineProperty(globalThis, "fetch", {
     configurable: true,
@@ -48,6 +49,9 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
       if (String(url) === "http://localhost/api/v1/geolocation/reverse") {
         lookups.push(JSON.parse(init.body));
         return Response.json({ label: "Address from lookup", latitude: 1, longitude: 1 });
+      }
+      if (String(url) === "http://localhost/api/public/v1/places") {
+        return Response.json(canonical);
       }
       assert.equal(String(url), "http://localhost/api/v1/geolocation/search");
       queries.push(JSON.parse(init.body).query);
@@ -120,6 +124,22 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
       fail = true;
       fireEvent.click(view.getByText("Search"));
       await view.findByText("Location search is temporarily unavailable");
+      canonical = [
+        {
+          id: "canonical",
+          name: "Registered venue",
+          address: "Confirmed venue",
+          latitude: 36.8,
+          longitude: 10.17,
+          images: [],
+          imageUrl: null,
+        },
+      ];
+      fireEvent.click(view.getByText("Search"));
+      fireEvent.click(
+        await view.findByRole("button", { name: "Registered venue · Confirmed venue" }),
+      );
+      assert.equal(view.getByLabelText("Location description").value, "Confirmed venue");
       fireEvent.click(view.getByText("Use current location"));
       fireEvent.click(view.getByText("Cancel"));
       assert.equal(address.value, "Confirmed venue");

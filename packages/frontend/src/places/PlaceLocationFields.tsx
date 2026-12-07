@@ -1,8 +1,10 @@
 import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { reverseLocation, searchLocations } from "../maps/location-api";
+import { createPlacesApi } from "./api";
+import { reconcilePlaceLocations } from "./place-discovery";
 import { hasMapCoordinates } from "./place-map-location";
 
 const OsmLocationPicker = lazy(() =>
@@ -126,6 +128,7 @@ function PlaceMapPicker({
   readonly onCancel: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [addressError, setAddressError] = useState("");
   const coordinates = {
     latitude: value.latitude.trim() ? Number(value.latitude) : null,
@@ -139,7 +142,19 @@ function PlaceMapPicker({
         prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}
         preserveLabelOnMove
         labelMaxLength={300}
-        searchLocations={(query) => searchLocations(transport, query)}
+        searchLocations={async (query) => {
+          const [places, external] = await Promise.allSettled([
+            placesApi.list(),
+            searchLocations(transport, query),
+          ]);
+          const matches = reconcilePlaceLocations(
+            places.status === "fulfilled" ? places.value : [],
+            query,
+            external.status === "fulfilled" ? external.value : [],
+          );
+          if (external.status === "rejected" && !matches.length) throw external.reason;
+          return matches;
+        }}
         lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
         searchErrorMessage={(error) =>
           protectedError(error, "Location search is temporarily unavailable")

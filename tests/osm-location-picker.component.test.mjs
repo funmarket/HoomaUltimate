@@ -91,6 +91,42 @@ const { RidePrivateMeetingPointMap } =
   await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
 const { OsmRasterMap } = await import("../packages/frontend/src/maps/OsmRasterMap.tsx");
 
+test("the deferred viewer mounts near the viewport and releases its renderer offscreen", async () => {
+  const { DeferredOsmRasterMap } =
+    await import("../packages/frontend/src/maps/DeferredOsmRasterMap.tsx");
+  let report;
+  let disconnects = 0;
+  class Observer {
+    constructor(callback) {
+      report = (isIntersecting) => callback([{ isIntersecting }]);
+    }
+    observe() {}
+    disconnect() {
+      disconnects++;
+    }
+  }
+  window.IntersectionObserver = globalThis.IntersectionObserver = Observer;
+  const before = maps.length;
+  const view = render(
+    React.createElement(DeferredOsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    assert.equal(maps.length, before);
+    await act(async () => report(true));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    await act(async () => report(false));
+    assert.equal(maps.at(-1).removed, true);
+    await act(async () => report(true));
+    assert.equal(maps.length, before + 2);
+  } finally {
+    view.unmount();
+    delete window.IntersectionObserver;
+    delete globalThis.IntersectionObserver;
+  }
+  assert.equal(disconnects, 1);
+  assert.equal(maps.at(-1).removed, true);
+});
+
 test("a failed shared map can retry after its renderer becomes available", async () => {
   const before = maps.length;
   constructorFails = true;

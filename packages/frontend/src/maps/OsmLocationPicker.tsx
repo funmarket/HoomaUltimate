@@ -1,3 +1,4 @@
+import type { GeocodedLocation } from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -17,7 +18,9 @@ import { osmRasterStyle } from "./osm-raster-style";
 setWorkerUrl(workerUrl);
 
 export type MapPoint = GeographicCoordinates;
-export type LocationSearchResult = MapPoint & { readonly label: string };
+export type LocationSearchResult = GeocodedLocation & {
+  readonly canonicalPlace?: { readonly id: string; readonly name: string };
+};
 
 export function OsmLocationPicker({
   initial,
@@ -329,7 +332,9 @@ export function OsmLocationPicker({
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
                 }}
               >
-                {result.label}
+                {result.canonicalPlace
+                  ? `${result.canonicalPlace.name} · ${result.label}`
+                  : result.label}
               </button>
             </li>
           ))}

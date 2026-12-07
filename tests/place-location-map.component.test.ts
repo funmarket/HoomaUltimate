@@ -57,3 +57,40 @@ test("Place location map treats missing coordinates as unavailable and zero as v
     dom.window.close();
   }
 });
+
+test("canonical venue matches preserve identity and nearby discovery uses valid eligible points", async () => {
+  const { matchesPlaceQuery, nearbyPlaces, reconcilePlaceLocations } =
+    await import("../packages/frontend/src/places/place-discovery.ts");
+  const makePlace = (id: string, name: string, longitude: number | null) =>
+    ({
+      id,
+      name,
+      latitude: 36.8,
+      longitude,
+      address: "Avenue de Tunis",
+      city: "Tunis",
+      houma: null,
+    }) as PublicPlaceSummary;
+  const cafe = makePlace("canonical", "Café de Tunis", 10.1);
+  const point = { latitude: 36.8, longitude: 10.1 };
+  assert.equal(matchesPlaceQuery(cafe, "CAFE Tunis"), true);
+  assert.equal(matchesPlaceQuery(makePlace("arabic", "تُونِس", 10.1), "تونس"), true);
+  const external = {
+    label: "Café de Tunis",
+    ...point,
+    external: {
+      provider: "openstreetmap" as const,
+      names: { fr: "Café de Tunis" },
+      address: {},
+    },
+  };
+  const other = { ...external, longitude: 10.11 };
+  assert.deepEqual(reconcilePlaceLocations([cafe], "cafe", [external, other]), [
+    { ...point, label: cafe.address, canonicalPlace: { id: cafe.id, name: cafe.name } },
+    other,
+  ]);
+  const near = makePlace("near", "Another place", 10.15);
+  const far = makePlace("far", "Distant place", 11);
+  const unmapped = makePlace("unmapped", "Unmapped place", null);
+  assert.deepEqual(nearbyPlaces([far, near, unmapped, cafe], point), [cafe, near]);
+});

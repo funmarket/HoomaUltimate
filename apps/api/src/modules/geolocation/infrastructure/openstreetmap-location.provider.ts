@@ -1,3 +1,4 @@
+import { geocodedLocationSchema } from "@hooma/contracts/geolocation";
 import { createHash } from "node:crypto";
 import { LocationProviderError } from "../application/location-provider-error.js";
 import type {
@@ -9,6 +10,16 @@ import { isLocationCoordinate, readLocationResponse } from "./location-response.
 import type { RedisClient } from "../../../infrastructure/redis/redis-client.js";
 
 type Fetcher = typeof fetch;
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value.trim().slice(0, 300) || undefined : undefined;
+}
 
 const CACHE_TTL_SECONDS = 86_400;
 const REQUEST_INTERVAL_MS = 1_100;
@@ -51,6 +62,8 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       const url = new URL("search", this.baseUrl);
       url.searchParams.set("q", normalizedQuery);
       url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("namedetails", "1");
       url.searchParams.set("limit", "5");
       const payload = await readLocationResponse(
         this.fetcher,
@@ -78,6 +91,8 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       url.searchParams.set("lat", String(coordinates.latitude));
       url.searchParams.set("lon", String(coordinates.longitude));
       url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("namedetails", "1");
       const payload = await readLocationResponse(
         this.fetcher,
         url,
@@ -98,7 +113,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     const [result] = options?.bypassCache
       ? await this.reserveRequestSlot("reverse").then(lookup)
       : await this.cached("reverse", key, lookup);
-    return result ? { label: result.label, ...coordinates } : null;
+    return result ? { ...result, ...coordinates } : null;
   }
 
   private requestHeaders(): HeadersInit {
@@ -106,11 +121,13 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
   }
 
   private parseResult(value: unknown, operation: "search" | "reverse"): LocationResult {
-    const result = value as { display_name?: unknown; lat?: unknown; lon?: unknown } | null;
-    const latitude = typeof result?.lat === "string" ? Number(result.lat) : result?.lat;
-    const longitude = typeof result?.lon === "string" ? Number(result.lon) : result?.lon;
+    const result = record(value);
+    const latitude =
+      typeof result.lat === "string" && result.lat.trim() ? Number(result.lat) : result.lat;
+    const longitude =
+      typeof result.lon === "string" && result.lon.trim() ? Number(result.lon) : result.lon;
     if (
-      typeof result?.display_name !== "string" ||
+      typeof result.display_name !== "string" ||
       !result.display_name.trim() ||
       !isLocationCoordinate(latitude, 90) ||
       !isLocationCoordinate(longitude, 180)
@@ -121,7 +138,42 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
         category: "invalid_response",
         status: 200,
       });
-    return { label: result.display_name, latitude, longitude };
+    const address = record(result.address);
+    const names = record(result.namedetails);
+    const id =
+      typeof result.osm_id === "number" && Number.isSafeInteger(result.osm_id)
+        ? String(result.osm_id)
+        : text(result.osm_id);
+    const reference =
+      (result.osm_type === "node" || result.osm_type === "way" || result.osm_type === "relation") &&
+      id &&
+      /^[1-9]\d*$/.test(id)
+        ? `${result.osm_type}/${id}`
+        : undefined;
+    return geocodedLocationSchema.parse({
+      label: result.display_name.trim(),
+      latitude,
+      longitude,
+      external: {
+        provider: "openstreetmap",
+        reference,
+        category: text(result.category),
+        type: text(result.type),
+        names: {
+          local: text(names.name),
+          ar: text(names["name:ar"]),
+          fr: text(names["name:fr"]),
+          en: text(names["name:en"]),
+        },
+        address: {
+          road: text(address.road),
+          locality: text(address.city) ?? text(address.town) ?? text(address.village),
+          region: text(address.state),
+          postcode: text(address.postcode),
+          country: text(address.country),
+        },
+      },
+    });
   }
 
   private async cached(
@@ -129,7 +181,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     input: string,
     load: () => Promise<readonly LocationResult[]>,
   ): Promise<readonly LocationResult[]> {
-    const key = `hooma:ride:openstreetmap:geocoder-cache:v1:${createHash("sha256")
+    const key = `hooma:ride:openstreetmap:geocoder-cache:v2:${createHash("sha256")
       .update(`${this.baseUrl.href}:${operation}:${input.toLocaleLowerCase()}`)
       .digest("hex")}`;
     const cached = await this.readCache(key);
@@ -152,18 +204,8 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     const value = await this.options.redis.command(["GET", key]);
     if (typeof value !== "string") return null;
     try {
-      const parsed: unknown = JSON.parse(value);
-      if (
-        Array.isArray(parsed) &&
-        parsed.every(
-          (item) =>
-            item &&
-            typeof item.label === "string" &&
-            isLocationCoordinate(item.latitude, 90) &&
-            isLocationCoordinate(item.longitude, 180),
-        )
-      )
-        return parsed as LocationResult[];
+      const parsed = geocodedLocationSchema.array().safeParse(JSON.parse(value));
+      if (parsed.success) return parsed.data;
     } catch {
       // An invalid cached value is ignored and replaced by a validated response.
     }

@@ -12,11 +12,37 @@ export const locationReverseInputSchema = z
   })
   .strict();
 
-export type GeocodedLocation = {
-  readonly label: string;
-  readonly latitude: number;
-  readonly longitude: number;
-};
+const locationText = z.string().trim().min(1).max(300);
+
+export const geocodedLocationSchema = locationReverseInputSchema.extend({
+  label: z.string().trim().min(1),
+  external: z
+    .object({
+      provider: z.literal("openstreetmap"),
+      reference: z
+        .string()
+        .regex(/^(node|way|relation)\/[1-9]\d*$/)
+        .optional(),
+      category: locationText.optional(),
+      type: locationText.optional(),
+      names: z.object({
+        local: locationText.optional(),
+        ar: locationText.optional(),
+        fr: locationText.optional(),
+        en: locationText.optional(),
+      }),
+      address: z.object({
+        road: locationText.optional(),
+        locality: locationText.optional(),
+        region: locationText.optional(),
+        postcode: locationText.optional(),
+        country: locationText.optional(),
+      }),
+    })
+    .optional(),
+});
+
+export type GeocodedLocation = Readonly<z.infer<typeof geocodedLocationSchema>>;
 
 export type DrivingRoute = {
   readonly distanceMeters: number;

@@ -96,6 +96,9 @@
     var(--app-surface) 33%
   );
   background-size: 200% 100%;
+}
+
+.osm-map-skeleton[aria-busy="true"] {
   animation: osm-map-loading 1.4s ease-in-out infinite;
 }
 

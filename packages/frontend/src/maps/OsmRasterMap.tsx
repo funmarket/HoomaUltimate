@@ -127,23 +127,18 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
   }, [latitude, longitude, label, routeMode]);
 
   useEffect(() => {
-    if (!routeGeometry) return;
+    const geometry = routeGeometry;
+    if (!geometry) return;
     const currentMap = mapInstance.current;
     if (!currentMap) return;
     const activeMap = currentMap;
     let active = true;
 
-    function updateRoute() {
+    const updateRoute = () => {
       if (!active || mapInstance.current !== activeMap || !activeMap.isStyleLoaded()) return;
       const hasSource = activeMap.getSource("hooma-driving-route");
       const hasLayer = activeMap.getLayer("hooma-driving-route");
-      if (!routeGeometry) {
-        if (hasLayer) activeMap.removeLayer("hooma-driving-route");
-        if (hasSource) activeMap.removeSource("hooma-driving-route");
-        return;
-      }
-
-      const feature = routeFeature(routeGeometry);
+      const feature = routeFeature(geometry);
       if (hasSource) {
         (hasSource as GeoJSONSource).setData(feature);
       } else {
@@ -164,14 +159,14 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
 
       const lower: [number, number] = [longitude, latitude];
       const upper: [number, number] = [longitude, latitude];
-      for (const [lng, lat] of routeGeometry.coordinates) {
+      for (const [lng, lat] of geometry.coordinates) {
         lower[0] = Math.min(lower[0], lng);
         lower[1] = Math.min(lower[1], lat);
         upper[0] = Math.max(upper[0], lng);
         upper[1] = Math.max(upper[1], lat);
       }
       activeMap.fitBounds([lower, upper], { padding: 35, maxZoom: 15, duration: 0 });
-    }
+    };
 
     if (activeMap.isStyleLoaded()) updateRoute();
     else activeMap.once("load", updateRoute);
@@ -179,7 +174,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       active = false;
       activeMap.off("load", updateRoute);
     };
-  }, [routeGeometry, routeMode, latitude, longitude]);
+  }, [routeGeometry, routeMode, latitude, longitude, retryKey]);
 
   if (mapError) {
     return (
