@@ -482,6 +482,24 @@ export function createHoomaApi(transport: HoomaTransport) {
         method: "POST",
         body: JSON.stringify({ body }),
       }),
+    rideParticipation: (participationId: string, cursor?: string) =>
+      request<WhistleList>(
+        transport,
+        whistleListPath(
+          `/api/v1/whistles/contexts/RIDE_PARTICIPATION/${encodeURIComponent(participationId)}`,
+          cursor,
+        ),
+      ),
+    sendToRideParticipation: (participationId: string, body: string) =>
+      request<{
+        whistle: WhistleListItem;
+        remainingToday: number;
+        resetsAt: string;
+      }>(
+        transport,
+        `/api/v1/whistles/contexts/RIDE_PARTICIPATION/${encodeURIComponent(participationId)}`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      ),
   };
 
   const notifications = {

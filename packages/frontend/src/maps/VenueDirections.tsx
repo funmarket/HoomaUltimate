@@ -5,6 +5,7 @@ import type {
   DrivingDirectionsResult,
 } from "@hooma/contracts/geolocation";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { DeferredOsmRasterMap } from "./DeferredOsmRasterMap";
 import { DrivingJourney } from "./DrivingJourney";
 import { createBrowserDeviceLocation } from "./device/browser-device-location";
@@ -19,6 +20,8 @@ type VenueDirectionsProps = {
     signal: AbortSignal,
   ) => Promise<DrivingDirectionsResult>;
   readonly tileFree?: boolean;
+  readonly revalidateWhileOpen?: boolean;
+  readonly onAccessLost?: () => void;
   readonly externalHref?: (venue: DirectionsVenue) => string;
 };
 
@@ -35,7 +38,14 @@ export function VenueDirections(props: VenueDirectionsProps) {
   );
 }
 
-function VenueDirectionsPanel({ load, routeFrom, tileFree, externalHref }: VenueDirectionsProps) {
+function VenueDirectionsPanel({
+  load,
+  routeFrom,
+  tileFree,
+  externalHref,
+  revalidateWhileOpen,
+  onAccessLost,
+}: VenueDirectionsProps) {
   const { protectedError } = useHoomaFrontend();
   const [venue, setVenue] = useState<DirectionsVenue | null>();
   const [route, setRoute] = useState<DrivingRoute | null>(null);
@@ -44,28 +54,69 @@ function VenueDirectionsPanel({ load, routeFrom, tileFree, externalHref }: Venue
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
+    const lifetime = new AbortController();
+    let current: DirectionsVenue | null | undefined;
+    let loading = false;
     setVenue(undefined);
     setRoute(null);
     setError("");
     setPending(false);
-    void load(controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) setVenue(result);
-      },
-      (reason: unknown) => {
-        if (!controller.signal.aborted) {
-          setVenue(null);
-          setError(protectedError(reason, "Unable to load this venue map."));
-        }
-      },
-    );
+
+    function publish(next: DirectionsVenue | null) {
+      if (
+        !next ||
+        !current ||
+        next.coordinates.latitude !== current.coordinates.latitude ||
+        next.coordinates.longitude !== current.coordinates.longitude ||
+        next.label !== current.label ||
+        next.address !== current.address ||
+        next.routingAvailable !== current.routingAvailable
+      ) {
+        request.current?.abort();
+        request.current = null;
+        setPending(false);
+        setRoute(null);
+        setError("");
+      }
+      current = next;
+      setVenue(next);
+    }
+
+    async function refresh() {
+      if (loading || lifetime.signal.aborted) return;
+      loading = true;
+      try {
+        const signal = revalidateWhileOpen
+          ? AbortSignal.any([lifetime.signal, AbortSignal.timeout(10_000)])
+          : lifetime.signal;
+        const next = await load(signal);
+        if (!lifetime.signal.aborted) publish(signal.aborted ? null : next);
+      } catch (reason) {
+        if (lifetime.signal.aborted) return;
+        publish(null);
+        if (isAccessLost(reason)) onAccessLost?.();
+        setError(protectedError(reason, "Unable to load this venue map."));
+      } finally {
+        loading = false;
+      }
+    }
+
+    const onFocus = () => void refresh();
+    const timer = revalidateWhileOpen
+      ? window.setInterval(() => {
+          if (!document.hidden) void refresh();
+        }, 30_000)
+      : undefined;
+    if (revalidateWhileOpen) window.addEventListener("focus", onFocus);
+    void refresh();
     return () => {
-      controller.abort();
+      lifetime.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
       request.current?.abort();
       request.current = null;
     };
-  }, [load, protectedError]);
+  }, [load, protectedError, revalidateWhileOpen, onAccessLost]);
 
   useEffect(() => {
     if (!route) return;
@@ -108,8 +159,13 @@ function VenueDirectionsPanel({ load, routeFrom, tileFree, externalHref }: Venue
         );
       }
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        if (isAccessLost(reason)) {
+          setVenue(null);
+          onAccessLost?.();
+        }
         setError(protectedError(reason, "Driving directions are unavailable."));
+      }
     } finally {
       device.dispose();
       if (request.current === controller) {
@@ -169,4 +225,8 @@ function VenueDirectionsPanel({ load, routeFrom, tileFree, externalHref }: Venue
       {error ? <p role="alert">{error}</p> : null}
     </div>
   );
+}
+
+function isAccessLost(reason: unknown): boolean {
+  return reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status);
 }

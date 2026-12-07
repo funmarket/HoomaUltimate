@@ -70,9 +70,11 @@ export function MeetingPointEditor({
 export function MeetingPointDirections({
   communityId,
   entryId,
+  onAccessLost,
 }: {
   readonly communityId: string;
   readonly entryId: string;
+  readonly onAccessLost: () => void;
 }) {
   const { api } = useHoomaFrontend();
   const load = useCallback(
@@ -90,6 +92,8 @@ export function MeetingPointDirections({
       load={load}
       routeFrom={routeFrom}
       tileFree
+      revalidateWhileOpen
+      onAccessLost={onAccessLost}
     />
   );
 }

@@ -26,6 +26,13 @@ const DRIVER_OUTCOME: Record<ResponseStatus, { label: string; detail: string }> 
   REJECTED: { label: "Declined", detail: "Your response was declined" },
 };
 
+/** A reply still pending on a Request that can no longer be decided needs nothing from the driver. */
+const CLOSED_PENDING_DETAIL = "No decision is pending from you now";
+/** Headline when the Request's closed state is known (My Rides); the state suffix names how it closed. */
+const CLOSED_PENDING_LABEL = "No decision";
+/** Headline when the page only knows the Request could not be loaded, not why. */
+const SAVED_RESPONSE_LABEL = "Response saved";
+
 const OWNER_OUTCOME: Record<ResponseStatus, string> = {
   OFFERED: "Pending",
   ACCEPTED: "Selected driver",
@@ -45,12 +52,15 @@ function driverLabel(response: RideRequestResponseForOwner): string {
 export function RideRequestResponsePanel({
   requestId,
   owner,
+  closed = false,
   canDecide,
   refreshToken,
   onChanged,
 }: {
   readonly requestId: string;
   readonly owner: boolean;
+  /** The Request itself can no longer be viewed: show only the driver's saved outcome, never an offer. */
+  readonly closed?: boolean;
   readonly canDecide: boolean;
   readonly refreshToken: number;
   readonly onChanged: () => void;
@@ -73,6 +83,7 @@ export function RideRequestResponsePanel({
 
   useEffect(() => {
     pageDepth.current = 1;
+    setDriverState(null);
     return () => {
       mutationGeneration.current++;
     };
@@ -234,7 +245,10 @@ export function RideRequestResponsePanel({
 
   if (!driverState) return loadError ? errors : null;
   if (driverState.response) {
-    const outcome = DRIVER_OUTCOME[driverState.response.status];
+    const outcome =
+      closed && driverState.response.status === "OFFERED"
+        ? { label: SAVED_RESPONSE_LABEL, detail: CLOSED_PENDING_DETAIL }
+        : DRIVER_OUTCOME[driverState.response.status];
     return (
       <section className="ride-form panel">
         <p className="eyebrow">YOUR RESPONSE</p>
@@ -245,7 +259,7 @@ export function RideRequestResponsePanel({
       </section>
     );
   }
-  if (!driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
+  if (closed || !driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
   return (
     <section className="ride-form panel">
       <p className="eyebrow">GIVE A LIFT</p>
@@ -298,9 +312,9 @@ export function RideMineResponseCard({
         <strong>{destinationLabel(request.destination)}</strong>
         {direction ? <span>{direction}</span> : null}
         <span>
-          {DRIVER_OUTCOME[response.status].label} · {requestStateLabel(request, now)}
+          {closedPending ? CLOSED_PENDING_LABEL : DRIVER_OUTCOME[response.status].label} ·{" "}
+          {requestStateLabel(request, now)}
         </span>
-        {closedPending ? <span>No decision is pending from you now</span> : null}
         <span>
           {formatRideTime(request.desiredDepartureAt)} · {request.passengerCount} passenger
           {request.passengerCount === 1 ? "" : "s"} from {request.pickupAreaLabel}

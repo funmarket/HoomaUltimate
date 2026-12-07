@@ -10,8 +10,15 @@ export async function expireDueRides(
   now = new Date(),
 ): Promise<RideExpiryResult> {
   return database.$transaction(async (tx) => {
+    // An Offer that still carries an accepted seat stays OPEN/FULL after pickup time: the driver
+    // confirms departure, completes or cancels it. It is excluded here, in the query, so these Offers
+    // never occupy the oldest-first batch and delay expiry of the Offers that really are abandoned.
     const dueOffers = await tx.rideOffer.findMany({
-      where: { status: { in: ["OPEN", "FULL"] }, departureAt: { lte: now } },
+      where: {
+        status: { in: ["OPEN", "FULL"] },
+        departureAt: { lte: now },
+        participations: { none: { status: "ACCEPTED" } },
+      },
       orderBy: [{ departureAt: "asc" }, { id: "asc" }],
       take: 100,
       select: { id: true },
@@ -24,7 +31,12 @@ export async function expireDueRides(
       const offer = locked[0];
       if (!offer || !["OPEN", "FULL"].includes(offer.status) || offer.departureAt > now) continue;
       const changed = await tx.rideOffer.updateMany({
-        where: { id, status: offer.status as "OPEN" | "FULL", departureAt: { lte: now } },
+        where: {
+          id,
+          status: offer.status as "OPEN" | "FULL",
+          departureAt: { lte: now },
+          participations: { none: { status: "ACCEPTED" } },
+        },
         data: { status: "EXPIRED", updatedAt: now },
       });
       if (!changed.count) continue;
@@ -34,6 +46,18 @@ export async function expireDueRides(
         data: { status: "CANCELLED", cancelledAt: now },
       });
     }
+    // Past pickup time a pending request can no longer be accepted; close it on Offers kept alive above.
+    await tx.rideParticipation.updateMany({
+      where: {
+        status: "REQUESTED",
+        rideOffer: {
+          status: { in: ["OPEN", "FULL"] },
+          departureAt: { lte: now },
+          participations: { some: { status: "ACCEPTED" } },
+        },
+      },
+      data: { status: "CANCELLED", cancelledAt: now },
+    });
     const requests = await tx.rideRequest.updateMany({
       where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
       data: { status: "EXPIRED", updatedAt: now },

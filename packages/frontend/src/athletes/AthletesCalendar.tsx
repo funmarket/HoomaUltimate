@@ -396,6 +396,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
                       key={`${entry.id}:${entry.updatedAt}`}
                       communityId={athletesCommunityId}
                       entryId={entry.id}
+                      onAccessLost={reload}
                     />
                   ) : null}
                 </>

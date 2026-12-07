@@ -376,6 +376,23 @@ test("RideService keeps meeting points private to authorized Ride parties", asyn
   );
 });
 
+test("RideService opens a participation's private Whistle only to the parties the repository confirms", async () => {
+  const fixture = createServiceFixture();
+
+  await fixture.service.requireParticipationWhistle("passenger-1", "part-1");
+  assert.deepEqual(fixture.meetingPoints.lastCoordinationInput, {
+    participationId: "part-1",
+    viewerUserId: "passenger-1",
+  });
+
+  fixture.meetingPoints.coordinationAllowed = false;
+  await assertRideError(
+    () => fixture.service.requireParticipationWhistle("other-passenger", "part-1"),
+    403,
+    "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN",
+  );
+});
+
 test("RideService normalizes public list limits without hiding repository ownership", async () => {
   const fixture = createServiceFixture();
 
@@ -1296,6 +1313,8 @@ class FakeRideParticipationRepository implements RideParticipationRepository {
 class FakeRideMeetingPointRepository implements RideMeetingPointRepository {
   public upsertResult: RideMeetingPoint | null = meetingPoint();
   public authorizedResult: RideMeetingPoint | null = meetingPoint();
+  public coordinationAllowed = true;
+  public lastCoordinationInput: { participationId: string; viewerUserId: string } | null = null;
   public lastUpsertInput: {
     readonly rideOfferId: string;
     readonly participationId: string;
@@ -1315,6 +1334,14 @@ class FakeRideMeetingPointRepository implements RideMeetingPointRepository {
 
   async getForAuthorizedViewer() {
     return this.authorizedResult;
+  }
+
+  async canUseParticipationCoordination(input: {
+    readonly participationId: string;
+    readonly viewerUserId: string;
+  }) {
+    this.lastCoordinationInput = input;
+    return this.coordinationAllowed;
   }
 }
 
@@ -1502,6 +1529,7 @@ function rideStatus(code: RideErrorCode): number {
       return 404;
     case "RIDE_PARTICIPATION_CANCEL_FORBIDDEN":
     case "RIDE_MEETING_POINT_FORBIDDEN":
+    case "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN":
     case "RIDE_OFFER_MANAGE_FORBIDDEN":
     case "RIDE_REQUEST_MANAGE_FORBIDDEN":
     case "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN":

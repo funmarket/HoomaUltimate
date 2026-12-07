@@ -10,6 +10,7 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { readOfferDetail, isExpectedMeetingPointMiss } from "./ride-private";
+import { RideParticipationWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
@@ -21,6 +22,16 @@ import {
   isCurrentRideOperation,
   startRideLifecycleRefresh,
 } from "./ride-discovery-refresh";
+
+/**
+ * Why an Offer is no longer publicly bookable, from the status already loaded: wording only. An OPEN or
+ * FULL Offer here is past its pickup time; a DEPARTED one is underway and keeps its private coordination.
+ */
+function closedOfferNotice(status: string): string {
+  if (status === "DEPARTED") return "Ride underway. New bookings are closed.";
+  if (status === "OPEN" || status === "FULL") return "New bookings are closed.";
+  return "This Ride is closed. Authorized history remains available.";
+}
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
@@ -173,8 +184,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         }
         const departureFuture = Date.parse(visibleOffer.departureAt) > Date.now();
         const activeStatus = ["OPEN", "FULL"].includes(visibleOffer.status);
-        const meetingReadEligible =
-          (activeStatus && departureFuture) || visibleOffer.status === "DEPARTED";
+        // Same rule as the API: an accepted seat keeps its private coordination while the Offer is
+        // OPEN/FULL/DEPARTED, whatever the clock says. Only writing the meeting point needs a future pickup.
+        const meetingReadEligible = activeStatus || visibleOffer.status === "DEPARTED";
         const accepted =
           privateOffer?.participations.filter(
             (participation) => participation.status === "ACCEPTED",
@@ -411,13 +423,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     }
   }
 
+  // Before pickup the driver may confirm or cancel an open Offer. After pickup time only an Offer that
+  // still carries an accepted seat stays open for that (the Worker expires the others).
+  const driverCanActOnOpenOffer = Boolean(
+    offer &&
+    ownerOffer &&
+    ["OPEN", "FULL"].includes(offer.status) &&
+    (Date.parse(offer.departureAt) > Date.now() ||
+      ownerOffer.participations.some((participation) => participation.status === "ACCEPTED")),
+  );
+
   async function cancelOffer() {
-    if (
-      !offer ||
-      !["OPEN", "FULL"].includes(offer.status) ||
-      Date.parse(offer.departureAt) <= Date.now()
-    )
-      return;
+    if (!driverCanActOnOpenOffer) return;
     setBusy(true);
     setMemberError("");
     setNotice("");
@@ -435,10 +452,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   async function changeOfferStatus(action: "depart" | "complete") {
     if (
       !offer ||
-      (action === "depart" &&
-        (!ownerOffer ||
-          !["OPEN", "FULL"].includes(offer.status) ||
-          Date.parse(offer.departureAt) <= Date.now())) ||
+      (action === "depart" && !driverCanActOnOpenOffer) ||
       (action === "complete" && (!ownerOffer || offer.status !== "DEPARTED"))
     )
       return;
@@ -550,9 +564,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             </figcaption>
           </figure>
         ) : (
-          <p className="ride-state panel">
-            This Ride is closed. Authorized history remains available.
-          </p>
+          <p className="ride-state panel">{closedOfferNotice(offer.status)}</p>
         )}
 
         {notice ? <p className="ride-state panel success">{notice}</p> : null}
@@ -577,7 +589,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 }}
               />
             ) : null}
-            {activeBeforeCutoff ? (
+            {driverCanActOnOpenOffer ? (
               <div className="ride-actions">
                 <button
                   className="ride-button ride-button--primary"
@@ -652,6 +664,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                       </button>
                     ) : null}
                   </div>
+                  {participation.status === "ACCEPTED" ? (
+                    <RideParticipationWhistleBoard participationId={participation.id} />
+                  ) : null}
                 </article>
               ))}
               {!ownerOffer.participations.length ? (
@@ -798,6 +813,9 @@ function PassengerParticipationPanel({
           >
             Cancel
           </button>
+        ) : null}
+        {myParticipation.status === "ACCEPTED" ? (
+          <RideParticipationWhistleBoard participationId={myParticipation.id} />
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (
           <div className="ride-meeting-point">

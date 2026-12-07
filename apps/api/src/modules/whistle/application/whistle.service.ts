@@ -119,6 +119,17 @@ export class WhistleService {
           : await this.rides.requireWhistleRead(userId, contextId);
       return { notificationRecipientUserId: authorization.ownerUserId };
     }
+    if (contextType === "RIDE_PARTICIPATION") {
+      if (!this.rides) {
+        throw new AppError(
+          409,
+          "WHISTLE_CONTEXT_NOT_ENABLED",
+          "RIDE_PARTICIPATION Whistle context is not enabled yet",
+        );
+      }
+      await this.rides.requireParticipationWhistle(userId, contextId);
+      return {};
+    }
     throw new AppError(
       409,
       "WHISTLE_CONTEXT_NOT_ENABLED",

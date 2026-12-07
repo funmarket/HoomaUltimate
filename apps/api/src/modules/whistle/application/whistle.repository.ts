@@ -4,6 +4,7 @@ export type WhistleContextType =
   | "ATHLETES"
   | "TEAM"
   | "RIDE"
+  | "RIDE_PARTICIPATION"
   | "ULTRAS"
   | "GAMER_SQUAD"
   | "GAMER_DIRECT"

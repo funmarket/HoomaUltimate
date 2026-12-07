@@ -1149,15 +1149,29 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     await waitFor(() =>
       assert.ok(view.getByText("Meeting points are read-only after departure or offer closure.")),
     );
-    assert.equal(view.queryByText("Save meeting point"), null);
-    assert.equal(view.queryByText("Confirm departure"), null);
+    assert.equal(view.queryByText("Save meeting point") === null, true);
+    // Past pickup time only bookings close; the Offer is not called closed while it still has a seat.
+    assert.ok(view.getByText("New bookings are closed."));
+    // An accepted seat keeps the Offer open past pickup: the driver confirms departure or cancels.
+    assert.ok(view.getByText("Confirm departure"));
+    assert.ok(view.getByText("Cancel Ride offer"));
+    cleanup();
+
+    // Past pickup time an Offer with no accepted seat is left to expire: no departure or cancel action.
+    participationStatus = "REQUESTED";
+    view = mount();
+    await waitFor(() => assert.ok(view.getByText("Participation requests")));
+    assert.equal(view.queryByText("Confirm departure") === null, true);
+    assert.equal(view.queryByText("Cancel Ride offer") === null, true);
     cleanup();
 
     status = "DEPARTED";
+    participationStatus = "ACCEPTED";
     departureAt = new Date(Date.now() - 60_000).toISOString();
     view = mount();
     await waitFor(() => assert.ok(view.getByText("Saved: Authorized meeting point")));
     assert.equal(view.queryByText("Save meeting point"), null);
+    assert.ok(view.getByText("Ride underway. New bookings are closed."));
     assert.ok(view.getByText("Mark Ride completed"));
     fireEvent.click(view.getByRole("button", { name: "Remove" }));
     await waitFor(() => assert.ok(view.getByText("CANCELLED")));
@@ -1927,5 +1941,110 @@ test("only a full Offer is called closed, and it never offers Sign in", async ()
     assert.equal(t.view.queryByText("Sign in"), null);
   } finally {
     t.done();
+  }
+});
+
+test("an accepted seat opens its own private Whistle card for the driver and the passenger, and a chat failure never reads as a failed acceptance", async () => {
+  const previousFetch = globalThis.fetch;
+  const { offer, participation } = offerFixture();
+  const requested = { ...participation, id: "participation-still-requested", status: "REQUESTED" };
+  const whistleReads = [];
+  let whistleStatus = 200;
+  let passenger = false;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    const board = url.match(/\/whistles\/contexts\/RIDE_PARTICIPATION\/([^/?]+)/);
+    if (board) {
+      whistleReads.push(decodeURIComponent(board[1]));
+      return whistleStatus === 200
+        ? Response.json({
+            items: [],
+            remainingToday: 11,
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            nextCursor: null,
+          })
+        : Response.json(
+            { error: { code: "UNAVAILABLE", message: "Down" } },
+            { status: whistleStatus },
+          );
+    }
+    if (url.endsWith("/map-location")) return Response.json(null);
+    if (url.endsWith("/history"))
+      return Response.json(
+        { error: { code: "RIDE_OFFER_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/participations/me") && passenger) return Response.json(participation);
+    if (url.endsWith("/participations/me"))
+      return Response.json(
+        { error: { code: "RIDE_PARTICIPATION_NOT_FOUND", message: "Not found" } },
+        { status: 404 },
+      );
+    if (url.endsWith("/manage") && passenger)
+      return Response.json(
+        { error: { code: "RIDE_OFFER_MANAGE_FORBIDDEN", message: "No" } },
+        { status: 403 },
+      );
+    if (url.endsWith("/manage"))
+      return Response.json({
+        ...offer,
+        driverUserId: "driver",
+        participations: [participation, requested],
+      });
+    if (url.endsWith("/origin"))
+      return Response.json({ label: "Origin", latitude: 36.7, longitude: 10.1 });
+    if (url.includes("/meeting-point"))
+      return Response.json(
+        { error: { code: "RIDE_MEETING_POINT_NOT_AVAILABLE", message: "None" } },
+        { status: 409 },
+      );
+    if (url.endsWith(`/${offer.id}`)) return Response.json(offer);
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  };
+  const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+  const mount = () =>
+    render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(RideOfferDetailPage, { offerId: offer.id }),
+      ),
+    );
+  try {
+    // Driver: one card for the accepted passenger, none for the passenger still awaiting a decision.
+    let view = mount();
+    await waitFor(() => assert.ok(view.getByText("RIDE · PRIVATE")));
+    assert.equal(view.getAllByText("RIDE · PRIVATE").length, 1);
+    await waitFor(() => assert.deepEqual([...new Set(whistleReads)], [participation.id]));
+    cleanup();
+
+    // Passenger: only their own accepted participation opens a card.
+    whistleReads.length = 0;
+    passenger = true;
+    view = mount();
+    await waitFor(() => assert.ok(view.getByText("RIDE · PRIVATE")));
+    await waitFor(() => assert.deepEqual([...new Set(whistleReads)], [participation.id]));
+    cleanup();
+
+    // The server refusing the room (not a party, or the ride is no longer live) shows no card.
+    whistleStatus = 403;
+    view = mount();
+    await waitFor(() => assert.ok(view.getByText("ACCEPTED")));
+    await waitFor(() => assert.equal(view.queryByText("RIDE · PRIVATE"), null));
+    cleanup();
+
+    // A chat outage keeps the saved acceptance visible and never says the acceptance failed.
+    whistleStatus = 503;
+    view = mount();
+    await waitFor(() => assert.ok(view.getByText("Down")));
+    assert.ok(view.getByText("ACCEPTED"));
+    assert.equal(view.queryByText(/Unable to update participation/), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = previousFetch;
+    if (previousVisibilityState)
+      Object.defineProperty(document, "visibilityState", previousVisibilityState);
+    else delete document.visibilityState;
   }
 });

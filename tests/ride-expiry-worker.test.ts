@@ -18,7 +18,11 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
     rideOffer: {
       findMany: async (args: unknown) => {
         assert.deepEqual(args, {
-          where: { status: { in: ["OPEN", "FULL"] }, departureAt: { lte: now } },
+          where: {
+            status: { in: ["OPEN", "FULL"] },
+            departureAt: { lte: now },
+            participations: { none: { status: "ACCEPTED" } },
+          },
           orderBy: [{ departureAt: "asc" }, { id: "asc" }],
           take: 100,
           select: { id: true },
@@ -54,9 +58,28 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
 
   assert.deepEqual(await expireDueRides(database, now), { expiredOffers: 2, expiredRequests: 3 });
   assert.equal(offerUpdates.length, 2);
-  assert.equal(participationUpdates.length, 2);
+  // Every expiry update is guarded so an Offer that gained an accepted seat is never expired.
+  assert.deepEqual((offerUpdates[0] as { where: unknown }).where, {
+    id: "due-open",
+    status: "OPEN",
+    departureAt: { lte: now },
+    participations: { none: { status: "ACCEPTED" } },
+  });
+  assert.equal(participationUpdates.length, 3);
   assert.deepEqual(participationUpdates[0], {
     where: { rideOfferId: "due-open", status: { in: ["REQUESTED", "ACCEPTED"] } },
+    data: { status: "CANCELLED", cancelledAt: now },
+  });
+  // Pending requests on Offers kept open by an accepted seat are closed, accepted seats are not touched.
+  assert.deepEqual(participationUpdates[2], {
+    where: {
+      status: "REQUESTED",
+      rideOffer: {
+        status: { in: ["OPEN", "FULL"] },
+        departureAt: { lte: now },
+        participations: { some: { status: "ACCEPTED" } },
+      },
+    },
     data: { status: "CANCELLED", cancelledAt: now },
   });
   assert.deepEqual(requestUpdates[0], {

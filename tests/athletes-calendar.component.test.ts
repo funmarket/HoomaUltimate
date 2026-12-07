@@ -58,6 +58,23 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { AthletesCalendar } = await import("../packages/frontend/src/athletes/AthletesCalendar");
 
+  const observer = class {
+    observe() {}
+    disconnect() {}
+  };
+  Object.defineProperty(window, "IntersectionObserver", { value: observer, configurable: true });
+  Object.defineProperty(globalThis, "IntersectionObserver", {
+    value: observer,
+    configurable: true,
+  });
+  let accessRevoked = false;
+  let currentVenue = {
+    coordinates: { latitude: 36.81, longitude: 10.18 },
+    label: "North gate",
+    address: "North gate",
+    routingAvailable: false,
+  };
+  let venueCancelled = false;
   const originalFetch = globalThis.fetch;
   let entries: AthletesCalendarEntryView[] = [];
   const requests: Array<{ method: string; url: string; body: unknown }> = [];
@@ -69,6 +86,12 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
       throw new Error(`Unexpected request: ${method} ${url}`);
     }
 
+    if (method === "GET" && accessRevoked) {
+      return Response.json({ error: { message: "Membership required" } }, { status: 403 });
+    }
+    if (method === "GET" && url.endsWith("/directions")) {
+      return Response.json(venueCancelled ? null : currentVenue);
+    }
     if (method === "GET") {
       return new Response(JSON.stringify({ items: entries, nextCursor: null }), {
         status: 200,
@@ -165,13 +188,39 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
       label: "North gate",
     });
     await view.findByText("Meeting point: North gate");
+    const details = view.getByText("Meeting point map and directions").closest("details")!;
+    details.open = true;
+    fireEvent(details, new dom.window.Event("toggle"));
+    await view.findByText("Driving directions are currently unavailable.");
+    assert.ok(view.getByText("North gate", { exact: true }));
+    currentVenue = {
+      ...currentVenue,
+      coordinates: { latitude: 36.82, longitude: 10.19 },
+      label: "South gate",
+      address: "South gate",
+    };
+    fireEvent(window, new dom.window.Event("focus"));
+    await view.findByText("South gate", { exact: true });
+    assert.ok(!view.queryByText("North gate", { exact: true }));
+    venueCancelled = true;
+    fireEvent(window, new dom.window.Event("focus"));
+    await view.findByText("Venue map unavailable.");
+    assert.ok(!view.queryByText("South gate", { exact: true }));
+    accessRevoked = true;
+    fireEvent(window, new dom.window.Event("focus"));
+    await waitFor(() => assert.ok(!view.queryByText("Meeting point: North gate")));
+    accessRevoked = false;
+    fireEvent.click(await view.findByRole("button", { name: "Retry Calendar" }));
+    await view.findByText("Meeting point: North gate");
+
     fireEvent.click(view.getByRole("button", { name: "Edit", exact: true }));
     fireEvent.click(view.getByRole("button", { name: "Remove meeting point" }));
     fireEvent.click(view.getByRole("button", { name: "Save plan" }));
     await waitFor(() => assert.equal(requests.length, 2));
     assert.equal((requests[1]?.body as { meetingPoint: unknown }).meetingPoint, null);
-    await waitFor(() => assert.equal(view.queryByText("Meeting point: North gate"), null));
+    await waitFor(() => assert.ok(!view.queryByText("Meeting point: North gate")));
   } finally {
+    Reflect.deleteProperty(globalThis, "IntersectionObserver");
     mapImports.deregister();
     globalThis.fetch = originalFetch;
     cleanup();
