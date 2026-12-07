@@ -12,6 +12,7 @@ const contextSchema = z.enum([
   "TEAM",
   "RIDE",
   "RIDE_PARTICIPATION",
+  "RIDE_REQUEST_RESPONSE",
   "ULTRAS",
   "GAMER_SQUAD",
 ]);

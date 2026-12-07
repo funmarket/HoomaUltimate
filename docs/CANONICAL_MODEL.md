@@ -995,7 +995,7 @@ Whistle is one shared transient signal engine. PostgreSQL owns metadata only:
 WhistleMetadata
   id
   authorUserId
-  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
+  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | RIDE_REQUEST_RESPONSE | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
   contextId
   createdAt
   expiresAt

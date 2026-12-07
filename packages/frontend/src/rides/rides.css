@@ -890,3 +890,94 @@
   color: var(--hooma-palette-muted);
   font-size: 0.8rem;
 }
+
+/* One private coordination card for Offer Seats and Pick Me Up (RideCoordinationCard). */
+.ride-coordination {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--ride-surface);
+  padding: 12px;
+}
+
+.ride-coordination__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.ride-coordination__header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ride-coordination__header p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.ride-coordination__icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+
+.ride-coordination__status {
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.ride-coordination__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.ride-coordination__facts div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ride-coordination__facts dt {
+  color: var(--ride-text-muted);
+  font-size: 0.8rem;
+}
+
+.ride-coordination__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.ride-coordination__section {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ride-coordination__section svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The Whistle board is the card's own conversation section, not a second card inside it. */
+.ride-coordination .hooma-whistle-board {
+  border: 0;
+  border-top: 1px solid var(--hooma-palette-outline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 12px 0 0;
+}
+
+.ride-participation > .ride-coordination {
+  grid-column: 1 / -1;
+}
