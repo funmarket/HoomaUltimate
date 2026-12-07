@@ -7,8 +7,8 @@ type Props = {
   readonly placeId: string;
   readonly countryCode: string | null;
   readonly timeZone: string | null;
-  /** Bumped by the parent after any successful setup change so the backend state is re-read. */
-  readonly refreshKey: number;
+  /** Fields already loaded by the field manager for this venue; null until it has loaded. */
+  readonly resources: readonly PitchResourceSummary[] | null;
 };
 
 type FieldSetup = {
@@ -29,38 +29,60 @@ type Row = {
  * editors write, derives gaps with the shared Pitch setup rule, and links to those editors. It owns
  * no setup state and never disables an operation.
  */
-export function PitchSetupChecklist({ placeId, countryCode, timeZone, refreshKey }: Props) {
+export function PitchSetupChecklist({ placeId, countryCode, timeZone, resources }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const [fields, setFields] = useState<readonly FieldSetup[] | null>(null);
+  // Schedule window counts are cached per venue + field. They only change through the schedule
+  // editor, so a resource reload (pricing, archive, new field) never re-requests known schedules.
+  const [schedules, setSchedules] = useState<{
+    readonly placeId: string;
+    readonly counts: Readonly<Record<string, number>>;
+  }>({ placeId, counts: {} });
   const [error, setError] = useState("");
 
+  const active = useMemo(
+    () => (resources ?? []).filter((resource) => !resource.archivedAt),
+    [resources],
+  );
+  const knownCounts = schedules.placeId === placeId ? schedules.counts : {};
+
   useEffect(() => {
+    if (!resources) return;
+    const missing = active.filter((resource) => knownCounts[resource.id] === undefined);
+    if (!missing.length) return;
     let cancelled = false;
     setError("");
     void (async () => {
       try {
-        const active = (await api.listResources(placeId)).filter(
-          (resource) => !resource.archivedAt,
-        );
         const loaded = await Promise.all(
-          active.map(async (resource) => ({
-            resource,
-            scheduleWindowCount: (await api.listSchedule(placeId, resource.id)).length,
-          })),
+          missing.map(
+            async (resource) =>
+              [resource.id, (await api.listSchedule(placeId, resource.id)).length] as const,
+          ),
         );
-        if (!cancelled) setFields(loaded);
+        if (cancelled) return;
+        setSchedules((current) => ({
+          placeId,
+          counts: {
+            ...(current.placeId === placeId ? current.counts : {}),
+            ...Object.fromEntries(loaded),
+          },
+        }));
       } catch (reason) {
-        if (!cancelled) {
-          setFields(null);
-          setError(protectedError(reason, "Unable to load Pitch setup"));
-        }
+        if (!cancelled) setError(protectedError(reason, "Unable to load Pitch setup"));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [api, placeId, protectedError, refreshKey]);
+    // knownCounts is read only to decide what is missing; it changes only via this effect.
+  }, [api, placeId, protectedError, resources, active]);
+
+  const ready =
+    resources !== null && active.every((resource) => knownCounts[resource.id] !== undefined);
+  const fields: readonly FieldSetup[] | null = ready
+    ? active.map((resource) => ({ resource, scheduleWindowCount: knownCounts[resource.id]! }))
+    : null;
 
   const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone) : null;
 
@@ -69,8 +91,9 @@ export function PitchSetupChecklist({ placeId, countryCode, timeZone, refreshKey
       <p className="eyebrow">SETUP</p>
       <h3 id="pitch-setup-title">Pitch setup checklist</h3>
       <p className="muted">
-        A guide to what customers need for online booking. You can still record phone reservations
-        and blocks while items are open.
+        A guide to what customers need for online booking. Missing rates or weekly hours do not stop
+        you recording phone reservations or blocks, but those still need an approved Pitch, an
+        active field and the venue time zone.
       </p>
       {error ? (
         <p className="error" role="alert">

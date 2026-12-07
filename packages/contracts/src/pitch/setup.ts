@@ -14,7 +14,8 @@ export const pitchSetupItemSchema = z.enum([
   "SCHEDULE",
 ]);
 
-export const pitchSetupMissingSchema = z.array(pitchSetupItemSchema).max(5).default([]);
+/** Optional so payloads and fixtures from before this field existed stay valid. */
+export const pitchSetupMissingSchema = z.array(pitchSetupItemSchema).max(5).optional();
 
 export type PitchSetupItem = z.infer<typeof pitchSetupItemSchema>;
 

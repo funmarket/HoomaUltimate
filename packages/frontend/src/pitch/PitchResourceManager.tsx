@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   PitchResourceCreateInput,
   PitchResourceEnvironment,
@@ -14,8 +14,11 @@ type Props = {
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
-  /** Called after a successful field or pricing change so setup guidance can re-read backend state. */
-  readonly onChanged?: () => void;
+  /** Reports every successful field-list read so setup guidance reuses it instead of refetching. */
+  readonly onResourcesLoaded?: (
+    placeId: string,
+    resources: readonly PitchResourceSummary[],
+  ) => void;
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -57,7 +60,12 @@ function optionLabel<T extends string>(options: readonly (readonly [T, string])[
   return options.find(([key]) => key === value)?.[1] ?? value;
 }
 
-export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, onChanged }: Props) {
+export function PitchResourceManager({
+  placeId,
+  readOnly,
+  venueTimeZoneReady,
+  onResourcesLoaded,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
@@ -69,26 +77,28 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, on
   const [error, setError] = useState("");
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
 
+  const latestRead = useRef(0);
   const loadResources = useCallback(async () => {
+    const read = ++latestRead.current;
     setError("");
     try {
-      setResources(await api.listResources(placeId));
+      const loaded = await api.listResources(placeId);
+      // A newer read (or another venue) supersedes this response.
+      if (read !== latestRead.current) return;
+      setResources(loaded);
+      onResourcesLoaded?.(placeId, loaded);
     } catch (reason) {
+      if (read !== latestRead.current) return;
       setError(protectedError(reason, "Unable to load Pitch fields"));
     } finally {
       setLoading(false);
     }
-  }, [api, placeId, protectedError]);
+  }, [api, placeId, protectedError, onResourcesLoaded]);
 
   useEffect(() => {
     setLoading(true);
     void loadResources();
   }, [loadResources]);
-
-  const reloadAfterChange = useCallback(async () => {
-    await loadResources();
-    onChanged?.();
-  }, [loadResources, onChanged]);
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
@@ -117,7 +127,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, on
       if (editingId) await api.updateResource(placeId, editingId, form);
       else await api.createResource(placeId, form);
       resetForm();
-      await reloadAfterChange();
+      await loadResources();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch field"));
     } finally {
@@ -132,7 +142,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, on
       await api.archiveResource(placeId, resourceId);
       setArchivingId(null);
       if (editingId === resourceId) resetForm();
-      await reloadAfterChange();
+      await loadResources();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -235,7 +245,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady, on
                 placeId={placeId}
                 resourceId={resource.id}
                 readOnly={readOnly}
-                onSaved={reloadAfterChange}
+                onSaved={loadResources}
               />
             ) : null}
           </article>
