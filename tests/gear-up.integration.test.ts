@@ -24,8 +24,8 @@ function input(name: string, address: string) {
       address,
       city: "Tunis",
       houma: "Centre",
-      latitude: null,
-      longitude: null,
+      latitude: 36.8023456,
+      longitude: 10.1723456,
       phone: null,
       websiteUrl: null,
       imageUrl: null,
@@ -110,6 +110,12 @@ test("Gear Up repository reuses canonical Place and approves Place plus shop ato
     assert.equal(
       (await repository.listPublic({ offer: "GEAR" })).some((item) => item.place.id === placeId),
       true,
+    );
+
+    const reopened = await repository.getPublic(placeId);
+    assert.deepEqual(
+      [reopened?.place.address, reopened?.place.latitude, reopened?.place.longitude],
+      [`10 Gear Street ${suffix}`, 36.8023456, 10.1723456],
     );
 
     const updated = await repository.updateShop(placeId, {

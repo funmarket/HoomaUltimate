@@ -18,6 +18,28 @@ class MapFake {
     this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
     maps.push(this);
   }
+  sources = new Map();
+  layers = new Map();
+  isStyleLoaded() {
+    return true;
+  }
+  getSource(id) {
+    return this.sources.get(id);
+  }
+  getLayer(id) {
+    return this.layers.get(id);
+  }
+  addSource(id, source) {
+    this.sources.set(id, source);
+  }
+  addLayer(layer) {
+    this.layers.set(layer.id, layer);
+  }
+  getContainer() {
+    return this.options.container;
+  }
+  fitBounds() {}
+  off() {}
   addControl() {}
   on(event, callback) {
     this.handlers[event] = callback;
@@ -65,7 +87,15 @@ registerHooks({
 });
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
-for (const name of ["window", "document", "navigator", "HTMLElement", "Node", "Event"])
+for (const name of [
+  "window",
+  "document",
+  "navigator",
+  "HTMLElement",
+  "Node",
+  "Event",
+  "getComputedStyle",
+])
   Object.defineProperty(globalThis, name, {
     value: name === "window" ? dom.window : dom.window[name],
     configurable: true,
@@ -89,6 +119,87 @@ const { RideRequestCreatePage } =
 const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage.tsx");
 const { RidePrivateMeetingPointMap } =
   await import("../packages/frontend/src/rides/RidePrivateMeetingPointMap.tsx");
+const { OsmRasterMap } = await import("../packages/frontend/src/maps/OsmRasterMap.tsx");
+
+test("the deferred viewer mounts near the viewport and releases its renderer offscreen", async () => {
+  const { DeferredOsmRasterMap } =
+    await import("../packages/frontend/src/maps/DeferredOsmRasterMap.tsx");
+  let report;
+  let disconnects = 0;
+  class Observer {
+    constructor(callback) {
+      report = (isIntersecting) => callback([{ isIntersecting }]);
+    }
+    observe() {}
+    disconnect() {
+      disconnects++;
+    }
+  }
+  window.IntersectionObserver = globalThis.IntersectionObserver = Observer;
+  const before = maps.length;
+  const view = render(
+    React.createElement(DeferredOsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    assert.equal(maps.length, before);
+    await act(async () => report(true));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    await act(async () => report(false));
+    assert.equal(maps.at(-1).removed, true);
+    await act(async () => report(true));
+    assert.equal(maps.length, before + 2);
+  } finally {
+    view.unmount();
+    delete window.IntersectionObserver;
+    delete globalThis.IntersectionObserver;
+  }
+  assert.equal(disconnects, 1);
+  assert.equal(maps.at(-1).removed, true);
+});
+
+test("removing driving geometry disposes the route renderer before showing venue tiles", () => {
+  const coordinates = { latitude: 36.8, longitude: 10.2, label: "Venue" };
+  const geometry = {
+    type: "LineString",
+    coordinates: [
+      [10.1, 36.7],
+      [10.2, 36.8],
+    ],
+  };
+  const view = render(
+    React.createElement(OsmRasterMap, { ...coordinates, routeGeometry: geometry }),
+  );
+  try {
+    const privateMap = maps.at(-1);
+    assert.deepEqual(Object.keys(privateMap.options.style.sources), []);
+    assert.ok(privateMap.getSource("hooma-driving-route"));
+    view.rerender(React.createElement(OsmRasterMap, coordinates));
+    assert.equal(privateMap.removed, true);
+    assert.notEqual(maps.at(-1), privateMap);
+    assert.ok(maps.at(-1).options.style.sources.openstreetmap);
+    assert.equal(maps.at(-1).getSource("hooma-driving-route"), undefined);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a failed shared map can retry after its renderer becomes available", async () => {
+  const before = maps.length;
+  constructorFails = true;
+  const view = render(
+    React.createElement(OsmRasterMap, { latitude: 36.8, longitude: 10.2, label: "Venue" }),
+  );
+  try {
+    await view.findByRole("button", { name: "Retry map" });
+    constructorFails = false;
+    fireEvent.click(view.getByRole("button", { name: "Retry map" }));
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.equal(view.queryByRole("button", { name: "Retry map" }), null);
+  } finally {
+    constructorFails = false;
+    view.unmount();
+  }
+});
 
 test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
   const before = maps.length;
@@ -361,7 +472,9 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 0, longitude: 0, label: "Point 0, 0" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36, lng: 10 } }));
-    act(() => success({ coords: { latitude: 50, longitude: 20 } }));
+    act(() =>
+      success({ coords: { latitude: 50, longitude: 20, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 36, 10" },
     });
@@ -370,9 +483,11 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 36, longitude: 10, label: "Point 36, 10" });
     fireEvent.click(view.getByText("Use current location"));
     act(() => failure({ code: 1 }));
-    assert.match(view.getByRole("alert").textContent, /Unable to read/);
+    await waitFor(() => assert.match(view.getByRole("alert").textContent, /Unable to read/));
     fireEvent.click(view.getByText("Use current location"));
-    act(() => success({ coords: { latitude: 35, longitude: 9 } }));
+    act(() =>
+      success({ coords: { latitude: 35, longitude: 9, accuracy: 12 }, timestamp: Date.now() }),
+    );
     fireEvent.change(view.getByLabelText("Location description"), {
       target: { value: "Point 35, 9" },
     });
@@ -381,14 +496,16 @@ test("picker preserves 0,0 and stale GPS cannot overwrite a newer manual choice"
     assert.deepEqual(confirmed.pop(), { latitude: 35, longitude: 9, label: "Point 35, 9" });
     fireEvent.click(view.getByText("Use current location"));
     view.unmount();
-    act(() => success({ coords: { latitude: 40, longitude: 12 } }));
+    act(() =>
+      success({ coords: { latitude: 40, longitude: 12, accuracy: 12 }, timestamp: Date.now() }),
+    );
     assert.equal(confirmed.length, 0);
   } finally {
     cleanup();
   }
 });
 
-test("picker remains cancellable without GPS or a working map", () => {
+test("picker remains cancellable without GPS or a working map", async () => {
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
   let cancelled = 0;
   const props = {
@@ -402,7 +519,7 @@ test("picker remains cancellable without GPS or a working map", () => {
   };
   let view = render(React.createElement(OsmLocationPicker, props));
   fireEvent.click(view.getByText("Use current location"));
-  assert.match(view.getByRole("alert").textContent, /not available/);
+  await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
   act(() => maps.at(-1).handlers.error());
   assert.ok(view.getByText(/could not load/));
   cleanup();
@@ -413,7 +530,7 @@ test("picker remains cancellable without GPS or a working map", () => {
     assert.equal(view.getByText("Select map center").disabled, true);
     fireEvent.click(view.getByText("Use current location"));
     assert.ok(view.getByText(/Map unavailable/));
-    assert.ok(view.getByText(/Current location is not available/));
+    await view.findByText(/Current location is not available/);
     fireEvent.click(view.getByText("Cancel"));
     assert.equal(cancelled, 1);
   } finally {

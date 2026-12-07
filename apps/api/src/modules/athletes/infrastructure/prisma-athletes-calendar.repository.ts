@@ -26,6 +26,9 @@ const calendarSelect = Prisma.validator<Prisma.AthletesCalendarEntrySelect>()({
   title: true,
   description: true,
   location: true,
+  meetingLatitude: true,
+  meetingLongitude: true,
+  meetingLabel: true,
   photoUrl: true,
   photoMediaId: true,
   photoObjectKey: true,
@@ -48,7 +51,26 @@ type ActiveRsvpCountRow = {
 };
 
 function mapRow(row: CalendarRow): AthletesCalendarRecord {
-  return row;
+  const { meetingLatitude, meetingLongitude, meetingLabel, ...entry } = row;
+  return {
+    ...entry,
+    meetingPoint:
+      meetingLatitude === null || meetingLongitude === null || meetingLabel === null
+        ? null
+        : { latitude: meetingLatitude, longitude: meetingLongitude, label: meetingLabel },
+  };
+}
+
+function calendarWriteData<
+  T extends AthletesCalendarCreateRecordInput | AthletesCalendarUpdateRecordInput,
+>(input: T) {
+  const { meetingPoint, ...data } = input;
+  return {
+    ...data,
+    meetingLatitude: meetingPoint?.latitude ?? null,
+    meetingLongitude: meetingPoint?.longitude ?? null,
+    meetingLabel: meetingPoint?.label ?? null,
+  };
 }
 
 function mediaCleanupPayload(media: AthletesCalendarMediaRecord) {
@@ -66,7 +88,10 @@ class PrismaAthletesCalendarTransactionRepository implements AthletesCalendarTra
 
   async create(input: AthletesCalendarCreateRecordInput): Promise<AthletesCalendarRecord> {
     return mapRow(
-      await this.tx.athletesCalendarEntry.create({ data: input, select: calendarSelect }),
+      await this.tx.athletesCalendarEntry.create({
+        data: calendarWriteData(input),
+        select: calendarSelect,
+      }),
     );
   }
 
@@ -153,7 +178,7 @@ class PrismaAthletesCalendarTransactionRepository implements AthletesCalendarTra
   ): Promise<AthletesCalendarRecord | null> {
     const result = await this.tx.athletesCalendarEntry.updateMany({
       where: { id: entryId, athletesCommunityId, cancelledAt: null },
-      data: input,
+      data: calendarWriteData(input),
     });
     if (result.count !== 1) return null;
     return this.getForCommunity(athletesCommunityId, entryId);

@@ -64,10 +64,10 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 295);
+  assert.equal(cascade.length, 299);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "25bce8d7ea673f2ce4149ebe6fb33ebfc325d6de8f97ff4efe67337545c35465",
-    "ordered selectors, declarations, media blocks, and cascade match the pre-extraction source",
+    "39fb9b73bf82055e2af6ad4e6d213c66d24f808b68f1185ffdc733603483ab1a",
+    "ordered selectors, declarations, media blocks, and cascade include the nearby-search controls",
   );
 });

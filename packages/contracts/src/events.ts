@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { drivingDirectionsInputSchema, type DirectionsVenue } from "./geolocation.js";
+
+export const eventDirectionsInputSchema = drivingDirectionsInputSchema;
+export type EventDirectionsVenue = DirectionsVenue;
 
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
 export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";

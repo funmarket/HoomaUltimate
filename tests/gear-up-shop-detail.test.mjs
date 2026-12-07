@@ -46,7 +46,7 @@ test("Gear Up shop detail renders only canonical fields supported by live contra
     "Crypto",
     "Card by phone",
     "Call Shop",
-    "Directions",
+    "View on OpenStreetMap",
     "Website",
     "What you’ll find",
     "About This Shop",
@@ -54,6 +54,8 @@ test("Gear Up shop detail renders only canonical fields supported by live contra
     assert.match(page, new RegExp(term));
   }
   assert.match(page, /PlaceGallery/);
+  assert.match(page, /<PlaceLocationMap place=\{shop\.place\} onDemand/);
+  assert.match(page, /openStreetMapHref\(shop\.place\)/);
   assert.match(page, /shop\.place\.images/);
   assert.match(page, /shop\.paymentMethods/);
   assert.match(page, /shop\.categories/);

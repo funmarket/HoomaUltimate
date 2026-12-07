@@ -70,6 +70,15 @@ export function createPitchPublicRouter(
       ),
     ),
   );
+  router.post(
+    "/search",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      return response.json(
+        await search.search(pitchAvailabilitySearchQuerySchema.parse(request.body)),
+      );
+    }),
+  );
   router.get(
     "/",
     asyncHandler(async (_request, response) => response.json(await reader.listApproved())),

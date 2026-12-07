@@ -39,11 +39,32 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
     }
   }
   const queries = [];
+  const lookups = [];
   let fail = false;
+  let catalogReads = 0;
+  const canonical = [
+    {
+      id: "canonical",
+      name: "Registered venue",
+      address: "Canonical address",
+      latitude: 36.8,
+      longitude: 10.17,
+      images: [],
+      imageUrl: null,
+    },
+  ];
   let matches = [{ label: "Confirmed venue", latitude: 36.8, longitude: 10.17 }];
   Object.defineProperty(globalThis, "fetch", {
     configurable: true,
     value: async (url, init) => {
+      if (String(url) === "http://localhost/api/v1/geolocation/reverse") {
+        lookups.push(JSON.parse(init.body));
+        return Response.json({ label: "Address from lookup", latitude: 1, longitude: 1 });
+      }
+      if (String(url) === "http://localhost/api/public/v1/places") {
+        catalogReads++;
+        return Response.json(canonical);
+      }
       assert.equal(String(url), "http://localhost/api/v1/geolocation/search");
       queries.push(JSON.parse(init.body).query);
       return fail
@@ -59,18 +80,20 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
         : Response.json(matches);
     },
   });
+  const gpsOptions = [];
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
     value: {
-      getCurrentPosition(ok) {
-        ok({ coords: { latitude: 0, longitude: 0 } });
+      getCurrentPosition(ok, _failure, options) {
+        gpsOptions.push(options);
+        ok({ coords: { latitude: 0, longitude: 0, accuracy: 12 }, timestamp: Date.now() });
       },
     },
   });
   try {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", { value: React, configurable: true });
-    const { render, fireEvent, cleanup } = await import("@testing-library/react");
+    const { render, fireEvent, cleanup, waitFor } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PlaceForm } = await import("../packages/frontend/src/places/PlaceForm.tsx");
     const submitted = [];
@@ -115,14 +138,45 @@ test("PlaceForm keeps the address and confirmed point together across search, GP
       fail = true;
       fireEvent.click(view.getByText("Search"));
       await view.findByText("Location search is temporarily unavailable");
+      fireEvent.change(view.getByLabelText("Address or place"), {
+        target: { value: "Registered venue" },
+      });
+      fireEvent.click(view.getByText("Search"));
+      fireEvent.click(
+        await view.findByRole("button", { name: "Registered venue · Canonical address" }),
+      );
+      assert.equal(view.getByLabelText("Location description").value, "Canonical address");
+      assert.equal(catalogReads, 2);
       fireEvent.click(view.getByText("Use current location"));
       fireEvent.click(view.getByText("Cancel"));
       assert.equal(address.value, "Confirmed venue");
-      open();
+      fireEvent.click(view.getByRole("button", { name: "Choose with GPS" }));
       await view.findByLabelText("Address or place");
       fireEvent.click(view.getByText("Use current location"));
+      await waitFor(() => assert.equal(view.getByText("Confirm location").disabled, false));
+      assert.equal(view.queryByRole("region", { name: "Choose location on map" }), null);
       fireEvent.click(view.getByText("Confirm location"));
       assert.equal(view.getByLabelText(/Latitude/).value, "0");
+      assert.equal(gpsOptions.at(-1).maximumAge, 0);
+      assert.deepEqual(lookups, []);
+      open();
+      await view.findByLabelText("Address or place");
+      fireEvent.click(view.getByRole("button", { name: "Look up address for selected point" }));
+      await waitFor(() =>
+        assert.equal(view.getByLabelText("Location description").value, "Address from lookup"),
+      );
+      fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+      assert.deepEqual(lookups, [{ latitude: 0, longitude: 0 }]);
+      fireEvent.submit(view.container.querySelector("form"));
+      assert.deepEqual(
+        [submitted.at(-1).address, submitted.at(-1).latitude, submitted.at(-1).longitude],
+        ["Address from lookup", 0, 0],
+      );
+      const previousSubmissions = submitted.length;
+      fireEvent.change(view.getByLabelText(/Longitude/), { target: { value: "" } });
+      fireEvent.submit(view.container.querySelector("form"));
+      assert.equal(submitted.length, previousSubmissions);
+      assert.match(view.getByRole("alert").textContent, /latitude and longitude together/);
       fireEvent.change(address, { target: { value: "A different street" } });
       fireEvent.submit(view.container.querySelector("form"));
       assert.deepEqual(

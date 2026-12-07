@@ -49,7 +49,8 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(style, /attribution:/);
   assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
   assert.doesNotMatch(mapCss, /\.osm-map-canvas-wrap \.maplibregl-map\s*\{[^}]*height:\s*100%/s);
-  assert.match(renderer, /setWorkerUrl\(workerUrl\)/);
+  assert.match(style, /setWorkerUrl\(workerUrl\)/);
+  assert.doesNotMatch(renderer, /setWorkerUrl/);
   assert.match(renderer, /scrollZoom:\s*false/);
   assert.match(renderer, /if \("tile" in event\)/);
   assert.match(renderer, /failedTileCount > 0 && !loadedRasterTile/);
@@ -58,4 +59,14 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(renderer, /map\.remove\(\)/);
   assert.match(deferred, /rootMargin:\s*"300px"/);
   assert.match(deferred, /Interactive map unavailable\. Use View on map for directions\./);
+});
+
+test("shared OSM renderer keeps one map instance for coordinate and route updates", () => {
+  const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
+  assert.match(renderer, /const routeMode = Boolean\(routeGeometry\)/);
+  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey\]\)/);
+  assert.match(renderer, /Retry map/);
+  assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
+  assert.match(renderer, /GeoJSONSource\)\.setData\(/);
+  assert.match(renderer, /activeMap\.fitBounds\(/);
 });
