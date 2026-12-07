@@ -206,6 +206,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
           "This Ride request does not accept your response",
         );
       }
+      assertNotExpiredAfterWait(request);
 
       const created = await tx.rideRequestDriverResponse.create({
         data: { rideRequestId: input.rideRequestId, driverUserId: input.driverUserId },
@@ -255,6 +256,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
           "This driver is no longer eligible for this Ride request",
         );
       }
+      if (input.decision === "ACCEPTED") assertNotExpiredAfterWait(request);
 
       const decided = await tx.rideRequestDriverResponse.update({
         where: { id: response.id },
@@ -279,6 +281,16 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       }
       return serializeResponse(decided);
     });
+  }
+}
+
+/**
+ * The Community check waits on membership locks, so a Request can expire during it. Expiry is judged
+ * again with fresh time after that wait and before the first write.
+ */
+function assertNotExpiredAfterWait(request: { readonly expiresAt: Date }): void {
+  if (request.expiresAt <= new Date()) {
+    throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "This Ride request is no longer open");
   }
 }
 

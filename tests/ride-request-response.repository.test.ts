@@ -6,7 +6,14 @@ import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rid
 type Step = string;
 
 /** A transaction double that records the order of the Request lock, Community lock and audience read. */
-function createRepository(options: { eligible: boolean; audienceScope: "GLOBAL" | "COMMUNITY" }) {
+function createRepository(options: {
+  eligible: boolean;
+  audienceScope: "GLOBAL" | "COMMUNITY";
+  /** The Request expires this long after it is locked (default: an hour). */
+  expiresInMs?: number;
+  /** How long the Community membership lock makes the transaction wait. */
+  membershipWaitMs?: number;
+}) {
   const steps: Step[] = [];
   const responses: Array<{ id: string; status: string }> = [];
   const tx = {
@@ -19,7 +26,7 @@ function createRepository(options: { eligible: boolean; audienceScope: "GLOBAL" 
             id: "request-1",
             requesterUserId: "requester-1",
             status: "OPEN",
-            expiresAt: new Date(Date.now() + 60_000),
+            expiresAt: new Date(Date.now() + (options.expiresInMs ?? 3_600_000)),
             audienceScope: options.audienceScope,
             matchDayLeg: "TO_GAME",
             endpointPolicy: null,
@@ -29,6 +36,8 @@ function createRepository(options: { eligible: boolean; audienceScope: "GLOBAL" 
       assert.match(text, /FROM "CommunityMembership"/);
       assert.match(text, /FOR SHARE OF m/);
       steps.push("lock-membership");
+      if (options.membershipWaitMs)
+        await new Promise((resolve) => setTimeout(resolve, options.membershipWaitMs));
       return [];
     },
     rideRequestCommunityAudience: {
@@ -240,4 +249,39 @@ test("a driver's history link needs an authorized Community context and never gu
     without.items.map((item) => item.detailHref),
     ["/rides/requests/global", null, null],
   );
+});
+
+test("a Request that expires while the Community lock waits cannot take a reply or a selection", async () => {
+  const waited = {
+    eligible: true,
+    audienceScope: "COMMUNITY",
+    expiresInMs: 40,
+    membershipWaitMs: 120,
+  } as const;
+
+  const reply = createRepository(waited);
+  await assert.rejects(
+    reply.repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" }),
+    {
+      code: "RIDE_REQUEST_NOT_MUTABLE",
+    },
+  );
+  assert.equal(reply.steps.includes("create"), false);
+
+  const selection = createRepository(waited);
+  await assert.rejects(
+    selection.repository.decide({
+      rideRequestId: "request-1",
+      responseId: "response-1",
+      requesterUserId: "requester-1",
+      decision: "ACCEPTED",
+    }),
+    { code: "RIDE_REQUEST_NOT_MUTABLE" },
+  );
+  assert.equal(selection.steps.includes("select-driver"), false);
+
+  // The same wait on a Request that stays open still completes.
+  const open = createRepository({ ...waited, expiresInMs: 3_600_000 });
+  await open.repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" });
+  assert.equal(open.steps.includes("create"), true);
 });
