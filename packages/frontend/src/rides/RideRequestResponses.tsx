@@ -117,7 +117,8 @@ export function RideRequestResponsePanel({
   }, [api, owner, refreshToken, requestId]);
 
   async function loadMore() {
-    if (!nextCursor || loadingMore) return;
+    // While a refresh is reading, the previous cursor is not current.
+    if (!nextCursor || loadingMore || !loaded) return;
     const generation = mutationGeneration.current;
     const read = readGeneration.current;
     setLoadingMore(true);
@@ -133,7 +134,7 @@ export function RideRequestResponsePanel({
       });
       setNextCursor(list.nextCursor);
     } catch (reason) {
-      if (generation === mutationGeneration.current)
+      if (generation === mutationGeneration.current && read === readGeneration.current)
         setActionError(protectedError(reason, "More driver responses could not be loaded"));
     } finally {
       if (read === readGeneration.current) setLoadingMore(false);
@@ -221,7 +222,7 @@ export function RideRequestResponsePanel({
           <button
             className="ride-button"
             type="button"
-            disabled={loadingMore || busy}
+            disabled={loadingMore || busy || !loaded}
             onClick={() => void loadMore()}
           >
             {loadingMore ? "Loading…" : "Show more drivers"}
