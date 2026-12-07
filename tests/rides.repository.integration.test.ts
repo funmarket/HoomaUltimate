@@ -881,6 +881,132 @@ test("Request driver responses: one response per driver and exactly one winner u
   }
 });
 
+test("A selected driver stays live past the original expiry until the owner fulfils or cancels; nothing else outlasts expiry", async () => {
+  const requester = await db.user.create({ data: {} });
+  const [driver, rival, stranger] = await Promise.all(
+    [1, 2, 3].map(() => db.user.create({ data: {} })),
+  );
+  const ids: string[] = [];
+  const makeRequest = async (selection: boolean) => {
+    const request = await requestRepository.create(requester.id, {
+      destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+      pickupAreaLabel: "Ariana",
+      desiredDepartureAt: futureDate(90).toISOString(),
+      passengerCount: 1,
+      expiresAt: futureDate(30).toISOString(),
+      note: null,
+    });
+    ids.push(request.id);
+    if (selection) {
+      await db.rideRequest.update({
+        where: { id: request.id },
+        data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+      });
+    }
+    return request;
+  };
+  const expireNow = (id: string) =>
+    db.rideRequest.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+  const coordination = (responseId: string, viewerUserId: string) =>
+    responseRepository.canUseCoordination({ responseId, viewerUserId });
+  const driverLink = async (driverUserId: string, requestId: string) =>
+    (await responseRepository.listForDriver(driverUserId, { limit: 50 })).items.find(
+      (item) => item.rideRequestId === requestId,
+    )?.detailHref;
+  try {
+    const request = await makeRequest(true);
+    const chosen = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: driver.id,
+    });
+    const rejected = await responseRepository.submit({
+      rideRequestId: request.id,
+      driverUserId: rival.id,
+    });
+    assert.equal(await coordination(chosen.id, requester.id), false, "nothing before acceptance");
+    await responseRepository.decide({
+      rideRequestId: request.id,
+      responseId: chosen.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+    assert.equal(await coordination(chosen.id, requester.id), true);
+    assert.equal(await coordination(chosen.id, driver.id), true);
+    assert.equal(await coordination(chosen.id, rival.id), false);
+    assert.equal(await coordination(chosen.id, stranger.id), false);
+    assert.equal(await coordination(rejected.id, rival.id), false, "a declined driver has no card");
+    const link = `/rides/requests/${request.id}`;
+    assert.equal(
+      await driverLink(driver.id, request.id),
+      link,
+      "the selected driver can reopen it",
+    );
+    assert.equal(await driverLink(rival.id, request.id), null);
+
+    // The original expiry passes: the Worker leaves the selection alone.
+    await expireNow(request.id);
+    await expireDueRides(db, new Date());
+    assert.equal(
+      (await requestRepository.getForRequester(request.id, requester.id))?.status,
+      "MATCHED",
+    );
+    assert.equal(await coordination(chosen.id, driver.id), true);
+    assert.equal(await driverLink(driver.id, request.id), link);
+    // Expiry never reopens acceptance.
+    await assert.rejects(
+      responseRepository.decide({
+        rideRequestId: request.id,
+        responseId: rejected.id,
+        requesterUserId: requester.id,
+        decision: "ACCEPTED",
+      }),
+    );
+
+    // The owner can still fulfil, and that closes the card for both people.
+    const fulfilled = await requestRepository.updateStatus(request.id, requester.id, "COMPLETED");
+    assert.equal(fulfilled?.status, "COMPLETED");
+    assert.equal(await coordination(chosen.id, requester.id), false);
+    assert.equal(await coordination(chosen.id, driver.id), false);
+    assert.equal(await driverLink(driver.id, request.id), null);
+
+    // Cancel after expiry closes it too.
+    const second = await makeRequest(true);
+    const secondResponse = await responseRepository.submit({
+      rideRequestId: second.id,
+      driverUserId: driver.id,
+    });
+    await responseRepository.decide({
+      rideRequestId: second.id,
+      responseId: secondResponse.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+    await expireNow(second.id);
+    await expireDueRides(db, new Date());
+    const cancelled = await requestRepository.updateStatus(second.id, requester.id, "CANCELLED");
+    assert.equal(cancelled?.status, "CANCELLED");
+    assert.equal(await coordination(secondResponse.id, driver.id), false);
+
+    // Nothing else outlasts expiry: a manually matched Request and an open one both expire, and the
+    // owner cannot fulfil a manually matched Request after its expiry.
+    const manual = await makeRequest(false);
+    await requestRepository.updateStatus(manual.id, requester.id, "MATCHED");
+    const open = await makeRequest(false);
+    await Promise.all([expireNow(manual.id), expireNow(open.id)]);
+    assert.equal(await requestRepository.updateStatus(manual.id, requester.id, "COMPLETED"), null);
+    await expireDueRides(db, new Date());
+    for (const id of [manual.id, open.id]) {
+      assert.equal((await requestRepository.getForRequester(id, requester.id))?.status, "EXPIRED");
+    }
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: { in: ids } } });
+    await db.rideRequest.deleteMany({ where: { id: { in: ids } } });
+    await db.user.deleteMany({
+      where: { id: { in: [requester.id, driver.id, rival.id, stranger.id] } },
+    });
+  }
+});
+
 test("Community Request replies need Request visibility, and selecting a saved reply ignores later membership changes", async () => {
   const requester = await db.user.create({ data: {} });
   const [member, leaver] = await Promise.all([1, 2].map(() => db.user.create({ data: {} })));

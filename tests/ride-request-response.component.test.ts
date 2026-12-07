@@ -195,11 +195,29 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
   });
   const now = Date.parse("2026-12-02T00:00:00.000Z");
   try {
-    const expired = t.render(
+    // A live selection outlasts the original expiry: the driver reopens it from My Rides.
+    const selected = t.render(
       t.React.createElement(t.RideMineResponseCard, {
         response: {
           ...response("ACCEPTED"),
           request: request("MATCHED", at),
+          detailHref: "/rides/requests/request-1",
+        } as never,
+        now,
+      }),
+    );
+    assert.ok(selected.getByText(/Accepted · Request matched/));
+    assert.equal(
+      selected.container.querySelector("a")?.getAttribute("href"),
+      "/rides/requests/request-1",
+    );
+    t.cleanup();
+    // Once the Request has actually expired, history stays visible without a link.
+    const expired = t.render(
+      t.React.createElement(t.RideMineResponseCard, {
+        response: {
+          ...response("ACCEPTED"),
+          request: request("EXPIRED", at),
           detailHref: null,
         } as never,
         now,
@@ -365,6 +383,103 @@ test("a refresh keeps the pages the owner loaded and a late page cannot extend a
     await t.act(async () => finishLatePage(json({ items: [row("r3")], nextCursor: null })));
     assert.equal(view.queryByText(/Driver r3/), null);
     assert.ok(view.getByText("Show more drivers"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the private coordination card opens for the owner and the selected driver only while the selection is live", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const whistleReads: string[] = [];
+  let live = true;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/whistles/contexts/RIDE_REQUEST_RESPONSE/")) {
+      whistleReads.push(url.split("/RIDE_REQUEST_RESPONSE/")[1] ?? "");
+      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
+    }
+    if (url.includes("/responses/mine") || url.endsWith("/responses/me")) {
+      return json({
+        response: response("ACCEPTED"),
+        canRespond: false,
+        selectionLive: live,
+        requestedDepartureAt: live ? "2026-12-09T17:16:00.000Z" : null,
+      });
+    }
+    return json({
+      items: [
+        {
+          ...response("ACCEPTED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+      nextCursor: null,
+    });
+  };
+  try {
+    const owner = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: false,
+        selectionLive: true,
+        departureAt: at,
+        rideLabel: "Match Day · Ride to the game",
+      }),
+    );
+    await owner.findByText("Ride Coordination");
+    assert.ok(owner.getByText("Match Day · Ride to the game · Passenger view"));
+    assert.ok(owner.getByText("Sami (@sami)", { selector: "dd" }));
+    await t.waitFor(() => assert.deepEqual(whistleReads.slice(0, 1), ["response-1"]));
+    t.cleanup();
+
+    // A closed Request shows no card to the owner, and no Whistle is requested.
+    whistleReads.length = 0;
+    const ownerClosed = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: false,
+        selectionLive: false,
+      }),
+    );
+    await ownerClosed.findByText("Selected driver");
+    assert.equal(ownerClosed.queryByText("Ride Coordination"), null);
+    assert.deepEqual(whistleReads, []);
+    t.cleanup();
+
+    // The selected driver reopens it even where the Request itself can no longer be viewed.
+    const driver = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: false,
+        closed: true,
+        canDecide: false,
+      }),
+    );
+    await driver.findByText("Ride Coordination");
+    // The closed view has no Request to label, and the time comes from the driver's own state read.
+    assert.ok(driver.getByText("Ride request · Driver view"));
+    assert.ok(driver.getByText("Requested departure"));
+    assert.ok(driver.getByText(/Dec (9|10)/));
+    t.cleanup();
+
+    // Fulfilled, cancelled or expired: the server reports the selection as no longer live.
+    live = false;
+    whistleReads.length = 0;
+    const driverClosed = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: false,
+        closed: true,
+        canDecide: false,
+      }),
+    );
+    await driverClosed.findByText("Accepted");
+    assert.equal(driverClosed.queryByText("Ride Coordination"), null);
+    assert.deepEqual(whistleReads, []);
   } finally {
     t.cleanup();
     globalThis.fetch = original;

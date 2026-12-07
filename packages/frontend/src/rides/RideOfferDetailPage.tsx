@@ -15,6 +15,7 @@ import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
@@ -665,7 +666,16 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     ) : null}
                   </div>
                   {participation.status === "ACCEPTED" ? (
-                    <RideParticipationWhistleBoard participationId={participation.id} />
+                    <RideCoordinationCard
+                      product="Offer Seats"
+                      viewer="Driver"
+                      statusLabel="Accepted"
+                      timeLabel="Pickup time"
+                      time={ownerOffer.departureAt}
+                      counterpartLabel="Passenger"
+                      counterpartName={passengerLabel(participation)}
+                      whistle={<RideParticipationWhistleBoard participationId={participation.id} />}
+                    />
                   ) : null}
                 </article>
               ))}
@@ -745,6 +755,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
         ) : (
           <PassengerParticipationPanel
             busy={busy}
+            departureAt={offer.departureAt}
             meetingPoint={passengerMeetingPoint}
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
@@ -773,6 +784,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
 function PassengerParticipationPanel({
   busy,
+  departureAt,
   meetingPoint,
   myParticipation,
   onRequestSeat,
@@ -784,6 +796,7 @@ function PassengerParticipationPanel({
   signInHref,
 }: {
   readonly busy: boolean;
+  readonly departureAt: string;
   readonly meetingPoint: RideMeetingPoint | null;
   readonly myParticipation: RideParticipation | null;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
@@ -815,20 +828,21 @@ function PassengerParticipationPanel({
           </button>
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (
-          <RideParticipationWhistleBoard participationId={myParticipation.id} />
-        ) : null}
-        {myParticipation.status === "ACCEPTED" ? (
-          <div className="ride-meeting-point">
-            <strong>Private meeting point</strong>
-            {meetingPoint ? (
-              <>
-                <span>{meetingPoint.label}</span>
-                <RidePrivateMeetingPointMap meetingPoint={meetingPoint} />
-              </>
-            ) : (
-              <span>The driver has not shared the exact meeting point yet.</span>
-            )}
-          </div>
+          <RideCoordinationCard
+            product="Offer Seats"
+            viewer="Passenger"
+            statusLabel="Accepted"
+            timeLabel="Pickup time"
+            time={departureAt}
+            meetingPoint={
+              <RideCoordinationMeetingPoint
+                meetingPoint={meetingPoint}
+                sharedLabel="Private meeting point"
+                notSharedText="The driver has not shared the exact meeting point yet."
+              />
+            }
+            whistle={<RideParticipationWhistleBoard participationId={myParticipation.id} />}
+          />
         ) : (
           <p className="muted">
             Exact meeting details remain private until the driver accepts this Ride participation.
