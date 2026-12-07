@@ -62,6 +62,9 @@ async function setup(
       | Promise<Response>
       | ((readNumber: number, requestId: string) => Response | Promise<Response>);
     readonly mutation?: Response | Promise<Response>;
+    readonly ownResponse?: Response;
+    /** The Request never renders (a closed or failed read), so there is no header to wait for. */
+    readonly noInitialRequest?: boolean;
   } = {},
 ) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -108,7 +111,8 @@ async function setup(
     const accessKey = `${community}:${requestId}`;
     if (url.includes("/api/public/v1/page-banners/"))
       return json({ error: { message: "off" } }, 404);
-    if (url.endsWith("/responses/me")) return json({ response: null, canRespond: false });
+    if (url.endsWith("/responses/me"))
+      return options.ownResponse ?? json({ response: null, canRespond: false });
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
       publicReads++;
       const requestRead = (publicReadsByRequest.get(accessKey) ?? 0) + 1;
@@ -166,7 +170,8 @@ async function setup(
       React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
     ),
   );
-  await waitFor(() => assert.ok(view.getByText(`RIDE REQUEST · ${initialStatus}`)));
+  if (!options.noInitialRequest)
+    await waitFor(() => assert.ok(view.getByText(`RIDE REQUEST · ${initialStatus}`)));
   return {
     dom,
     view,
@@ -285,7 +290,7 @@ test("revoked Community access clears previously visible non-owner Request detai
     await context.refresh();
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
-    assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN"));
+    assert.ok(context.view.getByText("This Ride request is no longer open to view."));
   } finally {
     context.close();
   }
@@ -509,7 +514,9 @@ test("an obsolete successful Request read cannot restore content in a newer deni
       }),
     );
     context.rerender("request-2");
-    await context.waitFor(() => assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN")));
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("This Ride request is no longer open to view.")),
+    );
     oldPublic.resolve(json(request("OPEN")));
     oldOwner.resolve(
       json({
@@ -713,10 +720,12 @@ test("an obsolete mutation failure cannot overwrite the current Request error or
   try {
     context.fireEvent.click(context.view.getByRole("button", { name: "Mark matched" }));
     context.rerender("request-2");
-    await context.waitFor(() => assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN")));
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("This Ride request is no longer open to view.")),
+    );
     mutation.reject(new TypeError("Request failed"));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN"));
+    assert.ok(context.view.getByText("This Ride request is no longer open to view."));
     assert.equal(context.view.container.textContent?.includes("Request failed"), false);
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Loading Ride request…"), null);
@@ -797,7 +806,9 @@ test("responses from an obsolete Community context cannot replace the current co
       assert.deepEqual(context.readCounts, { publicReads: 2, ownerReads: 2 }),
     );
     context.rerenderCommunity("community-2");
-    await context.waitFor(() => assert.ok(context.view.getByText("RIDE_REQUEST_MANAGE_FORBIDDEN")));
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("This Ride request is no longer open to view.")),
+    );
     oldPublic.resolve(json(request("OPEN")));
     oldOwner.resolve(
       json({
@@ -911,6 +922,88 @@ test("a driver sees the saved journey direction from the public Request read, ne
   try {
     assert.ok(context.view.getByText("Match Day · Ride from the game"));
     assert.equal(context.view.queryByText(/Private pickup/) === null, true);
+  } finally {
+    context.close();
+  }
+});
+
+const savedResponse = (status: string) =>
+  json({
+    response: {
+      id: "response-1",
+      rideRequestId: "request-1",
+      status,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      respondedAt: status === "OFFERED" ? null : "2026-12-01T10:05:00.000Z",
+    },
+    canRespond: false,
+  });
+const closedToDriver = () => ({
+  noInitialRequest: true,
+  initialPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
+  initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+});
+
+for (const [status, outcome] of [
+  ["ACCEPTED", "You are the selected driver"],
+  ["REJECTED", "Your response was declined"],
+  ["OFFERED", "No decision is pending from you now"],
+] as const)
+  test(`a driver whose ${status} response is saved sees it after the Request closes, with My Rides and no private data`, async () => {
+    const context = await setup("MATCHED", {
+      ...closedToDriver(),
+      ownResponse: savedResponse(status),
+    });
+    try {
+      await context.waitFor(() => assert.ok(context.view.getByText(outcome)));
+      assert.ok(context.view.getByRole("link", { name: "My Rides" }));
+      assert.equal(context.view.queryByText(/owner access required/i), null);
+      assert.equal(context.view.queryByRole("button", { name: "Offer a lift" }), null);
+      assert.equal(context.view.queryByRole("button", { name: "Accept" }), null);
+      assert.equal(context.view.queryByText(/Private pickup/), null);
+    } finally {
+      context.close();
+    }
+  });
+
+test("a viewer with no saved response gets a neutral closed message, not an owner-access error", async () => {
+  const context = await setup("MATCHED", closedToDriver());
+  try {
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("This Ride request is no longer open to view.")),
+    );
+    assert.equal(context.view.queryByText(/owner access required/i), null);
+    assert.equal(context.view.queryByText("YOUR RESPONSE"), null);
+    assert.ok(context.view.getByRole("link", { name: "My Rides" }));
+  } finally {
+    context.close();
+  }
+});
+
+test("a temporary failure reading the driver's own response keeps Retry instead of claiming denial", async () => {
+  const context = await setup("MATCHED", {
+    ...closedToDriver(),
+    ownResponse: failure(503, "UNAVAILABLE"),
+  });
+  try {
+    await context.waitFor(() => assert.ok(context.view.getByRole("button", { name: "Retry" })));
+    assert.equal(context.view.queryByText("Accepted"), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("a server fault on the public read is not treated as the Request being closed", async () => {
+  const context = await setup("MATCHED", {
+    noInitialRequest: true,
+    initialPublic: failure(503, "UNAVAILABLE"),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    ownResponse: savedResponse("ACCEPTED"),
+  });
+  try {
+    await context.waitFor(() => assert.ok(context.view.getByRole("button", { name: "Retry" })));
+    assert.equal(context.view.queryByText("This Ride request is no longer open to view."), null);
+    assert.equal(context.view.queryByText("You are the selected driver"), null);
   } finally {
     context.close();
   }

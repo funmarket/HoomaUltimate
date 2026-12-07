@@ -34,6 +34,17 @@ function isDetailAccessDenied(reason: unknown, communityScoped: boolean): boolea
   );
 }
 
+/** A read the server definitively refused or could not find, as opposed to a network or server fault. */
+function isDefinitiveUnavailable(reason: unknown): boolean {
+  return (
+    reason instanceof HoomaApiError &&
+    ((reason.status === 404 && reason.code === "RIDE_REQUEST_NOT_FOUND") ||
+      (reason.status === 403 &&
+        (reason.code === "RIDE_REQUEST_MANAGE_FORBIDDEN" ||
+          reason.code === "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN")))
+  );
+}
+
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
@@ -43,6 +54,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [ownerReadFailed, setOwnerReadFailed] = useState(false);
+  // Neither read can show this Request (for example it matched and left public discovery): the
+  // signed-in driver may still own a saved response to it.
+  const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
   const readGeneration = useRef(0);
@@ -66,6 +80,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       setItem(null);
       setIsOwner(false);
       setOwnerReadFailed(false);
+      setUnavailable(false);
       setBusy(false);
       displayedContextIdentity.current = null;
     }
@@ -87,6 +102,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             setItem(ownerResult.value);
             setIsOwner(true);
             setOwnerReadFailed(false);
+            setUnavailable(false);
             displayedContextIdentity.current = contextIdentity;
             setError("");
             return;
@@ -101,6 +117,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
           if (publicResult.status === "fulfilled") {
             setItem(publicResult.value);
             setIsOwner(false);
+            setUnavailable(false);
             displayedContextIdentity.current = contextIdentity;
             setError(
               ownerDenied ? "" : errorMessage(ownerResult.reason, "Unable to load owner controls"),
@@ -120,6 +137,14 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             displayedContextIdentity.current = null;
           }
           const reason = ownerResult.reason;
+          const closed =
+            isDefinitiveUnavailable(reason) && isDefinitiveUnavailable(publicResult.reason);
+          setUnavailable(closed);
+          if (closed) {
+            setOwnerReadFailed(false);
+            setError("");
+            return;
+          }
           setError(
             protectedError(reason, errorMessage(reason, "Ride request could not be loaded")),
           );
@@ -204,6 +229,28 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       ) : null}
     </div>
   ) : null;
+  if (!item && unavailable)
+    return (
+      <div className="hooma-lane--content">
+        <section className="ride-page ride-form-page">
+          <div className="ride-form panel">
+            <p>This Ride request is no longer open to view.</p>
+            <a className="ride-button" href="/rides/mine">
+              My Rides
+            </a>
+          </div>
+          <RideRequestResponsePanel
+            key={`${contextIdentity}:closed`}
+            requestId={requestId}
+            owner={false}
+            closed
+            canDecide={false}
+            refreshToken={refreshToken}
+            onChanged={retry}
+          />
+        </section>
+      </div>
+    );
   if (!item)
     return (
       <div className="hooma-lane--content">

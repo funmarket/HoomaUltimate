@@ -26,6 +26,9 @@ const DRIVER_OUTCOME: Record<ResponseStatus, { label: string; detail: string }> 
   REJECTED: { label: "Declined", detail: "Your response was declined" },
 };
 
+/** A reply still pending on a Request that can no longer be decided needs nothing from the driver. */
+const CLOSED_PENDING_DETAIL = "No decision is pending from you now";
+
 const OWNER_OUTCOME: Record<ResponseStatus, string> = {
   OFFERED: "Pending",
   ACCEPTED: "Selected driver",
@@ -45,12 +48,15 @@ function driverLabel(response: RideRequestResponseForOwner): string {
 export function RideRequestResponsePanel({
   requestId,
   owner,
+  closed = false,
   canDecide,
   refreshToken,
   onChanged,
 }: {
   readonly requestId: string;
   readonly owner: boolean;
+  /** The Request itself can no longer be viewed: show only the driver's saved outcome, never an offer. */
+  readonly closed?: boolean;
   readonly canDecide: boolean;
   readonly refreshToken: number;
   readonly onChanged: () => void;
@@ -73,6 +79,7 @@ export function RideRequestResponsePanel({
 
   useEffect(() => {
     pageDepth.current = 1;
+    setDriverState(null);
     return () => {
       mutationGeneration.current++;
     };
@@ -239,13 +246,17 @@ export function RideRequestResponsePanel({
       <section className="ride-form panel">
         <p className="eyebrow">YOUR RESPONSE</p>
         <h2>{outcome.label}</h2>
-        <p>{outcome.detail}</p>
+        <p>
+          {closed && driverState.response.status === "OFFERED"
+            ? CLOSED_PENDING_DETAIL
+            : outcome.detail}
+        </p>
         <p className="muted">Exact pickup details stay private.</p>
         {errors}
       </section>
     );
   }
-  if (!driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
+  if (closed || !driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
   return (
     <section className="ride-form panel">
       <p className="eyebrow">GIVE A LIFT</p>
@@ -300,7 +311,7 @@ export function RideMineResponseCard({
         <span>
           {DRIVER_OUTCOME[response.status].label} · {requestStateLabel(request, now)}
         </span>
-        {closedPending ? <span>No decision is pending from you now</span> : null}
+        {closedPending ? <span>{CLOSED_PENDING_DETAIL}</span> : null}
         <span>
           {formatRideTime(request.desiredDepartureAt)} · {request.passengerCount} passenger
           {request.passengerCount === 1 ? "" : "s"} from {request.pickupAreaLabel}
