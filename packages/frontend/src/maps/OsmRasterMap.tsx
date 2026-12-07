@@ -31,6 +31,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<MapLibreMap | null>(null);
   const markerInstance = useRef<Marker | null>(null);
+  const markerElementInstance = useRef<HTMLButtonElement | null>(null);
   const [mapError, setMapError] = useState(false);
 
   useEffect(() => {
@@ -67,8 +68,11 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     function failMap() {
       if (mapInstance.current !== map) return;
       mapInstance.current = null;
-      markerInstance.current?.remove();
+      const marker = markerInstance.current;
+      if (marker && typeof marker.remove === "function") marker.remove();
+      else markerElementInstance.current?.remove();
       markerInstance.current = null;
+      markerElementInstance.current = null;
       map.remove();
       setMapError(true);
     }
@@ -94,13 +98,17 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     markerElement.className = "osm-map-marker";
     markerElement.setAttribute("aria-label", initial.label);
     markerElement.title = initial.label;
+    markerElementInstance.current = markerElement;
     markerInstance.current = new Marker({ element: markerElement, anchor: "bottom" })
       .setLngLat([initial.longitude, initial.latitude])
       .addTo(map);
 
     return () => {
-      markerInstance.current?.remove();
+      const marker = markerInstance.current;
+      if (marker && typeof marker.remove === "function") marker.remove();
+      else markerElementInstance.current?.remove();
       markerInstance.current = null;
+      markerElementInstance.current = null;
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
@@ -108,16 +116,17 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
 
   useEffect(() => {
     const marker = markerInstance.current;
+    const element = markerElementInstance.current;
     const map = mapInstance.current;
-    if (!marker || !map) return;
+    if (!marker || !element || !map) return;
     marker.setLngLat([longitude, latitude]);
-    const element = marker.getElement();
     element.setAttribute("aria-label", label);
     element.title = label;
-    map.jumpTo({ center: [longitude, latitude] });
+    if (typeof map.jumpTo === "function") map.jumpTo({ center: [longitude, latitude] });
   }, [latitude, longitude, label, routeMode]);
 
   useEffect(() => {
+    if (!routeGeometry) return;
     const currentMap = mapInstance.current;
     if (!currentMap) return;
     const activeMap = currentMap;
