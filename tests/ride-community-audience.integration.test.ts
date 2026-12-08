@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
-import { getDatabaseClient } from "@hooma/database";
+import { createRideEligibility, getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
@@ -524,6 +524,156 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     });
     assert.equal(await whistle(inB.userId), false);
     assert.equal(await responseRule(inB.userId), false);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    container.redis.close();
+    await db.rideRequestCommunityAudience.deleteMany({
+      where: { rideRequestId: { in: createdRideRequestIds } },
+    });
+    await db.rideRequest.deleteMany({ where: { id: { in: createdRideRequestIds } } });
+    await db.communityMembership.deleteMany({
+      where: { communityId: { in: createdCommunityIds } },
+    });
+    await db.community.deleteMany({ where: { id: { in: createdCommunityIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.telegramIdentity.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
+  }
+});
+
+test("shared Ride eligibility: public board audience incl. owner, and exact accepted-response identity", async () => {
+  const container = createContainer(config);
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = `ride_el_${Date.now().toString(36)}`;
+  const createdUserIds: string[] = [];
+  const createdCommunityIds: string[] = [];
+  const createdRideRequestIds: string[] = [];
+
+  try {
+    const founder = await register(base, `${suffix}_founder`);
+    const owner = await register(base, `${suffix}_owner`);
+    const driverA = await register(base, `${suffix}_a`);
+    const driverB = await register(base, `${suffix}_b`);
+    const outsider = await register(base, `${suffix}_out`);
+    createdUserIds.push(
+      founder.userId,
+      owner.userId,
+      driverA.userId,
+      driverB.userId,
+      outsider.userId,
+    );
+
+    const community = await createCommunity(base, founder.cookie, `${suffix} A`);
+    createdCommunityIds.push(community.id);
+    for (const member of [owner, driverA, driverB])
+      await joinCommunity(base, member.cookie, community.id);
+    const created = await createRideRequest(base, owner.cookie, `${suffix} request`, {
+      scope: "COMMUNITY",
+      selection: "ALL_CURRENT",
+    });
+    assert.equal(created.status, 201);
+    const request = (await created.json()) as { id: string };
+    createdRideRequestIds.push(request.id);
+
+    const eligibility = createRideEligibility(db);
+    // The public board admits audience members, the Request owner included; nobody else.
+    assert.deepEqual(await eligibility.authorizePublicOpenRequestActor(request.id, owner.userId), {
+      ownerUserId: owner.userId,
+      actorIsOwner: true,
+    });
+    assert.equal(
+      (await eligibility.authorizePublicOpenRequestActor(request.id, driverA.userId))?.actorIsOwner,
+      false,
+    );
+    assert.equal(
+      await eligibility.authorizePublicOpenRequestActor(request.id, outsider.userId),
+      null,
+    );
+    await container.rideService.requireWhistlePost(owner.userId, request.id);
+    await assert.rejects(container.rideService.requireWhistlePost(outsider.userId, request.id));
+    assert.deepEqual(
+      (
+        await eligibility.filterPublicRequestRecipients(request.id, [
+          driverA.userId,
+          outsider.userId,
+          driverB.userId,
+          driverA.userId,
+        ])
+      ).sort(),
+      [driverA.userId, driverB.userId].sort(),
+    );
+    // Leaving the shared Community removes a driver from the audience at once.
+    await db.communityMembership.updateMany({
+      where: { communityId: community.id, userId: driverB.userId },
+      data: { leftAt: new Date() },
+    });
+    assert.deepEqual(
+      await eligibility.filterPublicRequestRecipients(request.id, [driverB.userId]),
+      [],
+    );
+
+    // Private conversation: keyed by the exact response identity, never "whoever is selected now".
+    const responseA = await db.rideRequestDriverResponse.create({
+      data: { rideRequestId: request.id, driverUserId: driverA.userId, status: "ACCEPTED" },
+    });
+    const responseB = await db.rideRequestDriverResponse.create({
+      data: { rideRequestId: request.id, driverUserId: driverB.userId, status: "OFFERED" },
+    });
+    await db.rideRequest.update({ where: { id: request.id }, data: { status: "MATCHED" } });
+    assert.deepEqual(
+      await eligibility.resolveLiveSelectedCounterpart(responseA.id, driverA.userId),
+      { rideRequestId: request.id, counterpartUserId: owner.userId },
+    );
+    assert.deepEqual(await eligibility.resolveLiveSelectedCounterpart(responseA.id, owner.userId), {
+      rideRequestId: request.id,
+      counterpartUserId: driverA.userId,
+    });
+    assert.equal(
+      await eligibility.resolveLiveSelectedCounterpart(responseA.id, driverB.userId),
+      null,
+    );
+    assert.equal(
+      await eligibility.resolveLiveSelectedCounterpart(responseB.id, driverB.userId),
+      null,
+    );
+
+    // The selection is replaced by B on the same Request: A's response identity grants nothing.
+    await db.rideRequestDriverResponse.update({
+      where: { id: responseA.id },
+      data: { status: "REJECTED" },
+    });
+    await db.rideRequestDriverResponse.update({
+      where: { id: responseB.id },
+      data: { status: "ACCEPTED" },
+    });
+    assert.equal(
+      await eligibility.resolveLiveSelectedCounterpart(responseA.id, driverA.userId),
+      null,
+    );
+    assert.equal(
+      await eligibility.resolveLiveSelectedCounterpart(responseA.id, owner.userId),
+      null,
+    );
+    assert.equal(
+      (await eligibility.resolveLiveSelectedCounterpart(responseB.id, owner.userId))
+        ?.counterpartUserId,
+      driverB.userId,
+    );
+    // Cancelling the Request ends the live selection for the remaining response too.
+    await db.rideRequest.update({ where: { id: request.id }, data: { status: "CANCELLED" } });
+    assert.equal(
+      await eligibility.resolveLiveSelectedCounterpart(responseB.id, owner.userId),
+      null,
+    );
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

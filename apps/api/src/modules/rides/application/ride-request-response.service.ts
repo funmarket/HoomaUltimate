@@ -1,3 +1,4 @@
+import { isSelectedResponseLive } from "@hooma/database";
 import type {
   RideMineResponseList,
   RideMineResponseQuery,
@@ -12,10 +13,7 @@ import {
 } from "@hooma/contracts/ride-request-responses";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
-import {
-  isDriverSelectionRequest,
-  isSelectedResponseLive,
-} from "../domain/ride-request-response-policy.js";
+import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
 import type { RideRequestRepository } from "./ride-request.repository.js";
 import type {
   RideRequestResponseRepository,

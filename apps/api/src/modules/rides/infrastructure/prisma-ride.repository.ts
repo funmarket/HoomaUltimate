@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { Prisma, createRideEligibility, type PrismaClient } from "@hooma/database";
 import { cashCurrencySchema } from "@hooma/contracts/money";
 import type {
   PublicRideOffer,
@@ -927,11 +927,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     readonly viewerUserId: string;
     readonly rideRequestId: string;
   }) {
-    const row = await this.db.rideRequest.findFirst({
-      where: communityRequestAudienceWhere(input),
-      select: { requesterUserId: true },
-    });
-    return row ? { requesterUserId: row.requesterUserId } : null;
+    const authorization = await createRideEligibility(this.db).authorizePublicOpenRequestActor(
+      input.rideRequestId,
+      input.viewerUserId,
+    );
+    return authorization ? { requesterUserId: authorization.ownerUserId } : null;
   }
 
   async getForRequester(

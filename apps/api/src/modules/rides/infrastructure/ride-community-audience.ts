@@ -1,3 +1,4 @@
+import { activeCommunityMemberWhere } from "@hooma/database";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type { RideCommunitySummary } from "../application/ride-community-membership.reader.js";
 
@@ -28,10 +29,6 @@ export async function isActiveCommunityMember(
   return membership !== null;
 }
 
-function activeMemberOf(userId: string): Prisma.CommunityWhereInput {
-  return { memberships: { some: { userId, leftAt: null } } };
-}
-
 /** A Community both Users currently belong to: active, with an active membership for each. */
 export function activeSharedCommunityWhere(input: {
   readonly viewerUserId: string;
@@ -39,53 +36,11 @@ export function activeSharedCommunityWhere(input: {
 }): Prisma.CommunityWhereInput {
   return {
     status: "ACTIVE",
-    AND: [activeMemberOf(input.viewerUserId), activeMemberOf(input.requesterUserId)],
+    AND: [
+      activeCommunityMemberWhere(input.viewerUserId),
+      activeCommunityMemberWhere(input.requesterUserId),
+    ],
   };
 }
 
-/**
- * The single Community audience rule for a Ride Request (requirements §Ride audience, ADR-052).
- * The Request is COMMUNITY-scoped, OPEN and unexpired, and ONE targeted ACTIVE Community holds both
- * the viewer and the requester as active members. The viewer and the requester must share that same
- * Community: belonging to two different targeted Communities is not enough.
- *
- * - `communityId` fixes the Community (selected Community page); otherwise any targeted one qualifies.
- * - `rideRequestId` selects one Request; a list leaves it out and relies on `communityId`.
- */
-export function communityRequestAudienceWhere(input: {
-  readonly viewerUserId: string;
-  readonly rideRequestId?: string;
-  readonly communityId?: string;
-}): Prisma.RideRequestWhereInput {
-  if (!input.rideRequestId && !input.communityId) {
-    throw new Error("A Community audience rule needs a Request or a Community");
-  }
-  const viewerMember = activeMemberOf(input.viewerUserId);
-  return {
-    ...(input.rideRequestId ? { id: input.rideRequestId } : {}),
-    audienceScope: "COMMUNITY",
-    status: "OPEN",
-    expiresAt: { gt: new Date() },
-    communityAudiences: {
-      some: {
-        ...(input.communityId ? { communityId: input.communityId } : {}),
-        community: { status: "ACTIVE", ...viewerMember },
-      },
-    },
-    requester: {
-      communityMemberships: {
-        some: {
-          leftAt: null,
-          ...(input.communityId ? { communityId: input.communityId } : {}),
-          community: {
-            status: "ACTIVE",
-            ...viewerMember,
-            ...(input.rideRequestId
-              ? { rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } } }
-              : {}),
-          },
-        },
-      },
-    },
-  };
-}
+export { communityRequestAudienceWhere } from "@hooma/database";

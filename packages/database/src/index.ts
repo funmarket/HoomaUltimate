@@ -11,6 +11,19 @@ export { lockPitchResourceRow } from "./pitch-resource-lock.js";
 export type { LockedPitchResourceRow } from "./pitch-resource-lock.js";
 export { pitchRentalQuoteFactsSelect } from "./pitch-rental-quote-projection.js";
 export type { PitchRentalQuoteFactsRow } from "./pitch-rental-quote-projection.js";
+export {
+  MAX_PUBLIC_RECIPIENT_CANDIDATES,
+  activeCommunityMemberWhere,
+  communityRequestAudienceWhere,
+  createRideEligibility,
+  isSelectedResponseLive,
+} from "./ride-eligibility.js";
+export type {
+  RideEligibility,
+  RideEligibilityDatabase,
+  RideLiveSelectionCounterpart,
+  RidePublicActorAuthorization,
+} from "./ride-eligibility.js";
 
 let singleton: PrismaClient | undefined;
 
