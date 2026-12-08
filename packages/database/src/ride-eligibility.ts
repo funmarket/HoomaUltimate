@@ -1,23 +1,37 @@
+import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 /**
- * Ride-owned eligibility rules shared by every runtime that must agree on who may take part in a
- * Ride conversation: the API composition root and the Worker both build `createRideEligibility`
- * from their own database client. The Ride domain owns these predicates; consumers (Whistle,
- * Notifications) receive only the narrow capability they need and never restate a rule.
+ * Persistence adapter for the Ride-owned eligibility rules shared by every runtime that must agree on
+ * who may take part in a Ride conversation: the API composition root and the Worker both build
+ * `createRideEligibility` from their own database client. The lifecycle predicate itself is pure Ride
+ * policy and lives in `@hooma/domain/rides`; this file only expresses the Community audience rule as
+ * Prisma queries. Consumers (Whistle, Notifications) receive only the narrow capability they need.
  */
-
-/** The live selection of a Request: its response is ACCEPTED and the Request is still MATCHED. No clock term. */
-export function isSelectedResponseLive(input: {
-  readonly responseStatus: string;
-  readonly requestStatus: string;
-}): boolean {
-  return input.responseStatus === "ACCEPTED" && input.requestStatus === "MATCHED";
-}
 
 /** A User who currently belongs to a Community: an active (not left) membership. */
 export function activeCommunityMemberWhere(userId: string): Prisma.CommunityWhereInput {
   return { memberships: { some: { userId, leftAt: null } } };
+}
+
+/** An OPEN, unexpired, COMMUNITY-scoped Request (the request-level half of the audience rule). */
+function openCommunityRequestWhere(rideRequestId?: string): Prisma.RideRequestWhereInput {
+  return {
+    ...(rideRequestId ? { id: rideRequestId } : {}),
+    audienceScope: "COMMUNITY",
+    status: "OPEN",
+    expiresAt: { gt: new Date() },
+  };
+}
+
+/** An ACTIVE Community in which the Request's own requester is an active member. */
+function requesterCommunityWhere(rideRequestId: string): Prisma.CommunityWhereInput {
+  return {
+    status: "ACTIVE",
+    memberships: {
+      some: { leftAt: null, user: { rideRequestsCreated: { some: { id: rideRequestId } } } },
+    },
+  };
 }
 
 /**
@@ -29,24 +43,34 @@ export function activeCommunityMemberWhere(userId: string): Prisma.CommunityWher
  *
  * - `communityId` fixes the Community (selected Community page); otherwise any targeted one qualifies.
  * - `rideRequestId` selects one Request; a list leaves it out and relies on `communityId`.
+ *
+ * For one Request, `filterPublicRequestRecipients` reuses `openCommunityRequestWhere` and
+ * `requesterCommunityWhere`, so the same two halves decide a single viewer and a whole fan-out.
  */
 export function communityRequestAudienceWhere(input: {
   readonly viewerUserId: string;
   readonly rideRequestId?: string;
   readonly communityId?: string;
 }): Prisma.RideRequestWhereInput {
-  if (!input.rideRequestId && !input.communityId) {
-    throw new Error("A Community audience rule needs a Request or a Community");
-  }
   const viewerMember = activeCommunityMemberWhere(input.viewerUserId);
+  if (input.rideRequestId) {
+    return {
+      ...openCommunityRequestWhere(input.rideRequestId),
+      communityAudiences: {
+        some: {
+          ...(input.communityId ? { communityId: input.communityId } : {}),
+          community: { AND: [requesterCommunityWhere(input.rideRequestId), viewerMember] },
+        },
+      },
+    };
+  }
+  const { communityId } = input;
+  if (!communityId) throw new Error("A Community audience rule needs a Request or a Community");
   return {
-    ...(input.rideRequestId ? { id: input.rideRequestId } : {}),
-    audienceScope: "COMMUNITY",
-    status: "OPEN",
-    expiresAt: { gt: new Date() },
+    ...openCommunityRequestWhere(),
     communityAudiences: {
       some: {
-        ...(input.communityId ? { communityId: input.communityId } : {}),
+        communityId,
         community: { status: "ACTIVE", ...viewerMember },
       },
     },
@@ -54,14 +78,8 @@ export function communityRequestAudienceWhere(input: {
       communityMemberships: {
         some: {
           leftAt: null,
-          ...(input.communityId ? { communityId: input.communityId } : {}),
-          community: {
-            status: "ACTIVE",
-            ...viewerMember,
-            ...(input.rideRequestId
-              ? { rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } } }
-              : {}),
-          },
+          communityId,
+          community: { status: "ACTIVE", ...viewerMember },
         },
       },
     },
@@ -130,16 +148,33 @@ export function createRideEligibility(db: RideEligibilityDatabase): RideEligibil
       if (candidates.length > MAX_PUBLIC_RECIPIENT_CANDIDATES) {
         throw new RangeError("Too many public Ride recipient candidates");
       }
-      const checks = await Promise.all(
-        candidates.map(async (viewerUserId) => ({
-          viewerUserId,
-          row: await db.rideRequest.findFirst({
-            where: communityRequestAudienceWhere({ viewerUserId, rideRequestId }),
-            select: { id: true },
-          }),
-        })),
+      if (candidates.length === 0) return [];
+      // One nested read, however many candidates: the targeted Communities that hold the requester,
+      // and the candidates among each one's active members.
+      const request = await db.rideRequest.findFirst({
+        where: openCommunityRequestWhere(rideRequestId),
+        select: {
+          communityAudiences: {
+            where: { community: requesterCommunityWhere(rideRequestId) },
+            select: {
+              community: {
+                select: {
+                  memberships: {
+                    where: { userId: { in: candidates }, leftAt: null },
+                    select: { userId: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      const eligible = new Set(
+        request?.communityAudiences.flatMap((audience) =>
+          audience.community.memberships.map((membership) => membership.userId),
+        ),
       );
-      return checks.filter((check) => check.row !== null).map((check) => check.viewerUserId);
+      return candidates.filter((userId) => eligible.has(userId));
     },
 
     async resolveLiveSelectedCounterpart(responseId, actorUserId) {

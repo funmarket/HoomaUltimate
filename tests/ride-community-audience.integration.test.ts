@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
-import { createRideEligibility, getDatabaseClient } from "@hooma/database";
+import {
+  PrismaClient,
+  communityRequestAudienceWhere as audienceRule,
+  createRideEligibility,
+  getDatabaseClient,
+} from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
@@ -620,6 +625,93 @@ test("shared Ride eligibility: public board audience incl. owner, and exact acce
       await eligibility.filterPublicRequestRecipients(request.id, [driverB.userId]),
       [],
     );
+
+    // Set-based fan-out: one bounded read however many candidates, and exactly the canonical rule.
+    const statements: string[] = [];
+    const logged = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
+    logged.$on("query", (event) => statements.push(event.query));
+    try {
+      const bulk = createRideEligibility(logged);
+      const fakeIds = Array.from({ length: 190 }, (_, index) => `${suffix}_ghost_${index}`);
+      const matrixRecipients = async (candidates: string[]) => ({
+        batched: (await bulk.filterPublicRequestRecipients(request.id, candidates)).sort(),
+        perViewer: (
+          await Promise.all(
+            [...new Set(candidates)].map(async (viewerUserId) =>
+              (await db.rideRequest.findFirst({
+                where: audienceRule({ viewerUserId, rideRequestId: request.id }),
+                select: { id: true },
+              }))
+                ? viewerUserId
+                : null,
+            ),
+          )
+        )
+          .filter((id): id is string => id !== null)
+          .sort(),
+      });
+      const everyone = [
+        owner.userId,
+        driverA.userId,
+        driverB.userId,
+        outsider.userId,
+        driverA.userId,
+        ...fakeIds,
+      ];
+
+      statements.length = 0;
+      // driverB left the shared Community above: owner and driverA remain, outsider never was.
+      const before = await matrixRecipients(everyone);
+      assert.deepEqual(before.batched, [owner.userId, driverA.userId].sort());
+      assert.deepEqual(before.batched, before.perViewer);
+      statements.length = 0;
+      await bulk.filterPublicRequestRecipients(request.id, everyone);
+      assert.ok(
+        statements.length <= 4,
+        `fan-out must not scale with candidates (issued ${statements.length} statements)`,
+      );
+
+      // Another Community the requester does not belong to never qualifies, even with the Request open.
+      const otherCommunity = await createCommunity(base, founder.cookie, `${suffix} other`);
+      createdCommunityIds.push(otherCommunity.id);
+      await joinCommunity(base, outsider.cookie, otherCommunity.id);
+      const two = await matrixRecipients([outsider.userId, driverA.userId]);
+      assert.deepEqual(two.batched, [driverA.userId]);
+      assert.deepEqual(two.batched, two.perViewer);
+
+      // Archived targeted Community, then an expired Request: nobody qualifies, in both forms.
+      await db.community.update({ where: { id: community.id }, data: { status: "ARCHIVED" } });
+      const archived = await matrixRecipients([owner.userId, driverA.userId]);
+      assert.deepEqual(archived.batched, []);
+      assert.deepEqual(archived.batched, archived.perViewer);
+      await db.community.update({ where: { id: community.id }, data: { status: "ACTIVE" } });
+      assert.deepEqual(
+        (await matrixRecipients([owner.userId, driverA.userId])).batched,
+        [owner.userId, driverA.userId].sort(),
+      );
+      await db.rideRequest.update({
+        where: { id: request.id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      const expired = await matrixRecipients([owner.userId, driverA.userId]);
+      assert.deepEqual(expired.batched, []);
+      assert.deepEqual(expired.batched, expired.perViewer);
+      await db.rideRequest.update({
+        where: { id: request.id },
+        data: { expiresAt: new Date(Date.now() + 45 * 60_000) },
+      });
+
+      // The candidate limit is explicit, never a silent truncation.
+      await assert.rejects(
+        bulk.filterPublicRequestRecipients(
+          request.id,
+          Array.from({ length: 201 }, (_, index) => `${suffix}_cap_${index}`),
+        ),
+        RangeError,
+      );
+    } finally {
+      await logged.$disconnect();
+    }
 
     // Private conversation: keyed by the exact response identity, never "whoever is selected now".
     const responseA = await db.rideRequestDriverResponse.create({

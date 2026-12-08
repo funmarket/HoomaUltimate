@@ -15,6 +15,7 @@
     "migrate:status": "prisma migrate status --schema prisma"
   },
   "dependencies": {
+    "@hooma/domain": "0.1.0",
     "@prisma/client": "6.19.3"
   },
   "devDependencies": {

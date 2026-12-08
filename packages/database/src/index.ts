@@ -16,7 +16,6 @@ export {
   activeCommunityMemberWhere,
   communityRequestAudienceWhere,
   createRideEligibility,
-  isSelectedResponseLive,
 } from "./ride-eligibility.js";
 export type {
   RideEligibility,

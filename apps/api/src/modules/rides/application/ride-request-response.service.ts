@@ -1,4 +1,4 @@
-import { isSelectedResponseLive } from "@hooma/database";
+import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type {
   RideMineResponseList,
   RideMineResponseQuery,

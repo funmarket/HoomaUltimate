@@ -1,4 +1,5 @@
-import { createRideEligibility, isSelectedResponseLive } from "@hooma/database";
+import { createRideEligibility } from "@hooma/database";
+import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type { PrismaClient } from "@hooma/database";
 import type {
   RideMineResponseList,
