@@ -14,6 +14,7 @@ import {
 import { createPasswordRecoveryPublicRouter } from "../../modules/identity/http/password-recovery.public.routes.js";
 import { createPlacesPublicRouter } from "../../modules/places/http/place.routes.js";
 import { createPitchPublicRouter } from "../../modules/pitch/http/pitch.routes.js";
+import { createPitchDirectionsPublicRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
 import { createPlayPublicRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
@@ -64,6 +65,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       container.pitchCalendarService,
     ),
   );
+  router.use("/pitch", createPitchDirectionsPublicRouter(container.pitchDirectionsService));
   router.use(createPageBannerPublicRouter(container.pageBannerService));
   router.use(
     "/gear-up",
