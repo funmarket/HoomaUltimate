@@ -458,10 +458,13 @@ test("the private coordination card opens for the owner and the selected driver 
         requestId: "request-1",
         owner: false,
         closed: true,
+        closedNotice: "Closed notice",
         canDecide: false,
       }),
     );
     await driver.findByText("Ride Coordination");
+    // A live selection never shows the closed notice beside its own card.
+    assert.equal(driver.queryByText("Closed notice"), null);
     // The closed view has no Request to label, and the time comes from the driver's own state read.
     assert.ok(driver.getByText("Ride request · Driver view"));
     assert.ok(driver.getByText("Requested departure"));
@@ -499,10 +502,13 @@ test("the private coordination card opens for the owner and the selected driver 
         requestId: "request-1",
         owner: false,
         closed: true,
+        closedNotice: "Closed notice",
         canDecide: false,
       }),
     );
     await driverClosed.findByText("Accepted");
+    // Once the selection is no longer live the Request really is closed to this driver.
+    assert.ok(driverClosed.getByText("Closed notice"));
     assert.equal(driverClosed.queryByText("Ride Coordination"), null);
     assert.deepEqual(whistleReads, []);
   } finally {
