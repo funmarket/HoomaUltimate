@@ -952,6 +952,14 @@ test("Active selection reads return a live accepted Ride only to its two partici
       [...requestIds].sort(),
     );
 
+    // A live selection outlasts the original expiry, so a reopened app still finds it.
+    await db.rideRequest.update({
+      where: { id: ride.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal((await requestRepository.listForRequester(requester.id, active)).items.length, 1);
+    assert.equal((await responseRepository.listForDriver(selected.id, active)).items.length, 1);
+
     await db.rideRequest.update({ where: { id: ride.id }, data: { status: "CANCELLED" } });
     assert.deepEqual((await requestRepository.listForRequester(requester.id, active)).items, []);
     assert.deepEqual((await responseRepository.listForDriver(selected.id, active)).items, []);

@@ -250,13 +250,19 @@ test("My Rides keeps existing history visible when driver responses fail on load
   const context = await renderWithDeferredInitial("mine", 503);
   try {
     context.initial.resolve(json(mine("Initial Airport")));
-    await context.waitFor(() => {
-      assert.ok(context.view.getAllByText("Initial Airport").length);
-      assert.ok(context.view.getByText("Driver response history unavailable"));
-    });
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Initial Airport").length));
+    // The driver-response failure belongs to its own category and never hides the other history.
+    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Driver response history unavailable")),
+    );
     context.refresh();
+    context.view.getByRole("tab", { name: /My Offers/ }).click();
     await context.waitFor(() => assert.ok(context.view.getAllByText("Fresh Airport").length));
-    assert.ok(context.view.getByText("Driver response history unavailable"));
+    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Driver response history unavailable")),
+    );
     assert.equal(
       Boolean(context.view.queryByText(/My Rides could not be (loaded|refreshed)/)),
       false,

@@ -79,7 +79,7 @@ function CommunityRideRequestExpansion({
   readonly communityId: string;
   readonly item: RideRequestCommunityFeedItem;
   /** A response was accepted or declined: the Ride lists outside this card must be re-read. */
-  readonly onRideChanged: () => void;
+  readonly onRideChanged: () => void | Promise<void>;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const [interaction, setInteraction] = useState<RideRequestCommunityInteraction | null>(null);
@@ -88,7 +88,7 @@ function CommunityRideRequestExpansion({
   const [refreshToken, setRefreshToken] = useState(0);
   const refresh = useCallback(() => {
     setRefreshToken((value) => value + 1);
-    onRideChanged();
+    void onRideChanged();
   }, [onRideChanged]);
 
   useEffect(() => {
@@ -187,7 +187,7 @@ function CommunityRideRequestExpansion({
 function rideToHoomaNowItem(
   item: RideRequestCommunityFeedItem,
   communityId: string,
-  onRideChanged: () => void,
+  onRideChanged: () => void | Promise<void>,
 ): HoomaNowFeedItem {
   return {
     id: `ride-request-${item.id}`,
@@ -371,9 +371,10 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
 
   // After an accept or decline the accepted Request leaves the open feed and the member's own Ride
   // entry appears: re-read both at once instead of waiting for the next poll.
-  const onRideChanged = useCallback(() => {
-    refreshActiveRides();
-    void load(false);
+  // The feed is re-read only after the active list was, so Open Ride never disappears between the two;
+  // if the active read failed the accepted card stays (with its own Open Ride link) until the next poll.
+  const onRideChanged = useCallback(async () => {
+    if (await refreshActiveRides()) await load(false);
   }, [load, refreshActiveRides]);
 
   const feedItems = useMemo(

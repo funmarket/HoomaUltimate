@@ -105,7 +105,8 @@ test("Ride Mine UI reconstructs from API readback and never persists Ride IDs lo
   assert.match(minePage, /MY RIDES/);
   assert.match(minePage, /My Offers/);
   assert.match(minePage, /My Requests/);
-  assert.match(minePage, /My Trips \/ Participations/);
+  assert.match(minePage, /My Trips/);
+  assert.match(minePage, /My Driver Responses/);
   assert.match(minePage, /RideCompensationBadge/);
   assert.match(minePage, /rideContextLabel\(participation\.offer\.context\)/);
   assert.doesNotMatch(minePage + apiClient, /localStorage|sessionStorage/);

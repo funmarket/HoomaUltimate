@@ -16,6 +16,7 @@ import {
 } from "./ride-view-model";
 import { RideMineResponseCard } from "./RideRequestResponses";
 import { ActiveRideRow } from "./ActiveRideRow";
+import { RideMineTabs } from "./RideMineTabs";
 import { useActiveRides } from "./useActiveRides";
 import {
   loadRideDiscoveryPages,
@@ -30,6 +31,13 @@ const EMPTY_MINE: RideMine = {
 };
 
 type MineCollection = keyof RideMine | "responses";
+
+const CATEGORY_LABELS: Record<MineCollection, string> = {
+  offers: "My Offers",
+  requests: "My Requests",
+  responses: "My Driver Responses",
+  participations: "My Trips",
+};
 
 const EMPTY_RESPONSES: RideMineResponseList = { items: [], nextCursor: null };
 
@@ -110,7 +118,9 @@ export function RideMinePage() {
     readonly promise: Promise<void>;
   } | null>(null);
   const [clock, setClock] = useState(Date.now());
-  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides();
+  const [category, setCategory] = useState<MineCollection>("offers");
+  // This page already runs the Ride lifecycle refresh below, which re-reads the active list too.
+  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides({ poll: false });
 
   const readResponseHistory = useCallback(
     async (generation: number, depth: number) => {
@@ -181,6 +191,7 @@ export function RideMinePage() {
         const generation = ++pageGeneration.current;
         if (paginationIsCurrent) setLoadingCollection(null);
         const responseRead = readResponseHistory(generation, requestedPages.responses);
+        const activeRead = refreshActiveRides();
         try {
           const [offers, requests, participations] = await Promise.all([
             fetchMineCollection("offers", requestedPages.offers, (cursor) =>
@@ -204,12 +215,12 @@ export function RideMinePage() {
             setLoading(false);
           }
         } finally {
-          await responseRead;
+          await Promise.all([responseRead, activeRead]);
           refreshCount.current--;
           if (refreshCount.current === 0) setRefreshing(false);
         }
       }),
-    [api, protectedError, readResponseHistory],
+    [api, protectedError, readResponseHistory, refreshActiveRides],
   );
 
   useEffect(() => {
@@ -294,7 +305,7 @@ export function RideMinePage() {
             : await api.cancelRequest(requestId);
       pageGeneration.current += 1;
       setLoadingCollection(null);
-      refreshActiveRides();
+      void refreshActiveRides();
       setMine((current) => ({
         ...current,
         requests: {
@@ -311,6 +322,35 @@ export function RideMinePage() {
     }
   }
 
+  // An active Ride is shown once, in Active Rides: still-live records leave the history lists below.
+  // Nothing is removed from the data and a record returns as soon as it stops being live.
+  const activeKey = new Set(activeRides.map((ride) => `${ride.role}:${ride.requestId}`));
+  const visibleRequests = mine.requests.items.filter(
+    (request) => !(request.status === "MATCHED" && activeKey.has(`PASSENGER:${request.id}`)),
+  );
+  const visibleResponses = responses.items.filter(
+    (response) =>
+      !(
+        response.status === "ACCEPTED" &&
+        response.request.status === "MATCHED" &&
+        activeKey.has(`DRIVER:${response.request.id}`)
+      ),
+  );
+  const tabs = [
+    { key: "offers", count: mine.offers.items.length, more: Boolean(mine.offers.nextCursor) },
+    { key: "requests", count: visibleRequests.length, more: Boolean(mine.requests.nextCursor) },
+    { key: "responses", count: visibleResponses.length, more: Boolean(responses.nextCursor) },
+    {
+      key: "participations",
+      count: mine.participations.items.length,
+      more: Boolean(mine.participations.nextCursor),
+    },
+  ].map((tab) => ({
+    ...tab,
+    key: tab.key as MineCollection,
+    label: CATEGORY_LABELS[tab.key as MineCollection],
+  }));
+
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-mine">
@@ -326,209 +366,281 @@ export function RideMinePage() {
         {!loading ? (
           <>
             {activeRides.length > 0 ? (
-              <section className="ride-home-panel panel">
-                <RideMineHeading title="Active Rides" count={activeRides.length} />
+              <section className="ride-home-panel panel" aria-label="Active Rides">
+                <div className="ride-active-heading">
+                  <p className="eyebrow">Active Rides</p>
+                  <span className="ride-count-badge">{activeRides.length}</span>
+                </div>
                 <div className="ride-active-list">
                   {activeRides.map((ride) => (
-                    <ActiveRideRow ride={ride} key={`${ride.role}:${ride.requestId}`} />
+                    <ActiveRideRow
+                      ride={ride}
+                      key={`${ride.role}:${ride.requestId}`}
+                      actions={
+                        ride.role === "PASSENGER" ? (
+                          <>
+                            <button
+                              className="ride-button"
+                              type="button"
+                              disabled={busyRequestId === ride.requestId}
+                              onClick={() => void updateRequestLifecycle(ride.requestId, "cancel")}
+                            >
+                              Cancel request
+                            </button>
+                            <button
+                              className="ride-button"
+                              type="button"
+                              disabled={busyRequestId === ride.requestId}
+                              onClick={() =>
+                                void updateRequestLifecycle(ride.requestId, "complete")
+                              }
+                            >
+                              Mark fulfilled
+                            </button>
+                          </>
+                        ) : undefined
+                      }
+                    />
                   ))}
                 </div>
               </section>
             ) : null}
 
             <section className="ride-home-panel panel">
-              <RideMineHeading title="My Offers" count={mine.offers.items.length} />
-              <div className="ride-recent-list">
-                {mine.offers.items.map((offer) => (
-                  <article className="ride-recent-card ride-recent-card--owned" key={offer.id}>
-                    <span className="ride-recent-card__avatar" aria-hidden="true">
-                      <RideHistoryIcon />
-                    </span>
-                    <span className="ride-recent-card__body">
-                      <strong>{destinationLabel(offer.destination)}</strong>
-                      <span>
-                        {rideContextLabel(offer.context)} · {offer.status} ·{" "}
-                        {formatRideTime(offer.departureAt)}
-                      </span>
-                      <span>
-                        {offer.availableSeats}/{offer.totalSeats} seats open from{" "}
-                        {offer.originAreaLabel}
-                      </span>
-                      <span className="ride-recent-card__meta">
-                        <RideCompensationBadge terms={offer.compensationTerms} />
-                        <span>{offer.participationCount} passenger updates</span>
-                      </span>
-                      <span className="ride-recent-card__actions">
-                        <a className="ride-link" href={`/rides/offers/${offer.id}`}>
-                          Manage offer
-                        </a>
-                        {canEditOffer(offer) ? (
-                          <a className="ride-link" href={`/rides/offers/${offer.id}/edit`}>
-                            Edit offer
-                          </a>
-                        ) : (
-                          <span className="muted">Read-only</span>
-                        )}
-                      </span>
-                    </span>
-                  </article>
-                ))}
-              </div>
-              <RideMineEmpty show={!mine.offers.items.length} label="No Ride offers yet." />
-              <RideMineMore
-                collection="offers"
-                nextCursor={mine.offers.nextCursor}
-                loading={loadingCollection === "offers" || refreshing}
-                onLoad={() => void loadMore("offers")}
-              />
-            </section>
-
-            <section className="ride-home-panel panel">
-              <RideMineHeading title="My Requests" count={mine.requests.items.length} />
-              <div className="ride-recent-list">
-                {mine.requests.items.map((request) => (
-                  <article className="ride-recent-card ride-recent-card--request" key={request.id}>
-                    <span className="ride-recent-card__avatar" aria-hidden="true">
-                      <RideHistoryIcon />
-                    </span>
-                    <span className="ride-recent-card__body">
-                      <strong>{destinationLabel(request.destination)}</strong>
-                      <span>
-                        {rideContextLabel(request.context)} ·{" "}
-                        {request.status === "MATCHED" && isDriverSelectionRequest(request)
-                          ? "ACTIVE RIDE"
-                          : request.status}{" "}
-                        · {formatRideTime(request.desiredDepartureAt)}
-                      </span>
-                      <span>
-                        {request.passengerCount} passenger{request.passengerCount === 1 ? "" : "s"}{" "}
-                        from {request.pickupAreaLabel}
-                      </span>
-                      <span>Shared with: {requestAudienceLabel(request)}</span>
-                      <span className="ride-recent-card__meta">
-                        <RideCompensationBadge terms={request.compensationTerms} mode="request" />
-                      </span>
-                      <span className="ride-recent-card__actions">
-                        <a
-                          className="ride-link"
-                          href={`/rides/requests/${encodeURIComponent(request.id)}`}
+              <p className="eyebrow">Ride history</p>
+              <RideMineTabs tabs={tabs} selected={category} onSelect={setCategory} />
+              <div
+                id="ride-mine-panel"
+                role="tabpanel"
+                aria-labelledby={`ride-mine-tab-${category}`}
+              >
+                {category === "offers" ? (
+                  <>
+                    <div className="ride-recent-list">
+                      {mine.offers.items.map((offer) => (
+                        <article
+                          className="ride-recent-card ride-recent-card--owned"
+                          key={offer.id}
                         >
-                          View request
-                        </a>
-                        {canEditRequest(request, clock) ? (
-                          <>
-                            <a className="ride-link" href={`/rides/requests/${request.id}/edit`}>
-                              Edit request
-                            </a>
-                            {isDriverSelectionRequest(request) ? null : (
-                              <button
+                          <span className="ride-recent-card__avatar" aria-hidden="true">
+                            <RideHistoryIcon />
+                          </span>
+                          <span className="ride-recent-card__body">
+                            <strong>{destinationLabel(offer.destination)}</strong>
+                            <span>
+                              {rideContextLabel(offer.context)} · {offer.status} ·{" "}
+                              {formatRideTime(offer.departureAt)}
+                            </span>
+                            <span>
+                              {offer.availableSeats}/{offer.totalSeats} seats open from{" "}
+                              {offer.originAreaLabel}
+                            </span>
+                            <span className="ride-recent-card__meta">
+                              <RideCompensationBadge terms={offer.compensationTerms} />
+                              <span>{offer.participationCount} passenger updates</span>
+                            </span>
+                            <span className="ride-recent-card__actions">
+                              <a className="ride-link" href={`/rides/offers/${offer.id}`}>
+                                Manage offer
+                              </a>
+                              {canEditOffer(offer) ? (
+                                <a className="ride-link" href={`/rides/offers/${offer.id}/edit`}>
+                                  Edit offer
+                                </a>
+                              ) : (
+                                <span className="muted">Read-only</span>
+                              )}
+                            </span>
+                          </span>
+                        </article>
+                      ))}
+                    </div>
+                    <RideMineEmpty show={!mine.offers.items.length} label="No Ride offers yet." />
+                    <RideMineMore
+                      collection="offers"
+                      nextCursor={mine.offers.nextCursor}
+                      loading={loadingCollection === "offers" || refreshing}
+                      onLoad={() => void loadMore("offers")}
+                    />
+                  </>
+                ) : null}
+                {category === "requests" ? (
+                  <>
+                    <div className="ride-recent-list">
+                      {visibleRequests.map((request) => (
+                        <article
+                          className="ride-recent-card ride-recent-card--request"
+                          key={request.id}
+                        >
+                          <span className="ride-recent-card__avatar" aria-hidden="true">
+                            <RideHistoryIcon />
+                          </span>
+                          <span className="ride-recent-card__body">
+                            <strong>{destinationLabel(request.destination)}</strong>
+                            <span>
+                              {rideContextLabel(request.context)} ·{" "}
+                              {request.status === "MATCHED" && isDriverSelectionRequest(request)
+                                ? "ACTIVE RIDE"
+                                : request.status}{" "}
+                              · {formatRideTime(request.desiredDepartureAt)}
+                            </span>
+                            <span>
+                              {request.passengerCount} passenger
+                              {request.passengerCount === 1 ? "" : "s"} from{" "}
+                              {request.pickupAreaLabel}
+                            </span>
+                            <span>Shared with: {requestAudienceLabel(request)}</span>
+                            <span className="ride-recent-card__meta">
+                              <RideCompensationBadge
+                                terms={request.compensationTerms}
+                                mode="request"
+                              />
+                            </span>
+                            <span className="ride-recent-card__actions">
+                              <a
                                 className="ride-link"
-                                type="button"
-                                disabled={busyRequestId === request.id}
-                                onClick={() => void updateRequestLifecycle(request.id, "match")}
+                                href={`/rides/requests/${encodeURIComponent(request.id)}`}
                               >
-                                Mark as matched
-                              </button>
-                            )}
-                            <button
-                              className="ride-link"
-                              type="button"
-                              disabled={busyRequestId === request.id}
-                              onClick={() => void updateRequestLifecycle(request.id, "cancel")}
-                            >
-                              Cancel request
-                            </button>
-                            <button
-                              className="ride-link"
-                              type="button"
-                              disabled={busyRequestId === request.id}
-                              onClick={() => void updateRequestLifecycle(request.id, "complete")}
-                            >
-                              Mark fulfilled
-                            </button>
-                          </>
-                        ) : request.status === "MATCHED" &&
-                          (Date.parse(request.expiresAt) > clock ||
-                            isDriverSelectionRequest(request)) ? (
-                          <>
-                            <button
-                              className="ride-link"
-                              type="button"
-                              disabled={busyRequestId === request.id}
-                              onClick={() => void updateRequestLifecycle(request.id, "cancel")}
-                            >
-                              Cancel request
-                            </button>
-                            <button
-                              className="ride-link"
-                              type="button"
-                              disabled={busyRequestId === request.id}
-                              onClick={() => void updateRequestLifecycle(request.id, "complete")}
-                            >
-                              Mark fulfilled
-                            </button>
-                          </>
-                        ) : (
-                          <span className="muted">Read-only</span>
-                        )}
-                      </span>
-                    </span>
-                  </article>
-                ))}
+                                View request
+                              </a>
+                              {canEditRequest(request, clock) ? (
+                                <>
+                                  <a
+                                    className="ride-link"
+                                    href={`/rides/requests/${request.id}/edit`}
+                                  >
+                                    Edit request
+                                  </a>
+                                  {isDriverSelectionRequest(request) ? null : (
+                                    <button
+                                      className="ride-link"
+                                      type="button"
+                                      disabled={busyRequestId === request.id}
+                                      onClick={() =>
+                                        void updateRequestLifecycle(request.id, "match")
+                                      }
+                                    >
+                                      Mark as matched
+                                    </button>
+                                  )}
+                                  <button
+                                    className="ride-link"
+                                    type="button"
+                                    disabled={busyRequestId === request.id}
+                                    onClick={() =>
+                                      void updateRequestLifecycle(request.id, "cancel")
+                                    }
+                                  >
+                                    Cancel request
+                                  </button>
+                                  <button
+                                    className="ride-link"
+                                    type="button"
+                                    disabled={busyRequestId === request.id}
+                                    onClick={() =>
+                                      void updateRequestLifecycle(request.id, "complete")
+                                    }
+                                  >
+                                    Mark fulfilled
+                                  </button>
+                                </>
+                              ) : request.status === "MATCHED" &&
+                                (Date.parse(request.expiresAt) > clock ||
+                                  isDriverSelectionRequest(request)) ? (
+                                <>
+                                  <button
+                                    className="ride-link"
+                                    type="button"
+                                    disabled={busyRequestId === request.id}
+                                    onClick={() =>
+                                      void updateRequestLifecycle(request.id, "cancel")
+                                    }
+                                  >
+                                    Cancel request
+                                  </button>
+                                  <button
+                                    className="ride-link"
+                                    type="button"
+                                    disabled={busyRequestId === request.id}
+                                    onClick={() =>
+                                      void updateRequestLifecycle(request.id, "complete")
+                                    }
+                                  >
+                                    Mark fulfilled
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="muted">Read-only</span>
+                              )}
+                            </span>
+                          </span>
+                        </article>
+                      ))}
+                    </div>
+                    <RideMineEmpty
+                      show={!visibleRequests.length}
+                      label={
+                        activeRides.some((ride) => ride.role === "PASSENGER")
+                          ? "Your active Ride is shown above."
+                          : "No Ride requests yet."
+                      }
+                    />
+                    <RideMineMore
+                      collection="requests"
+                      nextCursor={mine.requests.nextCursor}
+                      loading={loadingCollection === "requests" || refreshing}
+                      onLoad={() => void loadMore("requests")}
+                    />
+                  </>
+                ) : null}
+                {category === "responses" ? (
+                  <>
+                    {responsesError ? (
+                      <p className="ride-state panel error" role="alert">
+                        {responsesError}
+                      </p>
+                    ) : null}
+                    <div className="ride-recent-list">
+                      {visibleResponses.map((response) => (
+                        <RideMineResponseCard response={response} now={clock} key={response.id} />
+                      ))}
+                    </div>
+                    <RideMineEmpty
+                      show={!responsesError && !visibleResponses.length}
+                      label={
+                        activeRides.some((ride) => ride.role === "DRIVER")
+                          ? "Your active Ride is shown above."
+                          : "No responses to passenger requests yet."
+                      }
+                    />
+                    <RideMineMore
+                      collection="responses"
+                      nextCursor={responses.nextCursor}
+                      loading={loadingCollection === "responses" || refreshing}
+                      onLoad={() => void loadMore("responses")}
+                    />
+                  </>
+                ) : null}
+                {category === "participations" ? (
+                  <>
+                    <div className="ride-recent-list">
+                      {mine.participations.items.map((participation) => (
+                        <PassengerTripCard participation={participation} key={participation.id} />
+                      ))}
+                    </div>
+                    <RideMineEmpty
+                      show={!mine.participations.items.length}
+                      label="No passenger trips yet."
+                    />
+                    <RideMineMore
+                      collection="participations"
+                      nextCursor={mine.participations.nextCursor}
+                      loading={loadingCollection === "participations" || refreshing}
+                      onLoad={() => void loadMore("participations")}
+                    />
+                  </>
+                ) : null}
               </div>
-              <RideMineEmpty show={!mine.requests.items.length} label="No Ride requests yet." />
-              <RideMineMore
-                collection="requests"
-                nextCursor={mine.requests.nextCursor}
-                loading={loadingCollection === "requests" || refreshing}
-                onLoad={() => void loadMore("requests")}
-              />
-            </section>
-
-            <section className="ride-home-panel panel">
-              <RideMineHeading title="My Driver Responses" count={responses.items.length} />
-              {responsesError ? (
-                <p className="ride-state panel error" role="alert">
-                  {responsesError}
-                </p>
-              ) : null}
-              <div className="ride-recent-list">
-                {responses.items.map((response) => (
-                  <RideMineResponseCard response={response} now={clock} key={response.id} />
-                ))}
-              </div>
-              <RideMineEmpty
-                show={!responsesError && !responses.items.length}
-                label="No responses to passenger requests yet."
-              />
-              <RideMineMore
-                collection="responses"
-                nextCursor={responses.nextCursor}
-                loading={loadingCollection === "responses" || refreshing}
-                onLoad={() => void loadMore("responses")}
-              />
-            </section>
-
-            <section className="ride-home-panel panel">
-              <RideMineHeading
-                title="My Trips / Participations"
-                count={mine.participations.items.length}
-              />
-              <div className="ride-recent-list">
-                {mine.participations.items.map((participation) => (
-                  <PassengerTripCard participation={participation} key={participation.id} />
-                ))}
-              </div>
-              <RideMineEmpty
-                show={!mine.participations.items.length}
-                label="No passenger trips yet."
-              />
-              <RideMineMore
-                collection="participations"
-                nextCursor={mine.participations.nextCursor}
-                loading={loadingCollection === "participations" || refreshing}
-                onLoad={() => void loadMore("participations")}
-              />
             </section>
           </>
         ) : null}
@@ -561,15 +673,6 @@ function PassengerTripCard({
         </span>
       </span>
     </a>
-  );
-}
-
-function RideMineHeading({ title, count }: { readonly title: string; readonly count: number }) {
-  return (
-    <div className="ride-home-panel__header">
-      <p className="eyebrow">{title}</p>
-      <span className="ride-count-badge">{count}</span>
-    </div>
   );
 }
 

@@ -943,33 +943,171 @@ test("HOOMA NOW shows a compact Your Ride row only for the viewer's own live acc
   }
 });
 
-test("My Rides lists Active Rides first and names a live selection instead of MATCHED", async () => {
+test("My Rides shows each active Ride once above the category tabs and keeps every history record", async () => {
   const t = await setup();
   const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
   const original = globalThis.fetch;
   try {
     const transport = activeRideTransport({ passenger: true, driver: true }, []);
+    const history = {
+      offers: { items: [], nextCursor: null },
+      requests: {
+        items: [
+          activeRequest("request-own", "Tunis Airport"),
+          { ...activeRequest("request-old", "Carthage"), status: "COMPLETED" },
+        ],
+        nextCursor: "more-requests",
+      },
+      participations: { items: [], nextCursor: null },
+    };
     globalThis.fetch = async (input) => {
       const url = String(input);
-      // The page's own (unfiltered) read returns the same live Request as the owner's history.
-      if (url.includes("/rides/mine?") && !url.includes("selection=active"))
-        return json({
-          offers: { items: [], nextCursor: null },
-          requests: { items: [activeRequest("request-own", "Tunis Airport")], nextCursor: null },
-          participations: { items: [], nextCursor: null },
-        });
+      // The page's own (unfiltered) reads include the live Ride among older history.
+      if (url.includes("/rides/mine?") && !url.includes("selection=active")) return json(history);
       return transport(input);
     };
     const view = t.render(t.wrap(t.React.createElement(RideMinePage)));
     await view.findByText("Active Rides");
-    const headings = [...view.container.querySelectorAll(".ride-home-panel__header .eyebrow")].map(
-      (node) => node.textContent,
-    );
-    assert.equal(headings[0], "Active Rides");
-    assert.ok(headings.indexOf("My Requests") > 0);
+    const tabs = view.getAllByRole("tab").map((tab) => tab.textContent);
+    assert.deepEqual(tabs, ["My Offers0", "My Requests1+", "My Driver Responses0", "My Trips0"]);
+    // Active Rides sit above the category line, once each, with the owner's lifecycle controls.
+    const active = view.container.querySelector(".ride-active-list");
+    const tablist = view.getByRole("tablist");
+    assert.ok(active && active.compareDocumentPosition(tablist) & 4);
     assert.equal(view.getAllByText("Open Ride").length, 2);
-    assert.equal(view.queryByText(/\bMATCHED\b/), null);
-    assert.ok(view.getByText(/ACTIVE RIDE/));
+    assert.ok(view.getByText("Cancel request"));
+    assert.ok(view.getByText("Mark fulfilled"));
+
+    // Selecting a category shows only its records; the live Ride is not repeated, history is kept.
+    t.fireEvent.click(view.getByRole("tab", { name: /My Requests/ }));
+    await view.findByText("Carthage");
+    assert.equal(view.getAllByText("Tunis Airport").length, 1);
+    assert.equal(view.queryByText("No Ride offers yet."), null);
+    t.fireEvent.click(view.getByRole("tab", { name: /My Trips/ }));
+    await view.findByText("No passenger trips yet.");
+    assert.equal(view.queryByText("Carthage"), null);
+    assert.equal(view.getAllByText("Tunis Airport").length, 1);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("Active Rides load every page and clear when authorization is lost", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  Object.defineProperty(globalThis.document, "visibilityState", {
+    value: "visible",
+    configurable: true,
+  });
+  const original = globalThis.fetch;
+  let denied = false;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.pathname.includes("/rides/communities/")) return json({ items: [], nextCursor: null });
+    if (url.searchParams.get("selection") !== "active") throw new Error(`Unexpected ${url}`);
+    if (denied) return json({ error: { code: "UNAUTHENTICATED" } }, 401);
+    if (url.pathname.endsWith("/mine/responses")) return json({ items: [], nextCursor: null });
+    // The first page has more: the canonical page loader follows its cursor instead of stopping at 50.
+    const second = url.searchParams.get("requestCursor") === "page-2";
+    return json({
+      offers: { items: [], nextCursor: null },
+      requests: {
+        items: [activeRequest(second ? "request-b" : "request-a", second ? "Second" : "First")],
+        nextCursor: second ? null : "page-2",
+      },
+      participations: { items: [], nextCursor: null },
+    });
+  };
+  try {
+    const view = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    await view.findByText("First");
+    await view.findByText("Second");
+    denied = true;
+    t.act(() => {
+      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+    });
+    await t.waitFor(() => assert.equal(view.queryByText("Open Ride"), null));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("accepting a driver never leaves the owner without Open Ride, whichever read finishes", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const original = globalThis.fetch;
+  let accepted = false;
+  let activeReadFails = false;
+  let feedReads = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/whistles/contexts/"))
+      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
+    if (url.includes("/interaction"))
+      return json({ requestId: "request-1", requester, canWhistle: false, isRequester: true });
+    if (init?.method === "POST") {
+      accepted = true;
+      return json(response("ACCEPTED"));
+    }
+    if (url.includes("selection=active")) {
+      if (activeReadFails && accepted) return json({ error: { message: "down" } }, 500);
+      if (url.includes("/mine/responses?")) return json({ items: [], nextCursor: null });
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: {
+          items: accepted ? [activeRequest("request-1", "Sousse")] : [],
+          nextCursor: null,
+        },
+        participations: { items: [], nextCursor: null },
+      });
+    }
+    if (url.includes("/rides/communities/")) {
+      feedReads++;
+      return json({ items: accepted ? [] : [communityItem()], nextCursor: null });
+    }
+    return json({
+      items: [
+        {
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+      nextCursor: null,
+    });
+  };
+  try {
+    for (const failActiveRead of [false, true]) {
+      accepted = false;
+      activeReadFails = failActiveRead;
+      feedReads = 0;
+      const view = t.render(
+        t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+      );
+      t.fireEvent.click(await view.findByText("View ride request"));
+      t.fireEvent.click(await view.findByText("Accept"));
+      if (failActiveRead) {
+        // The active list could not be read: the feed is not reloaded, so the accepted card stays
+        // with its own Open Ride link until the next successful refresh.
+        const link = await view.findByText("Open Ride");
+        assert.ok(link.getAttribute("href")?.startsWith("/rides/requests/request-1"));
+        assert.equal(feedReads, 1);
+      } else {
+        // Active list first, then the feed: the Your Ride row is there when the card leaves the feed.
+        const row = await view.findByText("YOUR RIDE · PASSENGER");
+        assert.ok(row);
+        await t.waitFor(() => assert.equal(view.queryByText("View ride request"), null));
+        assert.equal(view.getAllByText("Open Ride").length, 1);
+      }
+      t.cleanup();
+    }
   } finally {
     t.cleanup();
     globalThis.fetch = original;
