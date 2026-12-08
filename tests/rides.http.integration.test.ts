@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride HTTP integration tests");
@@ -1348,6 +1349,32 @@ test("the saved pickup reaches the selected driver only through the owner's live
     ]);
     assert.equal(first.status, 200);
     assert.equal(second.status, 200);
+    const consentAt = (
+      await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+    ).meetingPointSharedAt;
+    assert.ok(consentAt);
+    // Sharing again later keeps the original consent time rather than renewing it.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 200);
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+      ).meetingPointSharedAt?.getTime(),
+      consentAt.getTime(),
+    );
+    // Only the owner may revoke: the driver, a rejected rival and a stranger are refused and the
+    // consent stays exactly as it was.
+    for (const actor of [driver, rival, stranger]) {
+      const denied = await api(actor.cookie, sharePath(requestId, chosen.id), "DELETE");
+      assert.equal(denied.status, 403, "non-owner revoke");
+      assert.equal(pickupAnywhere(await denied.text()), false);
+    }
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+      ).meetingPointSharedAt?.getTime(),
+      consentAt.getTime(),
+    );
     assert.equal(pickupAnywhere(await first.text()), false, "share response carries no pickup");
     const live = await driverState(requestId);
     assert.deepEqual(live.sharedPickup, exact);
@@ -1424,6 +1451,38 @@ test("the saved pickup reaches the selected driver only through the owner's live
         .meetingPointSharedAt,
       null,
     );
+
+    // Expiry: the Worker leaves a MATCHED Request with an ACCEPTED driver live, so the selection and the
+    // owner's consent are unchanged (never a half-expired state); an OPEN Request that expires has no
+    // ACCEPTED response and so can hold no consent.
+    const expiryId = await createRequest();
+    const expiryResponse = await respond(expiryId, driver.userId);
+    await accept(expiryId, expiryResponse.id);
+    await api(owner.cookie, sharePath(expiryId, expiryResponse.id), "PUT");
+    const openExpiryId = await createRequest();
+    const openExpiryResponse = await respond(openExpiryId, driver.userId);
+    await db.rideRequest.updateMany({
+      where: { id: { in: [expiryId, openExpiryId] } },
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+    await expireDueRides(db, new Date());
+    const matchedAfter = await db.rideRequest.findUniqueOrThrow({ where: { id: expiryId } });
+    assert.equal(matchedAfter.status, "MATCHED");
+    assert.deepEqual((await driverState(expiryId)).sharedPickup, exact);
+    const openAfter = await db.rideRequest.findUniqueOrThrow({ where: { id: openExpiryId } });
+    assert.equal(openAfter.status, "EXPIRED");
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({
+          where: { id: openExpiryResponse.id },
+        })
+      ).meetingPointSharedAt,
+      null,
+    );
+    assert.equal((await driverState(openExpiryId)).sharedPickup ?? null, null);
+    // Closing the matched one afterwards still clears consent, expiry or not.
+    assert.equal((await api(owner.cookie, `/requests/${expiryId}/cancel`, "POST")).status, 200);
+    assert.equal((await driverState(expiryId)).sharedPickup ?? null, null);
 
     // Concurrent share and cancel serialise on the Request lock: afterwards no consent outlives the
     // selection, whichever won.
