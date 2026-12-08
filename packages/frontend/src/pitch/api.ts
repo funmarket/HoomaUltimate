@@ -17,8 +17,6 @@ import type {
   PitchManagementState,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
-  PitchOperationalProfileUpdateInput,
-  ManagedPitchApprovedState,
   PitchResourceCreateInput,
   PitchResourceScheduleEntry,
   PitchResourceScheduleSummary,
@@ -160,12 +158,6 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/${encodeURIComponent(placeId)}/applications`,
         { method: "POST", body: JSON.stringify(input) },
-      ),
-    updateOperationalProfile: (placeId: string, input: PitchOperationalProfileUpdateInput) =>
-      request<ManagedPitchApprovedState>(
-        transport,
-        `/api/v1/pitch/${encodeURIComponent(placeId)}/manage`,
-        { method: "PATCH", body: JSON.stringify(input) },
       ),
     listResources: (placeId: string) =>
       request<PitchResourceSummary[]>(

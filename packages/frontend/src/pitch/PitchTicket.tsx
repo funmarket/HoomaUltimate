@@ -20,16 +20,14 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
   const images = useMemo(() => imageCandidates(item), [item]);
   const [imageIndex, setImageIndex] = useState(0);
   const cover = images[imageIndex] ?? null;
-  const hasResources = (item.resourcePricing?.activeResourceCount ?? 0) > 0;
-  const resourceStartingRate = item.resourcePricing?.startingRate;
-  const rate = hasResources
-    ? resourceStartingRate
-      ? formatPitchHourlyRate(resourceStartingRate.amountMinor, resourceStartingRate.currency)
-      : item.resourcePricing?.rates.length
-        ? "Field-specific rates"
-        : "Rates being set"
-    : formatPitchHourlyRate(item.hourlyRateMinor, item.currency);
-  const rateCurrency = hasResources ? (resourceStartingRate?.currency ?? "") : item.currency;
+  // The only public price is derived from field pricing: that is what quotes and bookings charge.
+  const resourceStartingRate = item.resourcePricing?.startingRate ?? null;
+  const rate = resourceStartingRate
+    ? formatPitchHourlyRate(resourceStartingRate.amountMinor, resourceStartingRate.currency)
+    : item.resourcePricing?.rates.length
+      ? "Field-specific rates"
+      : "Rates being set";
+  const rateCurrency = resourceStartingRate?.currency ?? "";
   const contact = item.place.phone || item.place.email || "Contact venue";
   const ownershipLabel =
     item.directorySource !== "OWNER"
@@ -71,15 +69,13 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               </div>
 
               <div className="pitch-ticket__rate">
-                <span className="pitch-ticket__rate-label">
-                  {hasResources ? "FROM RATE" : "HOURLY RATE"}
-                </span>
+                <span className="pitch-ticket__rate-label">FROM RATE</span>
                 <div className="pitch-ticket__rate-value">
                   <strong>{rate}</strong>
                   {rateCurrency ? <span>{rateCurrency}</span> : null}
                 </div>
                 <span className="pitch-ticket__rate-period">
-                  {hasResources && !resourceStartingRate ? "" : "/ hour"}
+                  {resourceStartingRate ? "/ hour" : ""}
                 </span>
                 <span className="pitch-ticket__offer">FULL PITCH RENTAL</span>
               </div>

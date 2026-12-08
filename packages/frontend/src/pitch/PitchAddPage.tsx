@@ -87,7 +87,10 @@ function pitchPricingSection(
         <span>04</span>
         <div>
           <h2>Rental price</h2>
-          <p>The hourly price that will be reviewed before this Pitch is published.</p>
+          <p>
+            The hourly price reviewed with this application. After approval, each field has its own
+            price in Manage Pitch, and customers see those field prices.
+          </p>
         </div>
       </div>
       <div className="hooma-form__grid">

@@ -28,10 +28,12 @@ test("Pitch detail follows the shared Place detail composition", () => {
   assert.match(detail, />Contact</);
   assert.match(detail, />About</);
   assert.match(detail, /View on map/);
+  // The public price comes only from field pricing, never the legacy venue-wide rate.
   assert.match(
     detail,
-    /formatPitchHourlyRate\(currentItem\.hourlyRateMinor, currentItem\.currency\)/,
+    /formatPitchHourlyRate\(startingRate\.amountMinor, startingRate\.currency\)/,
   );
+  assert.doesNotMatch(detail, /currentItem\.hourlyRateMinor/);
   assert.match(detail, /href=\{`\/pitch\/manage\?placeId=/);
   assert.doesNotMatch(detail, /pitch-detail-card/);
 });
