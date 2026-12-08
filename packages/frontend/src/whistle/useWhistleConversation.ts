@@ -131,10 +131,16 @@ export function useWhistleConversation({
       timer = setTimeout(() => void load(true).finally(schedule), delay);
     };
     schedule();
-    document.addEventListener("visibilitychange", schedule);
+    const refreshWhenActive = () => {
+      if (document.visibilityState !== "hidden") void load(true);
+      schedule();
+    };
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    window.addEventListener("focus", refreshWhenActive);
     return () => {
       stopped = true;
-      document.removeEventListener("visibilitychange", schedule);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+      window.removeEventListener("focus", refreshWhenActive);
       if (timer) clearTimeout(timer);
     };
   }, [enabled, hasActivity, load, poll]);

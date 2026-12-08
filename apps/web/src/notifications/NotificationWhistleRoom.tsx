@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import {
   createProfileApi,
   useHoomaFrontend,
@@ -18,7 +18,6 @@ export function NotificationWhistleRoom({
   readonly onClose: () => void;
   readonly replyUsername?: string;
 }) {
-  const [showHistory, setShowHistory] = useState(!replyUsername);
   const { api, transport } = useHoomaFrontend();
   const profile = useMemo(() => createProfileApi(transport), [transport]);
   const list = useCallback(
@@ -41,6 +40,7 @@ export function NotificationWhistleRoom({
     error,
     sending,
     authorized,
+    load,
     loadOlder,
     submit,
   } = useWhistleConversation({
@@ -64,6 +64,24 @@ export function NotificationWhistleRoom({
       {error ? (
         <p role="alert">{authorized ? error : "This Whistle conversation is unavailable."}</p>
       ) : null}
+      {error ? (
+        <button
+          className="hooma-notification-refresh"
+          type="button"
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          Retry conversation
+        </button>
+      ) : null}
+      <WhistleRoom
+        items={feed.items}
+        loading={loading}
+        emptyText="No Whistles are available in this conversation."
+        hasOlder={Boolean(feed.nextCursor)}
+        loadingOlder={loadingOlder}
+        onLoadOlder={() => void loadOlder()}
+      />
       {replyUsername && authorized ? (
         <WhistleComposer
           label="Reply to this conversation"
@@ -74,26 +92,6 @@ export function NotificationWhistleRoom({
           sending={sending}
           remaining={feed.remainingToday}
           variant="direct"
-        />
-      ) : null}
-      {replyUsername ? (
-        <button
-          className="hooma-notification-refresh"
-          type="button"
-          aria-expanded={showHistory}
-          onClick={() => setShowHistory((current) => !current)}
-        >
-          {showHistory ? "Hide conversation" : "Open conversation"}
-        </button>
-      ) : null}
-      {showHistory ? (
-        <WhistleRoom
-          items={feed.items}
-          loading={loading}
-          emptyText="No Whistles are available in this conversation."
-          hasOlder={Boolean(feed.nextCursor)}
-          loadingOlder={loadingOlder}
-          onLoadOlder={() => void loadOlder()}
         />
       ) : null}
     </section>

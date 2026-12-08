@@ -226,11 +226,13 @@ export function UserNotificationControl({
     const refreshIfVisible = () => {
       if (document.visibilityState === "visible") void load(generation);
     };
-    const timer = window.setInterval(() => void load(generation), 30_000);
+    const timer = window.setInterval(refreshIfVisible, 30_000);
     document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
       if (requestGeneration.current === generation) requestGeneration.current += 1;
     };
   }, [api, enabled]);
@@ -322,7 +324,7 @@ export function UserNotificationControl({
     }
   }
 
-  async function openWhistle(item: UserNotificationItem, reply = false) {
+  async function openWhistle(item: UserNotificationItem) {
     if (pendingWhistleAction.current) return;
     setActionError("");
     setConversation(null);
@@ -335,7 +337,7 @@ export function UserNotificationControl({
       setConversation({
         notificationId: item.id,
         expiresAt: action.expiresAt,
-        ...(reply && action.conversation.kind === "USER_DIRECT"
+        ...(action.conversation.kind === "USER_DIRECT"
           ? { replyUsername: action.conversation.username }
           : {}),
       });
@@ -524,7 +526,7 @@ export function UserNotificationControl({
                   recoveryResolved={recoveryResolved.current.has(item.id)}
                   onSelect={() => void selectNotification(item)}
                   onOpen={() => void openWhistle(item)}
-                  onReply={() => void openWhistle(item, true)}
+                  onReply={() => void openWhistle(item)}
                 />
               ))
             ) : (
