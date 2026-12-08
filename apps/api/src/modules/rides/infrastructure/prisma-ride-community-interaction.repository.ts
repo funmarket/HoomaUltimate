@@ -9,11 +9,13 @@ export class PrismaRideCommunityInteractionRepository implements RideCommunityIn
   constructor(private readonly db: PrismaClient) {}
 
   async getActiveCommunityRequest(input: {
+    readonly viewerUserId: string;
     readonly communityId: string;
     readonly requestId: string;
   }): Promise<RideCommunityInteractionRecord | null> {
     const row = await this.db.rideRequest.findFirst({
       where: communityRequestAudienceWhere({
+        viewerUserId: input.viewerUserId,
         communityId: input.communityId,
         rideRequestId: input.requestId,
       }),

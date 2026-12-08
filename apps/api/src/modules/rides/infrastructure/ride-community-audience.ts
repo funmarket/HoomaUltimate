@@ -28,6 +28,10 @@ export async function isActiveCommunityMember(
   return membership !== null;
 }
 
+function activeMemberOf(userId: string): Prisma.CommunityWhereInput {
+  return { memberships: { some: { userId, leftAt: null } } };
+}
+
 /** A Community both Users currently belong to: active, with an active membership for each. */
 export function activeSharedCommunityWhere(input: {
   readonly viewerUserId: string;
@@ -35,10 +39,7 @@ export function activeSharedCommunityWhere(input: {
 }): Prisma.CommunityWhereInput {
   return {
     status: "ACTIVE",
-    AND: [
-      { memberships: { some: { userId: input.viewerUserId, leftAt: null } } },
-      { memberships: { some: { userId: input.requesterUserId, leftAt: null } } },
-    ],
+    AND: [activeMemberOf(input.viewerUserId), activeMemberOf(input.requesterUserId)],
   };
 }
 
@@ -50,20 +51,16 @@ export function activeSharedCommunityWhere(input: {
  *
  * - `communityId` fixes the Community (selected Community page); otherwise any targeted one qualifies.
  * - `rideRequestId` selects one Request; a list leaves it out and relies on `communityId`.
- * - `viewerUserId` is left out only where the caller has already authorised the viewer separately
- *   (the Community interaction read); the requester and targeting conditions still apply.
  */
 export function communityRequestAudienceWhere(input: {
-  readonly viewerUserId?: string;
+  readonly viewerUserId: string;
   readonly rideRequestId?: string;
   readonly communityId?: string;
 }): Prisma.RideRequestWhereInput {
   if (!input.rideRequestId && !input.communityId) {
     throw new Error("A Community audience rule needs a Request or a Community");
   }
-  const viewerMember = input.viewerUserId
-    ? { memberships: { some: { userId: input.viewerUserId, leftAt: null } } }
-    : {};
+  const viewerMember = activeMemberOf(input.viewerUserId);
   return {
     ...(input.rideRequestId ? { id: input.rideRequestId } : {}),
     audienceScope: "COMMUNITY",

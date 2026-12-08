@@ -27,7 +27,11 @@ export class RideCommunityInteractionService {
       );
     }
 
-    const record = await this.repository.getActiveCommunityRequest({ communityId, requestId });
+    const record = await this.repository.getActiveCommunityRequest({
+      viewerUserId,
+      communityId,
+      requestId,
+    });
     if (!record) {
       throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
     }

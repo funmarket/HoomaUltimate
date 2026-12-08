@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/infrastructure/ride-community-audience.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -395,6 +396,21 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     const rideRequest = (await created.json()) as { id: string };
     createdRideRequestIds.push(rideRequest.id);
 
+    // A driver-selection Request accepts driver responses through the real submission path.
+    await db.rideRequest.update({
+      where: { id: rideRequest.id },
+      data: { matchDayLeg: "TO_GAME" },
+    });
+    const respond = (cookie: string) =>
+      fetch(`${base}/api/v1/rides/requests/${rideRequest.id}/responses`, {
+        method: "POST",
+        headers: headers(cookie),
+      });
+    const savedResponses = (driverUserId: string) =>
+      db.rideRequestDriverResponse.count({
+        where: { rideRequestId: rideRequest.id, driverUserId },
+      });
+
     const whistle = (userId: string) =>
       container.rideService.requireWhistleRead(userId, rideRequest.id).then(
         () => true,
@@ -421,6 +437,26 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     assert.equal(await whistle(inA.userId), true);
     assert.equal(await whistle(inB.userId), true);
     assert.equal(await responseRule(inA.userId), true);
+    // A driver sharing no Community with the requester is denied and nothing is saved; a member of a
+    // shared Community responds once.
+    assert.equal((await respond(stranger.cookie)).status, 403);
+    assert.equal(await savedResponses(stranger.userId), 0);
+    assert.equal((await respond(inB.cookie)).status, 201);
+    assert.equal(await savedResponses(inB.userId), 1);
+    // The Community interaction read enforces the actual viewer's membership itself.
+    const interactions = new PrismaRideCommunityInteractionRepository(db);
+    const interactionFor = (viewerUserId: string, communityId: string) =>
+      interactions.getActiveCommunityRequest({
+        viewerUserId,
+        communityId,
+        requestId: rideRequest.id,
+      });
+    assert.equal(
+      (await interactionFor(inB.userId, communityB.id))?.requesterUserId,
+      requester.userId,
+    );
+    assert.equal(await interactionFor(stranger.userId, communityB.id), null);
+    assert.equal(await interactionFor(inA.userId, communityB.id), null);
     // Membership in a targeted Community the Request was not shared into is not access.
     assert.equal(await detailStatus(inA.cookie, communityB.id), 404);
     assert.equal(await whistle(stranger.userId), false);
@@ -438,6 +474,8 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     assert.equal(await responseRule(inA.userId), false);
     assert.equal(await whistle(inB.userId), true);
     assert.equal(await responseRule(inB.userId), true);
+    assert.equal((await respond(inA.cookie)).status, 403);
+    assert.equal(await savedResponses(inA.userId), 0);
 
     // Viewer withdrawal from the shared Community removes access.
     await db.communityMembership.updateMany({

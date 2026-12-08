@@ -10,7 +10,9 @@ function serviceFor(input: {
   readonly requesterUserId?: string | null;
 }) {
   const repository: RideCommunityInteractionRepository = {
-    async getActiveCommunityRequest() {
+    async getActiveCommunityRequest(query) {
+      // The read itself enforces the viewer's membership, not only the service check before it.
+      assert.equal(query.viewerUserId, "viewer-1");
       return input.requesterUserId ? { requesterUserId: input.requesterUserId } : null;
     },
   };
