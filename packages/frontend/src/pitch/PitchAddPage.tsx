@@ -8,7 +8,11 @@ import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
 import { pitchRateToMinor } from "./pricing";
 import { detectedVenueLocation } from "../places/venue-timezone";
-import { PitchRegistrationTimeZone } from "./PitchRegistrationTimeZone";
+import {
+  PitchRegistrationTimeZone,
+  initialZoneDraft,
+  resolveRegistrationZone,
+} from "./PitchRegistrationTimeZone";
 
 const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
@@ -140,10 +144,17 @@ export function PitchAddPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const detectedZone = useMemo(detectedVenueLocation, []);
-  const [venueZone, setVenueZone] = useState(detectedZone);
+  const [zoneDraft, setZoneDraft] = useState(() => initialZoneDraft(detectedZone));
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
+    // One value feeds both the displayed zone and the payload; a half-typed correction blocks the
+    // submission instead of silently dropping or altering the zone.
+    const venueZone = submissionOrigin === "OWNER" ? resolveRegistrationZone(zoneDraft) : null;
+    if (venueZone === "invalid") {
+      setError("Enter a valid venue country code and IANA time zone, or clear both.");
+      return;
+    }
     setPending(true);
     setError("");
     try {
@@ -151,7 +162,7 @@ export function PitchAddPage() {
         place: { ...place, submissionOrigin },
         pitch: { hourlyRateMinor: pitchRateToMinor(Number(hourlyRate), currency), currency },
         // Only an owner registration carries the venue zone, and only as the owner confirmed it.
-        ...(submissionOrigin === "OWNER" && venueZone ? { venueLocation: venueZone } : {}),
+        ...(venueZone ? { venueLocation: venueZone } : {}),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);
@@ -227,7 +238,11 @@ export function PitchAddPage() {
             <>
               {pitchPricingSection(hourlyRate, currency, setHourlyRate, setCurrency)}
               {submissionOrigin === "OWNER" ? (
-                <PitchRegistrationTimeZone detected={detectedZone} onChange={setVenueZone} />
+                <PitchRegistrationTimeZone
+                  detected={detectedZone}
+                  draft={zoneDraft}
+                  onChange={setZoneDraft}
+                />
               ) : null}
             </>
           }

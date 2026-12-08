@@ -319,3 +319,65 @@ test("a UTC device, an unreliable zone or a FanHub submission sends no venue zon
     }
   });
 });
+
+test("the registration zone is one value: labelled by origin, kept across Owner/FanHub switches, and what is shown is what is sent", async () => {
+  await withDeviceZone("Africa/Tunis", async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      assert.ok(page.view.getByText(/detected from this device/));
+      page.fireEvent.click(page.view.getByRole("button", { name: "Change" }));
+      page.fireEvent.change(page.view.getByLabelText("Country code"), { target: { value: "fr" } });
+      page.fireEvent.change(page.view.getByLabelText("IANA time zone"), {
+        target: { value: "Europe/Paris" },
+      });
+      assert.ok(page.view.getByText(/set by you/));
+      assert.equal(page.view.queryByText(/detected from this device\. Bookings/), null);
+
+      // Switching source and back must not reset or fork the value.
+      page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
+      assert.equal(page.view.queryByLabelText("IANA time zone"), null);
+      page.fireEvent.click(page.view.getByRole("tab", { name: "By Owner" }));
+      assert.equal(
+        (page.view.getByLabelText("IANA time zone") as HTMLInputElement).value,
+        "Europe/Paris",
+      );
+      assert.ok(page.view.getByText(/set by you/));
+
+      await fillAndSubmit(page);
+      await page.waitFor(() =>
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+      );
+      const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+      assert.deepEqual((post?.body as { venueLocation: unknown }).venueLocation, {
+        countryCode: "FR",
+        timezone: "Europe/Paris",
+      });
+    } finally {
+      page.close();
+    }
+  });
+});
+
+test("an invalid zone correction blocks the submission instead of dropping or altering the zone", async () => {
+  await withDeviceZone("Africa/Tunis", async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      page.fireEvent.click(page.view.getByRole("button", { name: "Change" }));
+      page.fireEvent.change(page.view.getByLabelText("IANA time zone"), {
+        target: { value: "Mars/Olympus" },
+      });
+      assert.ok(page.view.getByRole("alert"));
+      await fillAndSubmit(page);
+      assert.ok(page.view.getByText(/Enter a valid venue country code/));
+      assert.equal(
+        page.calls.some((call) => call.path === "/api/v1/pitch/suggestions"),
+        false,
+      );
+      // Restoring the detected value makes the registration submittable again.
+      page.fireEvent.click(page.view.getByRole("button", { name: /Use Africa\/Tunis detected/ }));
+      assert.ok(page.view.getByText(/detected from this device/));
+    } finally {
+      page.close();
+    }
+  });
+});

@@ -715,7 +715,10 @@ calendars. Generic detection, IANA validation and region candidates live in the 
 resolver); Places-specific country validation lives in `packages/frontend/src/places/venue-timezone.ts`.
 Limit: the device zone cannot be checked against the chosen map point (the geocoder returns no
 country and no coordinate-to-zone data exists), so the owner's confirmation is the contradiction
-check.
+check. The registration zone is one controlled value owned by the Add Pitch page, labelled
+"detected from this device" or "set by you", and an invalid correction blocks submission rather
+than being dropped. Verifying a venue's zone against its map point is a future shared Maps/Places
+dependency, not part of P5.
 
 **Reason:** The time zone is a fact the system can detect; asking for it adds friction and errors,
 while treating the viewer's device as the booking authority would break bookings across countries.
