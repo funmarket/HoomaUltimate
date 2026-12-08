@@ -4,8 +4,12 @@ import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient, type PrismaClient } from "@hooma/database";
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
+import { MODERATION_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/moderation-notification";
+import { PrismaIdentityAdminRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-identity-admin.repository.js";
+import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaWhistleRepository } from "../apps/api/src/modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
+import { createModerationNotificationHandler } from "../apps/worker/src/notifications/moderation-notification.js";
 import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
 import { OutboxRepository } from "../apps/worker/src/outbox/outbox.repository.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
@@ -460,6 +464,85 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
       });
     await db.whistleMetadata.deleteMany({
       where: { authorUserId: { in: [actor.id, recipient.id] } },
+    });
+    await db.user.deleteMany({ where: { id: { in: [actor.id, recipient.id] } } });
+  }
+});
+
+test("moderation sanction and clear intents are transactional and idempotently delivered", async () => {
+  const [actor, recipient] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const repository = new PrismaIdentityAdminRepository(db, new PrismaAuditWriter(db));
+  const sanctionId = crypto.randomUUID();
+  const createdAt = new Date();
+  const handler = createModerationNotificationHandler(db);
+
+  try {
+    await repository.issueUserSanction({
+      sanctionId,
+      actorUserId: actor.id,
+      targetUserId: recipient.id,
+      actionType: "READ_ONLY",
+      notificationType: "MODERATION_READ_ONLY",
+      reason: "private moderation reason",
+      expiresAt: null,
+      createdAt,
+    });
+    const issuedIntent = await db.outboxEvent.findFirstOrThrow({
+      where: {
+        topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+        aggregateId: sanctionId,
+      },
+    });
+    assert.equal(JSON.stringify(issuedIntent.payload).includes("private moderation reason"), false);
+    await handler({
+      id: issuedIntent.id,
+      topic: issuedIntent.topic,
+      payload: issuedIntent.payload,
+    });
+    await handler({
+      id: issuedIntent.id,
+      topic: issuedIntent.topic,
+      payload: issuedIntent.payload,
+    });
+    assert.equal(
+      await db.userNotification.count({ where: { sanctionId, type: "MODERATION_READ_ONLY" } }),
+      1,
+    );
+
+    const clearedAt = await repository.clearUserSanction({
+      actorUserId: actor.id,
+      targetUserId: recipient.id,
+      sanctionId,
+      reason: "appeal accepted",
+      notificationType: "MODERATION_SANCTION_CLEARED",
+    });
+    assert.ok(clearedAt);
+    const clearIntent = await db.outboxEvent.findFirstOrThrow({
+      where: {
+        topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+        aggregateId: sanctionId,
+        payload: { path: ["type"], equals: "MODERATION_SANCTION_CLEARED" },
+      },
+    });
+    await handler({ id: clearIntent.id, topic: clearIntent.topic, payload: clearIntent.payload });
+    assert.equal(
+      await db.userNotification.count({
+        where: { sanctionId, type: "MODERATION_SANCTION_CLEARED", recipientUserId: recipient.id },
+      }),
+      1,
+    );
+    assert.equal(
+      await db.auditLog.count({
+        where: { entityId: recipient.id, action: "USER_SANCTION_READ_ONLY" },
+      }),
+      1,
+    );
+  } finally {
+    await db.outboxEvent.deleteMany({
+      where: { topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC, aggregateId: sanctionId },
     });
     await db.user.deleteMany({ where: { id: { in: [actor.id, recipient.id] } } });
   }
