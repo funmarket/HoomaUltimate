@@ -653,3 +653,8 @@ p.hooma-now__state,
     transition: none;
   }
 }
+
+/* The member's own Active Ride entry sits above the live feed with the feed's own rhythm. */
+.hooma-now > .ride-active-list {
+  margin: 0 0 12px;
+}

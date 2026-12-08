@@ -102,6 +102,11 @@ export const rideMineResponseListSchema = z.object({
 export const rideMineResponseQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   responseCursor: idSchema.optional(),
+  /**
+   * `active` narrows the list to live accepted Rides (a driver-selection Request that is MATCHED), so
+   * a participant's open Rides are found directly rather than by paging through history.
+   */
+  selection: z.literal("active").optional(),
 });
 
 export type RideRequestResponseStatus = z.infer<typeof rideRequestResponseStatusSchema>;
