@@ -287,3 +287,33 @@ export function CarIcon(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function FilterIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M3.5 7h8M16.5 7h4M3.5 12h3M11.5 12h9M3.5 17h10M18.5 17h2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="14" cy="7" r="2.3" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="9" cy="12" r="2.3" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="16" cy="17" r="2.3" stroke="currentColor" strokeWidth="1.7" />
+    </SvgIcon>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="m6 9 6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}

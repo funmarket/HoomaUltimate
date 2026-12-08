@@ -239,7 +239,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const identityAdminService = new IdentityAdminService(
     new PrismaIdentityAdminRepository(database, new PrismaAuditWriter(database)),
     platformAdminService,
-    userNotificationService,
   );
 
   const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database));

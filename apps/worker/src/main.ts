@@ -1,6 +1,10 @@
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createWhistleNotificationHandler } from "./notifications/whistle-notification.js";
 import {
+  createModerationNotificationHandler,
+  MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+} from "./notifications/moderation-notification.js";
+import {
   ATHLETES_CALENDAR_MEDIA_RECONCILE_TOPIC,
   ATHLETES_IDENTITY_MEDIA_RECONCILE_TOPIC,
   ATHLETES_PHOTO_RECONCILE_TOPIC,
@@ -96,6 +100,10 @@ const outboxHandlers = new Map<string, OutboxHandler>();
 outboxHandlers.set(
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   createWhistleNotificationHandler(database),
+);
+outboxHandlers.set(
+  MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+  createModerationNotificationHandler(database),
 );
 outboxHandlers.set(
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
