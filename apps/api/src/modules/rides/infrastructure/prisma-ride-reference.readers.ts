@@ -13,6 +13,7 @@ import type {
 } from "../application/ride-reference.readers.js";
 import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
 import {
+  hasPrivateVenue,
   isEligibleDestinationPlace,
   isPublicDestinationEvent,
   publicMapLocation,
@@ -109,7 +110,12 @@ export class PrismaRideReferenceReader
             customDestinationLongitude: true,
             destinationPlace: { select: location },
             destinationEvent: {
-              select: { title: true, status: true, place: { select: location } },
+              select: {
+                title: true,
+                status: true,
+                playDetails: { select: { visibility: true } },
+                place: { select: location },
+              },
             },
           },
         });
@@ -128,7 +134,8 @@ export class PrismaRideReferenceReader
         const event = offer.destinationEvent;
         const eventEligible = !event || isPublicDestinationEvent(event.status);
         const place = event ? event.place : offer.destinationPlace;
-        const placeEligible = isEligibleDestinationPlace(place);
+        const placeEligible =
+          !(event && hasPrivateVenue(event)) && isEligibleDestinationPlace(place);
         const destinationLabel = event
           ? eventEligible
             ? event.title
