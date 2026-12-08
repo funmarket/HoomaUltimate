@@ -40,6 +40,8 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   // Only the newest read may apply: a response that resolves after a newer read, a sign-out or an
   // unmount describes an account that is no longer current and must not restore it.
   const readSequence = useRef(0);
+  // Whose authority (managed teams, platform access) the state currently holds.
+  const authorityOwner = useRef<string | null>(null);
 
   async function refresh(): Promise<boolean> {
     const read = ++readSequence.current;
@@ -49,6 +51,13 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     try {
       const currentUser = await api.identity.meOptional();
       if (!isCurrent()) return true;
+      // Authority belongs to one account: a different identity starts without the previous one's
+      // teams or platform access until its own reads settle.
+      if (authorityOwner.current !== (currentUser?.id ?? null)) {
+        authorityOwner.current = currentUser?.id ?? null;
+        setManagedTeams([]);
+        setHasPlatformControlAccess(false);
+      }
       setMe(currentUser);
       if (!currentUser) {
         setManagedTeams([]);
@@ -86,6 +95,7 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
 
   function endSession() {
     readSequence.current++;
+    authorityOwner.current = null;
     setLoading(false);
     setMe(null);
     setManagedTeams([]);

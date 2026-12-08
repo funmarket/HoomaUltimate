@@ -9,6 +9,7 @@ import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
 import { RideRequestResponsePanel } from "../rides/RideRequestResponses";
 import { ActiveRideRow } from "../rides/ActiveRideRow";
+import { HoomaApiError } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import { nextRideDiscoveryRefreshDelay } from "../rides/ride-discovery-refresh";
 import { useActiveRides } from "../rides/useActiveRides";
@@ -23,6 +24,14 @@ import { createDiscoveryApi } from "./api";
 
 function messageFrom(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unable to load live activity";
+}
+
+function isAccessDenied(reason: unknown): boolean {
+  return (
+    reason instanceof HoomaApiError &&
+    ((reason.status === 401 && reason.code === "AUTH_REQUIRED") ||
+      (reason.status === 403 && reason.code === "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN"))
+  );
 }
 
 function filterLiveRideItems(
@@ -375,7 +384,12 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
         setRideItems(filterLiveRideItems(response.items));
         setError("");
       } catch (reason) {
-        if (isCurrent()) setError(protectedError(reason, "Unable to load HOOMA NOW"));
+        if (isCurrent()) {
+          // A refusal is definitive: nothing the member is no longer allowed to see may stay on screen.
+          // A network or server fault is transient and keeps the last known feed.
+          if (isAccessDenied(reason)) setRideItems([]);
+          setError(protectedError(reason, "Unable to load HOOMA NOW"));
+        }
       } finally {
         if (isCurrent()) setLoading(false);
       }

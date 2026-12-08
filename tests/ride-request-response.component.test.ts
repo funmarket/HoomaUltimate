@@ -1562,3 +1562,59 @@ test("an accept confirmed for a previous identity cannot touch the current accou
     globalThis.fetch = original;
   }
 });
+
+test("an explicit access denial clears the Community feed at once, while a transient fault keeps it", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  Object.defineProperty(globalThis.document, "visibilityState", {
+    value: "visible",
+    configurable: true,
+  });
+  const original = globalThis.fetch;
+  type Outcome = "ok" | "revoked" | "signed-out" | "fault";
+  let outcome: Outcome = "ok";
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("selection=active")) return json({ items: [], nextCursor: null });
+    if (url.includes("/rides/communities/")) {
+      if (outcome === "revoked")
+        return json(
+          { error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN", message: "no" } },
+          403,
+        );
+      if (outcome === "signed-out")
+        return json({ error: { code: "AUTH_REQUIRED", message: "sign in" } }, 401);
+      if (outcome === "fault") return json({ error: { message: "down" } }, 500);
+      return json({ items: [communityItem()], nextCursor: null });
+    }
+    throw new Error(`Unexpected ${url}`);
+  };
+  const poll = () =>
+    t.act(() => {
+      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+    });
+  try {
+    for (const denial of ["revoked", "signed-out"] as const) {
+      outcome = "ok";
+      const view = t.render(
+        t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+      );
+      await view.findByText("View ride request");
+      // A transient fault keeps the last known feed (and says the refresh paused)...
+      outcome = "fault";
+      poll();
+      await view.findByText(/Live refresh paused/);
+      assert.ok(view.queryByText("View ride request"));
+      // ...but an explicit denial leaves no restricted advertisement on screen.
+      outcome = denial;
+      poll();
+      await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
+      t.cleanup();
+    }
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});

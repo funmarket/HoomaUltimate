@@ -99,3 +99,102 @@ test("a delayed account read can never restore an account that has since signed 
     globalThis.fetch = original;
   }
 });
+
+test("a new identity never inherits the previous account's authority while its own is still loading", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  let user = member("account-a");
+  let managed: unknown[] = [{ id: "team-a" }];
+  let releaseAuthority: () => void = () => undefined;
+  let hold: Promise<void> | null = null;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.endsWith("/api/public/v1/auth/session")) return json(user);
+    if (hold) await hold;
+    if (url.includes("/teams/managed")) return json(managed);
+    if (url.includes("/admin/access"))
+      return json({ isPlatformOwner: user.id === "account-a", managerCapabilities: [] });
+    throw new Error(`Unexpected ${url}`);
+  };
+  const seen: string[] = [];
+  let account: ReturnType<typeof t.useAccount> | null = null;
+  function Probe() {
+    account = t.useAccount();
+    seen.push(
+      `${account.me?.id ?? "nobody"}|teams=${account.managedTeams.length}|control=${account.hasPlatformControlAccess}`,
+    );
+    return null;
+  }
+  try {
+    t.render(
+      t.React.createElement(
+        t.HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        t.React.createElement(t.AccountProvider, null, t.React.createElement(Probe)),
+      ),
+    );
+    await t.waitFor(() => assert.ok(seen.at(-1) === "account-a|teams=1|control=true"));
+
+    // The session now belongs to account B; B's authority reads are slow.
+    user = member("account-b");
+    managed = [];
+    hold = new Promise<void>((resolve) => (releaseAuthority = resolve));
+    seen.length = 0;
+    t.act(() => void account!.refresh());
+    await t.waitFor(() => assert.ok(seen.some((state) => state.startsWith("account-b"))));
+    // No state exposes account B with account A's teams or platform control.
+    assert.ok(
+      seen
+        .filter((state) => state.startsWith("account-b"))
+        .every((s) => s === "account-b|teams=0|control=false"),
+      seen.join(" ; "),
+    );
+    await t.act(async () => releaseAuthority());
+    await t.waitFor(() => assert.ok(seen.at(-1) === "account-b|teams=0|control=false"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a pending account read that resolves after unmount applies nothing", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  let release: (user: unknown) => void = () => undefined;
+  const requests: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    requests.push(url);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.endsWith("/api/public/v1/auth/session"))
+      return new Promise<Response>((resolve) => (release = (u) => resolve(json(u))));
+    return json([]);
+  };
+  const states: string[] = [];
+  function Probe() {
+    const { me } = t.useAccount();
+    states.push(me?.id ?? "nobody");
+    return null;
+  }
+  try {
+    const view = t.render(
+      t.React.createElement(
+        t.HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        t.React.createElement(t.AccountProvider, null, t.React.createElement(Probe)),
+      ),
+    );
+    await t.waitFor(() => assert.ok(typeof release === "function"));
+    view.unmount();
+    const before = requests.length;
+    await t.act(async () => release(member("account-a")));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // An applied read would go on to load that account's teams and platform access.
+    assert.deepEqual(requests.slice(before), []);
+    assert.ok(!states.includes("account-a"));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
