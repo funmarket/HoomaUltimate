@@ -434,6 +434,7 @@
   }
 }
 
+
 .pitch-ticket {
   min-width: 0;
   container-type: inline-size;
@@ -449,9 +450,8 @@
 .pitch-ticket__paper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(72px, 20cqw, 198px);
-  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
-  aspect-ratio: 1.52 / 1;
+  min-height: clamp(240px, 65.5cqw, 630px);
   margin-bottom: 5px;
   overflow: hidden;
   border: 3px solid #d5a02b;
@@ -464,22 +464,20 @@
 .pitch-ticket__information {
   display: grid;
   min-width: 0;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
 }
 
 .pitch-ticket__main {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   min-width: 0;
-  min-height: 0;
+  min-height: clamp(140px, 40.5cqw, 390px);
   align-items: stretch;
 }
 
 .pitch-ticket__identity {
   display: grid;
   min-width: 0;
-  min-height: 0;
   align-content: start;
   gap: clamp(4px, 1.5cqw, 14px);
   padding: clamp(10px, 4.1cqw, 40px) clamp(8px, 3cqw, 28px);
@@ -515,25 +513,26 @@
 
 .pitch-ticket__name-wrap {
   min-width: 0;
-  overflow: hidden;
 }
 
 .pitch-ticket__name {
   display: block;
-  width: 100%;
-  overflow: hidden;
+  min-width: 0;
+  margin: 0;
   color: #120d06;
   font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.2rem, 7.2cqw, 4.375rem);
   font-weight: 900;
-  line-height: 0.95;
+  line-height: 0.98;
   letter-spacing: -0.04em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   -webkit-text-stroke: 0.7px currentColor;
 }
 
 .pitch-ticket__location {
   color: #4d3412;
   letter-spacing: 0.12em;
+  overflow-wrap: anywhere;
 }
 
 .pitch-ticket__ownership {
@@ -553,7 +552,14 @@
   font-style: italic;
   font-weight: 800;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.pitch-ticket__ownership--pending {
+  border-color: rgba(109, 76, 32, 0.4);
+  background: rgba(109, 76, 32, 0.08);
+  color: #6d4c20;
+  font-style: normal;
 }
 
 .pitch-ticket__ownership svg {
@@ -570,12 +576,11 @@
 .pitch-ticket__rate {
   display: grid;
   min-width: 0;
-  min-height: 0;
   align-content: start;
   justify-items: start;
   gap: clamp(1px, 0.35cqw, 4px);
   margin: clamp(8px, 1.8cqw, 18px) 0 clamp(6px, 1.3cqw, 12px);
-  padding: clamp(4px, 1.4cqw, 14px) clamp(6px, 2.4cqw, 24px);
+  padding: clamp(4px, 1.4cqw, 14px) clamp(6px, 1.8cqw, 18px);
   border-left: 1.5px solid #b27a1e;
 }
 
@@ -589,16 +594,19 @@
 .pitch-ticket__rate-value {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: clamp(3px, 0.8cqw, 8px);
 }
 
 .pitch-ticket__rate-value strong {
   min-width: 0;
+  max-width: 100%;
   color: #173f27;
   font-size: clamp(1.7rem, 9.8cqw, 5.8rem);
   font-weight: 950;
   line-height: 0.95;
+  overflow-wrap: anywhere;
   -webkit-text-stroke: 0.5px currentColor;
 }
 
@@ -643,7 +651,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   min-width: 0;
-  min-height: 0;
+  min-height: clamp(100px, 25cqw, 240px);
   margin: 0 clamp(7px, 2cqw, 19px) clamp(5px, 1cqw, 10px);
   border-top: 1.5px solid #c58a28;
 }
@@ -651,7 +659,6 @@
 .pitch-ticket__facts div {
   display: grid;
   min-width: 0;
-  min-height: 0;
   align-content: start;
   gap: clamp(3px, 0.8cqw, 8px);
   padding: clamp(6px, 2cqw, 19px) clamp(5px, 1.8cqw, 17px);
@@ -721,7 +728,7 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  object-fit: cover;
+  object-fit: contain;
   background: #030303;
 }
 
@@ -740,7 +747,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: transparent;
+  background: #070707;
   box-shadow: 0 0 0 4px #000;
 }
 
