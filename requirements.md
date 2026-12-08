@@ -320,6 +320,17 @@ Text and controls remain native frontend elements; one local decorative
 turf asset supplies only the background. Existing availability states, pricing and booking links
 retain their owning behavior.
 
+Customer and owner monthly Pitch calendars use the approved rounded month frame, compact
+previous/month/next/Today navigation, outlined date cells and an adjacent selected-day panel.
+Customer selection uses the positive palette role; owner selection uses the information role
+with a clear outline. Owner month summary cards show totals of the existing server-provided
+available, reserved, blocked and completed **slots**, never invented day counts or planning data.
+Existing paid/unpaid/free status distinctions remain available through the legend and accessible
+day labels. The owner retains the actual phone-reservation/block action and empty-schedule
+message; the illustrative Add plan/Manage date actions do not create another calendar mechanism.
+Dates, venue timezones, loading, availability, field selection, mutations and booking links retain
+their existing authority and behavior. The approved ticket and reservation-slot artwork is preserved.
+
 ## 3.4 Telegram experience
 
 Even though Web and Telegram currently share the HOOMA frontend tree, Telegram must still behave as a genuine Mini App where relevant:

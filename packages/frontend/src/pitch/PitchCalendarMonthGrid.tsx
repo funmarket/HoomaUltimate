@@ -1,4 +1,5 @@
 import type { PitchOwnerCalendarMonth, PitchPublicCalendarMonth } from "@hooma/contracts/pitch";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import {
   pitchCalendarDateLabel,
   pitchCalendarMonthCells,
@@ -36,8 +37,38 @@ export function PitchCalendarMonthGrid({
 }: Props) {
   const summaries = new Map(monthData?.days.map((item) => [item.date, item]) ?? []);
   const cells = pitchCalendarMonthCells(month);
+  const ownerMonth =
+    audience === "OWNER" &&
+    monthData &&
+    "bookable" in monthData &&
+    monthData.month === month &&
+    !loading
+      ? monthData
+      : null;
+  const monthTotals = [
+    {
+      label: "Available",
+      marker: "is-available",
+      value: ownerMonth?.days.reduce((sum, day) => sum + day.availableCount, 0),
+    },
+    {
+      label: "Reserved",
+      marker: "is-paid",
+      value: ownerMonth?.days.reduce((sum, day) => sum + day.reservedCount, 0),
+    },
+    {
+      label: "Blocked",
+      marker: "is-blocked",
+      value: ownerMonth?.days.reduce((sum, day) => sum + day.blockedCount, 0),
+    },
+    {
+      label: "Completed",
+      marker: "is-completed",
+      value: ownerMonth?.days.reduce((sum, day) => sum + day.completedCount, 0),
+    },
+  ];
   return (
-    <>
+    <div className={`pitch-calendar-month pitch-calendar-month--${audience.toLowerCase()}`}>
       <div className="pitch-owner-calendar__toolbar" aria-label="Calendar navigation">
         <button
           type="button"
@@ -166,7 +197,11 @@ export function PitchCalendarMonthGrid({
                 <span>{dateNumber(date)}</span>
                 <span className="pitch-owner-calendar__markers" aria-hidden="true">
                   {markers.map((marker) => (
-                    <i className={`pitch-owner-calendar__marker ${marker}`} key={marker} />
+                    <i className={`pitch-owner-calendar__marker ${marker}`} key={marker}>
+                      {ownerDay && (marker === "is-paid" || marker === "is-unpaid") ? (
+                        <CalendarIcon size={14} />
+                      ) : null}
+                    </i>
                   ))}
                 </span>
                 <small>
@@ -191,11 +226,24 @@ export function PitchCalendarMonthGrid({
           );
         })}
       </div>
+      {audience === "OWNER" ? (
+        <dl className="pitch-calendar-month__totals" aria-label="Monthly slot totals">
+          {monthTotals.map((item) => (
+            <div key={item.label}>
+              <dt>
+                <i className={`pitch-owner-calendar__marker ${item.marker}`} aria-hidden="true" />
+                {item.label}
+              </dt>
+              <dd aria-label={`${item.label} slots this month`}>{item.value ?? "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {loading ? (
         <p className="muted" role="status">
           Loading month availability…
         </p>
       ) : null}
-    </>
+    </div>
   );
 }

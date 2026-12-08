@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
 import { PitchDaySchedule } from "./PitchDaySchedule";
@@ -218,11 +219,13 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }
 
   return (
-    <section className="panel pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
+    <section className="pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
       <div className="pitch-owner-calendar__heading">
         <div>
-          <p className="eyebrow">PITCH OPERATIONS</p>
-          <h3 id="pitch-owner-calendar-title">Field calendar</h3>
+          <h3 id="pitch-owner-calendar-title">
+            <CalendarIcon size={22} />
+            Manage Availability
+          </h3>
         </div>
         {loadingResources ? <span role="status">Loading fields…</span> : null}
       </div>
@@ -279,35 +282,42 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               zone” under Venue location to set it.
             </p>
           ) : null}
-          <div className="pitch-owner-calendar__block-toolbar">
-            <button
-              className="button button--secondary"
-              type="button"
-              onClick={() => openBlockEditor()}
-              disabled={blockSaving || offlineBlockUnavailable}
-            >
-              Add phone reservation or block
-            </button>
-          </div>
-          {blockEditorPreset && venueTimeZone ? (
-            <PitchScheduleBlockEditor
-              key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
-              resources={resources}
-              resourceId={resourceId}
-              date={selectedDate}
-              timeZone={venueTimeZone}
-              {...(blockEditorPreset.startsAt
-                ? { initialStartsAt: blockEditorPreset.startsAt }
-                : {})}
-              {...(blockEditorPreset.endsAt ? { initialEndsAt: blockEditorPreset.endsAt } : {})}
-              saving={blockSaving}
-              onResourceChange={changeBlockResource}
-              onDateChange={changeBlockDate}
-              onSave={(submission) => void createBlock(submission)}
-              onCancel={() => setBlockEditorPreset(null)}
-            />
-          ) : null}
           <PitchDaySchedule
+            actions={
+              <>
+                {/* Existing owner action and editor retain their handlers and lifecycle. */}
+                <div className="pitch-owner-calendar__block-toolbar">
+                  <button
+                    className="button button--secondary"
+                    type="button"
+                    onClick={() => openBlockEditor()}
+                    disabled={blockSaving || offlineBlockUnavailable}
+                  >
+                    Add phone reservation or block
+                  </button>
+                </div>
+                {blockEditorPreset && venueTimeZone ? (
+                  <PitchScheduleBlockEditor
+                    key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
+                    resources={resources}
+                    resourceId={resourceId}
+                    date={selectedDate}
+                    timeZone={venueTimeZone}
+                    {...(blockEditorPreset.startsAt
+                      ? { initialStartsAt: blockEditorPreset.startsAt }
+                      : {})}
+                    {...(blockEditorPreset.endsAt
+                      ? { initialEndsAt: blockEditorPreset.endsAt }
+                      : {})}
+                    saving={blockSaving}
+                    onResourceChange={changeBlockResource}
+                    onDateChange={changeBlockDate}
+                    onSave={(submission) => void createBlock(submission)}
+                    onCancel={() => setBlockEditorPreset(null)}
+                  />
+                ) : null}
+              </>
+            }
             date={selectedDate}
             data={dayData}
             loading={loadingDay}
