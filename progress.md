@@ -324,3 +324,12 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - [x] Recovery error presentation uses generic non-secret copy.
 - Browser/phone rendering and physical Telegram acceptance remain outstanding. Component coverage is not runtime acceptance. Exact-head CI, review, guarded merge and deployment verification remain release gates.
 - Identity issuance/TTL/single-use semantics, Maps and Drive/Pitch mechanics are outside this packet.
+
+## Global Notifications N04 — durable existing Whistle notifications
+
+- Existing direct-user and legacy Ride sends atomically commit metadata, global quota enforcement and a metadata-only intent in the canonical Outbox.
+- Send responses use the transaction's quota result; no synchronous notification delivery or fallible quota query follows commit.
+- Worker delivery reuses existing retry/lease handling and recipient/type/whistleId deduplication; replay preserves readAt.
+- Transaction errors never trigger destructive Redis compensation; confirmed quota refusal can clean its uncommitted body. PostgreSQL/Redis and HTTP acknowledgement ambiguity and missing-body residuals are documented.
+- Private Ride coordination remains silent; authorizers, 33-grapheme/global 11-per-day limits and UTC-midnight expiry remain unchanged. No new queue, message store or unread mechanism.
+- Extended existing unit, direct-user PostgreSQL/Redis/HTTP and two-transport notification integration coverage. Exact-head verification and guarded release approval remain required; no later milestone is started.

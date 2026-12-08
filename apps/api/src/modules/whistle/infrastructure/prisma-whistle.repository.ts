@@ -1,3 +1,7 @@
+import {
+  WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+  whistleNotificationRequestedSchema,
+} from "@hooma/contracts/whistle";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   WhistleContextType,
@@ -53,7 +57,8 @@ export class PrismaWhistleRepository implements WhistleRepository {
     expiresAt: Date;
     dayKey: string;
     dailyLimit: number;
-  }): Promise<WhistleMetadataRecord | null> {
+    notificationRecipientUserId?: string;
+  }): Promise<(WhistleMetadataRecord & { quotaUsed: number }) | null> {
     const { start, end } = utcDayBounds(input.dayKey);
     return this.db.$transaction(async (tx) => {
       const lockKey = `whistle-quota:${input.authorUserId}:${input.dayKey}`;
@@ -75,7 +80,21 @@ export class PrismaWhistleRepository implements WhistleRepository {
           NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
       `);
       const row = rows[0];
-      return row ? rowToRecord(row) : null;
+      if (!row) throw new Error("Whistle metadata insert returned no row");
+      if (input.notificationRecipientUserId) {
+        const payload = whistleNotificationRequestedSchema.parse({
+          recipientUserId: input.notificationRecipientUserId,
+          actorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          whistleId: row.id,
+          createdAt: row.createdAt.toISOString(),
+        });
+        await tx.outboxEvent.create({
+          data: { topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC, payload },
+        });
+      }
+      return { ...rowToRecord(row), quotaUsed: Number(countRows[0]?.count ?? 0n) + 1 };
     });
   }
 

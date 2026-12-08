@@ -1,3 +1,7 @@
+import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
+import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
+import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
+import { OutboxRepository } from "../apps/worker/src/outbox/outbox.repository.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sign } from "@tma.js/init-data-node";
@@ -48,6 +52,13 @@ async function cleanupTestAccounts() {
   const userIds = [
     ...new Set([...rows.map((row) => row.userId), ...(telegram ? [telegram.userId] : [])]),
   ];
+  for (const actorUserId of userIds)
+    await db.outboxEvent.deleteMany({
+      where: {
+        topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+        payload: { path: ["actorUserId"], equals: actorUserId },
+      },
+    });
   if (userIds.length > 0) await db.user.deleteMany({ where: { id: { in: userIds } } });
 }
 
@@ -332,6 +343,10 @@ test("inbox HTTP is private and read state is scoped to the same visible canonic
       body: JSON.stringify({ body: "N01 private isolated message" }),
     });
     assert.equal(sent.status, 201);
+    await new OutboxRunner(
+      new OutboxRepository(db),
+      new Map([[WHISTLE_NOTIFICATION_REQUESTED_TOPIC, createWhistleNotificationHandler(db)]]),
+    ).runOnce();
     const delivered = await readPage(telegramHeaders);
     assert.equal(delivered.unreadCount, 1);
     assert.equal(delivered.items.length, 2);
