@@ -238,7 +238,6 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
       <div className="hooma-lane--content">
         <section className="ride-page ride-form-page">
           <div className="ride-form panel">
-            <p>This Ride request is no longer open to view.</p>
             <a className="ride-button" href="/rides/mine">
               My Rides
             </a>
@@ -248,6 +247,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             requestId={requestId}
             owner={false}
             closed
+            closedNotice={
+              <p className="ride-form panel">This Ride request is no longer open to view.</p>
+            }
             canDecide={false}
             refreshToken={refreshToken}
             onChanged={retry}

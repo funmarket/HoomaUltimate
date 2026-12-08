@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -58,6 +58,7 @@ export function RideRequestResponsePanel({
   requestId,
   owner,
   closed = false,
+  closedNotice = null,
   canDecide,
   selectionLive = false,
   departureAt = null,
@@ -69,6 +70,11 @@ export function RideRequestResponsePanel({
   readonly owner: boolean;
   /** The Request itself can no longer be viewed: show only the driver's saved outcome, never an offer. */
   readonly closed?: boolean;
+  /**
+   * Closed view only: shown once the driver's read has finished and no live selection exists. A live
+   * selection keeps its private card instead, so a closed notice never contradicts it.
+   */
+  readonly closedNotice?: ReactNode;
   readonly canDecide: boolean;
   /** Owner view: the Request is MATCHED with its selected driver, so the private card is open. */
   readonly selectionLive?: boolean;
@@ -269,7 +275,14 @@ export function RideRequestResponsePanel({
     );
   }
 
-  if (!driverState) return loadError ? errors : null;
+  const notice = closed && loaded && driverState?.selectionLive !== true ? closedNotice : null;
+  if (!driverState)
+    return loadError || notice ? (
+      <>
+        {notice}
+        {errors}
+      </>
+    ) : null;
   if (driverState.response) {
     const outcome =
       closed && driverState.response.status === "OFFERED"
@@ -277,6 +290,7 @@ export function RideRequestResponsePanel({
         : DRIVER_OUTCOME[driverState.response.status];
     return (
       <section className="ride-form panel">
+        {notice}
         <p className="eyebrow">YOUR RESPONSE</p>
         <h2>{outcome.label}</h2>
         <p>{outcome.detail}</p>
@@ -295,7 +309,13 @@ export function RideRequestResponsePanel({
       </section>
     );
   }
-  if (closed || !driverState.canRespond || !loaded || loadError) return loadError ? errors : null;
+  if (closed || !driverState.canRespond || !loaded || loadError)
+    return loadError || notice ? (
+      <>
+        {notice}
+        {errors}
+      </>
+    ) : null;
   return (
     <section className="ride-form panel">
       <p className="eyebrow">GIVE A LIFT</p>
