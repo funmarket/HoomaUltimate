@@ -124,7 +124,7 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
                       aria-expanded={expanded}
                       onClick={() => setExpandedItemId(expanded ? null : item.id)}
                     >
-                      {expanded ? "Close ride request" : (item.actionLabel ?? "View activity")}
+                      {expanded ? "Hide details" : (item.actionLabel ?? "View activity")}
                     </button>
                   }
                 />
