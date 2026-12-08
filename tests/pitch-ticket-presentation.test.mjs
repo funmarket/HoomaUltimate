@@ -29,6 +29,10 @@ test("Pitch ticket uses canonical ordered Place images and supplied Pitch brandi
   assert.match(ticket, /onError=\{showNextImage\}/);
   assert.match(ticket, /\/brand\/hooma-pitch-stub\.svg/);
   assert.doesNotMatch(ticket, /hooma-watch-stub/);
+  assert.match(
+    ticket,
+    /className="pitch-ticket__resource-strip"[\s\S]*?<image href="\/brand\/hooma-play-more\.png"/,
+  );
   assert.match(css, /\.pitch-ticket__stub img \{[\s\S]*?object-fit:\s*contain/);
   assert.match(css, /\.pitch-ticket__photo > img \{[\s\S]*?object-fit:\s*cover/);
 });

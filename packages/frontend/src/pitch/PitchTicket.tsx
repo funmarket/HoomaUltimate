@@ -118,7 +118,9 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
         </div>
 
         <div className="pitch-ticket__resource-strip" aria-hidden="true">
-          <FootballIcon size={34} />
+          <svg viewBox="0 0 40 40" focusable="false">
+            <image href="/brand/hooma-play-more.png" width="40" height="40" />
+          </svg>
         </div>
 
         <div className="pitch-ticket__photo">
