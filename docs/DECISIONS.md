@@ -711,7 +711,7 @@ neither value through the existing `venue-location` route with `onlyIfUnset`, wh
 enforces atomically inside the transaction that already locks the Place row: any existing country or
 time zone (including a partly saved venue) is returned unchanged and nothing is written or audited,
 so a stale page or a concurrent session cannot be overwritten. An exceptional correction (no flag)
-remains available only in a collapsed "Advanced: venue time zone" section of venue management and
+remains available only behind a collapsed, 48 px "Advanced: venue time zone" control in venue management and
 still replaces the values; background detection and its failures are never announced or blocking. The country is derived from the zone with the runtime's `Intl.Locale` data (aliases resolve
 through their canonical zone); it is never guessed. `Place.timezone` remains the authority for
 opening hours, bookings and calendars. Generic detection, IANA validation and region candidates live

@@ -173,8 +173,8 @@ export function PitchResourceManager({
       </p>
       {!venueTimeZoneReady ? (
         <p className="status">
-          Set the venue country and time zone before configuring operating schedules and
-          availability.
+          Venue location details are still being set up automatically. Online availability starts
+          once they are.
         </p>
       ) : null}
       {error ? (

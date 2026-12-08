@@ -25,6 +25,9 @@ async function withEditor(
     testing: typeof TestingLibrary;
     view: ReturnType<typeof TestingLibrary.render>;
     calls: Call[];
+    saved: () => number;
+    show: (nextPlace: Partial<typeof place>) => void;
+    open: () => void;
   }) => Promise<void>,
   options: { readonly deviceZone?: string; readonly place?: Partial<typeof place> } = {},
 ) {
@@ -66,7 +69,7 @@ async function withEditor(
       body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
     };
     calls.push(call);
-    return new Response(JSON.stringify(respond(call)), {
+    return new Response(JSON.stringify(await respond(call)), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
@@ -82,17 +85,24 @@ async function withEditor(
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PitchVenueLocationEditor } =
       await import("../packages/frontend/src/pitch/PitchVenueLocationEditor.tsx");
-    const view = testing.render(
+    let savedCount = 0;
+    const tree = (current: Partial<typeof place>) =>
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchVenueLocationEditor, {
-          place: { ...place, ...options.place } as never,
-          onSaved: () => undefined,
+          place: { ...place, ...current } as never,
+          onSaved: () => {
+            savedCount += 1;
+          },
         }),
-      ),
-    );
-    await run({ testing, view, calls });
+      );
+    const view = testing.render(tree(options.place ?? {}));
+    const show = (next: Partial<typeof place>) => view.rerender(tree(next));
+    // The correction control is collapsed; this opens it the way an owner would.
+    const open = () =>
+      testing.fireEvent.click(view.getByRole("button", { name: /Advanced: venue time zone/ }));
+    await run({ testing, view, calls, saved: () => savedCount, show, open });
   } finally {
     const { cleanup } = await import("@testing-library/react");
     cleanup();
@@ -111,7 +121,8 @@ async function withEditor(
 test("the advanced correction saves a venue country and time zone through the Places-owned API", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
-    async ({ testing, view, calls }) => {
+    async ({ testing, view, calls, open }) => {
+      open();
       testing.fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
       testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
         target: { value: "Africa/Tunis" },
@@ -142,7 +153,7 @@ test("an unset venue is initialized silently from the device: one atomic write, 
       // Internal infrastructure: no notice, and the only technical control is collapsed.
       assert.equal(view.queryByText(/from this device/), null);
       assert.equal(view.queryByRole("status"), null);
-      assert.equal(view.container.querySelector("details")?.open, false);
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
     },
     { deviceZone: "Africa/Tunis" },
   );
@@ -151,7 +162,8 @@ test("an unset venue is initialized silently from the device: one atomic write, 
 test("a saved venue time zone is never overwritten by the device", async () => {
   await withEditor(
     () => ({}),
-    async ({ view, calls }) => {
+    async ({ view, calls, open }) => {
+      open();
       assert.equal(
         (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
         "Europe/Paris",
@@ -169,7 +181,7 @@ test("an unreliable, ambiguous or UTC device leaves the venue unset without any 
       async ({ view, calls }) => {
         assert.deepEqual(calls, []);
         assert.equal(view.queryByRole("alert"), null);
-        assert.equal(view.container.querySelector("details")?.open, false);
+        assert.equal(view.queryByLabelText(/IANA time zone/), null);
       },
       { deviceZone },
     );
@@ -209,12 +221,12 @@ test("a venue configured elsewhere since this page loaded keeps the stored zone"
   await withEditor(
     // The server keeps what another session saved and returns it.
     () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
-    async ({ testing, view, calls }) => {
-      await testing.waitFor(() =>
-        assert.equal(
-          (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
-          "Europe/Paris",
-        ),
+    async ({ testing, view, calls, open, saved }) => {
+      await testing.waitFor(() => assert.equal(saved(), 1));
+      open();
+      assert.equal(
+        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
+        "Europe/Paris",
       );
       assert.equal((calls[0]?.body as { onlyIfUnset?: boolean }).onlyIfUnset, true);
     },
@@ -225,7 +237,8 @@ test("a venue configured elsewhere since this page loaded keeps the stored zone"
 test("an unrecognised time zone cannot be saved, and an alias is accepted", async () => {
   await withEditor(
     () => ({}),
-    async ({ testing, view, calls }) => {
+    async ({ testing, view, calls, open }) => {
+      open();
       const input = view.getByLabelText(/IANA time zone/);
       testing.fireEvent.change(input, { target: { value: "Mars/Olympus" } });
       assert.ok(view.getByText("This is not a recognised IANA time zone."));
@@ -293,5 +306,87 @@ test("half a map point is rejected before anything is sent", async () => {
       );
       assert.deepEqual(calls, []);
     },
+  );
+});
+
+test("the advanced control is a 48px canonical outline control, collapsed by default", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ view }) => {
+      const toggle = view.getByRole("button", { name: /Advanced: venue time zone/ });
+      assert.equal(toggle.getAttribute("aria-expanded"), "false");
+      assert.match(toggle.className, /hooma-outline-control/);
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
+      assert.equal(toggle.id, "pitch-venue-location-title");
+    },
+  );
+});
+
+test("the parent is refreshed with the server's zone when initialization changes what it showed", async () => {
+  await withEditor(
+    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
+    async ({ testing, saved }) => {
+      await testing.waitFor(() => assert.equal(saved(), 1));
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+  // Nothing to refresh when the parent already shows exactly what the server holds.
+  await withEditor(
+    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
+    async ({ saved, calls }) => {
+      assert.deepEqual(calls, []);
+      assert.equal(saved(), 0);
+    },
+    { deviceZone: "Africa/Tunis", place: { countryCode: "FR", timezone: "Europe/Paris" } },
+  );
+});
+
+test("switching venues or leaving during a pending initialization never applies it to the wrong venue", async () => {
+  let release: (value: unknown) => void = () => undefined;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await withEditor(
+    (call) => (call.method === "PATCH" ? pending : {}),
+    async ({ testing, view, calls, saved, show, open }) => {
+      await testing.waitFor(() => assert.equal(calls.length, 1));
+      assert.equal(calls[0]?.path, "/api/v1/places/place-1/venue-location");
+      // Owner moves to another venue while the first write is in flight.
+      show({ id: "place-2", countryCode: "FR", timezone: "Europe/Paris" });
+      open();
+      assert.equal(
+        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
+        "Europe/Paris",
+      );
+      release({ countryCode: "TN", timezone: "Africa/Tunis" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // The late response for place-1 changed neither place-2's form nor its parent.
+      assert.equal(
+        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
+        "Europe/Paris",
+      );
+      assert.equal(saved(), 0);
+      // The new venue is stored, so it triggered no initialization of its own.
+      assert.equal(calls.length, 1);
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("a response arriving after the editor is closed is ignored", async () => {
+  let release: (value: unknown) => void = () => undefined;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await withEditor(
+    (call) => (call.method === "PATCH" ? pending : {}),
+    async ({ testing, view, calls, saved }) => {
+      await testing.waitFor(() => assert.equal(calls.length, 1));
+      view.unmount();
+      release({ countryCode: "TN", timezone: "Africa/Tunis" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(saved(), 0);
+    },
+    { deviceZone: "Africa/Tunis" },
   );
 });
