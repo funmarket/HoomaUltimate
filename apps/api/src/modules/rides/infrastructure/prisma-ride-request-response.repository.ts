@@ -19,11 +19,14 @@ import {
   isSelectedResponseLive,
 } from "../domain/ride-request-response-policy.js";
 import {
-  communityRequestAudienceWhere,
   lockRideRequest,
   publicRideRequestSelect,
   serializePublicRideRequest,
 } from "./prisma-ride.repository.js";
+import {
+  activeSharedCommunityWhere,
+  communityRequestAudienceWhere,
+} from "./ride-community-audience.js";
 
 const responseSelect = {
   id: true,
@@ -188,13 +191,10 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     const audience = await this.db.rideRequestCommunityAudience.findFirst({
       where: {
         rideRequestId: request.id,
-        community: {
-          status: "ACTIVE",
-          AND: [
-            { memberships: { some: { userId: driverUserId, leftAt: null } } },
-            { memberships: { some: { userId: request.requesterUserId, leftAt: null } } },
-          ],
-        },
+        community: activeSharedCommunityWhere({
+          viewerUserId: driverUserId,
+          requesterUserId: request.requesterUserId,
+        }),
       },
       orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
       select: { communityId: true },

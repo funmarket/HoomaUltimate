@@ -12,6 +12,7 @@ import type {
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
 import type { PublicRideMapLocation } from "@hooma/contracts/rides";
+import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
 
 export class PrismaRideReferenceReader
   implements
@@ -157,11 +158,7 @@ export class PrismaRideReferenceReader
   }
 
   async isActiveMemberOfCommunity(userId: string, communityId: string): Promise<boolean> {
-    const membership = await this.db.communityMembership.findFirst({
-      where: { userId, communityId, leftAt: null, community: { status: "ACTIVE" } },
-      select: { communityId: true },
-    });
-    return membership !== null;
+    return isActiveCommunityMember(this.db, userId, communityId);
   }
 }
 
@@ -220,28 +217,4 @@ function publicMapLocation(
     return null;
   }
   return { label, latitude, longitude };
-}
-
-export async function activeMembershipCommunities(
-  db: Prisma.TransactionClient | PrismaClient,
-  userId: string,
-): Promise<RideCommunitySummary[]> {
-  const rows = await db.communityMembership.findMany({
-    where: { userId, leftAt: null, community: { status: "ACTIVE" } },
-    orderBy: [{ joinedAt: "asc" }, { communityId: "asc" }],
-    select: { community: { select: { id: true, name: true, slug: true } } },
-  });
-  return rows.map((row) => row.community);
-}
-
-export async function isActiveCommunityMember(
-  db: Prisma.TransactionClient | PrismaClient,
-  userId: string,
-  communityId: string,
-): Promise<boolean> {
-  const membership = await db.communityMembership.findFirst({
-    where: { userId, communityId, leftAt: null, community: { status: "ACTIVE" } },
-    select: { communityId: true },
-  });
-  return membership !== null;
 }

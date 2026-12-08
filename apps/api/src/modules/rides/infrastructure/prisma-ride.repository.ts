@@ -50,8 +50,8 @@ import type {
 } from "../application/ride-request.repository.js";
 import {
   activeMembershipCommunities,
-  isActiveCommunityMember,
-} from "./prisma-ride-reference.readers.js";
+  communityRequestAudienceWhere,
+} from "./ride-community-audience.js";
 import {
   assertDriverCanReceivePassenger,
   assertRideOfferStatusTransition,
@@ -813,25 +813,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   }
 
   async listForCommunity(input: RideCommunityRequestListInput): Promise<RideRequestCommunityFeed> {
-    const viewerCanRead = await isActiveCommunityMember(
-      this.db,
-      input.viewerUserId,
-      input.communityId,
-    );
-    if (!viewerCanRead) return { items: [], nextCursor: null };
-
     const rows = await this.db.rideRequest.findMany({
-      where: {
-        audienceScope: "COMMUNITY",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-        communityAudiences: { some: { communityId: input.communityId } },
-        requester: {
-          communityMemberships: {
-            some: { communityId: input.communityId, leftAt: null, community: { status: "ACTIVE" } },
-          },
-        },
-      },
+      where: communityRequestAudienceWhere({
+        viewerUserId: input.viewerUserId,
+        communityId: input.communityId,
+      }),
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
@@ -881,27 +867,8 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     viewerUserId: string;
     rideRequestId: string;
   }): Promise<PublicRideRequest | null> {
-    const viewerIsMember = await isActiveCommunityMember(
-      this.db,
-      input.viewerUserId,
-      input.communityId,
-    );
-    if (!viewerIsMember) return null;
     const row = await this.db.rideRequest.findFirst({
-      where: {
-        id: input.rideRequestId,
-        audienceScope: "COMMUNITY",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-        communityAudiences: {
-          some: { communityId: input.communityId, community: { status: "ACTIVE" } },
-        },
-        requester: {
-          communityMemberships: {
-            some: { communityId: input.communityId, leftAt: null, community: { status: "ACTIVE" } },
-          },
-        },
-      },
+      where: communityRequestAudienceWhere(input),
       select: publicRideRequestSelect,
     });
     return row ? serializeCommunityRideRequest(row) : null;
@@ -1524,43 +1491,6 @@ async function lockRideOffer(
   );
 
   return rows[0] ?? null;
-}
-
-/**
- * The single Community audience rule for a Request: it is open and unexpired, targets an active
- * Community the viewer belongs to, and its requester still belongs to an active targeted Community.
- */
-export function communityRequestAudienceWhere(input: {
-  readonly viewerUserId: string;
-  readonly rideRequestId: string;
-}): Prisma.RideRequestWhereInput {
-  return {
-    id: input.rideRequestId,
-    audienceScope: "COMMUNITY",
-    status: "OPEN",
-    expiresAt: { gt: new Date() },
-    communityAudiences: {
-      some: {
-        community: {
-          status: "ACTIVE",
-          memberships: {
-            some: { userId: input.viewerUserId, leftAt: null },
-          },
-        },
-      },
-    },
-    requester: {
-      communityMemberships: {
-        some: {
-          leftAt: null,
-          community: {
-            status: "ACTIVE",
-            rideRequestAudiences: { some: { rideRequestId: input.rideRequestId } },
-          },
-        },
-      },
-    },
-  };
 }
 
 export async function lockRideRequest(
