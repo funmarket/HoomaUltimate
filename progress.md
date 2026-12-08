@@ -308,3 +308,15 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - [x] Web typecheck, changed-source ESLint, Prettier and architecture check passed locally.
 - Exact-head CI is the release gate for the current PR head; review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
 - N01 browser and physical Telegram acceptance remain outstanding. N02 adds no recovery-code lifetime/presentation changes, API additions, new notification mechanisms, Maps changes, or Drive/Pitch mechanics changes.
+
+
+## Global Notifications N03 — private recovery presentation
+
+- [x] Canonical UserNotificationControl retains its existing interface and Identity endpoint; no second notification mechanism.
+- [x] At most one plaintext code is held in ephemeral component state; display checks the server expiry.
+- [x] Close, document hide, page hide, leaving Telegram runtime and expiry clear plaintext. Existing keyed account changes/unmount discard state.
+- [x] Pending recovery results cannot restore a closed display; successful reads still invalidate stale lists and reconcile unread state.
+- [x] Clearing plaintext preserves existing request deduplication; reopening does not silently generate a replacement code.
+- [x] Recovery error presentation uses generic non-secret copy.
+- Browser/phone rendering and physical Telegram acceptance remain outstanding. Component coverage is not runtime acceptance. Exact-head CI, review, guarded merge and deployment verification remain release gates.
+- Identity issuance/TTL/single-use semantics, Maps and Drive/Pitch mechanics are outside this packet.
