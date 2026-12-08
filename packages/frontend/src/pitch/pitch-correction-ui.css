@@ -63,20 +63,24 @@
 
 .pitch-public-day-slot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 2px 10px;
+  gap: 16px;
   min-width: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-  border-radius: 12px;
+  padding: 18px 16px;
+  border: 1.5px solid var(--app-line, rgba(232, 195, 106, 0.28));
+  border-radius: 24px;
   color: var(--app-text);
   background: var(--app-surface);
+  container-type: inline-size;
 }
 
 .pitch-public-day-slot--available {
-  border-color: color-mix(in srgb, var(--app-positive, #a3e635) 55%, transparent);
-  background: color-mix(in srgb, var(--app-positive, #a3e635) 8%, var(--app-surface));
+  min-height: 184px;
+  align-content: space-between;
+  border-color: #b8f52f;
+  color: #ffffff;
+  background: #07330d url("/pitch/reservation-turf.webp") center / cover no-repeat;
 }
 
 .pitch-public-day-slot--occupied {
@@ -91,77 +95,70 @@
 }
 
 .pitch-public-day-slot__heading {
-  grid-column: 1;
   grid-row: 1;
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: baseline;
-  gap: 0 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .pitch-public-day-slot__heading strong {
-  font-size: 1.1rem;
+  font-size: clamp(1.125rem, 6.5cqw, 1.75rem);
+  font-weight: 900;
   line-height: 1.2;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .pitch-public-day-slot__heading span {
-  color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.9em;
+  font-size: clamp(0.875rem, 5.5cqw, 1.4rem);
+  text-align: right;
 }
 
 .pitch-public-day-slot__pricing {
-  grid-column: 1 / -1;
   grid-row: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
   min-width: 0;
-  color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.7rem;
-  line-height: 1.3;
+  font-size: clamp(0.75rem, 4.2cqw, 1rem);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .pitch-public-day-slot__pricing strong {
-  color: var(--app-text-strong, #f4f1ea);
-  font-weight: 700;
+  font-size: clamp(0.875rem, 4.5cqw, 1.125rem);
+  font-weight: 800;
+  text-align: right;
 }
 
 .pitch-public-day-slot__reserve {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-  min-height: 44px;
-  display: inline-flex;
+  grid-row: 3;
+  display: flex;
   align-items: center;
-  padding: 0 10px;
-  border: 1px solid var(--app-positive, #a3e635);
-  border-radius: 10px;
-  background: var(--app-positive, #a3e635);
-  color: var(--app-bg);
-  font-size: 0.8rem;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #b8f52f;
+  border-radius: 14px;
+  background: #b8f52f;
+  color: #062306;
+  font-size: clamp(1rem, 5.5cqw, 1.5rem);
   font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
 }
 
-.pitch-public-day-slot__reserve::after {
-  content: "\00a0\2192";
+.pitch-public-day-slot__reserve:hover {
+  background: #c8ff4c;
 }
 
-.pitch-public-day-slot__pricing span {
-  white-space: nowrap;
-}
-
-@media (max-width: 359px) {
-  .pitch-public-day-slot__reserve {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-self: stretch;
-    justify-content: center;
-    margin-top: 6px;
-  }
+.pitch-public-day-slot__reserve:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
 
 @media (max-width: 420px) {

@@ -546,6 +546,7 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "page-banner.css: .page-banner__frame",
     "page-banner.css: .page-banner__controls",
     "pitch-detail-bookings.css: .pitch-hero",
+    "pitch-correction-ui.css: .pitch-public-day-slot--available",
     "pitch-search-discovery.css: .pitch-ticket__stub",
     "pitch-search-discovery.css: .pitch-ticket__stub img",
     "pitch-search-discovery.css: .pitch-ticket__photo",

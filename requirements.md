@@ -309,6 +309,15 @@ values wrap rather than being clipped; all facts, prices, verification and image
 This artwork treatment is independent of the selected application palette and preserves the
 existing ticket navigation and booking behavior.
 
+Available customer reservation slots use the approved dark-green football-turf card with diagonal
+mowing stripes, subtle upper-right pitch markings, a thin lime outline and white sporting text.
+The first row pairs the actual time range with availability; the second pairs the actual hourly
+rate with the bold slot total. The full-width lime **SCORE UR SPOT →** link occupies the third row
+below both information rows, with a 48px minimum touch target and approximately 25–28% of the
+normal card height. Text and controls remain native frontend elements; one local decorative
+turf asset supplies only the background. Existing availability states, pricing and booking links
+retain their owning behavior.
+
 ## 3.4 Telegram experience
 
 Even though Web and Telegram currently share the HOOMA frontend tree, Telegram must still behave as a genuine Mini App where relevant:
