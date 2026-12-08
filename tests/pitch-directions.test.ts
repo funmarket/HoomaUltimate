@@ -150,6 +150,7 @@ async function withRoutes(service: PitchDirectionsService, run: (base: string) =
       error: unknown,
       _request: express.Request,
       response: express.Response,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express error handlers need four arguments
       _next: express.NextFunction,
     ) => {
       const status =
