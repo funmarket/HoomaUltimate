@@ -29,10 +29,7 @@ test("Pitch ticket uses canonical ordered Place images and supplied Pitch brandi
     new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url),
   );
 
-  assert.match(
-    ticket,
-    /item\.place\.images\.map\(\(image\) => image\.imageUrl\)/,
-  );
+  assert.match(ticket, /item\.place\.images\.map\(\(image\) => image\.imageUrl\)/);
   assert.match(ticket, /item\.place\.imageUrl/);
   assert.match(ticket, /referrerPolicy="no-referrer"/);
   assert.match(ticket, /onError=\{showNextImage\}/);
@@ -43,10 +40,7 @@ test("Pitch ticket uses canonical ordered Place images and supplied Pitch brandi
     /className="pitch-ticket__resource-strip"[\s\S]*?<image href="\/brand\/hooma-play-more\.png"/,
   );
   assert.match(css, /\.pitch-ticket__stub img \{[\s\S]*?object-fit:\s*contain/);
-  assert.match(
-    css,
-    /\.pitch-ticket__photo > img \{[\s\S]*?object-fit:\s*cover/,
-  );
+  assert.match(css, /\.pitch-ticket__photo > img \{[\s\S]*?object-fit:\s*cover/);
 });
 
 test("Pitch ticket presents the canonical hourly rental rate without fallback pricing", () => {
