@@ -49,9 +49,11 @@
 .pitch-owner-calendar__toolbar h4 {
   min-width: 0;
   flex: 1;
-  font-size: 1rem;
+  overflow: hidden;
+  font-size: clamp(0.82rem, 4.4vw, 1rem);
   text-align: center;
-  text-wrap: balance;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pitch-owner-calendar__toolbar .pitch-calendar-button--today {
@@ -59,7 +61,8 @@
 }
 
 .pitch-calendar-button {
-  padding: 0 14px;
+  min-width: 44px;
+  padding: 0 12px;
   cursor: pointer;
 }
 
@@ -179,7 +182,17 @@
 
 .pitch-owner-calendar__day.is-selected {
   border-color: var(--app-positive, #a3e635);
-  background: color-mix(in srgb, var(--app-positive) 10%, var(--app-surface));
+  background: var(--app-positive, #a3e635);
+  color: var(--app-bg);
+}
+
+.pitch-owner-calendar__day.is-selected small {
+  color: inherit;
+}
+
+.pitch-owner-calendar__day.is-selected .pitch-owner-calendar__marker {
+  border-color: currentColor;
+  background: currentColor;
 }
 
 .pitch-owner-calendar__day:disabled {

@@ -4,15 +4,24 @@
 
 .pitch-customer-calendar__selected {
   display: grid;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--hooma-ui-outline);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: 16px;
 }
 
 .pitch-customer-calendar__selected h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   color: var(--hooma-ui-text);
   font-size: 1.1rem;
+}
+
+.pitch-customer-calendar__selected h3 svg {
+  flex: none;
+  color: var(--app-positive, #a3e635);
 }
 
 .pitch-place-availability .pitch-availability-watch {
@@ -56,9 +65,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
+  gap: 2px 10px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 9px 10px;
   border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
   border-radius: 12px;
   color: var(--app-text);
@@ -81,21 +90,20 @@
   color: var(--app-text-secondary, #c8c3b8);
 }
 
-.pitch-public-day-slot__heading,
-.pitch-public-day-slot__pricing {
-  display: grid;
-  gap: 3px;
+.pitch-public-day-slot__heading {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
   min-width: 0;
 }
 
-.pitch-public-day-slot__heading {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-}
-
 .pitch-public-day-slot__heading strong {
-  font-size: 1.15rem;
-  line-height: 1.1;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .pitch-public-day-slot__heading span {
@@ -104,32 +112,56 @@
 }
 
 .pitch-public-day-slot__pricing {
-  grid-column: 2;
-  grid-row: 1;
-  justify-items: end;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.78rem;
-  text-align: right;
+  font-size: 0.7rem;
+  line-height: 1.3;
 }
 
 .pitch-public-day-slot__pricing strong {
   color: var(--app-text-strong, #f4f1ea);
-  font-size: 0.86rem;
+  font-weight: 700;
 }
 
 .pitch-public-day-slot__reserve {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
   justify-self: end;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid var(--app-positive, #a3e635);
   border-radius: 10px;
-  color: var(--app-positive, #a3e635);
-  font-weight: 800;
+  background: var(--app-positive, #a3e635);
+  color: var(--app-bg);
+  font-size: 0.8rem;
+  font-weight: 900;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.pitch-public-day-slot__reserve::after {
+  content: "\00a0\2192";
+}
+
+.pitch-public-day-slot__pricing span {
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .pitch-public-day-slot__reserve {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: stretch;
+    justify-content: center;
+    margin-top: 6px;
+  }
 }
 
 @media (max-width: 420px) {

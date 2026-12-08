@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PitchPublicCalendarMonth, PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
@@ -162,6 +163,7 @@ export function PitchPlaceAvailability({
       ) : null}
       <section className="pitch-customer-calendar__selected" aria-live="polite">
         <h3>
+          <CalendarIcon size={20} />
           {new Intl.DateTimeFormat(undefined, {
             weekday: "long",
             month: "long",
