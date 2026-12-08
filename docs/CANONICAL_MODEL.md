@@ -1550,3 +1550,7 @@ The public slide projection exposes `artworkVersion` from the existing owning `m
 ## Current Athletes WebSession activity projection
 
 The merged foundation keeps `WebSession.lastSeenAt` under Identity ownership and exposes only the narrow batched `UserLastSeenReader` to Athletes. Athletes preserves its canonical active membership list and projects nullable Identity activity alongside canonical UserPresentation fields; a missing active WebSession produces `lastSeenAt == null` rather than removing the member or fabricating online/offline state. No presence table, Redis presence layer, Telegram fallback, or duplicate user identity model is introduced by this slice.
+
+## Moderation notification delivery
+
+Identity owns sanction issuance, clearing, enforcement state, audit records and the existing recipient policy. `PrismaIdentityAdminRepository` commits each successful moderation mutation, its audit row and one metadata-only Outbox event in the same PostgreSQL transaction. The Worker validates the typed intent and upserts the existing UserNotification by `(recipientUserId, type, sanctionId)`, so delivery replay is idempotent and does not reset `readAt`. Notification payloads carry no free-form moderation reason. Delivery failure is retried independently and cannot turn a committed sanction change into a failed response.
