@@ -543,7 +543,8 @@
   align-items: center;
   gap: clamp(5px, 0.9cqw, 9px);
   margin: 2px 0 0;
-  padding: clamp(3px, 0.65cqw, 7px) clamp(9px, 1.8cqw, 17px) clamp(3px, 0.65cqw, 7px) clamp(7px, 1.2cqw, 12px);
+  padding-block: clamp(3px, 0.65cqw, 7px);
+  padding-inline: clamp(7px, 1.2cqw, 12px);
   border: 1px solid rgba(66, 98, 67, 0.45);
   border-radius: 999px;
   background: rgba(158, 190, 128, 0.34);
