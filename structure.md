@@ -12,7 +12,7 @@ Product name: **HOOMA**
 
 This file defines the architecture HOOMA must preserve as it grows. It is not a feature-status ledger, implementation queue, compatibility contract with older HOOMA code, or permission to carry known structural debt into `main`.
 
-Older HOOMA codebases are no longer active behavioral or visual donors (`AGENTS.md` §0). Current HOOMA source, these governing documents and the latest adopted owner decisions are the authority; historical material never becomes runtime, schema, migration, authentication, or architecture authority.
+Older HOOMA codebases are no longer active behavioral or visual donors (`AGENTS.md` §0). Current HOOMA source, these governing documents and the latest adopted owner decisions are the authority; historical material must never become runtime, schema, migration, authentication, or architecture authority.
 
 ---
 
