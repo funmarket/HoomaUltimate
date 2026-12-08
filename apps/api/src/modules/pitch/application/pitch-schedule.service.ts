@@ -169,6 +169,12 @@ export class PitchScheduleService {
           "PITCH_ACTIVE_BOOKING_CONFLICT",
           "This change conflicts with an active Pitch booking",
         );
+      case "BLOCK_CONFLICT":
+        throw new PitchScheduleError(
+          409,
+          "PITCH_SCHEDULE_BLOCK_CONFLICT",
+          "That time is already blocked or reserved on this field",
+        );
     }
   }
 }
