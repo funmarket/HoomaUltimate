@@ -565,3 +565,93 @@ test("Pitch nearby search uses one explicit GPS fix without putting coordinates 
     dom.window.close();
   }
 });
+
+test("the phone search panel collapses by default, keeps its filters and collapses after a search", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch?date=2030-06-12&format=FIVE_V_FIVE",
+  });
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/pitch/search"))
+      return Response.json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/pitch")) return Response.json([]);
+    return Response.json({ slides: [] });
+  }) as typeof fetch;
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { BrowserRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+    const view = render(
+      React.createElement(
+        BrowserRouter,
+        null,
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(PitchPage),
+        ),
+      ),
+    );
+    const toggle = await view.findByRole("button", { name: /Search & filters/ });
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    // Active filters are summarised while collapsed; Near me and My bookings stay reachable.
+    assert.match(toggle.textContent ?? "", /2030-06-12 · 5 a side/);
+    assert.ok(view.getByRole("button", { name: "Use my current location" }));
+    assert.ok(view.getByRole("link", { name: "My bookings" }));
+
+    fireEvent.click(toggle);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    fireEvent.change(view.getByLabelText("Location or Houma"), { target: { value: "Sfax" } });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    // The single canonical form stays mounted, so edits survive collapsing and reopening.
+    assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Sfax");
+
+    fireEvent.click(view.getByRole("button", { name: "Find available fields" }));
+    // A search remounts the form from the URL filters, so read the control afresh.
+    await waitFor(() => {
+      const current = view.getByRole("button", { name: /Search & filters/ });
+      assert.equal(current.getAttribute("aria-expanded"), "false");
+      assert.match(current.textContent ?? "", /Sfax/);
+    });
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
