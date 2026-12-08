@@ -290,3 +290,21 @@ and unread-count regression checks, API typecheck and architecture checks passed
 Real HTTP Whistle creation between the isolated accounts also delivered only to the recipient
 in both authenticated transports, without exposing the message body. Browser rendering remains
 unverified: Chromium startup was denied by the execution environment socket policy.
+
+## Global Notifications N02 — draft implementation
+
+**N02 implementation correction evidence**
+
+- [x] The existing shell keys the notification control by canonical `me.id`; the component's established props and filename remain unchanged.
+- [x] Opening the bell requests a fresh list through the existing in-flight coalescer.
+- [x] Manual refresh, the 30-second poll and visible-tab refresh coalesce to one list request at a time.
+- [x] The server unread total stays authoritative. A stale list started before a successful read is discarded and retried; confirmed read state prevents repeated requests and repeated local decrements.
+- [x] Repeated mark-read and password-recovery actions coalesce while pending and remain deduplicated after success.
+- [x] Account changes remount the bell. Pending list, mark-read and recovery completions from the old account cannot update the new bell; a stale read cannot navigate.
+- [x] Every successful recovery read invalidates older lists independently of unread decrement; already-read recovery regression preserves the server total.
+- [x] Captured account generation is rechecked immediately before navigation after awaiting mark-read.
+- [x] Disabled refresh control follows HOOMA theme colors, the standard 14px control radius and a 48×48px minimum touch target, with no whole-control opacity reduction.
+- [x] Focused notification component tests: **15/15 passed** locally, covering open refresh, stale-list/read races, duplicate actions and account-switch races.
+- [x] Web typecheck, changed-source ESLint, Prettier and architecture check passed locally.
+- Exact-head CI is the release gate for the current PR head; review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
+- N01 browser and physical Telegram acceptance remain outstanding. N02 adds no recovery-code lifetime/presentation changes, API additions, new notification mechanisms, Maps changes, or Drive/Pitch mechanics changes.
