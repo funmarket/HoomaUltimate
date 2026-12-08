@@ -292,8 +292,16 @@ unverified: Chromium startup was denied by the execution environment socket poli
 
 ## Global Notifications N02 — draft implementation
 
-- The shared bell receives the canonical `me.id` as its account scope and is remounted when that identity changes; stale list and recovery responses from an earlier account are ignored.
-- The server unread total remains authoritative. A successful read updates the local item/count and refreshes from the server; a failed read does not optimistically erase the notice.
-- The existing 30-second poll, visible-tab refresh and manual refresh share one in-flight list request per account. Refresh failures preserve the last successful items/count and expose a retry action.
-- Focused notification component tests pass 11/11, including account-switch race, coalescing, and refresh retry. Web typecheck, changed-source ESLint and Prettier checks pass locally.
-- Draft PR exact-head CI, merge and deployment are pending. N01 browser and physical Telegram acceptance remain outstanding.
+**N02 implementation correction evidence**
+
+- [x] The existing shell keys the notification control by canonical `me.id`; the component's established props and filename remain unchanged.
+- [x] Opening the bell requests a fresh list through the existing in-flight coalescer.
+- [x] Manual refresh, the 30-second poll and visible-tab refresh coalesce to one list request at a time.
+- [x] The server unread total stays authoritative. A stale list started before a successful read is discarded and retried; confirmed read state prevents repeated requests and repeated local decrements.
+- [x] Repeated mark-read and password-recovery actions coalesce while pending and remain deduplicated after success.
+- [x] Account changes remount the bell. Pending list, mark-read and recovery completions from the old account cannot update the new bell; a stale read cannot navigate.
+- [x] Disabled refresh control follows HOOMA theme colors and a 44×44px minimum touch target, with no whole-control opacity reduction.
+- [x] Focused notification component tests: **14/14 passed** locally, covering open refresh, stale-list/read races, duplicate actions and account-switch races.
+- [x] Web typecheck, changed-source ESLint, Prettier and architecture check passed locally.
+- [ ] Exact-head CI for the correction commit, PR review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
+- N01 browser and physical Telegram acceptance remain outstanding. N02 adds no recovery-code lifetime/presentation changes, API additions, new notification mechanisms, Maps changes, or Drive/Pitch mechanics changes.

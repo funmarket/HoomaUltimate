@@ -388,16 +388,27 @@
   font-size: 13px;
 }
 .hooma-notification-refresh {
-  border: 0;
-  padding: 4px 0;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  padding: 8px;
   background: transparent;
   color: var(--hooma-palette-accent);
   font: inherit;
   cursor: pointer;
 }
+.hooma-notification-refresh:hover:not(:disabled),
+.hooma-notification-refresh:focus-visible {
+  background: var(--hooma-palette-raised);
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
 .hooma-notification-refresh:disabled {
-  cursor: wait;
-  opacity: 0.65;
+  cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
 }
 .hooma-notification-list {
   flex: 1;

@@ -147,7 +147,7 @@ async function renderBell(dom) {
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+      React.createElement(UserNotificationControl, { enabled: true }),
     ),
   );
 
@@ -201,7 +201,7 @@ test("notification bell shows unread moderation notice and marks it read", async
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+        React.createElement(UserNotificationControl, { enabled: true }),
       ),
     );
 
@@ -271,7 +271,7 @@ test("bell shows a cleared sanction and resyncs when the server rejects the read
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+        React.createElement(UserNotificationControl, { enabled: true }),
       ),
     );
 
@@ -279,6 +279,7 @@ test("bell shows a cleared sanction and resyncs when the server rejects the read
       assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })),
     );
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    await waitFor(() => assert.equal(listCalls, 2));
     assert.ok(view.getByText(/Sanction cleared/i));
     assert.ok(view.getByText(/Lifted/i));
 
@@ -341,7 +342,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+        React.createElement(UserNotificationControl, { enabled: true }),
       ),
     );
 
@@ -403,7 +404,7 @@ test("booking notification marks read before following its server supplied deep 
     const view = render(React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1", onNavigate: (href: string) => {
+      React.createElement(UserNotificationControl, { enabled: true, onNavigate: (href: string) => {
         sequence.push("navigate");
         navigations.push(href);
       } }),
@@ -578,7 +579,7 @@ test("a failed refresh keeps the last server unread state and Retry recovers", a
     const view = render(React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+      React.createElement(UserNotificationControl, { enabled: true }),
     ));
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
@@ -626,7 +627,7 @@ test("account switching discards an older in-flight inbox response", async () =>
     const renderControl = (viewerId: string) => React.createElement(
       HoomaFrontendProvider,
       { transport },
-      React.createElement(UserNotificationControl, { enabled: true, viewerId }),
+      React.createElement(UserNotificationControl, { enabled: true, key: viewerId }),
     );
     const view = render(renderControl("account-a"));
     await waitFor(() => assert.equal(calls, 1));
@@ -675,7 +676,7 @@ test("visibility refreshes coalesce while one inbox request is already running",
     const view = render(React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(UserNotificationControl, { enabled: true, viewerId: "user-1" }),
+      React.createElement(UserNotificationControl, { enabled: true }),
     ));
     await waitFor(() => assert.equal(listCalls, 1));
     dom.window.document.dispatchEvent(new dom.window.Event("visibilitychange"));
@@ -687,6 +688,217 @@ test("visibility refreshes coalesce while one inbox request is already running",
     });
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 3 unread/i })));
     assert.equal(listCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("opening refreshes the inbox and a stale list cannot undo a successful read", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  let listCalls = 0;
+  let readCalls = 0;
+  let resolveStale!: (response: Response) => void;
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        listCalls += 1;
+        if (listCalls === 2) return await new Promise<Response>((resolve) => { resolveStale = resolve; });
+        const read = listCalls > 2;
+        return json({ unreadCount: read ? 0 : 1, items: [{
+          id: "open-read-race", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+          strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z",
+          readAt: read ? "2026-09-19T10:01:00.000Z" : null,
+        }] });
+      }
+      if (init?.method === "POST" && url.pathname === "/api/v1/notifications/open-read-race/read") {
+        readCalls += 1;
+        return json({ ok: true });
+      }
+      return json({ error: { message: "unexpected" } }, 500);
+    };
+
+    const view = render(React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(UserNotificationControl, { enabled: true }),
+    ));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    await waitFor(() => assert.equal(listCalls, 2));
+    const notice = view.getByRole("button", { name: /Yellow card warning/i });
+    fireEvent.click(notice);
+    await waitFor(() => assert.equal(readCalls, 1));
+
+    await act(async () => {
+      resolveStale(json({ unreadCount: 1, items: [{
+        id: "open-read-race", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+        strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+      }] }));
+    });
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/i })));
+    assert.equal(listCalls, 3);
+    assert.equal(view.getByRole("button", { name: /Yellow card warning/i }).getAttribute("data-unread"), "false");
+    fireEvent.click(view.getByRole("button", { name: /Yellow card warning/i }));
+    await waitFor(() => assert.equal(readCalls, 1));
+    assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/i }));
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("a pending mark-read cannot navigate or change the next account after switching", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  const navigations: string[] = [];
+  let resolveRead!: (response: Response) => void;
+  let readCalls = 0;
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        const otherAccount = new Headers(init?.headers).get("x-test-account") === "b";
+        return json({ unreadCount: otherAccount ? 4 : 1, items: [{
+          id: otherAccount ? "account-b-notice" : "account-a-link",
+          type: "PITCH_BOOKING_CREATED", actorUserId: "owner-1", strikeNumber: null,
+          expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+          actionHref: otherAccount ? undefined : "/pitch/bookings/account-a",
+        }] });
+      }
+      if (init?.method === "POST" && url.pathname === "/api/v1/notifications/account-a-link/read") {
+        readCalls += 1;
+        return await new Promise<Response>((resolve) => { resolveRead = resolve; });
+      }
+      return json({ error: { message: "unexpected" } }, 500);
+    };
+
+    const renderControl = (account: "a" | "b") => {
+      const transport = {
+        baseUrl: "http://api.test",
+        getHeaders: () => ({ "x-test-account": account }),
+      };
+      return React.createElement(
+        HoomaFrontendProvider,
+        { transport },
+        React.createElement(UserNotificationControl, {
+          enabled: true,
+          key: account,
+          onNavigate: (href: string) => {
+            navigations.push(href);
+          },
+        }),
+      );
+    };
+    const view = render(renderControl("a"));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    const notice = view.getByRole("button", { name: /New Pitch booking/i });
+    fireEvent.click(notice);
+    fireEvent.click(notice);
+    await waitFor(() => assert.equal(readCalls, 1));
+
+    view.rerender(renderControl("b"));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 4 unread/i }));
+    assert.ok(view.getByRole("button", { name: /New Pitch booking/i }));
+    await act(async () => { resolveRead(json({ ok: true })); });
+    assert.deepEqual(navigations, []);
+    assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i }));
+    assert.ok(view.getByRole("button", { name: /New Pitch booking/i }));
+    assert.equal(readCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("recovery actions coalesce and a pending result cannot enter a switched account", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+  const originalFetch = globalThis.fetch;
+  let resolveRecovery!: (response: Response) => void;
+  let recoveryCalls = 0;
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        const otherAccount = new Headers(init?.headers).get("x-test-account") === "b";
+        return json(otherAccount ? { unreadCount: 3, items: [{
+          id: "account-b-notice", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+          strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+        }] } : { unreadCount: 1, items: [{
+          id: "account-a-recovery", type: "PASSWORD_RECOVERY", actorUserId: "user-1",
+          strikeNumber: null, expiresAt: "2026-09-19T11:00:00.000Z",
+          createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+        }] });
+      }
+      if (init?.method === "POST" && url.pathname.endsWith("/account-a-recovery/code")) {
+        recoveryCalls += 1;
+        return await new Promise<Response>((resolve) => { resolveRecovery = resolve; });
+      }
+      return json({ error: { message: "unexpected" } }, 500);
+    };
+
+    const renderControl = (account: "a" | "b") => {
+      const transport = {
+        baseUrl: "http://api.test",
+        getHeaders: () => ({ "x-test-account": account }),
+      };
+      return React.createElement(
+        HoomaFrontendProvider,
+        { transport },
+        React.createElement(UserNotificationControl, {
+          enabled: true,
+          key: account,
+          telegramRuntime: true,
+        }),
+      );
+    };
+    const view = render(renderControl("a"));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    const recoveryNotice = view.getByRole("button", { name: /Password recovery/i });
+    fireEvent.click(recoveryNotice);
+    fireEvent.click(recoveryNotice);
+    await waitFor(() => assert.equal(recoveryCalls, 1));
+
+    view.rerender(renderControl("b"));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 3 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 3 unread/i }));
+    assert.ok(view.getByRole("button", { name: /Yellow card warning/i }));
+    await act(async () => {
+      resolveRecovery(json({ code: "private-recovery-secret", expiresAt: "2026-09-19T11:00:00.000Z" }));
+    });
+    assert.equal(view.queryByText(/private-recovery-secret/), null);
+    assert.ok(view.getByRole("button", { name: /Notifications, 3 unread/i }));
+    assert.ok(view.getByRole("button", { name: /Yellow card warning/i }));
+    assert.equal(recoveryCalls, 1);
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();

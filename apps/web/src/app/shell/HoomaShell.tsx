@@ -97,7 +97,6 @@ export function HoomaShell({
           <UserNotificationControl
             key={me?.id ?? "anonymous"}
             enabled={Boolean(me)}
-            viewerId={me?.id ?? null}
             telegramRuntime={hasTelegramIdentity}
           />
         }

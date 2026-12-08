@@ -50,12 +50,10 @@ function notificationDetail(
 
 export function UserNotificationControl({
   enabled,
-  viewerId,
   telegramRuntime = false,
   onNavigate,
 }: {
   readonly enabled: boolean;
-  readonly viewerId: string | null;
   readonly telegramRuntime?: boolean;
   readonly onNavigate?: (href: string) => void;
 }) {
@@ -65,6 +63,9 @@ export function UserNotificationControl({
   const inFlightLoad = useRef<{ generation: number; promise: Promise<void> } | null>(null);
   const refreshAfterLoad = useRef(false);
   const markReadInFlight = useRef(new Set<string>());
+  const recoveryInFlight = useRef(new Set<string>());
+  const recoveryResolved = useRef(new Set<string>());
+  const readConfirmed = useRef(new Set<string>());
   const [items, setItems] = useState<readonly UserNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -122,6 +123,12 @@ export function UserNotificationControl({
 
   useEffect(() => {
     const generation = ++requestGeneration.current;
+    mutationGeneration.current = 0;
+    refreshAfterLoad.current = false;
+    markReadInFlight.current.clear();
+    recoveryInFlight.current.clear();
+    recoveryResolved.current.clear();
+    readConfirmed.current.clear();
     if (!enabled) {
       setItems([]);
       setUnreadCount(0);
@@ -152,10 +159,18 @@ export function UserNotificationControl({
       document.removeEventListener("visibilitychange", refreshIfVisible);
       if (requestGeneration.current === generation) requestGeneration.current += 1;
     };
-  }, [api, enabled, viewerId]);
+  }, [api, enabled]);
 
   async function markRead(item: UserNotificationItem) {
-    if (item.readAt !== null) return true;
+    const currentItem = itemsRef.current.find((entry) => entry.id === item.id);
+    if (
+      readConfirmed.current.has(item.id) ||
+      item.readAt !== null ||
+      (currentItem !== undefined && currentItem.readAt !== null)
+    ) {
+      return true;
+    }
+    if (!currentItem) return false;
     if (markReadInFlight.current.has(item.id)) return false;
     const generation = requestGeneration.current;
     markReadInFlight.current.add(item.id);
@@ -163,9 +178,10 @@ export function UserNotificationControl({
       await api.notifications.markRead(item.id);
       if (generation !== requestGeneration.current) return false;
       mutationGeneration.current += 1;
-      const wasUnread = itemsRef.current.some(
-        (entry) => entry.id === item.id && entry.readAt === null,
-      );
+      const wasUnread =
+        !readConfirmed.current.has(item.id) &&
+        itemsRef.current.some((entry) => entry.id === item.id && entry.readAt === null);
+      readConfirmed.current.add(item.id);
       setItems((current) =>
         current.map((entry) => {
           if (entry.id !== item.id || entry.readAt !== null) return entry;
@@ -198,21 +214,33 @@ export function UserNotificationControl({
       } else if (!item.actionHref) await markRead(item);
       return;
     }
-    if (recoveryCodes[item.id]) return;
+    if (
+      recoveryCodes[item.id] ||
+      recoveryResolved.current.has(item.id) ||
+      recoveryInFlight.current.has(item.id)
+    )
+      return;
     if (!telegramRuntime) {
       setActionError("Open HOOMA in Telegram to view this recovery code.");
       return;
     }
+    recoveryInFlight.current.add(item.id);
     try {
       const recovery = await api.identity.passwordRecoveryCodeFromNotification(item.id);
       if (generation !== requestGeneration.current) return;
+      recoveryResolved.current.add(item.id);
       setRecoveryCodes((current) => ({ ...current, [item.id]: recovery }));
+      const wasUnread =
+        item.readAt === null &&
+        !readConfirmed.current.has(item.id) &&
+        itemsRef.current.some((entry) => entry.id === item.id && entry.readAt === null);
       setItems((current) =>
         current.map((entry) =>
           entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry,
         ),
       );
-      if (item.readAt === null) {
+      if (wasUnread) {
+        readConfirmed.current.add(item.id);
         mutationGeneration.current += 1;
         setUnreadCount((current) => Math.max(0, current - 1));
       }
@@ -220,6 +248,8 @@ export function UserNotificationControl({
     } catch (reason) {
       if (generation !== requestGeneration.current) return;
       setActionError(reason instanceof Error ? reason.message : "Unable to open recovery code");
+    } finally {
+      recoveryInFlight.current.delete(item.id);
     }
   }
 
@@ -232,7 +262,11 @@ export function UserNotificationControl({
         type="button"
         aria-label={`Notifications, ${unreadCount} unread`}
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          const opening = !open;
+          setOpen(opening);
+          if (opening) void load();
+        }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
