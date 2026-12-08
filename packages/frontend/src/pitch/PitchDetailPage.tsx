@@ -142,16 +142,16 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const place = currentItem.place;
-  const hasResources = (currentItem.resourcePricing?.activeResourceCount ?? 0) > 0;
   const hasActiveVerifiedOwnership = currentItem.hasActiveVerifiedOwnership;
+  // The only public price is derived from field pricing: that is what quotes and bookings charge.
   const startingRate = currentItem.resourcePricing?.startingRate;
-  const rate = hasResources
-    ? startingRate
-      ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
-      : currentItem.resourcePricing?.rates.length
-        ? "See field rates"
-        : "Rates being set"
-    : formatPitchHourlyRate(currentItem.hourlyRateMinor, currentItem.currency);
+  const fieldRates = currentItem.resourcePricing?.rates ?? [];
+  const hasFieldRates = fieldRates.length > 0;
+  const rate = startingRate
+    ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
+    : hasFieldRates
+      ? "See field rates"
+      : "Rates being set";
   const description =
     currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
   const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
@@ -200,17 +200,11 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="pitch-detail-hero__description">{description}</p>
           <div className="pitch-detail-rate" aria-label="Hourly rental price">
             <strong>{rate}</strong>
-            <span>
-              {hasResources
-                ? startingRate
-                  ? `${startingRate.currency} / hour, starting from`
-                  : ""
-                : `${currentItem.currency} / hour`}
-            </span>
+            <span>{startingRate ? `${startingRate.currency} / hour, starting from` : ""}</span>
           </div>
-          {hasResources && currentItem.resourcePricing?.rates.length ? (
+          {hasFieldRates ? (
             <ul className="pitch-detail-resource-rates" aria-label="Hourly rates by field">
-              {currentItem.resourcePricing.rates.map((resourceRate) => (
+              {fieldRates.map((resourceRate) => (
                 <li key={resourceRate.resourceId}>
                   <span>{resourceRate.name}</span>
                   <strong>
