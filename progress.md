@@ -303,5 +303,5 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - [x] Disabled refresh control follows HOOMA theme colors and a 44×44px minimum touch target, with no whole-control opacity reduction.
 - [x] Focused notification component tests: **14/14 passed** locally, covering open refresh, stale-list/read races, duplicate actions and account-switch races.
 - [x] Web typecheck, changed-source ESLint, Prettier and architecture check passed locally.
-- [ ] Exact-head CI for the correction commit, PR review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
+- Exact-head CI is the release gate for the current PR head; review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
 - N01 browser and physical Telegram acceptance remain outstanding. N02 adds no recovery-code lifetime/presentation changes, API additions, new notification mechanisms, Maps changes, or Drive/Pitch mechanics changes.
