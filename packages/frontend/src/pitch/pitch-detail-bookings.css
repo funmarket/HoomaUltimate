@@ -145,17 +145,6 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.pitch-bookings-entry {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-
-.pitch-bookings-entry .pitch-action {
-  min-height: 44px;
-  padding-inline: 18px;
-}
-
 .pitch-bookings-page,
 .pitch-booking-detail-page {
   display: grid;

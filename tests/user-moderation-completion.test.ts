@@ -49,23 +49,18 @@ const baseDetail = {
 // prettier-ignore
 test("third strike is a red card one-week ban, not a third yellow card", async () => {
   const issued: Array<{ actionType: string; expiresAt: Date | null }> = [];
-  const notified: string[] = [];
+  const notificationTypes: string[] = [];
   const repository: IdentityAdminRepository = {
     searchAdminUsers: async () => [],
     findAdminUserDetail: async () => baseDetail as never,
     revokeActiveUserSessions: async () => 0,
     issueUserSanction: async (input) => {
       issued.push({ actionType: input.actionType, expiresAt: input.expiresAt });
+      notificationTypes.push(input.notificationType);
     },
     clearUserSanction: async () => new Date("2026-09-19T12:00:00.000Z"),
   };
-  const notifier = {
-    notifyModerationSanction: async (input: { actionType: string }) => {
-      notified.push(input.actionType);
-    },
-    notifyModerationClear: async () => undefined,
-  };
-  const service = new IdentityAdminService(repository, authorizer(), notifier);
+  const service = new IdentityAdminService(repository, authorizer());
 
   await service.sanctionUser("manager", "user-1", {
     actionType: "YELLOW_CARD_WARNING",
@@ -78,55 +73,47 @@ test("third strike is a red card one-week ban, not a third yellow card", async (
     ["RED_CARD_BAN"],
   );
   assert.equal(issued[0]?.expiresAt instanceof Date, true);
-  assert.deepEqual(notified, ["RED_CARD_BAN"]);
+  assert.deepEqual(notificationTypes, ["MODERATION_RED_CARD_BAN"]);
 });
 
 // prettier-ignore
 test("clearing a sanction notifies the moderated user with the cleared timestamp", async () => {
   const clearedAt = new Date("2026-09-19T12:00:00.000Z");
-  const cleared: Array<{ sanctionId: string; clearedAt: Date }> = [];
-  const notifier = {
-    notifyModerationSanction: async () => undefined,
-    notifyModerationClear: async (input: { sanctionId: string; clearedAt: Date }) => {
-      cleared.push({ sanctionId: input.sanctionId, clearedAt: input.clearedAt });
-    },
-  };
+  const cleared: Array<{ sanctionId: string; clearedAt: Date; notificationType: string }> = [];
   const service = new IdentityAdminService(
     {
       searchAdminUsers: async () => [],
       findAdminUserDetail: async () => baseDetail as never,
       revokeActiveUserSessions: async () => 0,
       issueUserSanction: async () => undefined,
-      clearUserSanction: async () => clearedAt,
+      clearUserSanction: async (input) => {
+        cleared.push({ sanctionId: input.sanctionId, clearedAt, notificationType: input.notificationType });
+        return clearedAt;
+      },
     },
     authorizer(),
-    notifier,
   );
 
   await service.clearUserSanction("manager", "user-1", "sanction-1", { reason: "appeal accepted" });
 
-  assert.deepEqual(cleared, [{ sanctionId: "sanction-1", clearedAt }]);
+  assert.deepEqual(cleared, [{ sanctionId: "sanction-1", clearedAt, notificationType: "MODERATION_SANCTION_CLEARED" }]);
 });
 
 // prettier-ignore
 test("clearing an unknown sanction is not reported as success and is not notified", async () => {
-  const cleared: unknown[] = [];
-  const notifier = {
-    notifyModerationSanction: async () => undefined,
-    notifyModerationClear: async (input: unknown) => {
-      cleared.push(input);
-    },
-  };
+  let clearAttempts = 0;
   const service = new IdentityAdminService(
     {
       searchAdminUsers: async () => [],
       findAdminUserDetail: async () => baseDetail as never,
       revokeActiveUserSessions: async () => 0,
       issueUserSanction: async () => undefined,
-      clearUserSanction: async () => null,
+      clearUserSanction: async () => {
+        clearAttempts += 1;
+        return null;
+      },
     },
     authorizer(),
-    notifier,
   );
 
   await assert.rejects(
@@ -136,7 +123,7 @@ test("clearing an unknown sanction is not reported as success and is not notifie
       }),
     (error: { code?: string }) => error.code === "USER_SANCTION_NOT_FOUND",
   );
-  assert.deepEqual(cleared, []);
+  assert.equal(clearAttempts, 1);
 });
 
 // prettier-ignore
