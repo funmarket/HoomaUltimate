@@ -275,7 +275,8 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
           {!venueTimeZone ? (
             <p className="pitch-owner-calendar__notice" role="status">
               Phone reservations and blocks become available once the venue location details are set
-              up, which happens automatically.
+              up, which happens automatically. If that does not complete, open “Advanced: venue time
+              zone” under Venue location to set it.
             </p>
           ) : null}
           <div className="pitch-owner-calendar__block-toolbar">
