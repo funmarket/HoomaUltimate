@@ -209,6 +209,7 @@ export function UserNotificationControl({
     const generation = requestGeneration.current;
     if (item.type !== "PASSWORD_RECOVERY") {
       if (item.actionHref && (await markRead(item))) {
+        if (generation !== requestGeneration.current) return;
         if (onNavigate) onNavigate(item.actionHref);
         else window.location.assign(item.actionHref);
       } else if (!item.actionHref) await markRead(item);
@@ -228,6 +229,7 @@ export function UserNotificationControl({
     try {
       const recovery = await api.identity.passwordRecoveryCodeFromNotification(item.id);
       if (generation !== requestGeneration.current) return;
+      mutationGeneration.current += 1;
       recoveryResolved.current.add(item.id);
       setRecoveryCodes((current) => ({ ...current, [item.id]: recovery }));
       const wasUnread =
@@ -241,7 +243,6 @@ export function UserNotificationControl({
       );
       if (wasUnread) {
         readConfirmed.current.add(item.id);
-        mutationGeneration.current += 1;
         setUnreadCount((current) => Math.max(0, current - 1));
       }
       void load(generation);

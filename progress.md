@@ -300,8 +300,10 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - [x] The server unread total stays authoritative. A stale list started before a successful read is discarded and retried; confirmed read state prevents repeated requests and repeated local decrements.
 - [x] Repeated mark-read and password-recovery actions coalesce while pending and remain deduplicated after success.
 - [x] Account changes remount the bell. Pending list, mark-read and recovery completions from the old account cannot update the new bell; a stale read cannot navigate.
-- [x] Disabled refresh control follows HOOMA theme colors and a 44×44px minimum touch target, with no whole-control opacity reduction.
-- [x] Focused notification component tests: **14/14 passed** locally, covering open refresh, stale-list/read races, duplicate actions and account-switch races.
+- [x] Every successful recovery read invalidates older lists independently of unread decrement; already-read recovery regression preserves the server total.
+- [x] Captured account generation is rechecked immediately before navigation after awaiting mark-read.
+- [x] Disabled refresh control follows HOOMA theme colors, the standard 14px control radius and a 48×48px minimum touch target, with no whole-control opacity reduction.
+- [x] Focused notification component tests: **15/15 passed** locally, covering open refresh, stale-list/read races, duplicate actions and account-switch races.
 - [x] Web typecheck, changed-source ESLint, Prettier and architecture check passed locally.
 - Exact-head CI is the release gate for the current PR head; review/clearance, merge and deployment remain pending. This PR remains draft and unmerged.
 - N01 browser and physical Telegram acceptance remain outstanding. N02 adds no recovery-code lifetime/presentation changes, API additions, new notification mechanisms, Maps changes, or Drive/Pitch mechanics changes.

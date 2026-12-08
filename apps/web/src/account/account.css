@@ -388,10 +388,10 @@
   font-size: 13px;
 }
 .hooma-notification-refresh {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   border: 1px solid var(--hooma-palette-outline);
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 8px;
   background: transparent;
   color: var(--hooma-palette-accent);

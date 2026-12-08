@@ -862,3 +862,48 @@ test("recovery actions coalesce and a pending result cannot enter a switched acc
     dom.window.close();
   }
 });
+
+// prettier-ignore
+test("recovery of an already-read notice invalidates an older list without decrementing unread", async () => {
+  const dom = installDom();
+  let listCalls = 0;
+  let recoveryCalls = 0;
+  let resolveStale!: (response: Response) => void;
+  const notice = {
+    id: "read-recovery", type: "PASSWORD_RECOVERY", actorUserId: "user-1", strikeNumber: null,
+    expiresAt: "2026-09-19T11:00:00.000Z", createdAt: "2026-09-19T10:00:00.000Z",
+    readAt: "2026-09-19T10:01:00.000Z",
+  };
+  const testUi = await renderAccountScopedBell(dom, { telegramRuntime: true, fetcher: async (input, init) => {
+    const url = new URL(String(input));
+    if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+      listCalls += 1;
+      if (listCalls === 2) return await new Promise<Response>((resolve) => { resolveStale = resolve; });
+      return json({ unreadCount: 7, items: [notice] });
+    }
+    if (init?.method === "POST" && url.pathname.endsWith("/read-recovery/code")) {
+      recoveryCalls += 1;
+      return json({ code: "test-recovery-code", expiresAt: notice.expiresAt });
+    }
+    return json({ error: { message: "unexpected" } }, 500);
+  }});
+  try {
+    const { view, act, fireEvent, waitFor } = testUi;
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 7 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 7 unread/i }));
+    await waitFor(() => assert.equal(listCalls, 2));
+    fireEvent.click(view.getByRole("button", { name: /Password recovery/i }));
+    await waitFor(() => assert.ok(view.getByText(/test-recovery-code/)));
+    assert.ok(view.getByRole("button", { name: /Notifications, 7 unread/i }));
+    await act(async () => resolveStale(json({ unreadCount: 99, items: [notice] })));
+    await waitFor(() => assert.equal(listCalls, 3));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 7 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Password recovery/i }));
+    assert.equal(recoveryCalls, 1);
+    assert.ok(view.getByRole("button", { name: /Notifications, 7 unread/i }));
+  } finally {
+    globalThis.fetch = testUi.originalFetch;
+    testUi.cleanup();
+    dom.window.close();
+  }
+});
