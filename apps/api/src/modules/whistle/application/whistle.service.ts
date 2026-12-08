@@ -5,7 +5,6 @@ import type { CommunityMemberAuthorizer } from "../../communities/application/co
 import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
-import type { WhistleNotificationNotifier } from "../../notifications/application/whistle-notification.notifier.js";
 import type {
   RideRequestResponseWhistleAuthorizer,
   RideWhistleAccessAuthorizer,
@@ -87,7 +86,6 @@ export class WhistleService {
     private readonly users: CanonicalUserReader,
     private readonly athletes: AthletesMemberContentAuthorizer,
     private readonly rides?: RideWhistleAccessAuthorizer,
-    private readonly notifications?: WhistleNotificationNotifier,
     private readonly rideResponses?: RideRequestResponseWhistleAuthorizer,
   ) {}
 
@@ -281,53 +279,41 @@ export class WhistleService {
     const id = randomUUID();
 
     await this.transientStore.putBody(id, body, expiresInMilliseconds);
-    try {
-      const metadata = await this.repository.createWithDailyQuota({
-        id,
-        authorUserId: userId,
-        contextType,
-        contextId,
-        createdAt: now,
-        expiresAt,
-        dayKey: dayKey(now),
-        dailyLimit: DAILY_LIMIT,
-      });
-      if (!metadata) {
-        await this.transientStore.deleteBody(id);
-        throw new AppError(429, "WHISTLE_DAILY_LIMIT", "Daily Whistle limit reached");
-      }
-      const used = await this.repository.quotaUsed(userId, dayKey(now));
-      const result = {
-        whistle: {
-          id: metadata.id,
-          authorUserId: metadata.authorUserId,
-          body,
-          createdAt: metadata.createdAt.toISOString(),
-          expiresAt: metadata.expiresAt.toISOString(),
-          author: metadata.author,
-        },
-        remainingToday: Math.max(0, DAILY_LIMIT - used),
-        resetsAt: expiresAt.toISOString(),
-      };
-      if (
-        notification.recipientUserId &&
-        this.notifications &&
-        (contextType === "RIDE" || contextType === "USER_DIRECT")
-      ) {
-        await this.notifications.notifyWhistle({
-          recipientUserId: notification.recipientUserId,
-          actorUserId: userId,
-          contextType,
-          contextId,
-          whistleId: metadata.id,
-          createdAt: metadata.createdAt,
-        });
-      }
-      return result;
-    } catch (error) {
+    // A transaction error can have an ambiguous commit outcome. Never compensate
+    // by deleting this body; unreferenced Redis bodies expire at the UTC boundary.
+    const metadata = await this.repository.createWithDailyQuota({
+      id,
+      authorUserId: userId,
+      contextType,
+      contextId,
+      createdAt: now,
+      expiresAt,
+      dayKey: dayKey(now),
+      dailyLimit: DAILY_LIMIT,
+      ...(notification.recipientUserId &&
+      notification.recipientUserId !== userId &&
+      (contextType === "RIDE" || contextType === "USER_DIRECT")
+        ? { notificationRecipientUserId: notification.recipientUserId }
+        : {}),
+    });
+    if (!metadata) {
+      // A quota refusal is a confirmed non-commit, unlike a transaction error.
       await this.transientStore.deleteBody(id).catch(() => undefined);
-      throw error;
+      throw new AppError(429, "WHISTLE_DAILY_LIMIT", "Daily Whistle limit reached");
     }
+    // No fallible notification or quota I/O after the database commit.
+    return {
+      whistle: {
+        id: metadata.id,
+        authorUserId: metadata.authorUserId,
+        body,
+        createdAt: metadata.createdAt.toISOString(),
+        expiresAt: metadata.expiresAt.toISOString(),
+        author: metadata.author,
+      },
+      remainingToday: Math.max(0, DAILY_LIMIT - metadata.quotaUsed),
+      resetsAt: expiresAt.toISOString(),
+    };
   }
 }
 

@@ -1028,6 +1028,8 @@ Current rules:
 - `RIDE` is enabled through Ride-owned server-side read/post authorization injected into the shared Whistle service; `TEAM`, `ULTRAS`, and `GAMER_SQUAD` remain disabled until their context-specific authorization slices are deliberately implemented;
 - Whistle body content must never be copied into PostgreSQL, AuditLog metadata, OutboxEvent payloads, durable notifications, analytics, URLs, query strings, or server logs;
 - Redis is disposable transient infrastructure; PostgreSQL metadata remains the durable source for quota/context indexes and expiry projections.
+- existing direct-user and legacy Ride notification intent is metadata-only and commits with Whistle metadata/quota enforcement in the existing Outbox; Worker retry/upsert preserves the same recipient and notification read state; private coordination contexts remain silent;
+- a transaction exception can have an uncertain commit outcome: retain the Redis body until its UTC expiry instead of destructive compensation. Redis loss can leave committed metadata/quota/intent without a body, and no durable body fallback is permitted; send acknowledgement ambiguity is not solved by notification delivery deduplication.
 
 Redis keys are infrastructure details, not canonical product identity. Losing Redis may make remaining transient bodies unavailable; it must never cause a fallback to durable body storage.
 

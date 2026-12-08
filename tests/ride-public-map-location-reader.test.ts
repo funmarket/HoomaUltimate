@@ -148,3 +148,32 @@ test("public map retains eligible Offers while withholding archived Places and i
   assert.equal(ineligibleEvent?.destinationLabel, null);
   assert.equal(ineligibleEvent?.searchText, null);
 });
+
+test("public map never projects a private Play event venue, but keeps an open one", async () => {
+  const venue = { ...place, city: "Tunis", houma: "Lac" };
+  const read = (visibility: string | null) =>
+    reader({
+      ...base,
+      destinationEvent: {
+        title: "Game",
+        status: "PUBLISHED",
+        playDetails: visibility ? { visibility } : null,
+        place: venue,
+      },
+    }).instance.resolvePublicRideDestinationMapLocation("offer-1");
+
+  assert.deepEqual(await read("PRIVATE"), {
+    destinationLabel: "Game",
+    originAreaLabel: "Public area",
+    searchText: "Game",
+    location: null,
+  });
+  for (const visibility of ["OPEN", null]) {
+    assert.deepEqual(await read(visibility), {
+      destinationLabel: "Game",
+      originAreaLabel: "Public area",
+      searchText: "Game Tunis Lac",
+      location: { label: "Game", latitude: 36.8, longitude: 10.2 },
+    });
+  }
+});

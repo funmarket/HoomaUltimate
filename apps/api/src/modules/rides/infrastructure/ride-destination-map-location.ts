@@ -67,9 +67,7 @@ export function rideRequestDestinationMapLocation(
   if (row.eventId) {
     const event = row.destinationEvent;
     if (!event || !isPublicDestinationEvent(event.status)) return null;
-    // A private Play event's venue is not public: the Events domain shows it only to its
-    // organisers and members, so a Request never projects it to other viewers.
-    if (event.playDetails?.visibility === "PRIVATE") return null;
+    if (hasPrivateVenue(event)) return null;
     return isEligibleDestinationPlace(event.place)
       ? publicMapLocation(event.title, event.place)
       : null;
@@ -88,6 +86,17 @@ export function rideRequestDestinationMapLocation(
 /** Shared by the Offer and Request destination reads: Event states whose venue is public. */
 export function isPublicDestinationEvent(status: string): boolean {
   return status === "PUBLISHED" || status === "COMPLETED";
+}
+
+/**
+ * Shared by the Offer and Request destination reads. A private Play event's venue is not public:
+ * the Events domain shows it only to its organisers and members, so a public destination map never
+ * projects it (nor any text derived from it) to other viewers.
+ */
+export function hasPrivateVenue(event: {
+  readonly playDetails?: { readonly visibility: string } | null;
+}): boolean {
+  return event.playDetails?.visibility === "PRIVATE";
 }
 
 /** Shared by the Offer and Request destination reads: the canonical Place visibility rule. */

@@ -6,7 +6,6 @@ import type { EventMemberContentAuthorizer } from "../apps/api/src/modules/event
 import type { GamerDirectWhistleContextResolver } from "../apps/api/src/modules/gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../apps/api/src/modules/identity/application/canonical-user.reader.js";
 import type { RideWhistleAccessAuthorizer } from "../apps/api/src/modules/rides/application/ride-whistle-access.authorizer.js";
-import type { WhistleNotificationNotifier } from "../apps/api/src/modules/notifications/application/whistle-notification.notifier.js";
 import type {
   WhistleMetadataRecord,
   WhistleRepository,
@@ -60,10 +59,17 @@ function serviceWith(options: {
   users?: Partial<CanonicalUserReader>;
   athletes?: Partial<AthletesService>;
   rides?: Partial<RideWhistleAccessAuthorizer>;
-  notifications?: Partial<WhistleNotificationNotifier>;
+  notificationIntents?: Array<Record<string, unknown>>;
 }) {
+  const repository = repositoryStub(options.repository);
   return new WhistleService(
-    repositoryStub(options.repository),
+    {
+      ...repository,
+      async createWithDailyQuota(input) {
+        if (input.notificationRecipientUserId) options.notificationIntents?.push(input);
+        return repository.createWithDailyQuota(input);
+      },
+    },
     storeStub(options.store),
     {
       requireMember: async () => undefined,
@@ -85,10 +91,6 @@ function serviceWith(options: {
       requireWhistleRead: async () => ({ ownerUserId: "ride-owner-1" }),
       requireWhistlePost: async () => ({ ownerUserId: "ride-owner-1" }),
       ...options.rides,
-    },
-    {
-      notifyWhistle: async () => undefined,
-      ...options.notifications,
     },
   );
 }
@@ -149,6 +151,7 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
@@ -171,7 +174,7 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
   assert.equal(result.remainingToday, 10);
 });
 
-test("Ride Whistle authorizes through Ride domain and notifies owner without body", async () => {
+test("Ride Whistle authorizes through Ride domain and commits owner notification intent without body", async () => {
   const rideCalls: Array<["read" | "post", string, string]> = [];
   const created: Array<{ contextType: string; contextId: string; dailyLimit: number }> = [];
   const notifications: Array<Record<string, unknown>> = [];
@@ -200,17 +203,14 @@ test("Ride Whistle authorizes through Ride domain and notifies owner without bod
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
         return 1;
       },
     },
-    notifications: {
-      async notifyWhistle(input: Record<string, unknown>) {
-        notifications.push(input);
-      },
-    },
+    notificationIntents: notifications,
   });
 
   await service.list("reader-1", "RIDE", "ride-request-read");
@@ -222,8 +222,8 @@ test("Ride Whistle authorizes through Ride domain and notifies owner without bod
   ]);
   assert.deepEqual(created, [{ contextType: "RIDE", contextId: "ride-request-1", dailyLimit: 11 }]);
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0]?.recipientUserId, "ride-owner-1");
-  assert.equal(notifications[0]?.actorUserId, "rider-1");
+  assert.equal(notifications[0]?.notificationRecipientUserId, "ride-owner-1");
+  assert.equal(notifications[0]?.authorUserId, "rider-1");
   assert.equal(notifications[0]?.contextType, "RIDE");
   assert.equal(notifications[0]?.contextId, "ride-request-1");
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
@@ -249,17 +249,14 @@ test("a participation Whistle authorizes through Ride, keeps its own context, an
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
         return 1;
       },
     },
-    notifications: {
-      async notifyWhistle(input: Record<string, unknown>) {
-        notifications.push(input);
-      },
-    },
+    notificationIntents: notifications,
   });
 
   await service.list("driver-1", "RIDE_PARTICIPATION", "participation-1");
@@ -273,7 +270,7 @@ test("a participation Whistle authorizes through Ride, keeps its own context, an
   assert.equal(notifications.length, 0);
 });
 
-test("direct User Whistle remains USER_DIRECT and notifies only recipient without body", async () => {
+test("direct User Whistle remains USER_DIRECT and commits only recipient notification intent without body", async () => {
   const created: Array<{ contextType: string; contextId: string; dailyLimit: number }> = [];
   const notifications: Array<Record<string, unknown>> = [];
   const service = serviceWith({
@@ -297,17 +294,14 @@ test("direct User Whistle remains USER_DIRECT and notifies only recipient withou
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
         return 1;
       },
     },
-    notifications: {
-      async notifyWhistle(input: Record<string, unknown>) {
-        notifications.push(input);
-      },
-    },
+    notificationIntents: notifications,
   });
 
   await service.createDirectUser("sender-user-id", "target-user", "hello");
@@ -316,8 +310,8 @@ test("direct User Whistle remains USER_DIRECT and notifies only recipient withou
     { contextType: "USER_DIRECT", contextId: "sender-user-id:target-user-id", dailyLimit: 11 },
   ]);
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0]?.recipientUserId, "target-user-id");
-  assert.equal(notifications[0]?.actorUserId, "sender-user-id");
+  assert.equal(notifications[0]?.notificationRecipientUserId, "target-user-id");
+  assert.equal(notifications[0]?.authorUserId, "sender-user-id");
   assert.equal(notifications[0]?.contextType, "USER_DIRECT");
   assert.equal(notifications[0]?.contextId, "sender-user-id:target-user-id");
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
@@ -340,6 +334,7 @@ test("Community Whistle read and post delegate membership authorization through 
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
@@ -374,6 +369,7 @@ test("Event Whistle read and post delegate member-content authorization through 
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
       async quotaUsed() {
@@ -420,6 +416,7 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
         };
       },
     },
@@ -434,4 +431,67 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
   ]);
   assert.deepEqual(listed, [["GAMER_DIRECT", resolvedContexts["target-profile-read"]]]);
   assert.deepEqual(created, [["GAMER_DIRECT", resolvedContexts["target-profile-post"]]]);
+});
+
+test("Whistle returns its committed quota without fallible post-commit I/O", async () => {
+  let deleted = 0;
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota(input) {
+        return { ...input, quotaUsed: 11 };
+      },
+      async quotaUsed() {
+        throw new Error("post-commit quota read unavailable");
+      },
+    },
+    store: {
+      async deleteBody() {
+        deleted += 1;
+      },
+    },
+  });
+  const result = await service.create("sender", "COMMUNITY", "community", "committed");
+  assert.equal(result.remainingToday, 0);
+  assert.equal(result.whistle.body, "committed");
+  assert.equal(deleted, 0);
+});
+
+test("an uncertain database outcome never deletes the transient body", async () => {
+  let deleted = 0;
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        throw new Error("commit acknowledgement lost");
+      },
+    },
+    store: {
+      async deleteBody() {
+        deleted += 1;
+      },
+    },
+  });
+  await assert.rejects(
+    service.create("sender", "COMMUNITY", "community", "uncertain"),
+    /acknowledgement/,
+  );
+  assert.equal(deleted, 0);
+});
+
+test("confirmed quota refusal may clean its uncommitted body without masking the quota result", async () => {
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        return null;
+      },
+    },
+    store: {
+      async deleteBody() {
+        throw new Error("Redis cleanup unavailable");
+      },
+    },
+  });
+  await assert.rejects(
+    service.create("sender", "COMMUNITY", "community", "over quota"),
+    /Daily Whistle limit/,
+  );
 });
