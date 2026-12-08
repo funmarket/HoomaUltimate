@@ -38,33 +38,38 @@ export function usePitchOwnerOperations(
   const currentPlace = useRef(placeId);
   currentPlace.current = placeId;
 
-  const reloadResources = useCallback(async () => {
-    const read = ++latestRead.current;
-    const readPlace = placeId;
-    try {
-      const resources = await api.listResources(readPlace);
-      // A newer read, or another venue, supersedes this response.
-      if (read !== latestRead.current || readPlace !== currentPlace.current) return;
-      setLoaded({ placeId: readPlace, resources });
-      setFailed(null);
-    } catch (reason) {
-      if (read !== latestRead.current || readPlace !== currentPlace.current) return;
-      setFailed({
-        placeId: readPlace,
-        message: protectedError(reason, "Unable to load Pitch fields"),
-      });
-    }
-  }, [api, placeId, protectedError]);
+  // `advanceCalendarAfter` publishes the new field list and the calendar re-read in one batch,
+  // so a field change reads the calendar once, against the settled field list.
+  const reloadResources = useCallback(
+    async (advanceCalendarAfter = false) => {
+      const read = ++latestRead.current;
+      const readPlace = placeId;
+      const samePlace = () => readPlace === currentPlace.current;
+      try {
+        const resources = await api.listResources(readPlace);
+        // A newer read, or another venue, supersedes this response.
+        if (read === latestRead.current && samePlace()) {
+          setLoaded({ placeId: readPlace, resources });
+          setFailed(null);
+        }
+      } catch (reason) {
+        if (read === latestRead.current && samePlace())
+          setFailed({
+            placeId: readPlace,
+            message: protectedError(reason, "Unable to load Pitch fields"),
+          });
+      }
+      if (advanceCalendarAfter && samePlace()) setCalendarEpoch((epoch) => epoch + 1);
+    },
+    [api, placeId, protectedError],
+  );
 
   useEffect(() => {
     if (enabled) void reloadResources();
   }, [enabled, reloadResources]);
 
   const advanceCalendar = useCallback(() => setCalendarEpoch((epoch) => epoch + 1), []);
-  const fieldsChanged = useCallback(async () => {
-    advanceCalendar();
-    await reloadResources();
-  }, [advanceCalendar, reloadResources]);
+  const fieldsChanged = useCallback(() => reloadResources(true), [reloadResources]);
   const hoursChanged = useCallback(() => {
     setScheduleVersion((version) => version + 1);
     advanceCalendar();

@@ -1,4 +1,3 @@
-import { pitchOperationsHost } from "./helpers/pitch-operations-host.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PitchOwnerCalendarMonth } from "@hooma/contracts/pitch";

@@ -152,3 +152,10 @@ export function pitchCalendarDateLabel(date: string): string {
     timeZone: "UTC",
   }).format(new Date(`${date}T12:00:00.000Z`));
 }
+
+/** Calendar-date arithmetic on a venue-local YYYY-MM-DD key; independent of any device zone. */
+export function shiftPitchCalendarDate(date: string, days: number): string {
+  const shifted = new Date(`${date}T12:00:00.000Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}

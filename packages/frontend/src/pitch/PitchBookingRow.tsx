@@ -17,7 +17,7 @@ type Props = {
   readonly onPaymentConfirmed: () => void;
 };
 
-function label(slot: PitchOwnerCalendarSlot) {
+export function pitchSlotLabel(slot: PitchOwnerCalendarSlot) {
   switch (slot.status) {
     case "AVAILABLE":
       return "Available";
@@ -70,7 +70,7 @@ export function PitchBookingRow({
       <span
         className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
       >
-        {label(slot)}
+        {pitchSlotLabel(slot)}
       </span>
       {slot.status === "RESERVED" || slot.status === "COMPLETED" ? (
         <span className="pitch-owner-calendar__price">
@@ -96,7 +96,7 @@ export function PitchBookingRow({
           type="button"
           className={`pitch-owner-calendar__slot pitch-owner-calendar__slot--booking pitch-owner-calendar__slot--${slotClass}`}
           aria-expanded={expanded}
-          aria-label={`${label(slot)}, ${"startsAt" in slot ? formatPitchCalendarTime(slot.startsAt, timeZone) : ""}. ${expanded ? "Hide" : "Show"} reservation details`}
+          aria-label={`${pitchSlotLabel(slot)}, ${"startsAt" in slot ? formatPitchCalendarTime(slot.startsAt, timeZone) : ""}. ${expanded ? "Hide" : "Show"} reservation details`}
           onClick={() => onToggle(slot)}
         >
           {content}

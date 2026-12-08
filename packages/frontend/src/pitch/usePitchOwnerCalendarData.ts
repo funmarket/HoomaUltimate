@@ -13,24 +13,29 @@ const NO_RESOURCES: readonly PitchResourceSummary[] = [];
 
 /**
  * Field selection over the venue's shared field list (owned by usePitchOwnerOperations).
- * The list is never fetched here; the selection only repairs itself when a field disappears.
+ * The list is never fetched here. The effective field is derived: a remembered choice that is
+ * not in the current list (a field that disappeared, or the previous venue's field while the
+ * new venue's list is still loading) is never used, so no read can combine a venue with a
+ * foreign field. `allFields` selects the all-fields day view, which reads no single field.
  */
 export function usePitchOwnerCalendarResources(
   sharedResources: readonly PitchResourceSummary[] | null,
 ) {
   const resources = sharedResources ?? NO_RESOURCES;
-  const [resourceId, setResourceId] = useState("");
+  const [chosenId, setResourceId] = useState("");
+  const [allFields, setAllFields] = useState(false);
+  const resourceId = resources.some((item) => item.id === chosenId)
+    ? chosenId
+    : (resources.find((item) => !item.archivedAt)?.id ?? resources[0]?.id ?? "");
 
-  useEffect(() => {
-    if (!sharedResources) return;
-    setResourceId((previous) =>
-      sharedResources.some((item) => item.id === previous)
-        ? previous
-        : (sharedResources.find((item) => !item.archivedAt)?.id ?? sharedResources[0]?.id ?? ""),
-    );
-  }, [sharedResources]);
-
-  return { resources, resourceId, setResourceId, loadingResources: sharedResources === null };
+  return {
+    resources,
+    resourceId,
+    setResourceId,
+    allFields,
+    setAllFields,
+    loadingResources: sharedResources === null,
+  };
 }
 
 export function usePitchOwnerCalendarMonth(
