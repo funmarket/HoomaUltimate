@@ -110,6 +110,19 @@ export class PrismaWhistleRepository implements WhistleRepository {
     return Number(rows[0]?.count ?? 0n);
   }
 
+  async findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null> {
+    return this.db.whistleMetadata.findFirst({
+      where: { id, expiresAt: { gt: now } },
+      include: {
+        author: {
+          select: {
+            presentation: { select: { username: true, displayName: true, photoUrl: true } },
+          },
+        },
+      },
+    });
+  }
+
   async listActive(
     contextType: WhistleContextType,
     contextId: string,

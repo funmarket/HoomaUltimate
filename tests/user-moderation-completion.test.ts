@@ -175,6 +175,7 @@ test("notification service persists moderation notices and supports read state",
   const created: unknown[] = [];
   const marked: string[] = [];
   const repository: UserNotificationRepository = {
+    findForRecipient: async () => null,
     createWhistleNotification: async () => {
       throw new Error("not used");
     },
@@ -231,6 +232,7 @@ test("cleared sanctions produce a sanction-cleared notice without an expiry", as
     createdAt: Date;
   }> = [];
   const repository: UserNotificationRepository = {
+    findForRecipient: async () => null,
     createWhistleNotification: async () => {
       throw new Error("not used");
     },
@@ -285,6 +287,7 @@ test("cleared sanctions produce a sanction-cleared notice without an expiry", as
 // prettier-ignore
 test("mark-read fails closed when the notification is not the reader's", async () => {
   const repository: UserNotificationRepository = {
+    findForRecipient: async () => null,
     createWhistleNotification: async () => {
       throw new Error("not used");
     },

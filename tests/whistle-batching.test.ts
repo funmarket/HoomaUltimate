@@ -29,6 +29,9 @@ function repositoryStub(overrides: Partial<WhistleRepository> = {}): WhistleRepo
     async createWithDailyQuota() {
       throw new Error("not used");
     },
+    async findActiveById() {
+      return null;
+    },
     async quotaUsed() {
       return 3;
     },

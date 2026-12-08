@@ -44,6 +44,7 @@ export interface WhistleRepository {
     dailyLimit: number;
     notificationRecipientUserId?: string;
   }): Promise<(WhistleMetadataRecord & { quotaUsed: number }) | null>;
+  findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null>;
   quotaUsed(userId: string, dayKey: string): Promise<number>;
   listActive(
     contextType: WhistleContextType,

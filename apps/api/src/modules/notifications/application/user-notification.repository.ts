@@ -80,6 +80,10 @@ export interface UserNotificationRepository {
     notificationId: string,
     now: Date,
   ): Promise<UserNotificationRecord | null>;
+  findForRecipient(
+    recipientUserId: string,
+    notificationId: string,
+  ): Promise<UserNotificationRecord | null>;
   listForRecipient(recipientUserId: string, limit: number): Promise<UserNotificationRecord[]>;
   countUnreadForRecipient(recipientUserId: string): Promise<number>;
   markRead(recipientUserId: string, notificationId: string): Promise<UserNotificationReadOutcome>;

@@ -211,6 +211,18 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     });
   }
 
+  async findForRecipient(
+    recipientUserId: string,
+    notificationId: string,
+  ): Promise<UserNotificationRecord | null> {
+    const row = await this.db.userNotification.findFirst({
+      where: { ...recipientNotificationWhere(recipientUserId), id: notificationId },
+    });
+    return row
+      ? toRecord({ ...row, contextType: parseNotificationContextType(row.contextType) })
+      : null;
+  }
+
   async listForRecipient(
     recipientUserId: string,
     limit: number,

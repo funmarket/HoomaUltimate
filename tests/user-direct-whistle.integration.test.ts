@@ -245,6 +245,23 @@ test("direct User Whistle derives one protected canonical User pair through the 
       readAt,
     );
 
+    const actionUrl = `${base}/api/v1/notifications/${notice.id}/whistle-action`;
+    const action = await fetch(actionUrl, { headers: headers(target.cookie) });
+    assert.equal(action.status, 200);
+    assert.equal(action.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await action.json(), {
+      kind: "OPEN_WHISTLE",
+      expiresAt: metadata.expiresAt.toISOString(),
+      conversation: { kind: "USER_DIRECT", username: sender.username },
+    });
+    const foreignAction = await fetch(actionUrl, { headers: headers(outsider.cookie) });
+    const unknownAction = await fetch(`${base}/api/v1/notifications/unknown/whistle-action`, {
+      headers: headers(outsider.cookie),
+    });
+    assert.equal(foreignAction.status, 404);
+    assert.equal(unknownAction.status, 404);
+    assert.deepEqual(await foreignAction.json(), await unknownAction.json());
+
     const reciprocal = await fetch(directUrl(base, sender.username), {
       headers: headers(target.cookie),
     });
@@ -298,6 +315,8 @@ test("direct User Whistle derives one protected canonical User pair through the 
       11,
     );
     await redisCommand(["DEL", `whistle:body:${metadata.id}`]);
+    const missingAction = await fetch(actionUrl, { headers: headers(target.cookie) });
+    assert.equal(missingAction.status, 404);
     const missingBody = await fetch(directUrl(base, target.username), {
       headers: headers(sender.cookie),
     });

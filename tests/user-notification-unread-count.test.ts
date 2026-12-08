@@ -67,6 +67,7 @@ test("the returned page stays bounded while the unread total is recipient-wide",
   const pageCalls: Array<{ recipientUserId: string; limit: number }> = [];
   const countCalls: string[] = [];
   const repository: UserNotificationRepository = {
+    findForRecipient: async () => null,
     createWhistleNotification: async () => {
       throw new Error("not used");
     },

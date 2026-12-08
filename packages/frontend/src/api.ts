@@ -1,3 +1,4 @@
+import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { createAthletesApi } from "./athletes/api";
 import { createPageBannerApi } from "./page-banner/api";
 import type { AthletesPublicDetail, AthletesPublicSummary } from "@hooma/contracts/athletes";
@@ -522,6 +523,12 @@ export function createHoomaApi(transport: HoomaTransport) {
 
   const notifications = {
     list: () => request<UserNotificationPage>(transport, "/api/v1/notifications"),
+    resolveWhistleAction: (notificationId: string, signal?: AbortSignal) =>
+      request<WhistleNotificationAction>(
+        transport,
+        `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle-action`,
+        signal ? { signal } : undefined,
+      ),
     markRead: (notificationId: string) =>
       request<{ ok: true }>(
         transport,

@@ -134,7 +134,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/rides",
     createRideCommunityInteractionRouter(container.rideCommunityInteractionService),
   );
-  router.use("/notifications", createUserNotificationRouter(container.userNotificationService));
+  router.use(
+    "/notifications",
+    createUserNotificationRouter(container.userNotificationService, container.whistleService),
+  );
   router.use(
     "/whistles",
     createApiRateLimitMiddleware(container.apiRateLimiter, {

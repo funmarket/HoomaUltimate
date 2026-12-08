@@ -165,6 +165,25 @@ export class UserNotificationService {
     return { unreadCount, items: items.map(serialize) };
   }
 
+  async requireWhistleNotice(recipientUserId: string, notificationId: string) {
+    const record = await this.repository.findForRecipient(recipientUserId, notificationId);
+    if (record?.whistleId && record.actorUserId) {
+      const contextType = record.contextType;
+      if (
+        (record.type === "DIRECT_USER_WHISTLE" && contextType === "USER_DIRECT") ||
+        (record.type === "RIDE_WHISTLE" && contextType === "RIDE")
+      ) {
+        return {
+          actorUserId: record.actorUserId,
+          whistleId: record.whistleId,
+          contextType,
+          contextId: record.contextId,
+        };
+      }
+    }
+    throw new UserNotificationError("USER_NOTIFICATION_NOT_FOUND", "Notification not found");
+  }
+
   async markRead(recipientUserId: string, notificationId: string) {
     const outcome = await this.repository.markRead(recipientUserId, notificationId);
     if (outcome === "not_found") {

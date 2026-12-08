@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { AthletesMemberContentAuthorizer } from "../../athletes/application/athletes-content-authorizer.js";
 import type { CommunityMemberAuthorizer } from "../../communities/application/community-member.authorizer.js";
 import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
+import { RideError } from "../../rides/domain/ride-error.js";
 import type {
   RideRequestResponseWhistleAuthorizer,
   RideWhistleAccessAuthorizer,
@@ -198,6 +200,57 @@ export class WhistleService {
     return this.createAuthorized(userId, "USER_DIRECT", directContext.contextId, rawBody, {
       recipientUserId: directContext.targetUserId,
     });
+  }
+
+  async resolveNotificationConversation(
+    userId: string,
+    notice: {
+      whistleId: string;
+      actorUserId: string;
+      contextType: "USER_DIRECT" | "RIDE";
+      contextId: string;
+    },
+  ): Promise<WhistleNotificationAction | null> {
+    const message = await this.repository.findActiveById(notice.whistleId, new Date());
+    if (
+      !message ||
+      message.authorUserId !== notice.actorUserId ||
+      message.authorUserId === userId ||
+      message.contextType !== notice.contextType ||
+      message.contextId !== notice.contextId
+    )
+      return null;
+
+    let conversation: WhistleNotificationAction["conversation"];
+    if (notice.contextType === "USER_DIRECT") {
+      const username = message.author?.presentation?.username;
+      if (!username) return null;
+      const targetUserId = await this.users.findUserIdByUsername(username);
+      if (
+        targetUserId !== message.authorUserId ||
+        [userId, targetUserId].sort().join(":") !== message.contextId
+      )
+        return null;
+      conversation = { kind: "USER_DIRECT", username };
+    } else {
+      try {
+        const authorization = await this.authorizeContext(
+          userId,
+          "RIDE",
+          message.contextId,
+          "read",
+        );
+        if (authorization.notificationRecipientUserId !== userId) return null;
+      } catch (error) {
+        if (error instanceof RideError && error.code === "RIDE_WHISTLE_FORBIDDEN") return null;
+        throw error;
+      }
+      conversation = { kind: "RIDE", contextId: message.contextId };
+    }
+    const bodies = await this.transientStore.getBodies([message.id]);
+    if (!bodies.has(message.id) || message.expiresAt.getTime() <= Date.now()) return null;
+
+    return { kind: "OPEN_WHISTLE", expiresAt: message.expiresAt.toISOString(), conversation };
   }
 
   private async resolveDirectUserContext(

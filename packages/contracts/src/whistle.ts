@@ -14,3 +14,12 @@ export const whistleNotificationRequestedSchema = z
   })
   .strict()
   .refine((value) => value.recipientUserId !== value.actorUserId);
+
+/** A recipient may resolve this action only through the authenticated notification endpoint. */
+export type WhistleNotificationAction = {
+  readonly kind: "OPEN_WHISTLE";
+  readonly expiresAt: string;
+  readonly conversation:
+    | { readonly kind: "USER_DIRECT"; readonly username: string }
+    | { readonly kind: "RIDE"; readonly contextId: string };
+};
