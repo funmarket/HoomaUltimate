@@ -981,3 +981,16 @@
 .ride-participation > .ride-coordination {
   grid-column: 1 / -1;
 }
+
+.ride-request-map {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.ride-request-map--compact .osm-map-frame,
+.ride-request-map--compact .osm-map-skeleton,
+.ride-request-map--compact .osm-map-canvas {
+  min-height: 0;
+  height: 180px;
+}

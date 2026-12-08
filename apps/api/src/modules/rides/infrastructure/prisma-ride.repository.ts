@@ -53,6 +53,10 @@ import {
   communityRequestAudienceWhere,
 } from "./ride-community-audience.js";
 import {
+  rideRequestDestinationMapLocation,
+  rideRequestDestinationMapSelect,
+} from "./ride-destination-map-location.js";
+import {
   assertDriverCanReceivePassenger,
   assertRideOfferStatusTransition,
   assertRideParticipationStatusTransition,
@@ -191,6 +195,17 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
     select: { community: { select: { id: true, name: true, slug: true, status: true } } },
   },
+});
+
+// Single Request reads also project the authorized public destination point; list reads do not.
+const publicRideRequestDetailSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+  ...publicRideRequestSelect,
+  ...rideRequestDestinationMapSelect,
+});
+
+const ownerRideRequestDetailSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+  ...ownerRideRequestSelect,
+  ...rideRequestDestinationMapSelect,
 });
 
 const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>()({
@@ -848,18 +863,36 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     };
   }
 
-  async getPublic(rideRequestId: string): Promise<PublicRideRequest | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: {
-        id: rideRequestId,
-        audienceScope: "GLOBAL",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-      },
-      select: publicRideRequestSelect,
+  /**
+   * Prisma loads Event and Place relations in separate statements here, so a single Request detail
+   * read runs in one RepeatableRead snapshot (the same pattern as the Offer map-location read):
+   * audience, Request state, destination eligibility and coordinates are then one consistent view.
+   */
+  private readDetailSnapshot<T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.$transaction(read, {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
+  }
 
-    return row ? serializePublicRideRequest(row) : null;
+  async getPublic(rideRequestId: string): Promise<PublicRideRequest | null> {
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: {
+          id: rideRequestId,
+          audienceScope: "GLOBAL",
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+        },
+        select: publicRideRequestDetailSelect,
+      }),
+    );
+
+    return row
+      ? {
+          ...serializePublicRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async getForCommunity(input: {
@@ -867,11 +900,18 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     viewerUserId: string;
     rideRequestId: string;
   }): Promise<PublicRideRequest | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: communityRequestAudienceWhere(input),
-      select: publicRideRequestSelect,
-    });
-    return row ? serializeCommunityRideRequest(row) : null;
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: communityRequestAudienceWhere(input),
+        select: publicRideRequestDetailSelect,
+      }),
+    );
+    return row
+      ? {
+          ...serializeCommunityRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async getCommunityWhistleContext(input: {
@@ -889,12 +929,19 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     rideRequestId: string,
     requesterUserId: string,
   ): Promise<RideRequestForOwner | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: { id: rideRequestId, requesterUserId },
-      select: ownerRideRequestSelect,
-    });
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: { id: rideRequestId, requesterUserId },
+        select: ownerRideRequestDetailSelect,
+      }),
+    );
 
-    return row ? serializeOwnerRideRequest(row) : null;
+    return row
+      ? {
+          ...serializeOwnerRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async create(
