@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import type { PitchResourceSummary } from "@hooma/contracts/pitch";
 import { CalendarIcon } from "../ui/HoomaIcons";
 import { formatPitchCalendarTime, pitchCalendarDateLabel } from "./pitch-calendar-time";
+import { pitchOwnerUnavailableNotice, summarizePitchOwnerDay } from "./pitch-owner-day-status";
 import { pitchSlotLabel } from "./PitchBookingRow";
 import type { PitchFieldDayState } from "./usePitchOwnerAllFieldsDay";
 
@@ -13,7 +15,7 @@ type Props = {
   readonly onNextDay: () => void;
   readonly onOpenField: (fieldId: string) => void;
   readonly onRetry: (fieldId: string) => void;
-  readonly actions?: React.ReactNode;
+  readonly actions?: ReactNode;
 };
 
 /**
@@ -42,8 +44,8 @@ export function PitchAllFieldsDay({
           Previous day
         </button>
         <label>
-          <span className="visually-hidden">Date</span>
           <input
+            aria-label="Date"
             type="date"
             value={date}
             onChange={(event) =>
@@ -111,25 +113,25 @@ export function PitchAllFieldsDay({
 
 function FieldDay({ state }: { readonly state: Extract<PitchFieldDayState, { status: "ready" }> }) {
   const { day } = state;
-  const slots = day.slots;
-  if (slots.length === 0 || slots.every((slot) => slot.status === "CLOSED"))
-    return <p className="muted">Closed · no opening hours</p>;
-  const events = slots.filter(
-    (slot) =>
-      slot.status === "RESERVED" ||
-      slot.status === "CONFIRMED_FREE" ||
-      slot.status === "COMPLETED" ||
-      slot.status === "BLOCKED",
-  );
-  const available = slots.filter((slot) => slot.status === "AVAILABLE").length;
+  const summary = summarizePitchOwnerDay(day);
+  const notice = pitchOwnerUnavailableNotice(day.unavailableReason, day.setupMissing);
   return (
     <>
-      <p className="muted">
-        {available} available · {events.length} reserved or blocked
-      </p>
-      {events.length ? (
+      {notice ? <p className="pitch-owner-calendar__notice">{notice}</p> : null}
+      {summary.noSchedule ? <p className="muted">Closed · no opening hours</p> : null}
+      {summary.empty ? (
+        <p className="muted">No opening hours, reservations, or blocks on this date.</p>
+      ) : null}
+      {!summary.empty ? (
+        <p className="muted">
+          {summary.available} available
+          {summary.unavailable ? ` · ${summary.unavailable} unavailable` : ""} ·{" "}
+          {summary.events.length} reserved or blocked
+        </p>
+      ) : null}
+      {summary.events.length ? (
         <ul className="pitch-all-fields__events">
-          {events.map((slot) => (
+          {summary.events.map((slot) => (
             <li key={"bookingId" in slot ? slot.bookingId : "blockId" in slot ? slot.blockId : ""}>
               <span>
                 {"startsAt" in slot

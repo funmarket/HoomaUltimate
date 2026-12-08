@@ -204,3 +204,58 @@
     text-align: left;
   }
 }
+
+/* All-fields daily view (owner calendar): one compact card per active field. */
+.pitch-all-fields__nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pitch-all-fields__nav label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.pitch-all-fields__nav input[type="date"] {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.pitch-all-fields__nav button,
+.pitch-all-fields__field-head button {
+  min-height: 44px;
+}
+
+.pitch-all-fields__list,
+.pitch-all-fields__events {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pitch-all-fields__field {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+}
+
+.pitch-all-fields__field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pitch-all-fields__events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}

@@ -37,7 +37,8 @@ export function PitchDaySchedule({
   onPaymentConfirmed,
   actions,
 }: Props) {
-  const closedOnly = data && data.slots.every((slot) => slot.status === "CLOSED");
+  const closedOnly =
+    data && data.slots.length > 0 && data.slots.every((slot) => slot.status === "CLOSED");
   return (
     <section
       className="pitch-owner-calendar__selected"

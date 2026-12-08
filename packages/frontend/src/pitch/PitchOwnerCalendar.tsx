@@ -8,6 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
+import { pitchOwnerUnavailableNotice } from "./pitch-owner-day-status";
 import { PitchAllFieldsDay } from "./PitchAllFieldsDay";
 import { PitchDaySchedule } from "./PitchDaySchedule";
 import {
@@ -44,21 +45,6 @@ const ALL_FIELDS = "ALL_FIELDS";
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
-const SETUP_GAP_LABELS = {
-  COUNTRY: "venue location details",
-  TIMEZONE: "venue location details",
-  BASE_RATE: "field rate",
-  CURRENCY: "field currency",
-} as const;
-
-function setupGapLabel(missing: readonly string[] | undefined): string {
-  const labels = (missing ?? []).flatMap((item) =>
-    item in SETUP_GAP_LABELS ? [SETUP_GAP_LABELS[item as keyof typeof SETUP_GAP_LABELS]] : [],
-  );
-  const unique = [...new Set(labels)];
-  return unique.length ? `: ${unique.join(", ")}` : "";
-}
-
 export function PitchOwnerCalendar({
   placeId,
   venueTimeZone,
@@ -80,7 +66,7 @@ export function PitchOwnerCalendar({
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
   const { resources, resourceId, setResourceId, allFields, setAllFields, loadingResources } =
-    usePitchOwnerCalendarResources(sharedResources);
+    usePitchOwnerCalendarResources(sharedResources, placeId);
   const viewRevision = useRef(0);
   const viewContext = useRef({
     placeId,
@@ -145,6 +131,9 @@ export function PitchOwnerCalendar({
     setError,
   );
 
+  const monthNotice = monthData
+    ? pitchOwnerUnavailableNotice(monthData.unavailableReason, monthData.setupMissing)
+    : null;
   const selectedResource = resources.find((item) => item.id === resourceId) ?? null;
 
   function changeMonth(amount: number) {
@@ -338,13 +327,9 @@ export function PitchOwnerCalendar({
               onSelectDate={(date) => selectCalendarContext({ date, bookingId: null })}
             />
           ) : null}
-          {monthData?.unavailableReason ? (
+          {monthNotice ? (
             <p className="pitch-owner-calendar__notice" role="status">
-              {monthData.unavailableReason === "RESOURCE_ARCHIVED"
-                ? "This field is archived and cannot accept new bookings."
-                : monthData.unavailableReason === "PITCH_NOT_APPROVED"
-                  ? "This Pitch is not currently approved for bookings."
-                  : `Booking setup is incomplete for online bookings${setupGapLabel(monthData.setupMissing)}.`}
+              {monthNotice}
             </p>
           ) : null}
           {!venueTimeZone ? (

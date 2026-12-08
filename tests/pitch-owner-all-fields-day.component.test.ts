@@ -79,7 +79,8 @@ test("All fields reads only the selected date, at most three fields at once, and
   const pending = new Map<string, (response: Response) => void>();
   let holdFirstDate = false;
   let bravoFails = true;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  let heldSignal: AbortSignal | null | undefined;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const path = url.pathname;
     if (path.endsWith("/manage"))
@@ -126,6 +127,7 @@ test("All fields reads only the selected date, at most three fields at once, and
             },
       ]);
       if (holdFirstDate && date !== today && id === "f1") {
+        heldSignal = init?.signal;
         // Held on purpose; this superseded old-date read is not part of the new date's cap.
         return new Promise<Response>((resolve) => pending.set(id, resolve));
       }
@@ -187,6 +189,7 @@ test("All fields reads only the selected date, at most three fields at once, and
     await waitFor(() => assert.ok(pending.has("f1")));
     fireEvent.click(view.getByRole("button", { name: "Previous day" }));
     await waitFor(() => assert.ok(view.getAllByText(/Reserved · unpaid/).length >= 3));
+    assert.equal(heldSignal?.aborted, true, "the read for the left date is aborted on the wire");
     pending.get("f1")?.(
       jsonResponse(
         day("f1", "Alpha", tomorrow, [

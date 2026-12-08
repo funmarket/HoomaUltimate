@@ -20,20 +20,26 @@ const NO_RESOURCES: readonly PitchResourceSummary[] = [];
  */
 export function usePitchOwnerCalendarResources(
   sharedResources: readonly PitchResourceSummary[] | null,
+  placeId: string,
 ) {
   const resources = sharedResources ?? NO_RESOURCES;
   const [chosenId, setResourceId] = useState("");
-  const [allFields, setAllFields] = useState(false);
+  // The All-fields choice belongs to the venue it was made in.
+  const [allChoice, setAllChoice] = useState<string | null>(null);
   const resourceId = resources.some((item) => item.id === chosenId)
     ? chosenId
     : (resources.find((item) => !item.archivedAt)?.id ?? resources[0]?.id ?? "");
+  // All fields only means something while the venue has two or more active fields; otherwise
+  // the single-field view (the default) is shown.
+  const activeCount = resources.filter((item) => !item.archivedAt).length;
+  const allFields = allChoice === placeId && activeCount > 1;
 
   return {
     resources,
     resourceId,
     setResourceId,
     allFields,
-    setAllFields,
+    setAllFields: (all: boolean) => setAllChoice(all ? placeId : null),
     loadingResources: sharedResources === null,
   };
 }

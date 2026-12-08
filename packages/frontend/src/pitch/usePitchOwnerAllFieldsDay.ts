@@ -7,7 +7,7 @@ export type PitchFieldDayState =
   | { readonly status: "ready"; readonly day: PitchOwnerCalendarDay }
   | { readonly status: "failed"; readonly message: string };
 
-export const PITCH_ALL_FIELDS_CONCURRENCY = 3;
+const PITCH_ALL_FIELDS_CONCURRENCY = 3;
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type Snapshot = {
@@ -16,11 +16,12 @@ type Snapshot = {
 };
 
 /**
- * Reads the existing owner-day endpoint once per active field for ONE date, with at most
- * PITCH_ALL_FIELDS_CONCURRENCY reads in flight. A date, venue, field-list or refresh change
- * discards every in-flight read, and a snapshot taken for another key is never shown, so a
- * stale response cannot appear under the wrong date or venue. A failed field stays "failed"
- * (never an empty day) and can be retried on its own.
+ * Reads the existing owner-day endpoint once per active field for ONE date. One queue per
+ * (venue, date, field list, refresh) owns every read — the initial loads and each Retry — so
+ * at most PITCH_ALL_FIELDS_CONCURRENCY are in flight and a field that is already queued or
+ * loading is never requested twice. A change of key drops the queued work and aborts the
+ * active requests through the transport's existing `signal` support, and a snapshot taken for
+ * another key is never shown. A failed field stays "failed" (never an empty day).
  */
 export function usePitchOwnerAllFieldsDay(
   api: PitchApi,
@@ -34,21 +35,30 @@ export function usePitchOwnerAllFieldsDay(
   const idsKey = fieldIds.join(",");
   const key = `${placeId}|${date}|${readEpoch}|${idsKey}`;
   const [snapshot, setSnapshot] = useState<Snapshot>({ key: "", byId: {} });
-  const loader = useRef<((fieldId: string) => Promise<void>) | null>(null);
+  const enqueueRetry = useRef<((fieldId: string) => void) | null>(null);
 
   useEffect(() => {
-    loader.current = null;
+    enqueueRetry.current = null;
     if (!enabled || !idsKey) return;
-    const ids = idsKey.split(",");
+    const controller = new AbortController();
+    const queued: string[] = [];
+    const active = new Set<string>();
     let current = true;
     const put = (fieldId: string, state: PitchFieldDayState) =>
       setSnapshot((previous) => ({
         key,
         byId: { ...(previous.key === key ? previous.byId : {}), [fieldId]: state },
       }));
-    const load = async (fieldId: string) => {
+    const pump = () => {
+      while (current && active.size < PITCH_ALL_FIELDS_CONCURRENCY && queued.length) {
+        const fieldId = queued.shift()!;
+        active.add(fieldId);
+        void run(fieldId);
+      }
+    };
+    const run = async (fieldId: string) => {
       try {
-        const day = await api.getOwnerCalendarDay(placeId, fieldId, date);
+        const day = await api.getOwnerCalendarDay(placeId, fieldId, date, controller.signal);
         if (current) put(fieldId, { status: "ready", day });
       } catch (reason) {
         if (current)
@@ -56,21 +66,27 @@ export function usePitchOwnerAllFieldsDay(
             status: "failed",
             message: protectedError(reason, "Unable to load this field's day"),
           });
+      } finally {
+        active.delete(fieldId);
+        pump();
       }
     };
-    loader.current = async (fieldId) => {
+    const enqueue = (fieldId: string) => {
+      if (!current || active.has(fieldId) || queued.includes(fieldId)) return;
+      queued.push(fieldId);
+      pump();
+    };
+    enqueueRetry.current = (fieldId) => {
+      if (active.has(fieldId) || queued.includes(fieldId)) return;
       put(fieldId, { status: "loading" });
-      await load(fieldId);
+      enqueue(fieldId);
     };
     setSnapshot({ key, byId: {} });
-    const queue = [...ids];
-    const worker = async () => {
-      for (let next = queue.shift(); current && next; next = queue.shift()) await load(next);
-    };
-    for (let index = 0; index < Math.min(PITCH_ALL_FIELDS_CONCURRENCY, ids.length); index += 1)
-      void worker();
+    idsKey.split(",").forEach(enqueue);
     return () => {
       current = false;
+      queued.length = 0;
+      controller.abort();
     };
   }, [api, date, enabled, idsKey, key, placeId, protectedError]);
 
@@ -80,6 +96,6 @@ export function usePitchOwnerAllFieldsDay(
       id,
       byId[id] ?? { status: "loading" },
     ]),
-    retry: (fieldId: string) => void loader.current?.(fieldId),
+    retry: (fieldId: string) => enqueueRetry.current?.(fieldId),
   };
 }
