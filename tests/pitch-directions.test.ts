@@ -1,3 +1,6 @@
+// Unit/route-level behavior with a stubbed ApprovedPitchReader and routing provider.
+// Real PostgreSQL and production HTTP wiring are covered by
+// tests/pitch-directions.http.integration.test.ts.
 import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";

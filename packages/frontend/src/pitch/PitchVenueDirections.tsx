@@ -17,11 +17,22 @@ function pitchMapHref(venue: DirectionsVenue) {
 }
 
 export function PitchVenueDirections({ placeId }: { readonly placeId: string }) {
-  const { transport } = useHoomaFrontend();
+  const { transport, api: hoomaApi } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const load = useCallback(
-    (signal: AbortSignal) => api.directionsVenue(placeId, signal),
-    [api, placeId],
+    async (signal: AbortSignal): Promise<DirectionsVenue | null> => {
+      const venue = await api.directionsVenue(placeId, signal);
+      if (!venue?.routingAvailable) return venue;
+      // The venue read is public but routing is a signed-in capability. Offer
+      // the GPS-first journey only to a signed-in viewer so a guest is never
+      // asked for location just to receive a predictable 401.
+      const signedIn = await hoomaApi.identity
+        .meOptional()
+        .then((me) => me !== null)
+        .catch(() => false);
+      return signedIn ? venue : { ...venue, routingAvailable: false };
+    },
+    [api, hoomaApi, placeId],
   );
   const routeFrom = useCallback(
     async (

@@ -593,9 +593,12 @@ Load MapLibre near the viewport, keep OSM attribution visible, disable wheel zoo
 controls are used, and support accessible zoom controls. Missing coordinates show a clear message;
 zero coordinates remain valid. Place detail inserts the map after upcoming Watch events and before
 Place management; Pitch inserts it below Contact venue actions as the shared on-demand
-`VenueDirections` control (Pitch-owned `PitchDirectionsService` over `ApprovedPitchReader`, public
-venue read plus member-only routing read; routing is reported only when a provider returns a real
-route, otherwise honestly unavailable). No geocoding, location permission,
+`VenueDirections` control (Pitch-owned `PitchDirectionsService` over `ApprovedPitchReader`: a
+public approved-Pitch venue read and a member-only routing read). Routing is bootstrapped without a
+provider, so no distance or duration is shown or estimated and the UI states that directions are
+unavailable; metrics appear only when a provider returns a real route. The GPS-first journey is
+offered only to a signed-in viewer (the session is checked only when routing is available), so a
+guest is never asked for location merely to receive a 401. No geocoding, location permission,
 provider key, tile proxy, Place/Pitch API or database change, or new domain owner is included in
 that slice. Ride was outside this original decision; the later Ride extension is specified below.
 
