@@ -105,12 +105,12 @@ test("customer calendar displays the complete live day schedule and links only a
   );
 
   try {
-    await view.findByRole("heading", { name: "Book your pitch" });
+    await view.findByRole("heading", { name: "Reserve a Pitch" });
     assert.ok(await view.findByText("Reserved"));
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
     assert.ok(await view.findByText(/Slot total:.*TND/));
-    const reserve = await view.findByRole("link", { name: "Reserve this time" });
+    const reserve = await view.findByRole("link", { name: "SCORE UR SPOT →" });
     const href = new URL(reserve.getAttribute("href")!, "http://localhost");
     assert.equal(href.pathname, "/pitch");
     assert.equal(href.searchParams.get("placeId"), "place-a");

@@ -642,6 +642,22 @@ test("RideService reports unavailable geocoding instead of returning a successfu
   );
 });
 
+test("RideService reverse lookups bypass the provider cache so private pickup coordinates are not cached", async () => {
+  const calls: Array<{ latitude: number; longitude: number; bypassCache?: true }> = [];
+  const provider: LocationProvider = {
+    async searchLocations() {
+      return [];
+    },
+    async reverseLocation(coordinates, options) {
+      calls.push({ ...coordinates, ...(options?.bypassCache ? { bypassCache: true } : {}) });
+      return null;
+    },
+  };
+  const fixture = createServiceFixture(provider);
+  await fixture.service.reverseRideLocation(36.8, 10.2);
+  assert.deepEqual(calls, [{ latitude: 36.8, longitude: 10.2, bypassCache: true }]);
+});
+
 test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
   const fixture = createServiceFixture();
   fixture.mapLocations.missing = true;

@@ -77,7 +77,7 @@ export function PitchPublicCalendarDaySchedule({
                 className="pitch-public-day-slot__reserve"
                 href={pitchCalendarBookingPath(placeId, schedule.date, schedule.resourceId, slot)}
               >
-                Reserve this time
+                SCORE UR SPOT →
               </a>
             ) : null}
           </article>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PitchPublicCalendarMonth, PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { CalendarIcon, UsersIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
@@ -110,13 +111,15 @@ export function PitchPlaceAvailability({
 
   return (
     <section
-      className="panel pitch-place-availability"
+      className="pitch-place-availability"
       aria-labelledby="pitch-place-availability-heading"
     >
       <div className="pitch-place-availability__heading">
         <div>
-          <p className="pitch-detail-hero__eyebrow">PITCH · FIELD RESERVATIONS</p>
-          <h2 id="pitch-place-availability-heading">Book your pitch</h2>
+          <h2 id="pitch-place-availability-heading">
+            <UsersIcon size={22} />
+            Reserve a Pitch
+          </h2>
           <p className="muted">
             Choose your field and date. Availability and rates come from the current venue schedule.
           </p>
@@ -162,6 +165,7 @@ export function PitchPlaceAvailability({
       ) : null}
       <section className="pitch-customer-calendar__selected" aria-live="polite">
         <h3>
+          <CalendarIcon size={20} />
           {new Intl.DateTimeFormat(undefined, {
             weekday: "long",
             month: "long",

@@ -90,7 +90,7 @@ test("public Pitch detail shows server availability and resource rates for its e
     assert.ok(view.getByText("Slot total: 12 TND"));
     assert.ok(view.getByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(view.getByText("18:00–19:00"));
-    assert.ok(view.getByRole("link", { name: "Reserve this time" }));
+    assert.ok(view.getByRole("link", { name: "SCORE UR SPOT →" }));
     assert.ok(
       requests.some((path) => path.includes("/pitch/place-1/resources/field-1/calendar/day?date=")),
     );
@@ -106,7 +106,7 @@ test("public Pitch detail shows server availability and resource rates for its e
     await waitFor(() =>
       assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-01"))),
     );
-    await view.findByRole("link", { name: "Reserve this time" });
+    await view.findByRole("link", { name: "SCORE UR SPOT →" });
     t.mock.timers.setTime(new Date("2030-06-30T23:01:00Z").getTime());
     const priorJulyReads = requests.filter((path) =>
       path.endsWith("/calendar/day?date=2030-07-01"),
@@ -266,7 +266,7 @@ async function checkFieldChange(monthFails: boolean) {
       );
       await waitFor(() =>
         assert.match(
-          view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+          view.getByRole("link", { name: "SCORE UR SPOT →" }).getAttribute("href") ?? "",
           new RegExp(nextDate),
         ),
       );
@@ -292,7 +292,7 @@ async function checkFieldChange(monthFails: boolean) {
       });
       assert.equal(selected.querySelector(".pitch-owner-calendar__marker"), null);
       assert.match(
-        view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
+        view.getByRole("link", { name: "SCORE UR SPOT →" }).getAttribute("href") ?? "",
         /bookResource=field-2/,
       );
     } else {

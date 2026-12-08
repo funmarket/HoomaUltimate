@@ -1,34 +1,4 @@
-@container (max-width: 360px) {
-  .pitch-ticket__paper {
-    grid-template-columns: minmax(0, 1fr) 66px;
-  }
-
-  .pitch-ticket__main {
-    grid-template-columns: minmax(0, 1fr) 96px;
-  }
-
-  .pitch-ticket__identity {
-    padding: 14px 11px 12px;
-  }
-
-  .pitch-ticket__rate {
-    padding: 11px 8px;
-  }
-
-  .pitch-ticket__facts div {
-    padding: 9px 8px 10px;
-  }
-
-  .pitch-ticket__facts dd {
-    font-size: 0.61rem;
-  }
-}
 @media (max-width: 520px) {
-  .pitch-ticket__photo,
-  .pitch-ticket__photo-empty {
-    min-height: 190px;
-  }
-
   .pitch-detail-card__footer {
     align-items: flex-start;
     flex-direction: column;
@@ -141,12 +111,6 @@
   font-size: 16px;
 }
 
-.pitch-ticket__resource-strip {
-  min-height: 52px;
-  border-top: 1px solid rgba(190, 180, 145, 0.22);
-  border-bottom: 1px solid rgba(190, 180, 145, 0.22);
-  background: #050605;
-}
 .pitch-form-page .pitch-source-choice,
 .pitch-form-page .hooma-form__section {
   border: 1px solid rgba(190, 180, 145, 0.22);
