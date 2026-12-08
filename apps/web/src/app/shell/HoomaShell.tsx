@@ -83,6 +83,7 @@ export function HoomaShell({
     hasPlatformControlAccess,
     onCoachControlRoom: () => navigate("/teams/control"),
     onSettings: () => navigate("/settings"),
+    ...(me ? { onWhistleBoard: () => navigate("/whistle") } : {}),
     onPlatformControlRoom: () => navigate("/admin"),
   });
 
@@ -98,6 +99,7 @@ export function HoomaShell({
             key={me?.id ?? "anonymous"}
             enabled={Boolean(me)}
             telegramRuntime={hasTelegramIdentity}
+            onNavigate={navigate}
           />
         }
         onHome={() =>

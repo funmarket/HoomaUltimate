@@ -68,6 +68,7 @@ test("the returned page stays bounded while the unread total is recipient-wide",
   const countCalls: string[] = [];
   const repository: UserNotificationRepository = {
     findForRecipient: async () => null,
+    markAllOrdinaryRead: async () => ({ unreadCount: 0 }),
     createWhistleNotification: async () => {
       throw new Error("not used");
     },
@@ -98,7 +99,7 @@ test("the returned page stays bounded while the unread total is recipient-wide",
   // One unread entry in the page must not cap the total.
   assert.equal(response.items.length, 3);
   assert.equal(response.unreadCount, 120);
-  assert.deepEqual(pageCalls, [{ recipientUserId: "user-1", limit: 50 }]);
+  assert.deepEqual(pageCalls, [{ recipientUserId: "user-1", limit: 51 }]);
   assert.deepEqual(countCalls, ["user-1"]);
 });
 

@@ -1,15 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
-import { HoomaApiError, type WhistleList } from "../api";
 import { listEventWhistles, sendEventWhistle } from "./event-api";
-import { emptyWhistleList, mergeNewestWhistlePage, mergeOlderWhistlePage } from "./history";
-import { WhistleAction } from "./WhistleAction";
+import { WhistleComposer } from "./WhistleComposer";
+import { useWhistleConversation } from "./useWhistleConversation";
 import { WhistleRoom } from "./WhistleRoom";
-
-const MAX_GRAPHEMES = 33;
-const WHISTLE_ACTIVE_REFRESH_INTERVAL_MS = 10_000;
-const WHISTLE_QUIET_REFRESH_INTERVAL_MS = 30_000;
-const WHISTLE_HIDDEN_REFRESH_INTERVAL_MS = 60_000;
 
 type BoardContext =
   "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE" | "RIDE_PARTICIPATION" | "RIDE_REQUEST_RESPONSE";
@@ -26,11 +20,6 @@ type WhistleBoardProps = {
   readonly emptyText: string;
   readonly canCompose?: boolean;
 };
-
-function graphemeCount(value: string): number {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  return Array.from(segmenter.segment(value)).length;
-}
 
 function resetLabel(value: string): string {
   const date = new Date(value);
@@ -52,28 +41,7 @@ function WhistleBoard({
   emptyText,
   canCompose = true,
 }: WhistleBoardProps) {
-  const { api, transport, protectedError } = useHoomaFrontend();
-  const [feed, setFeed] = useState<WhistleList>(() => emptyWhistleList());
-  const [body, setBody] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [authorized, setAuthorized] = useState(contextType !== "EVENT");
-  const [error, setError] = useState("");
-  const count = graphemeCount(body);
-  const feedItemsLengthRef = useRef(0);
-
-  useEffect(() => {
-    feedItemsLengthRef.current = feed.items.length;
-  }, [feed.items.length]);
-
-  function nextRefreshInterval(): number {
-    if (document.visibilityState === "hidden") return WHISTLE_HIDDEN_REFRESH_INTERVAL_MS;
-    return feedItemsLengthRef.current
-      ? WHISTLE_ACTIVE_REFRESH_INTERVAL_MS
-      : WHISTLE_QUIET_REFRESH_INTERVAL_MS;
-  }
-
+  const { api, transport } = useHoomaFrontend();
   const fetchPage = useCallback(
     (cursor?: string) =>
       contextType === "COMMUNITY"
@@ -92,101 +60,38 @@ function WhistleBoard({
     [api, contextId, contextType, transport],
   );
 
-  const load = useCallback(
-    async (quiet = false) => {
-      if (!quiet) setLoading(true);
-      try {
-        const next = await fetchPage();
-        setFeed((current) => mergeNewestWhistlePage(current, next));
-        setAuthorized(true);
-        setError("");
-      } catch (reason) {
-        if (
-          (contextType === "EVENT" ||
-            contextType === "ATHLETES" ||
-            contextType === "RIDE" ||
-            isPrivateRideContext(contextType)) &&
-          reason instanceof HoomaApiError &&
-          (reason.status === 401 || reason.status === 403)
-        ) {
-          setAuthorized(false);
-          setError("");
-        } else {
-          setError(protectedError(reason, "Could not load Whistles"));
-        }
-      } finally {
-        if (!quiet) setLoading(false);
-      }
+  const send = useCallback(
+    (body: string) => {
+      if (contextType === "COMMUNITY") return api.whistles.sendToCommunity(contextId, body);
+      if (contextType === "ATHLETES") return api.whistles.sendToAthletes(contextId, body);
+      if (contextType === "RIDE") return api.whistles.sendToRide(contextId, body);
+      if (contextType === "RIDE_PARTICIPATION")
+        return api.whistles.sendToRideParticipation(contextId, body);
+      if (contextType === "RIDE_REQUEST_RESPONSE")
+        return api.whistles.sendToRideRequestResponse(contextId, body);
+      return sendEventWhistle(transport, contextId, body);
     },
-    [contextType, fetchPage, protectedError],
+    [api, contextId, contextType, transport],
   );
 
-  useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const schedule = () => {
-      if (stopped) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void load(true).finally(schedule);
-      }, nextRefreshInterval());
-    };
-    const onVisibilityChange = () => schedule();
-
-    void load();
-    schedule();
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      stopped = true;
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (timer) clearTimeout(timer);
-    };
-  }, [load]);
-
-  async function loadOlder() {
-    const cursor = feed.nextCursor;
-    if (!cursor || loadingOlder) return;
-    setLoadingOlder(true);
-    try {
-      const older = await fetchPage(cursor);
-      setFeed((current) => mergeOlderWhistlePage(current, older));
-      setError("");
-    } catch (reason) {
-      setError(protectedError(reason, "Could not load older Whistles"));
-    } finally {
-      setLoadingOlder(false);
-    }
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canCompose || !body.trim() || count > MAX_GRAPHEMES || sending || feed.remainingToday <= 0)
-      return;
-    setSending(true);
-    setError("");
-    try {
-      if (contextType === "COMMUNITY") {
-        await api.whistles.sendToCommunity(contextId, body);
-      } else if (contextType === "ATHLETES") {
-        await api.whistles.sendToAthletes(contextId, body);
-      } else if (contextType === "RIDE") {
-        await api.whistles.sendToRide(contextId, body);
-      } else if (contextType === "RIDE_PARTICIPATION") {
-        await api.whistles.sendToRideParticipation(contextId, body);
-      } else if (contextType === "RIDE_REQUEST_RESPONSE") {
-        await api.whistles.sendToRideRequestResponse(contextId, body);
-      } else {
-        await sendEventWhistle(transport, contextId, body);
-      }
-      setBody("");
-      await load(true);
-    } catch (reason) {
-      setError(protectedError(reason, "Could not send Whistle"));
-    } finally {
-      setSending(false);
-    }
-  }
+  const {
+    feed,
+    body,
+    setBody,
+    loading,
+    loadingOlder,
+    sending,
+    authorized,
+    error,
+    loadOlder,
+    submit,
+  } = useWhistleConversation({
+    list: fetchPage,
+    send,
+    canCompose,
+    initiallyAuthorized: contextType !== "EVENT",
+    poll: true,
+  });
 
   if (
     (contextType === "EVENT" ||
@@ -220,33 +125,16 @@ function WhistleBoard({
       ) : null}
 
       {canCompose ? (
-        <form className="whistle-composer" onSubmit={submit}>
-          <label>
-            <span>Send a signal</span>
-            <div className="whistle-input-row">
-              <input
-                value={body}
-                onChange={(event) => setBody(event.target.value)}
-                placeholder="Pitch at 7? ⚽"
-                aria-describedby={`whistle-count-${contextType}-${contextId}`}
-              />
-              <WhistleAction
-                type="submit"
-                label={sending ? "Sending…" : "Whistle"}
-                trailing={`${feed.remainingToday}/11`}
-                disabled={
-                  !body.trim() || count > MAX_GRAPHEMES || sending || feed.remainingToday <= 0
-                }
-              />
-            </div>
-          </label>
-          <small
-            id={`whistle-count-${contextType}-${contextId}`}
-            className={count > MAX_GRAPHEMES ? "is-over" : ""}
-          >
-            {count}/{MAX_GRAPHEMES} graphemes
-          </small>
-        </form>
+        <WhistleComposer
+          label="Send a signal"
+          placeholder="Pitch at 7? ⚽"
+          value={body}
+          onChange={setBody}
+          onSubmit={submit}
+          sending={sending}
+          remaining={feed.remainingToday}
+          variant="context"
+        />
       ) : null}
 
       {error ? <div className="error-box">{error}</div> : null}

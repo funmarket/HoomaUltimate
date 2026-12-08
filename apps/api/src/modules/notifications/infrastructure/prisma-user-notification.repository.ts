@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   ModerationNotificationType,
+  NotificationListOptions,
+  UserNotificationType,
   UserNotificationContextType,
   UserNotificationReadOutcome,
   UserNotificationRecord,
@@ -30,13 +32,26 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
  * The notification rows a recipient can actually receive. The bounded list page and the
  * recipient-wide unread total must agree on applicability, so both read this one predicate.
  */
-function recipientNotificationWhere(recipientUserId: string): Prisma.UserNotificationWhereInput {
+function recipientNotificationWhere(
+  recipientUserId: string,
+  now = new Date(),
+): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
     contextType: { in: ["USER_DIRECT", "RIDE", "PITCH_BOOKING", "PITCH_AVAILABILITY"] },
     AND: [
       {
-        OR: [{ type: { not: "PASSWORD_RECOVERY" } }, { expiresAt: { gt: new Date() } }],
+        OR: [
+          { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
+          { expiresAt: { gt: now } },
+          {
+            type: { in: ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] },
+            expiresAt: null,
+            createdAt: {
+              gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
+            },
+          },
+        ],
       },
     ],
   };
@@ -57,6 +72,26 @@ function toRecord(row: {
 }): UserNotificationRecord {
   return row;
 }
+
+const categoryTypes = {
+  whistle: ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE"],
+  bookings: [
+    "PITCH_BOOKING_CREATED",
+    "PITCH_BOOKING_CANCELLED",
+    "PITCH_BOOKING_PAYMENT_CONFIRMED",
+    "PITCH_SLOT_AVAILABLE",
+  ],
+  moderation: [
+    "MODERATION_YELLOW_CARD",
+    "MODERATION_SECOND_YELLOW_CARD",
+    "MODERATION_RED_CARD_BAN",
+    "MODERATION_TEMPORARY_BAN",
+    "MODERATION_READ_ONLY",
+    "MODERATION_ACCOUNT_DISABLED",
+    "MODERATION_SANCTION_CLEARED",
+  ],
+  security: ["PASSWORD_RECOVERY"],
+} satisfies Record<NonNullable<NotificationListOptions["category"]>, UserNotificationType[]>;
 
 export class PrismaUserNotificationRepository implements UserNotificationRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -226,9 +261,22 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
   async listForRecipient(
     recipientUserId: string,
     limit: number,
+    { category, unreadOnly, before }: NotificationListOptions = {},
   ): Promise<UserNotificationRecord[]> {
     const rows = await this.db.userNotification.findMany({
-      where: recipientNotificationWhere(recipientUserId),
+      where: {
+        ...recipientNotificationWhere(recipientUserId),
+        ...(category ? { type: { in: categoryTypes[category] } } : {}),
+        ...(unreadOnly ? { readAt: null } : {}),
+        ...(before
+          ? {
+              OR: [
+                { createdAt: { lt: before.createdAt } },
+                { createdAt: before.createdAt, id: { lt: before.id } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
     });
@@ -240,10 +288,56 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     );
   }
 
+  countUnreadWhistleNotices(
+    recipientUserId: string,
+    contexts: Array<{ contextType: "USER_DIRECT" | "RIDE"; contextId: string }>,
+  ) {
+    if (!contexts.length) return Promise.resolve([]);
+    return this.db.userNotification.groupBy({
+      by: ["contextType", "contextId"],
+      where: {
+        ...recipientNotificationWhere(recipientUserId),
+        readAt: null,
+        type: { in: ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] },
+        OR: contexts,
+      },
+      _count: { _all: true },
+    });
+  }
+
   async countUnreadForRecipient(recipientUserId: string): Promise<number> {
     return this.db.userNotification.count({
       where: { ...recipientNotificationWhere(recipientUserId), readAt: null },
     });
+  }
+
+  async markAllOrdinaryRead(recipientUserId: string): Promise<{ unreadCount: number }> {
+    // PostgreSQL uses one MVCC snapshot for the update and count, including when
+    // an Outbox delivery arrives with an older source timestamp.
+    return this.db.$transaction(
+      async (tx) => {
+        const [clock] = await tx.$queryRaw<
+          Array<{ cutoff: Date }>
+        >`SELECT transaction_timestamp() AS cutoff`;
+        if (!clock) throw new Error("Notification read cutoff unavailable");
+        const { cutoff } = clock;
+        const eligible = recipientNotificationWhere(recipientUserId, cutoff);
+        await tx.userNotification.updateMany({
+          where: {
+            ...eligible,
+            readAt: null,
+            type: { not: "PASSWORD_RECOVERY" },
+            createdAt: { lte: cutoff },
+          },
+          data: { readAt: cutoff },
+        });
+        const unreadCount = await tx.userNotification.count({
+          where: { ...eligible, readAt: null },
+        });
+        return { unreadCount };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async markRead(

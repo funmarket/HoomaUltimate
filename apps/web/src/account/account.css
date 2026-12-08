@@ -357,8 +357,8 @@
   padding: 0 5px;
   border: 2px solid var(--hooma-palette-canvas);
   border-radius: 999px;
-  background: #ef4444;
-  color: #fff;
+  background: var(--hooma-palette-danger);
+  color: var(--hooma-palette-canvas);
   font-size: 11px;
   font-weight: 900;
 }
@@ -445,4 +445,90 @@
 .hooma-notification-item span {
   color: var(--hooma-palette-muted);
   font-size: 13px;
+}
+
+.hooma-notification-filters {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  overflow-x: auto;
+}
+.hooma-notification-filters button {
+  flex: 0 0 auto;
+}
+.hooma-notification-filters button[aria-pressed="true"] {
+  background: var(--hooma-palette-raised);
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-text);
+}
+
+.hooma-notification-card {
+  margin-block-end: 6px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+}
+.hooma-notification-card[data-unread="true"] {
+  border-color: var(--hooma-palette-accent);
+}
+.hooma-notification-card-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+.hooma-notification-card-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--hooma-palette-accent);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hooma-notification-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--hooma-palette-muted);
+}
+.hooma-notification-item {
+  min-height: 48px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.hooma-notification-item:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+.hooma-my-whistle-board form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.hooma-my-whistle-board input {
+  display: block;
+  max-width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 14px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+}
+.hooma-my-whistle-board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hooma-my-whistle-board li {
+  border-bottom: 1px solid var(--hooma-palette-outline);
+}
+.hooma-whistle-board-conversation header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }

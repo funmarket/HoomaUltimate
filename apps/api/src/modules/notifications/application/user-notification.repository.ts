@@ -1,3 +1,11 @@
+import type { NotificationListQuery } from "@hooma/contracts/notifications";
+
+export type NotificationListOptions = {
+  readonly category?: NotificationListQuery["category"];
+  readonly unreadOnly?: boolean;
+  readonly before?: { readonly createdAt: Date; readonly id: string };
+};
+
 export type WhistleNotificationType = "DIRECT_USER_WHISTLE" | "RIDE_WHISTLE";
 
 export type ModerationNotificationType =
@@ -84,7 +92,12 @@ export interface UserNotificationRepository {
     recipientUserId: string,
     notificationId: string,
   ): Promise<UserNotificationRecord | null>;
-  listForRecipient(recipientUserId: string, limit: number): Promise<UserNotificationRecord[]>;
+  listForRecipient(
+    recipientUserId: string,
+    limit: number,
+    options?: NotificationListOptions,
+  ): Promise<UserNotificationRecord[]>;
+  markAllOrdinaryRead(recipientUserId: string): Promise<{ unreadCount: number }>;
   countUnreadForRecipient(recipientUserId: string): Promise<number>;
   markRead(recipientUserId: string, notificationId: string): Promise<UserNotificationReadOutcome>;
 }

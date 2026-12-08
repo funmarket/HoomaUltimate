@@ -341,3 +341,10 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - Identity remains authoritative for user sanctions, clearing, audit history, recipient and existing effects. Its repository now commits the existing mutation and audit row with a metadata-only Outbox intent in one PostgreSQL transaction.
 - The existing Worker delivers moderation intents through the canonical Outbox retry/deduplication path and existing `(recipientUserId,type,sanctionId)` uniqueness. Replay preserves notification read state. Free-form sanction/clear reasons are excluded from payloads.
 - Exact-head CI, independent review, merge approval and post-merge deployment verification remain release gates. This milestone does not change sanction policy, audience, Maps, Drive, Pitch mechanics, or future approved Notifications/Whistle UX milestones.
+
+## Global Notifications and Whistle continuation
+
+- N05 is integrated, with successful post-merge CI and deployment verification.
+- The continuation adds server-resolved Whistle actions, the shared conversation controller and composer, recipient-wide filtering and Read All, My Whistle Board, and direct Quick Reply through the existing send route.
+- The existing Worker handles message-specific expiry cleanup and guards against late notice recreation. The platform administration API provides scoped notification delivery failure metadata and audited replay through the existing Outbox.
+- N09 retains the product approval gate for the precise booking-created trigger and audience. Team and Pitch conversations require their own eligibility and lifecycle contracts. Phone, physical Telegram and release acceptance require separate evidence.

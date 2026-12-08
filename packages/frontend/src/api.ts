@@ -1,4 +1,9 @@
-import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
+import type { NotificationListQuery } from "@hooma/contracts/notifications";
+import type {
+  WhistleBoardPage,
+  WhistleBoardQuery,
+  WhistleNotificationAction,
+} from "@hooma/contracts/whistle";
 import { createAthletesApi } from "./athletes/api";
 import { createPageBannerApi } from "./page-banner/api";
 import type { AthletesPublicDetail, AthletesPublicSummary } from "@hooma/contracts/athletes";
@@ -267,6 +272,7 @@ export type UserNotificationItem = {
 export type UserNotificationPage = {
   readonly unreadCount: number;
   readonly items: readonly UserNotificationItem[];
+  readonly nextCursor?: string;
 };
 
 function publicListPath(filters: TeamListFilters = {}): string {
@@ -431,6 +437,31 @@ export function createHoomaApi(transport: HoomaTransport) {
       ),
   };
   const whistles = {
+    board(query: WhistleBoardQuery, signal?: AbortSignal) {
+      const params = new URLSearchParams();
+      if (query.category) params.set("category", query.category);
+      if (query.cursor) params.set("cursor", query.cursor);
+      if (query.search) params.set("search", query.search);
+      return request<WhistleBoardPage>(
+        transport,
+        `/api/v1/whistles/board?${params}`,
+        signal ? { signal } : undefined,
+      );
+    },
+    boardConversation(activityId: string, cursor?: string) {
+      const params = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      return request<WhistleList>(
+        transport,
+        `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}${params}`,
+      );
+    },
+    sendBoardWhistle(activityId: string, body: string) {
+      return request<{ whistle: WhistleListItem; remainingToday: number; resetsAt: string }>(
+        transport,
+        `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      );
+    },
     community: (communityId: string, cursor?: string) =>
       request<WhistleList>(
         transport,
@@ -522,7 +553,23 @@ export function createHoomaApi(transport: HoomaTransport) {
   };
 
   const notifications = {
-    list: () => request<UserNotificationPage>(transport, "/api/v1/notifications"),
+    list(query: NotificationListQuery = {}) {
+      const search = new URLSearchParams();
+      if (query.category) search.set("category", query.category);
+      if (query.unread) search.set("unread", query.unread);
+      if (query.cursor) search.set("cursor", query.cursor);
+      const suffix = search.size ? `?${search}` : "";
+      return request<UserNotificationPage>(transport, `/api/v1/notifications${suffix}`);
+    },
+    markAllRead: () =>
+      request<{ unreadCount: number }>(transport, "/api/v1/notifications/read-all", {
+        method: "POST",
+      }),
+    listWhistleConversation: (notificationId: string, cursor?: string) =>
+      request<WhistleList>(
+        transport,
+        `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      ),
     resolveWhistleAction: (notificationId: string, signal?: AbortSignal) =>
       request<WhistleNotificationAction>(
         transport,

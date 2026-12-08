@@ -176,6 +176,7 @@ test("notification service persists moderation notices and supports read state",
   const marked: string[] = [];
   const repository: UserNotificationRepository = {
     findForRecipient: async () => null,
+    markAllOrdinaryRead: async () => ({ unreadCount: 0 }),
     createWhistleNotification: async () => {
       throw new Error("not used");
     },
@@ -233,6 +234,7 @@ test("cleared sanctions produce a sanction-cleared notice without an expiry", as
   }> = [];
   const repository: UserNotificationRepository = {
     findForRecipient: async () => null,
+    markAllOrdinaryRead: async () => ({ unreadCount: 0 }),
     createWhistleNotification: async () => {
       throw new Error("not used");
     },
@@ -288,6 +290,7 @@ test("cleared sanctions produce a sanction-cleared notice without an expiry", as
 test("mark-read fails closed when the notification is not the reader's", async () => {
   const repository: UserNotificationRepository = {
     findForRecipient: async () => null,
+    markAllOrdinaryRead: async () => ({ unreadCount: 0 }),
     createWhistleNotification: async () => {
       throw new Error("not used");
     },

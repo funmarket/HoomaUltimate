@@ -6,6 +6,7 @@ const room = readFileSync("packages/frontend/src/whistle/WhistleRoom.tsx", "utf8
 const board = readFileSync("packages/frontend/src/whistle/HoomaWhistleBoard.tsx", "utf8");
 const userDirect = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8");
 const gamerDirect = readFileSync("packages/frontend/src/gamers/GamerWhistlePanel.tsx", "utf8");
+const controller = readFileSync("packages/frontend/src/whistle/useWhistleConversation.ts", "utf8");
 const history = readFileSync("packages/frontend/src/whistle/history.ts", "utf8");
 const whistleCss = readFileSync("packages/frontend/src/whistle/whistle.css", "utf8");
 
@@ -32,8 +33,9 @@ test("Community/Event/Athletes/Ride and direct Whistle surfaces expose the share
   for (const source of [board, userDirect, gamerDirect]) {
     assert.match(source, /hasOlder=\{Boolean\(feed\.nextCursor\)\}/);
     assert.match(source, /onLoadOlder=\{\(\) => void loadOlder\(\)\}/);
-    assert.match(source, /mergeOlderWhistlePage/);
+    assert.match(source, /useWhistleConversation/);
   }
+  assert.match(controller, /mergeOlderWhistlePage\(previous, next\)/);
 });
 
 test("client history drops previous-day bodies when the UTC reset changes", () => {

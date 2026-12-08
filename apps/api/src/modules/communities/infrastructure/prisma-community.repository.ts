@@ -662,6 +662,13 @@ export class PrismaCommunityRepository
     });
   }
 
+  whistleContexts(userId: string, ids: string[]) {
+    return this.db.communityMembership.findMany({
+      where: { communityId: { in: ids }, userId, leftAt: null, community: { status: "ACTIVE" } },
+      select: { community: { select: { id: true, name: true } } },
+    });
+  }
+
   async managerRole(communityId: string, userId: string) {
     const membership = await this.db.communityMembership.findFirst({
       where: { communityId, userId, leftAt: null, community: { status: "ACTIVE" } },

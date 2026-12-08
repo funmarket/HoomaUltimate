@@ -8,6 +8,8 @@ import { MODERATION_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/modera
 import { PrismaIdentityAdminRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-identity-admin.repository.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaWhistleRepository } from "../apps/api/src/modules/whistle/infrastructure/prisma-whistle.repository.js";
+import { PrismaNotificationDeliveryRepository } from "../apps/api/src/modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
+import { cleanupExpiredWhistles } from "../apps/worker/src/whistle/whistle-cleanup.js";
 import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
 import { createModerationNotificationHandler } from "../apps/worker/src/notifications/moderation-notification.js";
 import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
@@ -262,6 +264,31 @@ test("direct User Whistle derives one protected canonical User pair through the 
     assert.equal(unknownAction.status, 404);
     assert.deepEqual(await foreignAction.json(), await unknownAction.json());
 
+    const board = await fetch(`${base}/api/v1/whistles/board?category=direct`, {
+      headers: headers(target.cookie),
+    });
+    assert.equal(board.status, 200);
+    const boardPayload = await board.json();
+    assert.equal(boardPayload.items[0]?.activityId, metadata.id);
+    assert.equal(boardPayload.items[0]?.category, "direct");
+    assert.ok(!JSON.stringify(boardPayload).includes(metadata.contextId));
+    assert.ok(!JSON.stringify(boardPayload).includes(body));
+    const boardConversationUrl = `${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${metadata.id}`;
+    assert.equal(
+      (await fetch(boardConversationUrl, { headers: headers(target.cookie) })).status,
+      200,
+    );
+    assert.equal(
+      (await fetch(boardConversationUrl, { headers: headers(outsider.cookie) })).status,
+      404,
+    );
+    const foreignReply = await fetch(directUrl(base, sender.username), {
+      method: "POST",
+      headers: { ...headers(outsider.cookie), "content-type": "application/json" },
+      body: JSON.stringify({ body: "unauthorized", notificationId: notice.id }),
+    });
+    assert.equal(foreignReply.status, 404);
+
     const reciprocal = await fetch(directUrl(base, sender.username), {
       headers: headers(target.cookie),
     });
@@ -326,6 +353,31 @@ test("direct User Whistle derives one protected canonical User pair through the 
     );
     await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
     assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 1);
+    const delivery = new PrismaNotificationDeliveryRepository(db, new PrismaAuditWriter(db));
+    await db.outboxEvent.update({
+      where: { id: intent.id },
+      data: {
+        status: "FAILED",
+        attempts: 8,
+        lastError: "private delivery details",
+      },
+    });
+    const failure = (await delivery.failures()).find((item) => item.id === intent.id);
+    assert.equal(failure?.attempts, 8);
+    assert.ok(!JSON.stringify(failure).includes("private delivery details"));
+    assert.equal(await delivery.replay(intent.id, target.userId), true);
+    assert.equal(await delivery.replay(intent.id, target.userId), false);
+    await db.outboxEvent.update({ where: { id: intent.id }, data: { status: "FAILED" } });
+    await db.whistleMetadata.update({
+      where: { id: metadata.id },
+      data: { expiresAt: new Date(0) },
+    });
+    assert.equal(await delivery.replay(intent.id, target.userId), false);
+    await cleanupExpiredWhistles(db);
+    assert.equal(await db.whistleMetadata.count({ where: { id: metadata.id } }), 0);
+    assert.equal(await db.outboxEvent.count({ where: { id: intent.id } }), 0);
+    await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 0);
   } finally {
     if (createdUserIds.length) {
       for (const userId of createdUserIds)
@@ -337,6 +389,12 @@ test("direct User Whistle derives one protected canonical User pair through the 
         });
       await db.whistleMetadata.deleteMany({
         where: { authorUserId: { in: createdUserIds } },
+      });
+      await db.auditLog.deleteMany({
+        where: {
+          actorUserId: { in: createdUserIds },
+          action: "NOTIFICATION_DELIVERY_REPLAY_REQUESTED",
+        },
       });
       await db.webSession.deleteMany({
         where: { userId: { in: createdUserIds } },

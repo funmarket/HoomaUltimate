@@ -1554,3 +1554,9 @@ The merged foundation keeps `WebSession.lastSeenAt` under Identity ownership and
 ## Moderation notification delivery
 
 Identity owns sanction issuance, clearing, enforcement state, audit records and the existing recipient policy. `PrismaIdentityAdminRepository` commits each successful moderation mutation, its audit row and one metadata-only Outbox event in the same PostgreSQL transaction. The Worker validates the typed intent and upserts the existing UserNotification by `(recipientUserId, type, sanctionId)`, so delivery replay is idempotent and does not reset `readAt`. Notification payloads carry no free-form moderation reason. Delivery failure is retried independently and cannot turn a committed sanction change into a failed response.
+
+## Whistle expiry and discovery
+
+Whistle message bodies use the existing Redis UTC cutoff. Expired message metadata, associated Whistle notices, and associated Whistle delivery intents are removed by the existing bounded Worker on its 60-second schedule. Under backlog, lock contention or service interruption, physical removal may take more than one interval. Delivery takes a metadata lock before creating a notice and refuses absent or expired messages, so replay cannot recreate expired notices. Standalone moderation notices and records retain their independent lifecycle. This application cleanup does not establish deletion from infrastructure backups.
+
+My Whistle Board discovers transient activity from Whistle metadata. Domain readers verify the current viewer for each bounded batch, and the existing notification authority supplies unread notices. The Board adds no conversation registry.

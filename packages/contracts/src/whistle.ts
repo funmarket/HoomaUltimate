@@ -23,3 +23,26 @@ export type WhistleNotificationAction = {
     | { readonly kind: "USER_DIRECT"; readonly username: string }
     | { readonly kind: "RIDE"; readonly contextId: string };
 };
+
+export const whistleBoardQuerySchema = z.object({
+  category: z
+    .enum(["drive", "play", "watch", "community", "athletes", "direct", "gamer"])
+    .optional(),
+  search: z.string().trim().max(100).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type WhistleBoardQuery = z.infer<typeof whistleBoardQuerySchema>;
+export type WhistleBoardCategory = NonNullable<WhistleBoardQuery["category"]>;
+export type WhistleBoardPage = {
+  readonly items: readonly {
+    readonly activityId: string;
+    readonly category: WhistleBoardCategory;
+    readonly label: string;
+    readonly latestAt: string;
+    readonly expiresAt: string;
+    readonly canReply: boolean;
+    readonly unreadNotices?: number;
+  }[];
+  readonly nextCursor: string | null;
+};

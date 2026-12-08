@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
+import type { WhistleBoardQuery, WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { AthletesMemberContentAuthorizer } from "../../athletes/application/athletes-content-authorizer.js";
 import type { CommunityMemberAuthorizer } from "../../communities/application/community-member.authorizer.js";
@@ -17,6 +17,7 @@ import type {
   WhistleMetadataRecord,
   WhistleRepository,
 } from "./whistle.repository.js";
+import type { WhistleBoardService } from "./whistle-board.service.js";
 import type { WhistleTransientStore } from "./whistle.store.js";
 
 const DAILY_LIMIT = 11;
@@ -89,7 +90,58 @@ export class WhistleService {
     private readonly athletes: AthletesMemberContentAuthorizer,
     private readonly rides?: RideWhistleAccessAuthorizer,
     private readonly rideResponses?: RideRequestResponseWhistleAuthorizer,
+    private readonly board?: WhistleBoardService,
   ) {}
+
+  listBoard(userId: string, query: WhistleBoardQuery) {
+    if (!this.board)
+      throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle Board unavailable");
+    return this.board.list(userId, query);
+  }
+
+  private async requireBoardActivity(userId: string, activityId: string) {
+    const row = await this.repository.findActiveById(activityId, new Date());
+    const descriptor = row && (await this.board?.resolve(userId, row));
+    if (!row || !descriptor) {
+      throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
+    }
+    return { row, descriptor };
+  }
+
+  async listBoardConversation(userId: string, activityId: string, cursor?: string) {
+    const { row, descriptor } = await this.requireBoardActivity(userId, activityId);
+    if (row.contextType === "USER_DIRECT" || row.contextType === "GAMER_DIRECT")
+      return this.listAuthorized(userId, row.contextType, row.contextId, cursor);
+    // Contextual access remains under the domain's existing read boundary.
+    return this.list(userId, row.contextType, row.contextId, cursor).then((result) => ({
+      ...result,
+      canReply: descriptor.canReply,
+    }));
+  }
+
+  async createBoardWhistle(userId: string, activityId: string, body: string) {
+    const { row, descriptor } = await this.requireBoardActivity(userId, activityId);
+    if (!descriptor.canReply)
+      throw new AppError(409, "WHISTLE_REPLY_UNAVAILABLE", "Whistle reply is unavailable");
+    if (row.contextType === "USER_DIRECT" && descriptor.peerUsername) {
+      const targetUserId = await this.users.findUserIdByUsername(descriptor.peerUsername);
+      if (!targetUserId || [userId, targetUserId].sort().join(":") !== row.contextId)
+        throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
+      return this.createAuthorized(userId, row.contextType, row.contextId, body, {
+        recipientUserId: targetUserId,
+      });
+    }
+    if (row.contextType === "GAMER_DIRECT" && descriptor.otherProfileId) {
+      const verified = await this.gamers.resolveDirectWhistleContext(
+        userId,
+        descriptor.otherProfileId,
+      );
+      if (verified !== row.contextId)
+        throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
+      return this.createAuthorized(userId, row.contextType, row.contextId, body);
+    }
+    return this.create(userId, row.contextType, row.contextId, body);
+  }
 
   private async authorizeContext(
     userId: string,
@@ -195,8 +247,23 @@ export class WhistleService {
     return this.listAuthorized(userId, "USER_DIRECT", directContext.contextId, cursor);
   }
 
-  async createDirectUser(userId: string, targetUsername: string, rawBody: string) {
+  async createDirectUser(
+    userId: string,
+    targetUsername: string,
+    rawBody: string,
+    replyTo?: Parameters<WhistleService["resolveNotificationConversation"]>[1],
+  ) {
     const directContext = await this.resolveDirectUserContext(userId, targetUsername);
+    if (replyTo) {
+      const action = await this.resolveNotificationConversation(userId, replyTo);
+      if (
+        action?.conversation.kind !== "USER_DIRECT" ||
+        replyTo.contextId !== directContext.contextId ||
+        replyTo.actorUserId !== directContext.targetUserId
+      ) {
+        throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
+      }
+    }
     return this.createAuthorized(userId, "USER_DIRECT", directContext.contextId, rawBody, {
       recipientUserId: directContext.targetUserId,
     });
@@ -251,6 +318,16 @@ export class WhistleService {
     if (!bodies.has(message.id) || message.expiresAt.getTime() <= Date.now()) return null;
 
     return { kind: "OPEN_WHISTLE", expiresAt: message.expiresAt.toISOString(), conversation };
+  }
+
+  async listNotificationConversation(
+    userId: string,
+    notice: Parameters<WhistleService["resolveNotificationConversation"]>[1],
+    cursor?: string,
+  ): Promise<WhistleListResult | null> {
+    const action = await this.resolveNotificationConversation(userId, notice);
+    if (!action) return null;
+    return this.listAuthorized(userId, notice.contextType, notice.contextId, cursor);
   }
 
   private async resolveDirectUserContext(

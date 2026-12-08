@@ -1,3 +1,5 @@
+import { z } from "zod";
+import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import { UserNotificationError } from "../domain/user-notification-error.js";
 import { moderationNotificationType } from "@hooma/contracts/moderation-notification";
 import type {
@@ -49,7 +51,9 @@ function strikeNumber(type: UserNotificationRecord["type"]): number | null {
 
 function actionHref(record: UserNotificationRecord): string | null {
   if (
-    (record.type === "PITCH_BOOKING_CREATED" || record.type === "PITCH_BOOKING_CANCELLED") &&
+    (record.type === "PITCH_BOOKING_CREATED" ||
+      record.type === "PITCH_BOOKING_CANCELLED" ||
+      record.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") &&
     record.contextType === "PITCH_BOOKING" &&
     /^[A-Za-z0-9_-]+$/.test(record.contextId)
   ) {
@@ -72,15 +76,32 @@ function serialize(record: UserNotificationRecord) {
     actorUserId: record.actorUserId,
     type: record.type,
     contextType: record.contextType,
-    contextId: record.contextId,
+    ...(record.type === "DIRECT_USER_WHISTLE" || record.type === "RIDE_WHISTLE"
+      ? {}
+      : { contextId: record.contextId }),
     actionHref: actionHref(record),
-    whistleId: record.whistleId,
     sanctionId: record.sanctionId,
     strikeNumber: strikeNumber(record.type),
     expiresAt: record.expiresAt ? record.expiresAt.toISOString() : null,
     createdAt: record.createdAt.toISOString(),
     readAt: record.readAt ? record.readAt.toISOString() : null,
   };
+}
+
+const cursorSchema = z.tuple([z.string().datetime(), z.string().min(1).max(128)]);
+
+function decodeCursor(cursor: string) {
+  try {
+    const [date, id] = cursorSchema.parse(
+      JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")),
+    );
+    return { createdAt: new Date(date), id };
+  } catch {
+    throw new UserNotificationError(
+      "USER_NOTIFICATION_INVALID_CURSOR",
+      "Invalid notification cursor",
+    );
+  }
 }
 
 export class UserNotificationService {
@@ -157,12 +178,28 @@ export class UserNotificationService {
     }
   }
 
-  async listForRecipient(recipientUserId: string) {
-    const [items, unreadCount] = await Promise.all([
-      this.repository.listForRecipient(recipientUserId, 50),
+  async listForRecipient(recipientUserId: string, query: NotificationListQuery = {}) {
+    const limit = 50;
+    const before = query.cursor ? decodeCursor(query.cursor) : undefined;
+    const [rows, unreadCount] = await Promise.all([
+      this.repository.listForRecipient(recipientUserId, limit + 1, {
+        category: query.category,
+        unreadOnly: query.unread === "true",
+        ...(before ? { before } : {}),
+      }),
       this.repository.countUnreadForRecipient(recipientUserId),
     ]);
-    return { unreadCount, items: items.map(serialize) };
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    const nextCursor =
+      rows.length > limit && last
+        ? Buffer.from(JSON.stringify([last.createdAt.toISOString(), last.id])).toString("base64url")
+        : undefined;
+    return { unreadCount, items: items.map(serialize), ...(nextCursor ? { nextCursor } : {}) };
+  }
+
+  markAllRead(recipientUserId: string) {
+    return this.repository.markAllOrdinaryRead(recipientUserId);
   }
 
   async requireWhistleNotice(recipientUserId: string, notificationId: string) {
