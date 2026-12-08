@@ -108,7 +108,7 @@ async function withEditor(
   }
 }
 
-test("Pitch management saves venue country and time zone through the Places-owned API", async () => {
+test("the advanced correction saves a venue country and time zone through the Places-owned API", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
     async ({ testing, view, calls }) => {
@@ -116,9 +116,8 @@ test("Pitch management saves venue country and time zone through the Places-owne
       testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
         target: { value: "Africa/Tunis" },
       });
-      testing.fireEvent.click(view.getByRole("button", { name: "Save venue location" }));
-      await testing.waitFor(() => assert.equal(calls.length, 1));
-      await testing.waitFor(() => assert.ok(view.getByText("Venue time zone saved.")));
+      testing.fireEvent.click(view.getByRole("button", { name: "Save" }));
+      await testing.waitFor(() => assert.ok(view.getByText("Saved.")));
       assert.deepEqual(calls, [
         {
           path: "/api/v1/places/place-1/venue-location",
@@ -130,74 +129,109 @@ test("Pitch management saves venue country and time zone through the Places-owne
   );
 });
 
-test("a venue without a time zone is filled from the device once, atomically", async () => {
+test("an unset venue is initialized silently from the device: one atomic write, nothing announced", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
     async ({ testing, view, calls }) => {
       await testing.waitFor(() => assert.equal(calls.length, 1));
-      assert.deepEqual(calls, [
-        {
-          path: "/api/v1/places/place-1/venue-location",
-          method: "PATCH",
-          body: { countryCode: "TN", timezone: "Africa/Tunis", onlyIfUnset: true },
-        },
-      ]);
-      await testing.waitFor(() =>
-        assert.ok(view.getByText(/Time zone set to Africa\/Tunis from this device/)),
-      );
-      // Manual selection is not required: no fields, only the unobtrusive Change control.
-      assert.equal(view.queryByLabelText(/IANA time zone/), null);
-      assert.ok(view.getByRole("button", { name: "Change" }));
+      assert.deepEqual(calls[0], {
+        path: "/api/v1/places/place-1/venue-location",
+        method: "PATCH",
+        body: { countryCode: "TN", timezone: "Africa/Tunis", onlyIfUnset: true },
+      });
+      // Internal infrastructure: no notice, and the only technical control is collapsed.
+      assert.equal(view.queryByText(/from this device/), null);
+      assert.equal(view.queryByRole("status"), null);
+      assert.equal(view.container.querySelector("details")?.open, false);
     },
     { deviceZone: "Africa/Tunis" },
   );
 });
 
-test("a saved venue time zone is never overwritten by the device; the device is only a suggestion", async () => {
-  await withEditor(
-    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
-    async ({ testing, view, calls }) => {
-      assert.ok(view.getByText("Europe/Paris"));
-      assert.equal(view.queryByLabelText(/IANA time zone/), null);
-      testing.fireEvent.click(view.getByRole("button", { name: "Change" }));
-      const input = view.getByLabelText(/IANA time zone/) as HTMLInputElement;
-      assert.equal(input.value, "Europe/Paris");
-      testing.fireEvent.click(view.getByRole("button", { name: "Use Africa/Tunis" }));
-      assert.equal(input.value, "Africa/Tunis");
-      // Editable, and nothing was sent until the owner saves the correction.
-      testing.fireEvent.change(input, { target: { value: "Europe/Paris" } });
-      assert.deepEqual(calls, []);
-    },
-    {
-      deviceZone: "Africa/Tunis",
-      place: { countryCode: "FR", timezone: "Europe/Paris" },
-    },
-  );
-});
-
-test("when the country cannot be derived from the device, nothing is auto-saved and the owner confirms it", async () => {
+test("a saved venue time zone is never overwritten by the device", async () => {
   await withEditor(
     () => ({}),
     async ({ view, calls }) => {
-      assert.ok(view.getByLabelText(/IANA time zone/));
+      assert.equal(
+        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
+        "Europe/Paris",
+      );
       assert.deepEqual(calls, []);
     },
-    { deviceZone: "Asia/Kolkata" },
+    { deviceZone: "Africa/Tunis", place: { countryCode: "FR", timezone: "Europe/Paris" } },
   );
 });
 
-test("an unrecognised time zone cannot be saved", async () => {
+test("an unreliable, ambiguous or UTC device leaves the venue unset without any prompt or request", async () => {
+  for (const deviceZone of ["Asia/Kolkata", "UTC"]) {
+    await withEditor(
+      () => ({}),
+      async ({ view, calls }) => {
+        assert.deepEqual(calls, []);
+        assert.equal(view.queryByRole("alert"), null);
+        assert.equal(view.container.querySelector("details")?.open, false);
+      },
+      { deviceZone },
+    );
+  }
+});
+
+test("a failed background initialization is silent and blocks nothing", async () => {
+  await withEditor(
+    () => {
+      throw new Error("offline");
+    },
+    async ({ testing, view, calls }) => {
+      await testing.waitFor(() => assert.equal(calls.length, 1));
+      assert.equal(view.queryByRole("alert"), null);
+      assert.ok(view.getByRole("button", { name: "Save map location" }));
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("a partly configured venue is never auto-filled or overwritten", async () => {
+  for (const partial of [
+    { countryCode: null, timezone: "Europe/Paris" },
+    { countryCode: "FR", timezone: null },
+  ]) {
+    await withEditor(
+      () => ({}),
+      async ({ calls }) => {
+        assert.deepEqual(calls, []);
+      },
+      { deviceZone: "Africa/Tunis", place: partial },
+    );
+  }
+});
+
+test("a venue configured elsewhere since this page loaded keeps the stored zone", async () => {
+  await withEditor(
+    // The server keeps what another session saved and returns it.
+    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
+    async ({ testing, view, calls }) => {
+      await testing.waitFor(() =>
+        assert.equal(
+          (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
+          "Europe/Paris",
+        ),
+      );
+      assert.equal((calls[0]?.body as { onlyIfUnset?: boolean }).onlyIfUnset, true);
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("an unrecognised time zone cannot be saved, and an alias is accepted", async () => {
   await withEditor(
     () => ({}),
     async ({ testing, view, calls }) => {
-      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
-        target: { value: "Mars/Olympus" },
-      });
+      const input = view.getByLabelText(/IANA time zone/);
+      testing.fireEvent.change(input, { target: { value: "Mars/Olympus" } });
       assert.ok(view.getByText("This is not a recognised IANA time zone."));
-      assert.equal(
-        view.getByRole("button", { name: "Save venue location" }).hasAttribute("disabled"),
-        true,
-      );
+      assert.equal(view.getByRole("button", { name: "Save" }).hasAttribute("disabled"), true);
+      testing.fireEvent.change(input, { target: { value: "Asia/Calcutta" } });
+      assert.equal(view.queryByText("This is not a recognised IANA time zone."), null);
       assert.deepEqual(calls, []);
     },
   );
@@ -258,61 +292,6 @@ test("half a map point is rejected before anything is sent", async () => {
         assert.ok(view.getByText("Enter a valid latitude and longitude together, or clear both.")),
       );
       assert.deepEqual(calls, []);
-    },
-  );
-});
-
-test("a genuine UTC device zone may be suggested but is never saved automatically", async () => {
-  await withEditor(
-    () => ({}),
-    async ({ view, calls }) => {
-      // UTC has no single country, so nothing is written; the owner sees the editable suggestion.
-      assert.ok(view.getByRole("button", { name: "Use UTC" }));
-      assert.deepEqual(calls, []);
-    },
-    { deviceZone: "UTC" },
-  );
-});
-
-test("a partly configured venue is never auto-filled or overwritten", async () => {
-  for (const partial of [
-    { countryCode: null, timezone: "Europe/Paris" },
-    { countryCode: "FR", timezone: null },
-  ]) {
-    await withEditor(
-      () => ({}),
-      async ({ view, calls }) => {
-        // The stored value is shown for the owner to complete deliberately; nothing is sent.
-        assert.ok(view.getByLabelText(/IANA time zone/));
-        assert.deepEqual(calls, []);
-      },
-      { deviceZone: "Africa/Tunis", place: partial },
-    );
-  }
-});
-
-test("a venue configured elsewhere since this page loaded shows the stored zone, not the device's", async () => {
-  await withEditor(
-    // The server keeps what another session saved and returns it.
-    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
-    async ({ testing, view, calls }) => {
-      await testing.waitFor(() => assert.ok(view.getByText("Europe/Paris")));
-      assert.equal(calls.length, 1);
-      assert.equal((calls[0]?.body as { onlyIfUnset?: boolean }).onlyIfUnset, true);
-      assert.equal(view.queryByText(/Time zone set to/), null);
-    },
-    { deviceZone: "Africa/Tunis" },
-  );
-});
-
-test("an alias time zone is accepted even when the runtime list names only the canonical zone", async () => {
-  await withEditor(
-    () => ({}),
-    async ({ testing, view }) => {
-      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
-        target: { value: "Asia/Calcutta" },
-      });
-      assert.equal(view.queryByText("This is not a recognised IANA time zone."), null);
     },
   );
 });
