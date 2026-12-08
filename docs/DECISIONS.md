@@ -608,6 +608,20 @@ destinations. It keeps coordinates out of the ordinary public offer projection, 
 custom labels, and leaves exact meeting-point access behind existing Ride authorization. Custom
 request coordinates are owner-only. The existing public map-preview image remains the fallback.
 
+**DR-08.1 extension (Product Owner D8/CF-2/D5):** a single Request read carries the same Ride-owned
+public destination map location (one shared resolver; Event PUBLISHED/COMPLETED, approved
+non-archived Place, or confirmed custom destination) for the public, Community-audience and owner
+views. Exact private pickup coordinates, private GPS and route geometry are never projected to
+anyone but the owner, and no route, distance or ETA is invented. Open dependencies recorded, not
+resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5), and an
+explicit owner-shared meeting point for the selected driver (CF-7) needs a persistent share state
+and permission contract; the restrictive policy (drivers never see the private pickup) is retained.
+Event and Place eligibility predicates are shared with the Offer reader in one Ride-owned module; a
+Request additionally never projects the venue of a private Play event. Each single Request detail
+read runs in one RepeatableRead snapshot because Prisma loads the Event/Place relations in separate
+statements. The map expand/collapse remount is a temporary workaround; proper container-resize
+handling is a recorded Global Maps dependency, not a Drive-specific lifecycle.
+
 ## ADR-069 — Pitch records owner-confirmed offline payment receipt
 
 **Decision:** Pitch does not process booking payments. A customer selects Cash or payment by phone,

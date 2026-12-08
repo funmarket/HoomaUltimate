@@ -6,6 +6,7 @@ import { HoomaApiError } from "../http";
 import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
+import { RideRequestDestinationMap } from "./RideRequestDestinationMap";
 import {
   destinationLabel,
   errorMessage,
@@ -311,6 +312,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
               failureFallback={<p className="osm-map-message">Private pickup map unavailable.</p>}
             />
           ) : null}
+          <RideRequestDestinationMap location={item.destinationLocation} />
           {isOwner ? (
             <div className="ride-actions">
               {canEdit ? (

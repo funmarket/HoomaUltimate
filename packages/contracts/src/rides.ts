@@ -406,6 +406,11 @@ export const publicRideRequestSchema = z.object({
   /** Saved journey direction, enums only: no pickup place, event or coordinates. */
   matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
   endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
+  /**
+   * The authorized public destination point, present only on a single Request read and only when
+   * the destination is eligible and has valid coordinates. Never a pickup or other private point.
+   */
+  destinationLocation: publicRideMapLocationSchema.nullable().optional(),
   expiresAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
