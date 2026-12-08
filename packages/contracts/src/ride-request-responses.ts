@@ -18,6 +18,21 @@ export const rideRequestResponseSchema = z.object({
   status: rideRequestResponseStatusSchema,
   createdAt: z.string().datetime(),
   respondedAt: z.string().datetime().nullable(),
+  /**
+   * Whether the Request owner has explicitly shared the saved private pickup with this driver. A flag
+   * only: never the pickup. Accepting a driver never sets it; the owner shares and revokes separately.
+   */
+  meetingPointShared: z.boolean(),
+});
+
+/**
+ * The owner's saved private pickup as the selected driver may see it, only while the owner's explicit
+ * share is live. Never part of a public projection, list, notification or the owner/Community reads.
+ */
+export const rideRequestSharedPickupSchema = z.object({
+  label: z.string().min(1),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
 });
 
 /**
@@ -47,6 +62,11 @@ export const rideRequestResponseStateSchema = z.object({
    */
   matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
   endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
+  /**
+   * The owner's saved pickup, only while the selection is live AND the owner has shared it. Null in
+   * every other state, so a revoked or closed share clears on the next read.
+   */
+  sharedPickup: rideRequestSharedPickupSchema.nullable().optional(),
 });
 
 /** A response as the Request owner reads it: the same facts plus the responding driver. */

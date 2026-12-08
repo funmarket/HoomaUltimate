@@ -351,6 +351,22 @@ export function createRideApi(transport: HoomaTransport) {
         ),
         { method: "POST" },
       ),
+    shareRequestMeetingPoint: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/meeting-point-share`,
+        ),
+        { method: "PUT" },
+      ),
+    revokeRequestMeetingPoint: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/meeting-point-share`,
+        ),
+        { method: "DELETE" },
+      ),
     rejectRequestResponse: (requestId: string, responseId: string) =>
       request<RideRequestResponse>(
         transport,

@@ -10,6 +10,7 @@ import type {
   RideRequestResponsePage,
   RideRequestResponseRepository,
   RideRespondableRequest,
+  RideSharedPickup,
 } from "../application/ride-request-response.repository.js";
 import { RideError } from "../domain/ride-error.js";
 import { assertRideRequestStatusTransition } from "../domain/ride-policy.js";
@@ -35,6 +36,7 @@ const responseSelect = {
   status: true,
   createdAt: true,
   respondedAt: true,
+  meetingPointSharedAt: true,
 } as const;
 
 type ResponseRow = {
@@ -44,6 +46,7 @@ type ResponseRow = {
   readonly status: RideRequestResponseStatus;
   readonly createdAt: Date;
   readonly respondedAt: Date | null;
+  readonly meetingPointSharedAt: Date | null;
 };
 
 function serializeResponse(row: ResponseRow): RideRequestResponse {
@@ -53,6 +56,7 @@ function serializeResponse(row: ResponseRow): RideRequestResponse {
     status: row.status,
     createdAt: row.createdAt.toISOString(),
     respondedAt: row.respondedAt?.toISOString() ?? null,
+    meetingPointShared: row.meetingPointSharedAt !== null,
   };
 }
 
@@ -314,5 +318,119 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       }
       return serializeResponse(decided);
     });
+  }
+
+  async setMeetingPointShared(input: {
+    readonly rideRequestId: string;
+    readonly responseId: string;
+    readonly requesterUserId: string;
+    readonly shared: boolean;
+  }): Promise<RideRequestResponse> {
+    return this.db.$transaction(async (tx) => {
+      // Same Request lock as decide, cancel, complete and pickup edits: one winner, no interleaving.
+      const request = await lockRideRequest(tx, input.rideRequestId);
+      if (!request || request.requesterUserId !== input.requesterUserId) {
+        throw new RideError("RIDE_REQUEST_MANAGE_FORBIDDEN", "Ride request owner access required");
+      }
+      const response = await tx.rideRequestDriverResponse.findFirst({
+        where: { id: input.responseId, rideRequestId: input.rideRequestId },
+        select: responseSelect,
+      });
+      if (!response) {
+        throw new RideError("RIDE_REQUEST_RESPONSE_NOT_FOUND", "Ride request response not found");
+      }
+      const live = isSelectedResponseLive({
+        responseStatus: response.status,
+        requestStatus: request.status,
+      });
+      if (!live) {
+        // Revoking a share that is already gone is harmless; sharing needs a live selection.
+        if (!input.shared && response.meetingPointSharedAt === null)
+          return serializeResponse(response);
+        if (!input.shared) {
+          const cleared = await tx.rideRequestDriverResponse.update({
+            where: { id: response.id },
+            data: { meetingPointSharedAt: null },
+            select: responseSelect,
+          });
+          return serializeResponse(cleared);
+        }
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_NOT_AVAILABLE",
+          "Only the selected driver of a live Request can be given the pickup",
+        );
+      }
+      if (input.shared) {
+        const pickup = await tx.rideRequest.findUnique({
+          where: { id: input.rideRequestId },
+          select: { pickupLocationLabel: true, pickupLatitude: true, pickupLongitude: true },
+        });
+        if (!pickup?.pickupLocationLabel || !pickup.pickupLatitude || !pickup.pickupLongitude) {
+          throw new RideError(
+            "RIDE_REQUEST_PICKUP_NOT_SAVED",
+            "Save a pickup location before sharing it",
+          );
+        }
+      }
+      // Sharing again keeps the original consent time; revoking clears it.
+      const updated = await tx.rideRequestDriverResponse.update({
+        where: { id: response.id },
+        data: {
+          meetingPointSharedAt: input.shared ? (response.meetingPointSharedAt ?? new Date()) : null,
+        },
+        select: responseSelect,
+      });
+      return serializeResponse(updated);
+    });
+  }
+
+  async getSharedPickup(input: {
+    readonly rideRequestId: string;
+    readonly driverUserId: string;
+  }): Promise<RideSharedPickup | null> {
+    // One consistent snapshot of the response and the Request, so a concurrent revoke, cancel or
+    // pickup edit can never pair a stale consent with a newer pickup.
+    return this.db.$transaction(
+      async (tx) => {
+        const row = await tx.rideRequestDriverResponse.findUnique({
+          where: {
+            rideRequestId_driverUserId: {
+              rideRequestId: input.rideRequestId,
+              driverUserId: input.driverUserId,
+            },
+          },
+          select: {
+            status: true,
+            meetingPointSharedAt: true,
+            rideRequest: {
+              select: {
+                status: true,
+                pickupLocationLabel: true,
+                pickupLatitude: true,
+                pickupLongitude: true,
+              },
+            },
+          },
+        });
+        if (
+          !row ||
+          row.meetingPointSharedAt === null ||
+          !isSelectedResponseLive({
+            responseStatus: row.status,
+            requestStatus: row.rideRequest.status,
+          })
+        ) {
+          return null;
+        }
+        const { pickupLocationLabel, pickupLatitude, pickupLongitude } = row.rideRequest;
+        if (!pickupLocationLabel || !pickupLatitude || !pickupLongitude) return null;
+        return {
+          label: pickupLocationLabel,
+          latitude: pickupLatitude.toNumber(),
+          longitude: pickupLongitude.toNumber(),
+        };
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
   }
 }

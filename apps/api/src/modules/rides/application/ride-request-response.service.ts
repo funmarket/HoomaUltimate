@@ -49,10 +49,14 @@ export class RideRequestResponseService {
         responseStatus: response.status,
         requestStatus: request.status,
       });
+      const sharedPickup = selectionLive
+        ? await this.responses.getSharedPickup({ rideRequestId, driverUserId })
+        : null;
       return {
         response,
         canRespond: false,
         selectionLive,
+        sharedPickup,
         requestedDepartureAt: selectionLive ? request.desiredDepartureAt.toISOString() : null,
         matchDayLeg: selectionLive ? request.matchDayLeg : null,
         endpointPolicy: selectionLive ? request.endpointPolicy : null,
@@ -66,6 +70,7 @@ export class RideRequestResponseService {
       requestedDepartureAt: null,
       matchDayLeg: null,
       endpointPolicy: null,
+      sharedPickup: null,
     };
   }
 
@@ -131,6 +136,24 @@ export class RideRequestResponseService {
       responseId,
       requesterUserId,
       decision: "REJECTED",
+    });
+  }
+
+  shareMeetingPoint(requesterUserId: string, rideRequestId: string, responseId: string) {
+    return this.responses.setMeetingPointShared({
+      rideRequestId,
+      responseId,
+      requesterUserId,
+      shared: true,
+    });
+  }
+
+  revokeMeetingPoint(requesterUserId: string, rideRequestId: string, responseId: string) {
+    return this.responses.setMeetingPointShared({
+      rideRequestId,
+      responseId,
+      requesterUserId,
+      shared: false,
     });
   }
 
