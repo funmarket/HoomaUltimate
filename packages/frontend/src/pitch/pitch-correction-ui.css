@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Pitch Poster";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/pitch/archivo-black-latin-400-normal.woff2") format("woff2");
+}
+
 .pitch-place-availability__heading {
   align-items: center;
 }
@@ -115,6 +123,17 @@
   text-align: right;
 }
 
+/* Mint lettering with the requested ten-percent lime tint and restrained metallic highlight. */
+.pitch-public-day-slot--available .pitch-public-day-slot__heading span {
+  color: color-mix(in srgb, #a0dfcf 90%, #c2f32b 10%);
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.15),
+    0 1px 0 rgba(194, 243, 43, 0.1);
+}
+
 .pitch-public-day-slot__pricing {
   grid-row: 2;
   display: grid;
@@ -128,8 +147,10 @@
 }
 
 .pitch-public-day-slot__pricing strong {
-  font-size: clamp(0.875rem, 4.5cqw, 1.125rem);
-  font-weight: 800;
+  color: #ffffff;
+  font-size: clamp(1rem, 5.2cqw, 1.25rem);
+  font-weight: 900;
+  letter-spacing: -0.015em;
   text-align: right;
 }
 
@@ -144,9 +165,12 @@
   border: 1px solid #b8f52f;
   border-radius: 14px;
   background: #b8f52f;
-  color: #062306;
+  color: #ffffff;
+  font-family: "Pitch Poster", "Arial Black", Arial, sans-serif;
   font-size: clamp(1rem, 5.5cqw, 1.5rem);
-  font-weight: 900;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  text-shadow: 0 1px 2px rgba(8, 37, 3, 0.7);
   line-height: 1.2;
   text-align: center;
   text-decoration: none;

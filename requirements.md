@@ -314,7 +314,9 @@ mowing stripes, subtle upper-right pitch markings, a thin lime outline and white
 The first row pairs the actual time range with availability; the second pairs the actual hourly
 rate with the bold slot total. The full-width lime **SCORE UR SPOT →** link occupies the third row
 below both information rows, with a 48px minimum touch target and approximately 25–28% of the
-normal card height. Text and controls remain native frontend elements; one local decorative
+normal card height. Its action uses bold white poster-style lettering, the slot total uses larger
+crisp-white type, and Available uses bold mint lettering with a subtle ten-percent lime tint.
+Text and controls remain native frontend elements; one local decorative
 turf asset supplies only the background. Existing availability states, pricing and booking links
 retain their owning behavior.
 
