@@ -335,4 +335,10 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - Worker delivery reuses existing retry/lease handling and recipient/type/whistleId deduplication; replay preserves readAt.
 - Transaction errors never trigger destructive Redis compensation; confirmed quota refusal can clean its uncommitted body. PostgreSQL/Redis and HTTP acknowledgement ambiguity and missing-body residuals are documented.
 - Private Ride coordination remains silent; authorizers, 33-grapheme/global 11-per-day limits and UTC-midnight expiry remain unchanged. No new queue, message store or unread mechanism.
-- Extended existing unit, direct-user PostgreSQL/Redis/HTTP and two-transport notification integration coverage. Exact-head verification and guarded release approval remain required; no later milestone is started.
+- Extended existing unit, direct-user PostgreSQL/Redis/HTTP and two-transport notification integration coverage. N04 was merged at `c94da8f2a4b6c5627948e9a69bbdb6c8a564bec8`; post-merge CI run `47979511833` passed on retry without source changes, and all five Railway services deployed that exact foundation successfully.
+
+## Global Notifications N05 — durable moderation notification delivery
+
+- Identity remains authoritative for user sanctions, clearing, audit history, recipient and existing effects. Its repository now commits the existing mutation and audit row with a metadata-only Outbox intent in one PostgreSQL transaction.
+- The existing Worker delivers moderation intents through the canonical Outbox retry/deduplication path and existing `(recipientUserId,type,sanctionId)` uniqueness. Replay preserves notification read state. Free-form sanction/clear reasons are excluded from payloads.
+- Exact-head CI, independent review, merge approval and post-merge deployment verification remain release gates. This milestone does not change sanction policy, audience, Maps, Drive, Pitch mechanics, or future approved Notifications/Whistle UX milestones.

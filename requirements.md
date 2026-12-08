@@ -1287,6 +1287,8 @@ unknown, unsupported-context and expired recovery notices return the same not-fo
 Repeated reads of an accessible notice succeed without changing its original read timestamp.
 Sanction expiry describes the sanction and does not hide its historical notification.
 
+Identity sanction issuance and clearing commit the moderation state change, its existing audit record, and a metadata-only moderation notification intent in the same PostgreSQL transaction. The canonical Outbox Worker retries delivery and upserts by the existing recipient/type/sanction identity; replay preserves read state. Notification delivery failure never rolls back or misreports a committed moderation action. Existing sanction authority, effects, target recipient, and notification type policy remain unchanged. Outbox payloads do not copy moderation reasons or free-form notes.
+
 A durable notification may indicate that a Whistle exists, for example “Youssef sent you a Whistle,” but must never contain the Whistle body.
 
 Actual Telegram notification delivery, when enabled, requires real configured delivery with retry/idempotency; setting a delivered timestamp without an attempt is not sufficient.

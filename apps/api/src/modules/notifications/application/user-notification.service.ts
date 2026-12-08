@@ -1,6 +1,6 @@
 import { UserNotificationError } from "../domain/user-notification-error.js";
+import { moderationNotificationType } from "@hooma/contracts/moderation-notification";
 import type {
-  ModerationNotificationType,
   UserNotificationContextType,
   UserNotificationRecord,
   UserNotificationRepository,
@@ -38,19 +38,6 @@ function whistleNotificationType(
   contextType: UserNotificationContextType,
 ): WhistleNotificationType {
   return contextType === "RIDE" ? "RIDE_WHISTLE" : "DIRECT_USER_WHISTLE";
-}
-
-function moderationNotificationType(
-  actionType: ModerationSanctionNotificationInput["actionType"],
-  strikeNumber: number | null,
-): ModerationNotificationType {
-  if (actionType === "YELLOW_CARD_WARNING") {
-    return strikeNumber === 2 ? "MODERATION_SECOND_YELLOW_CARD" : "MODERATION_YELLOW_CARD";
-  }
-  if (actionType === "RED_CARD_BAN") return "MODERATION_RED_CARD_BAN";
-  if (actionType === "TEMPORARY_BAN") return "MODERATION_TEMPORARY_BAN";
-  if (actionType === "READ_ONLY") return "MODERATION_READ_ONLY";
-  return "MODERATION_ACCOUNT_DISABLED";
 }
 
 function strikeNumber(type: UserNotificationRecord["type"]): number | null {
