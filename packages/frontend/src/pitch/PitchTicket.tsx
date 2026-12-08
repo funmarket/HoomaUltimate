@@ -1,12 +1,22 @@
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { FitSingleLineText } from "../ui/FitSingleLineText";
-import { FootballIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
+import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { formatPitchHourlyRate } from "./pricing";
 
 function locationLabel(item: PublicPitch): string {
   const { place } = item;
-  return [place.city, place.houma].filter(Boolean).join(" · ") || place.address;
+  return [place.city, place.houma].filter(Boolean).join(" - ") || place.address;
+}
+
+function MoneyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="12" rx="1.5" />
+      <circle cx="12" cy="12" r="2.4" />
+      <path d="M6.5 9v6M17.5 9v6" />
+    </svg>
+  );
 }
 
 function imageCandidates(item: PublicPitch): string[] {
@@ -58,7 +68,7 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                     text={item.place.name}
                     className="pitch-ticket__name"
                     minFontSize={16}
-                    maxFontSize={46}
+                    maxFontSize={70}
                   />
                 </div>
                 <p className="pitch-ticket__location" dir="auto">
@@ -97,7 +107,7 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               </div>
               <div>
                 <dt>
-                  <FootballIcon size={20} />
+                  <MoneyIcon />
                   Houma
                 </dt>
                 <dd dir="auto">{item.place.houma || item.place.city || item.place.name}</dd>
