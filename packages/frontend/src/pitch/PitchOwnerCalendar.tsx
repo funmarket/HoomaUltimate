@@ -25,8 +25,8 @@ type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILAB
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
 const SETUP_GAP_LABELS = {
-  COUNTRY: "venue country",
-  TIMEZONE: "venue time zone",
+  COUNTRY: "venue location details",
+  TIMEZONE: "venue location details",
   BASE_RATE: "field rate",
   CURRENCY: "field currency",
 } as const;
@@ -35,7 +35,8 @@ function setupGapLabel(missing: readonly string[] | undefined): string {
   const labels = (missing ?? []).flatMap((item) =>
     item in SETUP_GAP_LABELS ? [SETUP_GAP_LABELS[item as keyof typeof SETUP_GAP_LABELS]] : [],
   );
-  return labels.length ? `: ${labels.join(", ")}` : "";
+  const unique = [...new Set(labels)];
+  return unique.length ? `: ${unique.join(", ")}` : "";
 }
 
 export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
@@ -273,7 +274,8 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
           ) : null}
           {!venueTimeZone ? (
             <p className="pitch-owner-calendar__notice" role="status">
-              Set the venue time zone to record phone reservations or blocks.
+              Phone reservations and blocks become available once the venue location details are set
+              up, which happens automatically.
             </p>
           ) : null}
           <div className="pitch-owner-calendar__block-toolbar">

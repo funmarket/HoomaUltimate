@@ -67,3 +67,45 @@ test("Places venue-location route validates and delegates to the Places service"
     }
   }
 });
+
+test("venue location contracts: onlyIfUnset needs a full pair, and only owners register with a zone", async () => {
+  const { placeVenueLocationUpdateSchema } = await import("@hooma/contracts/places");
+  const { pitchPlaceSuggestionSchema } = await import("@hooma/contracts/pitch");
+  assert.equal(
+    placeVenueLocationUpdateSchema.safeParse({
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      onlyIfUnset: true,
+    }).success,
+    true,
+  );
+  assert.equal(
+    placeVenueLocationUpdateSchema.safeParse({
+      countryCode: null,
+      timezone: null,
+      onlyIfUnset: true,
+    }).success,
+    false,
+  );
+  const base = {
+    place: { name: "Pitch", address: "1 Road", submissionOrigin: "OWNER" as const },
+    pitch: { hourlyRateMinor: 1000, currency: "TND" as const },
+  };
+  const venueLocation = { countryCode: "TN", timezone: "Africa/Tunis" };
+  assert.equal(pitchPlaceSuggestionSchema.safeParse({ ...base, venueLocation }).success, true);
+  assert.equal(
+    pitchPlaceSuggestionSchema.safeParse({
+      ...base,
+      place: { ...base.place, submissionOrigin: "FANHUB" },
+      venueLocation,
+    }).success,
+    false,
+  );
+  assert.equal(
+    pitchPlaceSuggestionSchema.safeParse({
+      ...base,
+      venueLocation: { countryCode: "TN", timezone: "Mars/Olympus" },
+    }).success,
+    false,
+  );
+});
