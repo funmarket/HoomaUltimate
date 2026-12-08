@@ -42,6 +42,14 @@ test("account-serialized quota survives zone hopping, concurrency, midnight and 
       const quota = await repository.quota(user.id, now, zone);
       assert.equal(quota.used, 11);
       assert.ok(quota.resetsAt >= expiresAt);
+      assert.equal(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: zone,
+          hour: "2-digit",
+          hourCycle: "h23",
+        }).format(quota.resetsAt),
+        "00",
+      );
       const refused = await repository.createWithDailyQuota({
         id: randomUUID(),
         authorUserId: user.id,
@@ -61,18 +69,18 @@ test("account-serialized quota survives zone hopping, concurrency, midnight and 
       );
     }
     const held = await repository.quota(user.id, now);
-    assert.equal(held.resetsAt.toISOString(), "2026-12-09T08:00:00.000Z");
+    assert.equal(held.resetsAt.toISOString(), "2026-12-11T05:00:00.000Z");
     // Cleanup of bodies/metadata must never replenish the retained account quota.
     await cleanupExpiredWhistles(db, expiresAt);
-    assert.equal((await repository.quota(user.id, new Date("2026-12-09T07:59:59.999Z"))).used, 11);
+    assert.equal((await repository.quota(user.id, new Date(held.resetsAt.getTime() - 1))).used, 11);
     assert.equal((await repository.quota(user.id, held.resetsAt)).used, 0);
     assert.equal(
       (await repository.quota(user.id, held.resetsAt)).resetsAt.toISOString(),
-      "2026-12-10T05:00:00.000Z",
+      "2026-12-12T05:00:00.000Z",
     );
     assert.equal(
       (await repository.quota(user.id, held.resetsAt, "Asia/Tokyo")).resetsAt.toISOString(),
-      "2026-12-10T05:00:00.000Z",
+      "2026-12-12T15:00:00.000Z",
     );
   } finally {
     await db.user.delete({ where: { id: user.id } });

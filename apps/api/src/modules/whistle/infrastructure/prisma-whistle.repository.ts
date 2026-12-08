@@ -106,7 +106,10 @@ export class PrismaWhistleRepository implements WhistleRepository {
     }
     if (current && timeZone !== current.timeZone) {
       // Travel/manual switching cannot advance a promised reset or replenish usage.
-      resetsAt = new Date(Math.max(resetsAt.getTime(), nextLocalMidnight(now, timeZone).getTime()));
+      resetsAt = nextLocalMidnight(
+        new Date(Math.max(now.getTime(), resetsAt.getTime() - 1)),
+        timeZone,
+      );
     }
     if (
       current &&
