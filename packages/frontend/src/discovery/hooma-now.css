@@ -76,15 +76,13 @@
 
   position: relative;
   display: grid;
-  grid-template-columns: 5px minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--hooma-palette-outline);
+  border: 1px solid color-mix(in srgb, var(--now-accent) 62%, transparent);
   border-radius: 18px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
   text-decoration: none;
-  box-shadow: var(--app-elevate);
   transition:
     transform 140ms ease,
     border-color 140ms ease,
@@ -101,7 +99,7 @@
 
 .hooma-now-card:hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--now-accent) 55%, var(--hooma-palette-outline));
+  border-color: var(--now-accent);
 }
 
 .hooma-now-card:focus-visible,
@@ -110,11 +108,6 @@
 .hooma-now-ride-detail__whistle button:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 3px;
-}
-
-.hooma-now-card__rail {
-  background: var(--now-accent);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--now-accent) 44%, transparent);
 }
 
 .hooma-now-card__interactive {
@@ -529,11 +522,89 @@ p.hooma-now__state,
 
 .hooma-now-ride-detail .whistle-room {
   height: auto;
-  min-height: 72px;
+  min-height: 0;
   max-height: 220px;
   border: 0;
   background: transparent;
   padding-inline: 0;
+}
+
+/* Driver response: one compact row (status, then driver), restrained outlined actions. */
+.hooma-now-ride-detail .ride-participation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  border-top: 0;
+  padding: 0;
+}
+
+.hooma-now-ride-detail .ride-participation > div:first-child {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 100%;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.hooma-now-ride-detail .ride-participation > div:first-child strong {
+  flex: 0 0 auto;
+  color: var(--now-accent);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hooma-now-ride-detail .ride-participation > div:first-child span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--hooma-palette-text);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hooma-now-ride-detail .ride-actions {
+  flex: 1 1 100%;
+}
+
+.hooma-now-ride-detail .ride-form.panel .ride-button,
+.hooma-now-ride-detail .ride-actions .ride-button {
+  min-height: 38px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  box-shadow: none;
+}
+
+.hooma-now-ride-detail .ride-form.panel .ride-button--primary,
+.hooma-now-ride-detail .ride-actions .ride-button--primary {
+  border-color: var(--now-accent);
+  color: var(--now-accent);
+}
+
+.hooma-now-ride-detail .whistle-room-state {
+  padding: 10px 0;
+}
+
+/* Whistle: tighter rhythm, field uses the Global Theme field roles in every appearance. */
+.hooma-now-ride-detail .panel.hooma-whistle-board {
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.hooma-now-ride-detail .whistle-input-row input {
+  border: 1px solid var(--hooma-field-outline);
+  /* The Light palette defines no canvas role, so the shared field fill stays black there; use the surface role. */
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-field-ink);
+}
+
+.hooma-now-ride-detail .whistle-input-row input::placeholder {
+  color: var(--hooma-field-hint);
 }
 
 @media (max-width: 520px) {

@@ -114,7 +114,6 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
         if (item.expansion) {
           return (
             <article className="hooma-now-card" data-tone={presentation.tone} key={item.id}>
-              <span className="hooma-now-card__rail" aria-hidden="true" />
               <span className="hooma-now-card__interactive">
                 <FeedCardBody
                   item={item}
@@ -140,7 +139,6 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
         if (!item.href) {
           return (
             <article className="hooma-now-card" data-tone={presentation.tone} key={item.id}>
-              <span className="hooma-now-card__rail" aria-hidden="true" />
               <FeedCardBody item={item} action={null} />
             </article>
           );
@@ -153,7 +151,6 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
             href={item.href}
             key={item.id}
           >
-            <span className="hooma-now-card__rail" aria-hidden="true" />
             <FeedCardBody
               item={item}
               action={
