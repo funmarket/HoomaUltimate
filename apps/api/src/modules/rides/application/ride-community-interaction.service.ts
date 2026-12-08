@@ -49,6 +49,7 @@ export class RideCommunityInteractionService {
           }
         : null,
       canWhistle: record.requesterUserId !== viewerUserId,
+      isRequester: record.requesterUserId === viewerUserId,
     };
   }
 }

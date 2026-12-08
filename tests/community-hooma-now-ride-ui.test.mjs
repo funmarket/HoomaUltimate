@@ -67,7 +67,7 @@ test("Community Ride expansion uses the canonical exact Ride Whistle context", (
 
 test("Community HOOMA NOW Ride cards preserve canonical request IDs and live expiry filtering", () => {
   assert.match(hoomaNowSection, /ride-request-\$\{item\.id\}/);
-  assert.match(hoomaNowSection, /Request ID \$\{item\.id\}/);
+  assert.doesNotMatch(hoomaNowSection, /Request ID/);
   assert.match(hoomaNowSection, /filterLiveRideItems/);
   assert.match(hoomaNowSection, /expiresAt/);
   assert.match(hoomaNowSection, /window\.setTimeout/);
