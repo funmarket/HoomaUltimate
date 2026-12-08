@@ -1,18 +1,51 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import type * as TestingLibrary from "@testing-library/react";
 
-test("Pitch management saves venue location through the Places-owned API", async () => {
+type Call = { path: string; method: string; body: unknown };
+
+const place = {
+  id: "place-1",
+  name: "Demo Pitch",
+  address: "1 Rue Habib",
+  city: "Tunis",
+  houma: "Lac",
+  latitude: null,
+  longitude: null,
+  countryCode: null,
+  timezone: null,
+};
+
+async function withEditor(
+  respond: (call: Call) => unknown,
+  run: (ctx: {
+    testing: typeof TestingLibrary;
+    view: ReturnType<typeof TestingLibrary.render>;
+    calls: Call[];
+  }) => Promise<void>,
+  options: { readonly deviceZone?: string } = {},
+) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
   });
-  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
   const previous = new Map(
     keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
   );
   const originalFetch = globalThis.fetch;
+  const originalResolved = Intl.DateTimeFormat.prototype.resolvedOptions;
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
-  const calls: Array<{ path: string; method: string; body: unknown }> = [];
+  const calls: Call[] = [];
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
@@ -20,18 +53,23 @@ test("Pitch management saves venue location through the Places-owned API", async
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
+  if (options.deviceZone) {
+    Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+      return { ...originalResolved.call(this), timeZone: options.deviceZone! };
+    };
+  }
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({
+    const call = {
       path: new URL(String(input)).pathname,
       method: init?.method ?? "GET",
       body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
-    });
-    return new Response(JSON.stringify({ countryCode: "TN", timezone: "Africa/Tunis" }), {
+    };
+    calls.push(call);
+    return new Response(JSON.stringify(respond(call)), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
   }) as typeof fetch;
-
   try {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", {
@@ -39,37 +77,25 @@ test("Pitch management saves venue location through the Places-owned API", async
       configurable: true,
       writable: true,
     });
-    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const testing = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { PitchVenueLocationEditor } =
       await import("../packages/frontend/src/pitch/PitchVenueLocationEditor.tsx");
-    const view = render(
+    const view = testing.render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchVenueLocationEditor, {
-          place: { id: "place-1", countryCode: null, timezone: null } as never,
+          place: place as never,
           onSaved: () => undefined,
         }),
       ),
     );
-    fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
-    fireEvent.change(view.getByLabelText(/IANA time zone/), {
-      target: { value: "Africa/Tunis" },
-    });
-    fireEvent.click(view.getByRole("button", { name: "Save venue location" }));
-    await waitFor(() => assert.equal(calls.length, 1));
-    await waitFor(() => assert.ok(view.queryByRole("status")));
-    assert.deepEqual(calls, [
-      {
-        path: "/api/v1/places/place-1/venue-location",
-        method: "PATCH",
-        body: { countryCode: "TN", timezone: "Africa/Tunis" },
-      },
-    ]);
-    assert.ok(view.getByRole("status").textContent?.includes("saved"));
-    cleanup();
+    await run({ testing, view, calls });
   } finally {
+    const { cleanup } = await import("@testing-library/react");
+    cleanup();
+    Intl.DateTimeFormat.prototype.resolvedOptions = originalResolved;
     globalThis.fetch = originalFetch;
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -79,4 +105,129 @@ test("Pitch management saves venue location through the Places-owned API", async
     else Reflect.deleteProperty(globalThis, "React");
     dom.window.close();
   }
+}
+
+test("Pitch management saves venue country and time zone through the Places-owned API", async () => {
+  await withEditor(
+    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
+    async ({ testing, view, calls }) => {
+      testing.fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
+      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
+        target: { value: "Africa/Tunis" },
+      });
+      testing.fireEvent.click(view.getByRole("button", { name: "Save venue location" }));
+      await testing.waitFor(() => assert.equal(calls.length, 1));
+      await testing.waitFor(() => assert.ok(view.getByText("Venue time zone saved.")));
+      assert.deepEqual(calls, [
+        {
+          path: "/api/v1/places/place-1/venue-location",
+          method: "PATCH",
+          body: { countryCode: "TN", timezone: "Africa/Tunis" },
+        },
+      ]);
+    },
+  );
+});
+
+test("the device time zone is an editable suggestion that saves nothing by itself", async () => {
+  await withEditor(
+    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
+    async ({ testing, view, calls }) => {
+      const input = view.getByLabelText(/IANA time zone/) as HTMLInputElement;
+      assert.equal(input.value, "");
+      testing.fireEvent.click(view.getByRole("button", { name: "Use Africa/Tunis" }));
+      assert.equal(input.value, "Africa/Tunis");
+      // Editable: the owner can still change it, and nothing was sent until Save.
+      testing.fireEvent.change(input, { target: { value: "Europe/Paris" } });
+      assert.equal(input.value, "Europe/Paris");
+      assert.deepEqual(calls, []);
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("an unrecognised time zone cannot be saved", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ testing, view, calls }) => {
+      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
+        target: { value: "Mars/Olympus" },
+      });
+      assert.ok(view.getByText("This is not a recognised IANA time zone."));
+      assert.equal(
+        view.getByRole("button", { name: "Save venue location" }).hasAttribute("disabled"),
+        true,
+      );
+      assert.deepEqual(calls, []);
+    },
+  );
+});
+
+test("the venue map location saves through the Pitch listing route and reads back the stored values", async () => {
+  await withEditor(
+    (call) =>
+      call.path.endsWith("/pitch-listing")
+        ? {
+            ...place,
+            images: [],
+            imageUrl: null,
+            ...(call.body as object),
+            latitude: 36.8065,
+            longitude: 10.1815,
+          }
+        : {},
+    async ({ testing, view, calls }) => {
+      testing.fireEvent.change(view.getByLabelText(/^Address/), {
+        target: { value: "12 Avenue Bourguiba" },
+      });
+      testing.fireEvent.change(view.getByLabelText(/Latitude/), {
+        target: { value: "36.80650001" },
+      });
+      testing.fireEvent.change(view.getByLabelText(/Longitude/), {
+        target: { value: "10.18150001" },
+      });
+      testing.fireEvent.click(view.getByRole("button", { name: "Save map location" }));
+      await testing.waitFor(() => assert.ok(view.getByText("Venue map location saved.")));
+      assert.deepEqual(calls, [
+        {
+          path: "/api/v1/places/place-1/pitch-listing",
+          method: "PATCH",
+          body: {
+            address: "12 Avenue Bourguiba",
+            city: "Tunis",
+            houma: "Lac",
+            latitude: 36.80650001,
+            longitude: 10.18150001,
+          },
+        },
+      ]);
+      // The form shows the server's stored point, not what was typed.
+      assert.equal((view.getByLabelText(/Latitude/) as HTMLInputElement).value, "36.8065");
+      assert.equal((view.getByLabelText(/Longitude/) as HTMLInputElement).value, "10.1815");
+    },
+  );
+});
+
+test("half a map point is rejected before anything is sent", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ testing, view, calls }) => {
+      testing.fireEvent.change(view.getByLabelText(/Latitude/), { target: { value: "36.8" } });
+      testing.fireEvent.click(view.getByRole("button", { name: "Save map location" }));
+      await testing.waitFor(() =>
+        assert.ok(view.getByText("Enter a valid latitude and longitude together, or clear both.")),
+      );
+      assert.deepEqual(calls, []);
+    },
+  );
+});
+
+test("a placeholder UTC device zone is never offered as the venue time zone", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ view }) => {
+      assert.equal(view.queryByRole("button", { name: /^Use / }), null);
+    },
+    { deviceZone: "UTC" },
+  );
 });
