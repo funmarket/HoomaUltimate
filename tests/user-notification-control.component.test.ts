@@ -871,7 +871,7 @@ test("recovery of an already-read notice invalidates an older list without decre
   let resolveStale!: (response: Response) => void;
   const notice = {
     id: "read-recovery", type: "PASSWORD_RECOVERY", actorUserId: "user-1", strikeNumber: null,
-    expiresAt: "2026-09-19T11:00:00.000Z", createdAt: "2026-09-19T10:00:00.000Z",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(), createdAt: "2026-09-19T10:00:00.000Z",
     readAt: "2026-09-19T10:01:00.000Z",
   };
   const testUi = await renderAccountScopedBell(dom, { telegramRuntime: true, fetcher: async (input, init) => {
@@ -901,6 +901,102 @@ test("recovery of an already-read notice invalidates an older list without decre
     fireEvent.click(view.getByRole("button", { name: /Password recovery/i }));
     assert.equal(recoveryCalls, 1);
     assert.ok(view.getByRole("button", { name: /Notifications, 7 unread/i }));
+  } finally {
+    globalThis.fetch = testUi.originalFetch;
+    testUi.cleanup();
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+for (const ending of ["close", "hidden", "pagehide", "expiry", "runtime"] as const) {
+  test(`recovery plaintext is cleared on ${ending} and cannot be revealed again`, async (t) => {
+    const dom = installDom();
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    let expire: (() => void) | undefined;
+    const nativeTimeout = dom.window.setTimeout.bind(dom.window);
+    dom.window.setTimeout = ((callback, delay, ...args) => {
+      if (delay === 60_000) { expire = callback as () => void; return 99999; }
+      return nativeTimeout(callback, delay, ...args);
+    }) as typeof dom.window.setTimeout;
+    let recoveryCalls = 0;
+    const expiresAt = new Date(now + 60_000).toISOString();
+    const testUi = await renderAccountScopedBell(dom, { telegramRuntime: true, fetcher: async (input, init) => {
+      const url = new URL(String(input));
+      if ((init?.method ?? "GET") === "GET") return json({ unreadCount: 0, items: [{
+        id: "private-display", type: "PASSWORD_RECOVERY", createdAt: new Date(now).toISOString(),
+        readAt: new Date(now).toISOString(), expiresAt,
+      }] });
+      if (url.pathname.endsWith("/private-display/code")) {
+        recoveryCalls += 1;
+        return json({ code: "private-display-secret", expiresAt });
+      }
+      return json({ ok: true });
+    }});
+    try {
+      const { view, act, fireEvent, waitFor } = testUi;
+      await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/i })));
+      fireEvent.click(view.getByRole("button", { name: /Notifications, 0 unread/i }));
+      fireEvent.click(await view.findByRole("button", { name: /Password recovery/i }));
+      await waitFor(() => assert.ok(view.getByText(/private-display-secret/)));
+      if (ending === "close") fireEvent.click(view.getByRole("button", { name: /Notifications, 0 unread/i }));
+      if (ending === "hidden") {
+        Object.defineProperty(dom.window.document, "visibilityState", { value: "hidden", configurable: true });
+        fireEvent(dom.window.document, new dom.window.Event("visibilitychange"));
+      }
+      if (ending === "pagehide") fireEvent(dom.window, new dom.window.Event("pagehide"));
+      if (ending === "expiry") {
+        now += 60_001;
+        assert.ok(expire);
+        await act(async () => expire!());
+      }
+      if (ending === "runtime") {
+        const React = await import("react");
+        const { HoomaFrontendProvider } = await import("@hooma/frontend");
+        const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
+        view.rerender(React.createElement(HoomaFrontendProvider, { transport: { baseUrl: "http://api.test" } },
+          React.createElement(UserNotificationControl, { enabled: true, telegramRuntime: false, key: "a" })));
+      }
+      await waitFor(() => assert.equal(view.queryByText(/private-display-secret/), null));
+      if (view.getByRole("button", { name: /Notifications, 0 unread/i }).getAttribute("aria-expanded") === "false")
+        fireEvent.click(view.getByRole("button", { name: /Notifications, 0 unread/i }));
+      fireEvent.click(await view.findByRole("button", { name: /Password recovery/i }));
+      assert.equal(recoveryCalls, 1);
+      assert.equal(view.queryByText(/private-display-secret/), null);
+    } finally {
+      globalThis.fetch = testUi.originalFetch;
+      testUi.cleanup();
+      dom.window.close();
+    }
+  });
+}
+
+// prettier-ignore
+test("a recovery result after closing the panel cannot reappear on reopen", async () => {
+  const dom = installDom();
+  let resolveRecovery!: (response: Response) => void;
+  let recoveryCalls = 0;
+  const expiresAt = new Date(Date.now() + 60_000).toISOString();
+  const testUi = await renderAccountScopedBell(dom, { telegramRuntime: true, fetcher: async (input, init) => {
+    if ((init?.method ?? "GET") === "GET") return json({ unreadCount: 1, items: [{
+      id: "pending-private", type: "PASSWORD_RECOVERY", createdAt: new Date().toISOString(), readAt: null, expiresAt,
+    }] });
+    recoveryCalls += 1;
+    return await new Promise<Response>((resolve) => { resolveRecovery = resolve; });
+  }});
+  try {
+    const { view, act, fireEvent, waitFor } = testUi;
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    fireEvent.click(await view.findByRole("button", { name: /Password recovery/i }));
+    await waitFor(() => assert.equal(recoveryCalls, 1));
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    await act(async () => resolveRecovery(json({ code: "late-private-secret", expiresAt })));
+    fireEvent.click(view.getByRole("button", { name: /Notifications/i }));
+    fireEvent.click(await view.findByRole("button", { name: /Password recovery/i }));
+    assert.equal(view.queryByText(/late-private-secret/), null);
+    assert.equal(recoveryCalls, 1);
   } finally {
     globalThis.fetch = testUi.originalFetch;
     testUi.cleanup();
