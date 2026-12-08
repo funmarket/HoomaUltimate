@@ -4,10 +4,11 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
-import { openStreetMapHref } from "../places/place-map-location";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
+import { PitchVenueDirections } from "./PitchVenueDirections";
 import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -307,7 +308,11 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       </div>
 
       <div className="hooma-lane--content">
-        <PlaceLocationMap place={place} />
+        {hasMapCoordinates(place) ? (
+          <PitchVenueDirections placeId={place.id} />
+        ) : (
+          <PlaceLocationMap place={place} />
+        )}
       </div>
 
       {claimOpen && !hasActiveVerifiedOwnership ? (
