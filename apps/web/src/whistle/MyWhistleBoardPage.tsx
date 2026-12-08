@@ -243,7 +243,16 @@ function MyWhistleBoard() {
 
 export function MyWhistleBoardPage() {
   const { me, loading } = useAccount();
-  if (loading) return <p role="status">Loading My Whistle Board…</p>;
-  if (!me) return <p>Sign in to open My Whistle Board.</p>;
+  if (loading || !me) {
+    return (
+      <div className="hooma-lane--content">
+        {loading ? (
+          <p role="status">Loading My Whistle Board…</p>
+        ) : (
+          <p>Sign in to open My Whistle Board.</p>
+        )}
+      </div>
+    );
+  }
   return <MyWhistleBoard key={me.id} />;
 }
