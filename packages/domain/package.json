@@ -23,6 +23,10 @@
     "./pitch": {
       "types": "./src/pitch/index.ts",
       "default": "./dist/pitch/index.js"
+    },
+    "./rides": {
+      "types": "./src/rides/index.ts",
+      "default": "./dist/rides/index.js"
     }
   }
 }
