@@ -5,6 +5,7 @@ type CalendarProps = {
   readonly placeId: string;
   readonly venueTimeZone: string | null;
   readonly resources: readonly unknown[] | null;
+  readonly resourcesError: string;
   readonly refreshEpoch: number;
   readonly onBlocksChanged: () => void;
   readonly onPaymentConfirmed: () => void;
@@ -31,6 +32,7 @@ export async function pitchOperationsHost(
     return React.createElement(Calendar, {
       ...props,
       resources: operations.resources,
+      resourcesError: operations.resourcesError,
       refreshEpoch: operations.calendarEpoch,
       onBlocksChanged: operations.blocksChanged,
       onPaymentConfirmed: operations.paymentConfirmed,

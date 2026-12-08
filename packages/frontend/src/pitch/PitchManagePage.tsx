@@ -30,7 +30,7 @@ export function PitchManagePage() {
   const operations = usePitchOwnerOperations(
     api,
     placeId ?? "",
-    Boolean(placeId && management?.approvedPitch),
+    Boolean(placeId && management?.place.id === placeId && management.approvedPitch),
     protectedError,
   );
 
@@ -168,6 +168,7 @@ export function PitchManagePage() {
                   placeId={management.place.id}
                   venueTimeZone={management.place.timezone}
                   resources={operations.resources}
+                  resourcesError={operations.resourcesError}
                   refreshEpoch={operations.calendarEpoch}
                   onBlocksChanged={operations.blocksChanged}
                   onPaymentConfirmed={operations.paymentConfirmed}

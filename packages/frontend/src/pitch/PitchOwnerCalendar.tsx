@@ -31,6 +31,8 @@ type Props = {
   /** The venue's shared field list, owned by Manage Pitch; null while it loads. */
   readonly resources: readonly PitchResourceSummary[] | null;
   /** Advances when the calendar's month, day and booking-detail reads must be re-read. */
+  /** Why the shared field list failed to load, if it did. */
+  readonly resourcesError: string;
   readonly refreshEpoch: number;
   readonly onBlocksChanged: () => void;
   readonly onPaymentConfirmed: () => void;
@@ -57,6 +59,7 @@ export function PitchOwnerCalendar({
   placeId,
   venueTimeZone,
   resources: sharedResources,
+  resourcesError,
   refreshEpoch,
   onBlocksChanged,
   onPaymentConfirmed,
@@ -238,11 +241,11 @@ export function PitchOwnerCalendar({
             Manage Availability
           </h3>
         </div>
-        {loadingResources ? <span role="status">Loading fields…</span> : null}
+        {loadingResources && !resourcesError ? <span role="status">Loading fields…</span> : null}
       </div>
-      {error ? (
+      {error || resourcesError ? (
         <p className="error" role="alert">
-          {error}
+          {error || resourcesError}
         </p>
       ) : null}
       {resources.length ? (

@@ -27,7 +27,10 @@ export function usePitchOwnerOperations(
     readonly placeId: string;
     readonly resources: readonly PitchResourceSummary[];
   } | null>(null);
-  const [resourcesError, setResourcesError] = useState("");
+  const [failed, setFailed] = useState<{
+    readonly placeId: string;
+    readonly message: string;
+  } | null>(null);
   const [calendarEpoch, setCalendarEpoch] = useState(0);
   const [bookingsEpoch, setBookingsEpoch] = useState(0);
   const [scheduleVersion, setScheduleVersion] = useState(0);
@@ -43,10 +46,13 @@ export function usePitchOwnerOperations(
       // A newer read, or another venue, supersedes this response.
       if (read !== latestRead.current || readPlace !== currentPlace.current) return;
       setLoaded({ placeId: readPlace, resources });
-      setResourcesError("");
+      setFailed(null);
     } catch (reason) {
       if (read !== latestRead.current || readPlace !== currentPlace.current) return;
-      setResourcesError(protectedError(reason, "Unable to load Pitch fields"));
+      setFailed({
+        placeId: readPlace,
+        message: protectedError(reason, "Unable to load Pitch fields"),
+      });
     }
   }, [api, placeId, protectedError]);
 
@@ -70,7 +76,7 @@ export function usePitchOwnerOperations(
 
   return {
     resources: loaded?.placeId === placeId ? loaded.resources : null,
-    resourcesError,
+    resourcesError: failed?.placeId === placeId ? failed.message : "",
     calendarEpoch,
     bookingsEpoch,
     scheduleVersion,

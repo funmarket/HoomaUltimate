@@ -162,7 +162,7 @@ export function PitchResourceManager({
         </p>
       ) : null}
       {loading ? <p className="status">Loading fields…</p> : null}
-      {!loading && resources.length === 0 ? (
+      {sharedResources !== null && resources.length === 0 ? (
         <p className="muted">No rentable fields have been added to this Pitch.</p>
       ) : null}
       <div className="pitch-resource-list">
