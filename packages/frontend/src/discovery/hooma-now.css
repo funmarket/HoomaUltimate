@@ -299,37 +299,6 @@
   text-decoration: none;
 }
 
-.hooma-now-ride-detail__facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.hooma-now-ride-detail__facts > div {
-  min-width: 0;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: var(--hooma-palette-surface);
-  padding: 9px 10px;
-}
-
-.hooma-now-ride-detail__facts dt {
-  color: var(--hooma-palette-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hooma-now-ride-detail__facts dd {
-  margin: 3px 0 0;
-  overflow-wrap: anywhere;
-  color: var(--hooma-palette-text);
-  font-size: 13px;
-}
-
-.hooma-now-ride-detail__note,
 .hooma-now-ride-detail__state {
   margin: 0;
   color: var(--hooma-palette-muted);
@@ -448,6 +417,125 @@ p.hooma-now__state,
   }
 }
 
+/*
+ * Compact expansion: the canonical Ride response panel and the exact-request Whistle sit flat inside
+ * the card, separated by one divider each, instead of stacking bordered panels. Scoped to this
+ * surface; the shared Ride and Whistle stylesheets are unchanged.
+ */
+/* The embedded Ride components read --ride-* roles that only .ride-page defines; alias the same Global Theme tokens here. */
+.hooma-now-ride-detail {
+  --ride-surface: var(--hooma-palette-surface);
+  --ride-text: var(--app-text);
+  --ride-text-strong: var(--app-text-strong);
+  --ride-text-muted: var(--app-text-secondary);
+  --ride-gold: var(--app-gold);
+  --ride-gold-dim: var(--app-gold-dim);
+  --ride-lime: var(--hooma-palette-accent);
+}
+
+.hooma-now-ride-detail .ride-participation {
+  grid-template-columns: 1fr;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.hooma-now-ride-detail .ride-participation > div:first-child {
+  display: grid;
+  gap: 2px;
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+}
+
+.hooma-now-ride-detail .ride-participation strong {
+  color: var(--hooma-palette-text);
+}
+
+.hooma-now-ride-detail .ride-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.hooma-now-ride-detail .ride-actions .ride-button {
+  flex: 1 1 0;
+}
+
+.hooma-now-ride-detail .ride-link {
+  width: fit-content;
+  color: var(--now-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hooma-now-ride-detail .ride-form.panel,
+.hooma-now-ride-detail .panel.hooma-whistle-board {
+  gap: 10px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--hooma-palette-outline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 14px 0 0;
+}
+
+.hooma-now-ride-detail .eyebrow {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.hooma-now-ride-detail .ride-form.panel .muted,
+.hooma-now-ride-detail .whistle-rule,
+.hooma-now-ride-detail .hooma-whistle-board small {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.hooma-now-ride-detail .ride-form.panel .ride-button,
+.hooma-now-ride-detail .ride-actions .ride-button {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hooma-now-ride-detail .whistle-heading h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+
+.hooma-now-ride-detail .whistle-composer {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.hooma-now-ride-detail .whistle-composer label > span {
+  font-size: 11px;
+}
+
+.hooma-now-ride-detail .whistle-input-row input {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.hooma-now-ride-detail .whistle-action.whistle-action {
+  min-height: 40px;
+}
+
+.hooma-now-ride-detail .whistle-room {
+  height: auto;
+  min-height: 72px;
+  max-height: 220px;
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+
 @media (max-width: 520px) {
   .hooma-now {
     padding: 17px 14px 16px;
@@ -473,10 +561,6 @@ p.hooma-now__state,
 
   .hooma-now-card__source {
     white-space: normal;
-  }
-
-  .hooma-now-ride-detail__facts {
-    grid-template-columns: 1fr;
   }
 
   .hooma-now-ride-detail__whistle-row {

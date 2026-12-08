@@ -7,7 +7,12 @@ import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
-import { destinationLabel } from "../rides/ride-view-model";
+import { RideRequestResponsePanel } from "../rides/RideRequestResponses";
+import {
+  destinationLabel,
+  isDriverSelectionRequest,
+  rideDirectionLabel,
+} from "../rides/ride-view-model";
 import { minorUnitsToAmountLabel } from "../rides/ride-money";
 import { RideWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { createDiscoveryApi } from "./api";
@@ -34,20 +39,9 @@ function compensationLabel(item: RideRequestCommunityFeedItem): string {
   )}`;
 }
 
-function rideTimeLabel(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "time to confirm";
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
 function rideSummary(item: RideRequestCommunityFeedItem): string {
   return [
     `Pickup: ${item.pickupAreaLabel}`,
-    `Depart: ${rideTimeLabel(item.desiredDepartureAt)}`,
     `${item.passengerCount} passenger${item.passengerCount === 1 ? "" : "s"}`,
     compensationLabel(item),
   ].join(" · ");
@@ -86,6 +80,8 @@ function CommunityRideRequestExpansion({
   const [interaction, setInteraction] = useState<RideRequestCommunityInteraction | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshToken, setRefreshToken] = useState(0);
+  const refresh = useCallback(() => setRefreshToken((value) => value + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +107,8 @@ function CommunityRideRequestExpansion({
     return <p className="hooma-now-ride-detail__state is-error">{error}</p>;
 
   const requester = interaction?.requester ?? null;
+  // The server's own fact; older API responses only carry canWhistle, which was its inverse.
+  const isRequester = interaction ? (interaction.isRequester ?? !interaction.canWhistle) : false;
 
   return (
     <div className="hooma-now-ride-detail">
@@ -140,36 +138,30 @@ function CommunityRideRequestExpansion({
         </div>
       </div>
 
-      <dl className="hooma-now-ride-detail__facts">
-        <div>
-          <dt>Pickup</dt>
-          <dd>{item.pickupAreaLabel}</dd>
-        </div>
-        <div>
-          <dt>Departure</dt>
-          <dd>{rideTimeLabel(item.desiredDepartureAt)}</dd>
-        </div>
-        <div>
-          <dt>Passengers</dt>
-          <dd>{item.passengerCount}</dd>
-        </div>
-        <div>
-          <dt>Terms</dt>
-          <dd>{compensationLabel(item)}</dd>
-        </div>
-      </dl>
-
-      {item.note ? <p className="hooma-now-ride-detail__note">{item.note}</p> : null}
-
       <a
         className="ride-link"
         href={`/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(communityId)}`}
       >
-        Open Ride request details
+        {isRequester ? "Manage this Ride request" : "Open Ride request details"}
       </a>
 
-      {interaction && !interaction.canWhistle ? (
+      {isRequester ? (
         <p className="hooma-now-ride-detail__state">This is your Ride request.</p>
+      ) : null}
+
+      {/* The canonical Ride panel owns responses, selection and eligibility; it reads only for the
+          Request types that take driver responses, and only once this card is expanded. */}
+      {interaction && isDriverSelectionRequest(item) ? (
+        <RideRequestResponsePanel
+          key={`${item.id}:${isRequester}`}
+          requestId={item.id}
+          owner={isRequester}
+          canDecide={Date.parse(item.expiresAt) > Date.now()}
+          departureAt={item.desiredDepartureAt}
+          rideLabel={rideDirectionLabel(item)}
+          refreshToken={refreshToken}
+          onChanged={refresh}
+        />
       ) : null}
 
       {interaction ? (
@@ -202,7 +194,6 @@ function rideToHoomaNowItem(
       houma: null,
     },
     detailRows: [
-      `Request ID ${item.id}`,
       rideTimeRemaining(item),
       item.note ? `Note: ${item.note}` : "Public pickup area only",
     ],
