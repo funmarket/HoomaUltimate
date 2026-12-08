@@ -56,7 +56,7 @@ When sources disagree, use this order:
 
 `AGENTS.md` and `docs/LIVING_BUILD_PLAN.md` govern **how work is performed**. They do not invent product requirements.
 
-If a contradiction cannot be resolved from these sources, **stop and report it**. Do not guess.
+If a contradiction cannot be resolved from these sources, **stop the conflicting action and ask the Product Owner for the specific decision**. Do not guess; continue independent authorized work. An explicit newer owner-approved feature decision supersedes stale feature text; reconcile the affected canonical documents in the owning PR. Historical product choices are not permanent architectural locks. Protect clean modular structure, fair domain/data ownership, Global Media, Global Storage, Global Hardening, Global Maps, clean database structures and dependency direction. This evolution rule does not waive privacy, authorization, release gates or owner-locked invariants.
 
 ---
 

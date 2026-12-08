@@ -366,3 +366,10 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - Final Pitch integration gate: the accepted ticket, reservation-card and calendar checkpoints were reconciled with the completed Community shared-Request corrections. The Community implementation, progress record and revised Light appearance assertions were retained alongside the Pitch artwork protections. The only presentation correction is the SCORE UR SPOT action's existing shadow becoming an opaque 1px dark halo; white lettering, local font, lime surface and all layout remain unchanged. Plain white/lime contrast is 1.30:1, while white/halo contrast is 16.45:1 (W3C G18 halo technique). No domain behavior, schema, API, booking or pricing change was introduced by this integration.
 
 - Combined-source verification retained 32 non-overlapping incoming/accepted file identities and both progress histories, with only the expected complementary Light-test edits. All 77 focused Pitch/Community/appearance regression checks passed locally; package builds, architecture, formatting and duplicate-rule checks passed. A targeted Chromium action readback at 320/390 px confirmed the same white label, lime surface, local font and 48px height with the opaque halo; the three completed visual checkpoints were not repeated. Exact synchronized-head CI remains the release gate.
+
+## Recovery reconciliation — durable milestone evidence
+
+- #546 and #556 Global Maps integration preserved; general Maps suspended. Private tiles (D5), actual OSRM activation, wider consumer migration and physical/Telegram acceptance remain open.
+- #568 CF-7 selected-driver consent integrated; hosted consent/revocation acceptance remains open.
+- #576 Community Request interaction and #575 Pitch visual refinement merged. Preserve completed interfaces; candidate acceptance does not establish hosted booking/device acceptance.
+- FR-01 and PR-A remain separate draft Drive milestones. Owner-approved D11/D14 and Pitch availability categories are target requirements, not merged implementation. No further completion inferred from agent reports. The current task sequence is in the living build plan.

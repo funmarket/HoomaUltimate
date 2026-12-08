@@ -359,3 +359,13 @@ Do not add temporary issue lists, percentages, freeze tables, or per-feature pro
 Product behavior belongs in `requirements.md`; architecture belongs in `structure.md`; decisions belong in `docs/DECISIONS.md`; canonical model changes belong in `docs/CANONICAL_MODEL.md`; durable implementation evidence/history belongs in `progress.md`.
 
 Every task must audit those sources and update the ones its work actually changes. This keeps the documentation alive without multiplying authorities.
+
+## 13. Current approved recovery sequence and Global Maps V4
+
+This is the active work order, not a claim that every candidate is integrated. Preserve the existing canonical plans and completed milestones. General Global Maps development is suspended; the V4 target and activation boundaries in ADR-076 govern future authorized work. Reconcile Maps by bounded consumer migration, privacy and physical acceptance, then retire obsolete paths only after zero-caller proof. Preserve all GM00–GM69, AT and HC-MAPS roadmap identifiers in the master plan; no unverified completion inferred.
+
+- Drive: finish FR-01 reverse-cache privacy and PR-A active-Ride continuity gates independently. Public feed authority, identity isolation, stale asynchronous reads, expiry timers, selected-response continuation and CF-7 consent/revocation are required. Resolve or disprove credible affected-scope risks before guarded integration. D11/D14 owner approval is recorded in ADR-077; Drive owns eligibility/composer, Notifications owns delivery/resolution. Do not duplicate work.
+- Notifications: preserve #573 work; implement approved D11/D14 with canonical Ride eligibility and existing Whistle/Outbox. Reconcile affected contracts and tests, exact-head CI, migration and hosted/physical acceptance separately.
+- Pitch: preserve merged #575 design and existing booking engine. First deliver compact AVAILABLE | RESERVED | BOOKED customer slot categories, AVAILABLE default, based on canonical statuses; reconcile P6 already delivered, investigate phone-reservation/timezone recovery, then P7 owner daily operations and P9 cleanup through separate bounded milestones.
+- After Drive recovery, before the next major initiative: Global Architecture, Performance & Cleanup Audit, measuring actual route loading, dependencies, queries, polling, rerenders and canonical ownership. Each product world loads only what it needs; no monolithic authorities or speculative cleanup.
+- Freeze unsafe merges, not productive independent work. No unauthorized merge, deployment, migration or policy change. Keep volatile CI/deployment snapshots in operational records, not canonical requirements.
