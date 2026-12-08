@@ -358,7 +358,7 @@ test("the shell remains responsible for Telegram sign-out omission", async () =>
   );
 
   assert.match(shell, /\.\.\.\(!hasTelegramIdentity \? \{ onSignOut: \(\) => void signOut\(\) \} : \{\}\)/);
-  assert.match(shell, /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh \} = useAccount\(\);/);
+  assert.match(shell, /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession \}\s*=\s*useAccount\(\);/);
   assert.match(shell, /hasManagedTeams: managedTeams\.length > 0/);
   assert.match(shell, /hasPlatformControlAccess,/);
 });

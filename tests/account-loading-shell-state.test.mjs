@@ -59,7 +59,7 @@ test("classic auth screen consumes AccountProvider as the single account source 
   assert.doesNotMatch(auth, /useState<MeResponse \| null>/);
   assert.doesNotMatch(auth, /api\.identity\.meOptional\(\)/);
   assert.doesNotMatch(auth, /api\.identity\.me\(\)/);
-  assert.match(auth, /await api\.identity\.logout\(\);\s+await refresh\(\);/);
+  assert.match(auth, /await api\.identity\.logout\(\);\s+endSession\(\);\s+await refresh\(\);/);
   assert.match(
     auth,
     /async function completeAuthentication\(nextPath\?: string\)[\s\S]*if \(await refresh\(\)\) \{\s*window\.location\.replace\(returnTo !== "\/" \? returnTo : \(nextPath \?\? "\/"\)\);/,
