@@ -302,7 +302,8 @@ Approved brand/home artwork is source-controlled product material. Reuse the exa
 Pitch discovery uses the approved cream/gold football ticket: a bold serif dynamic venue name,
 compact location and accurate ownership indicator, separate dark-green field-derived rate and
 outlined BOOK PITCH affordance, Address/Houma/Contact columns, complete vertical Pitch artwork,
-and a rounded gold-framed canonical Place photograph. The supplied HOOMA Play More logo belongs
+and a rounded gold-framed canonical Place photograph. The upper ticket and lower photo card
+share equal widths and equal heights, growing together to fit the ticket content. The supplied HOOMA Play More logo belongs
 only in the small central ticket/photo divider. Long names, multilingual addresses and contact
 values wrap rather than being clipped; all facts, prices, verification and images remain dynamic.
 This artwork treatment is independent of the selected application palette and preserves the
