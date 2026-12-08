@@ -99,3 +99,105 @@ test("Place venue country and timezone stay null until a verified owner supplies
     await db.user.deleteMany({ where: { id: { in: [owner.id, admin.id, outsider.id] } } });
   }
 });
+
+test("automatic venue initialization is atomic and never overwrites a country or time zone", async () => {
+  const owner = await db.user.create({ data: {} });
+  const admin = await db.user.create({ data: {} });
+  const mk = (name: string) =>
+    db.place.create({
+      data: {
+        slug: `venue-init-${name}-${Date.now().toString(36)}`,
+        name: `Venue Init ${name}`,
+        address: `1 Init Road ${name}`,
+        moderationStatus: "APPROVED",
+        suggestedByUserId: owner.id,
+        ownerships: { create: { userId: owner.id, verifiedByUserId: admin.id } },
+      },
+    });
+  const [bare, onlyZone, onlyCountry] = [await mk("bare"), await mk("zone"), await mk("country")];
+  await db.place.update({ where: { id: onlyZone.id }, data: { timezone: "Europe/Paris" } });
+  await db.place.update({ where: { id: onlyCountry.id }, data: { countryCode: "FR" } });
+  const platformAdmin: PlatformAdminAccessPort = {
+    async isPlatformAdmin() {
+      return false;
+    },
+    async requirePlatformAdmin() {},
+    async can() {
+      return true;
+    },
+    async requireCapability() {},
+  };
+  const service = new PlaceService(
+    new PrismaPlaceRepository(db, new PrismaAuditWriter(db)),
+    platformAdmin,
+    { resolve: async (value) => value },
+  );
+  const read = (id: string) =>
+    db.place.findUniqueOrThrow({ where: { id }, select: { countryCode: true, timezone: true } });
+
+  try {
+    // Two sessions initialize the same unset venue at once with different zones: exactly one wins
+    // and both are told the authoritative stored value.
+    const results = await Promise.all([
+      service.updateVenueLocation(owner.id, bare.id, {
+        countryCode: "TN",
+        timezone: "Africa/Tunis",
+        onlyIfUnset: true,
+      }),
+      service.updateVenueLocation(owner.id, bare.id, {
+        countryCode: "FR",
+        timezone: "Europe/Paris",
+        onlyIfUnset: true,
+      }),
+    ]);
+    const stored = await read(bare.id);
+    assert.deepEqual(results[0], stored);
+    assert.deepEqual(results[1], stored);
+    assert.equal(
+      await db.auditLog.count({
+        where: { action: "PLACE_VENUE_LOCATION_UPDATED", entityType: "Place", entityId: bare.id },
+      }),
+      1,
+      "only the winning initialization is audited",
+    );
+
+    // Partly configured venues keep exactly what they have.
+    assert.deepEqual(
+      await service.updateVenueLocation(owner.id, onlyZone.id, {
+        countryCode: "TN",
+        timezone: "Africa/Tunis",
+        onlyIfUnset: true,
+      }),
+      { countryCode: null, timezone: "Europe/Paris" },
+    );
+    assert.deepEqual(await read(onlyZone.id), { countryCode: null, timezone: "Europe/Paris" });
+    assert.deepEqual(
+      await service.updateVenueLocation(owner.id, onlyCountry.id, {
+        countryCode: "TN",
+        timezone: "Africa/Tunis",
+        onlyIfUnset: true,
+      }),
+      { countryCode: "FR", timezone: null },
+    );
+    assert.deepEqual(await read(onlyCountry.id), { countryCode: "FR", timezone: null });
+
+    // An explicit correction (no flag) still replaces the stored values.
+    await service.updateVenueLocation(owner.id, onlyZone.id, {
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+    });
+    assert.deepEqual(await read(onlyZone.id), { countryCode: "TN", timezone: "Africa/Tunis" });
+
+    // The flag cannot clear a venue.
+    await assert.rejects(
+      service.updateVenueLocation(owner.id, bare.id, {
+        countryCode: null,
+        timezone: null,
+        onlyIfUnset: true,
+      }),
+    );
+  } finally {
+    await db.place.deleteMany({ where: { id: { in: [bare.id, onlyZone.id, onlyCountry.id] } } });
+    await db.user.deleteMany({ where: { id: { in: [owner.id, admin.id] } } });
+  }
+});

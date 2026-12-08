@@ -11,6 +11,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocation,
   PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
@@ -243,7 +244,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
     userId: string,
     placeId: string,
     input: PlaceVenueLocationUpdateInput,
-  ): Promise<PlaceVenueLocationUpdateInput | null> {
+  ): Promise<PlaceVenueLocation | null> {
     return this.db.$transaction(async (tx) => {
       if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) return null;
 
@@ -251,9 +252,14 @@ export class PrismaPlaceRepository implements PlaceRepository {
         where: { id: placeId },
         select: { countryCode: true, timezone: true },
       });
+      // Automatic initialization never overwrites: any existing country or time zone is returned
+      // unchanged. The Place row is locked above, so concurrent initializers serialize here.
+      if (input.onlyIfUnset && (before.countryCode !== null || before.timezone !== null)) {
+        return before;
+      }
       const after = await tx.place.update({
         where: { id: placeId },
-        data: input,
+        data: { countryCode: input.countryCode, timezone: input.timezone },
         select: { countryCode: true, timezone: true },
       });
       await this.auditWriter.writeInTransaction(

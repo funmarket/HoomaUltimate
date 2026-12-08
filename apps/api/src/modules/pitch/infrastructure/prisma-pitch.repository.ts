@@ -180,6 +180,7 @@ export class PrismaPitchRepository implements PitchRepository {
         input.place,
         input.place.submissionOrigin,
         null,
+        input.venueLocation ?? null,
       );
       if (result.outcome === "EXISTING") return result;
 

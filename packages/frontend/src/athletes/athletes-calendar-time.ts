@@ -1,18 +1,9 @@
+import { deviceTimezone, isIanaTimezone } from "../time/device-timezone";
+
 const dateKeyFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
-export function isIanaTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function deviceTimezone(): string {
-  const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return resolved && isIanaTimezone(resolved) ? resolved : "UTC";
-}
+// Compatible re-exports: the resolver now lives in the shared time module.
+export { deviceTimezone, isIanaTimezone };
 
 function dateKeyFormatter(timezone: string): Intl.DateTimeFormat {
   let formatter = dateKeyFormatterCache.get(timezone);

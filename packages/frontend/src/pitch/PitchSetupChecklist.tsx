@@ -107,7 +107,7 @@ export function PitchSetupChecklist({
       <p className="muted">
         A guide to what customers need for online booking. Missing rates or weekly hours do not stop
         you recording phone reservations or blocks, but those still need an approved Pitch, an
-        active field and the venue time zone.
+        active field and the venue location details, which HOOMA fills in automatically.
       </p>
       {error ? (
         <p className="error" role="alert">
@@ -144,7 +144,7 @@ function buildRows(
     currency: "-",
     scheduleWindowCount: 1,
   });
-  const locationMissing = location.map((item) => (item === "COUNTRY" ? "country" : "time zone"));
+  const locationPending = location.length > 0;
   const perField = fields.map(({ resource, scheduleWindowCount }) => ({
     name: resource.name,
     missing: pitchSetupMissing({
@@ -164,9 +164,11 @@ function buildRows(
   return [
     {
       key: "location",
-      label: "Venue country and time zone",
-      done: locationMissing.length === 0,
-      detail: locationMissing.length ? `missing ${locationMissing.join(" and ")}` : "set",
+      label: "Venue location details",
+      done: !locationPending,
+      detail: locationPending
+        ? "set automatically when you open this page; use Advanced if it needs correcting"
+        : "set",
       href: "#pitch-venue-location-title",
     },
     {

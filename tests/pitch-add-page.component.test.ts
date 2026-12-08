@@ -228,3 +228,58 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
     page.close();
   }
 });
+
+async function withDeviceZone<T>(zone: string, run: () => Promise<T>): Promise<T> {
+  const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+  Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+    return { ...original.call(this), timeZone: zone };
+  };
+  try {
+    return await run();
+  } finally {
+    Intl.DateTimeFormat.prototype.resolvedOptions = original;
+  }
+}
+
+const createdResponse: SuggestionResponse = {
+  outcome: "CREATED",
+  place: existingPlace(),
+  status: "PENDING",
+  matchedBy: null,
+  archivedAt: null,
+};
+
+async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB") {
+  return withDeviceZone(zone, async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      // Detection is a background function: the form never shows any time zone control.
+      assert.equal(page.view.queryByLabelText(/time zone/i), null);
+      assert.equal(page.view.queryByLabelText(/country code/i), null);
+      assert.equal(page.view.queryByText(/time zone/i), null);
+      if (origin === "FANHUB") page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
+      await fillAndSubmit(page);
+      await page.waitFor(() =>
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+      );
+      return page.calls.find((call) => call.path === "/api/v1/pitch/suggestions")?.body as object;
+    } finally {
+      page.close();
+    }
+  });
+}
+
+test("an owner registration silently carries the reliably detected venue zone", async () => {
+  const body = await submitAndGetPost("Africa/Tunis", "OWNER");
+  assert.deepEqual((body as { venueLocation: unknown }).venueLocation, {
+    countryCode: "TN",
+    timezone: "Africa/Tunis",
+  });
+});
+
+test("registration is never blocked or altered when detection is unavailable, ambiguous or not an owner submission", async () => {
+  for (const zone of ["UTC", "Mars/Olympus"]) {
+    assert.equal("venueLocation" in (await submitAndGetPost(zone, "OWNER")), false);
+  }
+  assert.equal("venueLocation" in (await submitAndGetPost("Africa/Tunis", "FANHUB")), false);
+});

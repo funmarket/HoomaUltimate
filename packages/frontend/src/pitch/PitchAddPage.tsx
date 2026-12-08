@@ -7,6 +7,7 @@ import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
 import { pitchRateToMinor } from "./pricing";
+import { detectedVenueLocation } from "../places/venue-timezone";
 
 const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
@@ -140,12 +141,16 @@ export function PitchAddPage() {
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
+    // Background detection: only an owner registration carries the venue zone, and only when the
+    // device reliably implies one. Otherwise nothing is sent and the venue is left unset.
+    const venueZone = submissionOrigin === "OWNER" ? detectedVenueLocation() : null;
     setPending(true);
     setError("");
     try {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
         pitch: { hourlyRateMinor: pitchRateToMinor(Number(hourlyRate), currency), currency },
+        ...(venueZone ? { venueLocation: venueZone } : {}),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);

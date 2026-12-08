@@ -68,7 +68,7 @@ test("Athletes Calendar RSVP persistence enforces one response per user per entr
 });
 
 test("Athletes Calendar uses the device-resolved IANA timezone and no geographic product default", async () => {
-  const time = await source("packages/frontend/src/athletes/athletes-calendar-time.ts");
+  const time = await source("packages/frontend/src/time/device-timezone.ts");
   const component = await source("packages/frontend/src/athletes/AthletesCalendar.tsx");
 
   assert.match(time, /Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);

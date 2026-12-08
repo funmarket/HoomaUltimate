@@ -6,6 +6,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocation,
   PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
@@ -37,7 +38,7 @@ export interface PlaceRepository {
     userId: string,
     placeId: string,
     input: PlaceVenueLocationUpdateInput,
-  ): Promise<PlaceVenueLocationUpdateInput | null>;
+  ): Promise<PlaceVenueLocation | null>;
   archive(placeId: string): Promise<void>;
   hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean>;
   canManageOwnerMedia(placeId: string, userId: string): Promise<boolean>;

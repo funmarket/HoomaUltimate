@@ -124,12 +124,7 @@ export function PitchManagePage() {
 
             {management.verifiedOwnership ? (
               <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
-            ) : (
-              <p className="muted">
-                Venue country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
-                {management.place.timezone ?? "not set"}
-              </p>
-            )}
+            ) : null}
 
             {approved && !management.verifiedOwnership ? (
               <p className="muted">
