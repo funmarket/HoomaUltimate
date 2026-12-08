@@ -359,19 +359,25 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
 
   const visibleRideItems = useMemo(() => filterLiveRideItems(rideItems), [rideItems]);
 
+  // Only the newest read may apply: an older response, or one begun for a previous identity, describes
+  // a feed that is no longer current and must not overwrite it.
+  const loadSequence = useRef(0);
   const load = useCallback(
     async (showLoading = false) => {
+      const read = ++loadSequence.current;
+      const isCurrent = () => read === loadSequence.current;
       if (showLoading) setLoading(true);
       try {
         const response = await rideApi.listCommunityRequests(communityId, { limit: 30 });
+        if (!isCurrent()) return;
         // The public feed is the only authority for what is advertised: whatever the server no longer
         // lists (cancelled, expired, withdrawn, matched, access revoked) leaves the screen.
         setRideItems(filterLiveRideItems(response.items));
         setError("");
       } catch (reason) {
-        setError(protectedError(reason, "Unable to load HOOMA NOW"));
+        if (isCurrent()) setError(protectedError(reason, "Unable to load HOOMA NOW"));
       } finally {
-        if (showLoading) setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     },
     [communityId, protectedError, rideApi],
@@ -406,7 +412,9 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
   );
 
   useEffect(() => {
-    // The feed a member may see depends on their Community access: a different identity starts clean.
+    // The feed a member may see depends on their Community access: a different identity starts clean,
+    // and any read still in flight for the previous identity is discarded.
+    loadSequence.current++;
     setRideItems([]);
     let active = true;
     let timer = 0;

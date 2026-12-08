@@ -55,6 +55,8 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
   }>({ scope, rides: [], truncated: false });
   const generation = useRef(0);
   const signedOut = scope === null;
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
   const settle = useCallback(
     (rides: readonly ActiveRide[], truncated: boolean) => setRead({ scope, rides, truncated }),
     [scope],
@@ -123,7 +125,8 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
 
   const adopt = useCallback(
     (ride: ActiveRide) => {
-      if (signedOut) return;
+      // An accept confirmed for a previous identity must not touch the current one.
+      if (signedOut || scope !== currentScope.current) return;
       // A read that began before this accept may predate it and must not erase the entry.
       generation.current++;
       setRead((previous) => {
