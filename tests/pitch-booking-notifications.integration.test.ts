@@ -75,7 +75,15 @@ test("notification migration preserves legacy contexts and booking notices appea
       contextType: "RIDE",
       contextId: "ride-context",
       whistleId: `whistle-${suffix}`,
-      createdAt: new Date("2026-11-30T10:00:00.000Z"),
+      createdAt: now,
+    });
+    await service.notifyWhistle({
+      recipientUserId: recipient.id,
+      actorUserId: actor.id,
+      contextType: "RIDE",
+      contextId: "expired-ride-context",
+      whistleId: `expired-whistle-${suffix}`,
+      createdAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
     });
     await service.notifyModerationSanction({
       recipientUserId: recipient.id,

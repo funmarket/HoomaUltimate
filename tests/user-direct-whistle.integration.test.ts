@@ -288,6 +288,23 @@ test("direct User Whistle derives one protected canonical User pair through the 
       body: JSON.stringify({ body: "unauthorized", notificationId: notice.id }),
     });
     assert.equal(foreignReply.status, 404);
+    const reply = await fetch(directUrl(base, sender.username), {
+      method: "POST",
+      headers: { ...headers(target.cookie), "content-type": "application/json" },
+      body: JSON.stringify({ body: "reply through the notice", notificationId: notice.id }),
+    });
+    assert.equal(reply.status, 201);
+    const replyPayload = await reply.json();
+    assert.equal(replyPayload.remainingToday, 10);
+    assert.equal(replyPayload.whistle.body, "reply through the notice");
+    assert.equal(
+      (
+        await db.whistleMetadata.findUniqueOrThrow({
+          where: { id: replyPayload.whistle.id },
+        })
+      ).contextId,
+      metadata.contextId,
+    );
 
     const reciprocal = await fetch(directUrl(base, sender.username), {
       headers: headers(target.cookie),
@@ -296,8 +313,14 @@ test("direct User Whistle derives one protected canonical User pair through the 
     const reciprocalPayload = (await reciprocal.json()) as {
       items: Array<{ id: string; body: string }>;
     };
-    assert.equal(reciprocalPayload.items[0]?.id, sentPayload.whistle.id);
-    assert.equal(reciprocalPayload.items[0]?.body, body);
+    assert.equal(
+      reciprocalPayload.items.find((item) => item.id === sentPayload.whistle.id)?.body,
+      body,
+    );
+    assert.equal(
+      reciprocalPayload.items.find((item) => item.id === replyPayload.whistle.id)?.body,
+      "reply through the notice",
+    );
 
     const outsiderList = await fetch(directUrl(base, sender.username), {
       headers: headers(outsider.cookie),
