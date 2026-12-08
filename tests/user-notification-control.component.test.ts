@@ -1003,3 +1003,37 @@ test("a recovery result after closing the panel cannot reappear on reopen", asyn
     dom.window.close();
   }
 });
+
+// prettier-ignore
+for (const type of ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE", "PASSWORD_RECOVERY", "MODERATION_TEMPORARY_BAN"] as const) {
+  test(`refresh reconciles retained older ${type} with its expiry policy`, async (t) => {
+    const dom = installDom();
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const expiry = now + 60_000;
+    const temporary = type !== "MODERATION_TEMPORARY_BAN";
+    const title = { DIRECT_USER_WHISTLE: "New whistle", RIDE_WHISTLE: "New ride whistle", PASSWORD_RECOVERY: "Password recovery", MODERATION_TEMPORARY_BAN: "Temporary ban" }[type];
+    const head = { id: "recent", type: "MODERATION_YELLOW_CARD", createdAt: new Date(now).toISOString(), readAt: null };
+    const older = { id: "older", type, createdAt: new Date(now - 60_000).toISOString(), readAt: null, expiresAt: new Date(expiry).toISOString() };
+    const ui = await renderAccountScopedBell(dom, { fetcher: async (input) => {
+      const url = new URL(String(input));
+      return json({ unreadCount: now < expiry || !temporary ? 2 : 1, items: url.searchParams.has("cursor") ? [older] : [head], ...(url.searchParams.has("cursor") ? {} : { nextCursor: "older-page" }) });
+    }});
+    try {
+      const { view, fireEvent, waitFor } = ui;
+      fireEvent.click(await view.findByRole("button", { name: /Notifications, 2 unread/i }));
+      fireEvent.click(await view.findByRole("button", { name: "Load more", exact: true }));
+      await waitFor(() => assert.ok(view.getByRole("button", { name: new RegExp(title, "i") })));
+      now = expiry + 1;
+      fireEvent.click(view.getByRole("button", { name: "Refresh notifications" }));
+      await waitFor(() => {
+        assert.ok(view.getByRole("button", { name: new RegExp(`Notifications, ${temporary ? 1 : 2} unread`, "i") }));
+        assert.equal(Boolean(view.queryByRole("button", { name: new RegExp(title, "i") })), !temporary);
+      });
+    } finally {
+      globalThis.fetch = ui.originalFetch;
+      ui.cleanup();
+      dom.window.close();
+    }
+  });
+}

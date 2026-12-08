@@ -22,6 +22,16 @@ function queryForFilter(filter: InboxFilter): NotificationListQuery {
   return { category: filter };
 }
 
+// Only transient Whistle/recovery notices expire out of the inbox. Sanction expiry
+// describes the restriction and must not erase moderation history.
+function isCurrentInboxItem(item: UserNotificationItem): boolean {
+  return (
+    !["DIRECT_USER_WHISTLE", "RIDE_WHISTLE", "PASSWORD_RECOVERY"].includes(item.type) ||
+    !item.expiresAt ||
+    Date.parse(item.expiresAt) > Date.now()
+  );
+}
+
 export function UserNotificationControl({
   enabled,
   telegramRuntime = false,
@@ -145,6 +155,7 @@ export function UserNotificationControl({
           setItems((previous) => {
             const retained = previous.filter(
               (item) =>
+                isCurrentInboxItem(item) &&
                 !incomingIds.has(item.id) &&
                 (filterRef.current !== "unread" ||
                   (item.readAt === null && !readConfirmed.current.has(item.id))),
