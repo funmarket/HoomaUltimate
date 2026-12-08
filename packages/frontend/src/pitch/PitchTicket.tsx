@@ -95,7 +95,9 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
 
               <div className="pitch-ticket__rate">
                 <span className="pitch-ticket__rate-label">FROM RATE</span>
-                <div className="pitch-ticket__rate-value">
+                <div
+                  className={`pitch-ticket__rate-value${resourceStartingRate ? "" : " pitch-ticket__rate-value--pending"}`}
+                >
                   <strong>{rate}</strong>
                   {rateCurrency ? <span>{rateCurrency}</span> : null}
                 </div>
@@ -132,14 +134,12 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           </div>
 
           <aside className="pitch-ticket__stub" aria-label="HOOMA Pitch">
-            <img src="/brand/hooma-pitch-stub.svg" alt="HOOMA" />
+            <img src="/brand/hooma-pitch-stub.svg" alt="HOOMA Pitch" />
           </aside>
         </div>
 
         <div className="pitch-ticket__resource-strip" aria-hidden="true">
-          <svg viewBox="0 0 40 40" focusable="false">
-            <image href="/brand/hooma-play-more.png" width="40" height="40" />
-          </svg>
+          <img src="/brand/hooma-play-more.png" alt="" />
         </div>
 
         <div className="pitch-ticket__photo">
