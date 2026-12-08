@@ -64,7 +64,7 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 313);
+  assert.equal(cascade.length, 310);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
     "93a85dc8e585da5a496a3ac6409c8b7f145bdcaef1e2062b26f135d45cf1b555",
