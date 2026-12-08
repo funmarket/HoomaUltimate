@@ -881,6 +881,97 @@ test("Request driver responses: one response per driver and exactly one winner u
   }
 });
 
+test("Active selection reads return a live accepted Ride only to its two participants", async () => {
+  const [requester, selected, rejected, unrelated] = await Promise.all(
+    [1, 2, 3, 4].map(() => db.user.create({ data: {} })),
+  );
+  const create = (label: string) =>
+    requestRepository.create(requester.id, {
+      destination: { type: "CUSTOM", customDestinationLabel: label },
+      pickupAreaLabel: "Ariana",
+      desiredDepartureAt: futureDate(90).toISOString(),
+      passengerCount: 1,
+      expiresAt: futureDate(30).toISOString(),
+      note: null,
+    });
+  const ride = await create("El Menzah Stadium");
+  // An ordinary Request takes no driver responses: even MATCHED it is not an accepted Ride.
+  const ordinary = await create("Carthage");
+  const requestIds = [ride.id, ordinary.id];
+  const active = { limit: 20, selection: "active" } as const;
+  try {
+    await db.rideRequest.update({
+      where: { id: ride.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    await db.rideRequest.update({ where: { id: ordinary.id }, data: { status: "MATCHED" } });
+    const [chosen, other] = await Promise.all(
+      [selected, rejected].map((driver) =>
+        responseRepository.submit({ rideRequestId: ride.id, driverUserId: driver.id }),
+      ),
+    );
+
+    // Before acceptance nobody has an active Ride, and a pending response is not one.
+    assert.deepEqual((await requestRepository.listForRequester(requester.id, active)).items, []);
+    assert.deepEqual((await responseRepository.listForDriver(selected.id, active)).items, []);
+
+    await responseRepository.decide({
+      rideRequestId: ride.id,
+      responseId: chosen.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+
+    const passengerRides = await requestRepository.listForRequester(requester.id, active);
+    assert.deepEqual(
+      passengerRides.items.map((item) => item.id),
+      [ride.id],
+    );
+    const driverRides = await responseRepository.listForDriver(selected.id, active);
+    assert.deepEqual(
+      driverRides.items.map((item) => [item.id, item.request.id, item.detailHref]),
+      [[chosen.id, ride.id, `/rides/requests/${ride.id}`]],
+    );
+    // The rejected driver, an unrelated member and the other Request's owner view see nothing.
+    for (const outsider of [rejected, unrelated]) {
+      assert.deepEqual((await responseRepository.listForDriver(outsider.id, active)).items, []);
+      assert.deepEqual((await requestRepository.listForRequester(outsider.id, active)).items, []);
+    }
+    // The rejected driver keeps their own history, but it is not an active Ride.
+    assert.deepEqual(
+      (await responseRepository.listForDriver(rejected.id, { limit: 20 })).items.map(
+        (item) => item.id,
+      ),
+      [other.id],
+    );
+    // Unfiltered history still returns everything for the owner.
+    assert.deepEqual(
+      (await requestRepository.listForRequester(requester.id, { limit: 20 })).items
+        .map((item) => item.id)
+        .sort(),
+      [...requestIds].sort(),
+    );
+
+    // A live selection outlasts the original expiry, so a reopened app still finds it.
+    await db.rideRequest.update({
+      where: { id: ride.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal((await requestRepository.listForRequester(requester.id, active)).items.length, 1);
+    assert.equal((await responseRepository.listForDriver(selected.id, active)).items.length, 1);
+
+    await db.rideRequest.update({ where: { id: ride.id }, data: { status: "CANCELLED" } });
+    assert.deepEqual((await requestRepository.listForRequester(requester.id, active)).items, []);
+    assert.deepEqual((await responseRepository.listForDriver(selected.id, active)).items, []);
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: { in: requestIds } } });
+    await db.rideRequest.deleteMany({ where: { id: { in: requestIds } } });
+    await db.user.deleteMany({
+      where: { id: { in: [requester.id, selected.id, rejected.id, unrelated.id] } },
+    });
+  }
+});
+
 test("A selected driver stays live past the original expiry until the owner fulfils or cancels; nothing else outlasts expiry", async () => {
   const requester = await db.user.create({ data: {} });
   const [driver, rival, stranger] = await Promise.all(

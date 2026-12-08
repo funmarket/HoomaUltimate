@@ -28,7 +28,8 @@ export function HoomaShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { api, transport } = useHoomaFrontend();
-  const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh } = useAccount();
+  const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession } =
+    useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   useTelegramBackButton(runtime);
 
@@ -59,6 +60,7 @@ export function HoomaShell({
 
   async function signOut() {
     await api.identity.logout();
+    endSession();
     await refresh();
     navigate("/");
   }

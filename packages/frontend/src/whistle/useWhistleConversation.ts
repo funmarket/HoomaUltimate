@@ -182,11 +182,12 @@ export function useWhistleConversation({
     )
       return;
     const current = generation.current;
+    const submittedBody = body;
     sendPending.current = true;
     setSending(true);
     setError("");
     try {
-      await send(body);
+      await send(submittedBody);
     } catch (reason) {
       if (current === generation.current) handleError(reason, "Could not send Whistle");
       return;
@@ -197,7 +198,7 @@ export function useWhistleConversation({
       }
     }
     if (current !== generation.current) return;
-    setBody("");
+    setBody((currentBody) => (currentBody === submittedBody ? "" : currentBody));
     readVersion.current += 1;
     listRequest.current = null;
     void load(true);

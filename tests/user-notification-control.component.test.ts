@@ -1045,6 +1045,7 @@ test("opening a direct notice shows history and reply together, retries safely a
   const expiresAt = new Date(Date.now() + 60_000).toISOString();
   const message = { id: "message", authorUserId: "peer", body: "Meet at the entrance?", createdAt: new Date().toISOString(), expiresAt };
   let read = false, historyCalls = 0, sends = 0, revoked = false;
+  let finishSend!: (response: Response) => void;
   const sentBodies: unknown[] = [];
   const ui = await renderAccountScopedBell(dom, { fetcher: async (input, init) => {
     const url = new URL(String(input));
@@ -1060,7 +1061,7 @@ test("opening a direct notice shows history and reply together, retries safely a
     if (url.pathname === "/api/v1/whistles/users/authorized-peer") {
       sends++; sentBodies.push(JSON.parse(String(init?.body)));
       if (sends === 1) return json({ error: { code: "TEMPORARY", message: "Send interrupted" } }, 503);
-      return json({ whistle: message, remainingToday: 9, resetsAt: expiresAt });
+      return new Promise<Response>(resolve => { finishSend = resolve; });
     }
     throw new Error(`Unexpected transport ${url.pathname}`);
   }});
@@ -1077,7 +1078,10 @@ test("opening a direct notice shows history and reply together, retries safely a
     await view.findByText("Send interrupted");
     assert.equal((input as HTMLInputElement).value, "Yes, see you there!");
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => assert.equal((input as HTMLInputElement).value, ""));
+    await waitFor(() => assert.ok(finishSend));
+    fireEvent.change(input, { target: { value: "A newer unsent draft" } });
+    await act(async () => finishSend(json({ whistle: message, remainingToday: 9, resetsAt: expiresAt })));
+    await waitFor(() => assert.equal((input as HTMLInputElement).value, "A newer unsent draft"));
     assert.deepEqual(sentBodies, [1, 2].map(() => ({ body: "Yes, see you there!", notificationId: "direct-notice" })));
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/ })));
     revoked = true;

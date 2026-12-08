@@ -994,3 +994,219 @@
   min-height: 0;
   height: 180px;
 }
+
+/* Active Ride entry: one thin-outline card shared by My Rides and HOOMA NOW. */
+.ride-active-row {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--hooma-palette-accent);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+  padding: 10px 12px;
+}
+
+.ride-active-row__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--hooma-palette-text);
+  text-decoration: none;
+}
+
+.ride-active-row__body {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.ride-active-row__body small {
+  color: var(--hooma-palette-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.ride-active-row__body strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--hooma-palette-text);
+  font-size: 15px;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ride-active-row__body span {
+  color: var(--hooma-palette-muted);
+}
+
+.ride-active-row__cta {
+  flex: none;
+  border: 1px solid var(--hooma-palette-accent);
+  border-radius: 999px;
+  padding: 10px 14px;
+  color: var(--hooma-palette-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ride-active-row__link:focus-visible {
+  outline: 2px solid var(--hooma-palette-accent);
+  outline-offset: 4px;
+}
+
+.ride-active-row__actions {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--hooma-palette-outline);
+  padding-top: 8px;
+}
+
+.ride-active-list {
+  display: grid;
+  gap: 8px;
+}
+
+/* One horizontal category line: scrolls sideways on narrow phones and never wraps. */
+.ride-mine-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.ride-mine-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ride-mine-tab {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: transparent;
+  padding: 6px 12px;
+  color: var(--hooma-palette-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+
+.ride-mine-tab small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ride-mine-tab[aria-selected="true"] {
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-text);
+}
+
+.ride-mine-tab:focus-visible {
+  outline: 2px solid var(--hooma-palette-accent);
+  outline-offset: 2px;
+}
+
+/* Management actions on history cards share one outlined, touch-sized control. */
+.ride-recent-card__actions :is(a, button).ride-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: transparent;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ride-active-row__actions .ride-button {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+.ride-active-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+/* My Rides controls: one restrained outlined style, readable sans type, touch-sized. */
+.ride-mine .ride-button,
+.ride-active-row__actions .ride-button {
+  min-height: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ride-mine .ride-button:focus-visible {
+  outline: 2px solid var(--hooma-palette-accent);
+  outline-offset: 2px;
+}
+
+/* My Rides intro: compact header (about a quarter shorter). */
+.ride-mine > .ride-section-header.panel {
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.ride-mine > .ride-section-header h1 {
+  font-size: clamp(1.4rem, 6vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.ride-mine > .ride-section-header p {
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* History destinations wrap, so the full place name stays readable. */
+.ride-mine .ride-recent-card__body strong {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* Swipe affordance: an edge fade shows on each side that still has categories to reveal. */
+.ride-mine-tabs {
+  scroll-padding-inline: 24px;
+}
+
+.ride-mine-tabs[data-more-end="true"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.ride-mine-tabs[data-more-start="true"] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+
+.ride-mine-tabs[data-more-start="true"][data-more-end="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 40px,
+    #000 calc(100% - 40px),
+    transparent
+  );
+}

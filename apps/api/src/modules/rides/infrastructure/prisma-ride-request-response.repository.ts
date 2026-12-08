@@ -147,7 +147,13 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     query: RideMineResponseListQuery,
   ): Promise<RideMineResponseList> {
     const rows = await this.db.rideRequestDriverResponse.findMany({
-      where: { driverUserId },
+      where: {
+        driverUserId,
+        // A live selection: this driver's response accepted on a still MATCHED Request.
+        ...(query.selection === "active"
+          ? { status: "ACCEPTED" as const, rideRequest: { status: "MATCHED" as const } }
+          : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: query.limit + 1,
       ...(query.responseCursor ? { cursor: { id: query.responseCursor }, skip: 1 } : {}),
