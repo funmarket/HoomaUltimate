@@ -112,19 +112,32 @@ function isIanaTimeZone(value: string): boolean {
 
 export const placePitchListingUpdateSchema = placeUpdateSchema.omit({ menuItems: true });
 
+const venueCountryCodeSchema = z
+  .string()
+  .regex(/^[A-Z]{2}$/)
+  .refine(isIso3166Alpha2, "Use an assigned ISO 3166-1 alpha-2 code");
+const venueTimezoneSchema = z.string().min(1).max(100).refine(isIanaTimeZone);
+
+/** A venue's country and IANA time zone, both present (used when a new Place is registered). */
+export const placeVenueLocationPairSchema = z
+  .object({ countryCode: venueCountryCodeSchema, timezone: venueTimezoneSchema })
+  .strict();
+
 export const placeVenueLocationUpdateSchema = z
   .object({
-    countryCode: z
-      .string()
-      .regex(/^[A-Z]{2}$/)
-      .refine(isIso3166Alpha2, "Use an assigned ISO 3166-1 alpha-2 code")
-      .nullable(),
-    timezone: z.string().min(1).max(100).refine(isIanaTimeZone).nullable(),
+    countryCode: venueCountryCodeSchema.nullable(),
+    timezone: venueTimezoneSchema.nullable(),
+    // Automatic initialization: write only when the Place has neither value, atomically.
+    onlyIfUnset: z.boolean().optional(),
   })
   .strict()
   .refine(
     ({ countryCode, timezone }) => (countryCode === null) === (timezone === null),
     "Country and time zone must both be set or both be cleared",
+  )
+  .refine(
+    ({ countryCode, onlyIfUnset }) => !onlyIfUnset || countryCode !== null,
+    "Automatic initialization needs both a country and a time zone",
   );
 
 export const placeOwnershipClaimSchema = z.object({
@@ -139,6 +152,11 @@ export type PlaceMenuItemInput = z.infer<typeof placeMenuItemSchema>;
 export type PlaceSuggestionInput = z.infer<typeof placeSuggestionSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
 export type PlaceVenueLocationUpdateInput = z.infer<typeof placeVenueLocationUpdateSchema>;
+export type PlaceVenueLocation = {
+  readonly countryCode: string | null;
+  readonly timezone: string | null;
+};
+export type PlaceVenueLocationPairInput = z.infer<typeof placeVenueLocationPairSchema>;
 export type PlaceOwnershipClaimInput = z.infer<typeof placeOwnershipClaimSchema>;
 export type PlaceDuplicateMatch = "NAME_ADDRESS" | "PHONE" | "WEBSITE" | "NAME_COORDINATES";
 export type PlaceModerationStatus = "PENDING" | "APPROVED" | "REJECTED";

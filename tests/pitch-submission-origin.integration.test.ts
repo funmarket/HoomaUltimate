@@ -229,3 +229,57 @@ test("duplicate OWNER Pitch intent on an approved non-Pitch Place does not inven
     await cleanup([place.id], [placeSubmitter.id, owner.id]);
   }
 });
+
+test("an OWNER registration stores the detected venue zone on a new Place and never on an EXISTING match", async () => {
+  const suffix = `zone-${Date.now().toString(36)}`;
+  const first = await db.user.create({ data: {} });
+  const second = await db.user.create({ data: {} });
+  const repository = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
+  let placeId: string | null = null;
+
+  try {
+    const created = await repository.suggestPlace(first.id, {
+      ...pitchInput(suffix, "OWNER"),
+      venueLocation: { countryCode: "TN", timezone: "Africa/Tunis" },
+    });
+    assert.equal(created.outcome, "CREATED");
+    placeId = created.place.id;
+    const stored = () =>
+      db.place.findUniqueOrThrow({
+        where: { id: placeId! },
+        select: { countryCode: true, timezone: true, moderationStatus: true },
+      });
+    // The Place is still pending moderation: registration grants no ownership or approval.
+    assert.deepEqual(await stored(), {
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      moderationStatus: "PENDING",
+    });
+
+    // A second registration that matches the same Place must not change its zone.
+    const existing = await repository.suggestPlace(second.id, {
+      ...pitchInput(suffix, "OWNER"),
+      venueLocation: { countryCode: "FR", timezone: "Europe/Paris" },
+    });
+    assert.equal(existing.outcome, "EXISTING");
+    assert.deepEqual(await stored(), {
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      moderationStatus: "PENDING",
+    });
+
+    // Without a detected zone the Place is created with neither value.
+    const bare = await repository.suggestPlace(first.id, pitchInput(`${suffix}-bare`, "OWNER"));
+    assert.equal(bare.outcome, "CREATED");
+    assert.deepEqual(
+      await db.place.findUniqueOrThrow({
+        where: { id: bare.place.id },
+        select: { countryCode: true, timezone: true },
+      }),
+      { countryCode: null, timezone: null },
+    );
+    await cleanup([bare.place.id], []);
+  } finally {
+    await cleanup(placeId ? [placeId] : [], [first.id, second.id]);
+  }
+});

@@ -399,7 +399,7 @@ test("Pitch owner can record a phone reservation when only online pricing setup 
   );
 });
 
-test("Pitch owner phone reservations stay disabled, with a reason, until the venue time zone is set", async (t) => {
+test("Pitch owner phone reservations stay disabled, with a reason, until the venue location details are set", async (t) => {
   const { view } = await mountOfflineGateCalendar(t, {
     venueTimeZone: null,
     unavailableReason: "SETUP_INCOMPLETE",
@@ -407,7 +407,11 @@ test("Pitch owner phone reservations stay disabled, with a reason, until the ven
     loadedNotice: /Booking setup is incomplete/,
   });
   assert.equal(offlineButton(view).disabled, true);
-  assert.ok(view.getByText(/Set the venue time zone to record phone reservations or blocks/i));
+  assert.ok(
+    view.getByText(
+      /Phone reservations and blocks become available once the venue location details are set up/i,
+    ),
+  );
   assert.equal(view.queryByText(/shown in UTC/i), null, "never fall back to UTC silently");
   assert.equal(view.queryByLabelText("Start time"), null);
 });

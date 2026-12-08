@@ -3,6 +3,7 @@ import { cashCurrencySchema } from "../money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
   placeSuggestionSchema,
+  placeVenueLocationPairSchema,
   type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "../places.js";
@@ -22,8 +23,17 @@ export const pitchPlaceSuggestionSchema = z
   .object({
     place: placeSuggestionSchema,
     pitch: pitchSuggestionSchema,
+    // Detected venue country and time zone, applied only when a genuinely new Place is created.
+    venueLocation: placeVenueLocationPairSchema.optional(),
   })
   .superRefine((input, context) => {
+    if (input.venueLocation && input.place.submissionOrigin !== "OWNER") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["venueLocation"],
+        message: "Only an owner submission can set the venue country and time zone",
+      });
+    }
     const images = input.place.imageUrls.length
       ? input.place.imageUrls
       : input.place.imageUrl

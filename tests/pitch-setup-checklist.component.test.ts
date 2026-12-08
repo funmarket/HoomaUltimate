@@ -134,12 +134,13 @@ test("setup checklist reflects location, pricing and opening-hours state without
     await waitFor(() => assert.ok(view.container.querySelector('[data-setup-row="hours"]')));
     const location = rowState(view.container, "location");
     assert.equal(location.done, "false");
-    assert.match(location.text, /missing time zone/);
+    assert.match(location.text, /Venue location details/);
+    assert.doesNotMatch(location.text, /time zone|country/i, "no technical wording");
     assert.equal(rowState(view.container, "fields").done, "true");
     assert.match(rowState(view.container, "pricing").text, /North/);
     assert.equal(rowState(view.container, "hours").done, "false");
     const intro = view.container.textContent ?? "";
-    assert.match(intro, /approved Pitch, an active field and the venue time zone/);
+    assert.match(intro, /approved Pitch, an active field and the venue location details/);
   });
 });
 
