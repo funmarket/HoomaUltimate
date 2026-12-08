@@ -14,6 +14,9 @@ test("Pitch discovery renders every approved item through one reusable collector
   assert.match(page, /<PitchTicket item=\{item\}/);
   assert.doesNotMatch(page, /pitch-rental-card/);
   assert.match(ticket, /PITCH RENTAL/);
+  assert.match(ticket, /<h2 className="pitch-ticket__name" dir="auto">/);
+  assert.doesNotMatch(ticket, /FitSingleLineText/);
+  assert.match(ticket, /item\.hasActiveVerifiedOwnership \? \([\s\S]*?<svg viewBox="0 0 24 24" aria-hidden="true">/);
   assert.match(ticket, /\/pitch\/\$\{item\.place\.id\}/);
 });
 
