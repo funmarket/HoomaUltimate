@@ -694,14 +694,22 @@ the approval requirement is a separate migration that needs its own approval.
 
 ## ADR-074 — Venue time zone is detected from the device, never silently overwritten
 
-**Decision:** HOOMA detects the device time zone instead of asking for manual selection. For a
-Pitch venue with no saved time zone and country, the owner's device zone fills both once through the
-existing Places-owned `venue-location` route (country derived from the zone with the runtime's
-`Intl.Locale` data and validated by the Places contract; a placeholder UTC zone is ignored). A saved
-`Place.timezone` is never changed by detection, so a travelling owner or a new device cannot
-overwrite it; an unobtrusive Change control opens a validated correction for exceptional cases.
-`Place.timezone` remains the authority for opening hours, bookings and calendars. Other domains adopt
-the rule in their own milestones, reusing the shared device-timezone resolver.
+**Decision:** HOOMA detects the device time zone instead of asking for manual selection. Detection
+fills a Pitch venue only when it has neither a country nor a time zone, after re-reading the Place
+immediately before writing, through the existing Places-owned `venue-location` route. The country is
+derived from the zone with the runtime's `Intl.Locale` data (aliases resolve through their canonical
+zone) and validated by the Places contract; when it cannot be derived uniquely, or the runtime cannot
+enumerate zones, nothing is guessed or saved. A genuine UTC report is a real zone that may be
+suggested but has no single country, so it is never saved automatically. A saved or partly saved
+`Place.timezone`/`countryCode` is never changed by detection; an unobtrusive Change control opens a
+validated correction for exceptional cases. `Place.timezone` remains the authority for opening hours,
+bookings and calendars. The device resolver, IANA validation and country derivation live in the
+neutral `packages/frontend/src/time/device-timezone.ts`; Athletes re-exports its resolver from there.
+Other domains adopt the rule in their own milestones from that module. Residual limit: the
+`venue-location` write is unconditional, so an owner session that writes in the instant between the
+re-read and the save could still be overwritten; closing it needs a Places-owned conditional write.
+Registration-time capture is not implemented: Place creation accepts no time zone (see the Places
+contract proposal reported with P5).
 
 **Reason:** The time zone is a fact the system can detect; asking for it adds friction and errors,
 while treating the viewer's device as the booking authority would break bookings across countries.

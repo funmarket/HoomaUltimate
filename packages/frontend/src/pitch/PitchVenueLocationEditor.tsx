@@ -3,6 +3,7 @@ import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
 import { PitchVenueMapLocation } from "./PitchVenueMapLocation";
+import { isIanaTimezone } from "../time/device-timezone";
 import { countryForTimeZone, detectedDeviceTimeZone, supportedTimeZones } from "./pitch-timezones";
 
 type Props = {
@@ -27,12 +28,15 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
     [place.countryCode, place.timezone],
   );
   const isSet = Boolean(stored.country && stored.zone);
+  // Automatic detection only ever fills a venue that has neither value. A partly configured venue
+  // (one value present) is left exactly as stored and the owner completes it deliberately.
+  const unconfigured = !stored.country && !stored.zone;
   // Correction stays tucked away once a zone is saved; it opens by itself only when detection
   // could not fill the venue in.
   const [correcting, setCorrecting] = useState(false);
   const autoAttempted = useRef(false);
-  const zoneUnknown =
-    zones.length > 0 && timezone.trim() !== "" && !zones.includes(timezone.trim());
+  // Aliases such as Asia/Calcutta are valid even when the runtime's list names only the canonical form.
+  const zoneUnknown = timezone.trim() !== "" && !isIanaTimezone(timezone.trim());
 
   async function persist(nextCountry: string, nextZone: string, message: string) {
     setSaving(true);
@@ -61,18 +65,35 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
   // Fill an unset venue from this device once. A saved Place.timezone is never touched here, so a
   // travelling owner or a new device cannot overwrite the venue's own zone.
   useEffect(() => {
-    if (isSet || autoAttempted.current) return;
+    if (!unconfigured || autoAttempted.current) return;
     autoAttempted.current = true;
     if (!device || !deviceCountry) return;
-    void persist(
-      deviceCountry,
-      device,
-      `Time zone set to ${device} from this device. Change it if the venue is elsewhere.`,
-    );
+    void (async () => {
+      // Re-read the venue immediately before writing: another owner session or an older page may
+      // already have configured it, and detection must then do nothing.
+      try {
+        const latest = await createPlacesApi(transport).get(place.id);
+        if (latest.countryCode || latest.timezone) {
+          setStored({ country: latest.countryCode, zone: latest.timezone });
+          setCountryCode(latest.countryCode ?? "");
+          setTimezone(latest.timezone ?? "");
+          return;
+        }
+      } catch {
+        // Without a confirmed-empty venue nothing is written; the owner can still set it manually.
+        setCorrecting(true);
+        return;
+      }
+      await persist(
+        deviceCountry,
+        device,
+        `Time zone set to ${device} from this device. Change it if the venue is elsewhere.`,
+      );
+    })();
     // persist only reads stable props; the guard above makes this run once per venue.
-  }, [isSet, device, deviceCountry]);
+  }, [unconfigured, device, deviceCountry]);
 
-  const canAutoDetect = !stored.country && !stored.zone && Boolean(device && deviceCountry);
+  const canAutoDetect = unconfigured && Boolean(device && deviceCountry);
   const open = correcting || (!isSet && !canAutoDetect);
 
   return (

@@ -15,6 +15,8 @@ const place = {
   longitude: null,
   countryCode: null,
   timezone: null,
+  images: [],
+  imageUrl: null,
 };
 
 async function withEditor(
@@ -130,10 +132,12 @@ test("Pitch management saves venue country and time zone through the Places-owne
 
 test("a venue without a time zone is filled from the device once, automatically", async () => {
   await withEditor(
-    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
+    (call) =>
+      call.method === "GET" ? { ...place } : { countryCode: "TN", timezone: "Africa/Tunis" },
     async ({ testing, view, calls }) => {
-      await testing.waitFor(() => assert.equal(calls.length, 1));
+      await testing.waitFor(() => assert.equal(calls.length, 2));
       assert.deepEqual(calls, [
+        { path: "/api/public/v1/places/place-1", method: "GET", body: null },
         {
           path: "/api/v1/places/place-1/venue-location",
           method: "PATCH",
@@ -260,12 +264,60 @@ test("half a map point is rejected before anything is sent", async () => {
   );
 });
 
-test("a placeholder UTC device zone is never offered as the venue time zone", async () => {
+test("a genuine UTC device zone may be suggested but is never saved automatically", async () => {
   await withEditor(
     () => ({}),
-    async ({ view }) => {
-      assert.equal(view.queryByRole("button", { name: /^Use / }), null);
+    async ({ view, calls }) => {
+      // UTC has no single country, so nothing is written; the owner sees the editable suggestion.
+      assert.ok(view.getByRole("button", { name: "Use UTC" }));
+      assert.deepEqual(calls, []);
     },
     { deviceZone: "UTC" },
+  );
+});
+
+test("a partly configured venue is never auto-filled or overwritten", async () => {
+  for (const partial of [
+    { countryCode: null, timezone: "Europe/Paris" },
+    { countryCode: "FR", timezone: null },
+  ]) {
+    await withEditor(
+      () => ({}),
+      async ({ view, calls }) => {
+        // The stored value is shown for the owner to complete deliberately; nothing is sent.
+        assert.ok(view.getByLabelText(/IANA time zone/));
+        assert.deepEqual(calls, []);
+      },
+      { deviceZone: "Africa/Tunis", place: partial },
+    );
+  }
+});
+
+test("a venue configured elsewhere since this page loaded is not overwritten by detection", async () => {
+  await withEditor(
+    (call) =>
+      call.method === "GET"
+        ? { ...place, countryCode: "FR", timezone: "Europe/Paris" }
+        : { countryCode: "TN", timezone: "Africa/Tunis" },
+    async ({ testing, view, calls }) => {
+      await testing.waitFor(() => assert.ok(view.getByText("Europe/Paris")));
+      assert.deepEqual(
+        calls.map((call) => call.method),
+        ["GET"],
+      );
+    },
+    { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("an alias time zone is accepted even when the runtime list names only the canonical zone", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ testing, view }) => {
+      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
+        target: { value: "Asia/Calcutta" },
+      });
+      assert.equal(view.queryByText("This is not a recognised IANA time zone."), null);
+    },
   );
 });
