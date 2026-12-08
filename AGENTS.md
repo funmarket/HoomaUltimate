@@ -100,19 +100,19 @@ Permanent rules:
 - Production canonical origins/API targets must be explicit and fail closed when missing. Localhost development defaults and silent fallback to a staging-labelled/legacy service are not valid production authority.
 - A compatibility redirect may preserve an old Telegram URL, but it must redirect into the canonical Web `/telegram` entry and must never become a second product implementation.
 
-## 2. Mandatory pre-build gate
+## 2. Pre-build gate (proportionate)
 
-Before the first edit of every task:
+Before the first edit of a task, do the checks that the task's size and risk call for. A one-line correction needs a fraction of what a schema change does, but none of these may be skipped when they apply:
 
-1. Confirm repository and branch. Do not work in another HOOMA repository by accident.
-2. Record the current branch HEAD SHA.
-3. Read the relevant governing sources listed above.
-4. Trace the issue from its actual source through every applicable layer.
-5. Search for existing implementations, routes, services, repositories, models, components, hooks, stores, styles, tests, migrations, scripts, and documentation before creating anything new.
-6. Identify the authoritative source that should change.
-7. Check whether the branch moved while tracing. If it did, inspect the incoming changes before writing.
-8. Define a narrow task boundary. Work one issue at a time unless the product owner explicitly asks for parallel scope.
-9. Identify which living documents are affected by the task and must be updated before the task can be reported complete.
+1. Confirm repository and branch, and note the current branch HEAD.
+2. Read the governing sources that concern the subject (not every document in full).
+3. Trace the issue from its actual source through the layers it touches (see §3).
+4. Search for the existing owner first: routes, services, repositories, models, components, hooks, stores, styles, tests, migrations, scripts and documentation. **Original canonical implementation first**: extend or fix the existing owner; never add a parallel implementation.
+5. Identify the authoritative source that should change, and keep the task boundary narrow. Work one issue at a time unless the product owner asks for parallel scope.
+6. Re-check the branch before writing and before pushing. If it moved, inspect the incoming changes; they only block you when they overlap your files or concept (see §6).
+7. Identify which authoritative documents the task affects.
+
+Inspection is for understanding the code you are about to change. Do not repeat an audit that the repository or a prior report already established; cite it and continue.
 
 No edit is allowed merely because a symptom is visible in the frontend.
 
@@ -176,6 +176,8 @@ Mandatory:
 - Keep HTTP/transport concerns out of domain/application policy.
 - Keep Prisma/database-specific behavior in infrastructure/repository boundaries.
 - Keep authorization server-side and capability-specific.
+- **Modular monolith is permitted and is the current architecture**: one deployable API with domain modules, one Worker, one Web application. Domain boundaries are enforced inside it by ownership, one-way dependencies and narrow ports, not by splitting deployables. The "no monolithic authorities" rule below forbids cross-domain catch-alls, not a single deployable.
+- **Fair domain ownership**: a concept belongs to the domain whose invariants define it, regardless of which feature first needed it. A consuming domain may own the composition and presentation of a workflow (for example Drive owns Ride authorization, projections and composition) while the provider domain keeps its data and rules (for example Global Maps owns the renderer, GPS, geocoding and routing; Whistle owns messaging). Neither side absorbs the other's authority, and a domain is not blocked from delivering because a neighbour has not.
 - Keep PostgreSQL as durable business truth, Redis as transient infrastructure where designed, and object storage for media bytes.
 - Never persist Whistle body content in PostgreSQL, logs, analytics, audit metadata, outbox payloads, notifications, URLs, or query strings.
 - Global App Admin is `PLATFORM_ADMIN`; scoped Team/Community/product roles must not be renamed to generic Admin.
@@ -215,14 +217,11 @@ That means:
 - Do not modify unrelated files while “already in the area.”
 - Do not adopt another agent's task without being asked.
 
-If HEAD changes after your initial snapshot:
+Independent authorized agents continue productive work in parallel. A moved HEAD is normal, not a stop signal. Before you commit or push:
 
-1. stop the write;
-2. fetch the new HEAD;
-3. inspect the incoming commit/diff;
-4. determine whether it overlaps your task/files;
-5. if it overlaps or ownership is unclear, stop and report the conflict;
-6. if it is clearly unrelated, rebuild your change on the new HEAD without altering the incoming work.
+1. fetch the new HEAD and inspect the incoming commits and diff;
+2. if they are unrelated to your files and concept, rebuild or merge your change on the new HEAD without altering the incoming work and continue;
+3. if they overlap your task or the ownership is unclear, stop that write and report the conflict.
 
 A non-fast-forward rejection is a safety signal, not a reason to force the update.
 
@@ -238,7 +237,7 @@ When changing schema or contracts, inspect and reconcile all consumers. When cha
 
 Do not opportunistically refactor unrelated code in the same task.
 
-Documentation is part of the implementation and must stay alive with the source. **Every task must audit and update the documents affected by that task before completion.** A task that changes product behavior, architecture, canonical data ownership, migrations, runtime topology, routes, authorization, or implementation state is not complete while its governing documentation still describes the old state.
+Documentation is part of the implementation and must stay alive with the source. **Every task must audit which documents it affects and update only those authoritative documents before completion.** Do not touch a document whose subject the task did not change. A task that changes product behavior, architecture, canonical data ownership, migrations, runtime topology, routes, authorization, or implementation state is not complete while its governing documentation still describes the old state.
 
 Use the existing authoritative document for the subject instead of creating a new overlapping status/architecture file:
 
@@ -257,7 +256,7 @@ Before consequential work, inspect the live repository and relevant runtime evid
 
 ## 8. Verification is part of the implementation
 
-Run the strongest relevant verification available for the changed slice. Depending on scope, this can include:
+Run the verification that proves the changed slice and its regression risk, using the lowest sufficient level (see the ladder in `docs/LIVING_BUILD_PLAN.md`). Prefer a few meaningful permanent regression tests at the real boundary (authorization, persistence, concurrency, contract) over broad or duplicated suites, and reuse existing tests and fixtures. Depending on scope, this can include:
 
 - typecheck/build;
 - focused unit/regression tests;
@@ -278,7 +277,7 @@ If a check cannot be run, state exactly what remains unverified.
 
 ## 9. Mandatory completion report
 
-Every finished task report must include:
+Every finished task report must include the following. Scale the detail to the task: a small correction needs a few exact lines per item, not a long document, but no item may be omitted or replaced by an unsupported claim.
 
 - **Issue / root cause** — what was actually wrong.
 - **Source trace** — which layers were inspected and why the chosen source is authoritative.
@@ -298,14 +297,37 @@ No vague “everything looks good” reports.
 
 Stop and report instead of improvising when:
 
-- requirements conflict;
+- requirements conflict and the sources above cannot resolve it;
 - the correct source cannot be identified;
-- another agent is actively modifying overlapping work;
+- another agent is actively modifying overlapping work and ownership is unclear;
 - a destructive migration/data operation is required but not authorized;
-- required infrastructure/credentials are unavailable;
+- required infrastructure or access is genuinely unavailable and cannot be reproduced locally;
 - runtime evidence contradicts the expected architecture;
 - the only apparent solution is a workaround rather than a source fix;
 - implementing the request would require inventing missing product behavior;
 - the only way forward appears to require creating another cross-domain monolith or duplicate source of truth.
 
-Stopping with evidence is correct engineering. Guessing is not.
+Ordinary solvable engineering mechanics are not stop conditions: installing dependencies, starting a disposable local PostgreSQL/Redis, regenerating the Prisma client or built packages, merging a moved branch, or rerunning a failing job. Solve them and continue.
+
+Stopping with evidence is correct engineering. Guessing is not. Idling over a solvable step is not either.
+
+---
+
+## 11. Authorization boundaries — freeze unsafe merges, not productive work
+
+Ordinary in-scope implementation, corrections, tests, documentation, branches and draft pull requests by an authorized agent do not need repeated approval. Do not re-ask for permission that the current task already grants, and do not stop other agents' independent work because one change is waiting.
+
+The following need explicit Product Owner (or owner-delegated coordinator) authorization and are never inferred from a task, a report or another agent's prompt:
+
+- merging, and promotion to `main` / `HoomaUltimate`;
+- applying a migration to, or otherwise writing to, a hosted database;
+- changing Railway service, environment-variable or deployment configuration;
+- destructive branch, data or resource operations, API retargeting, and service retirement or consolidation.
+
+When one of these is pending, freeze that action only. Preserve the accepted candidate (do not move an accepted head without cause), keep working on other in-scope tasks, and prepare the procedure, evidence and rollback so authorization can be acted on immediately. A coordinating agent assigned by the owner keeps ownership of shared CI reconciliation; do not edit unrelated shared tests inside a feature change. A successful retry of a flaky job is not a root-cause resolution, and a failure reproduced on the base branch shows only that it predates the candidate.
+
+---
+
+## 12. Preserved product-owner invariants
+
+Reconciling working rules never weakens these locked invariants: one product frontend and API behavior shared by Browser and Telegram (§1A); phone-first UI (§0A); the canonical Global Media bucket and its lifecycle (§0); server-side authorization and privacy boundaries, including private pickup/location privacy and no Whistle body persistence; and zero Google geographic dependency — geographic functionality uses the approved OpenStreetMap and driving stack, enforced mechanically by `scripts/architecture-check.mjs`.
