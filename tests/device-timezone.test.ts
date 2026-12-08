@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  countryForTimeZone,
   detectDeviceTimezone,
   deviceTimezone,
   isIanaTimezone,
 } from "../packages/frontend/src/time/device-timezone";
+import {
+  countryForTimeZone,
+  detectedVenueLocation,
+} from "../packages/frontend/src/places/venue-timezone";
 import * as athletesTime from "../packages/frontend/src/athletes/athletes-calendar-time";
 
 function withResolvedZone<T>(zone: string | undefined, run: () => T): T {
@@ -68,4 +71,19 @@ test("when the runtime cannot enumerate zones by region, no country is guessed",
       else Reflect.deleteProperty(proto, key);
     }
   }
+});
+
+test("the shared time module has no Places contract dependency", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile("packages/frontend/src/time/device-timezone.ts", "utf8");
+  assert.doesNotMatch(source, /@hooma\/contracts/);
+});
+
+test("a venue location is proposed only for a reliably detected, single-country zone", () => {
+  assert.deepEqual(withResolvedZone("Africa/Tunis", detectedVenueLocation), {
+    countryCode: "TN",
+    timezone: "Africa/Tunis",
+  });
+  assert.equal(withResolvedZone("UTC", detectedVenueLocation), null);
+  assert.equal(withResolvedZone(undefined, detectedVenueLocation), null);
 });

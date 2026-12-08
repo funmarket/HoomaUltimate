@@ -228,3 +228,94 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
     page.close();
   }
 });
+
+async function withDeviceZone<T>(zone: string, run: () => Promise<T>): Promise<T> {
+  const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+  Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+    return { ...original.call(this), timeZone: zone };
+  };
+  try {
+    return await run();
+  } finally {
+    Intl.DateTimeFormat.prototype.resolvedOptions = original;
+  }
+}
+
+const createdResponse: SuggestionResponse = {
+  outcome: "CREATED",
+  place: existingPlace(),
+  status: "PENDING",
+  matchedBy: null,
+  archivedAt: null,
+};
+
+test("an owner registration carries the device-detected venue zone, shown for confirmation", async () => {
+  await withDeviceZone("Africa/Tunis", async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      assert.ok(page.view.getByText("Africa/Tunis"));
+      await fillAndSubmit(page);
+      await page.waitFor(() =>
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+      );
+      const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+      assert.deepEqual((post?.body as { venueLocation: unknown }).venueLocation, {
+        countryCode: "TN",
+        timezone: "Africa/Tunis",
+      });
+    } finally {
+      page.close();
+    }
+  });
+});
+
+test("the detected venue zone is editable, and a cleared zone is not sent", async () => {
+  await withDeviceZone("Africa/Tunis", async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      page.fireEvent.click(page.view.getByRole("button", { name: "Change" }));
+      page.fireEvent.change(page.view.getByLabelText("Country code"), { target: { value: "" } });
+      page.fireEvent.change(page.view.getByLabelText("IANA time zone"), { target: { value: "" } });
+      await fillAndSubmit(page);
+      await page.waitFor(() =>
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+      );
+      const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+      assert.equal("venueLocation" in (post?.body as object), false);
+    } finally {
+      page.close();
+    }
+  });
+});
+
+test("a UTC device, an unreliable zone or a FanHub submission sends no venue zone", async () => {
+  for (const zone of ["UTC", "Mars/Olympus"]) {
+    await withDeviceZone(zone, async () => {
+      const page = await renderPitchAddPage(createdResponse);
+      try {
+        await fillAndSubmit(page);
+        await page.waitFor(() =>
+          assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+        );
+        const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+        assert.equal("venueLocation" in (post?.body as object), false);
+      } finally {
+        page.close();
+      }
+    });
+  }
+  await withDeviceZone("Africa/Tunis", async () => {
+    const page = await renderPitchAddPage(createdResponse);
+    try {
+      page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
+      await fillAndSubmit(page);
+      await page.waitFor(() =>
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
+      );
+      const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+      assert.equal("venueLocation" in (post?.body as object), false);
+    } finally {
+      page.close();
+    }
+  });
+});

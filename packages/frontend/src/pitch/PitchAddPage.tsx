@@ -7,6 +7,8 @@ import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
 import { pitchRateToMinor } from "./pricing";
+import { detectedVenueLocation } from "../places/venue-timezone";
+import { PitchRegistrationTimeZone } from "./PitchRegistrationTimeZone";
 
 const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
@@ -137,6 +139,8 @@ export function PitchAddPage() {
   const [submissionResult, setSubmissionResult] = useState<PitchPlaceSuggestionResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const detectedZone = useMemo(detectedVenueLocation, []);
+  const [venueZone, setVenueZone] = useState(detectedZone);
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
@@ -146,6 +150,8 @@ export function PitchAddPage() {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
         pitch: { hourlyRateMinor: pitchRateToMinor(Number(hourlyRate), currency), currency },
+        // Only an owner registration carries the venue zone, and only as the owner confirmed it.
+        ...(submissionOrigin === "OWNER" && venueZone ? { venueLocation: venueZone } : {}),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);
@@ -217,7 +223,14 @@ export function PitchAddPage() {
           showMenu={false}
           maxImages={submissionOrigin === "OWNER" ? 3 : 4}
           allowUploads={submissionOrigin === "OWNER"}
-          extraSection={pitchPricingSection(hourlyRate, currency, setHourlyRate, setCurrency)}
+          extraSection={
+            <>
+              {pitchPricingSection(hourlyRate, currency, setHourlyRate, setCurrency)}
+              {submissionOrigin === "OWNER" ? (
+                <PitchRegistrationTimeZone detected={detectedZone} onChange={setVenueZone} />
+              ) : null}
+            </>
+          }
           onSubmit={submit}
         />
         {error ? <p className="error">{error}</p> : null}

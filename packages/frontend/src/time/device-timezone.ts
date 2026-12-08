@@ -1,5 +1,3 @@
-import { placeVenueLocationUpdateSchema } from "@hooma/contracts/places";
-
 /**
  * Shared, domain-neutral device time zone utilities for every HOOMA frontend domain.
  *
@@ -83,18 +81,4 @@ export function supportedTimeZones(): readonly string[] {
   } catch {
     return [];
   }
-}
-
-/**
- * The single ISO country whose zones include `zone`, or null when the runtime cannot enumerate,
- * knows no match, or several countries share the zone. It never guesses: the caller then asks.
- * Only codes the Places contract accepts together with the zone are returned.
- */
-export function countryForTimeZone(zone: string): string | null {
-  if (!isIanaTimezone(zone)) return null;
-  const assigned = regionsForTimeZone(zone).filter(
-    (countryCode) =>
-      placeVenueLocationUpdateSchema.safeParse({ countryCode, timezone: zone }).success,
-  );
-  return assigned.length === 1 ? assigned[0]! : null;
 }

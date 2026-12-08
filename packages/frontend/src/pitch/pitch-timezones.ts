@@ -1,6 +1,7 @@
 import { detectDeviceTimezone } from "../time/device-timezone";
 
-export { countryForTimeZone, supportedTimeZones } from "../time/device-timezone";
+export { supportedTimeZones } from "../time/device-timezone";
+export { countryForTimeZone } from "../places/venue-timezone";
 
 /**
  * The device's genuine zone as an editable suggestion, or null when the runtime reports none.

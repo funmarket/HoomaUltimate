@@ -130,18 +130,16 @@ test("Pitch management saves venue country and time zone through the Places-owne
   );
 });
 
-test("a venue without a time zone is filled from the device once, automatically", async () => {
+test("a venue without a time zone is filled from the device once, atomically", async () => {
   await withEditor(
-    (call) =>
-      call.method === "GET" ? { ...place } : { countryCode: "TN", timezone: "Africa/Tunis" },
+    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
     async ({ testing, view, calls }) => {
-      await testing.waitFor(() => assert.equal(calls.length, 2));
+      await testing.waitFor(() => assert.equal(calls.length, 1));
       assert.deepEqual(calls, [
-        { path: "/api/public/v1/places/place-1", method: "GET", body: null },
         {
           path: "/api/v1/places/place-1/venue-location",
           method: "PATCH",
-          body: { countryCode: "TN", timezone: "Africa/Tunis" },
+          body: { countryCode: "TN", timezone: "Africa/Tunis", onlyIfUnset: true },
         },
       ]);
       await testing.waitFor(() =>
@@ -293,18 +291,15 @@ test("a partly configured venue is never auto-filled or overwritten", async () =
   }
 });
 
-test("a venue configured elsewhere since this page loaded is not overwritten by detection", async () => {
+test("a venue configured elsewhere since this page loaded shows the stored zone, not the device's", async () => {
   await withEditor(
-    (call) =>
-      call.method === "GET"
-        ? { ...place, countryCode: "FR", timezone: "Europe/Paris" }
-        : { countryCode: "TN", timezone: "Africa/Tunis" },
+    // The server keeps what another session saved and returns it.
+    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
     async ({ testing, view, calls }) => {
       await testing.waitFor(() => assert.ok(view.getByText("Europe/Paris")));
-      assert.deepEqual(
-        calls.map((call) => call.method),
-        ["GET"],
-      );
+      assert.equal(calls.length, 1);
+      assert.equal((calls[0]?.body as { onlyIfUnset?: boolean }).onlyIfUnset, true);
+      assert.equal(view.queryByText(/Time zone set to/), null);
     },
     { deviceZone: "Africa/Tunis" },
   );

@@ -694,22 +694,28 @@ the approval requirement is a separate migration that needs its own approval.
 
 ## ADR-074 — Venue time zone is detected from the device, never silently overwritten
 
-**Decision:** HOOMA detects the device time zone instead of asking for manual selection. Detection
-fills a Pitch venue only when it has neither a country nor a time zone, after re-reading the Place
-immediately before writing, through the existing Places-owned `venue-location` route. The country is
-derived from the zone with the runtime's `Intl.Locale` data (aliases resolve through their canonical
-zone) and validated by the Places contract; when it cannot be derived uniquely, or the runtime cannot
-enumerate zones, nothing is guessed or saved. A genuine UTC report is a real zone that may be
-suggested but has no single country, so it is never saved automatically. A saved or partly saved
-`Place.timezone`/`countryCode` is never changed by detection; an unobtrusive Change control opens a
-validated correction for exceptional cases. `Place.timezone` remains the authority for opening hours,
-bookings and calendars. The device resolver, IANA validation and country derivation live in the
-neutral `packages/frontend/src/time/device-timezone.ts`; Athletes re-exports its resolver from there.
-Other domains adopt the rule in their own milestones from that module. Residual limit: the
-`venue-location` write is unconditional, so an owner session that writes in the instant between the
-re-read and the save could still be overwritten; closing it needs a Places-owned conditional write.
-Registration-time capture is not implemented: Place creation accepts no time zone (see the Places
-contract proposal reported with P5).
+**Decision:** HOOMA detects the device time zone instead of asking for manual selection, in two
+places, both writing through Places-owned contracts. (1) At registration, an owner Pitch submission
+carries an optional `venueLocation` pair (country + IANA zone, validated by the Places contract) on
+the Pitch suggestion; it is applied only when a genuinely new canonical Place is created, never to an
+EXISTING matched Place, and is rejected for FanHub submissions. The Add Pitch form shows the detected
+zone for confirmation and lets the owner change or clear it, so it is never assigned silently.
+Moderation, ownership claim and identity rules are unchanged. (2) In Manage Pitch, a verified owner's
+first visit initializes a venue that has neither value through the existing `venue-location` route
+with `onlyIfUnset`, which the repository enforces atomically inside the transaction that already locks
+the Place row: any existing country or time zone (including a partly saved venue) is returned
+unchanged and nothing is written or audited, so a stale page or a concurrent session cannot be
+overwritten. Explicit corrections (no flag) still replace the values. The country is derived from the
+zone with the runtime's `Intl.Locale` data (aliases resolve through their canonical zone); when it
+cannot be derived uniquely, or the runtime cannot enumerate zones, nothing is guessed or saved. A
+genuine UTC report is a real zone that may be suggested but has no single country, so it is never
+saved automatically. `Place.timezone` remains the authority for opening hours, bookings and
+calendars. Generic detection, IANA validation and region candidates live in the neutral
+`packages/frontend/src/time/device-timezone.ts` (no Places dependency; Athletes re-exports its
+resolver); Places-specific country validation lives in `packages/frontend/src/places/venue-timezone.ts`.
+Limit: the device zone cannot be checked against the chosen map point (the geocoder returns no
+country and no coordinate-to-zone data exists), so the owner's confirmation is the contradiction
+check.
 
 **Reason:** The time zone is a fact the system can detect; asking for it adds friction and errors,
 while treating the viewer's device as the booking authority would break bookings across countries.

@@ -69,28 +69,29 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
     autoAttempted.current = true;
     if (!device || !deviceCountry) return;
     void (async () => {
-      // Re-read the venue immediately before writing: another owner session or an older page may
-      // already have configured it, and detection must then do nothing.
+      // onlyIfUnset makes the server write atomically: if any session already configured the
+      // venue, nothing changes and the stored values come back for us to show.
       try {
-        const latest = await createPlacesApi(transport).get(place.id);
-        if (latest.countryCode || latest.timezone) {
-          setStored({ country: latest.countryCode, zone: latest.timezone });
-          setCountryCode(latest.countryCode ?? "");
-          setTimezone(latest.timezone ?? "");
-          return;
+        const location = await createPlacesApi(transport).updateVenueLocation(place.id, {
+          countryCode: deviceCountry,
+          timezone: device,
+          onlyIfUnset: true,
+        });
+        setCountryCode(location.countryCode ?? "");
+        setTimezone(location.timezone ?? "");
+        setStored({ country: location.countryCode, zone: location.timezone });
+        if (location.timezone === device && location.countryCode === deviceCountry) {
+          setNotice(
+            `Time zone set to ${device} from this device. Change it if the venue is elsewhere.`,
+          );
+          onSaved();
         }
       } catch {
-        // Without a confirmed-empty venue nothing is written; the owner can still set it manually.
+        // Nothing was written; the owner can still set the venue time zone manually.
         setCorrecting(true);
-        return;
       }
-      await persist(
-        deviceCountry,
-        device,
-        `Time zone set to ${device} from this device. Change it if the venue is elsewhere.`,
-      );
     })();
-    // persist only reads stable props; the guard above makes this run once per venue.
+    // Reads only stable props; the guard above makes this run once per venue.
   }, [unconfigured, device, deviceCountry]);
 
   const canAutoDetect = unconfigured && Boolean(device && deviceCountry);
