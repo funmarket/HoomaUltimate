@@ -662,9 +662,14 @@ export class PrismaCommunityRepository
     });
   }
 
-  whistleContexts(userId: string, ids: string[]) {
+  whistleContexts(userId: string, ids?: string[]) {
     return this.db.communityMembership.findMany({
-      where: { communityId: { in: ids }, userId, leftAt: null, community: { status: "ACTIVE" } },
+      where: {
+        ...(ids ? { communityId: { in: ids } } : {}),
+        userId,
+        leftAt: null,
+        community: { status: "ACTIVE" },
+      },
       select: { community: { select: { id: true, name: true } } },
     });
   }

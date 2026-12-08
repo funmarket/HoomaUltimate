@@ -1,25 +1,38 @@
 import type { PrismaClient } from "@hooma/database";
 import { canViewRideMeetingPoint, isAcceptedParticipationLive } from "../domain/ride-policy.js";
 import { isSelectedResponseLive } from "../domain/ride-request-response-policy.js";
-import { communityRequestAudienceWhere } from "./ride-community-audience.js";
+import {
+  activeMembershipCommunities,
+  communityRequestAudienceWhere,
+} from "./ride-community-audience.js";
 
 export class PrismaRideWhistleBoardReader {
   constructor(private readonly db: PrismaClient) {}
 
-  legacy(userId: string, ids: string[]) {
+  async legacy(userId: string, ids?: string[]) {
+    const selectors = ids
+      ? ids.map((rideRequestId) => ({ rideRequestId }))
+      : (await activeMembershipCommunities(this.db, userId)).map(({ id }) => ({
+          communityId: id,
+        }));
+    if (!selectors.length) return [];
     return this.db.rideRequest.findMany({
       where: {
-        OR: ids.map((rideRequestId) =>
-          communityRequestAudienceWhere({ viewerUserId: userId, rideRequestId }),
+        OR: selectors.map((selector) =>
+          communityRequestAudienceWhere({ viewerUserId: userId, ...selector }),
         ),
       },
       select: { id: true, requesterUserId: true },
     });
   }
 
-  async participation(userId: string, ids: string[]) {
+  async participation(userId: string, ids?: string[]) {
     const rows = await this.db.rideParticipation.findMany({
-      where: { id: { in: ids } },
+      where: {
+        ...(ids ? { id: { in: ids } } : {}),
+        status: "ACCEPTED",
+        OR: [{ passengerUserId: userId }, { rideOffer: { driverUserId: userId } }],
+      },
       select: {
         id: true,
         status: true,
@@ -41,9 +54,13 @@ export class PrismaRideWhistleBoardReader {
     );
   }
 
-  async response(userId: string, ids: string[]) {
+  async response(userId: string, ids?: string[]) {
     const rows = await this.db.rideRequestDriverResponse.findMany({
-      where: { id: { in: ids } },
+      where: {
+        ...(ids ? { id: { in: ids } } : {}),
+        status: "ACCEPTED",
+        OR: [{ driverUserId: userId }, { rideRequest: { requesterUserId: userId } }],
+      },
       select: {
         id: true,
         status: true,

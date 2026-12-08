@@ -1,7 +1,21 @@
-import type { PrismaClient } from "@hooma/database";
+import type { Prisma, PrismaClient } from "@hooma/database";
+
+const eligibleProfile = {
+  openToChallenge: true,
+  game: { status: "ACTIVE" },
+  user: { identities: { has: "GAMER" } },
+} satisfies Prisma.GamerProfileWhereInput;
 
 export class PrismaGamerWhistleBoardReader {
   constructor(private readonly db: PrismaClient) {}
+
+  async viewerProfileIds(userId: string): Promise<string[]> {
+    const rows = await this.db.gamerProfile.findMany({
+      where: { ...eligibleProfile, userId },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id);
+  }
 
   async eligiblePairs(userId: string, pairs: string[]) {
     const profileIds = new Set<string>();
@@ -15,9 +29,7 @@ export class PrismaGamerWhistleBoardReader {
     const rows = await this.db.gamerProfile.findMany({
       where: {
         id: { in: [...profileIds] },
-        openToChallenge: true,
-        game: { status: "ACTIVE" },
-        user: { identities: { has: "GAMER" } },
+        ...eligibleProfile,
       },
       select: { id: true, userId: true, gameId: true, handle: true },
     });

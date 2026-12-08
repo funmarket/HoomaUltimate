@@ -746,10 +746,11 @@ export class PrismaEventRepository implements EventRepository {
     return (await this.whistleContexts(userId, [eventId])).length !== 0;
   }
 
-  whistleContexts(userId: string, ids: string[]) {
+  whistleContexts(userId: string, ids?: string[], publishedOnly = false) {
     return this.db.event.findMany({
       where: {
-        id: { in: ids },
+        ...(ids ? { id: { in: ids } } : {}),
+        ...(publishedOnly ? { status: "PUBLISHED" } : {}),
         OR: [
           { createdByUserId: userId },
           {

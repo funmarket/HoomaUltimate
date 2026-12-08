@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
-import { getDatabaseClient, type PrismaClient } from "@hooma/database";
-import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
+import { getDatabaseClient, Prisma, type PrismaClient } from "@hooma/database";
+import {
+  WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+  type WhistleBoardPage,
+} from "@hooma/contracts/whistle";
 import { MODERATION_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/moderation-notification";
 import { PrismaIdentityAdminRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-identity-admin.repository.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
@@ -247,6 +250,25 @@ test("direct User Whistle derives one protected canonical User pair through the 
       readAt,
     );
 
+    // Model a Worker stopping after a delivery commit but before acknowledging its lease.
+    await db.outboxEvent.update({
+      where: { id: intent.id },
+      data: { status: "PROCESSING", claimedAt: new Date(Date.now() - 120_001) },
+    });
+    await new OutboxRunner(
+      new OutboxRepository(db),
+      new Map([[WHISTLE_NOTIFICATION_REQUESTED_TOPIC, handler]]),
+    ).runOnce();
+    assert.equal(
+      (await db.outboxEvent.findUniqueOrThrow({ where: { id: intent.id } })).status,
+      "DELIVERED",
+    );
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 1);
+    assert.deepEqual(
+      (await db.userNotification.findUniqueOrThrow({ where: { id: notice.id } })).readAt,
+      readAt,
+    );
+
     const actionUrl = `${base}/api/v1/notifications/${notice.id}/whistle-action`;
     const action = await fetch(actionUrl, { headers: headers(target.cookie) });
     assert.equal(action.status, 200);
@@ -305,6 +327,161 @@ test("direct User Whistle derives one protected canonical User pair through the 
       ).contextId,
       metadata.contextId,
     );
+
+    const boardUrl = new URL("/api/v1/whistles/board", base);
+    const loadBoard = async (cookie: string) => {
+      const response = await fetch(boardUrl, { headers: headers(cookie) });
+      assert.equal(response.status, 200);
+      return (await response.json()) as WhistleBoardPage;
+    };
+    const seededContextCount = Number(process.env.HOOMA_BOARD_VOLUME ?? 160);
+    await db.$executeRaw(Prisma.sql`
+      INSERT INTO "WhistleMetadata" ("id", "contextType", "contextId", "authorUserId", "createdAt", "expiresAt")
+      SELECT ${outsider.userId} || ':' || t || ':' || n, t::"WhistleContextType",
+        CASE WHEN t = 'USER_DIRECT' THEN ${outsider.userId} || ':absent-' || n ELSE 'foreign-' || n END,
+        ${outsider.userId}, ${new Date()}, ${metadata.expiresAt}
+      FROM generate_series(1, ${seededContextCount}::integer) AS n
+      CROSS JOIN (VALUES ('USER_DIRECT'), ('COMMUNITY'), ('GAMER_DIRECT')) AS types(t)
+    `);
+    // Each fixture has current-day metadata, but none of the ten newest keys has a Redis body.
+    await db.whistleMetadata.createMany({
+      data: Array.from({ length: 10 }, (_, index) => ({
+        id: `missing-${index}-${metadata.id}`,
+        authorUserId: outsider.userId,
+        contextType: metadata.contextType,
+        contextId: metadata.contextId,
+        createdAt: new Date(),
+        expiresAt: metadata.expiresAt,
+      })),
+    });
+    boardUrl.searchParams.set("category", "direct");
+    boardUrl.searchParams.set("search", sender.username.toUpperCase());
+    const firstBoardPage = await loadBoard(target.cookie);
+    assert.deepEqual(firstBoardPage.items, []);
+    assert.ok(firstBoardPage.nextCursor);
+    boardUrl.searchParams.set("cursor", firstBoardPage.nextCursor);
+    const foreignCursor = await fetch(boardUrl, { headers: headers(outsider.cookie) });
+    assert.equal(foreignCursor.status, 400);
+    const resumedBoardPage = await loadBoard(target.cookie);
+    assert.deepEqual(
+      resumedBoardPage.items.map(({ activityId }) => activityId),
+      [replyPayload.whistle.id],
+    );
+    assert.equal(resumedBoardPage.nextCursor, null);
+    assert.equal(
+      (
+        await fetch(`${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${replyPayload.whistle.id}`, {
+          headers: headers(target.cookie),
+        })
+      ).status,
+      200,
+    );
+    boardUrl.search = "";
+    const community = await db.community.create({
+      data: {
+        slug: `whistle-board-${suffix}`,
+        name: "Scoped Board",
+        createdByUserId: sender.userId,
+      },
+    });
+    const extraCommunities = Array.from({ length: 20 }, (_, index) => ({
+      id: `board-${metadata.id}-${index}`,
+      slug: `whistle-board-${suffix}-${index}`,
+      name: "Scoped Board",
+      createdByUserId: sender.userId,
+    }));
+    const communityIds = [community.id, ...extraCommunities.map(({ id }) => id)];
+    const scopedId = `community-${metadata.id}`;
+    try {
+      await db.communityMembership.create({
+        data: { communityId: community.id, userId: target.userId },
+      });
+      await db.whistleMetadata.create({
+        data: {
+          id: scopedId,
+          authorUserId: outsider.userId,
+          contextType: "COMMUNITY",
+          contextId: community.id,
+          expiresAt: metadata.expiresAt,
+        },
+      });
+      await redisCommand([
+        "SET",
+        `whistle:body:${scopedId}`,
+        "membership scoped",
+        "PXAT",
+        String(metadata.expiresAt.getTime()),
+      ]);
+      boardUrl.searchParams.set("category", "community");
+      boardUrl.searchParams.set("search", "Scoped Board");
+      assert.deepEqual(
+        (await loadBoard(target.cookie)).items.map((row) => row.activityId),
+        [scopedId],
+      );
+      assert.deepEqual((await loadBoard(outsider.cookie)).items, []);
+      await db.community.createMany({ data: extraCommunities });
+      await db.communityMembership.createMany({
+        data: extraCommunities.map(({ id }) => ({ communityId: id, userId: target.userId })),
+      });
+      const sameTime = new Date();
+      await db.whistleMetadata.createMany({
+        data: extraCommunities.map(({ id }) => ({
+          id,
+          contextId: id,
+          contextType: "COMMUNITY",
+          authorUserId: outsider.userId,
+          createdAt: sameTime,
+          expiresAt: metadata.expiresAt,
+        })),
+      });
+      await Promise.all(
+        extraCommunities.map(({ id }) =>
+          redisCommand([
+            "SET",
+            `whistle:body:${id}`,
+            "active conversation",
+            "PXAT",
+            String(metadata.expiresAt.getTime()),
+          ]),
+        ),
+      );
+      const communityFirst = await loadBoard(target.cookie);
+      assert.equal(communityFirst.items.length, 20);
+      assert.ok(communityFirst.nextCursor);
+      boardUrl.searchParams.set("cursor", communityFirst.nextCursor);
+      const communityNext = await loadBoard(target.cookie);
+      assert.deepEqual(
+        communityNext.items.map(({ activityId }) => activityId),
+        [scopedId],
+      );
+      assert.equal(communityNext.nextCursor, null);
+      assert.equal(
+        new Set(
+          [...communityFirst.items, ...communityNext.items].map(({ activityId }) => activityId),
+        ).size,
+        21,
+      );
+      boardUrl.searchParams.delete("cursor");
+      await db.communityMembership.updateMany({
+        where: { communityId: { in: communityIds }, userId: target.userId },
+        data: { leftAt: new Date() },
+      });
+      assert.deepEqual((await loadBoard(target.cookie)).items, []);
+      const revokedUrl = `${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${scopedId}`;
+      assert.equal((await fetch(revokedUrl, { headers: headers(target.cookie) })).status, 404);
+      assert.equal(
+        (
+          await fetch(revokedUrl, {
+            method: "POST",
+            headers: headers(target.cookie),
+            body: JSON.stringify({ body: "revoked" }),
+          })
+        ).status,
+        404,
+      );
+    } finally {
+      await db.community.deleteMany({ where: { id: { in: communityIds } } });
+    }
 
     const reciprocal = await fetch(directUrl(base, sender.username), {
       headers: headers(target.cookie),
@@ -396,8 +573,22 @@ test("direct User Whistle derives one protected canonical User pair through the 
       data: { expiresAt: new Date(0) },
     });
     assert.equal(await delivery.replay(intent.id, target.userId), false);
-    await cleanupExpiredWhistles(db);
+    await db.whistleMetadata.update({ where: { id: scopedId }, data: { expiresAt: new Date(1) } });
+    await db.userNotification.delete({ where: { id: notice.id } });
+    await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 0);
+    assert.equal((await cleanupExpiredWhistles(db, new Date(), 1)).deletedMetadata, 1);
+    assert.equal(await db.whistleMetadata.count({ where: { id: scopedId } }), 1);
+    assert.equal((await cleanupExpiredWhistles(db, new Date(), 1)).deletedMetadata, 1);
+    assert.equal(await db.whistleMetadata.count({ where: { id: scopedId } }), 0);
     assert.equal(await db.whistleMetadata.count({ where: { id: metadata.id } }), 0);
+    assert.equal(await db.whistleMetadata.count({ where: { id: replyPayload.whistle.id } }), 1);
+    assert.equal(
+      await db.auditLog.count({
+        where: { action: "NOTIFICATION_DELIVERY_REPLAY_REQUESTED", entityId: intent.id },
+      }),
+      1,
+    );
     assert.equal(await db.outboxEvent.count({ where: { id: intent.id } }), 0);
     await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
     assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 0);

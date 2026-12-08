@@ -19,13 +19,27 @@ export type BoardContext = {
   readonly otherProfileId?: string;
 };
 
+export type BoardPageCursor = {
+  through: Date;
+  before: WhistleListCursor;
+  resume?: WhistleListCursor;
+};
+
 export interface WhistleBoardReadRepository {
   listActivity(
     userId: string,
     now: Date,
+    through: Date,
     limit: number,
     contextTypes: WhistleContextType[],
-    before?: WhistleListCursor,
+    category?: WhistleBoardCategory,
+    search?: string,
+    cursor?: BoardPageCursor,
+  ): Promise<{ rows: WhistleMetadataRecord[]; contexts: Map<string, BoardContext> }>;
+  olderActivity(
+    now: Date,
+    requests: readonly { row: WhistleMetadataRecord; before: WhistleListCursor }[],
+    limit: number,
   ): Promise<WhistleMetadataRecord[]>;
   contexts(
     userId: string,
@@ -38,8 +52,8 @@ export interface WhistleBoardReadRepository {
 }
 
 export interface WhistleBoardCursor {
-  encode(userId: string, value: WhistleListCursor): string;
-  decode(userId: string, value: string): WhistleListCursor | null;
+  encode(userId: string, value: BoardPageCursor): string;
+  decode(userId: string, value: string): BoardPageCursor | null;
 }
 
 export function boardContextKey(
@@ -60,6 +74,7 @@ const categoryTypes: Record<WhistleBoardCategory, WhistleContextType[]> = {
 const ALL_TYPES = [...new Set(Object.values(categoryTypes).flat())];
 const READ_LIMIT = 60;
 const PAGE_SIZE = 20;
+const FALLBACK_LIMIT = 8;
 
 export class WhistleBoardService {
   constructor(
@@ -69,58 +84,103 @@ export class WhistleBoardService {
   ) {}
 
   async list(userId: string, query: WhistleBoardQuery): Promise<WhistleBoardPage> {
-    const before = query.cursor ? this.cursor.decode(userId, query.cursor) : undefined;
-    if (before === null) throw new WhistleBoardError();
+    const cursor = query.cursor ? this.cursor.decode(userId, query.cursor) : undefined;
+    if (cursor === null) throw new WhistleBoardError();
     const now = new Date();
-    const search = query.search?.toLocaleLowerCase();
-    const rows = await this.repository.listActivity(
+    const through = cursor?.through ?? now;
+    if (through.toISOString().slice(0, 10) !== now.toISOString().slice(0, 10))
+      return { items: [], nextCursor: null };
+
+    const { rows, contexts } = await this.repository.listActivity(
       userId,
       now,
+      through,
       READ_LIMIT + 1,
       query.category ? categoryTypes[query.category] : ALL_TYPES,
-      before,
+      query.category,
+      query.search?.toLocaleLowerCase(),
+      cursor,
     );
     const batch = rows.slice(0, READ_LIMIT);
-    const contexts = await this.repository.contexts(userId, batch);
-    const candidates = batch.filter((row) => {
-      const descriptor = contexts.get(boardContextKey(row));
-      return (
-        descriptor &&
-        (!query.category || query.category === descriptor.category) &&
-        (!search || descriptor.label.toLocaleLowerCase().includes(search))
-      );
-    });
-    const bodies = candidates.length
-      ? await this.transientStore.getBodies(candidates.map((row) => row.id))
+    const candidates = batch.filter((row) => contexts.has(boardContextKey(row)));
+    if (!candidates.length) {
+      const last = batch.at(-1);
+      return {
+        items: [],
+        nextCursor:
+          last && rows.length > READ_LIMIT
+            ? this.cursor.encode(userId, { through, before: last })
+            : null,
+      };
+    }
+    const newestBodies = await this.transientStore.getBodies(candidates.map(({ id }) => id));
+    const missing = candidates
+      .filter((row) => !newestBodies.has(row.id))
+      .map((row) => ({
+        row,
+        before: cursor?.before.id === row.id && cursor.resume ? cursor.resume : row,
+      }));
+    const older = await this.repository.olderActivity(now, missing, FALLBACK_LIMIT);
+    const olderBodies = older.length
+      ? await this.transientStore.getBodies(older.map(({ id }) => id))
       : new Map();
-    const eligible = candidates.filter(
-      (row) => bodies.has(row.id) && row.expiresAt.getTime() > Date.now(),
+    const history = new Map<string, WhistleMetadataRecord[]>();
+    for (const row of older) {
+      const key = boardContextKey(row);
+      const group = history.get(key);
+      if (group) group.push(row);
+      else history.set(key, [row]);
+    }
+
+    const page: { anchor: WhistleMetadataRecord; activity: WhistleMetadataRecord }[] = [];
+    let next: BoardPageCursor | undefined;
+    for (const [index, anchor] of batch.entries()) {
+      if (!contexts.has(boardContextKey(anchor)) || anchor.expiresAt.getTime() <= Date.now())
+        continue;
+      const group = history.get(boardContextKey(anchor)) ?? [];
+      const activity = newestBodies.has(anchor.id)
+        ? anchor
+        : group.find((row) => olderBodies.has(row.id) && row.expiresAt.getTime() > Date.now());
+      if (activity) {
+        page.push({ anchor, activity });
+        if (page.length === PAGE_SIZE) {
+          if (index < rows.length - 1) next = { through, before: anchor };
+          break;
+        }
+      } else {
+        // Resume this conversation before moving on, even after a long run of missing bodies.
+        const oldest = group.at(-1);
+        if (group.length === FALLBACK_LIMIT && oldest) {
+          next = { through, before: anchor, resume: oldest };
+          break;
+        }
+      }
+    }
+    const last = batch.at(-1);
+    if (!next && last && rows.length > READ_LIMIT) next = { through, before: last };
+    const unread = await this.repository.unreadNotices(
+      userId,
+      page.map(({ activity }) => activity),
     );
-    const page = eligible.slice(0, PAGE_SIZE);
-    const last = eligible.length > PAGE_SIZE ? page.at(-1) : batch.at(-1);
-    const unread = await this.repository.unreadNotices(userId, page);
     return {
-      items: page.flatMap((row) => {
-        const key = boardContextKey(row);
+      items: page.flatMap(({ anchor, activity }) => {
+        const key = boardContextKey(anchor);
         const descriptor = contexts.get(key);
-        if (!descriptor) return [];
+        if (!descriptor || activity.expiresAt.getTime() <= Date.now()) return [];
         const unreadNotices = unread.get(key);
         return [
           {
-            activityId: row.id,
+            activityId: activity.id,
             category: descriptor.category,
             label: descriptor.label,
-            latestAt: row.createdAt.toISOString(),
-            expiresAt: row.expiresAt.toISOString(),
+            latestAt: anchor.createdAt.toISOString(),
+            expiresAt: activity.expiresAt.toISOString(),
             canReply: descriptor.canReply,
             ...(unreadNotices ? { unreadNotices } : {}),
           },
         ];
       }),
-      nextCursor:
-        last && (eligible.length > PAGE_SIZE || rows.length > READ_LIMIT)
-          ? this.cursor.encode(userId, last)
-          : null,
+      nextCursor: next ? this.cursor.encode(userId, next) : null,
     };
   }
 

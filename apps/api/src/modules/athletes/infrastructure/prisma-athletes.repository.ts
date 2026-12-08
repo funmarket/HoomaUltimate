@@ -229,10 +229,10 @@ export class PrismaAthletesRepository implements AthletesRepository {
     return membership?.role ?? null;
   }
 
-  whistleContexts(userId: string, ids: string[]) {
+  whistleContexts(userId: string, ids?: string[]) {
     return this.db.athletesMembership.findMany({
       where: {
-        athletesCommunityId: { in: ids },
+        ...(ids ? { athletesCommunityId: { in: ids } } : {}),
         userId,
         leftAt: null,
         athletesCommunity: { status: "ACTIVE" },
