@@ -43,6 +43,7 @@ import { PitchRateService } from "../modules/pitch/application/pitch-rate.servic
 import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prisma-pitch-rate.repository.js";
 import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
+import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
 import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
 import { PitchCalendarService } from "../modules/pitch/application/pitch-calendar.service.js";
 import { PrismaPitchCalendarRepository } from "../modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
@@ -276,6 +277,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
+  // No driving provider is configured until routing infrastructure is approved, so routing metrics
+  // stay honestly unavailable (the same stance as Events directions).
+  const pitchDirectionsService = new PitchDirectionsService(approvedPitchReader);
   const pitchBookingService = new PitchBookingService(
     new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database)),
   );
@@ -528,6 +532,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchScheduleService,
     pitchRateService,
     pitchSearchService,
+    pitchDirectionsService,
     pitchBookingService,
     pitchCalendarService,
     pitchAvailabilityWatchService,

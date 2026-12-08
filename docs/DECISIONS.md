@@ -592,7 +592,10 @@ through `PublicPitch.place`. External venue maps and failure fallback use OpenSt
 Load MapLibre near the viewport, keep OSM attribution visible, disable wheel zoom unless explicit
 controls are used, and support accessible zoom controls. Missing coordinates show a clear message;
 zero coordinates remain valid. Place detail inserts the map after upcoming Watch events and before
-Place management; Pitch inserts it below Contact venue actions. No geocoding, location permission,
+Place management; Pitch inserts it below Contact venue actions as the shared on-demand
+`VenueDirections` control (Pitch-owned `PitchDirectionsService` over `ApprovedPitchReader`, public
+venue read plus member-only routing read; routing is reported only when a provider returns a real
+route, otherwise honestly unavailable). No geocoding, location permission,
 provider key, tile proxy, Place/Pitch API or database change, or new domain owner is included in
 that slice. Ride was outside this original decision; the later Ride extension is specified below.
 

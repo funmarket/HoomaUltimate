@@ -35,6 +35,8 @@ import {
   PITCH_BOOKING_PRICE_CHANGED_CODE,
   PITCH_BOOKING_QUOTE_REQUIRED_CODE,
 } from "@hooma/contracts/pitch";
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
 
@@ -48,6 +50,18 @@ function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string 
 
 export function createPitchApi(transport: HoomaTransport) {
   return {
+    directionsVenue: (placeId: string, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/directions-venue`,
+        { signal },
+      ),
+    drivingDirections: (placeId: string, origin: GeographicCoordinates, signal: AbortSignal) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        `/api/v1/pitch/${encodeURIComponent(placeId)}/driving-directions`,
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     searchAvailability: (query: PitchAvailabilitySearchQuery) => {
       const isCoordinateSearch =
         query.lat !== undefined || query.lng !== undefined || query.radiusKm !== undefined;

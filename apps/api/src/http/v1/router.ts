@@ -7,6 +7,7 @@ import { createIdentityMemberRouter } from "../../modules/identity/http/identity
 import { createPlatformAdminRouter } from "../../modules/platform-admin/http/platform-admin.routes.js";
 import { createPlacesMemberRouter } from "../../modules/places/http/place.routes.js";
 import { createPitchMemberRouter } from "../../modules/pitch/http/pitch.routes.js";
+import { createPitchDirectionsMemberRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
 import { createCommunityMemberRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesMemberRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createTeamMemberRouter } from "../../modules/teams/http/team.routes.js";
@@ -71,6 +72,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pitchAvailabilityWatchService,
     ),
   );
+  router.use("/pitch", createPitchDirectionsMemberRouter(container.pitchDirectionsService));
   router.use(
     "/gear-up",
     createGearUpMemberRouter(
