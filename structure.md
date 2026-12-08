@@ -12,7 +12,7 @@ Product name: **HOOMA**
 
 This file defines the architecture HOOMA must preserve as it grows. It is not a feature-status ledger, implementation queue, compatibility contract with older HOOMA code, or permission to carry known structural debt into `main`.
 
-Older/live HOOMA repositories are read-only donors. They may inform proven behavior and visuals, but never become runtime, schema, migration, authentication, or architecture authority.
+Older HOOMA codebases are no longer active behavioral or visual donors (`AGENTS.md` §0). Current HOOMA source, these governing documents and the latest adopted owner decisions are the authority; historical material never becomes runtime, schema, migration, authentication, or architecture authority.
 
 ---
 
@@ -282,6 +282,8 @@ A module called `shared`, `common`, `management`, `platform`, or `utils` is not 
 
 A script must be single-purpose and bounded. Do not create a giant migration/repair/normalization script that changes independent domains together.
 
+This rule is about ownership, not about the number of deployables. HOOMA is a modular monolith: one API, one Worker and one Web application hold many owned domain modules, kept apart by one-way dependencies and narrow ports. Splitting a domain into its own deployable is not required to satisfy this rule and is not a goal in itself.
+
 When a file begins accumulating unrelated responsibilities, stop and split at the authoritative domain boundary before adding more behavior.
 
 This rule exists for scalability and user experience as well as code cleanliness: unrelated products must not be forced to load, lock, validate, cache, query, or rerender together when the user is using one flow.
@@ -386,6 +388,7 @@ Rules:
 - Tables remain single-purpose and owned by their domain semantics.
 - Do not add speculative tables for unassigned future features.
 - After release, shipped migration history is forward-only.
+- Migrations are applied by the pre-deploy step of each API service that owns a database, before that service starts; the Worker and Web never run migrations. Every API service pointing at one database runs the same idempotent `prisma migrate deploy`, which serializes on the Prisma advisory lock. Because API, Worker and Web deploy independently and cross-service order is not guaranteed, a schema change that ships with code is additive first so any live revision pair stays compatible.
 
 ### Whistle persistence boundary
 
@@ -567,6 +570,8 @@ Production topology is role/data-authority based, never name based.
   configuration.
 - Runtime/service renames, routing changes and environment isolation are infrastructure migrations
   and require fresh live evidence plus bounded deployment verification.
+
+Geographic functionality (maps, geocoding, routing, tiles, directions links) uses the approved OpenStreetMap and driving stack. No Google geographic API, SDK, key or link is a dependency; `scripts/architecture-check.mjs` rejects them in source, configuration and package manifests. Hosted environment variables are not exempt: a geographic Google variable on a service is configuration drift to remove under owner authorization.
 
 Replaceable configuration belongs in environment variables, including database/Redis/storage
 credentials, origins, Telegram bot configuration, and Mini App configuration.

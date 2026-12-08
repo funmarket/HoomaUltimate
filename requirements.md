@@ -24,7 +24,7 @@ HOOMA is a football/community activity platform delivered through:
 - an asynchronous Worker where durable background work is required;
 - S3-compatible object storage for managed media bytes used by current domain-owned media flows and any future generic Media architecture.
 
-The older HOOMA repositories and uploaded historical implementations are read-only donors/reference material. They may inform behavior and visuals, but they do not define the new runtime, schema, migrations, auth architecture, or completion state.
+Older HOOMA repositories and historical implementations are no longer active behavioral or visual donors (`AGENTS.md` §0). Current HOOMA source, these documents and the latest adopted owner decisions define behavior; historical material never defines the runtime, schema, migrations, auth architecture, or completion state.
 
 ---
 
@@ -1065,7 +1065,7 @@ Ride frontend starts at `/rides`, with Ride-owned child routes for creating Ride
 - Phone layout: the shortcut grid keeps two cards per row at every supported phone width, 320, 360, 375, 390, 393, 412 and 430 CSS px. Labels and descriptions wrap without horizontal overflow. The grid never collapses to one column. The grid uses the existing shell, typography and appearance tokens in all six appearance modes and does not hardcode any single mode's colors.
 - Unfinished shortcuts are presentation-only and non-interactive. They keep the same card structure and icon colour, never link to placeholder routes, and show no visible development-status label or hover treatment. Their unavailable status is announced to assistive technology.
 - Redundant outer panels: on Ride pages, decorative panel treatment is removed from structural wrappers whose children are already cards, such as form section containers and the Ride home and My Rides list wrappers. Inner cards keep their own borders. The global `.panel` treatment is not changed, and text, state and detail panels keep their treatment.
-- Location interaction (approved target, not yet implemented): destination and pickup selection use one input with an integrated MAP action that searches the existing text, and pickup method selection (address, map, current location) is unified. Choosing a point on the map is a location acquisition method, not a new destination type. The exact private pickup point stays separate from the coarse public pickup area, and address lookup, map pin, GPS and coordinate confirmation remain independent.
+- Location interaction (approved target; the shared "Address or approved place" field with its integrated MAP action and the picker's current-location option already exist in the Ride frontend, so inspect current source before extending): destination and pickup selection use one input with an integrated MAP action that searches the existing text, and pickup method selection (address, map, current location) is unified. Choosing a point on the map is a location acquisition method, not a new destination type. The exact private pickup point stays separate from the coarse public pickup area, and address lookup, map pin, GPS and coordinate confirmation remain independent.
 
 Before public release, unfinished shortcuts must not be presented as working features or as available entry points. The current non-interactive presentation is accepted for the development candidate only.
 
