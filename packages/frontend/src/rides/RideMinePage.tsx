@@ -17,6 +17,7 @@ import {
 import { RideMineResponseCard } from "./RideRequestResponses";
 import { ActiveRideRow } from "./ActiveRideRow";
 import { RideMineTabs, rideMineCountLabel } from "./RideMineTabs";
+import { useIdentityScope } from "../identity-scope";
 import { useActiveRides } from "./useActiveRides";
 import {
   loadRideDiscoveryPages,
@@ -98,7 +99,13 @@ const fetchResponsePages = (api: ReturnType<typeof createRideApi>, pageDepth: nu
     pageDepth,
   );
 
+/** The member's own Rides belong to one account: a different identity gets a fresh page, never the old history. */
 export function RideMinePage() {
+  const scope = useIdentityScope();
+  return <RideMineContent key={scope ?? "anonymous"} />;
+}
+
+function RideMineContent() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [mine, setMine] = useState<RideMine>(EMPTY_MINE);

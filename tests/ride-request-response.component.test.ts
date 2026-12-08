@@ -320,11 +320,11 @@ test("the owner reads every driver response through the cursor, without duplicat
       withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
     );
     await t.waitFor(() => assert.ok(view.getByText(/Driver response-1/)));
-    assert.equal(view.queryByText(/Driver response-3/), null);
+    assert.ok(!view.queryByText(/Driver response-3/));
     t.fireEvent.click(view.getByText("Show more drivers"));
     await t.waitFor(() => assert.ok(view.getByText(/Driver response-3/)));
     assert.equal(view.getAllByText(/Driver response-2/).length, 1);
-    assert.equal(view.queryByText("Show more drivers"), null);
+    assert.ok(!view.queryByText("Show more drivers"));
     assert.ok(urls.some((url) => url.includes("cursor=response-2")));
   } finally {
     t.cleanup();
@@ -382,7 +382,7 @@ test("a refresh keeps the pages the owner loaded and a late page cannot extend a
     assert.ok(view.getByText(/Driver r1/));
 
     await t.act(async () => finishLatePage(json({ items: [row("r3")], nextCursor: null })));
-    assert.equal(view.queryByText(/Driver r3/), null);
+    assert.ok(!view.queryByText(/Driver r3/));
     assert.ok(view.getByText("Show more drivers"));
   } finally {
     t.cleanup();
@@ -449,7 +449,7 @@ test("the private coordination card opens for the owner and the selected driver 
       }),
     );
     await ownerClosed.findByText("Selected driver");
-    assert.equal(ownerClosed.queryByText("Ride Coordination"), null);
+    assert.ok(!ownerClosed.queryByText("Ride Coordination"));
     assert.deepEqual(whistleReads, []);
     t.cleanup();
 
@@ -465,7 +465,7 @@ test("the private coordination card opens for the owner and the selected driver 
     );
     await driver.findByText("Ride Coordination");
     // A live selection never shows the closed notice beside its own card.
-    assert.equal(driver.queryByText("Closed notice"), null);
+    assert.ok(!driver.queryByText("Closed notice"));
     // The closed view has no Request to label, and the time comes from the driver's own state read.
     assert.ok(driver.getByText("Ride request · Driver view"));
     assert.ok(driver.getByText("Requested departure"));
@@ -510,7 +510,7 @@ test("the private coordination card opens for the owner and the selected driver 
     await driverClosed.findByText("Accepted");
     // Once the selection is no longer live the Request really is closed to this driver.
     assert.ok(driverClosed.getByText("Closed notice"));
-    assert.equal(driverClosed.queryByText("Ride Coordination"), null);
+    assert.ok(!driverClosed.queryByText("Ride Coordination"));
     assert.deepEqual(whistleReads, []);
   } finally {
     t.cleanup();
@@ -581,7 +581,7 @@ test("the owner shares and revokes the pickup from the coordination card and the
       }),
     );
     await driver.findByText(/has not shared the pickup yet/);
-    assert.equal(driver.queryByText("Gate 9"), null);
+    assert.ok(!driver.queryByText("Gate 9"));
     t.cleanup();
 
     shared = true;
@@ -637,11 +637,11 @@ test("a pickup shown in the mounted driver view clears on revocation and on a fa
     // while the read is pending, and is not restored when the read confirms the revocation.
     mode = "pending";
     t.act(() => refresh());
-    await t.waitFor(() => assert.equal(view.queryByText("Gate 9"), null));
+    await t.waitFor(() => assert.ok(!view.queryByText("Gate 9")));
     mode = "revoked";
     release?.();
     await view.findByText(/has not shared the pickup yet/);
-    assert.equal(view.queryByText("Gate 9"), null);
+    assert.ok(!view.queryByText("Gate 9"));
 
     // Shared again, then a failed refresh in the same mounted view leaves no pickup behind.
     mode = "shared";
@@ -650,8 +650,8 @@ test("a pickup shown in the mounted driver view clears on revocation and on a fa
     mode = "failed";
     t.act(() => refresh());
     await view.findByRole("alert");
-    assert.equal(view.queryByText("Gate 9"), null);
-    assert.equal(view.queryByText("Ride Coordination"), null);
+    assert.ok(!view.queryByText("Gate 9"));
+    assert.ok(!view.queryByText("Ride Coordination"));
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -832,7 +832,7 @@ test("an accepted driver opens the Ride from the owner's response row, only once
       }),
     );
     await view.findByText("Sami (@sami)");
-    assert.equal(view.queryByText("Open Ride"), null);
+    assert.ok(!view.queryByText("Open Ride"));
     t.fireEvent.click(view.getByText("Accept"));
     const link = await view.findByText("Open Ride");
     assert.equal(link.getAttribute("href"), "/rides/requests/request-1?community=community-1");
@@ -936,7 +936,7 @@ test("HOOMA NOW shows a compact Your Ride row only for the viewer's own live acc
       t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
     );
     await unrelated.findByText(/No live Ride requests in HOOMA NOW/);
-    assert.equal(unrelated.queryByText("Open Ride"), null);
+    assert.ok(!unrelated.queryByText("Open Ride"));
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -982,10 +982,10 @@ test("My Rides shows each active Ride once above the category tabs and keeps eve
     t.fireEvent.click(view.getByRole("tab", { name: /My Requests/ }));
     await view.findByText("Carthage");
     assert.equal(view.getAllByText("Tunis Airport").length, 1);
-    assert.equal(view.queryByText("No Ride offers yet."), null);
+    assert.ok(!view.queryByText("No Ride offers yet."));
     t.fireEvent.click(view.getByRole("tab", { name: /My Trips/ }));
     await view.findByText("No passenger trips yet.");
-    assert.equal(view.queryByText("Carthage"), null);
+    assert.ok(!view.queryByText("Carthage"));
     assert.equal(view.getAllByText("Tunis Airport").length, 1);
   } finally {
     t.cleanup();
@@ -1031,7 +1031,7 @@ test("Active Rides load every page and clear when authorization is lost", async 
     t.act(() => {
       globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
     });
-    await t.waitFor(() => assert.equal(view.queryByText("Open Ride"), null));
+    await t.waitFor(() => assert.ok(!view.queryByText("Open Ride")));
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -1093,19 +1093,12 @@ test("accepting a driver never leaves the owner without Open Ride, whichever rea
       );
       t.fireEvent.click(await view.findByText("View ride request"));
       t.fireEvent.click(await view.findByText("Accept"));
-      if (failActiveRead) {
-        // The active list could not be read: the feed is not reloaded, so the accepted card stays
-        // with its own Open Ride link until the next successful refresh.
-        const link = await view.findByText("Open Ride");
-        assert.ok(link.getAttribute("href")?.startsWith("/rides/requests/request-1"));
-        assert.equal(feedReads, 1);
-      } else {
-        // Active list first, then the feed: the Your Ride row is there when the card leaves the feed.
-        const row = await view.findByText("YOUR RIDE · PASSENGER");
-        assert.ok(row);
-        await t.waitFor(() => assert.equal(view.queryByText("View ride request"), null));
-        assert.equal(view.getAllByText("Open Ride").length, 1);
-      }
+      // Whether or not the private list could be read, the member keeps one Open Ride entry (adopted
+      // from the accept) and the public card leaves with the feed.
+      const row = await view.findByText("YOUR RIDE · PASSENGER");
+      assert.ok(row);
+      await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
+      assert.equal(view.getAllByText("Open Ride").length, 1);
       t.cleanup();
     }
   } finally {
@@ -1114,7 +1107,7 @@ test("accepting a driver never leaves the owner without Open Ride, whichever rea
   }
 });
 
-test("independent Community polling cannot drop the accepted card before the Your Ride entry is readable", async () => {
+test("an accepted Ride stays reachable from the member's own entry while public polling runs independently", async () => {
   const t = await setup();
   const { CommunityHoomaNowSection } =
     await import("../packages/frontend/src/discovery/HoomaNowSection");
@@ -1174,15 +1167,15 @@ test("independent Community polling cannot drop the accepted card before the You
     t.act(() => {
       globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.ok(view.getByText("Hide details"));
-    assert.ok(view.getAllByText("Open Ride").length >= 1);
-    assert.equal(view.queryByText("YOUR RIDE · PASSENGER"), null);
-    // Once the entry is readable the card hands over to it.
+    // The feed is authoritative: the public card leaves with the server's feed. The member's own
+    // entry is already there (adopted from the accept) although the private read is still in flight.
+    await view.findByText("YOUR RIDE · PASSENGER");
+    await t.waitFor(() => assert.ok(!view.queryByText("Hide details")));
+    assert.equal(view.getAllByText("Open Ride").length, 1);
+    // The authoritative read then confirms it: still exactly one entry.
     activeReadable = true;
     releaseActive();
-    await view.findByText("YOUR RIDE · PASSENGER");
-    await t.waitFor(() => assert.equal(view.queryByText("Hide details"), null));
+    await t.waitFor(() => assert.equal(view.getAllByText("YOUR RIDE · PASSENGER").length, 1));
     assert.equal(view.getAllByText("Open Ride").length, 1);
   } finally {
     t.cleanup();
@@ -1236,15 +1229,15 @@ test("a changed or signed-out account never sees the previous account's Active R
     // before any read for account B has completed.
     account = "account-b";
     view.rerender(section("account-b"));
-    assert.equal(view.queryByText("Account A Destination"), null);
-    assert.equal(view.queryByText("Account B Destination"), null);
+    assert.ok(!view.queryByText("Account A Destination"));
+    assert.ok(!view.queryByText("Account B Destination"));
     releaseB();
     await view.findByText("Account B Destination");
 
     // Signing out drops the list immediately and makes no further active read.
     const readsBeforeSignOut = activeCalls.length;
     view.rerender(section(null));
-    assert.equal(view.queryByText("Account B Destination"), null);
+    assert.ok(!view.queryByText("Account B Destination"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(activeCalls.length, readsBeforeSignOut);
   } finally {
@@ -1304,6 +1297,136 @@ test("the page-depth safety cap shows a lower bound instead of a complete Active
         "3",
       ),
     );
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the public feed stays authoritative: a Request that left it is never kept because a private read failed", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  Object.defineProperty(globalThis.document, "visibilityState", {
+    value: "visible",
+    configurable: true,
+  });
+  const original = globalThis.fetch;
+  let feedHasRequest = true;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    // Every private Ride read fails.
+    if (url.includes("selection=active")) return json({ error: { message: "down" } }, 500);
+    if (url.includes("/rides/communities/"))
+      return json({ items: feedHasRequest ? [communityItem()] : [], nextCursor: null });
+    throw new Error(`Unexpected ${url}`);
+  };
+  try {
+    const view = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    await view.findByText("View ride request");
+    // The Request is cancelled, expires, is withdrawn or the member loses access to the Community:
+    // the server stops listing it. The failing private read must not keep the advertisement alive.
+    feedHasRequest = false;
+    t.act(() => {
+      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+    });
+    await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
+    await view.findByText(/No live Ride requests in HOOMA NOW/);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a Request that expires far in the future never arms an out-of-range timer that spins the feed", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const original = globalThis.fetch;
+  const delays: number[] = [];
+  const realSetTimeout = globalThis.window.setTimeout.bind(globalThis.window);
+  globalThis.window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
+    delays.push(Number(delay ?? 0));
+    // A browser clamps a delay above 2^31-1 ms to 1 ms; never run such a timer here.
+    return realSetTimeout(handler, delay && delay > 2147483647 ? 3_600_000 : delay, ...rest);
+  }) as typeof globalThis.window.setTimeout;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("selection=active")) return json({ error: { message: "down" } }, 500);
+    if (url.includes("/rides/communities/"))
+      return json({ items: [communityItem()], nextCursor: null });
+    throw new Error(`Unexpected ${url}`);
+  };
+  try {
+    const view = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    await view.findByText("View ride request");
+    assert.ok(delays.length > 0);
+    assert.ok(
+      delays.every((delay) => delay <= 2147483647),
+      `timer delays must stay within the 32-bit limit: ${delays.filter((d) => d > 2147483647)}`,
+    );
+  } finally {
+    globalThis.window.setTimeout = realSetTimeout as typeof globalThis.window.setTimeout;
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("My Rides history and Community response state never carry over to a different account", async () => {
+  const t = await setup();
+  const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
+  const original = globalThis.fetch;
+  let account = "account-a";
+  let releaseB: () => void = () => undefined;
+  const gateB = new Promise<void>((resolve) => (releaseB = resolve));
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (account === "account-b") await gateB;
+    if (url.pathname.endsWith("/mine/responses")) return json({ items: [], nextCursor: null });
+    const mine = (label: string) => ({
+      offers: { items: [], nextCursor: null },
+      requests: {
+        items:
+          url.searchParams.get("selection") === "active"
+            ? []
+            : [{ ...activeRequest(`request-${label}`, `Private ${label}`), status: "COMPLETED" }],
+        nextCursor: null,
+      },
+      participations: { items: [], nextCursor: null },
+    });
+    return json(mine(account === "account-a" ? "A" : "B"));
+  };
+  // One transport for the whole run: only the identity changes, exactly as in the application.
+  const transport = { baseUrl: "http://api.test" };
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const page = (accountId: string | null) =>
+    t.React.createElement(
+      HoomaFrontendProvider,
+      { transport },
+      t.React.createElement(HoomaIdentityScope, { accountId }, t.React.createElement(RideMinePage)),
+    );
+  try {
+    const view = t.render(page("account-a"));
+    t.fireEvent.click(await view.findByRole("tab", { name: /My Requests/ }));
+    await view.findByText("Private A");
+
+    // The identity changes while the page is still mounted: account A's history is gone at once,
+    // before account B's reads have completed.
+    account = "account-b";
+    view.rerender(page("account-b"));
+    assert.ok(!view.queryByText("Private A"));
+    releaseB();
+    t.fireEvent.click(await view.findByRole("tab", { name: /My Requests/ }));
+    await view.findByText("Private B");
+    assert.ok(!view.queryByText("Private A"));
   } finally {
     t.cleanup();
     globalThis.fetch = original;

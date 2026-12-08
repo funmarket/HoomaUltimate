@@ -16,6 +16,8 @@ export interface ActiveRide {
 }
 
 const NO_RIDES: readonly ActiveRide[] = [];
+const byDeparture = (rides: readonly ActiveRide[]): readonly ActiveRide[] =>
+  [...rides].sort((left, right) => Date.parse(left.departureAt) - Date.parse(right.departureAt));
 const PAGE_SIZE = 50;
 /** Active Rides are few; the cap only bounds a runaway cursor (50 × 10 per role). */
 const MAX_PAGES = 10;
@@ -39,6 +41,8 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
   readonly rides: readonly ActiveRide[];
   readonly truncated: boolean;
   readonly refresh: () => Promise<boolean>;
+  /** Adds the Ride the member has just accepted, until the next authoritative read replaces the list. */
+  readonly adopt: (ride: ActiveRide) => void;
 } {
   const { poll = true } = options;
   const { transport } = useHoomaFrontend();
@@ -104,9 +108,7 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
           : [],
       );
       settle(
-        [...passenger, ...driver].sort(
-          (left, right) => Date.parse(left.departureAt) - Date.parse(right.departureAt),
-        ),
+        byDeparture([...passenger, ...driver]),
         mine.nextCursor !== null || responses.nextCursor !== null,
       );
       return true;
@@ -118,6 +120,25 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       return false;
     }
   }, [api, settle, signedOut]);
+
+  const adopt = useCallback(
+    (ride: ActiveRide) => {
+      if (signedOut) return;
+      // A read that began before this accept may predate it and must not erase the entry.
+      generation.current++;
+      setRead((previous) => {
+        const rides = previous.scope === scope ? previous.rides : NO_RIDES;
+        if (rides.some((known) => known.role === ride.role && known.requestId === ride.requestId))
+          return previous.scope === scope ? previous : { scope, rides, truncated: false };
+        return {
+          scope,
+          rides: byDeparture([...rides, ride]),
+          truncated: previous.scope === scope && previous.truncated,
+        };
+      });
+    },
+    [scope, signedOut],
+  );
 
   useEffect(() => {
     settle([], false);
@@ -137,5 +158,6 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
     rides: current ? read.rides : NO_RIDES,
     truncated: current && read.truncated,
     refresh,
+    adopt,
   };
 }

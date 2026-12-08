@@ -9,6 +9,8 @@ import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
 import { RideRequestResponsePanel } from "../rides/RideRequestResponses";
 import { ActiveRideRow } from "../rides/ActiveRideRow";
+import { useIdentityScope } from "../identity-scope";
+import { nextRideDiscoveryRefreshDelay } from "../rides/ride-discovery-refresh";
 import { useActiveRides } from "../rides/useActiveRides";
 import {
   destinationLabel,
@@ -75,11 +77,14 @@ function CommunityRideRequestExpansion({
   communityId,
   item,
   onRideChanged,
+  onRideAccepted,
 }: {
   readonly communityId: string;
   readonly item: RideRequestCommunityFeedItem;
   /** A response was accepted or declined: the Ride lists outside this card must be re-read. */
   readonly onRideChanged: () => void | Promise<void>;
+  /** The owner accepted a driver: the member's own Ride entry is adopted from this confirmation. */
+  readonly onRideAccepted: (item: RideRequestCommunityFeedItem) => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const [interaction, setInteraction] = useState<RideRequestCommunityInteraction | null>(null);
@@ -170,6 +175,7 @@ function CommunityRideRequestExpansion({
           openRideHref={`/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(communityId)}`}
           refreshToken={refreshToken}
           onChanged={refresh}
+          onAccepted={() => onRideAccepted(item)}
         />
       ) : null}
 
@@ -188,6 +194,8 @@ function rideToHoomaNowItem(
   item: RideRequestCommunityFeedItem,
   communityId: string,
   onRideChanged: () => void | Promise<void>,
+  onRideAccepted: (item: RideRequestCommunityFeedItem) => void,
+  scope: string | null | undefined,
 ): HoomaNowFeedItem {
   return {
     id: `ride-request-${item.id}`,
@@ -209,23 +217,16 @@ function rideToHoomaNowItem(
     ],
     actionLabel: "View ride request",
     expansion: (
+      // Private response state belongs to the account that opened it: a different account remounts it.
       <CommunityRideRequestExpansion
+        key={`${scope ?? "anonymous"}:${item.id}`}
         communityId={communityId}
         item={item}
         onRideChanged={onRideChanged}
+        onRideAccepted={onRideAccepted}
       />
     ),
   };
-}
-
-function nextRideExpiryDelay(items: readonly RideRequestCommunityFeedItem[]): number | null {
-  const now = Date.now();
-  const nextExpiry = items
-    .map((item) => new Date(item.expiresAt).getTime())
-    .filter((time) => Number.isFinite(time) && time > now)
-    .sort((left, right) => left - right)[0];
-  if (!nextExpiry) return null;
-  return Math.max(1000, nextExpiry - now + 250);
 }
 
 export function HoomaNowSection() {
@@ -349,30 +350,23 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides();
-  const refreshActiveRidesRef = useRef(refreshActiveRides);
-  refreshActiveRidesRef.current = refreshActiveRides;
+  const scope = useIdentityScope();
+  const {
+    rides: activeRides,
+    refresh: refreshActiveRides,
+    adopt: adoptActiveRide,
+  } = useActiveRides();
 
   const visibleRideItems = useMemo(() => filterLiveRideItems(rideItems), [rideItems]);
-
-  // The items the member currently sees, so a read can tell which ones the server has just dropped.
-  const shownItems = useRef<readonly RideRequestCommunityFeedItem[]>([]);
-  shownItems.current = rideItems;
 
   const load = useCallback(
     async (showLoading = false) => {
       if (showLoading) setLoading(true);
       try {
         const response = await rideApi.listCommunityRequests(communityId, { limit: 30 });
-        const live = filterLiveRideItems(response.items);
-        // Any read of this feed (poll, tab return, accept) may drop a Request that was just accepted.
-        // Such a card is replaced by the member's authorized Ride entry, so a vanished item is only
-        // dropped once that entry has been read; if it cannot be read the card stays until the next read.
-        const vanished = shownItems.current.filter(
-          (shown) => !live.some((item) => item.id === shown.id),
-        );
-        const settled = vanished.length === 0 || (await refreshActiveRidesRef.current());
-        setRideItems(settled ? live : [...live, ...filterLiveRideItems(vanished)]);
+        // The public feed is the only authority for what is advertised: whatever the server no longer
+        // lists (cancelled, expired, withdrawn, matched, access revoked) leaves the screen.
+        setRideItems(filterLiveRideItems(response.items));
         setError("");
       } catch (reason) {
         setError(protectedError(reason, "Unable to load HOOMA NOW"));
@@ -383,20 +377,37 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
     [communityId, protectedError, rideApi],
   );
 
-  // After an accept or decline the accepted Request leaves the open feed and the member's own Ride
-  // entry appears: re-read both at once instead of waiting for the next poll.
-  // The feed is re-read only after the active list was, so Open Ride never disappears between the two;
-  // if the active read failed the accepted card stays (with its own Open Ride link) until the next poll.
+  // After an accept or decline the Request may leave the open feed and the member's own Ride entry
+  // appears: re-read both. The two reads are independent and the feed stays authoritative; an accepted
+  // Ride is carried by the member's own private list (adopted from the accept itself), never by keeping
+  // a public advertisement on screen.
   const onRideChanged = useCallback(async () => {
-    if (await refreshActiveRides()) await load(false);
+    await Promise.all([refreshActiveRides(), load(false)]);
   }, [load, refreshActiveRides]);
 
+  const onRideAccepted = useCallback(
+    (item: RideRequestCommunityFeedItem) =>
+      adoptActiveRide({
+        requestId: item.id,
+        role: "PASSENGER",
+        destination: destinationLabel(item.destination),
+        departureAt: item.desiredDepartureAt,
+        href: `/rides/requests/${encodeURIComponent(item.id)}`,
+      }),
+    [adoptActiveRide],
+  );
+
   const feedItems = useMemo(
-    () => visibleRideItems.map((item) => rideToHoomaNowItem(item, communityId, onRideChanged)),
-    [communityId, onRideChanged, visibleRideItems],
+    () =>
+      visibleRideItems.map((item) =>
+        rideToHoomaNowItem(item, communityId, onRideChanged, onRideAccepted, scope),
+      ),
+    [communityId, onRideAccepted, onRideChanged, scope, visibleRideItems],
   );
 
   useEffect(() => {
+    // The feed a member may see depends on their Community access: a different identity starts clean.
+    setRideItems([]);
     let active = true;
     let timer = 0;
     const refresh = async (showLoading = false) => {
@@ -415,10 +426,11 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [load, scope]);
 
   useEffect(() => {
-    const delay = nextRideExpiryDelay(visibleRideItems);
+    // The canonical Ride timer helper caps the delay below the 32-bit limit a browser would run at once.
+    const delay = nextRideDiscoveryRefreshDelay(visibleRideItems.map((item) => item.expiresAt));
     if (!delay) return;
     const timer = window.setTimeout(() => {
       setRideItems((current) => filterLiveRideItems(current));
