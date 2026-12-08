@@ -798,7 +798,7 @@ Approved Place data includes as needed:
 
 ## 11.0.1 External Place photo links
 
-Place photo inputs may be direct image URLs or public web/share/result URLs that resolve to a specific image. HOOMA resolves supported public redirects and page image metadata into the existing canonical `PlaceImage` URL before persistence. Google image-result/search links may resolve to an explicit result image when one is present in the returned result document. Unresolvable links must fail clearly rather than persist an HTML page as an image URL.
+Place photo inputs may be direct image URLs or public web/share/result URLs that resolve to a specific image. HOOMA resolves supported public redirects and page image metadata into the existing canonical `PlaceImage` URL before persistence. Google image-result/search links may resolve to an explicit result image when one is present in the returned result document. This is photo-URL resolution only and is not a geographic dependency; no Google geographic API, SDK, key, tile, routing or directions link is permitted. Unresolvable links must fail clearly rather than persist an HTML page as an image URL.
 
 External resolution must reject private/internal network targets and revalidate redirects so Place media cannot become an SSRF path. Spot, Watch and Pitch continue to read the same canonical Place media rather than owning parallel photo stores.
 
