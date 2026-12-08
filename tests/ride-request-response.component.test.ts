@@ -657,3 +657,149 @@ test("a pickup shown in the mounted driver view clears on revocation and on a fa
     globalThis.fetch = original;
   }
 });
+
+const communityItem = (extra: Record<string, unknown> = {}) => ({
+  id: "request-1",
+  context: "GENERAL",
+  status: "OPEN",
+  destination: { type: "MANUAL", label: "Sousse" },
+  pickupAreaLabel: "Current location",
+  desiredDepartureAt: "2099-12-01T10:00:00.000Z",
+  passengerCount: 1,
+  compensationTerms: { type: "FREE" },
+  note: "Hi",
+  matchDayLeg: null,
+  endpointPolicy: "CURRENT_LOCATION_PICKUP",
+  expiresAt: "2099-12-02T10:00:00.000Z",
+  createdAt: at,
+  updatedAt: at,
+  href: "/rides/requests/request-1",
+  ...extra,
+});
+
+/** Opens the Community HOOMA NOW card for one Request with the given Request-owned reads. */
+async function openCommunityCard(
+  interaction: Record<string, unknown> | { status: number },
+  item = communityItem(),
+  ownerResponses = false,
+) {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push(`${init?.method ?? "GET"} ${url.replace("http://api.test/api/v1", "")}`);
+    if (url.includes("/whistles/contexts/RIDE/"))
+      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
+    if (url.includes("/interaction"))
+      return "status" in interaction
+        ? json(
+            { error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN", message: "No" } },
+            interaction.status,
+          )
+        : json(interaction);
+    if (init?.method === "POST") return json(response("OFFERED"), 201);
+    if (url.endsWith("/responses/me")) return json({ response: null, canRespond: true });
+    if (url.includes("/responses"))
+      return json({
+        items: ownerResponses
+          ? [
+              {
+                ...response("OFFERED"),
+                driver: { displayName: "Sami", username: "sami", photoUrl: null },
+              },
+            ]
+          : [],
+        nextCursor: null,
+      });
+    return json({ items: [item], nextCursor: null });
+  };
+  const view = t.render(
+    t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+  );
+  t.fireEvent.click(await view.findByText("View ride request"));
+  return {
+    t,
+    view,
+    calls,
+    done: () => {
+      t.cleanup();
+      globalThis.fetch = original;
+    },
+  };
+}
+
+const requester = { displayName: "Maya", username: "maya", photoUrl: null };
+
+test("an eligible Community member offers a lift from the shared Request and sees no internal ID or repeated facts", async () => {
+  const card = await openCommunityCard({
+    requestId: "request-1",
+    requester,
+    canWhistle: true,
+    isRequester: false,
+  });
+  try {
+    card.t.fireEvent.click(await card.view.findByText("Offer a lift"));
+    await card.view.findByText("Open Ride request details");
+    assert.ok(card.calls.includes("POST /rides/requests/request-1/responses"));
+    assert.equal(card.view.queryByText(/Request ID/), null);
+    assert.equal(card.view.queryByText("Hi"), null);
+    assert.equal(card.view.getAllByText("Note: Hi").length, 1);
+    assert.equal(card.view.queryByText(/Depart:/), null);
+    // Community membership never reads the owner or pickup endpoints.
+    assert.equal(
+      card.calls.some((call) => /\/manage|meeting-point/.test(call)),
+      false,
+    );
+  } finally {
+    card.done();
+  }
+});
+
+test("the Request owner manages driver responses from the shared Request through the owner endpoint only", async () => {
+  const card = await openCommunityCard(
+    { requestId: "request-1", requester, canWhistle: false, isRequester: true },
+    communityItem(),
+    true,
+  );
+  try {
+    await card.view.findByText("Sami (@sami)");
+    assert.ok(card.view.getByText("Manage this Ride request"));
+    assert.ok(
+      card.calls.some((call) => call.startsWith("GET /rides/requests/request-1/responses?")),
+    );
+    assert.equal(card.calls.includes("GET /rides/requests/request-1/responses/me"), false);
+    assert.equal(card.view.queryByText("Offer a lift"), null);
+  } finally {
+    card.done();
+  }
+});
+
+test("an ordinary Request and an unauthorized viewer load no driver-response reads", async () => {
+  const ordinary = await openCommunityCard(
+    { requestId: "request-1", requester, canWhistle: true, isRequester: false },
+    communityItem({ endpointPolicy: null, matchDayLeg: null }),
+  );
+  try {
+    await ordinary.view.findByText("REQUESTED BY");
+    assert.equal(
+      ordinary.calls.some((call) => /\/responses/.test(call)),
+      false,
+    );
+  } finally {
+    ordinary.done();
+  }
+  const denied = await openCommunityCard({ status: 403 });
+  try {
+    await denied.view.findByRole("alert").catch(() => undefined);
+    assert.equal(denied.view.queryByText("Offer a lift"), null);
+    assert.equal(
+      denied.calls.some((call) => /\/responses/.test(call)),
+      false,
+    );
+  } finally {
+    denied.done();
+  }
+});

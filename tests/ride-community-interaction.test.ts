@@ -48,12 +48,14 @@ test("community Ride interaction returns canonical requester presentation", asyn
     photoUrl: null,
   });
   assert.equal(result.canWhistle, true);
+  assert.equal(result.isRequester, false);
 });
 
 test("community Ride interaction prevents Whistling yourself", async () => {
   const service = serviceFor({ requesterUserId: "viewer-1" });
   const result = await service.getRequestInteraction("viewer-1", "community-1", "request-1");
   assert.equal(result.canWhistle, false);
+  assert.equal(result.isRequester, true);
 });
 
 test("community Ride interaction requires active viewer membership", async () => {
