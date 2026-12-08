@@ -70,7 +70,7 @@ test("public day schedule shows one category at a time, defaulting to Available"
     assert.equal(view.queryByRole("link", { name: /SCORE UR SPOT/ }), null);
     assert.equal(view.queryByText("11:00–12:00"), null);
 
-    fireEvent.click(tab("Booked"));
+    fireEvent.click(tab("Unavailable"));
     assert.deepEqual(
       view.getAllByText(/^\d\d:00–\d\d:00$/).map((node) => node.textContent),
       ["08:00–09:00", "10:00–11:00"],

@@ -23,21 +23,22 @@ function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
   }
 }
 
-type SlotCategory = "AVAILABLE" | "RESERVED" | "BOOKED";
+type SlotCategory = "AVAILABLE" | "RESERVED" | "UNAVAILABLE";
 
 const CATEGORIES: readonly { readonly id: SlotCategory; readonly label: string }[] = [
   { id: "AVAILABLE", label: "Available" },
   { id: "RESERVED", label: "Reserved" },
-  { id: "BOOKED", label: "Booked" },
+  { id: "UNAVAILABLE", label: "Unavailable" },
 ];
 
 /**
  * The public projection exposes one taken-slot status (OCCUPIED); paid/unpaid is private.
- * Reserved = OCCUPIED; Booked = every slot that is not bookable and not occupied.
+ * Reserved = OCCUPIED; Unavailable = every slot that is neither bookable nor occupied
+ * (past, closed, blocked, unavailable) and is never presented as a booking.
  */
 function slotCategory(slot: PitchPublicCalendarTimedSlot): SlotCategory {
   if (slot.status === "AVAILABLE") return "AVAILABLE";
-  return slot.status === "OCCUPIED" ? "RESERVED" : "BOOKED";
+  return slot.status === "OCCUPIED" ? "RESERVED" : "UNAVAILABLE";
 }
 
 export function PitchPublicCalendarDaySchedule({
