@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
-import { getDatabaseClient } from "@hooma/database";
+import { getDatabaseClient, type PrismaClient } from "@hooma/database";
+import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
+import { PrismaWhistleRepository } from "../apps/api/src/modules/whistle/infrastructure/prisma-whistle.repository.js";
+import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
+import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
+import { OutboxRepository } from "../apps/worker/src/outbox/outbox.repository.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
@@ -186,6 +191,56 @@ test("direct User Whistle derives one protected canonical User pair through the 
     const redisBody = await redisCommand(["GET", `whistle:body:${sentPayload.whistle.id}`]);
     assert.equal(redisBody, body);
 
+    const intent = await db.outboxEvent.findFirstOrThrow({
+      where: {
+        topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+        payload: { path: ["whistleId"], equals: metadata.id },
+      },
+    });
+    assert.equal(JSON.stringify(intent.payload).includes(body), false);
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 0);
+    const handler = createWhistleNotificationHandler(db);
+    const failedDelivery = new OutboxRunner(
+      new OutboxRepository(db),
+      new Map([
+        [
+          WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          async (event) => {
+            if (event.id === intent.id) throw new Error("notification storage unavailable");
+            await handler(event);
+          },
+        ],
+      ]),
+    );
+    await failedDelivery.runOnce();
+    const pending = await db.outboxEvent.findUniqueOrThrow({ where: { id: intent.id } });
+    assert.equal(pending.status, "PENDING");
+    assert.equal(pending.attempts, 1);
+    assert.equal(await redisCommand(["GET", `whistle:body:${metadata.id}`]), body);
+    assert.equal(await db.whistleMetadata.count({ where: { id: metadata.id } }), 1);
+    await db.outboxEvent.update({ where: { id: intent.id }, data: { availableAt: new Date() } });
+    await new OutboxRunner(
+      new OutboxRepository(db),
+      new Map([[WHISTLE_NOTIFICATION_REQUESTED_TOPIC, handler]]),
+    ).runOnce();
+    assert.equal(
+      (await db.outboxEvent.findUniqueOrThrow({ where: { id: intent.id } })).status,
+      "DELIVERED",
+    );
+    const notice = await db.userNotification.findFirstOrThrow({
+      where: { whistleId: metadata.id },
+    });
+    assert.equal(notice.recipientUserId, target.userId);
+    assert.equal(notice.actorUserId, sender.userId);
+    const readAt = new Date();
+    await db.userNotification.update({ where: { id: notice.id }, data: { readAt } });
+    await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 1);
+    assert.deepEqual(
+      (await db.userNotification.findUniqueOrThrow({ where: { id: notice.id } })).readAt,
+      readAt,
+    );
+
     const reciprocal = await fetch(directUrl(base, sender.username), {
       headers: headers(target.cookie),
     });
@@ -229,8 +284,34 @@ test("direct User Whistle derives one protected canonical User pair through the 
     }
     const twelfth = await postDirect(base, sender.cookie, target.username, "quota-denied");
     assert.equal(twelfth.status, 429);
+    assert.equal(
+      await db.outboxEvent.count({
+        where: {
+          topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          payload: { path: ["actorUserId"], equals: sender.userId },
+        },
+      }),
+      11,
+    );
+    await redisCommand(["DEL", `whistle:body:${metadata.id}`]);
+    const missingBody = await fetch(directUrl(base, target.username), {
+      headers: headers(sender.cookie),
+    });
+    assert.equal(
+      (await missingBody.json()).items.some((item: { id: string }) => item.id === metadata.id),
+      false,
+    );
+    await handler({ id: intent.id, topic: intent.topic, payload: intent.payload });
+    assert.equal(await db.userNotification.count({ where: { whistleId: metadata.id } }), 1);
   } finally {
     if (createdUserIds.length) {
+      for (const userId of createdUserIds)
+        await db.outboxEvent.deleteMany({
+          where: {
+            topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+            payload: { path: ["actorUserId"], equals: userId },
+          },
+        });
       await db.whistleMetadata.deleteMany({
         where: { authorUserId: { in: createdUserIds } },
       });
@@ -251,5 +332,135 @@ test("direct User Whistle derives one protected canonical User pair through the 
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+  }
+});
+
+test("Whistle metadata, quota and notification intent commit atomically and private contexts stay silent", async () => {
+  const [actor, recipient] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const now = new Date();
+  const input = {
+    id: crypto.randomUUID(),
+    authorUserId: actor.id,
+    contextType: "USER_DIRECT" as const,
+    contextId: [actor.id, recipient.id].sort().join(":"),
+    createdAt: now,
+    expiresAt: new Date(nextUtcMidnight(now.toISOString())),
+    dayKey: now.toISOString().slice(0, 10),
+    dailyLimit: 11,
+    notificationRecipientUserId: recipient.id,
+  };
+  const failing = db.$extends({
+    query: {
+      outboxEvent: {
+        async create() {
+          throw new Error("intent write failed");
+        },
+      },
+    },
+  });
+  const repository = new PrismaWhistleRepository(db);
+  try {
+    await assert.rejects(
+      new PrismaWhistleRepository(failing as unknown as PrismaClient).createWithDailyQuota(input),
+      /intent write failed/,
+    );
+    assert.equal(await db.whistleMetadata.count({ where: { authorUserId: actor.id } }), 0);
+    assert.equal(await repository.quotaUsed(actor.id, input.dayKey), 0);
+    const committed = await repository.createWithDailyQuota(input);
+    assert.equal(committed?.quotaUsed, 1);
+    const concurrent = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        repository.createWithDailyQuota({ ...input, id: crypto.randomUUID() }),
+      ),
+    );
+    assert.equal(concurrent.filter(Boolean).length, 10);
+    assert.equal(await repository.quotaUsed(actor.id, input.dayKey), 11);
+    assert.equal(
+      await db.outboxEvent.count({
+        where: {
+          topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          payload: { path: ["actorUserId"], equals: actor.id },
+        },
+      }),
+      11,
+    );
+    // Infrastructure rejects an intent for a context that has no notification audience.
+    await assert.rejects(
+      repository.createWithDailyQuota({
+        ...input,
+        id: crypto.randomUUID(),
+        authorUserId: recipient.id,
+        contextType: "RIDE_PARTICIPATION",
+        notificationRecipientUserId: actor.id,
+      }),
+    );
+    assert.equal(await repository.quotaUsed(recipient.id, input.dayKey), 0);
+    for (const contextType of ["RIDE_PARTICIPATION", "RIDE_REQUEST_RESPONSE"] as const) {
+      assert.ok(
+        await repository.createWithDailyQuota({
+          ...input,
+          id: crypto.randomUUID(),
+          authorUserId: recipient.id,
+          contextType,
+          notificationRecipientUserId: undefined,
+        }),
+      );
+    }
+    assert.equal(
+      await db.outboxEvent.count({
+        where: {
+          topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          payload: { path: ["actorUserId"], equals: recipient.id },
+        },
+      }),
+      0,
+    );
+    const ride = await repository.createWithDailyQuota({
+      ...input,
+      id: crypto.randomUUID(),
+      authorUserId: recipient.id,
+      contextType: "RIDE",
+      notificationRecipientUserId: actor.id,
+    });
+    const intent = await db.outboxEvent.findFirstOrThrow({
+      where: {
+        topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+        payload: { path: ["whistleId"], equals: ride!.id },
+      },
+    });
+    await createWhistleNotificationHandler(db)({
+      id: intent.id,
+      topic: intent.topic,
+      payload: intent.payload,
+    });
+    assert.equal(
+      await db.userNotification.count({
+        where: { whistleId: ride!.id, type: "RIDE_WHISTLE", recipientUserId: actor.id },
+      }),
+      1,
+    );
+    await assert.rejects(
+      createWhistleNotificationHandler(db)({
+        id: "invalid",
+        topic: intent.topic,
+        payload: { ...(intent.payload as Record<string, string>), body: "must not be retained" },
+      }),
+      /Invalid Whistle notification intent/,
+    );
+  } finally {
+    for (const userId of [actor.id, recipient.id])
+      await db.outboxEvent.deleteMany({
+        where: {
+          topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          payload: { path: ["actorUserId"], equals: userId },
+        },
+      });
+    await db.whistleMetadata.deleteMany({
+      where: { authorUserId: { in: [actor.id, recipient.id] } },
+    });
+    await db.user.deleteMany({ where: { id: { in: [actor.id, recipient.id] } } });
   }
 });

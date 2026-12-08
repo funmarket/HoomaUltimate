@@ -127,6 +127,10 @@
     "./gear-up": {
       "types": "./src/gear-up.ts",
       "default": "./dist/gear-up.js"
+    },
+    "./whistle": {
+      "types": "./src/whistle.ts",
+      "default": "./dist/whistle.js"
     }
   }
 }

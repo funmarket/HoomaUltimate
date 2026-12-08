@@ -42,7 +42,8 @@ export interface WhistleRepository {
     expiresAt: Date;
     dayKey: string;
     dailyLimit: number;
-  }): Promise<WhistleMetadataRecord | null>;
+    notificationRecipientUserId?: string;
+  }): Promise<(WhistleMetadataRecord & { quotaUsed: number }) | null>;
   quotaUsed(userId: string, dayKey: string): Promise<number>;
   listActive(
     contextType: WhistleContextType,
