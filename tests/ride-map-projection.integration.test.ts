@@ -30,6 +30,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
       placeId: place.id,
     },
   });
+  const extraEventIds: string[] = [];
   const offers = new PrismaRideOfferRepository(db);
   const reader = new PrismaRideReferenceReader(db);
   const offer = await offers.create(user.id, {
@@ -64,6 +65,40 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     });
     row = await db.rideOffer.findUniqueOrThrow({ where: { id: offer.id } });
     assert.equal(row.customDestinationLatitude, null);
+    // A private Play event's venue is not public for Offers either; opening it restores the map.
+    const privateEvent = await db.event.create({
+      data: {
+        createdByUserId: user.id,
+        type: "PLAY",
+        title: "Private game",
+        startsAt: new Date(Date.now() + 3600000),
+        placeId: place.id,
+        playDetails: {
+          create: { pitchType: "FUTSAL", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+        },
+      },
+    });
+    try {
+      await offers.update(offer.id, user.id, {
+        destination: { type: "EVENT", eventId: privateEvent.id },
+      });
+      const hidden = await reader.resolvePublicRideDestinationMapLocation(offer.id);
+      assert.equal(hidden?.location, null);
+      assert.equal(hidden?.searchText, "Private game");
+      await db.playEventDetails.update({
+        where: { eventId: privateEvent.id },
+        data: { visibility: "OPEN" },
+      });
+      assert.equal(
+        (await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location?.label,
+        "Private game",
+      );
+      await offers.update(offer.id, user.id, {
+        destination: { type: "EVENT", eventId: event.id },
+      });
+    } finally {
+      extraEventIds.push(privateEvent.id);
+    }
     await db.event.update({ where: { id: event.id }, data: { status: "CANCELLED" } });
     assert.equal((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, null);
     await offers.update(offer.id, user.id, { destination: { type: "PLACE", placeId: place.id } });
@@ -71,7 +106,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     assert.equal((await reader.resolvePublicRideDestinationMapLocation(offer.id))?.location, null);
   } finally {
     await db.rideOffer.delete({ where: { id: offer.id } });
-    await db.event.delete({ where: { id: event.id } });
+    await db.event.deleteMany({ where: { id: { in: [event.id, ...extraEventIds] } } });
     await db.place.delete({ where: { id: place.id } });
     await db.user.delete({ where: { id: user.id } });
   }
