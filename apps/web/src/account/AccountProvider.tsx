@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import { createPlatformAdminApi, useHoomaFrontend, type ManagedTeam } from "@hooma/frontend";
+import {
+  createPlatformAdminApi,
+  HoomaIdentityScope,
+  useHoomaFrontend,
+  type ManagedTeam,
+} from "@hooma/frontend";
 
 type AccountState = {
   readonly me: MeResponse | null;
@@ -9,6 +14,8 @@ type AccountState = {
   readonly loading: boolean;
   readonly error: string;
   readonly refresh: () => Promise<boolean>;
+  /** The server ended the session: drop the account at once instead of waiting for the next read. */
+  readonly endSession: () => void;
 };
 
 const AccountContext = createContext<AccountState | null>(null);
@@ -59,16 +66,26 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     }
   }
 
+  function endSession() {
+    setMe(null);
+    setManagedTeams([]);
+    setHasPlatformControlAccess(false);
+  }
+
   useEffect(() => {
     void refresh();
   }, [api, platformAdmin]);
 
   const value = useMemo<AccountState>(
-    () => ({ me, managedTeams, hasPlatformControlAccess, loading, error, refresh }),
+    () => ({ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession }),
     [me, managedTeams, hasPlatformControlAccess, loading, error],
   );
 
-  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
+  return (
+    <AccountContext.Provider value={value}>
+      <HoomaIdentityScope accountId={me?.id ?? null}>{children}</HoomaIdentityScope>
+    </AccountContext.Provider>
+  );
 }
 
 export function useAccount(): AccountState {

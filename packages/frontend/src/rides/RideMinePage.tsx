@@ -16,7 +16,7 @@ import {
 } from "./ride-view-model";
 import { RideMineResponseCard } from "./RideRequestResponses";
 import { ActiveRideRow } from "./ActiveRideRow";
-import { RideMineTabs } from "./RideMineTabs";
+import { RideMineTabs, rideMineCountLabel } from "./RideMineTabs";
 import { useActiveRides } from "./useActiveRides";
 import {
   loadRideDiscoveryPages,
@@ -120,7 +120,11 @@ export function RideMinePage() {
   const [clock, setClock] = useState(Date.now());
   const [category, setCategory] = useState<MineCollection>("offers");
   // This page already runs the Ride lifecycle refresh below, which re-reads the active list too.
-  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides({ poll: false });
+  const {
+    rides: activeRides,
+    truncated: activeRidesTruncated,
+    refresh: refreshActiveRides,
+  } = useActiveRides({ poll: false });
 
   const readResponseHistory = useCallback(
     async (generation: number, depth: number) => {
@@ -369,7 +373,9 @@ export function RideMinePage() {
               <section className="ride-home-panel panel" aria-label="Active Rides">
                 <div className="ride-active-heading">
                   <p className="eyebrow">Active Rides</p>
-                  <span className="ride-count-badge">{activeRides.length}</span>
+                  <span className="ride-count-badge">
+                    {rideMineCountLabel(activeRides.length, activeRidesTruncated)}
+                  </span>
                 </div>
                 <div className="ride-active-list">
                   {activeRides.map((ride) => (

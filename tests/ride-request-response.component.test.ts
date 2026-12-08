@@ -1113,3 +1113,199 @@ test("accepting a driver never leaves the owner without Open Ride, whichever rea
     globalThis.fetch = original;
   }
 });
+
+test("independent Community polling cannot drop the accepted card before the Your Ride entry is readable", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  Object.defineProperty(globalThis.document, "visibilityState", {
+    value: "visible",
+    configurable: true,
+  });
+  const original = globalThis.fetch;
+  let accepted = false;
+  let activeReadable = false;
+  let releaseActive: () => void = () => undefined;
+  const activeGate = new Promise<void>((resolve) => (releaseActive = resolve));
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/whistles/contexts/"))
+      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
+    if (url.includes("/interaction"))
+      return json({ requestId: "request-1", requester, canWhistle: false, isRequester: true });
+    if (init?.method === "POST") {
+      accepted = true;
+      return json(response("ACCEPTED"));
+    }
+    if (url.includes("selection=active")) {
+      if (accepted) await activeGate;
+      if (url.includes("/mine/responses?")) return json({ items: [], nextCursor: null });
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: {
+          items: accepted && activeReadable ? [activeRequest("request-1", "Sousse")] : [],
+          nextCursor: null,
+        },
+        participations: { items: [], nextCursor: null },
+      });
+    }
+    if (url.includes("/rides/communities/"))
+      return json({ items: accepted ? [] : [communityItem()], nextCursor: null });
+    return json({
+      items: [
+        {
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+      nextCursor: null,
+    });
+  };
+  try {
+    const view = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    t.fireEvent.click(await view.findByText("View ride request"));
+    t.fireEvent.click(await view.findByText("Accept"));
+    await t.waitFor(() => assert.equal(accepted, true));
+    // The member returns to the tab: the poll's feed read no longer lists the Request, but the
+    // authorized Ride entry is not readable yet, so the accepted card (and its Open Ride) must stay.
+    t.act(() => {
+      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.ok(view.getByText("Hide details"));
+    assert.ok(view.getAllByText("Open Ride").length >= 1);
+    assert.equal(view.queryByText("YOUR RIDE · PASSENGER"), null);
+    // Once the entry is readable the card hands over to it.
+    activeReadable = true;
+    releaseActive();
+    await view.findByText("YOUR RIDE · PASSENGER");
+    await t.waitFor(() => assert.equal(view.queryByText("Hide details"), null));
+    assert.equal(view.getAllByText("Open Ride").length, 1);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("a changed or signed-out account never sees the previous account's Active Rides", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
+  const original = globalThis.fetch;
+  let account = "account-a";
+  let releaseB: () => void = () => undefined;
+  const gateB = new Promise<void>((resolve) => (releaseB = resolve));
+  const activeCalls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.includes("/rides/communities/")) return json({ items: [], nextCursor: null });
+    activeCalls.push(`${account}:${url}`);
+    if (account === "account-b") await gateB;
+    if (url.includes("/mine/responses?")) return json({ items: [], nextCursor: null });
+    return json({
+      offers: { items: [], nextCursor: null },
+      requests: {
+        items: [
+          account === "account-a"
+            ? activeRequest("request-a", "Account A Destination")
+            : activeRequest("request-b", "Account B Destination"),
+        ],
+        nextCursor: null,
+      },
+      participations: { items: [], nextCursor: null },
+    });
+  };
+  const section = (accountId: string | null) =>
+    t.wrap(
+      t.React.createElement(
+        HoomaIdentityScope,
+        { accountId },
+        t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" }),
+      ),
+    );
+  try {
+    const view = t.render(section("account-a"));
+    await view.findByText("Account A Destination");
+
+    // The account changes: account A's Ride is gone in the very render that exposes the new identity,
+    // before any read for account B has completed.
+    account = "account-b";
+    view.rerender(section("account-b"));
+    assert.equal(view.queryByText("Account A Destination"), null);
+    assert.equal(view.queryByText("Account B Destination"), null);
+    releaseB();
+    await view.findByText("Account B Destination");
+
+    // Signing out drops the list immediately and makes no further active read.
+    const readsBeforeSignOut = activeCalls.length;
+    view.rerender(section(null));
+    assert.equal(view.queryByText("Account B Destination"), null);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(activeCalls.length, readsBeforeSignOut);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the page-depth safety cap shows a lower bound instead of a complete Active Rides count", async () => {
+  const t = await setup();
+  const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
+  const original = globalThis.fetch;
+  let truncatedFeed = true;
+  const activePages: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes("/banners/")) return json({ error: { message: "off" } }, 404);
+    if (url.pathname.endsWith("/mine/responses")) return json({ items: [], nextCursor: null });
+    if (url.searchParams.get("selection") !== "active")
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
+    const page = Number(url.searchParams.get("requestCursor") ?? "0");
+    activePages.push(String(page));
+    const last = !truncatedFeed && page >= 2;
+    return json({
+      offers: { items: [], nextCursor: null },
+      requests: {
+        items: [activeRequest(`request-${page}`, `Destination ${page}`)],
+        nextCursor: last ? null : String(page + 1),
+      },
+      participations: { items: [], nextCursor: null },
+    });
+  };
+  try {
+    const capped = t.render(t.wrap(t.React.createElement(RideMinePage)));
+    await capped.findByText("Active Rides");
+    // Ten pages are read, then the cap stops: the heading says "10+", never a bare "10".
+    await t.waitFor(() =>
+      assert.equal(
+        capped.container.querySelector(".ride-active-heading .ride-count-badge")?.textContent,
+        "10+",
+      ),
+    );
+    t.cleanup();
+
+    // A list that really ends inside the cap is a complete, exact count.
+    truncatedFeed = false;
+    activePages.length = 0;
+    const complete = t.render(t.wrap(t.React.createElement(RideMinePage)));
+    await complete.findByText("Active Rides");
+    await t.waitFor(() =>
+      assert.equal(
+        complete.container.querySelector(".ride-active-heading .ride-count-badge")?.textContent,
+        "3",
+      ),
+    );
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});

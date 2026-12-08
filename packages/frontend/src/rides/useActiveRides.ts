@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
+import { useIdentityScope } from "../identity-scope";
 import { createRideApi } from "./api";
 import { loadRideDiscoveryPages, startRideLifecycleRefresh } from "./ride-discovery-refresh";
 import { destinationLabel } from "./ride-view-model";
@@ -14,6 +15,7 @@ export interface ActiveRide {
   readonly href: string;
 }
 
+const NO_RIDES: readonly ActiveRide[] = [];
 const PAGE_SIZE = 50;
 /** Active Rides are few; the cap only bounds a runaway cursor (50 × 10 per role). */
 const MAX_PAGES = 10;
@@ -23,23 +25,40 @@ const MAX_PAGES = 10;
  * through the canonical page loader, so no Ride beyond the first page is silently omitted. The server
  * scopes both reads to the signed-in actor: a rejected driver or unrelated member receives nothing.
  *
+ * - The list belongs to the canonical account that read it: when the account changes or signs out the
+ *   previous member's Rides are discarded in the same render (never exposed to the new identity),
+ *   in-flight reads are invalidated, and nothing is read while signed out.
  * - An authorization failure (401/403) clears the list; other failures keep the last known one.
+ * - A signed-out identity has no Rides to read, so `refresh` settles true without a request.
+ * - `truncated` is true when the page-depth safety cap stopped the read, so counts must show "N+".
  * - Only the newest read may apply, and nothing applies after unmount or a transport change.
  * - `refresh` is stable and resolves true when the list was read, so callers can order dependent work.
  * - `poll: false` leaves refreshing to a page that already runs the Ride lifecycle refresh.
  */
 export function useActiveRides(options: { readonly poll?: boolean } = {}): {
   readonly rides: readonly ActiveRide[];
+  readonly truncated: boolean;
   readonly refresh: () => Promise<boolean>;
 } {
   const { poll = true } = options;
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const [rides, setRides] = useState<readonly ActiveRide[]>([]);
+  const scope = useIdentityScope();
+  const [read, setRead] = useState<{
+    readonly scope: string | null | undefined;
+    readonly rides: readonly ActiveRide[];
+    readonly truncated: boolean;
+  }>({ scope, rides: [], truncated: false });
   const generation = useRef(0);
+  const signedOut = scope === null;
+  const settle = useCallback(
+    (rides: readonly ActiveRide[], truncated: boolean) => setRead({ scope, rides, truncated }),
+    [scope],
+  );
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const current = ++generation.current;
+    if (signedOut) return true;
     try {
       const [mine, responses] = await Promise.all([
         loadRideDiscoveryPages(
@@ -84,23 +103,24 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
             ]
           : [],
       );
-      setRides(
+      settle(
         [...passenger, ...driver].sort(
           (left, right) => Date.parse(left.departureAt) - Date.parse(right.departureAt),
         ),
+        mine.nextCursor !== null || responses.nextCursor !== null,
       );
       return true;
     } catch (reason) {
       if (current !== generation.current) return false;
       // A signed-out or changed account must not keep showing the previous member's Rides.
       if (reason instanceof HoomaApiError && (reason.status === 401 || reason.status === 403))
-        setRides([]);
+        settle([], false);
       return false;
     }
-  }, [api]);
+  }, [api, settle, signedOut]);
 
   useEffect(() => {
-    setRides([]);
+    settle([], false);
     void refresh();
     const stop = poll
       ? startRideLifecycleRefresh(async () => void (await refresh()))
@@ -109,7 +129,13 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       generation.current++;
       stop();
     };
-  }, [poll, refresh]);
+  }, [poll, refresh, settle]);
 
-  return { rides, refresh };
+  // A read belongs to the account that made it; a different (or signed-out) identity sees nothing of it.
+  const current = read.scope === scope && !signedOut;
+  return {
+    rides: current ? read.rides : NO_RIDES,
+    truncated: current && read.truncated,
+    refresh,
+  };
 }

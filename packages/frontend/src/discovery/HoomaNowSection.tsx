@@ -350,15 +350,29 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
   const [error, setError] = useState("");
 
   const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides();
+  const refreshActiveRidesRef = useRef(refreshActiveRides);
+  refreshActiveRidesRef.current = refreshActiveRides;
 
   const visibleRideItems = useMemo(() => filterLiveRideItems(rideItems), [rideItems]);
+
+  // The items the member currently sees, so a read can tell which ones the server has just dropped.
+  const shownItems = useRef<readonly RideRequestCommunityFeedItem[]>([]);
+  shownItems.current = rideItems;
 
   const load = useCallback(
     async (showLoading = false) => {
       if (showLoading) setLoading(true);
       try {
         const response = await rideApi.listCommunityRequests(communityId, { limit: 30 });
-        setRideItems(filterLiveRideItems(response.items));
+        const live = filterLiveRideItems(response.items);
+        // Any read of this feed (poll, tab return, accept) may drop a Request that was just accepted.
+        // Such a card is replaced by the member's authorized Ride entry, so a vanished item is only
+        // dropped once that entry has been read; if it cannot be read the card stays until the next read.
+        const vanished = shownItems.current.filter(
+          (shown) => !live.some((item) => item.id === shown.id),
+        );
+        const settled = vanished.length === 0 || (await refreshActiveRidesRef.current());
+        setRideItems(settled ? live : [...live, ...filterLiveRideItems(vanished)]);
         setError("");
       } catch (reason) {
         setError(protectedError(reason, "Unable to load HOOMA NOW"));
