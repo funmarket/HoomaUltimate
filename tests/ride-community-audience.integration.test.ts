@@ -4,6 +4,8 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
+import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/infrastructure/ride-community-audience.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -336,6 +338,170 @@ test("ALL_CURRENT resolves exact current HOOMAs and lifecycle removes the same r
         false,
       );
     }
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    container.redis.close();
+    await db.rideRequestCommunityAudience.deleteMany({
+      where: { rideRequestId: { in: createdRideRequestIds } },
+    });
+    await db.rideRequest.deleteMany({ where: { id: { in: createdRideRequestIds } } });
+    await db.communityMembership.deleteMany({
+      where: { communityId: { in: createdCommunityIds } },
+    });
+    await db.community.deleteMany({ where: { id: { in: createdCommunityIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.telegramIdentity.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: createdUserIds } } });
+    await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
+  }
+});
+
+test("Community audience needs one shared targeted active HOOMA for feed, detail, Whistle and response", async () => {
+  const container = createContainer(config);
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = `ride_sh_${Date.now().toString(36)}`;
+  const createdUserIds: string[] = [];
+  const createdCommunityIds: string[] = [];
+  const createdRideRequestIds: string[] = [];
+
+  try {
+    const founder = await register(base, `${suffix}_founder`);
+    const requester = await register(base, `${suffix}_requester`);
+    const inA = await register(base, `${suffix}_ina`);
+    const inB = await register(base, `${suffix}_inb`);
+    const stranger = await register(base, `${suffix}_stranger`);
+    createdUserIds.push(founder.userId, requester.userId, inA.userId, inB.userId, stranger.userId);
+
+    const communityA = await createCommunity(base, founder.cookie, `${suffix} A`);
+    const communityB = await createCommunity(base, founder.cookie, `${suffix} B`);
+    createdCommunityIds.push(communityA.id, communityB.id);
+    await joinCommunity(base, requester.cookie, communityA.id);
+    await joinCommunity(base, requester.cookie, communityB.id);
+    await joinCommunity(base, inA.cookie, communityA.id);
+    await joinCommunity(base, inB.cookie, communityB.id);
+
+    const created = await createRideRequest(base, requester.cookie, `${suffix} request`, {
+      scope: "COMMUNITY",
+      selection: "ALL_CURRENT",
+    });
+    assert.equal(created.status, 201);
+    const rideRequest = (await created.json()) as { id: string };
+    createdRideRequestIds.push(rideRequest.id);
+
+    // A driver-selection Request accepts driver responses through the real submission path.
+    await db.rideRequest.update({
+      where: { id: rideRequest.id },
+      data: { matchDayLeg: "TO_GAME" },
+    });
+    const respond = (cookie: string) =>
+      fetch(`${base}/api/v1/rides/requests/${rideRequest.id}/responses`, {
+        method: "POST",
+        headers: headers(cookie),
+      });
+    const savedResponses = (driverUserId: string) =>
+      db.rideRequestDriverResponse.count({
+        where: { rideRequestId: rideRequest.id, driverUserId },
+      });
+
+    const whistle = (userId: string) =>
+      container.rideService.requireWhistleRead(userId, rideRequest.id).then(
+        () => true,
+        () => false,
+      );
+    const responseRule = async (userId: string) =>
+      (await db.rideRequest.findFirst({
+        where: communityRequestAudienceWhere({
+          viewerUserId: userId,
+          rideRequestId: rideRequest.id,
+        }),
+        select: { id: true },
+      })) !== null;
+    const detailStatus = async (cookie: string, communityId: string) =>
+      (
+        await fetch(`${base}/api/v1/rides/communities/${communityId}/requests/${rideRequest.id}`, {
+          headers: headers(cookie),
+        })
+      ).status;
+
+    // Each member reaches the Request through the one Community they share with the requester.
+    assert.equal(await detailStatus(inA.cookie, communityA.id), 200);
+    assert.equal(await detailStatus(inB.cookie, communityB.id), 200);
+    assert.equal(await whistle(inA.userId), true);
+    assert.equal(await whistle(inB.userId), true);
+    assert.equal(await responseRule(inA.userId), true);
+    // A driver sharing no Community with the requester is denied and nothing is saved; a member of a
+    // shared Community responds once.
+    assert.equal((await respond(stranger.cookie)).status, 403);
+    assert.equal(await savedResponses(stranger.userId), 0);
+    assert.equal((await respond(inB.cookie)).status, 201);
+    assert.equal(await savedResponses(inB.userId), 1);
+    // The Community interaction read enforces the actual viewer's membership itself.
+    const interactions = new PrismaRideCommunityInteractionRepository(db);
+    const interactionFor = (viewerUserId: string, communityId: string) =>
+      interactions.getActiveCommunityRequest({
+        viewerUserId,
+        communityId,
+        requestId: rideRequest.id,
+      });
+    assert.equal(
+      (await interactionFor(inB.userId, communityB.id))?.requesterUserId,
+      requester.userId,
+    );
+    assert.equal(await interactionFor(stranger.userId, communityB.id), null);
+    assert.equal(await interactionFor(inA.userId, communityB.id), null);
+    // Membership in a targeted Community the Request was not shared into is not access.
+    assert.equal(await detailStatus(inA.cookie, communityB.id), 404);
+    assert.equal(await whistle(stranger.userId), false);
+    assert.equal(await responseRule(stranger.userId), false);
+
+    // The requester leaves A but stays in targeted B: the A member shares no Community any more, so
+    // read, Whistle and response all deny (the previous Whistle/response rule still allowed them).
+    await db.communityMembership.updateMany({
+      where: { communityId: communityA.id, userId: requester.userId },
+      data: { leftAt: new Date() },
+    });
+    assert.equal(await detailStatus(inA.cookie, communityA.id), 404);
+    assert.equal((await communityRideIds(base, inA.cookie, communityA.id)).length, 0);
+    assert.equal(await whistle(inA.userId), false);
+    assert.equal(await responseRule(inA.userId), false);
+    assert.equal(await whistle(inB.userId), true);
+    assert.equal(await responseRule(inB.userId), true);
+    assert.equal((await respond(inA.cookie)).status, 403);
+    assert.equal(await savedResponses(inA.userId), 0);
+
+    // Viewer withdrawal from the shared Community removes access.
+    await db.communityMembership.updateMany({
+      where: { communityId: communityB.id, userId: inB.userId },
+      data: { leftAt: new Date() },
+    });
+    assert.equal(await whistle(inB.userId), false);
+    assert.equal(await responseRule(inB.userId), false);
+    await db.communityMembership.updateMany({
+      where: { communityId: communityB.id, userId: inB.userId },
+      data: { leftAt: null },
+    });
+    assert.equal(await whistle(inB.userId), true);
+
+    // An archived shared Community and an expired Request both close access.
+    await db.community.update({ where: { id: communityB.id }, data: { status: "ARCHIVED" } });
+    assert.equal(await whistle(inB.userId), false);
+    assert.equal(await responseRule(inB.userId), false);
+    await db.community.update({ where: { id: communityB.id }, data: { status: "ACTIVE" } });
+    assert.equal(await whistle(inB.userId), true);
+    await db.rideRequest.update({
+      where: { id: rideRequest.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal(await whistle(inB.userId), false);
+    assert.equal(await responseRule(inB.userId), false);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

@@ -24,13 +24,16 @@ function notificationDetail(
   item: UserNotificationItem,
   recovery: PasswordRecoveryCodeResponse | undefined,
   telegramRuntime: boolean,
+  recoveryResolved: boolean,
 ): string {
   if (item.type === "PASSWORD_RECOVERY") {
-    if (recovery) {
+    if (telegramRuntime && recovery && Date.parse(recovery.expiresAt) > Date.now()) {
       return `Recovery code: ${recovery.code} · Expires ${new Date(
         recovery.expiresAt,
       ).toLocaleTimeString()}`;
     }
+    if (recoveryResolved)
+      return "Recovery code hidden. Start a new password recovery request if needed.";
     return telegramRuntime
       ? "Tap to view your one-time Web password recovery code"
       : "Open HOOMA in Telegram to view your recovery code";
@@ -65,6 +68,7 @@ export function UserNotificationControl({
   const markReadInFlight = useRef(new Set<string>());
   const recoveryInFlight = useRef(new Set<string>());
   const recoveryResolved = useRef(new Set<string>());
+  const recoveryPresentationGeneration = useRef(0);
   const readConfirmed = useRef(new Set<string>());
   const [items, setItems] = useState<readonly UserNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -79,8 +83,48 @@ export function UserNotificationControl({
   itemsRef.current = items;
   const { anchorRef, popoverRef, style } = useAnchoredPopover({
     open,
-    onClose: () => setOpen(false),
+    onClose: closePanel,
   });
+
+  function clearRecoveryDisplay() {
+    recoveryPresentationGeneration.current += 1;
+    setRecoveryCodes({});
+  }
+
+  function closePanel() {
+    clearRecoveryDisplay();
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!telegramRuntime) clearRecoveryDisplay();
+  }, [telegramRuntime]);
+
+  useEffect(() => {
+    const clearWhenHidden = () => {
+      if (document.visibilityState !== "visible") clearRecoveryDisplay();
+    };
+    document.addEventListener("visibilitychange", clearWhenHidden);
+    window.addEventListener("pagehide", clearRecoveryDisplay);
+    return () => {
+      document.removeEventListener("visibilitychange", clearWhenHidden);
+      window.removeEventListener("pagehide", clearRecoveryDisplay);
+    };
+  }, []);
+
+  useEffect(() => {
+    const expiries = Object.values(recoveryCodes).map((value) => Date.parse(value.expiresAt));
+    if (!expiries.length) return;
+    const expire = () => {
+      setRecoveryCodes((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([, value]) => Date.parse(value.expiresAt) > Date.now()),
+        ),
+      );
+    };
+    const timer = window.setTimeout(expire, Math.max(0, Math.min(...expiries) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [recoveryCodes]);
 
   async function load(generation = requestGeneration.current): Promise<void> {
     if (!enabled || generation !== requestGeneration.current) return;
@@ -225,13 +269,19 @@ export function UserNotificationControl({
       setActionError("Open HOOMA in Telegram to view this recovery code.");
       return;
     }
+    const presentationGeneration = recoveryPresentationGeneration.current;
     recoveryInFlight.current.add(item.id);
     try {
       const recovery = await api.identity.passwordRecoveryCodeFromNotification(item.id);
       if (generation !== requestGeneration.current) return;
       mutationGeneration.current += 1;
       recoveryResolved.current.add(item.id);
-      setRecoveryCodes((current) => ({ ...current, [item.id]: recovery }));
+      if (
+        presentationGeneration === recoveryPresentationGeneration.current &&
+        Date.parse(recovery.expiresAt) > Date.now()
+      ) {
+        setRecoveryCodes({ [item.id]: recovery });
+      }
       const wasUnread =
         item.readAt === null &&
         !readConfirmed.current.has(item.id) &&
@@ -246,9 +296,11 @@ export function UserNotificationControl({
         setUnreadCount((current) => Math.max(0, current - 1));
       }
       void load(generation);
-    } catch (reason) {
+    } catch {
       if (generation !== requestGeneration.current) return;
-      setActionError(reason instanceof Error ? reason.message : "Unable to open recovery code");
+      setActionError(
+        "Unable to open recovery code. Start a new password recovery request if needed.",
+      );
     } finally {
       recoveryInFlight.current.delete(item.id);
     }
@@ -265,7 +317,8 @@ export function UserNotificationControl({
         aria-expanded={open}
         onClick={() => {
           const opening = !open;
-          setOpen(opening);
+          if (opening) setOpen(true);
+          else closePanel();
           if (opening) void load();
         }}
       >
@@ -316,7 +369,14 @@ export function UserNotificationControl({
                   onClick={() => void selectNotification(item)}
                 >
                   <strong>{notificationTitle(item)}</strong>
-                  <span>{notificationDetail(item, recoveryCodes[item.id], telegramRuntime)}</span>
+                  <span>
+                    {notificationDetail(
+                      item,
+                      recoveryCodes[item.id],
+                      telegramRuntime,
+                      recoveryResolved.current.has(item.id),
+                    )}
+                  </span>
                 </button>
               ))
             ) : (
