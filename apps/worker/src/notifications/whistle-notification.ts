@@ -16,7 +16,7 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
           AND "authorUserId" = ${payload.actorUserId}
           AND "contextType"::text = ${payload.contextType}
           AND "contextId" = ${payload.contextId}
-          AND "expiresAt" > clock_timestamp()
+          AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')
         FOR SHARE
       `);
       if (!active) return;

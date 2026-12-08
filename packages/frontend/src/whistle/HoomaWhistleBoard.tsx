@@ -24,11 +24,10 @@ type WhistleBoardProps = {
 function resetLabel(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
-    ? "00:00 UTC"
+    ? "Local midnight"
     : new Intl.DateTimeFormat(undefined, {
         hour: "2-digit",
         minute: "2-digit",
-        timeZone: "UTC",
         timeZoneName: "short",
       }).format(date);
 }
@@ -117,8 +116,9 @@ function WhistleBoard({
         </span>
       </div>
       <p className="whistle-rule">
-        33 graphemes per Whistle. Every member starts fresh with 11 at 00:00 UTC. Today&apos;s
-        Whistles disappear at the same reset.
+        33 graphemes per Whistle. Your 11 daily Whistles reset at local midnight. Each message
+        expires at its sender&apos;s next local midnight. Available Whistles disappear at the same
+        reset.
       </p>
       {feed.resetsAt ? (
         <small className="muted">Next reset: {resetLabel(feed.resetsAt)}</small>

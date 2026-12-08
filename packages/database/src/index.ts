@@ -40,3 +40,5 @@ export async function disconnectDatabase(): Promise<void> {
   await singleton.$disconnect();
   singleton = undefined;
 }
+
+export { utcTimestamp } from "./utc-timestamp.js";

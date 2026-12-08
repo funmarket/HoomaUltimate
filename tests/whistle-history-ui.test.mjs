@@ -38,12 +38,8 @@ test("Community/Event/Athletes/Ride and direct Whistle surfaces expose the share
   assert.match(controller, /mergeOlderWhistlePage\(previous, next\)/);
 });
 
-test("client history drops previous-day bodies when the UTC reset changes", () => {
-  assert.match(history, /crossedUtcReset/);
-  assert.match(history, /current\.resetsAt !== incoming\.resetsAt/);
-  assert.match(
-    history,
-    /if \(!current\.items\.length \|\| crossedUtcReset\(current, incoming\)\) return incoming/,
-  );
-  assert.match(history, /if \(crossedUtcReset\(current, incoming\)\) return incoming/);
+test("client history expires individual messages independently of quota reset", () => {
+  assert.doesNotMatch(history, /crossedUtcReset/);
+  assert.match(history, /Date.parse\(item.expiresAt\) > now/);
+  assert.match(controller, /feed.items.map\(\(item\) => item.expiresAt\)/);
 });

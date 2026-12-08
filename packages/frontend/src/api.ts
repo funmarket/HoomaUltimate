@@ -115,6 +115,7 @@ export type WhistleListItem = {
   };
 };
 export type WhistleList = {
+  serverNow?: string;
   items: WhistleListItem[];
   remainingToday: number;
   resetsAt: string;

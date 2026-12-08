@@ -1,3 +1,4 @@
+import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
 import type { ApiConfig } from "@hooma/config";
@@ -526,6 +527,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideService,
     rideRequestResponseService,
     whistleBoard,
+    requestDeviceTimeZone,
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
   const discoveryService = new DiscoveryService(discoveryRepository);

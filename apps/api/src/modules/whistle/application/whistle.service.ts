@@ -1,3 +1,4 @@
+import { nextLocalMidnight } from "@hooma/domain/time";
 import { randomUUID } from "node:crypto";
 import type { WhistleBoardQuery, WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -28,10 +29,6 @@ function graphemeCount(value: string): number {
   return Array.from(segmenter.segment(value)).length;
 }
 
-function dayKey(now: Date): string {
-  return now.toISOString().slice(0, 10);
-}
-
 function encodeListCursor(row: WhistleMetadataRecord): string {
   return Buffer.from(JSON.stringify([row.createdAt.toISOString(), row.id])).toString("base64url");
 }
@@ -57,10 +54,6 @@ function decodeListCursor(value: string | undefined): WhistleListCursor | undefi
   }
 }
 
-export function nextUtcMidnight(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-}
-
 type ContextAuthorization = { readonly notificationRecipientUserId?: string };
 
 export type WhistleListItem = {
@@ -73,6 +66,7 @@ export type WhistleListItem = {
 };
 
 export type WhistleListResult = {
+  serverNow: string;
   items: WhistleListItem[];
   remainingToday: number;
   resetsAt: string;
@@ -91,6 +85,7 @@ export class WhistleService {
     private readonly rides?: RideWhistleAccessAuthorizer,
     private readonly rideResponses?: RideRequestResponseWhistleAuthorizer,
     private readonly board?: WhistleBoardService,
+    private readonly deviceTimeZone: () => string | undefined = () => undefined,
   ) {}
 
   listBoard(userId: string, query: WhistleBoardQuery) {
@@ -351,7 +346,6 @@ export class WhistleService {
     encodedCursor?: string,
   ): Promise<WhistleListResult> {
     const now = new Date();
-    const resetsAt = nextUtcMidnight(now);
     const cursor = decodeListCursor(encodedCursor);
     const rows = await this.repository.listActive(
       contextType,
@@ -362,12 +356,13 @@ export class WhistleService {
     );
     const hasMore = rows.length > LIST_PAGE_SIZE;
     const pageRows = rows.slice(0, LIST_PAGE_SIZE);
-    const [bodies, used] = await Promise.all([
+    const [bodies, quota] = await Promise.all([
       this.transientStore.getBodies(pageRows.map((row) => row.id)),
-      this.repository.quotaUsed(userId, dayKey(now)),
+      this.repository.quota(userId, now, this.deviceTimeZone()),
     ]);
 
     return {
+      serverNow: now.toISOString(),
       items: pageRows.flatMap((row) => {
         const body = bodies.get(row.id);
         if (body === undefined) return [];
@@ -382,8 +377,8 @@ export class WhistleService {
           },
         ];
       }),
-      remainingToday: Math.max(0, DAILY_LIMIT - used),
-      resetsAt: resetsAt.toISOString(),
+      remainingToday: Math.max(0, DAILY_LIMIT - quota.used),
+      resetsAt: quota.resetsAt.toISOString(),
       nextCursor:
         hasMore && pageRows.length ? encodeListCursor(pageRows[pageRows.length - 1]!) : null,
     };
@@ -404,13 +399,13 @@ export class WhistleService {
     }
 
     const now = new Date();
-    const expiresAt = nextUtcMidnight(now);
-    const expiresInMilliseconds = expiresAt.getTime() - now.getTime();
+    const quota = await this.repository.quota(userId, now, this.deviceTimeZone());
+    const expiresAt = nextLocalMidnight(now, quota.timeZone);
     const id = randomUUID();
 
-    await this.transientStore.putBody(id, body, expiresInMilliseconds);
+    await this.transientStore.putBody(id, body, expiresAt);
     // A transaction error can have an ambiguous commit outcome. Never compensate
-    // by deleting this body; unreferenced Redis bodies expire at the UTC boundary.
+    // by deleting this body; unreferenced Redis bodies expire at their original expiry.
     const metadata = await this.repository.createWithDailyQuota({
       id,
       authorUserId: userId,
@@ -418,7 +413,7 @@ export class WhistleService {
       contextId,
       createdAt: now,
       expiresAt,
-      dayKey: dayKey(now),
+      timeZone: quota.timeZone,
       dailyLimit: DAILY_LIMIT,
       ...(notification.recipientUserId &&
       notification.recipientUserId !== userId &&
@@ -442,7 +437,7 @@ export class WhistleService {
         author: metadata.author,
       },
       remainingToday: Math.max(0, DAILY_LIMIT - metadata.quotaUsed),
-      resetsAt: expiresAt.toISOString(),
+      resetsAt: metadata.resetsAt.toISOString(),
     };
   }
 }

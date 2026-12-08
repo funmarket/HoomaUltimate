@@ -643,7 +643,7 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
     contextId: [actor.id, recipient.id].sort().join(":"),
     createdAt: now,
     expiresAt: new Date(nextUtcMidnight(now.toISOString())),
-    dayKey: now.toISOString().slice(0, 10),
+    timeZone: "UTC",
     dailyLimit: 11,
     notificationRecipientUserId: recipient.id,
   };
@@ -663,7 +663,7 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
       /intent write failed/,
     );
     assert.equal(await db.whistleMetadata.count({ where: { authorUserId: actor.id } }), 0);
-    assert.equal(await repository.quotaUsed(actor.id, input.dayKey), 0);
+    assert.equal((await repository.quota(actor.id, now, "UTC")).used, 0);
     const committed = await repository.createWithDailyQuota(input);
     assert.equal(committed?.quotaUsed, 1);
     const concurrent = await Promise.all(
@@ -672,7 +672,7 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
       ),
     );
     assert.equal(concurrent.filter(Boolean).length, 10);
-    assert.equal(await repository.quotaUsed(actor.id, input.dayKey), 11);
+    assert.equal((await repository.quota(actor.id, now, "UTC")).used, 11);
     assert.equal(
       await db.outboxEvent.count({
         where: {
@@ -692,7 +692,7 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
         notificationRecipientUserId: actor.id,
       }),
     );
-    assert.equal(await repository.quotaUsed(recipient.id, input.dayKey), 0);
+    assert.equal((await repository.quota(recipient.id, now, "UTC")).used, 0);
     for (const contextType of ["RIDE_PARTICIPATION", "RIDE_REQUEST_RESPONSE"] as const) {
       assert.ok(
         await repository.createWithDailyQuota({

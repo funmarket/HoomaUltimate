@@ -36,6 +36,11 @@ export function useWhistleConversation({
   const olderPending = useRef(false);
   const sendPending = useRef(false);
   const readVersion = useRef(0);
+  const serverClock = useRef<{ at: number; received: number } | null>(null);
+  const conversationNow = useCallback(() => {
+    const clock = serverClock.current;
+    return clock ? clock.at + performance.now() - clock.received : Date.now();
+  }, []);
 
   const handleError = useCallback(
     (reason: unknown, fallback: string) => {
@@ -61,6 +66,12 @@ export function useWhistleConversation({
         .then(() => list())
         .then((next) => {
           if (current !== generation.current || version !== readVersion.current) return;
+          const at = Date.parse(next.serverNow ?? "");
+          if (Number.isFinite(at))
+            serverClock.current = {
+              at: serverClock.current ? Math.max(at, conversationNow()) : at,
+              received: performance.now(),
+            };
           setFeed((previous) => mergeNewestWhistlePage(previous, next));
           setAuthorized(true);
           setError("");
@@ -77,10 +88,11 @@ export function useWhistleConversation({
       listRequest.current = request;
       return request;
     },
-    [enabled, handleError, list],
+    [enabled, handleError, list, conversationNow],
   );
 
   useLayoutEffect(() => {
+    serverClock.current = null;
     setFeed(emptyWhistleList());
     setBody("");
     setError("");
@@ -98,21 +110,27 @@ export function useWhistleConversation({
   }, [enabled, initiallyAuthorized, load, send]);
 
   useEffect(() => {
-    if (!enabled || !feed.resetsAt) return;
-    const delay = Date.parse(feed.resetsAt) - Date.now();
+    if (!enabled) return;
+    const boundaries = [feed.resetsAt, ...feed.items.map((item) => item.expiresAt)]
+      .map(Date.parse)
+      .filter((value) => Number.isFinite(value) && value > conversationNow());
+    if (!boundaries.length) return;
+    const delay = Math.min(...boundaries) - conversationNow();
     if (!Number.isFinite(delay)) return;
     const timer = setTimeout(
       () => {
         readVersion.current += 1;
         listRequest.current = null;
-        setFeed(emptyWhistleList());
-        setBody("");
+        setFeed((previous) => ({
+          ...previous,
+          items: previous.items.filter((item) => Date.parse(item.expiresAt) > conversationNow()),
+        }));
         void load(true);
       },
       Math.max(0, delay),
     );
     return () => clearTimeout(timer);
-  }, [enabled, feed.resetsAt, load]);
+  }, [enabled, feed.resetsAt, feed.items, load, conversationNow]);
 
   const hasActivity = feed.items.length > 0;
   useEffect(() => {

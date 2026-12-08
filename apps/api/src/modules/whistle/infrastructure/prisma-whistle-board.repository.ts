@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { utcTimestamp, Prisma, type PrismaClient } from "@hooma/database";
 import type { WhistleBoardReaders } from "../application/whistle-board-readers.js";
 import {
   boardContextKey,
@@ -41,9 +41,8 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
       )
       .map(({ key }) => JSON.parse(key) as [WhistleContextType, string]);
 
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const active = Prisma.sql`m."expiresAt" > ${now}
-      AND m."createdAt" >= ${since} AND m."createdAt" <= ${through}`;
+    const active = Prisma.sql`m."expiresAt" > ${utcTimestamp(now)}
+      AND m."createdAt" <= ${utcTimestamp(through)}`;
     const scoped = [];
     if (scope.length) {
       scoped.push(Prisma.sql`
@@ -90,7 +89,7 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
     const boundary = cursor
       ? Prisma.sql`WHERE (activity."createdAt", activity."id")
           ${cursor.resume ? Prisma.sql`<=` : Prisma.sql`<`}
-          (${cursor.before.createdAt}, ${cursor.before.id})`
+          (${utcTimestamp(cursor.before.createdAt)}, ${cursor.before.id})`
       : Prisma.empty;
     const rows = await this.db.$queryRaw<WhistleMetadataRecord[]>(Prisma.sql`
       SELECT activity.* FROM (${Prisma.join(
@@ -116,7 +115,6 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
     limit: number,
   ) {
     if (!requests.length) return Promise.resolve([]);
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const anchors = requests.map(({ row, before }) => [
       row.contextType,
       row.contextId,
@@ -130,7 +128,7 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
         SELECT m.* FROM "WhistleMetadata" m
         WHERE m."contextType" = (context.anchor->>0)::"WhistleContextType"
           AND m."contextId" = context.anchor->>1
-          AND m."expiresAt" > ${now} AND m."createdAt" >= ${since}
+          AND m."expiresAt" > ${utcTimestamp(now)}
           AND (m."createdAt", m."id") < ((context.anchor->>2)::timestamp, context.anchor->>3)
         ORDER BY m."createdAt" DESC, m."id" DESC LIMIT ${limit}
       ) older
@@ -221,7 +219,7 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
       put("RIDE", request.id, {
         category: "drive",
         label: "Ride request",
-        canReply: request.requesterUserId !== userId,
+        canReply: true,
       });
     for (const seat of seats)
       put("RIDE_PARTICIPATION", seat.id, {

@@ -88,8 +88,6 @@ export class WhistleBoardService {
     if (cursor === null) throw new WhistleBoardError();
     const now = new Date();
     const through = cursor?.through ?? now;
-    if (through.toISOString().slice(0, 10) !== now.toISOString().slice(0, 10))
-      return { items: [], nextCursor: null };
 
     const { rows, contexts } = await this.repository.listActivity(
       userId,

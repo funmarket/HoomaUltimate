@@ -404,6 +404,7 @@ model User {
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
+  whistleQuota                  WhistleQuota?
   whistlesAuthored              WhistleMetadata[]
   notificationsReceived         UserNotification[]            @relation("UserNotificationRecipient")
   notificationsActed            UserNotification[]            @relation("UserNotificationActor")
@@ -1423,6 +1424,14 @@ model RideOfferWaypoint {
   @@unique([rideOfferId, sequence])
   @@index([rideOfferId, sequence])
   @@index([placeId])
+}
+
+model WhistleQuota {
+  userId   String   @id
+  timeZone String
+  used     Int      @default(0)
+  resetsAt DateTime
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model WhistleMetadata {

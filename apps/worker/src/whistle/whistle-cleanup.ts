@@ -1,5 +1,5 @@
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { utcTimestamp, Prisma, type PrismaClient } from "@hooma/database";
 
 const DEFAULT_BATCH_SIZE = 500;
 
@@ -15,14 +15,11 @@ export async function cleanupExpiredWhistles(
   batchSize = DEFAULT_BATCH_SIZE,
 ): Promise<WhistleCleanupResult> {
   const boundedBatchSize = Math.max(1, Math.min(1_000, Math.trunc(batchSize)));
-  const firstOfUtcDay = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
   const deleted = await database.$executeRaw(Prisma.sql`
     WITH expired AS MATERIALIZED (
       SELECT "id"
       FROM "WhistleMetadata"
-      WHERE "expiresAt" <= ${now}
+      WHERE "expiresAt" <= ${utcTimestamp(now)}
       ORDER BY "expiresAt" ASC, "id" ASC
       LIMIT ${boundedBatchSize}
       FOR UPDATE SKIP LOCKED
@@ -30,7 +27,6 @@ export async function cleanupExpiredWhistles(
     old_notices AS MATERIALIZED (
       SELECT n."id" FROM "UserNotification" n
       WHERE n."type" IN ('RIDE_WHISTLE', 'DIRECT_USER_WHISTLE')
-        AND n."createdAt" < ${firstOfUtcDay}
         AND NOT EXISTS (
           SELECT 1 FROM "WhistleMetadata" w WHERE w."id" = n."whistleId"
         )
@@ -39,7 +35,6 @@ export async function cleanupExpiredWhistles(
     old_intents AS MATERIALIZED (
       SELECT e."id" FROM "OutboxEvent" e
       WHERE e."topic" = ${WHISTLE_NOTIFICATION_REQUESTED_TOPIC}
-        AND e."createdAt" < ${firstOfUtcDay}
         AND NOT EXISTS (
           SELECT 1 FROM "WhistleMetadata" w WHERE w."id" = e."payload"->>'whistleId'
         )
