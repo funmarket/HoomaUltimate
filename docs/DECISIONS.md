@@ -598,9 +598,13 @@ public approved-Pitch venue read and a member-only routing read). Routing is boo
 provider, so no distance or duration is shown or estimated and the UI states that directions are
 unavailable; metrics appear only when a provider returns a real route. The GPS-first journey is
 offered only to a signed-in viewer (the session is checked only when routing is available), so a
-guest is never asked for location merely to receive a 401. No geocoding, location permission,
-provider key, tile proxy, Place/Pitch API or database change, or new domain owner is included in
-that slice. Ride was outside this original decision; the later Ride extension is specified below.
+guest is never asked for location merely to receive a 401. Historical scope: the original Place
+map slice excluded geocoding, location permission, provider keys, a tile proxy, Place/Pitch API or
+database changes and a new domain owner; those exclusions describe that slice only and are
+superseded for Pitch detail by the Pitch directions extension above, which adds the two Pitch-owned
+directions reads and the shared GPS-first journey but still adds no provider key, tile proxy,
+database change or new domain owner. Ride was outside this original decision; the later Ride
+extension is specified below.
 
 **Reason:** Add useful in-page venue context while retaining canonical Places ownership, existing
 directions, shared Web/Telegram presentation and current Ride privacy boundaries.
