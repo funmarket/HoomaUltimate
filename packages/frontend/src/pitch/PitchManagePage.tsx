@@ -5,7 +5,6 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchPhotoManager } from "./PitchPhotoManager";
-import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
 import { PitchResourceManager } from "./PitchResourceManager";
 import { PitchSetupChecklist } from "./PitchSetupChecklist";
 import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
@@ -84,8 +83,11 @@ export function PitchManagePage() {
               <h2>{management.place.name}</h2>
               {approved ? (
                 <>
-                  <strong>{priceLabel(approved.hourlyRateMinor, approved.currency)}</strong>
                   {approved.summary ? <p>{approved.summary}</p> : null}
+                  <p className="muted">
+                    Customers see the lowest price among your fields. Set each field&apos;s rate in
+                    Pitch resources below; edit the public description from the Pitch page.
+                  </p>
                 </>
               ) : (
                 <p className="muted">No approved Pitch rental profile is currently public.</p>
@@ -129,27 +131,18 @@ export function PitchManagePage() {
               </p>
             )}
 
-            {approved ? (
-              management.verifiedOwnership ? (
-                <PitchOperationalProfileEditor
-                  key={approved.id}
-                  placeId={management.place.id}
-                  profile={approved}
-                  reviewPending={Boolean(pending)}
-                  onSaved={loadManagement}
-                />
-              ) : (
-                <p className="muted">
-                  Platform admin access is view-only for verified-owner Pitch operations.
-                </p>
-              )
-            ) : (
+            {approved && !management.verifiedOwnership ? (
+              <p className="muted">
+                Platform admin access is view-only for verified-owner Pitch operations.
+              </p>
+            ) : null}
+            {!approved ? (
               <PitchCapabilityOnboarding
                 key={pending?.id ?? "initial-pitch-capability"}
                 management={management}
                 onSubmitted={loadManagement}
               />
-            )}
+            ) : null}
             {approved ? (
               <PitchSetupChecklist
                 key={management.place.id}

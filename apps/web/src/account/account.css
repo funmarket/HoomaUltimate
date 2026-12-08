@@ -387,6 +387,29 @@
   color: var(--hooma-palette-muted);
   font-size: 13px;
 }
+.hooma-notification-refresh {
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  padding: 8px;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.hooma-notification-refresh:hover:not(:disabled),
+.hooma-notification-refresh:focus-visible {
+  background: var(--hooma-palette-raised);
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+.hooma-notification-refresh:disabled {
+  cursor: not-allowed;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  border-color: var(--hooma-palette-outline);
+}
 .hooma-notification-list {
   flex: 1;
   min-height: 0;

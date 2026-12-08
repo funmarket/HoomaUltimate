@@ -104,6 +104,8 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
       ],
       startingRate: { amountMinor: 10_500, currency: "TND" },
     });
+    // Field pricing never rewrites the retained legacy venue-wide column (historical data).
+    assert.equal(publicPitch?.hourlyRateMinor, 40_000);
     await assert.rejects(
       db.pitchResource.update({
         where: { id: resource.id },

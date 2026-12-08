@@ -64,7 +64,7 @@ export function PitchCapabilityOnboarding({
         <h2>{management.place.name}</h2>
         <p className="muted">
           The first Pitch capability is reviewed by App Admin before it can appear publicly. Contact
-          details come from the Place.
+          details come from the Place. After approval, set each field's price under Pitch resources.
         </p>
       </div>
 

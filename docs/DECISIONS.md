@@ -677,3 +677,17 @@ reservation facts public, and connect calendar selection to the existing booking
 Presentation follows the same ownership. Each specialized shortcut (Match Day Ride, HOOMA Places, Pick Me Up, On My Way) names its own journey section, with its direction choice first, and does not wrap its fields in the generic TRIP section. Ordinary Request a Ride and Offer Seats forms render no TRIP heading. The generic Matchday/Anywhere Ride-type selector is obsolete under the Product Owner's clarification and is not shown on any create form; the stored context of a scoped or shortcut link is preserved, and an ordinary create defaults to GENERAL. The lower sections (passengers or seats, compensation, audience, details and submission) are shared by every shortcut and are not duplicated inside each one.
 
 **Reason:** Different travel intentions need different defaults and validation, not different transportation engines. One canonical Ride owner keeps authorization, lifecycle, privacy, compensation and persistence in one place and avoids duplicate sources of truth as shortcuts are added.
+
+## ADR-073 — Field pricing is the only editable Pitch price; the venue-wide rate is retained history
+
+**Decision:** After a Pitch capability is approved, the only price an owner edits is per-field
+pricing (base rate, currency and peak rules on each Pitch resource). The public "from" price is
+derived from active field pricing; with no priced field the public surface says rates are being
+set. The venue-wide `PlaceCapability.hourlyRateMinor/currency` remains a retained column: the first
+application still submits it for App Admin review (it stays required for approval) and it is kept
+as submission history, but no approved-owner UI edits it and no public surface presents it. The
+legacy `PATCH /pitch/:placeId/manage` compatibility route is unchanged and unused by the web app.
+
+**Reason:** Quotes, bookings, calendars and search charge field pricing only, so editing or showing
+a venue-wide rate let owners change a price customers were never charged. Removing the column and
+the approval requirement is a separate migration that needs its own approval.

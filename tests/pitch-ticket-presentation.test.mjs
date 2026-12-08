@@ -37,12 +37,12 @@ test("Pitch ticket presents the canonical hourly rental rate without fallback pr
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
   const pricing = source("packages/frontend/src/pitch/pricing.ts");
 
-  assert.match(ticket, /formatPitchHourlyRate\(item\.hourlyRateMinor, item\.currency\)/);
-  assert.match(ticket, /HOURLY RATE/);
-  assert.match(ticket, /item\.currency/);
+  // Field pricing is the only public price; the legacy venue-wide rate is never presented.
+  assert.doesNotMatch(ticket, /item\.hourlyRateMinor/);
+  assert.doesNotMatch(ticket, /HOURLY RATE/);
   assert.match(ticket, /"\/ hour"/);
   assert.match(ticket, /resourcePricing\?\.startingRate/);
-  assert.match(ticket, /"FROM RATE"/);
+  assert.match(ticket, /FROM RATE/);
   assert.match(ticket, /"Rates being set"/);
   assert.match(ticket, /FULL PITCH RENTAL/);
   assert.doesNotMatch(ticket, /hasHourlyRate/);
