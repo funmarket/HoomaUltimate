@@ -1036,6 +1036,14 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         await tx.rideRequestCommunityAudience.deleteMany({ where: { rideRequestId } });
       }
 
+      if (input.pickupLocation !== undefined) {
+        // A changed saved pickup invalidates any earlier consent: the owner must share the new one.
+        await tx.rideRequestDriverResponse.updateMany({
+          where: { rideRequestId, meetingPointSharedAt: { not: null } },
+          data: { meetingPointSharedAt: null },
+        });
+      }
+
       const updated = await tx.rideRequest.update({
         where: { id: rideRequestId },
         data: {
@@ -1105,6 +1113,12 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         where: { id: rideRequestId, status: current.status },
         data: { status },
         select: ownerRideRequestSelect,
+      });
+      // Every transition out of MATCHED (cancel, expiry, completion) ends the selected driver's access
+      // to the private pickup. Cleared in the same transaction so no stale consent survives.
+      await tx.rideRequestDriverResponse.updateMany({
+        where: { rideRequestId, meetingPointSharedAt: { not: null } },
+        data: { meetingPointSharedAt: null },
       });
 
       return serializeOwnerRideRequest(updated);

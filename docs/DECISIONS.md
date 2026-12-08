@@ -622,10 +622,10 @@ request coordinates are owner-only. The existing public map-preview image remain
 public destination map location (one shared resolver; Event PUBLISHED/COMPLETED, approved
 non-archived Place, or confirmed custom destination) for the public, Community-audience and owner
 views. Exact private pickup coordinates, private GPS and route geometry are never projected to
-anyone but the owner, and no route, distance or ETA is invented. Open dependencies recorded, not
-resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5), and an
-explicit owner-shared meeting point for the selected driver (CF-7) needs a persistent share state
-and permission contract; the restrictive policy (drivers never see the private pickup) is retained.
+anyone but the owner, and no route, distance or ETA is invented. Open dependency recorded, not
+resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5). The explicit
+owner-shared meeting point for the selected driver (CF-7) is implemented as owner consent on the existing `RideRequestDriverResponse` record (`meetingPointSharedAt`, no new table, renderer or
+routing mechanism); without that consent the restrictive policy (drivers never see the private pickup) holds.
 Event and Place eligibility predicates are shared with the Offer reader in one Ride-owned module; a
 Request additionally never projects the venue of a private Play event; the Offer public map-location read now applies the same shared rule (venue, coordinates and venue-derived search text withheld), aligning Offer geography with canonical Event visibility. Each single Request detail
 read runs in one RepeatableRead snapshot because Prisma loads the Event/Place relations in separate
@@ -748,3 +748,9 @@ of P5.
 
 **Reason:** The time zone is a fact the system can detect; asking for it adds friction and errors,
 while treating the viewer's device as the booking authority would break bookings across countries.
+
+## ADR-075 — Selected-driver pickup sharing is owner consent on the existing response record
+
+The Request owner's explicit consent to show the saved private pickup to the selected driver is one nullable column, `RideRequestDriverResponse.meetingPointSharedAt`, not a new table, renderer or routing mechanism. Consent is set and cleared only by the owner under the Request row lock, only for the live selection (response `ACCEPTED`, Request `MATCHED`) with a saved pickup, and is cleared in the same transaction as every status transition and every saved-pickup write. The Worker never expires a `MATCHED` Request with an `ACCEPTED` response and an `OPEN` Request cannot hold consent, so expiry cannot leave stale consent; reads additionally require selection liveness, so a stale value could not be read even if one existed. The driver's open coordination card re-reads authorization through the existing Ride lifecycle refresh (30 s and on becoming visible), and a pickup is cleared from the screen when a re-read starts and when it fails.
+
+Deployment order and compatibility. The migration (`20261208120000_ride_request_meeting_point_share`) is a single additive nullable `ADD COLUMN` with no default, backfill, index or rewrite; it takes a brief metadata lock only. Order: (1) apply the migration, (2) deploy the API and Worker, (3) deploy the web/Telegram front end. The new API reads the column in every driver-response query, so it must not run before the migration. The previous API ignores the column and keeps working against the migrated database, so a rollback of API or front end needs no schema change and the column can stay. A new front end against an old API sees no `meetingPointShared`/`sharedPickup` (treated as not shared) and the share endpoints would be absent, so the API deploys first. Existing rows stay not shared; no consent is inferred from earlier acceptances. Applying the migration to any hosted environment still requires Product Owner authorization.

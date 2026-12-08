@@ -35,6 +35,7 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
         status: "OFFERED",
         createdAt: at,
         respondedAt: null,
+        meetingPointShared: false,
       };
       stored.set(driverUserId, response);
       return response;
@@ -63,6 +64,7 @@ test("the response state offers a lift only to eligible drivers and returns a sa
     requestedDepartureAt: null,
     matchDayLeg: null,
     endpointPolicy: null,
+    sharedPickup: null,
   });
 });
 
@@ -86,7 +88,9 @@ test("the selected driver's state is live only while the Request is MATCHED, wha
       status: "ACCEPTED",
       createdAt: at,
       respondedAt: at,
+      meetingPointShared: true,
     });
+    responses.getSharedPickup = async () => ({ label: "Pickup", latitude: 1, longitude: 2 });
     return fixture.service.getMyResponseState("driver-1", "request-1");
   };
   const past = new Date(Date.now() - 60_000);
@@ -97,13 +101,47 @@ test("the selected driver's state is live only while the Request is MATCHED, wha
   // And the direction enums only (no pickup, place or event), so the card can name the Request type.
   assert.equal(live.matchDayLeg, "TO_GAME");
   assert.equal(live.endpointPolicy, null);
+  assert.deepEqual(live.sharedPickup, { label: "Pickup", latitude: 1, longitude: 2 });
   for (const status of ["COMPLETED", "CANCELLED", "EXPIRED"] as const) {
     const closed = await accepted(status, past);
     assert.equal(closed.selectionLive, false, status);
     assert.equal(closed.requestedDepartureAt, null, status);
     assert.equal(closed.matchDayLeg, null, status);
     assert.equal(closed.endpointPolicy, null, status);
+    // A closed selection never carries the pickup, even if a stale consent were still stored.
+    assert.equal(closed.sharedPickup, null, status);
   }
+});
+
+test("the owner shares and revokes through the repository with the authenticated actor only", async () => {
+  const calls: unknown[] = [];
+  const responses = {
+    setMeetingPointShared: async (input: unknown) => {
+      calls.push(input);
+      return {} as RideRequestResponse;
+    },
+  } as unknown as RideRequestResponseRepository;
+  const service = new RideRequestResponseService(
+    responses,
+    {} as RideRequestRepository,
+    {} as UserPresentationReader,
+  );
+  await service.shareMeetingPoint("owner-1", "request-1", "response-1");
+  await service.revokeMeetingPoint("owner-1", "request-1", "response-1");
+  assert.deepEqual(calls, [
+    {
+      rideRequestId: "request-1",
+      responseId: "response-1",
+      requesterUserId: "owner-1",
+      shared: true,
+    },
+    {
+      rideRequestId: "request-1",
+      responseId: "response-1",
+      requesterUserId: "owner-1",
+      shared: false,
+    },
+  ]);
 });
 
 test("the private Whistle opens only through the repository's live-selection decision", async () => {

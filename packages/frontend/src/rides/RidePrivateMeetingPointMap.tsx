@@ -4,7 +4,7 @@ import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 export function RidePrivateMeetingPointMap({
   meetingPoint,
 }: {
-  readonly meetingPoint: RideMeetingPoint;
+  readonly meetingPoint: Pick<RideMeetingPoint, "label" | "latitude" | "longitude">;
 }) {
   if (meetingPoint.latitude === null || meetingPoint.longitude === null) {
     return <p className="osm-map-message">Map unavailable until coordinates are shared.</p>;

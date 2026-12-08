@@ -12,7 +12,7 @@ Product name: **HOOMA**
 
 This file defines the architecture HOOMA must preserve as it grows. It is not a feature-status ledger, implementation queue, compatibility contract with older HOOMA code, or permission to carry known structural debt into `main`.
 
-Older/live HOOMA repositories are read-only donors. They may inform proven behavior and visuals, but never become runtime, schema, migration, authentication, or architecture authority.
+Older HOOMA codebases are no longer active behavioral or visual donors (`AGENTS.md` §0). Current HOOMA source, these governing documents and the latest adopted owner decisions are the authority; historical material must never become runtime, schema, migration, authentication, or architecture authority.
 
 ---
 
@@ -282,6 +282,8 @@ A module called `shared`, `common`, `management`, `platform`, or `utils` is not 
 
 A script must be single-purpose and bounded. Do not create a giant migration/repair/normalization script that changes independent domains together.
 
+This rule is about ownership, not about the number of deployables. HOOMA is a modular monolith: one API, one Worker and one Web application hold many owned domain modules, kept apart by one-way dependencies and narrow ports. Splitting a domain into its own deployable is not required to satisfy this rule and is not a goal in itself.
+
 When a file begins accumulating unrelated responsibilities, stop and split at the authoritative domain boundary before adding more behavior.
 
 This rule exists for scalability and user experience as well as code cleanliness: unrelated products must not be forced to load, lock, validate, cache, query, or rerender together when the user is using one flow.
@@ -358,7 +360,7 @@ ADR-050 explicitly unfreezes durable Ride and Requests vertical slices. Rides ow
 
 Driver responses to driver-selection Requests (Match Day Ride, HOOMA Places, Pick Me Up) live in their own Ride files: `packages/contracts/src/ride-request-responses.ts`, `ride-request-response` policy/port/service/routes and `prisma-ride-request-response.repository.ts` in `apps/api/src/modules/rides`, and `RideRequestResponses.tsx` in `packages/frontend/src/rides`. They are not part of `rides.ts`, `ride.service.ts` or the Offer repository; a reply reuses the existing Request visibility rule inside the response write transaction under the Request lock, and selecting a saved reply takes no Community membership check or lock.
 
-Ride offer maps remain Ride-owned presentation. A narrow map-location projection reads approved canonical Place data (directly or through a linked Event), or a confirmed Ride-owned custom offer destination; coordinates do not enter the ordinary public Offer projection. Offer eligibility and resolved destination data are read from one repeatable-read snapshot. Public map-location returns 404 for missing or inactive Offers and 200/null for an active public Offer without usable coordinates. The selector searches addresses through the existing configured server-side provider when requested; map/GPS coordinate confirmation never depends on reverse lookup. It prefers confirmed coordinates and identifies schematic/unavailable previews. Ride provider failure diagnostics contain only provider identity, operation, HTTP status and an allowlisted failure category, never request data, raw responses, URLs or credentials. Request pickup coordinates remain requester-only; a single Request read (public, Community-audience, owner) carries the same Ride-owned public destination map location (`ride-destination-map-location.ts`, shared by Offer map-location and Request detail; never in list reads), so private pickup is never projected to other viewers. Private pickup tile imagery awaits the Global Maps tile-privacy decision; until then the owner sees the existing tile-free marker. Exact meeting-point reads/maps require current participation and Offer authorization; closure revokes access. Public map responses revalidate after destination updates and advertisement closure.
+Ride offer maps remain Ride-owned presentation. A narrow map-location projection reads approved canonical Place data (directly or through a linked Event), or a confirmed Ride-owned custom offer destination; coordinates do not enter the ordinary public Offer projection. Offer eligibility and resolved destination data are read from one repeatable-read snapshot. Public map-location returns 404 for missing or inactive Offers and 200/null for an active public Offer without usable coordinates. The selector searches addresses through the existing configured server-side provider when requested; map/GPS coordinate confirmation never depends on reverse lookup. It prefers confirmed coordinates and identifies schematic/unavailable previews. Ride provider failure diagnostics contain only provider identity, operation, HTTP status and an allowlisted failure category, never request data, raw responses, URLs or credentials. Request pickup coordinates remain requester-only; a single Request read (public, Community-audience, owner) carries the same Ride-owned public destination map location (`ride-destination-map-location.ts`, shared by Offer map-location and Request detail; never in list reads), so private pickup is never projected to other viewers. Private pickup tile imagery awaits the Global Maps tile-privacy decision; until then the owner sees the existing tile-free marker. A selected driver's access to the Request's saved private pickup is Ride-owned consent on the existing `RideRequestDriverResponse` record (`meetingPointSharedAt`, owner `PUT`/`DELETE .../responses/:responseId/meeting-point-share`, set and cleared under the Request row lock) and is read only through the driver's own `/responses/me` state in one repeatable-read snapshot, only while the response is `ACCEPTED`, the Request is `MATCHED` and consent is set; Request cancel/complete/expiry and a saved-pickup edit clear it in the same transaction, and no other read or list carries the pickup. Exact meeting-point reads/maps require current participation and Offer authorization; closure revokes access. Public map responses revalidate after destination updates and advertisement closure.
 
 HOOMA Help presents Requests, FundMe and Donations as one product family while keeping three independent owning domains. Requests owns `HelpRequest`; Fundraising owns campaign and contribution state; Donations owns physical-item giving; Payments remains separately governed. Shared Help access/taxonomy/media transport may be reused only through narrow explicit boundaries.
 
@@ -386,6 +388,7 @@ Rules:
 - Tables remain single-purpose and owned by their domain semantics.
 - Do not add speculative tables for unassigned future features.
 - After release, shipped migration history is forward-only.
+- Migrations are applied by the pre-deploy step of each API service that owns a database, before that service starts; the Worker and Web never run migrations. Every API service pointing at one database runs the same idempotent `prisma migrate deploy`, which serializes on the Prisma advisory lock. Because API, Worker and Web deploy independently and cross-service order is not guaranteed, a schema change that ships with code is additive first so any live revision pair stays compatible.
 
 ### Whistle persistence boundary
 
@@ -567,6 +570,8 @@ Production topology is role/data-authority based, never name based.
   configuration.
 - Runtime/service renames, routing changes and environment isolation are infrastructure migrations
   and require fresh live evidence plus bounded deployment verification.
+
+Geographic functionality (maps, geocoding, routing, tiles, directions links) uses the approved OpenStreetMap and driving stack. No Google geographic API, SDK, key or link is a dependency; `scripts/architecture-check.mjs` rejects them in source, configuration and package manifests. Hosted environment variables are not exempt: a geographic Google variable on a service is configuration drift to remove under owner authorization.
 
 Replaceable configuration belongs in environment variables, including database/Redis/storage
 credentials, origins, Telegram bot configuration, and Mini App configuration.
