@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDatabaseClient } from "@hooma/database";
+import { getDatabaseClient, PrismaClient } from "@hooma/database";
 import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
@@ -120,6 +120,7 @@ test("Request reads project only the authorized public destination point and nev
     expiresAt: new Date(Date.now() + 7200000),
   };
   const ids: string[] = [];
+  const extraEventIds: string[] = [];
   const make = async (data: Record<string, unknown>) => {
     const row = await db.rideRequest.create({ data: { ...base, ...data } as never });
     ids.push(row.id);
@@ -183,13 +184,65 @@ test("Request reads project only the authorized public destination point and nev
     await db.place.update({ where: { id: place.id }, data: { archivedAt: new Date() } });
     assert.equal((await requests.getPublic(placeId))?.destinationLocation, null);
 
+    // A private Play event's venue is not public, so a Request never projects it.
+    const privateEvent = await db.event.create({
+      data: {
+        createdByUserId: owner.id,
+        type: "PLAY",
+        title: "Private game",
+        startsAt: new Date(Date.now() + 3600000),
+        placeId: pendingPlace.id,
+        playDetails: {
+          create: { pitchType: "FUTSAL", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+        },
+      },
+    });
+    await db.place.update({
+      where: { id: pendingPlace.id },
+      data: { moderationStatus: "APPROVED" },
+    });
+    const privateId = await make({ eventId: privateEvent.id });
+    assert.equal((await requests.getPublic(privateId))?.destinationLocation, null);
+    await db.playEventDetails.update({
+      where: { eventId: privateEvent.id },
+      data: { visibility: "OPEN" },
+    });
+    assert.equal((await requests.getPublic(privateId))?.destinationLocation?.label, "Private game");
+    extraEventIds.push(privateEvent.id);
+
+    // Snapshot consistency: Prisma reads the Event and Place relations in separate statements, so
+    // each single Request read must run in one RepeatableRead snapshot.
+    const statements: string[] = [];
+    const counted = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
+    (counted as unknown as { $on(e: string, f: (q: { query: string }) => void): void }).$on(
+      "query",
+      (q) => statements.push(q.query),
+    );
+    try {
+      const countedRepo = new PrismaRideRequestRepository(counted);
+      const freshEventId = await make({ eventId: event.id });
+      await db.event.update({ where: { id: event.id }, data: { status: "PUBLISHED" } });
+      await db.place.update({ where: { id: place.id }, data: { archivedAt: null } });
+      for (const read of [
+        () => countedRepo.getPublic(freshEventId),
+        () => countedRepo.getForRequester(freshEventId, owner.id),
+      ]) {
+        statements.length = 0;
+        const result = await read();
+        assert.equal(result?.destinationLocation?.label, "Request event");
+        assert.ok(statements.some((q) => /REPEATABLE READ/i.test(q)));
+      }
+    } finally {
+      await counted.$disconnect();
+    }
+
     // List reads stay lean: the projection belongs to a single Request read only.
     const listed = await requests.listPublic({ limit: 50 } as never);
     assert.ok(listed.items.length > 0);
     assert.ok(listed.items.every((item) => item.destinationLocation === undefined));
   } finally {
     await db.rideRequest.deleteMany({ where: { id: { in: ids } } });
-    await db.event.delete({ where: { id: event.id } });
+    await db.event.deleteMany({ where: { id: { in: [event.id, ...extraEventIds] } } });
     await db.place.deleteMany({ where: { id: { in: [place.id, pendingPlace.id] } } });
     await db.user.delete({ where: { id: owner.id } });
   }

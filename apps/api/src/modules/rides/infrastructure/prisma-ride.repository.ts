@@ -863,16 +863,29 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     };
   }
 
-  async getPublic(rideRequestId: string): Promise<PublicRideRequest | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: {
-        id: rideRequestId,
-        audienceScope: "GLOBAL",
-        status: "OPEN",
-        expiresAt: { gt: new Date() },
-      },
-      select: publicRideRequestDetailSelect,
+  /**
+   * Prisma loads Event and Place relations in separate statements here, so a single Request detail
+   * read runs in one RepeatableRead snapshot (the same pattern as the Offer map-location read):
+   * audience, Request state, destination eligibility and coordinates are then one consistent view.
+   */
+  private readDetailSnapshot<T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.$transaction(read, {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
+  }
+
+  async getPublic(rideRequestId: string): Promise<PublicRideRequest | null> {
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: {
+          id: rideRequestId,
+          audienceScope: "GLOBAL",
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+        },
+        select: publicRideRequestDetailSelect,
+      }),
+    );
 
     return row
       ? {
@@ -887,10 +900,12 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     viewerUserId: string;
     rideRequestId: string;
   }): Promise<PublicRideRequest | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: communityRequestAudienceWhere(input),
-      select: publicRideRequestDetailSelect,
-    });
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: communityRequestAudienceWhere(input),
+        select: publicRideRequestDetailSelect,
+      }),
+    );
     return row
       ? {
           ...serializeCommunityRideRequest(row),
@@ -914,10 +929,12 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     rideRequestId: string,
     requesterUserId: string,
   ): Promise<RideRequestForOwner | null> {
-    const row = await this.db.rideRequest.findFirst({
-      where: { id: rideRequestId, requesterUserId },
-      select: ownerRideRequestDetailSelect,
-    });
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: { id: rideRequestId, requesterUserId },
+        select: ownerRideRequestDetailSelect,
+      }),
+    );
 
     return row
       ? {

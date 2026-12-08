@@ -29,6 +29,7 @@ export const rideRequestDestinationMapSelect = Prisma.validator<Prisma.RideReque
       title: true,
       startsAt: true,
       status: true,
+      playDetails: { select: { visibility: true } },
       place: { select: eligiblePlacePoint },
     },
   },
@@ -46,6 +47,7 @@ export interface RideRequestDestinationMapRow {
   readonly destinationEvent: {
     readonly title: string;
     readonly status: string;
+    readonly playDetails?: { readonly visibility: string } | null;
     readonly place: PlacePoint | null;
   } | null;
 }
@@ -64,12 +66,17 @@ export function rideRequestDestinationMapLocation(
 ): PublicRideMapLocation | null {
   if (row.eventId) {
     const event = row.destinationEvent;
-    if (!event || (event.status !== "PUBLISHED" && event.status !== "COMPLETED")) return null;
-    return eligiblePlace(event.place) ? publicMapLocation(event.title, event.place) : null;
+    if (!event || !isPublicDestinationEvent(event.status)) return null;
+    // A private Play event's venue is not public: the Events domain shows it only to its
+    // organisers and members, so a Request never projects it to other viewers.
+    if (event.playDetails?.visibility === "PRIVATE") return null;
+    return isEligibleDestinationPlace(event.place)
+      ? publicMapLocation(event.title, event.place)
+      : null;
   }
   if (row.destinationPlaceId) {
     const place = row.destinationPlace;
-    return eligiblePlace(place) ? publicMapLocation(place.name, place) : null;
+    return isEligibleDestinationPlace(place) ? publicMapLocation(place.name, place) : null;
   }
   if (!row.customDestinationLabel) return null;
   return publicMapLocation(row.customDestinationLabel, {
@@ -78,8 +85,16 @@ export function rideRequestDestinationMapLocation(
   });
 }
 
-function eligiblePlace(place: PlacePoint | null): place is PlacePoint {
-  return place !== null && place.moderationStatus === "APPROVED" && place.archivedAt === null;
+/** Shared by the Offer and Request destination reads: Event states whose venue is public. */
+export function isPublicDestinationEvent(status: string): boolean {
+  return status === "PUBLISHED" || status === "COMPLETED";
+}
+
+/** Shared by the Offer and Request destination reads: the canonical Place visibility rule. */
+export function isEligibleDestinationPlace<
+  T extends { readonly moderationStatus: string; readonly archivedAt: Date | null },
+>(place: T | null | undefined): place is T {
+  return place != null && place.moderationStatus === "APPROVED" && place.archivedAt === null;
 }
 
 /** A labelled point only when both coordinates are present and valid. */

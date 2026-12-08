@@ -12,7 +12,11 @@ import type {
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
 import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
-import { publicMapLocation } from "./ride-destination-map-location.js";
+import {
+  isEligibleDestinationPlace,
+  isPublicDestinationEvent,
+  publicMapLocation,
+} from "./ride-destination-map-location.js";
 
 export class PrismaRideReferenceReader
   implements
@@ -122,12 +126,9 @@ export class PrismaRideReferenceReader
           };
         }
         const event = offer.destinationEvent;
-        const eventEligible =
-          !event || event.status === "PUBLISHED" || event.status === "COMPLETED";
+        const eventEligible = !event || isPublicDestinationEvent(event.status);
         const place = event ? event.place : offer.destinationPlace;
-        const placeEligible = Boolean(
-          place && place.moderationStatus === "APPROVED" && place.archivedAt === null,
-        );
+        const placeEligible = isEligibleDestinationPlace(place);
         const destinationLabel = event
           ? eventEligible
             ? event.title
@@ -181,7 +182,7 @@ function eligibleCanonicalPlace(place: {
   readonly moderationStatus: string;
   readonly archivedAt: Date | null;
 }): RideCanonicalPlaceReference | null {
-  if (place.moderationStatus !== "APPROVED" || place.archivedAt !== null) return null;
+  if (!isEligibleDestinationPlace(place)) return null;
   return {
     id: place.id,
     name: place.name,

@@ -616,6 +616,11 @@ anyone but the owner, and no route, distance or ETA is invented. Open dependenci
 resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5), and an
 explicit owner-shared meeting point for the selected driver (CF-7) needs a persistent share state
 and permission contract; the restrictive policy (drivers never see the private pickup) is retained.
+Event and Place eligibility predicates are shared with the Offer reader in one Ride-owned module; a
+Request additionally never projects the venue of a private Play event. Each single Request detail
+read runs in one RepeatableRead snapshot because Prisma loads the Event/Place relations in separate
+statements. The map expand/collapse remount is a temporary workaround; proper container-resize
+handling is a recorded Global Maps dependency, not a Drive-specific lifecycle.
 
 ## ADR-069 — Pitch records owner-confirmed offline payment receipt
 

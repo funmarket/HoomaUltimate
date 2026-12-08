@@ -278,16 +278,22 @@ test("public unavailability does not revoke authorized owner history", async () 
 test("revoked Community access clears previously visible non-owner Request detail", async () => {
   const context = await setup("OPEN", {
     communityId: "community-1",
-    initialCommunity: json(request("OPEN")),
+    initialCommunity: json({
+      ...request("OPEN"),
+      destinationLocation: { label: "Stadium", latitude: 36.8, longitude: 10.2 },
+    }),
     initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
     refreshPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
     refreshOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
   });
   try {
     assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.ok(context.view.getByLabelText("Map of Destination: Stadium"));
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
     assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
     await context.refresh();
+    assert.equal(context.view.queryByLabelText(/^Map of /), null);
+    assert.equal(context.view.queryByRole("button", { name: "View map" }), null);
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
     assert.ok(context.view.getByText("This Ride request is no longer open to view."));
