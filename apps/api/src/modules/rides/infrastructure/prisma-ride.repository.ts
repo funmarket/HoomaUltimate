@@ -53,6 +53,10 @@ import {
   communityRequestAudienceWhere,
 } from "./ride-community-audience.js";
 import {
+  rideRequestDestinationMapLocation,
+  rideRequestDestinationMapSelect,
+} from "./ride-destination-map-location.js";
+import {
   assertDriverCanReceivePassenger,
   assertRideOfferStatusTransition,
   assertRideParticipationStatusTransition,
@@ -191,6 +195,17 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
     select: { community: { select: { id: true, name: true, slug: true, status: true } } },
   },
+});
+
+// Single Request reads also project the authorized public destination point; list reads do not.
+const publicRideRequestDetailSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+  ...publicRideRequestSelect,
+  ...rideRequestDestinationMapSelect,
+});
+
+const ownerRideRequestDetailSelect = Prisma.validator<Prisma.RideRequestSelect>()({
+  ...ownerRideRequestSelect,
+  ...rideRequestDestinationMapSelect,
 });
 
 const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>()({
@@ -856,10 +871,15 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         status: "OPEN",
         expiresAt: { gt: new Date() },
       },
-      select: publicRideRequestSelect,
+      select: publicRideRequestDetailSelect,
     });
 
-    return row ? serializePublicRideRequest(row) : null;
+    return row
+      ? {
+          ...serializePublicRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async getForCommunity(input: {
@@ -869,9 +889,14 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   }): Promise<PublicRideRequest | null> {
     const row = await this.db.rideRequest.findFirst({
       where: communityRequestAudienceWhere(input),
-      select: publicRideRequestSelect,
+      select: publicRideRequestDetailSelect,
     });
-    return row ? serializeCommunityRideRequest(row) : null;
+    return row
+      ? {
+          ...serializeCommunityRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async getCommunityWhistleContext(input: {
@@ -891,10 +916,15 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
   ): Promise<RideRequestForOwner | null> {
     const row = await this.db.rideRequest.findFirst({
       where: { id: rideRequestId, requesterUserId },
-      select: ownerRideRequestSelect,
+      select: ownerRideRequestDetailSelect,
     });
 
-    return row ? serializeOwnerRideRequest(row) : null;
+    return row
+      ? {
+          ...serializeOwnerRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
   }
 
   async create(

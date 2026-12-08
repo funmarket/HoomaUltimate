@@ -1011,3 +1011,51 @@ test("a server fault on the public read is not treated as the Request being clos
     context.close();
   }
 });
+
+test("Request detail shows the authorized destination map with a View map action and never invents one", async () => {
+  const destination = { label: "Stadium", latitude: 36.8, longitude: 10.2 };
+  const publicViewer = await setup("OPEN", {
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    initialPublic: json({ ...request("OPEN"), destinationLocation: destination }),
+  });
+  try {
+    assert.ok(publicViewer.view.getByLabelText("Map of Destination: Stadium"));
+    const expand = publicViewer.view.getByRole("button", { name: "View map" });
+    assert.equal(expand.getAttribute("aria-expanded"), "false");
+    publicViewer.fireEvent.click(expand);
+    const collapse = publicViewer.view.getByRole("button", { name: "Collapse map" });
+    assert.equal(collapse.getAttribute("aria-expanded"), "true");
+    assert.equal(publicViewer.view.queryByText(/Private pickup/), null);
+  } finally {
+    publicViewer.close();
+  }
+
+  const owner = await setup("OPEN", {
+    initialOwner: json({
+      ...request("OPEN"),
+      requesterUserId: "owner-1",
+      audience: { scope: "GLOBAL" },
+      pickupLocation: { label: "Private pickup", latitude: 36.1, longitude: 10.1 },
+      destinationLocation: destination,
+    }),
+  });
+  try {
+    assert.ok(owner.view.getByText("Private pickup: Private pickup"));
+    assert.ok(owner.view.getByLabelText("Map of Destination: Stadium"));
+  } finally {
+    owner.close();
+  }
+
+  for (const destinationLocation of [undefined, null, { ...destination, latitude: 200 }]) {
+    const absent = await setup("OPEN", {
+      initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+      initialPublic: json({ ...request("OPEN"), destinationLocation }),
+    });
+    try {
+      assert.equal(absent.view.queryByRole("button", { name: "View map" }), null);
+      assert.equal(absent.view.queryByLabelText(/^Map of /), null);
+    } finally {
+      absent.close();
+    }
+  }
+});

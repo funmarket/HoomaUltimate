@@ -11,8 +11,8 @@ import type {
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
-import type { PublicRideMapLocation } from "@hooma/contracts/rides";
 import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
+import { publicMapLocation } from "./ride-destination-map-location.js";
 
 export class PrismaRideReferenceReader
   implements
@@ -193,28 +193,4 @@ function eligibleCanonicalPlace(place: {
 
 function decimalCoordinate(value: { toNumber(): number } | null): number | null {
   return value === null ? null : value.toNumber();
-}
-
-function publicMapLocation(
-  label: string,
-  place: {
-    readonly latitude: { toNumber(): number } | number | null;
-    readonly longitude: { toNumber(): number } | number | null;
-  } | null,
-): PublicRideMapLocation | null {
-  if (!place || place.latitude === null || place.longitude === null) return null;
-  const latitude = typeof place.latitude === "number" ? place.latitude : place.latitude.toNumber();
-  const longitude =
-    typeof place.longitude === "number" ? place.longitude : place.longitude.toNumber();
-  if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    latitude < -90 ||
-    latitude > 90 ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    return null;
-  }
-  return { label, latitude, longitude };
 }

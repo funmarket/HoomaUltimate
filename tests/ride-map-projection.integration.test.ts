@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
-import { PrismaRideOfferRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import {
+  PrismaRideOfferRepository,
+  PrismaRideRequestRepository,
+} from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
 import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-reference.readers.js";
 
 test("Ride map snapshot preserves canonical Place/Event geography and clears custom points on switching", async () => {
@@ -71,5 +74,123 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     await db.event.delete({ where: { id: event.id } });
     await db.place.delete({ where: { id: place.id } });
     await db.user.delete({ where: { id: user.id } });
+  }
+});
+
+test("Request reads project only the authorized public destination point and never a private pickup", async () => {
+  const db = getDatabaseClient();
+  const owner = await db.user.create({ data: {} });
+  const requests = new PrismaRideRequestRepository(db);
+  const place = await db.place.create({
+    data: {
+      slug: `ride-req-map-${owner.id}`,
+      name: "Request venue",
+      address: "Public venue address",
+      suggestedByUserId: owner.id,
+      moderationStatus: "APPROVED",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+  });
+  const pendingPlace = await db.place.create({
+    data: {
+      slug: `ride-req-pending-${owner.id}`,
+      name: "Unapproved venue",
+      address: "Not public",
+      suggestedByUserId: owner.id,
+      moderationStatus: "PENDING",
+      latitude: 1.1,
+      longitude: 2.2,
+    },
+  });
+  const event = await db.event.create({
+    data: {
+      createdByUserId: owner.id,
+      type: "WATCH",
+      title: "Request event",
+      startsAt: new Date(Date.now() + 3600000),
+      placeId: place.id,
+    },
+  });
+  const base = {
+    requesterUserId: owner.id,
+    pickupAreaLabel: "Public pickup area",
+    desiredDepartureAt: new Date(Date.now() + 3600000),
+    passengerCount: 1,
+    expiresAt: new Date(Date.now() + 7200000),
+  };
+  const ids: string[] = [];
+  const make = async (data: Record<string, unknown>) => {
+    const row = await db.rideRequest.create({ data: { ...base, ...data } as never });
+    ids.push(row.id);
+    return row.id;
+  };
+  try {
+    const custom = await make({
+      customDestinationLabel: "Custom stop",
+      customDestinationLatitude: 36.5,
+      customDestinationLongitude: 10.5,
+      context: "GENERAL",
+      endpointPolicy: "CURRENT_LOCATION_PICKUP",
+      pickupLocationLabel: "My private spot",
+      pickupLatitude: 12.3456789,
+      pickupLongitude: 45.6789012,
+    });
+    const publicRead = await requests.getPublic(custom);
+    assert.deepEqual(publicRead?.destinationLocation, {
+      label: "Custom stop",
+      latitude: 36.5,
+      longitude: 10.5,
+    });
+    const publicJson = JSON.stringify(publicRead);
+    assert.equal(publicJson.includes("12.3456789"), false);
+    assert.equal(publicJson.includes("45.6789012"), false);
+    assert.equal(publicJson.includes("My private spot"), false);
+    const ownerRead = await requests.getForRequester(custom, owner.id);
+    assert.deepEqual(ownerRead?.pickupLocation, {
+      label: "My private spot",
+      latitude: 12.3456789,
+      longitude: 45.6789012,
+    });
+    assert.equal(ownerRead?.destinationLocation?.label, "Custom stop");
+    assert.equal(await requests.getForRequester(custom, "someone-else"), null);
+
+    const placeId = await make({ destinationPlaceId: place.id });
+    assert.deepEqual((await requests.getPublic(placeId))?.destinationLocation, {
+      label: "Request venue",
+      latitude: 36.8,
+      longitude: 10.2,
+    });
+    const eventId = await make({ eventId: event.id });
+    assert.deepEqual((await requests.getPublic(eventId))?.destinationLocation, {
+      label: "Request event",
+      latitude: 36.8,
+      longitude: 10.2,
+    });
+
+    // Never invented: no coordinates, unapproved place, cancelled event, archived place.
+    const noCoordinates = await make({
+      customDestinationLabel: "No point",
+      pickupLocationLabel: "Private",
+      pickupLatitude: 12.3456789,
+      pickupLongitude: 45.6789012,
+    });
+    assert.equal((await requests.getPublic(noCoordinates))?.destinationLocation, null);
+    const pendingId = await make({ destinationPlaceId: pendingPlace.id });
+    assert.equal((await requests.getPublic(pendingId))?.destinationLocation, null);
+    await db.event.update({ where: { id: event.id }, data: { status: "CANCELLED" } });
+    assert.equal((await requests.getPublic(eventId))?.destinationLocation, null);
+    await db.place.update({ where: { id: place.id }, data: { archivedAt: new Date() } });
+    assert.equal((await requests.getPublic(placeId))?.destinationLocation, null);
+
+    // List reads stay lean: the projection belongs to a single Request read only.
+    const listed = await requests.listPublic({ limit: 50 } as never);
+    assert.ok(listed.items.length > 0);
+    assert.ok(listed.items.every((item) => item.destinationLocation === undefined));
+  } finally {
+    await db.rideRequest.deleteMany({ where: { id: { in: ids } } });
+    await db.event.delete({ where: { id: event.id } });
+    await db.place.deleteMany({ where: { id: { in: [place.id, pendingPlace.id] } } });
+    await db.user.delete({ where: { id: owner.id } });
   }
 });
