@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createProfileApi,
   useHoomaFrontend,
@@ -18,6 +18,7 @@ export function NotificationWhistleRoom({
   readonly onClose: () => void;
   readonly replyUsername?: string;
 }) {
+  const [showHistory, setShowHistory] = useState(!replyUsername);
   const { api, transport } = useHoomaFrontend();
   const profile = useMemo(() => createProfileApi(transport), [transport]);
   const list = useCallback(
@@ -56,7 +57,7 @@ export function NotificationWhistleRoom({
   }, [expiresAt, onClose]);
 
   return (
-    <section aria-label="Whistle conversation">
+    <section className="hooma-notification-whistle-room" aria-label="Whistle conversation">
       <button type="button" className="hooma-notification-refresh" onClick={onClose}>
         Close conversation
       </button>
@@ -75,14 +76,26 @@ export function NotificationWhistleRoom({
           variant="direct"
         />
       ) : null}
-      <WhistleRoom
-        items={feed.items}
-        loading={loading}
-        emptyText="No Whistles are available in this conversation."
-        hasOlder={Boolean(feed.nextCursor)}
-        loadingOlder={loadingOlder}
-        onLoadOlder={() => void loadOlder()}
-      />
+      {replyUsername ? (
+        <button
+          className="hooma-notification-refresh"
+          type="button"
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory((current) => !current)}
+        >
+          {showHistory ? "Hide conversation" : "Open conversation"}
+        </button>
+      ) : null}
+      {showHistory ? (
+        <WhistleRoom
+          items={feed.items}
+          loading={loading}
+          emptyText="No Whistles are available in this conversation."
+          hasOlder={Boolean(feed.nextCursor)}
+          loadingOlder={loadingOlder}
+          onLoadOlder={() => void loadOlder()}
+        />
+      ) : null}
     </section>
   );
 }

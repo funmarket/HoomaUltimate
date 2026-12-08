@@ -457,25 +457,27 @@ export function UserNotificationControl({
               </button>
             ))}
           </div>
-          <button
-            className="hooma-notification-refresh"
-            type="button"
-            disabled={!unreadCount || readingAll}
-            onClick={() => void readAll()}
-          >
-            {readingAll ? "Marking as read…" : "Read All"}
-          </button>
-          <button
-            className="hooma-notification-refresh"
-            type="button"
-            onClick={() => {
-              closePanel();
-              if (onNavigate) onNavigate("/whistle");
-              else window.location.assign("/whistle");
-            }}
-          >
-            My Whistle Board
-          </button>
+          <div className="hooma-notification-tools">
+            <button
+              className="hooma-notification-refresh"
+              type="button"
+              disabled={!unreadCount || readingAll}
+              onClick={() => void readAll()}
+            >
+              {readingAll ? "Marking as read…" : "Read All"}
+            </button>
+            <button
+              className="hooma-notification-refresh"
+              type="button"
+              onClick={() => {
+                closePanel();
+                if (onNavigate) onNavigate("/whistle");
+                else window.location.assign("/whistle");
+              }}
+            >
+              My Whistle Board
+            </button>
+          </div>
           {actionError ? (
             <p className="error" role="alert">
               {actionError}
@@ -489,16 +491,18 @@ export function UserNotificationControl({
               </button>
             </p>
           ) : null}
-          {conversation ? (
-            <NotificationWhistleRoom
-              key={JSON.stringify([conversation.notificationId, conversation.replyUsername])}
-              notificationId={conversation.notificationId}
-              expiresAt={conversation.expiresAt}
-              {...(conversation.replyUsername ? { replyUsername: conversation.replyUsername } : {})}
-              onClose={closeConversation}
-            />
-          ) : null}
           <div className="hooma-notification-list">
+            {conversation ? (
+              <NotificationWhistleRoom
+                key={JSON.stringify([conversation.notificationId, conversation.replyUsername])}
+                notificationId={conversation.notificationId}
+                expiresAt={conversation.expiresAt}
+                {...(conversation.replyUsername
+                  ? { replyUsername: conversation.replyUsername }
+                  : {})}
+                onClose={closeConversation}
+              />
+            ) : null}
             {items.length ? (
               items.map((item) => (
                 <NotificationCard
