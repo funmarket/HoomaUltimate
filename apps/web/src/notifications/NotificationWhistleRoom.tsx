@@ -58,9 +58,30 @@ export function NotificationWhistleRoom({
 
   return (
     <section className="hooma-notification-whistle-room" aria-label="Whistle conversation">
-      <button type="button" className="hooma-notification-refresh" onClick={onClose}>
-        Close conversation
-      </button>
+      <header className="hooma-notification-conversation-header">
+        <button
+          type="button"
+          className="hooma-notification-refresh"
+          aria-label="Close conversation"
+          onClick={onClose}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none">
+            <path
+              d="m15 18-6-6 6-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <strong>
+          {feed.items.find((item) => item.author?.presentation?.username === replyUsername)?.author
+            ?.presentation?.displayName ||
+            replyUsername ||
+            "Whistle conversation"}
+        </strong>
+      </header>
       {error ? (
         <p role="alert">{authorized ? error : "This Whistle conversation is unavailable."}</p>
       ) : null}
@@ -85,13 +106,14 @@ export function NotificationWhistleRoom({
       {replyUsername && authorized ? (
         <WhistleComposer
           label="Reply to this conversation"
-          placeholder="Write your reply"
+          placeholder="Reply…"
           value={body}
           onChange={setBody}
           onSubmit={submit}
           sending={sending}
           remaining={feed.remainingToday}
           variant="direct"
+          compact
         />
       ) : null}
     </section>

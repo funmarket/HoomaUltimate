@@ -526,7 +526,6 @@ export function UserNotificationControl({
                   recoveryResolved={recoveryResolved.current.has(item.id)}
                   onSelect={() => void selectNotification(item)}
                   onOpen={() => void openWhistle(item)}
-                  onReply={() => void openWhistle(item)}
                 />
               ))
             ) : (

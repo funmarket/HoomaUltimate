@@ -553,11 +553,78 @@
   margin-block-end: 8px;
 }
 .hooma-notification-whistle-room .whistle-room {
-  height: clamp(140px, 30vh, 280px);
+  height: auto;
+  max-height: min(40dvh, 320px);
+  align-content: start;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .hooma-notification-whistle-room form {
   display: grid;
   gap: 6px;
+}
+.hooma-notification-whistle-room .hooma-notification-conversation-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  padding-block-end: 6px;
+  border-bottom: 1px solid var(--hooma-palette-outline);
+}
+.hooma-notification-whistle-room .hooma-notification-conversation-header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hooma-notification-whistle-room .hooma-notification-conversation-header button {
+  flex: 0 0 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 28px;
+}
+.hooma-notification-whistle-room .whistle-message {
+  padding: 8px 0;
+  border: 0;
+}
+.hooma-notification-whistle-room form.whistle-composer--compact {
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+}
+.hooma-notification-whistle-room .whistle-composer--compact label {
+  min-width: 0;
+  margin: 0;
+}
+.hooma-notification-whistle-room .whistle-composer--compact label > span,
+.hooma-notification-whistle-room .whistle-composer--compact .whistle-action__label,
+.hooma-notification-whistle-room .whistle-composer--compact .whistle-action__trailing {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hooma-notification-whistle-room .whistle-composer--compact .whistle-action {
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-columns: 1fr;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  gap: 0;
+  border: 0;
+}
+.hooma-notification-whistle-room .whistle-composer--compact .whistle-action__signal {
+  justify-self: center;
+  border: 0;
+}
+.hooma-notification-whistle-room .whistle-composer--compact small {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--hooma-palette-muted);
 }
 .hooma-notification-whistle-room input,
 .hooma-whistle-board-conversation input {

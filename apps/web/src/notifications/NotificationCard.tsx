@@ -58,7 +58,6 @@ export function NotificationCard({
   recoveryResolved,
   onSelect,
   onOpen,
-  onReply,
 }: {
   readonly item: UserNotificationItem;
   readonly recovery: PasswordRecoveryCodeResponse | undefined;
@@ -66,7 +65,6 @@ export function NotificationCard({
   readonly recoveryResolved: boolean;
   readonly onSelect: () => void;
   readonly onOpen: () => void;
-  readonly onReply: () => void;
 }) {
   const whistle = item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE";
   const pitch = item.type.startsWith("PITCH_");
@@ -111,11 +109,6 @@ export function NotificationCard({
         {whistle ? (
           <button className="hooma-notification-refresh" type="button" onClick={onOpen}>
             Open Whistle
-          </button>
-        ) : null}
-        {item.type === "DIRECT_USER_WHISTLE" ? (
-          <button className="hooma-notification-refresh" type="button" onClick={onReply}>
-            Reply
           </button>
         ) : null}
         {item.actionHref ? (

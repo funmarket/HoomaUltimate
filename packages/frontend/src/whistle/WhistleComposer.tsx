@@ -18,6 +18,7 @@ export function WhistleComposer({
   sending,
   remaining,
   variant = "context",
+  compact = false,
 }: {
   readonly label: string;
   readonly placeholder: string;
@@ -27,6 +28,7 @@ export function WhistleComposer({
   readonly sending: boolean;
   readonly remaining: number;
   readonly variant?: "context" | "gamer" | "direct";
+  readonly compact?: boolean;
 }) {
   const countId = useId();
   const labelId = useId();
@@ -60,7 +62,7 @@ export function WhistleComposer({
 
   if (variant === "direct") {
     return (
-      <form onSubmit={onSubmit}>
+      <form className={compact ? "whistle-composer--compact" : undefined} onSubmit={onSubmit}>
         <label htmlFor={labelId}>
           <span>{label}</span>
           {input}
