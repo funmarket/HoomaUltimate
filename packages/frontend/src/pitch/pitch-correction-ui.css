@@ -12,6 +12,7 @@
 .pitch-customer-calendar__selected h3 {
   margin: 0;
   color: var(--hooma-ui-text);
+  font-size: 1.1rem;
 }
 
 .pitch-place-availability .pitch-availability-watch {
@@ -28,14 +29,6 @@
   color: var(--hooma-ui-accent);
   font-weight: 800;
   text-decoration: none;
-}
-
-.pitch-ticket__ownership {
-  color: var(--app-text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.25;
-  margin: 0.35rem 0 0;
-  overflow-wrap: anywhere;
 }
 
 .pitch-owner-calendar__price {
@@ -63,7 +56,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 12px;
+  gap: 4px 12px;
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
@@ -91,8 +84,18 @@
 .pitch-public-day-slot__heading,
 .pitch-public-day-slot__pricing {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
+}
+
+.pitch-public-day-slot__heading {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.pitch-public-day-slot__heading strong {
+  font-size: 1.15rem;
+  line-height: 1.1;
 }
 
 .pitch-public-day-slot__heading span {
@@ -101,20 +104,24 @@
 }
 
 .pitch-public-day-slot__pricing {
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: 2;
+  grid-row: 1;
+  justify-items: end;
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.88em;
+  font-size: 0.78rem;
+  text-align: right;
 }
 
 .pitch-public-day-slot__pricing strong {
   color: var(--app-text-strong, #f4f1ea);
-  text-align: right;
+  font-size: 0.86rem;
 }
 
 .pitch-public-day-slot__reserve {
+  grid-column: 2;
+  grid-row: 2;
   justify-self: end;
-  min-height: 40px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   padding: 0 12px;
@@ -133,14 +140,6 @@
   .pitch-owner-calendar__price {
     grid-column: 1 / -1;
     justify-items: start;
-    text-align: left;
-  }
-
-  .pitch-public-day-slot__pricing {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pitch-public-day-slot__pricing strong {
     text-align: left;
   }
 }

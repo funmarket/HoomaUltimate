@@ -11,6 +11,11 @@
     padding: 14px 11px 12px;
   }
 
+  .pitch-ticket__eyebrow {
+    gap: 6px;
+    letter-spacing: 0.1em;
+  }
+
   .pitch-ticket__rate {
     padding: 11px 8px;
   }
@@ -24,7 +29,6 @@
   }
 }
 @media (max-width: 520px) {
-  .pitch-ticket__photo,
   .pitch-ticket__photo-empty {
     min-height: 190px;
   }
@@ -141,12 +145,6 @@
   font-size: 16px;
 }
 
-.pitch-ticket__resource-strip {
-  min-height: 52px;
-  border-top: 1px solid rgba(190, 180, 145, 0.22);
-  border-bottom: 1px solid rgba(190, 180, 145, 0.22);
-  background: #050605;
-}
 .pitch-form-page .pitch-source-choice,
 .pitch-form-page .hooma-form__section {
   border: 1px solid rgba(190, 180, 145, 0.22);

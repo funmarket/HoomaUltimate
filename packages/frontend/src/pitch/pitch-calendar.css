@@ -42,12 +42,20 @@
 
 .pitch-owner-calendar__toolbar {
   justify-content: flex-start;
-  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px 4px;
 }
 
 .pitch-owner-calendar__toolbar h4 {
-  min-width: 150px;
+  min-width: 0;
+  flex: 1;
+  font-size: 1rem;
   text-align: center;
+  text-wrap: balance;
+}
+
+.pitch-owner-calendar__toolbar .pitch-calendar-button--today {
+  margin-left: auto;
 }
 
 .pitch-calendar-button {
@@ -62,9 +70,9 @@
 .pitch-owner-calendar__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 4px 12px;
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.84rem;
+  font-size: 0.74rem;
 }
 
 .pitch-owner-calendar__legend span {
@@ -118,14 +126,14 @@
 .pitch-owner-calendar__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
 .pitch-owner-calendar__weekday {
-  padding: 4px 2px;
+  padding: 2px;
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-align: center;
 }
@@ -138,7 +146,7 @@
 .pitch-owner-calendar__blank {
   width: 100%;
   min-width: 0;
-  min-height: 68px;
+  min-height: 54px;
   border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
   border-radius: 10px;
   background: var(--app-surface);
@@ -148,8 +156,8 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 4px;
-  padding: 5px 2px;
+  gap: 2px;
+  padding: 4px 1px;
   color: var(--app-text-strong, #f4f1ea);
   font: inherit;
   cursor: pointer;
@@ -159,7 +167,7 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: clamp(0.52rem, 1.7vw, 0.68rem);
+  font-size: clamp(0.5rem, 1.5vw, 0.66rem);
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;

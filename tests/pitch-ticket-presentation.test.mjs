@@ -30,7 +30,7 @@ test("Pitch ticket uses canonical ordered Place images and supplied Pitch brandi
   assert.match(ticket, /\/brand\/hooma-pitch-stub\.svg/);
   assert.doesNotMatch(ticket, /hooma-watch-stub/);
   assert.match(css, /\.pitch-ticket__stub img \{[\s\S]*?object-fit:\s*contain/);
-  assert.match(css, /\.pitch-ticket__photo > img \{[\s\S]*?object-fit:\s*contain/);
+  assert.match(css, /\.pitch-ticket__photo > img \{[\s\S]*?object-fit:\s*cover/);
 });
 
 test("Pitch ticket presents the canonical hourly rental rate without fallback pricing", () => {
@@ -44,7 +44,8 @@ test("Pitch ticket presents the canonical hourly rental rate without fallback pr
   assert.match(ticket, /resourcePricing\?\.startingRate/);
   assert.match(ticket, /FROM RATE/);
   assert.match(ticket, /"Rates being set"/);
-  assert.match(ticket, /FULL PITCH RENTAL/);
+  assert.match(ticket, /BOOK PITCH/);
+  assert.doesNotMatch(ticket, /FULL PITCH RENTAL/);
   assert.doesNotMatch(ticket, /hasHourlyRate/);
   assert.doesNotMatch(ticket, /45\s*TND|45 TND/);
   assert.doesNotMatch(pricing, /Contact for price/);

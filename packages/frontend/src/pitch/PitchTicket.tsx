@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { FitSingleLineText } from "../ui/FitSingleLineText";
+import { FootballIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { formatPitchHourlyRate } from "./pricing";
 
 function locationLabel(item: PublicPitch): string {
@@ -52,17 +53,22 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
             <div className="pitch-ticket__main">
               <div className="pitch-ticket__identity">
                 <p className="pitch-ticket__eyebrow">PITCH RENTAL</p>
-                <div className="pitch-ticket__name-wrap">
+                <div className="pitch-ticket__name-wrap" dir="auto">
                   <FitSingleLineText
                     text={item.place.name}
                     className="pitch-ticket__name"
-                    minFontSize={25}
+                    minFontSize={16}
                     maxFontSize={46}
                   />
                 </div>
-                <p className="pitch-ticket__location">{locationLabel(item)}</p>
+                <p className="pitch-ticket__location" dir="auto">
+                  {locationLabel(item)}
+                </p>
                 {ownershipLabel ? (
                   <p className="pitch-ticket__ownership" aria-label="Ownership status">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m5 12.5 4.2 4.2L19 7" />
+                    </svg>
                     {ownershipLabel}
                   </p>
                 ) : null}
@@ -77,22 +83,31 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                 <span className="pitch-ticket__rate-period">
                   {resourceStartingRate ? "/ hour" : ""}
                 </span>
-                <span className="pitch-ticket__offer">FULL PITCH RENTAL</span>
+                <span className="pitch-ticket__book">BOOK PITCH</span>
               </div>
             </div>
 
             <dl className="pitch-ticket__facts">
               <div>
-                <dt>Address</dt>
-                <dd>{item.place.address}</dd>
+                <dt>
+                  <PinIcon size={20} />
+                  Address
+                </dt>
+                <dd dir="auto">{item.place.address}</dd>
               </div>
               <div>
-                <dt>Houma</dt>
-                <dd>{item.place.houma || item.place.city || item.place.name}</dd>
+                <dt>
+                  <FootballIcon size={20} />
+                  Houma
+                </dt>
+                <dd dir="auto">{item.place.houma || item.place.city || item.place.name}</dd>
               </div>
               <div>
-                <dt>Contact</dt>
-                <dd>{contact}</dd>
+                <dt>
+                  <PhoneIcon size={20} />
+                  Contact
+                </dt>
+                <dd dir="auto">{contact}</dd>
               </div>
             </dl>
           </div>
@@ -102,7 +117,9 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           </aside>
         </div>
 
-        <div className="pitch-ticket__resource-strip" aria-hidden="true" />
+        <div className="pitch-ticket__resource-strip" aria-hidden="true">
+          <FootballIcon size={34} />
+        </div>
 
         <div className="pitch-ticket__photo">
           {cover ? (
