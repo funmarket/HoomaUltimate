@@ -399,7 +399,12 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     // A driver-selection Request accepts driver responses through the real submission path.
     await db.rideRequest.update({
       where: { id: rideRequest.id },
-      data: { matchDayLeg: "TO_GAME" },
+      data: {
+        matchDayLeg: "TO_GAME",
+        pickupLocationLabel: "Private kerb spot",
+        pickupLatitude: 12.3456789,
+        pickupLongitude: 45.6789012,
+      },
     });
     const respond = (cookie: string) =>
       fetch(`${base}/api/v1/rides/requests/${rideRequest.id}/responses`, {
@@ -424,15 +429,24 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
         }),
         select: { id: true },
       })) !== null;
+    const detailRead = (cookie: string, communityId: string) =>
+      fetch(`${base}/api/v1/rides/communities/${communityId}/requests/${rideRequest.id}`, {
+        headers: headers(cookie),
+      });
     const detailStatus = async (cookie: string, communityId: string) =>
-      (
-        await fetch(`${base}/api/v1/rides/communities/${communityId}/requests/${rideRequest.id}`, {
-          headers: headers(cookie),
-        })
-      ).status;
+      (await detailRead(cookie, communityId)).status;
+    const privatePickup = /12\.3456789|45\.6789012|Private kerb spot/;
 
     // Each member reaches the Request through the one Community they share with the requester.
-    assert.equal(await detailStatus(inA.cookie, communityA.id), 200);
+    const memberRead = await detailRead(inA.cookie, communityA.id);
+    assert.equal(memberRead.status, 200);
+    const memberText = await memberRead.text();
+    assert.deepEqual(JSON.parse(memberText).destinationLocation, {
+      label: `${suffix} request`,
+      latitude: 36.8,
+      longitude: 10.2,
+    });
+    assert.doesNotMatch(memberText, privatePickup);
     assert.equal(await detailStatus(inB.cookie, communityB.id), 200);
     assert.equal(await whistle(inA.userId), true);
     assert.equal(await whistle(inB.userId), true);
@@ -458,7 +472,10 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     assert.equal(await interactionFor(stranger.userId, communityB.id), null);
     assert.equal(await interactionFor(inA.userId, communityB.id), null);
     // Membership in a targeted Community the Request was not shared into is not access.
-    assert.equal(await detailStatus(inA.cookie, communityB.id), 404);
+    const unrelated = await detailRead(inA.cookie, communityB.id);
+    assert.equal(unrelated.status, 404);
+    assert.doesNotMatch(await unrelated.text(), /36\.8|10\.2|destinationLocation/);
+    assert.equal(await detailStatus(stranger.cookie, communityB.id), 404);
     assert.equal(await whistle(stranger.userId), false);
     assert.equal(await responseRule(stranger.userId), false);
 
@@ -468,7 +485,9 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
       where: { communityId: communityA.id, userId: requester.userId },
       data: { leftAt: new Date() },
     });
-    assert.equal(await detailStatus(inA.cookie, communityA.id), 404);
+    const lostAccess = await detailRead(inA.cookie, communityA.id);
+    assert.equal(lostAccess.status, 404);
+    assert.doesNotMatch(await lostAccess.text(), /36\.8|10\.2|destinationLocation/);
     assert.equal((await communityRideIds(base, inA.cookie, communityA.id)).length, 0);
     assert.equal(await whistle(inA.userId), false);
     assert.equal(await responseRule(inA.userId), false);
@@ -484,6 +503,9 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     });
     assert.equal(await whistle(inB.userId), false);
     assert.equal(await responseRule(inB.userId), false);
+    const withdrawn = await detailRead(inB.cookie, communityB.id);
+    assert.equal(withdrawn.status, 404);
+    assert.doesNotMatch(await withdrawn.text(), /36\.8|10\.2|destinationLocation/);
     await db.communityMembership.updateMany({
       where: { communityId: communityB.id, userId: inB.userId },
       data: { leftAt: null },

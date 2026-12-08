@@ -11,8 +11,12 @@ import type {
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
-import type { PublicRideMapLocation } from "@hooma/contracts/rides";
 import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
+import {
+  isEligibleDestinationPlace,
+  isPublicDestinationEvent,
+  publicMapLocation,
+} from "./ride-destination-map-location.js";
 
 export class PrismaRideReferenceReader
   implements
@@ -122,12 +126,9 @@ export class PrismaRideReferenceReader
           };
         }
         const event = offer.destinationEvent;
-        const eventEligible =
-          !event || event.status === "PUBLISHED" || event.status === "COMPLETED";
+        const eventEligible = !event || isPublicDestinationEvent(event.status);
         const place = event ? event.place : offer.destinationPlace;
-        const placeEligible = Boolean(
-          place && place.moderationStatus === "APPROVED" && place.archivedAt === null,
-        );
+        const placeEligible = isEligibleDestinationPlace(place);
         const destinationLabel = event
           ? eventEligible
             ? event.title
@@ -181,7 +182,7 @@ function eligibleCanonicalPlace(place: {
   readonly moderationStatus: string;
   readonly archivedAt: Date | null;
 }): RideCanonicalPlaceReference | null {
-  if (place.moderationStatus !== "APPROVED" || place.archivedAt !== null) return null;
+  if (!isEligibleDestinationPlace(place)) return null;
   return {
     id: place.id,
     name: place.name,
@@ -193,28 +194,4 @@ function eligibleCanonicalPlace(place: {
 
 function decimalCoordinate(value: { toNumber(): number } | null): number | null {
   return value === null ? null : value.toNumber();
-}
-
-function publicMapLocation(
-  label: string,
-  place: {
-    readonly latitude: { toNumber(): number } | number | null;
-    readonly longitude: { toNumber(): number } | number | null;
-  } | null,
-): PublicRideMapLocation | null {
-  if (!place || place.latitude === null || place.longitude === null) return null;
-  const latitude = typeof place.latitude === "number" ? place.latitude : place.latitude.toNumber();
-  const longitude =
-    typeof place.longitude === "number" ? place.longitude : place.longitude.toNumber();
-  if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    latitude < -90 ||
-    latitude > 90 ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    return null;
-  }
-  return { label, latitude, longitude };
 }
