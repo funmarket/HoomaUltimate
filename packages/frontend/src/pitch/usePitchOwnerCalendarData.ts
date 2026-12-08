@@ -9,44 +9,28 @@ import type { PitchApi } from "./api.js";
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type SetError = (message: string) => void;
+const NO_RESOURCES: readonly PitchResourceSummary[] = [];
 
+/**
+ * Field selection over the venue's shared field list (owned by usePitchOwnerOperations).
+ * The list is never fetched here; the selection only repairs itself when a field disappears.
+ */
 export function usePitchOwnerCalendarResources(
-  api: PitchApi,
-  placeId: string,
-  protectedError: ProtectedError,
-  setError: SetError,
-  readEpoch: number,
+  sharedResources: readonly PitchResourceSummary[] | null,
 ) {
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
+  const resources = sharedResources ?? NO_RESOURCES;
   const [resourceId, setResourceId] = useState("");
-  const [loadingResources, setLoadingResources] = useState(true);
 
   useEffect(() => {
-    let current = true;
-    setLoadingResources(true);
-    void api
-      .listResources(placeId)
-      .then((items) => {
-        if (!current) return;
-        setResources(items);
-        setResourceId((previous) =>
-          items.some((item) => item.id === previous)
-            ? previous
-            : (items.find((item) => !item.archivedAt)?.id ?? items[0]?.id ?? ""),
-        );
-      })
-      .catch((reason: unknown) => {
-        if (current) setError(protectedError(reason, "Unable to load Pitch fields"));
-      })
-      .finally(() => {
-        if (current) setLoadingResources(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, placeId, protectedError, readEpoch, setError]);
+    if (!sharedResources) return;
+    setResourceId((previous) =>
+      sharedResources.some((item) => item.id === previous)
+        ? previous
+        : (sharedResources.find((item) => !item.archivedAt)?.id ?? sharedResources[0]?.id ?? ""),
+    );
+  }, [sharedResources]);
 
-  return { resources, resourceId, setResourceId, loadingResources };
+  return { resources, resourceId, setResourceId, loadingResources: sharedResources === null };
 }
 
 export function usePitchOwnerCalendarMonth(

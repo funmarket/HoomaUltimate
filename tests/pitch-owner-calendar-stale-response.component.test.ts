@@ -77,7 +77,7 @@ test("a slower response for the previous Pitch field cannot overwrite the select
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        pitchOperationsHost(React, PitchOwnerCalendar, {
+        await pitchOperationsHost(React, PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
         }),

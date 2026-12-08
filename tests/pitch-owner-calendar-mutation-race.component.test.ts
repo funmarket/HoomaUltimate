@@ -99,7 +99,7 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        pitchOperationsHost(React, PitchOwnerCalendar, {
+        await pitchOperationsHost(React, PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
         }),

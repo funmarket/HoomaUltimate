@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PitchManagementState, PitchResourceSummary } from "@hooma/contracts/pitch";
+import type { PitchManagementState } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -11,6 +11,7 @@ import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
+import { usePitchOwnerOperations } from "./usePitchOwnerOperations";
 
 function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
   if (hourlyRateMinor === null || !isCashCurrency(currency)) {
@@ -26,19 +27,11 @@ export function PitchManagePage() {
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [loadedResources, setLoadedResources] = useState<{
-    readonly placeId: string;
-    readonly resources: readonly PitchResourceSummary[];
-  } | null>(null);
-  const [scheduleVersion, setScheduleVersion] = useState(0);
-  // The one refresh authority for owner daily operations: calendar, booking list and field list.
-  const [operationsEpoch, setOperationsEpoch] = useState(0);
-  const refreshOperations = useCallback(() => setOperationsEpoch((epoch) => epoch + 1), []);
-  const handleScheduleSaved = useCallback(() => setScheduleVersion((version) => version + 1), []);
-  const handleResourcesLoaded = useCallback(
-    (loadedPlaceId: string, resources: readonly PitchResourceSummary[]) =>
-      setLoadedResources({ placeId: loadedPlaceId, resources }),
-    [],
+  const operations = usePitchOwnerOperations(
+    api,
+    placeId ?? "",
+    Boolean(placeId && management?.approvedPitch),
+    protectedError,
   );
 
   const loadManagement = useCallback(async () => {
@@ -144,23 +137,20 @@ export function PitchManagePage() {
             {approved ? (
               <PitchSetupChecklist
                 key={management.place.id}
-                scheduleVersion={scheduleVersion}
+                scheduleVersion={operations.scheduleVersion}
                 placeId={management.place.id}
                 countryCode={management.place.countryCode}
                 timeZone={management.place.timezone}
-                resources={
-                  loadedResources?.placeId === management.place.id
-                    ? loadedResources.resources
-                    : null
-                }
+                resources={operations.resources}
               />
             ) : null}
             {approved ? (
               <PitchResourceManager
                 placeId={management.place.id}
-                onResourcesLoaded={handleResourcesLoaded}
-                onScheduleSaved={handleScheduleSaved}
-                onOperationsChanged={refreshOperations}
+                resources={operations.resources}
+                loadError={operations.resourcesError}
+                onFieldsChanged={operations.fieldsChanged}
+                onHoursChanged={operations.hoursChanged}
                 readOnly={!management.verifiedOwnership}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,
@@ -171,14 +161,16 @@ export function PitchManagePage() {
               <>
                 <PitchBookingManagement
                   placeId={management.place.id}
-                  refreshEpoch={operationsEpoch}
-                  onOperationsChanged={refreshOperations}
+                  refreshEpoch={operations.bookingsEpoch}
+                  onPaymentConfirmed={operations.paymentConfirmed}
                 />
                 <PitchOwnerCalendar
                   placeId={management.place.id}
                   venueTimeZone={management.place.timezone}
-                  refreshEpoch={operationsEpoch}
-                  onOperationsChanged={refreshOperations}
+                  resources={operations.resources}
+                  refreshEpoch={operations.calendarEpoch}
+                  onBlocksChanged={operations.blocksChanged}
+                  onPaymentConfirmed={operations.paymentConfirmed}
                 />
               </>
             ) : null}

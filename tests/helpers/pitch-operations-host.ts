@@ -4,23 +4,36 @@ import type { ComponentType, ReactElement } from "react";
 type CalendarProps = {
   readonly placeId: string;
   readonly venueTimeZone: string | null;
+  readonly resources: readonly unknown[] | null;
   readonly refreshEpoch: number;
-  readonly onOperationsChanged: () => void;
+  readonly onBlocksChanged: () => void;
+  readonly onPaymentConfirmed: () => void;
 };
 
-/** Stands in for PitchManagePage, which owns the single owner-operations refresh epoch. */
-export function pitchOperationsHost(
+/**
+ * Mounts PitchOwnerCalendar with the production usePitchOwnerOperations hook (the same field
+ * list and refresh epochs Manage Pitch provides) so standalone calendar tests keep their
+ * network assertions. Must be rendered inside HoomaFrontendProvider.
+ */
+export async function pitchOperationsHost(
   React: typeof ReactNamespace,
   Calendar: ComponentType<CalendarProps>,
   props: Pick<CalendarProps, "placeId" | "venueTimeZone">,
-): ReactElement {
+): Promise<ReactElement> {
+  const { useHoomaFrontend } = await import("../../packages/frontend/src/context.tsx");
+  const { createPitchApi } = await import("../../packages/frontend/src/pitch/api.ts");
+  const { usePitchOwnerOperations } =
+    await import("../../packages/frontend/src/pitch/usePitchOwnerOperations.ts");
   function Host() {
-    const [epoch, setEpoch] = React.useState(0);
-    const bump = React.useCallback(() => setEpoch((value) => value + 1), []);
+    const { transport, protectedError } = useHoomaFrontend();
+    const api = React.useMemo(() => createPitchApi(transport), [transport]);
+    const operations = usePitchOwnerOperations(api, props.placeId, true, protectedError);
     return React.createElement(Calendar, {
       ...props,
-      refreshEpoch: epoch,
-      onOperationsChanged: bump,
+      resources: operations.resources,
+      refreshEpoch: operations.calendarEpoch,
+      onBlocksChanged: operations.blocksChanged,
+      onPaymentConfirmed: operations.paymentConfirmed,
     });
   }
   return React.createElement(Host);

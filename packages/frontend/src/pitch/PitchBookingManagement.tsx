@@ -8,11 +8,11 @@ import { formatPitchHourlyRate } from "./pricing";
 export function PitchBookingManagement({
   placeId,
   refreshEpoch,
-  onOperationsChanged,
+  onPaymentConfirmed,
 }: {
   readonly placeId: string;
   readonly refreshEpoch: number;
-  readonly onOperationsChanged: () => void;
+  readonly onPaymentConfirmed: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -71,7 +71,7 @@ export function PitchBookingManagement({
               </p>
               <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</a>
             </div>
-            <PitchPaymentReceiptAction booking={booking} onConfirmed={onOperationsChanged} />
+            <PitchPaymentReceiptAction booking={booking} onConfirmed={onPaymentConfirmed} />
           </article>
         ))
       ) : page ? (

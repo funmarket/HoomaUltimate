@@ -1,5 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+import type {
+  PitchBookingReadItem,
+  PitchOwnerCalendarSlot,
+  PitchResourceSummary,
+} from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
@@ -24,9 +28,12 @@ import {
 type Props = {
   readonly placeId: string;
   readonly venueTimeZone: string | null;
-  /** The Manage page's single operations refresh authority; every mutation reports through it. */
+  /** The venue's shared field list, owned by Manage Pitch; null while it loads. */
+  readonly resources: readonly PitchResourceSummary[] | null;
+  /** Advances when the calendar's month, day and booking-detail reads must be re-read. */
   readonly refreshEpoch: number;
-  readonly onOperationsChanged: () => void;
+  readonly onBlocksChanged: () => void;
+  readonly onPaymentConfirmed: () => void;
 };
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
@@ -49,8 +56,10 @@ function setupGapLabel(missing: readonly string[] | undefined): string {
 export function PitchOwnerCalendar({
   placeId,
   venueTimeZone,
+  resources: sharedResources,
   refreshEpoch,
-  onOperationsChanged,
+  onBlocksChanged,
+  onPaymentConfirmed,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -63,13 +72,8 @@ export function PitchOwnerCalendar({
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
-  const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
-    api,
-    placeId,
-    protectedError,
-    setError,
-    refreshEpoch,
-  );
+  const { resources, resourceId, setResourceId, loadingResources } =
+    usePitchOwnerCalendarResources(sharedResources);
   const viewRevision = useRef(0);
   const viewContext = useRef({
     placeId,
@@ -172,7 +176,7 @@ export function PitchOwnerCalendar({
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      onOperationsChanged();
+      onBlocksChanged();
       if (mutationRevision === viewRevision.current) {
         setBlockEditorPreset(null);
         setBooking(null);
@@ -194,7 +198,7 @@ export function PitchOwnerCalendar({
     setError("");
     try {
       await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
-      onOperationsChanged();
+      onBlocksChanged();
     } catch (reason) {
       if (mutationRevision === viewRevision.current)
         setError(protectedError(reason, "Unable to remove this Pitch block"));
@@ -223,10 +227,6 @@ export function PitchOwnerCalendar({
 
   function changeBlockResource(nextResourceId: string) {
     selectCalendarContext({ resourceId: nextResourceId, bookingId: null });
-  }
-
-  function onPaymentConfirmed() {
-    onOperationsChanged();
   }
 
   return (

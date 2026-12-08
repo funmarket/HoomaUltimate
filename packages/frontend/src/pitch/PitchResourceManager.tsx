@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   PitchResourceCreateInput,
   PitchResourceEnvironment,
@@ -15,15 +15,13 @@ type Props = {
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
-  /** Reports every successful field-list read so setup guidance reuses it instead of refetching. */
-  /** Called after weekly hours save so setup guidance re-reads cached schedules. */
-  readonly onScheduleSaved?: () => void;
-  /** Called after any successful field, rate or hours change so owner operations views re-read. */
-  readonly onOperationsChanged?: () => void;
-  readonly onResourcesLoaded?: (
-    placeId: string,
-    resources: readonly PitchResourceSummary[],
-  ) => void;
+  /** The shared field list owned by Manage Pitch; null until the venue's read completes. */
+  readonly resources: readonly PitchResourceSummary[] | null;
+  readonly loadError: string;
+  /** Reload the shared field list and calendar after a field or rate change. */
+  readonly onFieldsChanged: () => Promise<void>;
+  /** Called after weekly hours save so setup guidance and the calendar re-read. */
+  readonly onHoursChanged: () => void;
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -69,44 +67,22 @@ export function PitchResourceManager({
   placeId,
   readOnly,
   venueTimeZoneReady,
-  onResourcesLoaded,
-  onScheduleSaved,
-  onOperationsChanged,
+  resources: sharedResources,
+  loadError,
+  onFieldsChanged,
+  onHoursChanged,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
+  const resources = sharedResources ?? [];
   const [form, setForm] = useState<PitchResourceCreateInput>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const loading = sharedResources === null && !loadError;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
   const [hoursResourceId, setHoursResourceId] = useState<string | null>(null);
-
-  const latestRead = useRef(0);
-  const loadResources = useCallback(async () => {
-    const read = ++latestRead.current;
-    setError("");
-    try {
-      const loaded = await api.listResources(placeId);
-      // A newer read (or another venue) supersedes this response.
-      if (read !== latestRead.current) return;
-      setResources(loaded);
-      onResourcesLoaded?.(placeId, loaded);
-    } catch (reason) {
-      if (read !== latestRead.current) return;
-      setError(protectedError(reason, "Unable to load Pitch fields"));
-    } finally {
-      setLoading(false);
-    }
-  }, [api, placeId, protectedError, onResourcesLoaded]);
-
-  useEffect(() => {
-    setLoading(true);
-    void loadResources();
-  }, [loadResources]);
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
@@ -135,8 +111,7 @@ export function PitchResourceManager({
       if (editingId) await api.updateResource(placeId, editingId, form);
       else await api.createResource(placeId, form);
       resetForm();
-      await loadResources();
-      onOperationsChanged?.();
+      await onFieldsChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch field"));
     } finally {
@@ -151,8 +126,7 @@ export function PitchResourceManager({
       await api.archiveResource(placeId, resourceId);
       setArchivingId(null);
       if (editingId === resourceId) resetForm();
-      await loadResources();
-      onOperationsChanged?.();
+      await onFieldsChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -182,9 +156,9 @@ export function PitchResourceManager({
           once they are.
         </p>
       ) : null}
-      {error ? (
+      {error || loadError ? (
         <p className="error" role="alert">
-          {error}
+          {error || loadError}
         </p>
       ) : null}
       {loading ? <p className="status">Loading fields…</p> : null}
@@ -282,10 +256,7 @@ export function PitchResourceManager({
                 resourceId={resource.id}
                 readOnly={readOnly}
                 slotDurationMinutes={resource.slotDurationMinutes}
-                onSaved={() => {
-                  onScheduleSaved?.();
-                  onOperationsChanged?.();
-                }}
+                onSaved={onHoursChanged}
               />
             ) : null}
             {pricingResourceId === resource.id ? (
@@ -293,10 +264,7 @@ export function PitchResourceManager({
                 placeId={placeId}
                 resourceId={resource.id}
                 readOnly={readOnly}
-                onSaved={async () => {
-                  await loadResources();
-                  onOperationsChanged?.();
-                }}
+                onSaved={onFieldsChanged}
               />
             ) : null}
           </article>
