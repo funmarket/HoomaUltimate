@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import type {
   PitchBookingReadItem,
   PitchOwnerCalendarDay,
@@ -19,6 +21,7 @@ type Props = {
   readonly onBlockTime: (slot: AvailableSlot) => void;
   readonly onCancelBlock: (blockId: string) => void;
   readonly onPaymentConfirmed: () => void;
+  readonly actions?: ReactNode;
 };
 
 export function PitchDaySchedule({
@@ -32,20 +35,30 @@ export function PitchDaySchedule({
   onBlockTime,
   onCancelBlock,
   onPaymentConfirmed,
+  actions,
 }: Props) {
   const closedOnly = data && data.slots.every((slot) => slot.status === "CLOSED");
   return (
-    <section className="pitch-owner-calendar__day" aria-labelledby="pitch-owner-calendar-day-title">
+    <section
+      className="pitch-owner-calendar__selected"
+      aria-labelledby="pitch-owner-calendar-day-title"
+    >
       <div className="pitch-owner-calendar__day-heading">
         <div>
-          <p className="eyebrow">SELECTED DAY</p>
-          <h4 id="pitch-owner-calendar-day-title">{pitchCalendarDateLabel(date)}</h4>
+          <h4 id="pitch-owner-calendar-day-title">
+            <CalendarIcon size={24} />
+            {pitchCalendarDateLabel(date)}
+          </h4>
         </div>
         {closedOnly ? <span className="muted">Closed · no opening hours</span> : null}
       </div>
+      {actions}
       {loading ? <p role="status">Loading day schedule…</p> : null}
       {!loading && data?.slots.length === 0 ? (
-        <p className="muted">No opening hours, reservations, or blocks on this date.</p>
+        <p className="pitch-owner-calendar__empty">
+          <CalendarIcon size={42} />
+          No opening hours, reservations, or blocks on this date.
+        </p>
       ) : null}
       <div className="pitch-owner-calendar__slots">
         {data?.slots.map((slot, index) => (

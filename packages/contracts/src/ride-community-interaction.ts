@@ -12,6 +12,8 @@ export const rideRequestCommunityInteractionSchema = z.object({
   requestId: idSchema,
   requester: rideCommunityRequesterPresentationSchema.nullable(),
   canWhistle: z.boolean(),
+  /** The viewer is the Request's requester. Optional so a newer Web tolerates an older API response. */
+  isRequester: z.boolean().optional(),
 });
 
 export type RideCommunityRequesterPresentation = z.infer<

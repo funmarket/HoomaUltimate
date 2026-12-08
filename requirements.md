@@ -299,6 +299,38 @@ without relying on color alone.
 
 Approved brand/home artwork is source-controlled product material. Reuse the exact approved asset or a faithful delivery derivative; do not replace it with guessed artwork. Runtime asset paths and current UI source are authoritative for what is actually shipped, while product acceptance rules belong in this file.
 
+Pitch discovery uses the approved cream/gold football ticket: a bold serif dynamic venue name,
+compact location and accurate ownership indicator, separate dark-green field-derived rate and
+outlined BOOK PITCH affordance, Address/Houma/Contact columns, complete vertical Pitch artwork,
+and a rounded gold-framed canonical Place photograph. The upper ticket and lower photo card
+share equal widths and equal heights, growing together to fit the ticket content. The supplied HOOMA Play More logo belongs
+only in the small central ticket/photo divider. Long names, multilingual addresses and contact
+values wrap rather than being clipped; all facts, prices, verification and images remain dynamic.
+This artwork treatment is independent of the selected application palette and preserves the
+existing ticket navigation and booking behavior.
+
+Available customer reservation slots use the approved dark-green football-turf card with diagonal
+mowing stripes, subtle upper-right pitch markings, a thin lime outline and white sporting text.
+The first row pairs the actual time range with availability; the second pairs the actual hourly
+rate with the bold slot total. The full-width lime **SCORE UR SPOT →** link occupies the third row
+below both information rows, with a 48px minimum touch target and approximately 25–28% of the
+normal card height. Its action uses bold white poster-style lettering, the slot total uses larger
+crisp-white type, and Available uses bold mint lettering with a subtle ten-percent lime tint.
+Text and controls remain native frontend elements; one local decorative
+turf asset supplies only the background. Existing availability states, pricing and booking links
+retain their owning behavior.
+
+Customer and owner monthly Pitch calendars use the approved rounded month frame, compact
+previous/month/next/Today navigation, outlined date cells and an adjacent selected-day panel.
+Customer selection uses the positive palette role; owner selection uses the information role
+with a clear outline. Owner month summary cards show totals of the existing server-provided
+available, reserved, blocked and completed **slots**, never invented day counts or planning data.
+Existing paid/unpaid/free status distinctions remain available through the legend and accessible
+day labels. The owner retains the actual phone-reservation/block action and empty-schedule
+message; the illustrative Add plan/Manage date actions do not create another calendar mechanism.
+Dates, venue timezones, loading, availability, field selection, mutations and booking links retain
+their existing authority and behavior. The approved ticket and reservation-slot artwork is preserved.
+
 ## 3.4 Telegram experience
 
 Even though Web and Telegram currently share the HOOMA frontend tree, Telegram must still behave as a genuine Mini App where relevant:

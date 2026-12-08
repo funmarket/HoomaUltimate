@@ -116,8 +116,8 @@ export function passengerLabel(participation: {
  * from the stored journey identity. The server enforces the same rule; this only hides the manual action.
  */
 export function isDriverSelectionRequest(request: {
-  readonly matchDayLeg: unknown;
-  readonly endpointPolicy: unknown;
+  readonly matchDayLeg?: unknown;
+  readonly endpointPolicy?: unknown;
 }): boolean {
   return request.matchDayLeg != null || request.endpointPolicy != null;
 }

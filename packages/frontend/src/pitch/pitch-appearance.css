@@ -35,18 +35,12 @@
   background: var(--app-subtle);
   color: var(--app-text-strong);
 }
-:root[data-theme="light"] .pitch-ticket__link,
-:root[data-theme="light"] .pitch-ticket__resource-strip,
 :root[data-theme="light"] .pitch-form-page .pitch-source-choice,
 :root[data-theme="light"] .pitch-form-page .hooma-form__section {
   border-color: var(--app-outline);
   background: var(--hooma-palette-surface);
   color: var(--app-text);
   box-shadow: var(--app-elevate);
-}
-:root[data-theme="light"] .pitch-ticket__stub {
-  border-color: var(--app-outline);
-  background: var(--app-subtle);
 }
 :root[data-theme="light"] :is(.pitch-source-tab, .pitch-source-tab small) {
   border-color: var(--app-outline);

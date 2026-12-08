@@ -1,11 +1,29 @@
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
-import { FitSingleLineText } from "../ui/FitSingleLineText";
+import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { formatPitchHourlyRate } from "./pricing";
 
 function locationLabel(item: PublicPitch): string {
   const { place } = item;
-  return [place.city, place.houma].filter(Boolean).join(" · ") || place.address;
+  return [place.city, place.houma].filter(Boolean).join(" - ") || place.address;
+}
+
+function MoneyIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="6" width="18" height="12" rx="1.5" />
+      <circle cx="12" cy="12" r="2.4" />
+      <path d="M6.5 9v6M17.5 9v6" />
+    </svg>
+  );
 }
 
 function imageCandidates(item: PublicPitch): string[] {
@@ -53,16 +71,23 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               <div className="pitch-ticket__identity">
                 <p className="pitch-ticket__eyebrow">PITCH RENTAL</p>
                 <div className="pitch-ticket__name-wrap">
-                  <FitSingleLineText
-                    text={item.place.name}
-                    className="pitch-ticket__name"
-                    minFontSize={25}
-                    maxFontSize={46}
-                  />
+                  <h2 className="pitch-ticket__name" dir="auto">
+                    {item.place.name}
+                  </h2>
                 </div>
-                <p className="pitch-ticket__location">{locationLabel(item)}</p>
+                <p className="pitch-ticket__location" dir="auto">
+                  {locationLabel(item)}
+                </p>
                 {ownershipLabel ? (
-                  <p className="pitch-ticket__ownership" aria-label="Ownership status">
+                  <p
+                    className={`pitch-ticket__ownership${item.hasActiveVerifiedOwnership ? "" : " pitch-ticket__ownership--pending"}`}
+                    aria-label="Ownership status"
+                  >
+                    {item.hasActiveVerifiedOwnership ? (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m5 12.5 4.2 4.2L19 7" />
+                      </svg>
+                    ) : null}
                     {ownershipLabel}
                   </p>
                 ) : null}
@@ -70,39 +95,52 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
 
               <div className="pitch-ticket__rate">
                 <span className="pitch-ticket__rate-label">FROM RATE</span>
-                <div className="pitch-ticket__rate-value">
+                <div
+                  className={`pitch-ticket__rate-value${resourceStartingRate ? "" : " pitch-ticket__rate-value--pending"}`}
+                >
                   <strong>{rate}</strong>
                   {rateCurrency ? <span>{rateCurrency}</span> : null}
                 </div>
                 <span className="pitch-ticket__rate-period">
                   {resourceStartingRate ? "/ hour" : ""}
                 </span>
-                <span className="pitch-ticket__offer">FULL PITCH RENTAL</span>
+                <span className="pitch-ticket__book">BOOK PITCH</span>
               </div>
             </div>
 
             <dl className="pitch-ticket__facts">
               <div>
-                <dt>Address</dt>
-                <dd>{item.place.address}</dd>
+                <dt>
+                  <PinIcon size={20} />
+                  Address
+                </dt>
+                <dd dir="auto">{item.place.address}</dd>
               </div>
               <div>
-                <dt>Houma</dt>
-                <dd>{item.place.houma || item.place.city || item.place.name}</dd>
+                <dt>
+                  <MoneyIcon />
+                  Houma
+                </dt>
+                <dd dir="auto">{item.place.houma || item.place.city || item.place.name}</dd>
               </div>
               <div>
-                <dt>Contact</dt>
-                <dd>{contact}</dd>
+                <dt>
+                  <PhoneIcon size={20} />
+                  Contact
+                </dt>
+                <dd dir="auto">{contact}</dd>
               </div>
             </dl>
           </div>
 
           <aside className="pitch-ticket__stub" aria-label="HOOMA Pitch">
-            <img src="/brand/hooma-pitch-stub.svg" alt="HOOMA" />
+            <img src="/brand/hooma-pitch-stub.svg" alt="HOOMA Pitch" />
           </aside>
         </div>
 
-        <div className="pitch-ticket__resource-strip" aria-hidden="true" />
+        <div className="pitch-ticket__resource-strip" aria-hidden="true">
+          <img src="/brand/hooma-play-more.png" alt="" />
+        </div>
 
         <div className="pitch-ticket__photo">
           {cover ? (

@@ -21,7 +21,7 @@ function normalize(node) {
   throw new Error(`Unexpected CSS node ${node.type}`);
 }
 
-test("Pitch style segments compile in the exact pre-extraction cascade order", async () => {
+test("Pitch style segments preserve their governed imports and reviewed cascade", async () => {
   const pitchEntry = new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url);
   const detailEntry = new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url);
   const [pitchIndex, detailIndex, frontendIndex] = await Promise.all([
@@ -64,10 +64,10 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 301);
+  assert.equal(cascade.length, 337);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "749ef51b2f5296597b5f746e2fbf30dc2e0885e2a0cc8ee6e65b78899456dd08",
-    "ordered selectors, declarations, media blocks, and cascade include the nearby-search controls and the phone collapsible search panel",
+    "53cfbab39cea22a8ff71fc8e1f1ffe919ae517205a5757963ecf18560e5e3864",
+    "ordered selectors, declarations, media blocks and cascade retain the reviewed search, ticket and calendar presentation",
   );
 });

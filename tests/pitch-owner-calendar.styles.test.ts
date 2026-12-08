@@ -22,12 +22,12 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
   );
   assert.match(
     calendarStyles,
-    /\.pitch-owner-calendar__block-toolbar button[\s\S]*?--hooma-ui-touch-target, 44px/,
+    /\.pitch-owner-calendar__block-toolbar button[\s\S]*?--hooma-ui-touch-target, 48px/,
   );
   assert.match(calendarStyles, /@media \(max-width: 520px\)/);
   assert.match(calendarStyles, /\.pitch-calendar-button[\s\S]*?min-height: 48px/);
-  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 68px/);
-  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 56px/);
+  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 64px/);
+  assert.match(calendarStyles, /\.pitch-calendar-month--owner[\s\S]*?--hooma-palette-info/);
   assert.doesNotMatch(calendarStyles, /#(?:000|000000|0[0-9a-f]{5}|1[0-9a-f]{5})\b/i);
   assert.match(calendarStyles, /status-paid/);
   assert.match(calendarStyles, /status-unpaid/);
