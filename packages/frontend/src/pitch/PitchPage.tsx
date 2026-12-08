@@ -18,6 +18,7 @@ import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
 import { PitchBookingAttemptRecovery } from "./PitchBookingAttemptRecovery";
 import { PitchReservationConfirmation } from "./PitchReservationConfirmation";
+import { CrosshairIcon } from "../ui/HoomaIcons";
 import { PitchSearchBar } from "./PitchSearchBar";
 import { PitchTicket } from "./PitchTicket";
 import { parsePitchSearchFilters, serializePitchSearchFilters } from "./pitch-search-state";
@@ -41,6 +42,7 @@ export function PitchPage() {
   const filterQuery = serializePitchSearchFilters(filters);
   const searchActive = searchParams.has("date");
   const [nearbyLocation, setNearbyLocation] = useState<GeographicCoordinates | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [nearbyRevision, setNearbyRevision] = useState(0);
   const [nearbyPending, setNearbyPending] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
@@ -400,7 +402,10 @@ export function PitchPage() {
           <PitchSearchBar
             key={filterQuery}
             filters={filters}
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
             onSearch={(nextFilters) => {
+              setFiltersOpen(false);
               nearbyRequest.current += 1;
               locationAbort.current?.abort();
               deviceSession.current?.dispose();
@@ -419,9 +424,20 @@ export function PitchPage() {
             }}
           />
           <div className="pitch-search-nearby">
-            <button type="button" onClick={() => void searchNearby()} disabled={nearbyPending}>
-              {nearbyPending ? "Finding your location…" : "Use my current location"}
-            </button>
+            <div className="pitch-search-actions">
+              <button type="button" onClick={() => void searchNearby()} disabled={nearbyPending}>
+                <CrosshairIcon size={20} />
+                <span className="pitch-search-nearby__long">
+                  {nearbyPending ? "Finding your location…" : "Use my current location"}
+                </span>
+                <span className="pitch-search-nearby__short" aria-hidden="true">
+                  {nearbyPending ? "Finding…" : "Near me"}
+                </span>
+              </button>
+              <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
+                My bookings
+              </Link>
+            </div>
             <p className="muted">
               Uses one fresh location for this search; it is not saved to your profile.
             </p>
@@ -437,11 +453,6 @@ export function PitchPage() {
             ) : null}
           </div>
         </section>
-        <div className="pitch-bookings-entry">
-          <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
-            My bookings
-          </Link>
-        </div>
       </div>
 
       <div className="hooma-lane--content">

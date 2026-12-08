@@ -160,7 +160,32 @@
   margin: 0;
 }
 
+.pitch-search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.pitch-search-actions .pitch-action {
+  min-height: var(--hooma-ui-touch-target);
+  padding-inline: 18px;
+}
+
+.pitch-search-nearby__short {
+  display: none;
+}
+
+.pitch-search-toggle {
+  display: none;
+}
+
 .pitch-search-nearby button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: var(--hooma-ui-touch-target);
   padding: 9px 14px;
   border: 1px solid var(--hooma-ui-accent);
@@ -315,6 +340,65 @@
 }
 
 @media (max-width: 760px) {
+  .pitch-search-toggle {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--hooma-ui-touch-target);
+    padding: 12px var(--hooma-ui-card-padding);
+    border: 1px solid var(--hooma-ui-outline);
+    border-radius: var(--hooma-ui-radius-card);
+    background: var(--hooma-ui-surface-raised);
+    color: var(--hooma-ui-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+  }
+
+  .pitch-search-toggle__icon,
+  .pitch-search-toggle__chevron {
+    color: var(--hooma-ui-accent);
+  }
+
+  .pitch-search-toggle__text {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .pitch-search-toggle__text > span {
+    overflow: hidden;
+    color: var(--hooma-ui-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pitch-search-toggle__chevron {
+    transition: transform 0.15s ease;
+  }
+
+  .pitch-search-panel[data-open="true"] .pitch-search-toggle__chevron {
+    transform: rotate(180deg);
+  }
+
+  .pitch-search-panel[data-open="true"] .pitch-search-toggle {
+    margin-bottom: 12px;
+  }
+
+  .pitch-search-panel[data-open="false"] .pitch-search {
+    display: none;
+  }
+
+  .pitch-search-nearby__long {
+    display: none;
+  }
+
+  .pitch-search-nearby__short {
+    display: inline;
+  }
+
   .pitch-search {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
