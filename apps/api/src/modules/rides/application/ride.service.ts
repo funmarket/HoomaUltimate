@@ -656,15 +656,9 @@ export class RideService {
     return { ownerUserId: context.requesterUserId };
   }
 
-  async requireWhistlePost(actorUserId: string, rideRequestId: string) {
-    const context = await this.requireWhistleRead(actorUserId, rideRequestId);
-    if (context.ownerUserId === actorUserId) {
-      throw new RideError(
-        "RIDE_WHISTLE_SELF_FORBIDDEN",
-        "You cannot Whistle your own Ride request",
-      );
-    }
-    return context;
+  /** The public board of an OPEN Request: every audience member posts, the Request owner included. */
+  requireWhistlePost(actorUserId: string, rideRequestId: string) {
+    return this.requireWhistleRead(actorUserId, rideRequestId);
   }
 
   async replaceOfferVehiclePhoto(

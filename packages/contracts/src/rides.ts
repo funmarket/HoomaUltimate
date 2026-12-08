@@ -470,6 +470,11 @@ export const rideMineQuerySchema = z.object({
   offerCursor: idSchema.optional(),
   requestCursor: idSchema.optional(),
   participationCursor: idSchema.optional(),
+  /**
+   * `active` narrows the list to live accepted Rides (a driver-selection Request that is MATCHED), so
+   * a participant's open Rides are found directly rather than by paging through history.
+   */
+  selection: z.literal("active").optional(),
 });
 
 export const rideMineOfferSchema = publicRideOfferSchema.extend({

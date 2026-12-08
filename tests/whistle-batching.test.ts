@@ -229,6 +229,38 @@ test("Ride Whistle authorizes through Ride domain and commits owner notification
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
 });
 
+test("the Request owner posting on their own public board creates no self-notification", async () => {
+  const notifications: Array<Record<string, unknown>> = [];
+  const service = serviceWith({
+    rides: {
+      async requireWhistlePost() {
+        return { ownerUserId: "ride-owner-1" };
+      },
+    },
+    repository: {
+      async createWithDailyQuota(input) {
+        return {
+          id: input.id,
+          authorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt,
+          quotaUsed: 1,
+        };
+      },
+      async quotaUsed() {
+        return 1;
+      },
+    },
+    notificationIntents: notifications,
+  });
+
+  await service.create("ride-owner-1", "RIDE", "ride-request-1", "Still looking for a driver");
+
+  assert.equal(notifications.length, 0);
+});
+
 test("a participation Whistle authorizes through Ride, keeps its own context, and sends no notification", async () => {
   const calls: Array<[string, string]> = [];
   const created: Array<{ contextType: string; contextId: string }> = [];

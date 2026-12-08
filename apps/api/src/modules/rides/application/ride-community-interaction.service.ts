@@ -48,7 +48,7 @@ export class RideCommunityInteractionService {
             photoUrl: requester.photoUrl,
           }
         : null,
-      canWhistle: record.requesterUserId !== viewerUserId,
+      canWhistle: true,
       isRequester: record.requesterUserId === viewerUserId,
     };
   }

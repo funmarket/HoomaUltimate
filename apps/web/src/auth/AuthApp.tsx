@@ -21,7 +21,7 @@ function initialMode(): "login" | "register" | "recover" {
 
 export function AuthApp() {
   const { api } = useHoomaFrontend();
-  const { me, loading, error: accountError, refresh } = useAccount();
+  const { me, loading, error: accountError, refresh, endSession } = useAccount();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mode, setMode] = useState<"login" | "register" | "recover">(initialMode);
@@ -59,6 +59,7 @@ export function AuthApp() {
     setError("");
     try {
       await api.identity.logout();
+      endSession();
       await refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to sign out");
