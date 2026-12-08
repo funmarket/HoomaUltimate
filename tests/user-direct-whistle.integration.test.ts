@@ -544,6 +544,10 @@ test("moderation sanction and clear intents are transactional and idempotently d
     await db.outboxEvent.deleteMany({
       where: { topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC, aggregateId: sanctionId },
     });
+    // UserSanction.actorUser is ON DELETE RESTRICT. Deleting both users in one statement only
+    // succeeds when the recipient's row happens to be removed first (its cascade then clears the
+    // sanction before the restrict check), which depends on physical row order. Remove this
+    // fixture's own sanction explicitly so cleanup never depends on that order.
     await db.userSanction.deleteMany({ where: { id: sanctionId } });
     await db.user.deleteMany({ where: { id: { in: [actor.id, recipient.id] } } });
   }

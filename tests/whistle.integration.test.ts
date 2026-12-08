@@ -98,7 +98,6 @@ async function resetDatabase() {
   await db.outboxEvent.deleteMany();
   await db.auditLog.deleteMany();
   await db.userPresentation.deleteMany();
-  await db.userSanction.deleteMany();
   await db.user.deleteMany();
   await redisCommand(["FLUSHDB"]);
 }
