@@ -544,6 +544,7 @@ test("moderation sanction and clear intents are transactional and idempotently d
     await db.outboxEvent.deleteMany({
       where: { topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC, aggregateId: sanctionId },
     });
+    await db.userSanction.deleteMany({ where: { id: sanctionId } });
     await db.user.deleteMany({ where: { id: { in: [actor.id, recipient.id] } } });
   }
 });
