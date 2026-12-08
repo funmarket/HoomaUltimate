@@ -154,7 +154,23 @@ test("retries share the three-read queue, never duplicate a queued or active fie
     // A late settle of an aborted old read changes nothing and starts nothing.
     await act(async () => calls[beforeVenue - 1]!.settle("ok"));
     assert.equal(calls.length, beforeVenue + 2);
-    assert.equal(active().length >= 2, true);
+    assert.deepEqual(
+      active().map((call) => call.id),
+      ["g1", "g2"],
+      "only the new venue reads remain active",
+    );
+    await act(async () => {
+      calls[beforeVenue]!.settle("fail");
+    });
+    assert.equal(state("g1"), "failed");
+    await act(async () => latest!.retry("g1"));
+    assert.equal(calls.length, beforeVenue + 3, "a settled failure can be retried once");
+    await settle(calls[beforeVenue + 2]!, "ok");
+    assert.equal(
+      state("g1"),
+      "ready",
+      "a retried field ends ready and no longer shows its failure",
+    );
   } finally {
     cleanup();
   }
@@ -183,13 +199,16 @@ test("All fields is a per-venue choice that only applies while two or more field
     view.rerender(mount("a", [field("a1"), field("a2", true)]));
     assert.equal(latest!.allFields, false);
     assert.equal(latest!.resourceId, "a1");
-    // It does not silently return when a second field is restored; the owner chooses again.
+    // The choice is remembered for this venue and applies again once two fields are active.
     view.rerender(mount("a", [field("a1"), field("a2")]));
-    assert.equal(
-      latest!.allFields,
-      true,
-      "the choice is remembered for this venue while it applies",
-    );
+    assert.equal(latest!.allFields, true);
+    // Choosing All after selecting an archived field presets block entry to an ACTIVE field.
+    await act(async () => latest!.setAllFields(false));
+    view.rerender(mount("a", [field("a1"), field("a2"), field("a3", true)]));
+    await act(async () => latest!.setResourceId("a3"));
+    assert.equal(latest!.resourceId, "a3");
+    await act(async () => latest!.setAllFields(true));
+    assert.equal(latest!.resourceId, "a1");
     // Another venue never inherits it, nor the other venue's field identity.
     view.rerender(mount("b", null));
     assert.equal(latest!.allFields, false);
@@ -213,6 +232,31 @@ test("an owner day is reported as the contract states it: no schedule, empty dat
   const fields = [
     [resource("closed"), { status: "ready", day: day({ slots: [{ status: "CLOSED" }] }) }],
     [resource("empty"), { status: "ready", day: day({ slots: [] }) }],
+    [
+      resource("nozone"),
+      {
+        status: "ready",
+        day: day({
+          bookable: false,
+          unavailableReason: "SETUP_INCOMPLETE",
+          setupMissing: ["TIMEZONE"],
+          slots: [],
+        }),
+      },
+    ],
+    [
+      resource("past"),
+      {
+        status: "ready",
+        day: day({
+          slots: [
+            { status: "ELAPSED", ...slot },
+            { status: "ELAPSED", ...slot },
+          ],
+        }),
+      },
+    ],
+    [resource("broken"), { status: "failed", message: "Fields are down" }],
     [
       resource("setup"),
       {
@@ -244,6 +288,24 @@ test("an owner day is reported as the contract states it: no schedule, empty dat
     );
     const card = (name: string) => view.getByText(name).closest("li")!.textContent ?? "";
     assert.match(card("Field closed"), /Closed · no opening hours/);
+    assert.doesNotMatch(
+      card("Field closed"),
+      /available/,
+      "a field with no schedule shows no counts",
+    );
+    assert.match(card("Field nozone"), /Hours cannot be shown until booking setup is complete\./);
+    assert.doesNotMatch(card("Field nozone"), /No opening hours, reservations/);
+    assert.match(card("Field past"), /0 available · 2 elapsed · 0 reserved or blocked/);
+    assert.match(card("Field broken"), /could not be loaded: Fields are down/);
+    assert.doesNotMatch(
+      card("Field broken"),
+      /available|Closed|No opening hours/,
+      "a failed read is never shown as an empty day",
+    );
+    assert.equal(
+      view.getByRole("button", { name: "Retry Field broken" }).closest("[role=alert]"),
+      null,
+    );
     assert.doesNotMatch(card("Field empty"), /Closed/);
     assert.match(card("Field empty"), /No opening hours, reservations, or blocks on this date\./);
     assert.match(

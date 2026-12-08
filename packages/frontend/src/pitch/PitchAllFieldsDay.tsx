@@ -40,12 +40,12 @@ export function PitchAllFieldsDay({
       aria-labelledby="pitch-all-fields-title"
     >
       <div className="pitch-all-fields__nav">
-        <button type="button" className="button button--secondary" onClick={onPreviousDay}>
+        <button type="button" className="pitch-calendar-button" onClick={onPreviousDay}>
           Previous day
         </button>
-        <label>
+        <label className="pitch-all-fields__date">
+          Date
           <input
-            aria-label="Date"
             type="date"
             value={date}
             onChange={(event) =>
@@ -53,13 +53,13 @@ export function PitchAllFieldsDay({
             }
           />
         </label>
-        <button type="button" className="button button--secondary" onClick={onNextDay}>
+        <button type="button" className="pitch-calendar-button" onClick={onNextDay}>
           Next day
         </button>
         {date !== today ? (
           <button
             type="button"
-            className="button button--secondary"
+            className="pitch-calendar-button"
             onClick={() => onDateChange(today)}
           >
             Today
@@ -83,7 +83,7 @@ export function PitchAllFieldsDay({
               <strong>{field.name}</strong>
               <button
                 type="button"
-                className="button button--secondary"
+                className="pitch-calendar-button"
                 onClick={() => onOpenField(field.id)}
                 aria-label={`Open ${field.name} to manage its day`}
               >
@@ -92,16 +92,18 @@ export function PitchAllFieldsDay({
             </div>
             {state.status === "loading" ? <p role="status">Loading {field.name}…</p> : null}
             {state.status === "failed" ? (
-              <p className="error" role="alert">
-                {field.name} could not be loaded: {state.message}{" "}
+              <>
+                <p className="error" role="alert">
+                  {field.name} could not be loaded: {state.message}
+                </p>
                 <button
                   type="button"
-                  className="button button--secondary"
+                  className="pitch-calendar-button pitch-all-fields__retry"
                   onClick={() => onRetry(field.id)}
                 >
                   Retry {field.name}
                 </button>
-              </p>
+              </>
             ) : null}
             {state.status === "ready" ? <FieldDay state={state} /> : null}
           </li>
@@ -119,24 +121,26 @@ function FieldDay({ state }: { readonly state: Extract<PitchFieldDayState, { sta
     <>
       {notice ? <p className="pitch-owner-calendar__notice">{notice}</p> : null}
       {summary.noSchedule ? <p className="muted">Closed · no opening hours</p> : null}
-      {summary.empty ? (
+      {summary.hoursHidden ? (
+        <p className="muted">Hours cannot be shown until booking setup is complete.</p>
+      ) : summary.empty ? (
         <p className="muted">No opening hours, reservations, or blocks on this date.</p>
       ) : null}
-      {!summary.empty ? (
+      {!summary.empty && !summary.noSchedule ? (
         <p className="muted">
           {summary.available} available
-          {summary.unavailable ? ` · ${summary.unavailable} unavailable` : ""} ·{" "}
-          {summary.events.length} reserved or blocked
+          {summary.unavailable ? ` · ${summary.unavailable} unavailable` : ""}
+          {summary.elapsed ? ` · ${summary.elapsed} elapsed` : ""} · {summary.events.length}{" "}
+          reserved or blocked
         </p>
       ) : null}
       {summary.events.length ? (
         <ul className="pitch-all-fields__events">
           {summary.events.map((slot) => (
-            <li key={"bookingId" in slot ? slot.bookingId : "blockId" in slot ? slot.blockId : ""}>
+            <li key={`${slot.status}-${slot.startsAt}`}>
               <span>
-                {"startsAt" in slot
-                  ? `${formatPitchCalendarTime(slot.startsAt, day.timeZone)}–${formatPitchCalendarTime(slot.endsAt, day.timeZone)}`
-                  : ""}
+                {formatPitchCalendarTime(slot.startsAt, day.timeZone)}–
+                {formatPitchCalendarTime(slot.endsAt, day.timeZone)}
               </span>{" "}
               <span>{pitchSlotLabel(slot)}</span>
             </li>

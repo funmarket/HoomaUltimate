@@ -26,13 +26,18 @@ export function usePitchOwnerCalendarResources(
   const [chosenId, setResourceId] = useState("");
   // The All-fields choice belongs to the venue it was made in.
   const [allChoice, setAllChoice] = useState<string | null>(null);
-  const resourceId = resources.some((item) => item.id === chosenId)
-    ? chosenId
-    : (resources.find((item) => !item.archivedAt)?.id ?? resources[0]?.id ?? "");
+  const firstActiveId = resources.find((item) => !item.archivedAt)?.id;
   // All fields only means something while the venue has two or more active fields; otherwise
   // the single-field view (the default) is shown.
   const activeCount = resources.filter((item) => !item.archivedAt).length;
   const allFields = allChoice === placeId && activeCount > 1;
+  // In All fields the field that block entry presets is always an active one.
+  const resourceId =
+    allFields && firstActiveId
+      ? firstActiveId
+      : resources.some((item) => item.id === chosenId)
+        ? chosenId
+        : (firstActiveId ?? resources[0]?.id ?? "");
 
   return {
     resources,
@@ -59,6 +64,8 @@ export function usePitchOwnerCalendarMonth(
   useEffect(() => {
     if (!resourceId) {
       setMonthData(null);
+      setLoadingMonth(false);
+      setError("");
       return;
     }
     let current = true;
@@ -100,7 +107,11 @@ export function usePitchOwnerCalendarDay(
   const [loadingDay, setLoadingDay] = useState(false);
 
   useEffect(() => {
-    if (!resourceId) return;
+    if (!resourceId) {
+      setDayData(null);
+      setLoadingDay(false);
+      return;
+    }
     let current = true;
     setLoadingDay(true);
     setDayData(null);

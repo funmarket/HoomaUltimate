@@ -1,4 +1,9 @@
-import type { PitchOwnerCalendarDay } from "@hooma/contracts/pitch";
+import type { PitchOwnerCalendarDay, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+
+type EventSlot = Extract<
+  PitchOwnerCalendarSlot,
+  { readonly status: "RESERVED" | "CONFIRMED_FREE" | "COMPLETED" | "BLOCKED" }
+>;
 
 const SETUP_GAP_LABELS = {
   COUNTRY: "venue location details",
@@ -43,10 +48,13 @@ export function summarizePitchOwnerDay(day: PitchOwnerCalendarDay) {
   return {
     noSchedule: day.slots.some((slot) => slot.status === "CLOSED"),
     empty: day.slots.length === 0,
+    // Hours exist but cannot be interpreted until booking setup (e.g. the venue time zone) is done.
+    hoursHidden: day.slots.length === 0 && day.unavailableReason === "SETUP_INCOMPLETE",
     available: count("AVAILABLE"),
     unavailable: count("UNAVAILABLE"),
+    elapsed: count("ELAPSED"),
     events: day.slots.filter(
-      (slot) =>
+      (slot): slot is EventSlot =>
         slot.status === "RESERVED" ||
         slot.status === "CONFIRMED_FREE" ||
         slot.status === "COMPLETED" ||

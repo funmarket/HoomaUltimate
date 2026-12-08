@@ -34,9 +34,9 @@ type Props = {
   readonly venueTimeZone: string | null;
   /** The venue's shared field list, owned by Manage Pitch; null while it loads. */
   readonly resources: readonly PitchResourceSummary[] | null;
-  /** Advances when the calendar's month, day and booking-detail reads must be re-read. */
   /** Why the shared field list failed to load, if it did. */
   readonly resourcesError: string;
+  /** Advances when the calendar's month, day and booking-detail reads must be re-read. */
   readonly refreshEpoch: number;
   readonly onBlocksChanged: () => void;
   readonly onPaymentConfirmed: () => void;
@@ -222,8 +222,13 @@ export function PitchOwnerCalendar({
   const offlineBlockUnavailable =
     !venueTimeZone ||
     Boolean(selectedResource?.archivedAt) ||
-    monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
-    monthData?.unavailableReason === "PITCH_NOT_APPROVED";
+    (allFields
+      ? allFieldsDay.states.some(
+          ([, state]) =>
+            state.status === "ready" && state.day.unavailableReason === "PITCH_NOT_APPROVED",
+        )
+      : monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
+        monthData?.unavailableReason === "PITCH_NOT_APPROVED");
 
   function openBlockEditor(slot?: AvailableSlot) {
     if (!venueTimeZone) return;
@@ -343,10 +348,7 @@ export function PitchOwnerCalendar({
             <PitchAllFieldsDay
               date={selectedDate}
               today={today}
-              fields={activeFields.map((field) => [
-                field,
-                allFieldsDay.states.find(([id]) => id === field.id)?.[1] ?? { status: "loading" },
-              ])}
+              fields={activeFields.map((field, index) => [field, allFieldsDay.states[index]![1]])}
               onDateChange={(date) => selectCalendarContext({ date, bookingId: null })}
               onPreviousDay={() =>
                 selectCalendarContext({
