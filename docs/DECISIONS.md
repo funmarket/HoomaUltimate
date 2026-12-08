@@ -691,3 +691,17 @@ legacy `PATCH /pitch/:placeId/manage` compatibility route is unchanged and unuse
 **Reason:** Quotes, bookings, calendars and search charge field pricing only, so editing or showing
 a venue-wide rate let owners change a price customers were never charged. Removing the column and
 the approval requirement is a separate migration that needs its own approval.
+
+## ADR-074 — Venue time zone is detected from the device, never silently overwritten
+
+**Decision:** HOOMA detects the device time zone instead of asking for manual selection. For a
+Pitch venue with no saved time zone and country, the owner's device zone fills both once through the
+existing Places-owned `venue-location` route (country derived from the zone with the runtime's
+`Intl.Locale` data and validated by the Places contract; a placeholder UTC zone is ignored). A saved
+`Place.timezone` is never changed by detection, so a travelling owner or a new device cannot
+overwrite it; an unobtrusive Change control opens a validated correction for exceptional cases.
+`Place.timezone` remains the authority for opening hours, bookings and calendars. Other domains adopt
+the rule in their own milestones, reusing the shared device-timezone resolver.
+
+**Reason:** The time zone is a fact the system can detect; asking for it adds friction and errors,
+while treating the viewer's device as the booking authority would break bookings across countries.

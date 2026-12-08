@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
 import { PitchVenueMapLocation } from "./PitchVenueMapLocation";
-import { deviceTimeZone, supportedTimeZones } from "./pitch-timezones";
+import { countryForTimeZone, detectedDeviceTimeZone, supportedTimeZones } from "./pitch-timezones";
 
 type Props = {
   readonly place: PublicPlaceSummary;
@@ -16,36 +16,64 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
   const [timezone, setTimezone] = useState(place.timezone ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState("");
   const zones = useMemo(supportedTimeZones, []);
-  const device = useMemo(() => {
-    const zone = deviceTimeZone();
-    // UTC is a placeholder for an unconfigured device, never a venue's own time zone.
-    return zone && !/^(Etc\/)?(UTC|GMT)$/i.test(zone) ? zone : null;
-  }, []);
+  const device = useMemo(detectedDeviceTimeZone, []);
+  const deviceCountry = useMemo(() => (device ? countryForTimeZone(device) : null), [device]);
+  // What is stored for the venue: seeded from the Place and refreshed by every save and reload.
+  const [stored, setStored] = useState({ country: place.countryCode, zone: place.timezone });
+  useEffect(
+    () => setStored({ country: place.countryCode, zone: place.timezone }),
+    [place.countryCode, place.timezone],
+  );
+  const isSet = Boolean(stored.country && stored.zone);
+  // Correction stays tucked away once a zone is saved; it opens by itself only when detection
+  // could not fill the venue in.
+  const [correcting, setCorrecting] = useState(false);
+  const autoAttempted = useRef(false);
   const zoneUnknown =
     zones.length > 0 && timezone.trim() !== "" && !zones.includes(timezone.trim());
 
-  async function save() {
+  async function persist(nextCountry: string, nextZone: string, message: string) {
     setSaving(true);
     setError("");
-    setSaved(false);
+    setNotice("");
     try {
       const api = createPlacesApi(transport);
       const location = await api.updateVenueLocation(place.id, {
-        countryCode: countryCode.trim() ? countryCode.trim().toUpperCase() : null,
-        timezone: timezone.trim() || null,
+        countryCode: nextCountry.trim() ? nextCountry.trim().toUpperCase() : null,
+        timezone: nextZone.trim() || null,
       });
       setCountryCode(location.countryCode ?? "");
       setTimezone(location.timezone ?? "");
-      setSaved(true);
+      setStored({ country: location.countryCode, zone: location.timezone });
+      setCorrecting(false);
+      setNotice(message);
       onSaved();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save venue location"));
+      setCorrecting(true);
     } finally {
       setSaving(false);
     }
   }
+
+  // Fill an unset venue from this device once. A saved Place.timezone is never touched here, so a
+  // travelling owner or a new device cannot overwrite the venue's own zone.
+  useEffect(() => {
+    if (isSet || autoAttempted.current) return;
+    autoAttempted.current = true;
+    if (!device || !deviceCountry) return;
+    void persist(
+      deviceCountry,
+      device,
+      `Time zone set to ${device} from this device. Change it if the venue is elsewhere.`,
+    );
+    // persist only reads stable props; the guard above makes this run once per venue.
+  }, [isSet, device, deviceCountry]);
+
+  const canAutoDetect = !stored.country && !stored.zone && Boolean(device && deviceCountry);
+  const open = correcting || (!isSet && !canAutoDetect);
 
   return (
     <>
@@ -56,66 +84,95 @@ export function PitchVenueLocationEditor({ place, onSaved }: Props) {
       >
         <p className="eyebrow">BOOKING LOCATION</p>
         <h3 id="pitch-venue-location-title">Venue country and time zone</h3>
-        <p className="muted">
-          Confirm the country and time zone of the venue you located above. The time zone is used
-          for local opening hours and bookings.
-        </p>
-        <div className="pitch-venue-location-editor__fields">
-          <label>
-            Country code
-            <input
-              autoComplete="country"
-              maxLength={2}
-              value={countryCode}
-              onChange={(event) => setCountryCode(event.target.value.toUpperCase())}
-              placeholder="TN"
-            />
-            <span className="muted">ISO 3166-1 alpha-2, for example TN</span>
-          </label>
-          <label>
-            IANA time zone
-            <input
-              autoComplete="off"
-              list="pitch-venue-time-zones"
-              value={timezone}
-              onChange={(event) => setTimezone(event.target.value)}
-              placeholder="Africa/Tunis"
-            />
-            <datalist id="pitch-venue-time-zones">
-              {zones.map((zone) => (
-                <option key={zone} value={zone} />
-              ))}
-            </datalist>
-            <span className="muted">For example Africa/Tunis or Europe/Paris</span>
-          </label>
-        </div>
-        {device && device !== timezone.trim() ? (
-          <p className="muted">
-            This device is set to {device}. It is only a suggestion; the venue's own time zone is
-            what bookings use.{" "}
-            <button type="button" onClick={() => setTimezone(device)}>
-              Use {device}
+        {isSet && !open ? (
+          <p>
+            Venue time zone: <strong>{stored.zone}</strong> ({stored.country}). Bookings and opening
+            hours use it.{" "}
+            <button type="button" onClick={() => setCorrecting(true)}>
+              Change
             </button>
           </p>
-        ) : null}
-        {zoneUnknown ? (
-          <p className="error" role="alert">
-            This is not a recognised IANA time zone.
+        ) : (
+          <p className="muted">
+            The time zone is used for local opening hours and bookings. It comes from the venue, not
+            from the device of whoever is viewing it.
           </p>
+        )}
+        {notice ? (
+          <p className="status" role="status">
+            {notice}
+          </p>
+        ) : null}
+        {open ? (
+          <>
+            <div className="pitch-venue-location-editor__fields">
+              <label>
+                Country code
+                <input
+                  autoComplete="country"
+                  maxLength={2}
+                  value={countryCode}
+                  onChange={(event) => setCountryCode(event.target.value.toUpperCase())}
+                  placeholder="TN"
+                />
+                <span className="muted">ISO 3166-1 alpha-2, for example TN</span>
+              </label>
+              <label>
+                IANA time zone
+                <input
+                  autoComplete="off"
+                  list="pitch-venue-time-zones"
+                  value={timezone}
+                  onChange={(event) => setTimezone(event.target.value)}
+                  placeholder="Africa/Tunis"
+                />
+                <datalist id="pitch-venue-time-zones">
+                  {zones.map((zone) => (
+                    <option key={zone} value={zone} />
+                  ))}
+                </datalist>
+                <span className="muted">For example Africa/Tunis or Europe/Paris</span>
+              </label>
+            </div>
+            {device && device !== timezone.trim() ? (
+              <p className="muted">
+                This device is set to {device}. It is only a suggestion; the venue&apos;s own time
+                zone is what bookings use.{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimezone(device);
+                    if (deviceCountry && !countryCode.trim()) setCountryCode(deviceCountry);
+                  }}
+                >
+                  Use {device}
+                </button>
+              </p>
+            ) : null}
+            {zoneUnknown ? (
+              <p className="error" role="alert">
+                This is not a recognised IANA time zone.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void persist(countryCode, timezone, "Venue time zone saved.")}
+              disabled={saving || zoneUnknown}
+            >
+              {saving ? "Saving…" : "Save venue location"}
+            </button>
+            {isSet ? (
+              <button type="button" disabled={saving} onClick={() => setCorrecting(false)}>
+                Cancel
+              </button>
+            ) : null}
+          </>
         ) : null}
         {error ? (
           <p className="error" role="alert">
             {error}
           </p>
         ) : null}
-        {saved ? (
-          <p className="status" role="status">
-            Venue time zone saved.
-          </p>
-        ) : null}
-        <button type="button" onClick={() => void save()} disabled={saving || zoneUnknown}>
-          {saving ? "Saving…" : "Save venue location"}
-        </button>
       </section>
     </>
   );

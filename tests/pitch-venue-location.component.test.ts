@@ -24,7 +24,7 @@ async function withEditor(
     view: ReturnType<typeof TestingLibrary.render>;
     calls: Call[];
   }) => Promise<void>,
-  options: { readonly deviceZone?: string } = {},
+  options: { readonly deviceZone?: string; readonly place?: Partial<typeof place> } = {},
 ) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-1",
@@ -53,11 +53,10 @@ async function withEditor(
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  if (options.deviceZone) {
-    Intl.DateTimeFormat.prototype.resolvedOptions = function () {
-      return { ...originalResolved.call(this), timeZone: options.deviceZone! };
-    };
-  }
+  // Deterministic device zone: an unset venue is auto-filled only from a real, non-UTC device zone.
+  Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+    return { ...originalResolved.call(this), timeZone: options.deviceZone ?? "UTC" };
+  };
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const call = {
       path: new URL(String(input)).pathname,
@@ -86,7 +85,7 @@ async function withEditor(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchVenueLocationEditor, {
-          place: place as never,
+          place: { ...place, ...options.place } as never,
           onSaved: () => undefined,
         }),
       ),
@@ -129,20 +128,59 @@ test("Pitch management saves venue country and time zone through the Places-owne
   );
 });
 
-test("the device time zone is an editable suggestion that saves nothing by itself", async () => {
+test("a venue without a time zone is filled from the device once, automatically", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
     async ({ testing, view, calls }) => {
-      const input = view.getByLabelText(/IANA time zone/) as HTMLInputElement;
-      assert.equal(input.value, "");
-      testing.fireEvent.click(view.getByRole("button", { name: "Use Africa/Tunis" }));
-      assert.equal(input.value, "Africa/Tunis");
-      // Editable: the owner can still change it, and nothing was sent until Save.
-      testing.fireEvent.change(input, { target: { value: "Europe/Paris" } });
-      assert.equal(input.value, "Europe/Paris");
-      assert.deepEqual(calls, []);
+      await testing.waitFor(() => assert.equal(calls.length, 1));
+      assert.deepEqual(calls, [
+        {
+          path: "/api/v1/places/place-1/venue-location",
+          method: "PATCH",
+          body: { countryCode: "TN", timezone: "Africa/Tunis" },
+        },
+      ]);
+      await testing.waitFor(() =>
+        assert.ok(view.getByText(/Time zone set to Africa\/Tunis from this device/)),
+      );
+      // Manual selection is not required: no fields, only the unobtrusive Change control.
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
+      assert.ok(view.getByRole("button", { name: "Change" }));
     },
     { deviceZone: "Africa/Tunis" },
+  );
+});
+
+test("a saved venue time zone is never overwritten by the device; the device is only a suggestion", async () => {
+  await withEditor(
+    () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
+    async ({ testing, view, calls }) => {
+      assert.ok(view.getByText("Europe/Paris"));
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
+      testing.fireEvent.click(view.getByRole("button", { name: "Change" }));
+      const input = view.getByLabelText(/IANA time zone/) as HTMLInputElement;
+      assert.equal(input.value, "Europe/Paris");
+      testing.fireEvent.click(view.getByRole("button", { name: "Use Africa/Tunis" }));
+      assert.equal(input.value, "Africa/Tunis");
+      // Editable, and nothing was sent until the owner saves the correction.
+      testing.fireEvent.change(input, { target: { value: "Europe/Paris" } });
+      assert.deepEqual(calls, []);
+    },
+    {
+      deviceZone: "Africa/Tunis",
+      place: { countryCode: "FR", timezone: "Europe/Paris" },
+    },
+  );
+});
+
+test("when the country cannot be derived from the device, nothing is auto-saved and the owner confirms it", async () => {
+  await withEditor(
+    () => ({}),
+    async ({ view, calls }) => {
+      assert.ok(view.getByLabelText(/IANA time zone/));
+      assert.deepEqual(calls, []);
+    },
+    { deviceZone: "Asia/Kolkata" },
   );
 });
 
