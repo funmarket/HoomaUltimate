@@ -140,7 +140,7 @@ test("public Pitch detail puts the booking calendar after the description and ga
       selector: ".pitch-detail-hero__description",
     });
     const gallery = page.view.getByRole("region", { name: "Pitch A photos" });
-    const calendar = page.view.getByRole("region", { name: "Book your pitch" });
+    const calendar = page.view.getByRole("region", { name: "Reserve a Pitch" });
     const following = page.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
     assert.ok(description.compareDocumentPosition(gallery) & following);
     assert.ok(gallery.compareDocumentPosition(calendar) & following);

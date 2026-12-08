@@ -183,6 +183,10 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
       assert.ok(view.getByRole("button", { name: /3 available, 1 reserved unpaid/ })),
     );
     assert.ok(view.getAllByText("Available").length >= 2);
+    assert.equal(view.getByLabelText("Available slots this month").textContent, "3");
+    assert.equal(view.getByLabelText("Reserved slots this month").textContent, "2");
+    assert.equal(view.getByLabelText("Blocked slots this month").textContent, "1");
+    assert.equal(view.getByLabelText("Completed slots this month").textContent, "0");
     assert.ok(view.getByText(/35 TND \/ hour/));
     assert.ok(view.getByText(/Slot total: 35 TND/));
     assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
