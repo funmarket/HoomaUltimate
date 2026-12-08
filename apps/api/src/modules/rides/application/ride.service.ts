@@ -379,7 +379,12 @@ export class RideService {
       );
     }
     try {
-      return await this.locationProvider.reverseLocation({ latitude, longitude });
+      // A reverse lookup carries a private pickup coordinate; never let the provider cache it
+      // (the cache key is the exact coordinate). The shared Maps route makes the same choice.
+      return await this.locationProvider.reverseLocation(
+        { latitude, longitude },
+        { bypassCache: true },
+      );
     } catch (error) {
       if (error instanceof LocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
