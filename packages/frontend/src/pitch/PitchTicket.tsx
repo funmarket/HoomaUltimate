@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
-import { FitSingleLineText } from "../ui/FitSingleLineText";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -11,7 +10,15 @@ function locationLabel(item: PublicPitch): string {
 
 function MoneyIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="3" y="6" width="18" height="12" rx="1.5" />
       <circle cx="12" cy="12" r="2.4" />
       <path d="M6.5 9v6M17.5 9v6" />
@@ -63,22 +70,24 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
             <div className="pitch-ticket__main">
               <div className="pitch-ticket__identity">
                 <p className="pitch-ticket__eyebrow">PITCH RENTAL</p>
-                <div className="pitch-ticket__name-wrap" dir="auto">
-                  <FitSingleLineText
-                    text={item.place.name}
-                    className="pitch-ticket__name"
-                    minFontSize={16}
-                    maxFontSize={70}
-                  />
+                <div className="pitch-ticket__name-wrap">
+                  <h2 className="pitch-ticket__name" dir="auto">
+                    {item.place.name}
+                  </h2>
                 </div>
                 <p className="pitch-ticket__location" dir="auto">
                   {locationLabel(item)}
                 </p>
                 {ownershipLabel ? (
-                  <p className="pitch-ticket__ownership" aria-label="Ownership status">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m5 12.5 4.2 4.2L19 7" />
-                    </svg>
+                  <p
+                    className={`pitch-ticket__ownership${item.hasActiveVerifiedOwnership ? "" : " pitch-ticket__ownership--pending"}`}
+                    aria-label="Ownership status"
+                  >
+                    {item.hasActiveVerifiedOwnership ? (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m5 12.5 4.2 4.2L19 7" />
+                      </svg>
+                    ) : null}
                     {ownershipLabel}
                   </p>
                 ) : null}
