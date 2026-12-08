@@ -1244,3 +1244,209 @@ test("a manual pickup's exact point stays private on public, Community and owner
     }
   }
 });
+
+test("the saved pickup reaches the selected driver only through the owner's live, revocable consent", async () => {
+  const container = createRideTestContainer();
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+  const owner = await register(base, `share-owner-${suffix}`);
+  const driver = await register(base, `share-driver-${suffix}`);
+  const rival = await register(base, `share-rival-${suffix}`);
+  const stranger = await register(base, `share-stranger-${suffix}`);
+  const exact = { label: "Stade Olympique, Gate 9", latitude: 36.8065, longitude: 10.1815 };
+  const moved = { label: "Rades Station", latitude: 36.7701, longitude: 10.2749 };
+  const created: string[] = [];
+  const api = (cookie: string, path: string, method = "GET", body?: unknown) =>
+    fetch(`${base}/api/v1/rides${path}`, {
+      method,
+      headers: headers(cookie),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const createRequest = async () => {
+    const response = await api(owner.cookie, "/requests", "POST", {
+      context: "GENERAL",
+      destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+      pickupAreaLabel: "Rades public area",
+      pickupLocation: exact,
+      desiredDepartureAt: futureDate(120),
+      passengerCount: 1,
+      compensationTerms: { type: "FREE" },
+      expiresAt: futureDate(60),
+      note: null,
+      audience: { scope: "GLOBAL" },
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const id = ((await response.json()) as { id: string }).id;
+    created.push(id);
+    return id;
+  };
+  const respond = (rideRequestId: string, userId: string) =>
+    db.rideRequestDriverResponse.create({
+      data: { rideRequestId, driverUserId: userId },
+      select: { id: true },
+    });
+  const driverState = async (rideRequestId: string, cookie = driver.cookie) => {
+    const response = await api(cookie, `/requests/${rideRequestId}/responses/me`);
+    assert.equal(response.status, 200);
+    return (await response.json()) as {
+      selectionLive: boolean;
+      sharedPickup?: { label: string; latitude: number; longitude: number } | null;
+      response: { meetingPointShared: boolean } | null;
+    };
+  };
+  const sharePath = (rideRequestId: string, responseId: string) =>
+    `/requests/${rideRequestId}/responses/${responseId}/meeting-point-share`;
+  const accept = async (rideRequestId: string, responseId: string) => {
+    const response = await api(
+      owner.cookie,
+      `/requests/${rideRequestId}/responses/${responseId}/accept`,
+      "POST",
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+  };
+  const pickupAnywhere = (text: string) =>
+    [exact.label, String(exact.latitude), String(exact.longitude)].some((v) => text.includes(v));
+  try {
+    const requestId = await createRequest();
+    const chosen = await respond(requestId, driver.userId);
+    const rejected = await respond(requestId, rival.userId);
+
+    // Nothing is shared before acceptance, and sharing needs a live selection.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 409);
+    await accept(requestId, chosen.id);
+    // Accepting never constitutes consent: the driver sees no pickup.
+    const afterAccept = await driverState(requestId);
+    assert.equal(afterAccept.selectionLive, true);
+    assert.equal(afterAccept.sharedPickup ?? null, null);
+    assert.equal(afterAccept.response?.meetingPointShared, false);
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // Only the owner may share; the driver, a rejected rival and strangers are refused.
+    for (const actor of [driver, rival, stranger]) {
+      const denied = await api(actor.cookie, sharePath(requestId, chosen.id), "PUT");
+      assert.equal(denied.status, 403, "non-owner share");
+      assert.equal(pickupAnywhere(await denied.text()), false);
+    }
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // The owner shares: concurrent shares are idempotent and keep one consent time.
+    const [first, second] = await Promise.all([
+      api(owner.cookie, sharePath(requestId, chosen.id), "PUT"),
+      api(owner.cookie, sharePath(requestId, chosen.id), "PUT"),
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    assert.equal(pickupAnywhere(await first.text()), false, "share response carries no pickup");
+    const live = await driverState(requestId);
+    assert.deepEqual(live.sharedPickup, exact);
+    assert.equal(live.response?.meetingPointShared, true);
+
+    // Only the selected driver ever reads it: a rival and a stranger get no pickup.
+    for (const actor of [rival, stranger]) {
+      const state = await driverState(requestId, actor.cookie);
+      assert.equal(state.sharedPickup ?? null, null);
+    }
+    // Public, owner-list and mine-list payloads never carry the pickup.
+    const publicRead = await fetch(`${base}/api/public/v1/rides/requests/${requestId}`);
+    assert.equal(pickupAnywhere(await publicRead.text()), false, "public Request");
+    const ownerList = await api(owner.cookie, `/requests/${requestId}/responses`);
+    assert.equal(pickupAnywhere(await ownerList.text()), false, "owner response list");
+    const mine = await api(driver.cookie, "/mine/responses");
+    assert.equal(pickupAnywhere(await mine.text()), false, "driver response list");
+
+    // Revoke: the driver loses it at once; revoking twice is harmless.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "DELETE")).status, 200);
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "DELETE")).status, 200);
+    assert.equal((await driverState(requestId)).sharedPickup ?? null, null);
+
+    // Re-share, then cancelling the Request ends access and clears consent in the same transaction.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 200);
+    assert.deepEqual((await driverState(requestId)).sharedPickup, exact);
+    assert.equal((await api(owner.cookie, `/requests/${requestId}/cancel`, "POST")).status, 200);
+    const afterCancel = await driverState(requestId);
+    assert.equal(afterCancel.selectionLive, false);
+    assert.equal(afterCancel.sharedPickup ?? null, null);
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 409);
+    // A rejected rival can never be shared with.
+    assert.equal((await api(owner.cookie, sharePath(requestId, rejected.id), "PUT")).status, 409);
+
+    // Completion clears consent too.
+    const completedId = await createRequest();
+    const completedResponse = await respond(completedId, driver.userId);
+    await accept(completedId, completedResponse.id);
+    await api(owner.cookie, sharePath(completedId, completedResponse.id), "PUT");
+    assert.deepEqual((await driverState(completedId)).sharedPickup, exact);
+    assert.equal(
+      (await api(owner.cookie, `/requests/${completedId}/complete`, "POST")).status,
+      200,
+    );
+    assert.equal((await driverState(completedId)).sharedPickup ?? null, null);
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({
+          where: { id: completedResponse.id },
+        })
+      ).meetingPointSharedAt,
+      null,
+    );
+
+    // Changing the saved pickup invalidates any earlier consent. Consent can only exist on a MATCHED
+    // Request today, so stage a stale consent on an OPEN one to prove the write path clears it.
+    const editId = await createRequest();
+    const editResponse = await respond(editId, driver.userId);
+    await db.rideRequestDriverResponse.update({
+      where: { id: editResponse.id },
+      data: { meetingPointSharedAt: new Date() },
+    });
+    const edit = await api(owner.cookie, `/requests/${editId}`, "PATCH", {
+      pickupLocation: moved,
+    });
+    assert.equal(edit.status, 200, await edit.clone().text());
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: editResponse.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // Concurrent share and cancel serialise on the Request lock: afterwards no consent outlives the
+    // selection, whichever won.
+    const raceId = await createRequest();
+    const raceResponse = await respond(raceId, driver.userId);
+    await accept(raceId, raceResponse.id);
+    await Promise.all([
+      api(owner.cookie, sharePath(raceId, raceResponse.id), "PUT"),
+      api(owner.cookie, `/requests/${raceId}/cancel`, "POST"),
+    ]);
+    const raced = await db.rideRequestDriverResponse.findUniqueOrThrow({
+      where: { id: raceResponse.id },
+    });
+    assert.equal(raced.meetingPointSharedAt, null, "no consent survives a cancelled Request");
+    assert.equal((await driverState(raceId)).sharedPickup ?? null, null);
+  } finally {
+    server.close();
+    await db.rideRequest.deleteMany({ where: { id: { in: created } } });
+    for (const user of [owner, driver, rival, stranger]) {
+      await db.webSession.deleteMany({ where: { userId: user.userId } });
+      await db.webCredential.deleteMany({ where: { userId: user.userId } });
+      await db.userPresentation.deleteMany({ where: { userId: user.userId } });
+      await db.user.deleteMany({ where: { id: user.userId } });
+    }
+  }
+});

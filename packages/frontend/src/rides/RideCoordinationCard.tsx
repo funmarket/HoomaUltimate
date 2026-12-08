@@ -92,7 +92,7 @@ export function RideCoordinationMeetingPoint({
   sharedLabel = "Meeting point",
   notSharedText,
 }: {
-  readonly meetingPoint: RideMeetingPoint | null;
+  readonly meetingPoint: Pick<RideMeetingPoint, "label" | "latitude" | "longitude"> | null;
   readonly sharedLabel?: string;
   readonly notSharedText: string;
 }) {

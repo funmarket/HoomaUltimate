@@ -16,7 +16,7 @@ import {
 } from "./ride-view-model";
 import { loadRideDiscoveryPages } from "./ride-discovery-refresh";
 import { RideHistoryIcon } from "./RideIcons";
-import { RideCoordinationCard } from "./RideCoordinationCard";
+import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RideRequestResponseWhistleBoard } from "../whistle/HoomaWhistleBoard";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
@@ -115,6 +115,8 @@ export function RideRequestResponsePanel({
     setLoadingMore(false);
     setLoaded(false);
     setLoadError("");
+    // Never keep a previously shared pickup on screen while its authorization is being re-read.
+    setDriverState((state) => (state?.sharedPickup ? { ...state, sharedPickup: null } : state));
     const read = owner
       ? loadRideDiscoveryPages(
           (cursor) => api.listRequestResponses(requestId, cursor),
@@ -253,6 +255,28 @@ export function RideRequestResponsePanel({
                 time={departureAt}
                 counterpartLabel="Your driver"
                 counterpartName={driverLabel(response)}
+                controls={
+                  <button
+                    className="ride-button"
+                    type="button"
+                    disabled={busy || !loaded}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          response.meetingPointShared
+                            ? api.revokeRequestMeetingPoint(requestId, response.id)
+                            : api.shareRequestMeetingPoint(requestId, response.id),
+                        response.meetingPointShared
+                          ? "Unable to stop sharing your pickup"
+                          : "Unable to share your pickup",
+                      )
+                    }
+                  >
+                    {response.meetingPointShared
+                      ? "Stop sharing my pickup"
+                      : "Share my pickup with this driver"}
+                  </button>
+                }
                 whistle={<RideRequestResponseWhistleBoard responseId={response.id} />}
               />
             ) : null}
@@ -294,7 +318,9 @@ export function RideRequestResponsePanel({
         <p className="eyebrow">YOUR RESPONSE</p>
         <h2>{outcome.label}</h2>
         <p>{outcome.detail}</p>
-        <p className="muted">Exact pickup details stay private.</p>
+        <p className="muted">
+          Exact pickup details stay private until the passenger chooses to share them.
+        </p>
         {driverState.selectionLive === true ? (
           <RideCoordinationCard
             product={rideDirectionLabel(driverState) ?? rideLabel ?? RIDE_REQUEST_LABEL}
@@ -302,6 +328,13 @@ export function RideRequestResponsePanel({
             statusLabel="Accepted"
             timeLabel="Requested departure"
             time={driverState.requestedDepartureAt ?? departureAt}
+            meetingPoint={
+              <RideCoordinationMeetingPoint
+                meetingPoint={driverState.sharedPickup ?? null}
+                sharedLabel="Pickup"
+                notSharedText="The passenger has not shared the pickup yet. Ask in the chat below."
+              />
+            }
             whistle={<RideRequestResponseWhistleBoard responseId={driverState.response.id} />}
           />
         ) : null}

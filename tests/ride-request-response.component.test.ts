@@ -11,6 +11,7 @@ const response = (status: string) => ({
   status,
   createdAt: at,
   respondedAt: null,
+  meetingPointShared: false,
 });
 
 async function setup() {
@@ -511,6 +512,84 @@ test("the private coordination card opens for the owner and the selected driver 
     assert.ok(driverClosed.getByText("Closed notice"));
     assert.equal(driverClosed.queryByText("Ride Coordination"), null);
     assert.deepEqual(whistleReads, []);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the owner shares and revokes the pickup from the coordination card and the driver's view follows", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  let shared = false;
+  const pickup = { label: "Gate 9", latitude: 36.8, longitude: 10.18 };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.includes("/whistles/contexts/RIDE_REQUEST_RESPONSE/"))
+      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
+    if (url.endsWith("/meeting-point-share")) {
+      calls.push(method);
+      shared = method === "PUT";
+      return json({ ...response("ACCEPTED"), meetingPointShared: shared });
+    }
+    if (url.endsWith("/responses/me"))
+      return json({
+        response: { ...response("ACCEPTED"), meetingPointShared: shared },
+        canRespond: false,
+        selectionLive: true,
+        requestedDepartureAt: at,
+        sharedPickup: shared ? pickup : null,
+      });
+    return json({
+      items: [
+        {
+          ...response("ACCEPTED"),
+          meetingPointShared: shared,
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+      nextCursor: null,
+    });
+  };
+  try {
+    // Accepting is not consent: the owner is offered the explicit share, nothing is shared yet.
+    const owner = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: false,
+        selectionLive: true,
+        departureAt: at,
+      }),
+    );
+    t.fireEvent.click(await owner.findByText("Share my pickup with this driver"));
+    t.fireEvent.click(await owner.findByText("Stop sharing my pickup"));
+    await owner.findByText("Share my pickup with this driver");
+    assert.deepEqual(calls, ["PUT", "DELETE"]);
+    t.cleanup();
+
+    // The driver sees "not shared" until the owner shares; a revoke is read back as no pickup.
+    shared = false;
+    const driver = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: false,
+        closed: false,
+        canDecide: false,
+      }),
+    );
+    await driver.findByText(/has not shared the pickup yet/);
+    assert.equal(driver.queryByText("Gate 9"), null);
+    t.cleanup();
+
+    shared = true;
+    const driverShared = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: false, canDecide: false }),
+    );
+    await driverShared.findByText("Gate 9");
+    t.cleanup();
   } finally {
     t.cleanup();
     globalThis.fetch = original;

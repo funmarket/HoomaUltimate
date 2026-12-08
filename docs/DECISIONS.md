@@ -612,10 +612,10 @@ request coordinates are owner-only. The existing public map-preview image remain
 public destination map location (one shared resolver; Event PUBLISHED/COMPLETED, approved
 non-archived Place, or confirmed custom destination) for the public, Community-audience and owner
 views. Exact private pickup coordinates, private GPS and route geometry are never projected to
-anyone but the owner, and no route, distance or ETA is invented. Open dependencies recorded, not
-resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5), and an
-explicit owner-shared meeting point for the selected driver (CF-7) needs a persistent share state
-and permission contract; the restrictive policy (drivers never see the private pickup) is retained.
+anyone but the owner, and no route, distance or ETA is invented. Open dependency recorded, not
+resolved: private pickup tile imagery needs the Global Maps tile-privacy decision (D5). The explicit
+owner-shared meeting point for the selected driver (CF-7) is implemented as owner consent on the existing `RideRequestDriverResponse` record (`meetingPointSharedAt`, no new table, renderer or
+routing mechanism); without that consent the restrictive policy (drivers never see the private pickup) holds.
 Event and Place eligibility predicates are shared with the Offer reader in one Ride-owned module; a
 Request additionally never projects the venue of a private Play event; the Offer public map-location read now applies the same shared rule (venue, coordinates and venue-derived search text withheld), aligning Offer geography with canonical Event visibility. Each single Request detail
 read runs in one RepeatableRead snapshot because Prisma loads the Event/Place relations in separate

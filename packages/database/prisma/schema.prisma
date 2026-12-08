@@ -1371,6 +1371,8 @@ model RideRequestDriverResponse {
   status        RideRequestResponseStatus @default(OFFERED)
   createdAt     DateTime                  @default(now())
   respondedAt   DateTime?
+  /// Owner's explicit consent to show the saved private pickup to this selected driver. Null = not shared.
+  meetingPointSharedAt DateTime?
   rideRequest   RideRequest               @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
   driver        User                      @relation("RideRequestDriverResponseDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
 

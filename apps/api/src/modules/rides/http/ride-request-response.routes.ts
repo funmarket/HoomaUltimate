@@ -65,6 +65,34 @@ export function createRideRequestResponseRouter(service: RideRequestResponseServ
     }),
   );
 
+  router.put(
+    "/requests/:requestId/responses/:responseId/meeting-point-share",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.shareMeetingPoint(
+          getAuth(request).userId,
+          String(request.params.requestId),
+          String(request.params.responseId),
+        ),
+      );
+    }),
+  );
+
+  router.delete(
+    "/requests/:requestId/responses/:responseId/meeting-point-share",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.revokeMeetingPoint(
+          getAuth(request).userId,
+          String(request.params.requestId),
+          String(request.params.responseId),
+        ),
+      );
+    }),
+  );
+
   router.get(
     "/mine/responses",
     asyncHandler(async (request, response) => {

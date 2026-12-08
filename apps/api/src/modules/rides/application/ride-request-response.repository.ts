@@ -27,6 +27,13 @@ export interface RideRequestResponseRecord extends RideRequestResponse {
   readonly driverUserId: string;
 }
 
+/** The owner's saved private pickup, only as the selected driver may read it while shared. */
+export interface RideSharedPickup {
+  readonly label: string;
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
 export interface RideRequestResponsePage {
   readonly items: readonly RideRequestResponseRecord[];
   readonly nextCursor: string | null;
@@ -64,6 +71,24 @@ export interface RideRequestResponseRepository {
     readonly requesterUserId: string;
     readonly decision: "ACCEPTED" | "REJECTED";
   }): Promise<RideRequestResponse>;
+  /**
+   * Under the Request lock: the owner shares (needs a live selection and a saved pickup) or revokes the
+   * saved private pickup for the selected driver. Accepting never shares. Revoking is always allowed.
+   */
+  setMeetingPointShared(input: {
+    readonly rideRequestId: string;
+    readonly responseId: string;
+    readonly requesterUserId: string;
+    readonly shared: boolean;
+  }): Promise<RideRequestResponse>;
+  /**
+   * The saved pickup for the selected driver, in one consistent snapshot, only while the response is
+   * ACCEPTED, the Request is MATCHED and the owner's share is live. Otherwise null.
+   */
+  getSharedPickup(input: {
+    readonly rideRequestId: string;
+    readonly driverUserId: string;
+  }): Promise<RideSharedPickup | null>;
   /**
    * Whether this viewer is the Request owner or the selected driver of a live selection: the response
    * is ACCEPTED and its Request is MATCHED. Anyone else, any other response and any closed Request
