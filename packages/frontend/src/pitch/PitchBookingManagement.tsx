@@ -5,12 +5,19 @@ import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import { formatPitchHourlyRate } from "./pricing";
 
-export function PitchBookingManagement({ placeId }: { readonly placeId: string }) {
+export function PitchBookingManagement({
+  placeId,
+  refreshEpoch,
+  onOperationsChanged,
+}: {
+  readonly placeId: string;
+  readonly refreshEpoch: number;
+  readonly onOperationsChanged: () => void;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [page, setPage] = useState<PitchBookingReadPage | null>(null);
   const [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let active = true;
     void api
@@ -24,7 +31,7 @@ export function PitchBookingManagement({ placeId }: { readonly placeId: string }
     return () => {
       active = false;
     };
-  }, [api, placeId, protectedError, refresh]);
+  }, [api, placeId, protectedError, refreshEpoch]);
 
   return (
     <section
@@ -64,10 +71,7 @@ export function PitchBookingManagement({ placeId }: { readonly placeId: string }
               </p>
               <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</a>
             </div>
-            <PitchPaymentReceiptAction
-              booking={booking}
-              onConfirmed={() => setRefresh((value) => value + 1)}
-            />
+            <PitchPaymentReceiptAction booking={booking} onConfirmed={onOperationsChanged} />
           </article>
         ))
       ) : page ? (

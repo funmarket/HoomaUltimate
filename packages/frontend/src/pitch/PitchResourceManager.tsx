@@ -18,6 +18,8 @@ type Props = {
   /** Reports every successful field-list read so setup guidance reuses it instead of refetching. */
   /** Called after weekly hours save so setup guidance re-reads cached schedules. */
   readonly onScheduleSaved?: () => void;
+  /** Called after any successful field, rate or hours change so owner operations views re-read. */
+  readonly onOperationsChanged?: () => void;
   readonly onResourcesLoaded?: (
     placeId: string,
     resources: readonly PitchResourceSummary[],
@@ -69,6 +71,7 @@ export function PitchResourceManager({
   venueTimeZoneReady,
   onResourcesLoaded,
   onScheduleSaved,
+  onOperationsChanged,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -133,6 +136,7 @@ export function PitchResourceManager({
       else await api.createResource(placeId, form);
       resetForm();
       await loadResources();
+      onOperationsChanged?.();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch field"));
     } finally {
@@ -148,6 +152,7 @@ export function PitchResourceManager({
       setArchivingId(null);
       if (editingId === resourceId) resetForm();
       await loadResources();
+      onOperationsChanged?.();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -277,7 +282,10 @@ export function PitchResourceManager({
                 resourceId={resource.id}
                 readOnly={readOnly}
                 slotDurationMinutes={resource.slotDurationMinutes}
-                onSaved={() => onScheduleSaved?.()}
+                onSaved={() => {
+                  onScheduleSaved?.();
+                  onOperationsChanged?.();
+                }}
               />
             ) : null}
             {pricingResourceId === resource.id ? (
@@ -285,7 +293,10 @@ export function PitchResourceManager({
                 placeId={placeId}
                 resourceId={resource.id}
                 readOnly={readOnly}
-                onSaved={loadResources}
+                onSaved={async () => {
+                  await loadResources();
+                  onOperationsChanged?.();
+                }}
               />
             ) : null}
           </article>

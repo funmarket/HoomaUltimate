@@ -31,6 +31,9 @@ export function PitchManagePage() {
     readonly resources: readonly PitchResourceSummary[];
   } | null>(null);
   const [scheduleVersion, setScheduleVersion] = useState(0);
+  // The one refresh authority for owner daily operations: calendar, booking list and field list.
+  const [operationsEpoch, setOperationsEpoch] = useState(0);
+  const refreshOperations = useCallback(() => setOperationsEpoch((epoch) => epoch + 1), []);
   const handleScheduleSaved = useCallback(() => setScheduleVersion((version) => version + 1), []);
   const handleResourcesLoaded = useCallback(
     (loadedPlaceId: string, resources: readonly PitchResourceSummary[]) =>
@@ -157,6 +160,7 @@ export function PitchManagePage() {
                 placeId={management.place.id}
                 onResourcesLoaded={handleResourcesLoaded}
                 onScheduleSaved={handleScheduleSaved}
+                onOperationsChanged={refreshOperations}
                 readOnly={!management.verifiedOwnership}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,
@@ -165,10 +169,16 @@ export function PitchManagePage() {
             ) : null}
             {approved && management.verifiedOwnership ? (
               <>
-                <PitchBookingManagement placeId={management.place.id} />
+                <PitchBookingManagement
+                  placeId={management.place.id}
+                  refreshEpoch={operationsEpoch}
+                  onOperationsChanged={refreshOperations}
+                />
                 <PitchOwnerCalendar
                   placeId={management.place.id}
                   venueTimeZone={management.place.timezone}
+                  refreshEpoch={operationsEpoch}
+                  onOperationsChanged={refreshOperations}
                 />
               </>
             ) : null}

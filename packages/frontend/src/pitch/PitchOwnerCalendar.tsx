@@ -21,7 +21,13 @@ import {
   usePitchOwnerCalendarResources,
 } from "./usePitchOwnerCalendarData";
 
-type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
+type Props = {
+  readonly placeId: string;
+  readonly venueTimeZone: string | null;
+  /** The Manage page's single operations refresh authority; every mutation reports through it. */
+  readonly refreshEpoch: number;
+  readonly onOperationsChanged: () => void;
+};
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
@@ -40,7 +46,12 @@ function setupGapLabel(missing: readonly string[] | undefined): string {
   return unique.length ? `: ${unique.join(", ")}` : "";
 }
 
-export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
+export function PitchOwnerCalendar({
+  placeId,
+  venueTimeZone,
+  refreshEpoch,
+  onOperationsChanged,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const today = pitchCalendarToday(venueTimeZone);
@@ -52,12 +63,12 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
-  const [calendarReadEpoch, setCalendarReadEpoch] = useState(0);
   const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
     api,
     placeId,
     protectedError,
     setError,
+    refreshEpoch,
   );
   const viewRevision = useRef(0);
   const viewContext = useRef({
@@ -90,7 +101,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     month,
     protectedError,
     setError,
-    calendarReadEpoch,
+    refreshEpoch,
   );
   const { dayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
@@ -99,12 +110,12 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     selectedDate,
     protectedError,
     setError,
-    calendarReadEpoch,
+    refreshEpoch,
   );
   usePitchOwnerCalendarBooking(
     api,
     expandedBookingId,
-    calendarReadEpoch,
+    refreshEpoch,
     setBooking,
     protectedError,
     setError,
@@ -161,7 +172,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      setCalendarReadEpoch((epoch) => epoch + 1);
+      onOperationsChanged();
       if (mutationRevision === viewRevision.current) {
         setBlockEditorPreset(null);
         setBooking(null);
@@ -183,7 +194,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setError("");
     try {
       await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
-      setCalendarReadEpoch((epoch) => epoch + 1);
+      onOperationsChanged();
     } catch (reason) {
       if (mutationRevision === viewRevision.current)
         setError(protectedError(reason, "Unable to remove this Pitch block"));
@@ -215,7 +226,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   }
 
   function onPaymentConfirmed() {
-    setCalendarReadEpoch((epoch) => epoch + 1);
+    onOperationsChanged();
   }
 
   return (

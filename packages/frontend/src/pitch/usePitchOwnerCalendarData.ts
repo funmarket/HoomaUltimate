@@ -15,6 +15,7 @@ export function usePitchOwnerCalendarResources(
   placeId: string,
   protectedError: ProtectedError,
   setError: SetError,
+  readEpoch: number,
 ) {
   const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
   const [resourceId, setResourceId] = useState("");
@@ -43,7 +44,7 @@ export function usePitchOwnerCalendarResources(
     return () => {
       current = false;
     };
-  }, [api, placeId, protectedError, setError]);
+  }, [api, placeId, protectedError, readEpoch, setError]);
 
   return { resources, resourceId, setResourceId, loadingResources };
 }
