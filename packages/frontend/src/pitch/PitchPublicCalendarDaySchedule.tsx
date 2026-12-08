@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type {
   PitchPublicCalendarSchedule,
   PitchPublicCalendarTimedSlot,
@@ -22,6 +23,23 @@ function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
   }
 }
 
+type SlotCategory = "AVAILABLE" | "RESERVED" | "BOOKED";
+
+const CATEGORIES: readonly { readonly id: SlotCategory; readonly label: string }[] = [
+  { id: "AVAILABLE", label: "Available" },
+  { id: "RESERVED", label: "Reserved" },
+  { id: "BOOKED", label: "Booked" },
+];
+
+/**
+ * The public projection exposes one taken-slot status (OCCUPIED); paid/unpaid is private.
+ * Reserved = OCCUPIED; Booked = every slot that is not bookable and not occupied.
+ */
+function slotCategory(slot: PitchPublicCalendarTimedSlot): SlotCategory {
+  if (slot.status === "AVAILABLE") return "AVAILABLE";
+  return slot.status === "OCCUPIED" ? "RESERVED" : "BOOKED";
+}
+
 export function PitchPublicCalendarDaySchedule({
   placeId,
   schedule,
@@ -31,6 +49,7 @@ export function PitchPublicCalendarDaySchedule({
   readonly schedule: PitchPublicCalendarSchedule | null;
   readonly loading: boolean;
 }) {
+  const [category, setCategory] = useState<SlotCategory>("AVAILABLE");
   if (loading) {
     return (
       <p className="muted" role="status">
@@ -42,12 +61,32 @@ export function PitchPublicCalendarDaySchedule({
   if (!schedule.slots.length) {
     return <p className="muted">No scheduled times for this field on this date.</p>;
   }
+  const visibleSlots = schedule.slots.filter((slot) => slotCategory(slot) === category);
   return (
     <div className="pitch-public-day-schedule" aria-label={`${schedule.resourceName} schedule`}>
       {schedule.timeZone ? (
         <p className="muted">Times shown in venue time · {schedule.timeZone}</p>
       ) : null}
-      {schedule.slots.map((slot, index) => {
+      <div className="pitch-public-day-categories" role="tablist" aria-label="Time slot category">
+        {CATEGORIES.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            role="tab"
+            aria-selected={category === item.id}
+            onClick={() => setCategory(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {visibleSlots.length === 0 ? (
+        <p className="muted pitch-public-day-empty">
+          No {CATEGORIES.find((item) => item.id === category)?.label.toLowerCase()} times for this
+          date.
+        </p>
+      ) : null}
+      {visibleSlots.map((slot, index) => {
         const hasTime = "localStart" in slot;
         const key =
           "startsAt" in slot ? `${slot.startsAt}:${slot.status}` : `${slot.status}:${index}`;
