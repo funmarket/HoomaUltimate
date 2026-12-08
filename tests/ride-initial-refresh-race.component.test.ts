@@ -117,6 +117,13 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    // The Active Ride entry point reads the same endpoints with selection=active; it is not the page read.
+    if (url.includes("/api/v1/rides/mine?") && url.includes("selection=active"))
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
     if (url.includes("/api/v1/rides/mine/responses?"))
       return responseStatus === 200
         ? json({ items: [], nextCursor: null })

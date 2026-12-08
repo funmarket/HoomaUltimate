@@ -785,7 +785,7 @@ test("an ordinary Request and an unauthorized viewer load no driver-response rea
   try {
     await ordinary.view.findByText("REQUESTED BY");
     assert.equal(
-      ordinary.calls.some((call) => /\/responses/.test(call)),
+      ordinary.calls.some((call) => /\/requests\/[^/?]+\/responses/.test(call)),
       false,
     );
   } finally {
@@ -796,10 +796,182 @@ test("an ordinary Request and an unauthorized viewer load no driver-response rea
     await denied.view.findByRole("alert").catch(() => undefined);
     assert.equal(denied.view.queryByText("Offer a lift"), null);
     assert.equal(
-      denied.calls.some((call) => /\/responses/.test(call)),
+      denied.calls.some((call) => /\/requests\/[^/?]+\/responses/.test(call)),
       false,
     );
   } finally {
     denied.done();
+  }
+});
+
+test("an accepted driver opens the Ride from the owner's response row, only once selected", async () => {
+  const t = await setup();
+  let accepted = false;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") {
+      accepted = true;
+      return json(response("ACCEPTED"));
+    }
+    return json({
+      items: [
+        {
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+    });
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, {
+        requestId: "request-1",
+        owner: true,
+        canDecide: true,
+        openRideHref: "/rides/requests/request-1?community=community-1",
+      }),
+    );
+    await view.findByText("Sami (@sami)");
+    assert.equal(view.queryByText("Open Ride"), null);
+    t.fireEvent.click(view.getByText("Accept"));
+    const link = await view.findByText("Open Ride");
+    assert.equal(link.getAttribute("href"), "/rides/requests/request-1?community=community-1");
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+const activeRequest = (id: string, label: string) => ({
+  id,
+  context: "GENERAL",
+  status: "MATCHED",
+  destination: { type: "CUSTOM", label },
+  pickupAreaLabel: "Ariana",
+  desiredDepartureAt: at,
+  passengerCount: 1,
+  compensationTerms: { type: "FREE" },
+  note: null,
+  expiresAt: at,
+  createdAt: at,
+  updatedAt: at,
+  requesterUserId: "requester-1",
+  audience: { scope: "GLOBAL" },
+  matchDayLeg: "TO_GAME",
+  endpointPolicy: null,
+});
+
+/** The existing My Rides reads, answering the active selection with the viewer's own live Rides. */
+function activeRideTransport(options: { passenger: boolean; driver: boolean }, calls: string[]) {
+  return async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url.replace("http://api.test/api/v1", ""));
+    if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    const active = url.includes("selection=active");
+    if (url.includes("/rides/mine/responses?"))
+      return json({
+        items:
+          active && options.driver
+            ? [
+                {
+                  ...response("ACCEPTED"),
+                  request: activeRequest("request-driver", "Stade Olympique"),
+                  detailHref: "/rides/requests/request-driver",
+                },
+              ]
+            : [],
+        nextCursor: null,
+      });
+    if (url.includes("/rides/mine?"))
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: {
+          items: active && options.passenger ? [activeRequest("request-own", "Tunis Airport")] : [],
+          nextCursor: null,
+        },
+        participations: { items: [], nextCursor: null },
+      });
+    if (url.includes("/rides/communities/")) return json({ items: [], nextCursor: null });
+    throw new Error(`Unexpected request: ${url}`);
+  };
+}
+
+test("HOOMA NOW shows a compact Your Ride row only for the viewer's own live accepted Rides", async () => {
+  const t = await setup();
+  const { CommunityHoomaNowSection } =
+    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = activeRideTransport({ passenger: true, driver: true }, calls);
+    const view = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    await view.findByText("Tunis Airport");
+    await view.findByText("Stade Olympique");
+    const links = view
+      .getAllByText("Open Ride")
+      .map((link) => link.closest("a")?.getAttribute("href"));
+    assert.deepEqual(links.sort(), [
+      "/rides/requests/request-driver",
+      "/rides/requests/request-own",
+    ]);
+    assert.ok(view.getByText(/YOUR RIDE · PASSENGER/));
+    assert.ok(view.getByText(/YOUR RIDE · DRIVER/));
+    // Both entries come from the existing My Rides reads with the active selection, never the public feed.
+    assert.ok(
+      calls.some((call) => call.startsWith("/rides/mine?") && call.includes("selection=active")),
+    );
+    assert.ok(
+      calls.some(
+        (call) => call.startsWith("/rides/mine/responses?") && call.includes("selection=active"),
+      ),
+    );
+    t.cleanup();
+
+    // A member who is neither the passenger nor the selected driver (for example a rejected driver)
+    // gets empty selections from the server, so no row and no private link is rendered.
+    globalThis.fetch = activeRideTransport({ passenger: false, driver: false }, []);
+    const unrelated = t.render(
+      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    );
+    await unrelated.findByText(/No live Ride requests in HOOMA NOW/);
+    assert.equal(unrelated.queryByText("Open Ride"), null);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("My Rides lists Active Rides first and names a live selection instead of MATCHED", async () => {
+  const t = await setup();
+  const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
+  const original = globalThis.fetch;
+  try {
+    const transport = activeRideTransport({ passenger: true, driver: true }, []);
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      // The page's own (unfiltered) read returns the same live Request as the owner's history.
+      if (url.includes("/rides/mine?") && !url.includes("selection=active"))
+        return json({
+          offers: { items: [], nextCursor: null },
+          requests: { items: [activeRequest("request-own", "Tunis Airport")], nextCursor: null },
+          participations: { items: [], nextCursor: null },
+        });
+      return transport(input);
+    };
+    const view = t.render(t.wrap(t.React.createElement(RideMinePage)));
+    await view.findByText("Active Rides");
+    const headings = [...view.container.querySelectorAll(".ride-home-panel__header .eyebrow")].map(
+      (node) => node.textContent,
+    );
+    assert.equal(headings[0], "Active Rides");
+    assert.ok(headings.indexOf("My Requests") > 0);
+    assert.equal(view.getAllByText("Open Ride").length, 2);
+    assert.equal(view.queryByText(/\bMATCHED\b/), null);
+    assert.ok(view.getByText(/ACTIVE RIDE/));
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
   }
 });

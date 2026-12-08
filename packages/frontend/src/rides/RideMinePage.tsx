@@ -15,6 +15,8 @@ import {
   isDriverSelectionRequest,
 } from "./ride-view-model";
 import { RideMineResponseCard } from "./RideRequestResponses";
+import { ActiveRideRow } from "./ActiveRideRow";
+import { useActiveRides } from "./useActiveRides";
 import {
   loadRideDiscoveryPages,
   nextRideDiscoveryRefreshDelay,
@@ -108,6 +110,7 @@ export function RideMinePage() {
     readonly promise: Promise<void>;
   } | null>(null);
   const [clock, setClock] = useState(Date.now());
+  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides();
 
   const readResponseHistory = useCallback(
     async (generation: number, depth: number) => {
@@ -291,6 +294,7 @@ export function RideMinePage() {
             : await api.cancelRequest(requestId);
       pageGeneration.current += 1;
       setLoadingCollection(null);
+      refreshActiveRides();
       setMine((current) => ({
         ...current,
         requests: {
@@ -321,6 +325,17 @@ export function RideMinePage() {
 
         {!loading ? (
           <>
+            {activeRides.length > 0 ? (
+              <section className="ride-home-panel panel">
+                <RideMineHeading title="Active Rides" count={activeRides.length} />
+                <div className="ride-active-list">
+                  {activeRides.map((ride) => (
+                    <ActiveRideRow ride={ride} key={`${ride.role}:${ride.requestId}`} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             <section className="ride-home-panel panel">
               <RideMineHeading title="My Offers" count={mine.offers.items.length} />
               <div className="ride-recent-list">
@@ -379,8 +394,11 @@ export function RideMinePage() {
                     <span className="ride-recent-card__body">
                       <strong>{destinationLabel(request.destination)}</strong>
                       <span>
-                        {rideContextLabel(request.context)} · {request.status} ·{" "}
-                        {formatRideTime(request.desiredDepartureAt)}
+                        {rideContextLabel(request.context)} ·{" "}
+                        {request.status === "MATCHED" && isDriverSelectionRequest(request)
+                          ? "ACTIVE RIDE"
+                          : request.status}{" "}
+                        · {formatRideTime(request.desiredDepartureAt)}
                       </span>
                       <span>
                         {request.passengerCount} passenger{request.passengerCount === 1 ? "" : "s"}{" "}

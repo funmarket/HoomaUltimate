@@ -1663,6 +1663,14 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
     if (url.pathname.endsWith("/rides/mine/responses")) {
       return Response.json({ items: [], nextCursor: null });
     }
+    if (url.pathname.endsWith("/rides/mine") && url.searchParams.get("selection") === "active") {
+      // The Active Ride entry point; not one of the page reads this test counts.
+      return Response.json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
+    }
     if (url.pathname.endsWith("/rides/mine")) {
       const offerCursor = url.searchParams.get("offerCursor");
       if (offerCursor) {

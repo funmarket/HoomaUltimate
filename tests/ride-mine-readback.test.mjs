@@ -41,7 +41,12 @@ test("Ride My Rides repository queries stay Ride-owned and indexed actor fields"
   assert.match(rideRepository, /listForDriver\(\s*driverUserId/);
   assert.match(rideRepository, /where: \{ driverUserId \}/);
   assert.match(rideRepository, /listForRequester\(\s*requesterUserId/);
-  assert.match(rideRepository, /where: \{ requesterUserId \}/);
+  assert.match(rideRepository, /where: \{\s*requesterUserId,/);
+  // The live-selection filter is the existing Request state, not a new field or table.
+  assert.match(
+    rideRepository,
+    /input\.selection === "active"[\s\S]*?status: "MATCHED"[\s\S]*?matchDayLeg: \{ not: null \}[\s\S]*?endpointPolicy: \{ not: null \}/,
+  );
   assert.match(rideRepository, /listForPassenger\(\s*passengerUserId/);
   assert.match(rideRepository, /where: \{ passengerUserId \}/);
   assert.match(rideRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);

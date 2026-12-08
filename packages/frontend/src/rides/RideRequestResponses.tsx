@@ -63,6 +63,7 @@ export function RideRequestResponsePanel({
   selectionLive = false,
   departureAt = null,
   rideLabel = null,
+  openRideHref,
   refreshToken,
   onChanged,
 }: {
@@ -82,6 +83,8 @@ export function RideRequestResponsePanel({
   readonly departureAt?: string | null;
   /** The Request's own journey label (`rideDirectionLabel`), or null where the Request is unavailable. */
   readonly rideLabel?: string | null;
+  /** Where the accepted Ride opens, for a surface that does not render the private card itself. */
+  readonly openRideHref?: string;
   readonly refreshToken: number;
   readonly onChanged: () => void;
 }) {
@@ -245,6 +248,11 @@ export function RideRequestResponsePanel({
                   Decline
                 </button>
               </div>
+            ) : null}
+            {response.status === "ACCEPTED" && !selectionLive && openRideHref ? (
+              <a className="ride-link" href={openRideHref}>
+                Open Ride
+              </a>
             ) : null}
             {response.status === "ACCEPTED" && selectionLive ? (
               <RideCoordinationCard

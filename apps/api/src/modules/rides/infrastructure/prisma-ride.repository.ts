@@ -850,7 +850,16 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     input: RideMineListQuery,
   ): Promise<RideRequestForOwnerList> {
     const rows = await this.db.rideRequest.findMany({
-      where: { requesterUserId },
+      where: {
+        requesterUserId,
+        // A live selection is a MATCHED driver-selection Request (see isSelectedResponseLive).
+        ...(input.selection === "active"
+          ? {
+              status: "MATCHED" as const,
+              OR: [{ matchDayLeg: { not: null } }, { endpointPolicy: { not: null } }],
+            }
+          : {}),
+      },
       orderBy: [{ desiredDepartureAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.requestCursor ? { cursor: { id: input.requestCursor }, skip: 1 } : {}),

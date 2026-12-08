@@ -8,6 +8,8 @@ import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";
 import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
 import { RideRequestResponsePanel } from "../rides/RideRequestResponses";
+import { ActiveRideRow } from "../rides/ActiveRideRow";
+import { useActiveRides } from "../rides/useActiveRides";
 import {
   destinationLabel,
   isDriverSelectionRequest,
@@ -72,16 +74,22 @@ function requesterInitials(interaction: RideRequestCommunityInteraction): string
 function CommunityRideRequestExpansion({
   communityId,
   item,
+  onRideChanged,
 }: {
   readonly communityId: string;
   readonly item: RideRequestCommunityFeedItem;
+  /** A response was accepted or declined: the Ride lists outside this card must be re-read. */
+  readonly onRideChanged: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const [interaction, setInteraction] = useState<RideRequestCommunityInteraction | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
-  const refresh = useCallback(() => setRefreshToken((value) => value + 1), []);
+  const refresh = useCallback(() => {
+    setRefreshToken((value) => value + 1);
+    onRideChanged();
+  }, [onRideChanged]);
 
   useEffect(() => {
     let active = true;
@@ -159,6 +167,7 @@ function CommunityRideRequestExpansion({
           canDecide={Date.parse(item.expiresAt) > Date.now()}
           departureAt={item.desiredDepartureAt}
           rideLabel={rideDirectionLabel(item)}
+          openRideHref={`/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(communityId)}`}
           refreshToken={refreshToken}
           onChanged={refresh}
         />
@@ -178,6 +187,7 @@ function CommunityRideRequestExpansion({
 function rideToHoomaNowItem(
   item: RideRequestCommunityFeedItem,
   communityId: string,
+  onRideChanged: () => void,
 ): HoomaNowFeedItem {
   return {
     id: `ride-request-${item.id}`,
@@ -198,7 +208,13 @@ function rideToHoomaNowItem(
       item.note ? `Note: ${item.note}` : "Public pickup area only",
     ],
     actionLabel: "View ride request",
-    expansion: <CommunityRideRequestExpansion communityId={communityId} item={item} />,
+    expansion: (
+      <CommunityRideRequestExpansion
+        communityId={communityId}
+        item={item}
+        onRideChanged={onRideChanged}
+      />
+    ),
   };
 }
 
@@ -333,11 +349,9 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const { rides: activeRides, refresh: refreshActiveRides } = useActiveRides();
+
   const visibleRideItems = useMemo(() => filterLiveRideItems(rideItems), [rideItems]);
-  const feedItems = useMemo(
-    () => visibleRideItems.map((item) => rideToHoomaNowItem(item, communityId)),
-    [communityId, visibleRideItems],
-  );
 
   const load = useCallback(
     async (showLoading = false) => {
@@ -353,6 +367,18 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
       }
     },
     [communityId, protectedError, rideApi],
+  );
+
+  // After an accept or decline the accepted Request leaves the open feed and the member's own Ride
+  // entry appears: re-read both at once instead of waiting for the next poll.
+  const onRideChanged = useCallback(() => {
+    refreshActiveRides();
+    void load(false);
+  }, [load, refreshActiveRides]);
+
+  const feedItems = useMemo(
+    () => visibleRideItems.map((item) => rideToHoomaNowItem(item, communityId, onRideChanged)),
+    [communityId, onRideChanged, visibleRideItems],
   );
 
   useEffect(() => {
@@ -401,6 +427,14 @@ export function CommunityHoomaNowSection({ communityId }: { readonly communityId
           <span aria-hidden="true" /> LIVE
         </span>
       </header>
+
+      {activeRides.length > 0 ? (
+        <div className="ride-active-list" aria-label="Your Ride">
+          {activeRides.map((ride) => (
+            <ActiveRideRow ride={ride} key={`${ride.role}:${ride.requestId}`} />
+          ))}
+        </div>
+      ) : null}
 
       {loading ? <p className="hooma-now__state">Finding live HOOMA activity…</p> : null}
       {!loading && error && feedItems.length === 0 ? (
