@@ -111,12 +111,14 @@
   align-items: end;
 }
 .teams-page .success-box,
+.team-match .success-box,
 .teams-page .error-box,
 .team-profile-page .error-box {
   padding: 12px 14px;
   border-radius: 12px;
 }
-.teams-page .success-box {
+.teams-page .success-box,
+.team-match .success-box {
   background: color-mix(in srgb, var(--app-positive) 8%, var(--teams-panel));
   border: 1px solid var(--app-positive);
   color: var(--app-positive);
@@ -597,6 +599,7 @@
 }
 .team-match__form textarea {
   width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
 }
 .team-match {
@@ -625,7 +628,4 @@
 .team-match__form button {
   justify-content: center;
   width: 100%;
-}
-.team-match__form textarea {
-  max-width: 100%;
 }

@@ -205,9 +205,14 @@ test("the saved match opens read-only for either coach, never creates a game, an
     await view.findByLabelText("Message");
     // A confirmed send stays confirmed when the follow-up refresh fails.
     refreshFails = true;
+    const postsBefore = calls.filter((call) => call.startsWith("POST ")).length;
     rtl.fireEvent.change(view.getByLabelText("Message"), { target: { value: "Second note" } });
-    rtl.fireEvent.click(view.getByText("Send"));
+    const sendButton = view.getByText("Send");
+    rtl.fireEvent.click(sendButton);
+    rtl.fireEvent.click(sendButton); // same-tick double submit must not post twice
+    assert.ok((view.getByLabelText("Message") as HTMLTextAreaElement).disabled);
     await view.findByText("Message sent.");
+    assert.equal(calls.filter((call) => call.startsWith("POST ")).length, postsBefore + 1);
     await view.findByText(/could not be refreshed/);
     assert.ok(view.getByLabelText("Message"));
     refreshFails = false;

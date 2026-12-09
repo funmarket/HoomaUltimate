@@ -108,6 +108,7 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
   const [state, setState] = useState<ConversationState>({ kind: "loading" });
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [sendError, setSendError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshError, setRefreshError] = useState("");
@@ -160,7 +161,8 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draft.trim();
-    if (state.kind !== "ready" || !body || sending) return;
+    if (state.kind !== "ready" || !body || sendingRef.current) return;
+    sendingRef.current = true;
     const requestApi = api;
     const requestChallengeId = challengeId;
     setSending(true);
@@ -176,8 +178,10 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
         setSendError(protectedError(reason, "Unable to send message"));
         setSending(false);
       }
+      sendingRef.current = false;
       return;
     }
+    sendingRef.current = false;
     if (context.current.api !== requestApi || context.current.challengeId !== requestChallengeId)
       return;
     setDraft("");
@@ -211,7 +215,11 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
               </li>
             ))}
           </ul>
-          {notice ? <p className="success">{notice}</p> : null}
+          {notice ? (
+            <p className="success-box" role="status">
+              {notice}
+            </p>
+          ) : null}
           {refreshError ? (
             <div className="error-box" role="alert">
               <p>{refreshError}</p>
@@ -233,6 +241,7 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
                 rows={3}
                 maxLength={1000}
                 value={draft}
+                disabled={sending}
                 onChange={(event) => setDraft(event.target.value)}
               />
             </label>
