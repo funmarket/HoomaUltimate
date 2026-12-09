@@ -10,6 +10,7 @@ const recoveryAttempt = {
     startsAt: "2030-06-12T18:00:00.000Z",
     durationMinutes: 60,
     paymentMethod: null,
+    callbackPhone: "+21620123456",
   },
   idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
 };

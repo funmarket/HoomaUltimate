@@ -8,7 +8,6 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PrismaPitchAvailabilityWatchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-availability-watch.repository.js";
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
-import { expireDuePitchCashBookings } from "../apps/worker/src/pitch/pitch-booking-expiry.js";
 import { expirePitchAvailabilityWatches } from "../apps/worker/src/pitch/pitch-availability-watch-expiry.js";
 import { createPitchSlotReleasedHandler } from "../apps/worker/src/pitch/pitch-slot-released.js";
 import { createPitchAvailabilityWatchNotifier } from "../apps/worker/src/notifications/pitch-availability-watch-notifier.js";
@@ -112,6 +111,7 @@ async function createCashBooking(
   return fixture.bookings.createBooking(userId, fixture.place.id, fixture.resource.id, {
     ...request,
     idempotencyKey,
+    callbackPhone: "+21620123456",
     paymentMethod: "CASH",
     expectedAmountMinor: quote.amountMinor,
     expectedCurrency: quote.currency,
@@ -369,7 +369,7 @@ test("released-slot notifications continue in bounded pages until every watcher 
   }
 });
 
-test("Cash deadline release notifies every matching watcher once through Outbox", async () => {
+test("Owner cancellation of a pending reservation notifies every matching watcher once through Outbox", async () => {
   const fixture = await createFixture(`${Date.now().toString(36)}-release`);
   try {
     const booking = await createCashBooking(
@@ -389,10 +389,12 @@ test("Cash deadline release notifies every matching watcher once through Outbox"
       { startsAt: fixture.startsAt, endsAt: fixture.endsAt },
     );
 
-    const deadline = new Date(new Date(fixture.startsAt).getTime() - 24 * 60 * 60 * 1000);
-    const expired = await expireDuePitchCashBookings(db, deadline);
-    assert.equal(expired.expiredBookings, 1);
-    assert.equal(booking.kind === "CREATED" && booking.booking.paymentStatus, "UNPAID");
+    assert.ok(booking.kind === "CREATED");
+    const deadline = fixture.now;
+    const cancelled = await fixture.bookings.cancelBooking(fixture.owner.id, booking.booking.id, {
+      reason: "NO_PAYMENT",
+    });
+    assert.equal(cancelled.kind, "CANCELLED");
 
     const release = await db.outboxEvent.findFirst({
       where: { topic: PITCH_SLOT_RELEASED_TOPIC, aggregateId: fixture.resource.id },
@@ -491,8 +493,9 @@ test("a release event does not notify watchers after the slot is rebooked", asyn
         endsAt: fixture.endsAt,
       },
     );
-    const deadline = new Date(new Date(fixture.startsAt).getTime() - 24 * 60 * 60 * 1000);
-    await expireDuePitchCashBookings(db, deadline);
+    assert.ok(first.kind === "CREATED");
+    const deadline = fixture.now;
+    await fixture.bookings.cancelBooking(fixture.owner.id, first.booking.id, {});
     const release = await db.outboxEvent.findFirst({
       where: { topic: PITCH_SLOT_RELEASED_TOPIC, aggregateId: fixture.resource.id },
     });

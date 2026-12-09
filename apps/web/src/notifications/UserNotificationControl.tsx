@@ -8,6 +8,8 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
+  if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
+  if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";

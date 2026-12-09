@@ -474,6 +474,44 @@
   border-radius: var(--hooma-ui-radius-control);
 }
 
+.pitch-reservation-sheet__warning {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--app-warning);
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.pitch-reservation-sheet__warning strong {
+  color: var(--app-warning);
+}
+
+.pitch-reservation-sheet__phone {
+  display: grid;
+  gap: 6px;
+}
+
+.pitch-reservation-sheet__phone label {
+  font-weight: 800;
+}
+
+.pitch-reservation-sheet__phone input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--hooma-ui-touch-target);
+  padding: 9px 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+
+.pitch-reservation-sheet__phone small {
+  color: var(--hooma-ui-text-secondary);
+}
+
 .pitch-reservation-sheet__actions {
   display: grid;
   gap: 10px;

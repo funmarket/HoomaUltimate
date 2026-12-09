@@ -39,11 +39,22 @@ export const pitchBookingCancelledEventSchema = z
 
 export const PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC = "pitch.booking.payment-confirmed";
 
+export const pitchBookingNoShowEventSchema = z
+  .object({
+    recipientUserId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    bookingId: z.string().min(1),
+    recordedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const PITCH_BOOKING_CREATED_TOPIC = "pitch.booking.created";
 
 export const PITCH_BOOKING_CONFIRMED_TOPIC = "pitch.booking.confirmed";
 
 export const PITCH_BOOKING_CANCELLED_TOPIC = "pitch.booking.cancelled";
+
+export const PITCH_BOOKING_NO_SHOW_TOPIC = "pitch.booking.no-show";
 
 export const PITCH_SLOT_RELEASED_TOPIC = "pitch.slot.released";
 

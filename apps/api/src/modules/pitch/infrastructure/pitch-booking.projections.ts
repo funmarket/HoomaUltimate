@@ -7,7 +7,11 @@ import type {
 } from "@hooma/contracts/pitch";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { Prisma } from "@hooma/database";
-import { isPitchCashBookingExpired } from "@hooma/domain/pitch";
+import {
+  canCancelPitchBooking,
+  canConfirmPitchBooking,
+  canMarkPitchBookingNoShow,
+} from "@hooma/domain/pitch";
 import { canFindPlayersFromPitchBooking } from "../application/pitch-play-handoff.policy.js";
 
 export const bookingSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
@@ -22,6 +26,7 @@ export const bookingSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   paymentStatus: true,
   status: true,
   createdAt: true,
+  confirmedAt: true,
   resource: { select: { pitchCapability: { select: { placeId: true } } } },
 });
 
@@ -37,6 +42,11 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   paymentStatus: true,
   status: true,
   createdAt: true,
+  callbackPhone: true,
+  confirmedAt: true,
+  cancelReason: true,
+  cancelledByUserId: true,
+  noShowAt: true,
   bookedByUser: {
     select: {
       presentation: { select: { username: true, displayName: true, photoUrl: true } },
@@ -88,16 +98,20 @@ export function toReadItem(
   const presentation = row.bookedByUser.presentation;
   const now = new Date();
   const allowedActions: PitchBookingReadItem["allowedActions"] = [];
+  if (viewerRole === "OWNER" && canConfirmPitchBooking(row, now))
+    allowedActions.push("CONFIRM_BOOKING");
   if (
     viewerRole === "OWNER" &&
     row.status === "ACTIVE" &&
     row.quotedPriceMinor > 0 &&
     row.paymentStatus === "UNPAID" &&
-    row.paymentMethod !== null &&
-    !isPitchCashBookingExpired(row.paymentMethod, row.paymentStatus, row.status, row.startsAt, now)
+    row.paymentMethod !== null
   ) {
     allowedActions.push("MARK_PAID");
   }
+  if (canCancelPitchBooking(row, viewerRole, now)) allowedActions.push("CANCEL_BOOKING");
+  if (viewerRole === "OWNER" && canMarkPitchBookingNoShow(row, now))
+    allowedActions.push("MARK_NO_SHOW");
   if (canFindPlayersFromPitchBooking(row, viewerRole, now)) allowedActions.push("FIND_PLAYERS");
   const common = {
     id: row.id,
@@ -110,6 +124,15 @@ export function toReadItem(
     paymentMethod: row.paymentMethod,
     paymentStatus: row.paymentStatus,
     createdAt: row.createdAt.toISOString(),
+    confirmedAt: row.confirmedAt?.toISOString() ?? null,
+    cancelReason: row.cancelReason,
+    cancelledByRole:
+      row.cancelledByUserId === null
+        ? null
+        : row.cancelledByUserId === row.bookedByUserId
+          ? ("CUSTOMER" as const)
+          : ("OWNER" as const),
+    noShowAt: row.noShowAt?.toISOString() ?? null,
     resource: {
       id: row.resource.id,
       name: row.resource.name,
@@ -136,8 +159,8 @@ export function toReadItem(
     allowedActions,
   };
   return viewerRole === "OWNER"
-    ? { ...common, viewerRole, customer: presentation }
-    : { ...common, viewerRole, customer: null };
+    ? { ...common, viewerRole, callbackPhone: row.callbackPhone, customer: presentation }
+    : { ...common, viewerRole, callbackPhone: row.callbackPhone, customer: null };
 }
 
 export function ownerWhere(placeId: string, userId: string): Prisma.PitchBookingWhereInput {
@@ -187,6 +210,7 @@ export function toSummary(row: SelectedBooking): PitchBookingSummary {
     paymentStatus: row.paymentStatus,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
+    confirmedAt: row.confirmedAt?.toISOString() ?? null,
   };
 }
 

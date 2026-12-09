@@ -138,11 +138,28 @@ model PitchBooking {
   updatedAt          DateTime           @updatedAt
   resource           PitchResource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
   bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
+  noShowWarning      PitchNoShowWarning?
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])
   @@index([bookedByUserId, createdAt, id])
   @@index([status, confirmedAt, endsAt])
+}
+
+/// Pitch-owned customer no-show warning shown in the reservation form. Deliberately separate from
+/// the platform moderation yellow/red-card sanctions (Platform Admin owned).
+model PitchNoShowWarning {
+  id               String       @id @default(cuid())
+  userId           String
+  bookingId        String       @unique
+  issuedByUserId   String
+  issuedAt         DateTime     @default(now())
+  expiresAt        DateTime
+  withdrawnAt      DateTime?
+  user             User         @relation("PitchNoShowWarningUser", fields: [userId], references: [id], onDelete: Cascade)
+  booking          PitchBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
 }
 
 model PitchAvailabilityWatch {

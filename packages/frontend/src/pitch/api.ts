@@ -25,6 +25,7 @@ import type {
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
   PitchBookingCreateInput,
+  PitchCustomerStanding,
   PitchScheduleBlockCreateInput,
   PitchScheduleBlockSummary,
   PitchRentalQuoteRequest,
@@ -236,6 +237,8 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings${bookingHistorySearch(query)}`,
       ),
+    getCustomerStanding: () =>
+      request<PitchCustomerStanding>(transport, "/api/v1/pitch/bookings/standing"),
     getBooking: (bookingId: string) =>
       request<PitchBookingReadItem>(
         transport,

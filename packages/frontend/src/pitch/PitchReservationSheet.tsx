@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef } from "react";
-import type { PitchBookingPaymentMethod, PitchRentalQuote } from "@hooma/contracts/pitch";
+import type {
+  PitchBookingPaymentMethod,
+  PitchCustomerStanding,
+  PitchRentalQuote,
+} from "@hooma/contracts/pitch";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import type { PitchReservationTarget } from "./pitch-reservation-target";
 import { formatPitchHourlyRate } from "./pricing";
@@ -30,6 +34,9 @@ export function PitchReservationSheet({
   placePhone,
   paymentMethod,
   onPaymentMethodChange,
+  callbackPhone,
+  onCallbackPhoneChange,
+  noShowWarning,
   onConfirm,
   onClose,
   confirming,
@@ -42,6 +49,9 @@ export function PitchReservationSheet({
   readonly placePhone: string | null;
   readonly paymentMethod: PitchBookingPaymentMethod;
   readonly onPaymentMethodChange: (paymentMethod: PitchBookingPaymentMethod) => void;
+  readonly callbackPhone: string;
+  readonly onCallbackPhoneChange: (phone: string) => void;
+  readonly noShowWarning: PitchCustomerStanding["noShowWarning"];
   readonly onConfirm: (paymentMethod?: PitchBookingPaymentMethod) => void;
   readonly onClose: () => void;
   readonly confirming: boolean;
@@ -49,6 +59,7 @@ export function PitchReservationSheet({
   readonly notice: string;
 }) {
   const headingId = useId();
+  const phoneId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -122,6 +133,19 @@ export function PitchReservationSheet({
           </button>
         </header>
 
+        {noShowWarning ? (
+          <p className="pitch-reservation-sheet__warning" role="status">
+            <strong>Previous No Show</strong>
+            <span>
+              This warning ends on{" "}
+              {new Date(noShowWarning.expiresAt).toLocaleDateString(undefined, {
+                dateStyle: "medium",
+              })}{" "}
+              if you do not get another one.
+            </span>
+          </p>
+        ) : null}
+
         {quote ? (
           <>
             <p className="pitch-reservation-sheet__total">
@@ -177,6 +201,27 @@ export function PitchReservationSheet({
             Checking the current price…
           </p>
         )}
+
+        {quote ? (
+          <div className="pitch-reservation-sheet__phone">
+            <label htmlFor={phoneId}>Your phone number</label>
+            <input
+              id={phoneId}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+216 20 123 456"
+              value={callbackPhone}
+              onChange={(event) => onCallbackPhoneChange(event.target.value)}
+              aria-describedby={`${phoneId}-hint`}
+              required
+            />
+            <small id={`${phoneId}-hint`}>
+              The venue calls you on this number to confirm your reservation. It is shared only with
+              the venue.
+            </small>
+          </div>
+        ) : null}
 
         {notice ? (
           <p className="pitch-reservation-sheet__notice" role="status">

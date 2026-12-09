@@ -29,4 +29,3 @@ test("Pitch currency support and precision stay on the shared market contract", 
   assert.equal(pitchRateToMinor(1.23, "EUR"), 123);
   assert.equal(pitchRateFromMinor(123, "EUR"), 1.23);
 });
-

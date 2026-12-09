@@ -172,7 +172,12 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     recipientUserId: string;
     actorUserId: string;
     bookingId: string;
-    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED" | "PITCH_BOOKING_PAYMENT_CONFIRMED";
+    type:
+      | "PITCH_BOOKING_CREATED"
+      | "PITCH_BOOKING_CANCELLED"
+      | "PITCH_BOOKING_PAYMENT_CONFIRMED"
+      | "PITCH_BOOKING_CONFIRMED"
+      | "PITCH_BOOKING_NO_SHOW";
     createdAt: Date;
   }): Promise<UserNotificationRecord> {
     const notification = await this.db.userNotification.create({

@@ -1280,8 +1280,7 @@ server-quoted booking records one supported arrangement
 between customer and verified Place owner outside HOOMA. Only that verified owner may assert
 `PAID`; the customer cannot change receipt status. Pitch does not create payment intents,
 transactions, provider callbacks, settlement records or a duplicate Payments ledger. Only unpaid
-Cash bookings receive the exact `startsAt - 24 elapsed hours` automatic-cancellation deadline;
-payment by phone is not covered by that policy. Booking cancellation, owner receipt confirmation
+no payment arrangement releases a slot automatically. Lifecycle: a new booking is `ACTIVE` with `confirmedAt` null (awaiting the venue); only the verified Place owner confirms it (`confirmedAt`, `confirmedByUserId`), independently of `paymentStatus`. `callbackPhone` (E.164-style, required for new bookings) is the customer's callback number, readable only by that customer and the verified owner. The customer may cancel until `startsAt`, the owner until `endsAt` (`cancelReason`, `cancelledAt`, `cancelledByUserId`); a customer holds at most three unconfirmed future bookings. After `endsAt` the worker sets confirmed bookings `COMPLETED` (`completedAt`) and unconfirmed ones `CANCELLED` with `cancelReason = VENUE_NEVER_CONFIRMED`. The owner may record `noShowAt` on a confirmed booking within seven days after it ends, which creates one `PitchNoShowWarning` (Pitch-owned, separate from platform moderation cards; `issuedAt`, `expiresAt = issuedAt + 28 days`, `withdrawnAt`), shown only to that customer and the venue owner. Booking cancellation, confirmation and Booking cancellation, owner receipt confirmation
 and that policy remain Pitch-owned, preserve the shared PitchResource lock for conflict arbitration,
 and use the shared audit/notification capabilities. The temporary manual receipt state does not
 create a PaymentIntent, settlement ledger, provider integration or second payment authority. It is

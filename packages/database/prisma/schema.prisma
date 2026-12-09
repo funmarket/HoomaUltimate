@@ -321,6 +321,8 @@ enum UserNotificationType {
   PITCH_BOOKING_CREATED
   PITCH_BOOKING_CANCELLED
   PITCH_BOOKING_PAYMENT_CONFIRMED
+  PITCH_BOOKING_CONFIRMED
+  PITCH_BOOKING_NO_SHOW
   PITCH_SLOT_AVAILABLE
 }
 
@@ -421,6 +423,7 @@ model User {
   fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
+  pitchNoShowWarnings           PitchNoShowWarning[]             @relation("PitchNoShowWarningUser")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }
 

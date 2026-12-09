@@ -152,6 +152,21 @@ export const pitchBookingReadPageSchema = z
   })
   .strict();
 
+/** A customer's own warning shown on the reservation form; never public. */
+export const pitchCustomerStandingSchema = z
+  .object({
+    noShowWarning: z
+      .object({
+        reason: z.literal("PREVIOUS_NO_SHOW"),
+        issuedAt: z.string().datetime({ offset: true }),
+        expiresAt: z.string().datetime({ offset: true }),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type PitchCustomerStanding = z.infer<typeof pitchCustomerStandingSchema>;
+
 export type PitchBookingCreateInput = z.infer<typeof pitchBookingCreateSchema>;
 
 export type PitchBookingStatus = z.infer<typeof pitchBookingStatusSchema>;

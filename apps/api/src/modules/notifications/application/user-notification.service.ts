@@ -49,7 +49,11 @@ function strikeNumber(type: UserNotificationRecord["type"]): number | null {
 
 function actionHref(record: UserNotificationRecord): string | null {
   if (
-    (record.type === "PITCH_BOOKING_CREATED" || record.type === "PITCH_BOOKING_CANCELLED") &&
+    (record.type === "PITCH_BOOKING_CREATED" ||
+      record.type === "PITCH_BOOKING_CANCELLED" ||
+      record.type === "PITCH_BOOKING_CONFIRMED" ||
+      record.type === "PITCH_BOOKING_NO_SHOW" ||
+      record.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") &&
     record.contextType === "PITCH_BOOKING" &&
     /^[A-Za-z0-9_-]+$/.test(record.contextId)
   ) {
@@ -133,7 +137,12 @@ export class UserNotificationService {
     recipientUserId: string;
     actorUserId: string;
     bookingId: string;
-    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED" | "PITCH_BOOKING_PAYMENT_CONFIRMED";
+    type:
+      | "PITCH_BOOKING_CREATED"
+      | "PITCH_BOOKING_CANCELLED"
+      | "PITCH_BOOKING_PAYMENT_CONFIRMED"
+      | "PITCH_BOOKING_CONFIRMED"
+      | "PITCH_BOOKING_NO_SHOW";
     createdAt: Date;
   }): Promise<void> {
     await this.repository.createPitchBookingNotification(input);

@@ -74,6 +74,8 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
           paymentStatus: index === 2 ? "PAID" : index === 3 ? "UNPAID" : "NOT_REQUIRED",
           idempotencyKey: `554db93c-6c1e-4db1-a8a8-${String(index).padStart(12, "0")}`,
           status: index === 0 ? "CANCELLED" : "ACTIVE",
+          callbackPhone: "+21620123456",
+          confirmedAt: index === 1 || index === 2 ? new Date("2032-02-01T00:00:00.000Z") : null,
         },
       }),
     ),
@@ -114,7 +116,11 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
     assert.equal(ownerDetail.customer?.displayName, "Read Customer");
     assert.equal(ownerDetail.paymentMethod, "PAY_BY_PHONE");
     assert.equal(ownerDetail.paymentStatus, "UNPAID");
-    assert.deepEqual(ownerDetail.allowedActions, ["MARK_PAID"]);
+    assert.deepEqual(ownerDetail.allowedActions, [
+      "CONFIRM_BOOKING",
+      "MARK_PAID",
+      "CANCEL_BOOKING",
+    ]);
     const unpaidCustomerDetail = await service.getBookingForViewer(customer.id, bookings[3]!.id);
     assert.equal(unpaidCustomerDetail.viewerRole, "CUSTOMER");
     assert.equal(unpaidCustomerDetail.allowedActions.includes("FIND_PLAYERS"), false);
@@ -124,9 +130,9 @@ test("Pitch booking reads authorize customer and verified owners, protect custom
     assert.equal(customerDetail.customer, null);
     assert.equal(customerDetail.paymentMethod, "PAY_BY_PHONE");
     assert.equal(customerDetail.paymentStatus, "PAID");
-    assert.deepEqual(customerDetail.allowedActions, ["FIND_PLAYERS"]);
+    assert.deepEqual(customerDetail.allowedActions, ["CANCEL_BOOKING", "FIND_PLAYERS"]);
     const freeCustomerDetail = await service.getBookingForViewer(customer.id, bookings[1]!.id);
-    assert.deepEqual(freeCustomerDetail.allowedActions, ["FIND_PLAYERS"]);
+    assert.deepEqual(freeCustomerDetail.allowedActions, ["CANCEL_BOOKING", "FIND_PLAYERS"]);
     const cancelledCustomerDetail = await service.getBookingForViewer(customer.id, bookings[0]!.id);
     assert.equal(cancelledCustomerDetail.allowedActions.includes("FIND_PLAYERS"), false);
     await assert.rejects(

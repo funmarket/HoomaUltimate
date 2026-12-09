@@ -14,10 +14,12 @@ export type PitchLifecycleBooking = {
 
 export const PITCH_UNCONFIRMED_HOLD_LIMIT = 3;
 export const PITCH_YELLOW_CARD_DAYS = 28;
+export const PITCH_NO_SHOW_REPORT_DAYS = 7;
 export const PITCH_VENUE_NEVER_CONFIRMED_REASON = "VENUE_NEVER_CONFIRMED";
 
 function assertInstant(value: Date): void {
-  if (!Number.isFinite(value.getTime())) throw new RangeError("Pitch lifecycle needs valid instants");
+  if (!Number.isFinite(value.getTime()))
+    throw new RangeError("Pitch lifecycle needs valid instants");
 }
 
 export function canConfirmPitchBooking(booking: PitchLifecycleBooking, now: Date): boolean {
@@ -42,17 +44,24 @@ export function canCancelPitchBooking(
 
 export function canMarkPitchBookingNoShow(booking: PitchLifecycleBooking, now: Date): boolean {
   assertInstant(now);
+  // The worker completes a confirmed game as soon as it ends, so a no-show is reportable on a
+  // completed reservation too, for a bounded window after the game.
+  const windowEnd = booking.endsAt.getTime() + PITCH_NO_SHOW_REPORT_DAYS * 24 * 60 * 60 * 1000;
   return (
-    booking.status === "ACTIVE" &&
+    (booking.status === "ACTIVE" || booking.status === "COMPLETED") &&
     booking.confirmedAt !== null &&
     booking.noShowAt === null &&
-    now.getTime() >= booking.endsAt.getTime()
+    now.getTime() >= booking.endsAt.getTime() &&
+    now.getTime() < windowEnd
   );
 }
 
 export type PitchBookingClosure =
   | { readonly status: "COMPLETED" }
-  | { readonly status: "CANCELLED"; readonly cancelReason: typeof PITCH_VENUE_NEVER_CONFIRMED_REASON };
+  | {
+      readonly status: "CANCELLED";
+      readonly cancelReason: typeof PITCH_VENUE_NEVER_CONFIRMED_REASON;
+    };
 
 export function pitchBookingClosureAfterEnd(
   booking: PitchLifecycleBooking,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  PITCH_NO_SHOW_REPORT_DAYS,
   PITCH_UNCONFIRMED_HOLD_LIMIT,
   PITCH_YELLOW_CARD_DAYS,
   canCancelPitchBooking,
@@ -41,6 +42,16 @@ test("a no-show is recorded once, only on a confirmed reservation after it ends"
   assert.equal(canMarkPitchBookingNoShow(confirmed, after), true);
   assert.equal(canMarkPitchBookingNoShow(base, after), false);
   assert.equal(canMarkPitchBookingNoShow({ ...confirmed, noShowAt: after }, after), false);
+  const completed = { ...confirmed, status: "COMPLETED" } as const;
+  assert.equal(
+    canMarkPitchBookingNoShow(completed, after),
+    true,
+    "the worker completes a confirmed game at its end; the owner can still report a no-show",
+  );
+  assert.equal(canMarkPitchBookingNoShow({ ...base, status: "CANCELLED" }, after), false);
+  const lastDay = new Date(endsAt.getTime() + PITCH_NO_SHOW_REPORT_DAYS * 24 * 60 * 60 * 1000);
+  assert.equal(canMarkPitchBookingNoShow(completed, new Date(lastDay.getTime() - 1)), true);
+  assert.equal(canMarkPitchBookingNoShow(completed, lastDay), false, "the report window closes");
 });
 
 test("after the game ends a confirmed reservation completes and an unconfirmed one closes", () => {
