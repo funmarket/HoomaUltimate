@@ -436,3 +436,11 @@
     align-self: center;
   }
 }
+
+:root[data-theme="light"] .play-action--commit,
+:root[data-theme="light"] .play-player-editor-actions .button:not(.secondary),
+:root[data-theme="light"] .play-mine .team-offer-request__actions .button:not(.secondary) {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: #ffffff;
+}

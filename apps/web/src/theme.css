@@ -125,6 +125,63 @@
   --hooma-chrome-gold: var(--app-gold);
 }
 
+/*
+ * Light V2 treatment of the shared outline control. Variants own the meaning:
+ * primary = positive (Football Green), danger = destructive (Alert Red), base stays neutral,
+ * selected = magenta. Dark appearances keep the outline-only controls in controls.css.
+ */
+:root[data-theme="light"] .hooma-outline-control {
+  background: var(--hooma-palette-surface);
+  box-shadow: 0 1px 2px rgba(25, 35, 48, 0.08);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+:root[data-theme="light"] .hooma-outline-control--primary {
+  --hooma-action-border: var(--app-positive);
+  --hooma-action-hover: color-mix(in srgb, var(--app-positive) 80%, #000000);
+  --hooma-action-ink: #ffffff;
+  background: var(--app-positive);
+}
+
+:root[data-theme="light"] .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--hooma-action-hover);
+}
+
+:root[data-theme="light"] .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):active {
+  border-color: var(--hooma-action-hover);
+  background: color-mix(in srgb, var(--app-positive) 68%, #000000);
+}
+
+:root[data-theme="light"] .hooma-outline-control--danger {
+  --hooma-action-border: var(--app-danger);
+  --hooma-action-ink: var(--app-danger);
+  background: color-mix(in srgb, var(--app-danger) 8%, #ffffff);
+}
+
+:root[data-theme="light"] .hooma-outline-control--quiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .hooma-outline-control:is(
+    [aria-checked="true"],
+    [aria-pressed="true"],
+    [aria-selected="true"]
+  ):not(.hooma-outline-control--primary) {
+  border-color: var(--hooma-palette-magenta);
+  background: color-mix(in srgb, var(--hooma-palette-magenta) 9%, #ffffff);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] .hooma-outline-control:is(:disabled, [aria-disabled="true"]) {
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  box-shadow: none;
+  color: var(--hooma-palette-muted);
+}
+
 :root[data-appearance="system"][data-theme="dark"] {
   --app-bg: #000000;
   --app-bg-raised: #0a0a0a;

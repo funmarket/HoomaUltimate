@@ -568,3 +568,10 @@
 .teams-page .teams-member-surface:is(.panel, .member-gate) {
   box-shadow: none;
 }
+
+:root[data-theme="light"] .teams-page a.button:not(.secondary),
+:root[data-theme="light"] .team-profile-page a.button:not(.secondary) {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: #ffffff;
+}

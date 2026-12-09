@@ -65,8 +65,21 @@
 }
 
 :root[data-theme="light"] .pitch-add-action {
-  border-color: var(--app-accent);
-  background: var(--app-accent);
-  color: var(--hooma-paper-on-accent);
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: #ffffff;
   box-shadow: none;
+}
+
+:root[data-theme="light"] .pitch-page .pitch-search__submit {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .pitch-source-tab.is-active,
+:root[data-theme="light"] .pitch-source-tab.is-active small {
+  border-color: var(--hooma-palette-magenta);
+  background: color-mix(in srgb, var(--hooma-palette-magenta) 9%, #ffffff);
+  color: var(--app-text-strong);
 }
