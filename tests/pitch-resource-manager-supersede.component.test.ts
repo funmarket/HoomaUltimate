@@ -16,7 +16,7 @@ const field = (placeId: string, name: string) => ({
   archivedAt: null,
 });
 
-test("a superseded field-list read never overwrites or reports the current venue's fields", async () => {
+test("a superseded field-list read never overwrites the current venue's shared fields", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/manage?placeId=place-a",
   });
@@ -59,21 +59,27 @@ test("a superseded field-list read never overwrites or reports the current venue
       writable: true,
     });
     const { cleanup, render, waitFor } = await import("@testing-library/react");
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
-    const { PitchResourceManager } =
-      await import("../packages/frontend/src/pitch/PitchResourceManager.tsx");
-    const reported: string[] = [];
-    const onResourcesLoaded = (placeId: string) => reported.push(placeId);
+    const { HoomaFrontendProvider, useHoomaFrontend } =
+      await import("../packages/frontend/src/context.tsx");
+    const { createPitchApi } = await import("../packages/frontend/src/pitch/api.ts");
+    const { usePitchOwnerOperations } =
+      await import("../packages/frontend/src/pitch/usePitchOwnerOperations.ts");
+    // Probe over the production hook that owns Manage Pitch's shared field list.
+    function Probe({ placeId }: { placeId: string }) {
+      const { transport, protectedError } = useHoomaFrontend();
+      const api = React.useMemo(() => createPitchApi(transport), [transport]);
+      const { resources } = usePitchOwnerOperations(api, placeId, true, protectedError);
+      return React.createElement(
+        "ul",
+        null,
+        (resources ?? []).map((item) => React.createElement("li", { key: item.id }, item.name)),
+      );
+    }
     const element = (placeId: string) =>
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchResourceManager, {
-          placeId,
-          readOnly: false,
-          venueTimeZoneReady: true,
-          onResourcesLoaded,
-        }),
+        React.createElement(Probe, { placeId }),
       );
     const view = render(element("place-a"));
     view.rerender(element("place-b"));
@@ -81,7 +87,6 @@ test("a superseded field-list read never overwrites or reports the current venue
     releaseA();
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.ok(!view.queryByText("Old venue field"), "stale venue fields must not render");
-    assert.deepEqual(reported, ["place-b"], "stale read must not be reported to the checklist");
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

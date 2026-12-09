@@ -1,3 +1,4 @@
+import { pitchOperationsHost } from "./helpers/pitch-operations-host.ts";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import {
@@ -173,7 +174,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchOwnerCalendar, {
+        await pitchOperationsHost(React, PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
         }),
@@ -362,7 +363,7 @@ async function mountOfflineGateCalendar(t: TestContext, scenario: OfflineGateSce
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
-      React.createElement(PitchOwnerCalendar, {
+      await pitchOperationsHost(React, PitchOwnerCalendar, {
         placeId: "place-1",
         venueTimeZone: scenario.venueTimeZone,
       }),

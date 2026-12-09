@@ -9,43 +9,46 @@ import type { PitchApi } from "./api.js";
 
 type ProtectedError = (reason: unknown, fallback: string) => string;
 type SetError = (message: string) => void;
+const NO_RESOURCES: readonly PitchResourceSummary[] = [];
 
+/**
+ * Field selection over the venue's shared field list (owned by usePitchOwnerOperations).
+ * The list is never fetched here. The effective field is derived: a remembered choice that is
+ * not in the current list (a field that disappeared, or the previous venue's field while the
+ * new venue's list is still loading) is never used, so no read can combine a venue with a
+ * foreign field. `allFields` selects the all-fields day view, which reads no single field.
+ */
 export function usePitchOwnerCalendarResources(
-  api: PitchApi,
+  sharedResources: readonly PitchResourceSummary[] | null,
   placeId: string,
-  protectedError: ProtectedError,
-  setError: SetError,
 ) {
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
-  const [resourceId, setResourceId] = useState("");
-  const [loadingResources, setLoadingResources] = useState(true);
+  const resources = sharedResources ?? NO_RESOURCES;
+  const [chosenId, setResourceId] = useState("");
+  // The All-fields choice belongs to the venue it was made in.
+  const [allChoice, setAllChoice] = useState<string | null>(null);
+  const firstActiveId = resources.find((item) => !item.archivedAt)?.id;
+  // All fields only means something while the venue has two or more active fields; otherwise
+  // the single-field view (the default) is shown.
+  const activeCount = resources.filter((item) => !item.archivedAt).length;
+  const allFields = allChoice === placeId && activeCount > 1;
+  // In All fields the field that block entry uses is always an active one: the owner's choice
+  // when it is active, otherwise the first active field.
+  const chosenActiveId = resources.find((item) => item.id === chosenId && !item.archivedAt)?.id;
+  const resourceId =
+    allFields && firstActiveId
+      ? (chosenActiveId ?? firstActiveId)
+      : resources.some((item) => item.id === chosenId)
+        ? chosenId
+        : (firstActiveId ?? resources[0]?.id ?? "");
 
-  useEffect(() => {
-    let current = true;
-    setLoadingResources(true);
-    void api
-      .listResources(placeId)
-      .then((items) => {
-        if (!current) return;
-        setResources(items);
-        setResourceId((previous) =>
-          items.some((item) => item.id === previous)
-            ? previous
-            : (items.find((item) => !item.archivedAt)?.id ?? items[0]?.id ?? ""),
-        );
-      })
-      .catch((reason: unknown) => {
-        if (current) setError(protectedError(reason, "Unable to load Pitch fields"));
-      })
-      .finally(() => {
-        if (current) setLoadingResources(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, placeId, protectedError, setError]);
-
-  return { resources, resourceId, setResourceId, loadingResources };
+  return {
+    resources,
+    resourceId,
+    setResourceId,
+    allFields,
+    setAllFields: (all: boolean) => setAllChoice(all ? placeId : null),
+    loadingResources: sharedResources === null,
+  };
 }
 
 export function usePitchOwnerCalendarMonth(
@@ -63,6 +66,8 @@ export function usePitchOwnerCalendarMonth(
   useEffect(() => {
     if (!resourceId) {
       setMonthData(null);
+      setLoadingMonth(false);
+      setError("");
       return;
     }
     let current = true;
@@ -104,7 +109,11 @@ export function usePitchOwnerCalendarDay(
   const [loadingDay, setLoadingDay] = useState(false);
 
   useEffect(() => {
-    if (!resourceId) return;
+    if (!resourceId) {
+      setDayData(null);
+      setLoadingDay(false);
+      return;
+    }
     let current = true;
     setLoadingDay(true);
     setDayData(null);

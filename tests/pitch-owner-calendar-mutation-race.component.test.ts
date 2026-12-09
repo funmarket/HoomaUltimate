@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pitchOperationsHost } from "./helpers/pitch-operations-host.ts";
 import {
   pitchCalendarDateLabel,
   pitchCalendarToday,
@@ -98,7 +99,7 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchOwnerCalendar, {
+        await pitchOperationsHost(React, PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
         }),
