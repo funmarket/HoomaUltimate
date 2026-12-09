@@ -529,10 +529,14 @@ export function AdminApp() {
   }
 
   async function readSelectedUserDetail(userId: string): Promise<AdminUserDetail | null> {
-    const selection = userSelection.current;
-    const sequence = ++selection.sequence;
+    // A readback for an account that is no longer selected must neither fetch nor supersede
+    // the read of the account that is.
+    if (userSelection.current.userId !== userId) return null;
+    const sequence = ++userSelection.current.sequence;
     const detail = await adminApi.userDetail(userId);
-    return selection.sequence === sequence && selection.userId === userId ? detail : null;
+    // Read the ref again: a search may have replaced the selection while the request was in flight.
+    const current = userSelection.current;
+    return current.sequence === sequence && current.userId === userId ? detail : null;
   }
 
   async function loadAdminUsers(query = "") {
@@ -542,7 +546,8 @@ export function AdminApp() {
     try {
       const rows = await adminApi.users(query);
       setAdminUsers(rows);
-      userSelection.current = { userId: null, sequence: userSelection.current.sequence + 1 };
+      userSelection.current.userId = null;
+      userSelection.current.sequence += 1;
       setSelectedUser(null);
       setUserSearchState("ready");
     } catch (reason) {

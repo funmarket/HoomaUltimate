@@ -231,6 +231,7 @@ test("admin user selection ignores stale detail reads and never carries typed re
   const hold = (key: string) => new Promise<void>((release) => (held[key] = release));
   let firstDetailMode: "hold" | "fail" | "ok" = "hold";
   let holdSanction = true;
+  let holdSecondDetail = false;
 
   try {
     globalThis.fetch = async (input, init) => {
@@ -242,7 +243,10 @@ test("admin user selection ignores stale detail reads and never carries typed re
         return json({ users: 2, activePlatformAdmins: 1, activeAppManagers: 0, auditEntries: 0 });
       if (pathname === "/api/v1/admin/audit") return json({ items: [], nextCursor: null });
       if (pathname === "/api/v1/admin/users") return json([adminUser, second]);
-      if (pathname === "/api/v1/admin/users/user-2") return json(secondDetail);
+      if (pathname === "/api/v1/admin/users/user-2") {
+        if (holdSecondDetail) await hold("detail-2");
+        return json(secondDetail);
+      }
       if (pathname === "/api/v1/admin/users/user-1" && method === "GET") {
         if (firstDetailMode === "hold") await hold("detail-1");
         if (firstDetailMode === "fail")
@@ -312,6 +316,39 @@ test("admin user selection ignores stale detail reads and never carries typed re
     await waitFor(() => assert.ok(view.getByText("User control saved and audited.")));
     assert.equal(detailHeading(), "Member Two");
     assert.equal((view.getByLabelText("Reason") as HTMLInputElement).value, "");
+
+    // A readback for an account that is no longer selected neither fetches nor supersedes
+    // the read of the account that is.
+    fireEvent.click(open()[0]!);
+    await waitFor(() => assert.equal(detailHeading(), "Member One"));
+    fireEvent.change(view.getByLabelText("Reason"), { target: { value: "second warning" } });
+    fireEvent.click(view.getByRole("button", { name: "Apply user control" }));
+    await waitFor(() => assert.ok(held["sanction-1"]));
+    holdSecondDetail = true;
+    fireEvent.click(open()[1]!);
+    await waitFor(() => assert.ok(held["detail-2"]));
+    await act(async () => {
+      held["sanction-1"]!();
+    });
+    await waitFor(() => assert.ok(view.getByText("User control saved and audited.")));
+    await act(async () => {
+      held["detail-2"]!();
+    });
+    await waitFor(() => assert.equal(detailHeading(), "Member Two"));
+    holdSecondDetail = false;
+
+    // A new search clears the selection even for a read that began before it.
+    firstDetailMode = "hold";
+    fireEvent.click(open()[0]!);
+    await waitFor(() => assert.ok(held["detail-1"]));
+    fireEvent.click(view.getByRole("button", { name: "Search users" }));
+    await waitFor(() =>
+      assert.equal(view.container.querySelector(".admin-user-detail-panel"), null),
+    );
+    await act(async () => {
+      held["detail-1"]!();
+    });
+    assert.equal(view.container.querySelector(".admin-user-detail-panel"), null);
   } finally {
     globalThis.fetch = originalFetch;
     holdSanction = false;
