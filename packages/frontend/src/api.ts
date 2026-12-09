@@ -548,6 +548,8 @@ export function createHoomaApi(transport: HoomaTransport) {
     managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
     publicDetail: (teamId: string) =>
       request<TeamControlDetail>(transport, `/api/public/v1/teams/${encodeURIComponent(teamId)}`),
+    controlDetail: (teamId: string) =>
+      request<TeamControlDetail>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/control`),
     create: (input: TeamCreateInput) =>
       request<{ id: string }>(transport, "/api/v1/teams", {
         method: "POST",

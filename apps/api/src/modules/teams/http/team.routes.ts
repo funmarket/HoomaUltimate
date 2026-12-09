@@ -87,6 +87,12 @@ export function createTeamMemberRouter(
     asyncHandler(async (req, res) => res.json(await service.myTeams(getAuth(req).userId))),
   );
   router.get(
+    "/:teamId/control",
+    asyncHandler(async (req, res) =>
+      res.json(await service.managedDetail(getAuth(req).userId, String(req.params.teamId))),
+    ),
+  );
+  router.get(
     "/managed",
     asyncHandler(async (req, res) => res.json(await service.managedTeams(getAuth(req).userId))),
   );

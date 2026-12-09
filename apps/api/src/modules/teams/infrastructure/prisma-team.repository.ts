@@ -125,6 +125,41 @@ const lineupSelect = {
   },
 } satisfies Prisma.TeamLineupSelect;
 
+const teamDetailSelect = {
+  id: true,
+  communityId: true,
+  slug: true,
+  name: true,
+  motto: true,
+  city: true,
+  houma: true,
+  badgeUrl: true,
+  badgeMediaId: true,
+  bannerUrl: true,
+  bannerMediaId: true,
+  community: { select: { id: true, name: true, slug: true } },
+  players: {
+    where: { leftAt: null, active: true },
+    select: {
+      id: true,
+      userId: true,
+      joinedAt: true,
+      user: { select: { presentation: true } },
+    },
+    orderBy: { joinedAt: "asc" },
+  },
+  responsibilities: {
+    where: { revokedAt: null },
+    select: { userId: true, role: true, user: { select: { presentation: true } } },
+  },
+  lineups: {
+    where: { published: true, active: true },
+    orderBy: { updatedAt: "desc" },
+    take: 1,
+    select: lineupSelect,
+  },
+} satisfies Prisma.TeamSelect;
+
 const teamSummarySelect = {
   id: true,
   slug: true,
@@ -203,40 +238,20 @@ export class PrismaTeamRepository implements TeamRepository {
   async getPublic(teamId: string) {
     const row = await this.db.team.findFirst({
       where: { id: teamId, status: "ACTIVE", AND: [publicCommunityTeamFilter()] },
-      select: {
-        id: true,
-        communityId: true,
-        slug: true,
-        name: true,
-        motto: true,
-        city: true,
-        houma: true,
-        badgeUrl: true,
-        badgeMediaId: true,
-        bannerUrl: true,
-        bannerMediaId: true,
-        community: { select: { id: true, name: true, slug: true } },
-        players: {
-          where: { leftAt: null, active: true },
-          select: {
-            id: true,
-            userId: true,
-            joinedAt: true,
-            user: { select: { presentation: true } },
-          },
-          orderBy: { joinedAt: "asc" },
-        },
-        responsibilities: {
-          where: { revokedAt: null },
-          select: { userId: true, role: true, user: { select: { presentation: true } } },
-        },
-        lineups: {
-          where: { published: true, active: true },
-          orderBy: { updatedAt: "desc" },
-          take: 1,
-          select: lineupSelect,
-        },
+      select: teamDetailSelect,
+    });
+    return row ? withTeamIdentityUrls(row) : null;
+  }
+
+  /** The same Team detail for management pages, without the public Community visibility filter. */
+  async getManaged(teamId: string, userId: string, anyTeam: boolean) {
+    const row = await this.db.team.findFirst({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        ...(anyTeam ? {} : { OR: this.managedTeamFilters(userId) }),
       },
+      select: teamDetailSelect,
     });
     return row ? withTeamIdentityUrls(row) : null;
   }

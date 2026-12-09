@@ -132,6 +132,7 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const roster: TeamRosterPlayer[] = team.players;
   const selectedIds = useMemo(
@@ -187,7 +188,7 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
     return () => {
       active = false;
     };
-  }, [api, team.id, team.name]);
+  }, [api, team.id, team.name, loadAttempt]);
 
   const effectiveFormation = formation === "CUSTOM" ? customFormation.trim() : formation;
   const assignedCount = slots.filter((slot) => slot.teamPlayerId).length;
@@ -263,6 +264,20 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
     );
   }
 
+  // A failed read is not "no lineup": never offer a writable board that could overwrite the saved one.
+  if (loadError) {
+    return (
+      <section className="panel team-lineup-manager">
+        <p className="error" role="alert">
+          {loadError}
+        </p>
+        <button type="button" onClick={() => setLoadAttempt((value) => value + 1)}>
+          Try again
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="panel team-lineup-manager">
       <div
@@ -276,8 +291,6 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
           {assignedCount}/{requiredCount}
         </span>
       </div>
-
-      {loadError ? <p className="error">{loadError}</p> : null}
 
       <label>
         Lineup name
