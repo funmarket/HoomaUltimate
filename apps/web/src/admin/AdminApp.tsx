@@ -109,6 +109,16 @@ function AdminUsers({
   const [sanctionReason, setSanctionReason] = useState("");
   const [sanctionExpiresAt, setSanctionExpiresAt] = useState("");
   const [clearReasons, setClearReasons] = useState<Record<string, string>>({});
+  // Typed reasons belong to one account: reset them as soon as the target changes.
+  const [formUserId, setFormUserId] = useState<string | null>(detail?.userId ?? null);
+  if ((detail?.userId ?? null) !== formUserId) {
+    setFormUserId(detail?.userId ?? null);
+    setSessionRevokeReason("");
+    setSanctionAction("YELLOW_CARD_WARNING");
+    setSanctionReason("");
+    setSanctionExpiresAt("");
+    setClearReasons({});
+  }
   const requiresExpiration = sanctionAction === "TEMPORARY_BAN" || sanctionAction === "READ_ONLY";
 
   async function submitSessionRevocation(event: FormEvent<HTMLFormElement>) {
@@ -395,6 +405,11 @@ export function AdminApp() {
   const [adminIssues, setAdminIssues] = useState<AdminIssueSummary[]>([]);
   const [adminUsers, setAdminUsers] = useState<AdminUserSearchItem[]>([]);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
+  // The latest-started detail read for the account still selected is the only one allowed to apply.
+  const userSelection = useRef<{ userId: string | null; sequence: number }>({
+    userId: null,
+    sequence: 0,
+  });
   const [userSearchState, setUserSearchState] = useState<LoadState | null>(null);
   const [userActionSaving, setUserActionSaving] = useState(false);
   const [queues, setQueues] = useState<AdminQueues>({
@@ -513,6 +528,13 @@ export function AdminApp() {
     });
   }
 
+  async function readSelectedUserDetail(userId: string): Promise<AdminUserDetail | null> {
+    const selection = userSelection.current;
+    const sequence = ++selection.sequence;
+    const detail = await adminApi.userDetail(userId);
+    return selection.sequence === sequence && selection.userId === userId ? detail : null;
+  }
+
   async function loadAdminUsers(query = "") {
     setUserSearchState("loading");
     setError("");
@@ -520,6 +542,7 @@ export function AdminApp() {
     try {
       const rows = await adminApi.users(query);
       setAdminUsers(rows);
+      userSelection.current = { userId: null, sequence: userSelection.current.sequence + 1 };
       setSelectedUser(null);
       setUserSearchState("ready");
     } catch (reason) {
@@ -538,10 +561,15 @@ export function AdminApp() {
 
   async function selectAdminUser(userId: string) {
     setError("");
+    // Never leave the previous account actionable while another one loads or fails to load.
+    userSelection.current.userId = userId;
+    setSelectedUser(null);
     try {
-      setSelectedUser(await adminApi.userDetail(userId));
+      const detail = await readSelectedUserDetail(userId);
+      if (detail) setSelectedUser(detail);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load user security detail");
+      if (userSelection.current.userId === userId)
+        setError(reason instanceof Error ? reason.message : "Unable to load user security detail");
     }
   }
 
@@ -553,7 +581,8 @@ export function AdminApp() {
     try {
       const result = await adminApi.revokeUserSessions(userId, { note });
       setMessage(`${result.revokedSessionCount} active user session(s) revoked and audited.`);
-      setSelectedUser(await adminApi.userDetail(userId));
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to revoke user sessions");
     } finally {
@@ -572,7 +601,8 @@ export function AdminApp() {
     try {
       await adminApi.sanctionUser(userId, input);
       setMessage("User control saved and audited.");
-      setSelectedUser(await adminApi.userDetail(userId));
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
       if (can("VIEW_AUDIT")) await Promise.all([loadOverview(), loadAudit()]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save user control");
@@ -589,7 +619,8 @@ export function AdminApp() {
     try {
       await adminApi.clearUserSanction(userId, sanctionId, { reason });
       setMessage("User sanction cleared and audited.");
-      setSelectedUser(await adminApi.userDetail(userId));
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
       if (can("VIEW_AUDIT")) await Promise.all([loadOverview(), loadAudit()]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to clear user sanction");

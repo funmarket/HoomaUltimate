@@ -207,3 +207,115 @@ test("admin user controls use controlled reason UI and refresh sanction status",
     dom.window.close();
   }
 });
+
+test("admin user selection ignores stale detail reads and never carries typed reasons between accounts", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const originalFetch = globalThis.fetch;
+  const second: AdminUserSearchItem = {
+    ...adminUser,
+    userId: "user-2",
+    username: "other",
+    displayName: "Member Two",
+  };
+  const secondDetail: AdminUserDetail = {
+    ...adminUserDetail,
+    userId: "user-2",
+    presentation: { username: "other", displayName: "Member Two", photoUrl: null },
+  };
+  const held: Record<string, () => void> = {};
+  const hold = (key: string) => new Promise<void>((release) => (held[key] = release));
+  let firstDetailMode: "hold" | "fail" | "ok" = "hold";
+  let holdSanction = true;
+
+  try {
+    globalThis.fetch = async (input, init) => {
+      const { pathname } = new URL(String(input));
+      const method = init?.method ?? "GET";
+      if (pathname === "/api/v1/admin/access")
+        return json({ isPlatformOwner: true, managerCapabilities: [] });
+      if (pathname === "/api/v1/admin/overview")
+        return json({ users: 2, activePlatformAdmins: 1, activeAppManagers: 0, auditEntries: 0 });
+      if (pathname === "/api/v1/admin/audit") return json({ items: [], nextCursor: null });
+      if (pathname === "/api/v1/admin/users") return json([adminUser, second]);
+      if (pathname === "/api/v1/admin/users/user-2") return json(secondDetail);
+      if (pathname === "/api/v1/admin/users/user-1" && method === "GET") {
+        if (firstDetailMode === "hold") await hold("detail-1");
+        if (firstDetailMode === "fail")
+          return json({ error: { message: "Detail unavailable" } }, 500);
+        return json(adminUserDetail);
+      }
+      if (pathname === "/api/v1/admin/users/user-1/sanctions" && method === "POST") {
+        if (holdSanction) await hold("sanction-1");
+        return json({ ok: true, moderation: adminUserDetail.moderation }, 201);
+      }
+      if (pathname === "/api/public/v1/communities" || pathname === "/api/v1/teams")
+        return json({ items: [], nextCursor: null });
+      if (pathname === "/api/v1/admin/queues/gamer-disputes") return json({ items: [] });
+      if (
+        pathname === "/api/v1/admin/issues" ||
+        pathname === "/api/v1/admin/managers" ||
+        pathname.startsWith("/api/v1/admin/queues/")
+      )
+        return json([]);
+      return json({ error: { message: `Unexpected request: ${method} ${pathname}` } }, 500);
+    };
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        React.createElement(AdminApp),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByText("User security administration")));
+    fireEvent.change(view.getByPlaceholderText("Search username, email, Telegram ID, or user id"), {
+      target: { value: "member" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Search users" }));
+    await waitFor(() => assert.ok(view.getByText("Member Two")));
+    const open = () => view.getAllByRole("button", { name: "View user security" });
+    const detailHeading = () =>
+      view.container.querySelector(".admin-user-detail-panel h3")?.textContent;
+
+    // A late detail for the first account cannot replace the newer selection.
+    fireEvent.click(open()[0]!);
+    fireEvent.click(open()[1]!);
+    await waitFor(() => assert.equal(detailHeading(), "Member Two"));
+    await act(async () => {
+      held["detail-1"]!();
+    });
+    assert.equal(detailHeading(), "Member Two");
+
+    // A failed selection leaves no previous account actionable.
+    firstDetailMode = "fail";
+    fireEvent.click(open()[0]!);
+    await waitFor(() => assert.ok(view.getByText("Detail unavailable")));
+    assert.equal(view.container.querySelector(".admin-user-detail-panel"), null);
+
+    // A mutation finishing for account one cannot pull the selection back, and typed text stays with its account.
+    firstDetailMode = "ok";
+    fireEvent.click(open()[0]!);
+    await waitFor(() => assert.equal(detailHeading(), "Member One"));
+    fireEvent.change(view.getByLabelText("Reason"), { target: { value: "abuse warning" } });
+    fireEvent.click(view.getByRole("button", { name: "Apply user control" }));
+    await waitFor(() => assert.ok(held["sanction-1"]));
+    fireEvent.click(open()[1]!);
+    await waitFor(() => assert.equal(detailHeading(), "Member Two"));
+    assert.equal((view.getByLabelText("Reason") as HTMLInputElement).value, "");
+    await act(async () => {
+      held["sanction-1"]!();
+    });
+    await waitFor(() => assert.ok(view.getByText("User control saved and audited.")));
+    assert.equal(detailHeading(), "Member Two");
+    assert.equal((view.getByLabelText("Reason") as HTMLInputElement).value, "");
+  } finally {
+    globalThis.fetch = originalFetch;
+    holdSanction = false;
+    cleanup();
+    dom.window.close();
+  }
+});
