@@ -56,7 +56,7 @@ When sources disagree, use this order:
 
 `AGENTS.md` and `docs/LIVING_BUILD_PLAN.md` govern **how work is performed**. They do not invent product requirements.
 
-If a contradiction cannot be resolved from these sources, **stop and report it**. Do not guess.
+If a contradiction cannot be resolved from these sources, **stop the conflicting action and ask the Product Owner for the specific decision**. Do not guess; continue independent authorized work. An explicit newer owner-approved feature decision supersedes stale feature text; reconcile the affected canonical documents in the owning PR. Historical product choices are not permanent architectural locks. Protect clean modular structure, fair domain/data ownership, Global Media, Global Storage, Global Hardening, Global Maps, clean database structures and dependency direction. This evolution rule does not waive privacy, authorization, release gates or owner-locked invariants.
 
 ---
 
@@ -327,6 +327,15 @@ The following need explicit Product Owner (or owner-delegated coordinator) autho
 When one of these is pending, freeze that action only. Preserve the accepted candidate (do not move an accepted head without cause), keep working on other in-scope tasks, and prepare the procedure, evidence and rollback so authorization can be acted on immediately. A coordinating agent assigned by the owner keeps ownership of shared CI reconciliation; do not edit unrelated shared tests inside a feature change. A successful retry of a flaky job is not a root-cause resolution, and a failure reproduced on the base branch shows only that it predates the candidate.
 
 ---
+
+## 11A. Permanent delivery and replacement rules
+
+- **Original canonical implementation first**; then reuse, replace, reconcile and clean. No duplicated implementations or competing authorities.
+- **Replacing a mechanism** means migrating every affected consumer, verifying the replacement and removing confirmed superseded code in the same delivery. Do not leave a parallel old path.
+- **One authority each:** Global Theme (appearance tokens), Global Media (`hooma-media`), Maps foundation (no Google geographic dependency). Domains consume them and never carry private copies.
+- **Product worlds load independently:** each loads only its own queries, providers and shared capabilities; no unrelated initialization, polling, locks or rerenders.
+- **Newer explicit owner decisions supersede obsolete product text** but never unrelated architecture, security or privacy rules; record the supersession in the owning documents and keep the historical decision.
+- **Complete the delivery cycle** (inspect, change, verify, report) without unnecessary approval loops; consequential operations still need the authorization in §11. Keep tests lean and meaningful, and report only evidence-backed completion.
 
 ## 12. Preserved product-owner invariants
 
