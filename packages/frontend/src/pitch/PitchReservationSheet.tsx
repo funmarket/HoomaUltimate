@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import type { PitchBookingPaymentMethod, PitchRentalQuote } from "@hooma/contracts/pitch";
+import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import type { PitchReservationTarget } from "./pitch-reservation-target";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -52,6 +53,7 @@ export function PitchReservationSheet({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const free = quote !== null && quote.amountMinor === 0;
+  useDismissibleLayer(onClose);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

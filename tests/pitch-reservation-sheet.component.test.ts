@@ -3,6 +3,17 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 
 registerHooks({
+  // Resolve the shared package to its source so the card and the Telegram host share one
+  // dismissible-layer stack, exactly as they share one built package in the application.
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@hooma/frontend") {
+      return {
+        url: new URL("../packages/frontend/src/index.ts", import.meta.url).href,
+        shortCircuit: true,
+      };
+    }
+    return nextResolve(specifier, context);
+  },
   load(url, context, nextLoad) {
     if (url.endsWith(".css")) return { format: "module", shortCircuit: true, source: "" };
     return nextLoad(url, context);
@@ -21,7 +32,13 @@ const GLOBALS = [
   "KeyboardEvent",
 ];
 
-async function setupCalendar(url: string, bookingResponse: () => Response) {
+type BackButtonHandler = () => void;
+
+async function setupCalendar(
+  url: string,
+  bookingResponse: () => Response,
+  telegramBack?: { handlers: BackButtonHandler[]; history: string[] },
+) {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url });
   const previous = new Map(
@@ -101,6 +118,25 @@ async function setupCalendar(url: string, bookingResponse: () => Response) {
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchPlaceAvailability } =
     await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
+  const { useTelegramBackButton } =
+    await import("../apps/web/src/telegram/useTelegramBackButton.ts");
+  const TelegramBack = () => {
+    if (telegramBack) {
+      const handlers = telegramBack.handlers;
+      useTelegramBackButton({
+        backButton: {
+          show() {},
+          hide() {},
+          onClick: (handler: BackButtonHandler) => handlers.push(handler),
+          offClick: (handler: BackButtonHandler) => {
+            const index = handlers.indexOf(handler);
+            if (index >= 0) handlers.splice(index, 1);
+          },
+        },
+      } as never);
+    }
+    return null;
+  };
   const Where = () => {
     const location = useLocation();
     return React.createElement(
@@ -115,8 +151,11 @@ async function setupCalendar(url: string, bookingResponse: () => Response) {
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(
         MemoryRouter,
-        { initialEntries: [new URL(url).pathname + new URL(url).search] },
+        telegramBack
+          ? { initialEntries: telegramBack.history, initialIndex: telegramBack.history.length - 1 }
+          : { initialEntries: [new URL(url).pathname + new URL(url).search] },
         React.createElement(Where),
+        React.createElement(TelegramBack),
         React.createElement(
           Routes,
           null,
@@ -211,6 +250,33 @@ test("a sold-out time shows the server reason inside the card and stays on the v
     await waitFor(() => assert.match(view.getByRole("alert").textContent ?? "", /just taken/));
     assert.ok(view.getByRole("dialog"));
     assert.match(view.getByTestId("where").textContent ?? "", /^\/pitch\/place-a/);
+  } finally {
+    page.restore();
+  }
+});
+
+test("the shared back action closes an open reservation card before navigating away", async () => {
+  const { dismissTopDismissibleLayer } = await import("../packages/frontend/src/index.ts");
+  const handlers: BackButtonHandler[] = [];
+  const page = await setupCalendar(
+    "http://localhost/pitch/place-a",
+    () => Response.json({ id: "never" }, { status: 201 }),
+    { handlers, history: ["/pitch", "/pitch/place-a"] },
+  );
+  try {
+    const { view, fireEvent, act, waitFor } = page;
+    assert.equal(dismissTopDismissibleLayer(), false, "nothing is open yet");
+    await waitFor(() => assert.equal(handlers.length, 1));
+    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    await view.findByRole("dialog");
+
+    act(() => handlers[0]!());
+    assert.equal(view.queryByRole("dialog"), null, "Telegram back closes the card");
+    assert.equal(view.getByTestId("where").textContent, "/pitch/place-a");
+
+    act(() => handlers[0]!());
+    await waitFor(() => assert.equal(view.getByTestId("where").textContent, "/pitch"));
+    assert.equal(page.bookingBodies.length, 0);
   } finally {
     page.restore();
   }
