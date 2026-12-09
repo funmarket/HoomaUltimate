@@ -244,8 +244,12 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
-      if (!input.communityId) throw new EventError("COMMUNITY_REQUIRED", "Community is required");
-      await this.communities.requireCoach(input.communityId, userId);
+      if (input.communityId) {
+        await this.communities.requireCoach(input.communityId, userId);
+      } else if (!input.pitchBookingId) {
+        // A game without a community exists only on the organiser's own confirmed reservation.
+        throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+      }
       if (input.placeId) {
         if (!this.pitch) {
           throw new EventError("PLACE_REQUIRED", "Pitch validation is unavailable for this game");

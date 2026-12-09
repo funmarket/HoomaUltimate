@@ -138,7 +138,9 @@ async function fixture() {
         where: { recipientUserId: { in: users.map((u) => u.id) } },
       });
       await db.outboxEvent.deleteMany({ where: { aggregateId: { in: ids } } });
-      await db.event.deleteMany({ where: { communityId: community.id } });
+      await db.event.deleteMany({
+        where: { OR: [{ communityId: community.id }, { pitchBookingId: { in: ids } }] },
+      });
       await db.auditLog.deleteMany({ where: { entityId: { in: ids } } });
       await db.pitchBooking.deleteMany({ where: { resourceId: resource.id } });
       await db.pitchResource.delete({ where: { id: resource.id } });
@@ -268,6 +270,32 @@ test("an organiser cancelling the game frees the reservation to open another", a
     await new PrismaEventRepository(db).cancel(first.id);
     const second = await f.service.create(f.booker.id, f.input(b));
     assert.notEqual(second.id, first.id);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("any booker can open a game on their own confirmed reservation without a community", async () => {
+  const f = await fixture();
+  try {
+    const b = await f.booking();
+    const created = await f.service.create(f.booker.id, { ...f.input(b), communityId: null });
+    const row = await db.event.findUniqueOrThrow({ where: { id: created.id } });
+    assert.equal(row.communityId, null);
+    assert.equal(row.pitchBookingId, b.id);
+    assert.equal(row.createdByUserId, f.booker.id);
+
+    const other = await f.booking();
+    await assert.rejects(
+      f.service.create(f.stranger.id, { ...f.input(other), communityId: null }),
+      code("PITCH_BOOKING_NOT_PLAYABLE"),
+      "only the booker can open it",
+    );
+    await assert.rejects(
+      f.service.create(f.booker.id, { ...f.input(other), communityId: null, pitchBookingId: null }),
+      code("COMMUNITY_REQUIRED"),
+      "a community-less game still needs a reservation",
+    );
   } finally {
     await f.cleanup();
   }
