@@ -44,7 +44,7 @@
 }
 :root[data-theme="light"] .pitch-source-tab {
   border-color: var(--app-outline);
-  background: #e2f8ea;
+  background: var(--app-subtle);
   color: var(--app-text);
 }
 :root[data-theme="light"]
