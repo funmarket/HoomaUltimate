@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { dismissTopDismissibleLayer } from "@hooma/frontend";
 import type { TelegramRuntime } from "./runtime";
 
 export function useTelegramBackButton(runtime: TelegramRuntime): void {
@@ -10,7 +11,10 @@ export function useTelegramBackButton(runtime: TelegramRuntime): void {
     const button = runtime.backButton;
     if (!button) return;
 
-    const goBack = () => navigate(-1);
+    // An open sheet/dialog closes first; the host only navigates when nothing is open.
+    const goBack = () => {
+      if (!dismissTopDismissibleLayer()) navigate(-1);
+    };
     if (location.pathname === "/" || location.pathname === "/telegram") {
       button.hide();
       return;

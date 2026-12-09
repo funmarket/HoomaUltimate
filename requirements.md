@@ -319,13 +319,15 @@ category; slots keep chronological order.
 Available customer reservation slots use the approved dark-green football-turf card with diagonal
 mowing stripes, subtle upper-right pitch markings, a thin lime outline and white sporting text.
 The first row pairs the actual time range with availability; the second pairs the actual hourly
-rate with the bold slot total. The full-width lime **SCORE UR SPOT →** link occupies the third row
+rate with the bold slot total. The full-width lime **SCORE UR SPOT →** action (a button, not a link) occupies the third row
 below both information rows, with a 48px minimum touch target and approximately 25–28% of the
 normal card height. Its action uses bold white poster-style lettering, the slot total uses larger
 crisp-white type, and Available uses bold mint lettering with a subtle ten-percent lime tint.
 Text and controls remain native frontend elements; one local decorative
 turf asset supplies only the background. Existing availability states, pricing and booking links
 retain their owning behavior.
+
+**Reservation card (single flow).** SCORE UR SPOT opens a bottom-sheet card on the same Pitch page that carries the whole reservation step: the server-confirmed price, the payment arrangement (Cash or Payment by phone) and the final Reserve action. The same card serves the venue calendar and the availability search, through one shared reservation flow with no second booking path. Choose another time (or Escape / the close control) closes the card on the same field and date without reserving. Choosing Payment by phone shows a **Call now** `tel:` action using the venue's registered phone. The card never states a reservation as paid or confirmed beyond the server result. A successful reservation opens the existing reservation page (`/pitch/bookings/:id`), which, for that visit only, shows a "‹ Pitch" back link to `/pitch` and a "SPOT Secured" banner that reflects the actual server payment status (unpaid until the venue owner confirms receipt; free reservations are confirmed). A guest who signs in mid-flow returns to the same field and date; the one-time idempotency key, price-change confirmation and sold-out handling are unchanged. The Telegram BackButton uses the same shared navigation: an open card registers as a dismissible layer in the shared frontend, so Back closes the card first and only navigates when nothing is open.
 
 Customer and owner monthly Pitch calendars use the approved rounded month frame, compact
 previous/month/next/Today navigation, outlined date cells and an adjacent selected-day panel.

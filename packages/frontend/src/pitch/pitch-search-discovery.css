@@ -265,36 +265,14 @@
   margin: 0 0 8px;
 }
 
-.pitch-reservation-confirmation {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-color: var(--hooma-ui-accent);
-  background: var(--hooma-ui-surface-raised);
-  color: var(--hooma-ui-text);
-}
-
-.pitch-reservation-confirmation h2,
-.pitch-reservation-confirmation p {
-  margin: 0 0 8px;
-}
-
-.pitch-reservation-confirmation__actions {
-  display: grid;
-  flex: 0 0 auto;
-  justify-items: start;
-  gap: 9px;
-}
-
-.pitch-reservation-confirmation__method {
+.pitch-recovery-method {
   display: grid;
   gap: 6px;
   color: var(--hooma-ui-text);
   font-weight: 700;
 }
 
-.pitch-reservation-confirmation__method select {
+.pitch-recovery-method select {
   min-height: var(--hooma-ui-touch-target);
   padding: 8px 12px;
   border: 1px solid var(--hooma-ui-outline);
@@ -304,39 +282,216 @@
   font: inherit;
 }
 
-.pitch-reservation-confirmation__method small {
+.pitch-recovery-method small {
   max-width: 32ch;
   color: var(--hooma-ui-text-secondary);
   font-weight: 400;
 }
 
-.pitch-reservation-confirmation__actions button,
-.pitch-reservation-confirmation__actions a {
-  min-height: var(--hooma-ui-touch-target);
-  display: inline-flex;
-  align-items: center;
+.pitch-reservation-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
   justify-content: center;
-  padding: 9px 13px;
-  border: 1px solid var(--hooma-ui-accent);
+  padding: 0 max(0px, env(safe-area-inset-right)) 0 max(0px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--hooma-ui-bg) 78%, transparent);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+.pitch-reservation-sheet {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 560px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+  border: 1px solid var(--hooma-ui-outline);
+  border-bottom: 0;
+  border-radius: var(--hooma-ui-radius-card) var(--hooma-ui-radius-card) 0 0;
+  background: var(--hooma-ui-surface-raised);
+  color: var(--hooma-ui-text);
+}
+
+.pitch-reservation-sheet__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pitch-reservation-sheet__header h2,
+.pitch-reservation-sheet__header p {
+  margin: 0;
+}
+
+.pitch-reservation-sheet__header h2 {
+  margin-top: 4px;
+  font-family: var(--font-display, inherit);
+  font-size: 1.35rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.pitch-reservation-sheet__header h2:focus {
+  outline: none;
+}
+
+.pitch-reservation-sheet__eyebrow {
+  color: var(--app-positive);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.pitch-reservation-sheet__when {
+  margin-top: 4px;
+  color: var(--hooma-ui-text-secondary);
+}
+
+.pitch-reservation-sheet__close {
+  flex: 0 0 auto;
+  width: var(--hooma-ui-touch-target);
+  height: var(--hooma-ui-touch-target);
+  border: 1px solid var(--hooma-ui-outline);
   border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-ui-accent);
-  color: var(--hooma-ui-bg);
+  background: transparent;
+  color: var(--hooma-ui-text);
   cursor: pointer;
   font: inherit;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.pitch-reservation-sheet__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+}
+
+.pitch-reservation-sheet__total strong {
+  font-size: 1.2rem;
+}
+
+.pitch-reservation-sheet__payment {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pitch-reservation-sheet__payment legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 800;
+}
+
+.pitch-reservation-sheet__choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--hooma-ui-touch-target);
+  padding: 10px 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+  cursor: pointer;
+}
+
+.pitch-reservation-sheet__choice.is-selected {
+  border-color: var(--app-positive);
+  box-shadow: inset 0 0 0 1px var(--app-positive);
+}
+
+.pitch-reservation-sheet__choice input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--app-positive);
+}
+
+.pitch-reservation-sheet__choice span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pitch-reservation-sheet__choice small,
+.pitch-reservation-sheet__note {
+  margin: 0;
+  color: var(--hooma-ui-text-secondary);
+}
+
+.pitch-reservation-sheet__call {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hooma-ui-touch-target);
+  padding: 9px 13px;
+  border: 1px solid var(--app-positive);
+  border-radius: var(--hooma-ui-radius-control);
+  color: var(--app-positive);
   font-weight: 800;
   text-decoration: none;
 }
 
-.pitch-reservation-confirmation__actions a {
-  background: transparent;
-  color: var(--hooma-ui-accent);
+.pitch-reservation-sheet__notice {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--app-positive);
+  border-radius: var(--hooma-ui-radius-control);
 }
 
-.pitch-reservation-confirmation__actions .pitch-reservation-confirmation__cancel {
-  min-height: 36px;
-  border-color: var(--hooma-ui-outline);
+.pitch-reservation-sheet__actions {
+  display: grid;
+  gap: 10px;
+}
+
+.pitch-reservation-sheet__actions button {
+  min-height: var(--hooma-ui-touch-target);
+  padding: 9px 13px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
   background: transparent;
   color: var(--hooma-ui-text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.pitch-reservation-sheet__actions .pitch-reservation-sheet__confirm {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: var(--hooma-ui-bg);
+}
+
+.pitch-reservation-sheet__actions .pitch-reservation-sheet__confirm:disabled {
+  border-color: var(--hooma-ui-outline);
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text-secondary);
+  cursor: default;
+}
+
+@media (min-width: 640px) {
+  .pitch-reservation-backdrop {
+    align-items: center;
+  }
+
+  .pitch-reservation-sheet {
+    border-bottom: 1px solid var(--hooma-ui-outline);
+    border-radius: var(--hooma-ui-radius-card);
+  }
 }
 
 @media (max-width: 760px) {
@@ -415,11 +570,6 @@
   .pitch-availability-card__action {
     align-items: start;
     justify-items: start;
-  }
-
-  .pitch-reservation-confirmation {
-    align-items: stretch;
-    flex-direction: column;
   }
 
   .pitch-place-availability__heading {

@@ -1,0 +1,250 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { PitchBookingPaymentMethod, PitchRentalQuote } from "@hooma/contracts/pitch";
+import type { HoomaApi } from "../api";
+import type { PitchApi } from "./api";
+import {
+  getOrCreatePitchBookingAttemptKey,
+  getPitchBookingAttemptStorage,
+} from "./pitch-booking-attempt";
+import { pitchBookedNavigationState, pitchBookingDetailPath } from "./pitch-booking-actions";
+import { pitchReservationTargetKey, type PitchReservationTarget } from "./pitch-reservation-target";
+import { usePitchBookingRecovery } from "./usePitchBookingRecovery";
+
+const BOOKING_INTENT_PARAMS = ["bookResource", "bookStartsAt", "bookPaymentMethod"] as const;
+
+export interface PitchReservationState {
+  readonly target: PitchReservationTarget;
+  /** `null` while the server is still pricing the time. */
+  readonly quote: PitchRentalQuote | null;
+}
+
+/**
+ * The single customer reservation flow (server quote → payment choice → create) used by every
+ * Pitch surface that can start one. The URL carries the booking intent so a guest can sign in and
+ * return to the same field and time; a successful reservation clears it and opens the reservation.
+ */
+export function usePitchReservation({
+  hoomaApi,
+  api,
+  protectedError,
+  searchParams,
+  setSearchParams,
+  contextFor,
+  extraIntentParams,
+  loadStoredAttempts = true,
+}: {
+  readonly hoomaApi: HoomaApi;
+  readonly api: PitchApi;
+  readonly protectedError: (reason: unknown, fallback: string) => string;
+  readonly searchParams: URLSearchParams;
+  readonly setSearchParams: (
+    next: URLSearchParams,
+    options?: { readonly replace?: boolean },
+  ) => void;
+  /** Stable identity of everything in `params` that scopes an in-flight reservation. */
+  readonly contextFor: (params: URLSearchParams) => string;
+  readonly extraIntentParams?: (target: PitchReservationTarget) => Record<string, string>;
+  readonly loadStoredAttempts?: boolean;
+}) {
+  const navigate = useNavigate();
+  const searchContext = contextFor(searchParams);
+  const [reservation, setReservation] = useState<PitchReservationState | null>(null);
+  const [pendingSlot, setPendingSlot] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PitchBookingPaymentMethod>(
+    searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE" ? "PAY_BY_PHONE" : "CASH",
+  );
+  const [loadedPhone, setLoadedPhone] = useState<{
+    readonly placeId: string;
+    readonly phone: string | null;
+  } | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const quoteRequestSequence = useRef(0);
+  const bookingRequestSequence = useRef(0);
+  const currentSearchContext = useRef(searchContext);
+  const previousSearchContext = useRef(searchContext);
+  const latestSearchParams = useRef(searchParams);
+  const bookingAttemptKeys = useRef(new Map<string, string>());
+  currentSearchContext.current = searchContext;
+  latestSearchParams.current = searchParams;
+
+  function finishBooking(bookingId: string) {
+    const cleared = new URLSearchParams(latestSearchParams.current);
+    const hadIntent = BOOKING_INTENT_PARAMS.some((name) => cleared.has(name));
+    for (const name of BOOKING_INTENT_PARAMS) cleared.delete(name);
+    if (hadIntent) {
+      const clearedContext = contextFor(cleared);
+      previousSearchContext.current = clearedContext;
+      currentSearchContext.current = clearedContext;
+      setSearchParams(cleared, { replace: true });
+    }
+    navigate(pitchBookingDetailPath(bookingId), { state: pitchBookedNavigationState(bookingId) });
+  }
+
+  const recovery = usePitchBookingRecovery({
+    hoomaApi,
+    bookingApi: api,
+    protectedError,
+    loadStoredAttempts,
+    quoteRequestSequence,
+    bookingRequestSequence,
+    currentSearchContext,
+    bookingAttemptKeys,
+    setBookingError: setError,
+    setBookingMessage: setNotice,
+    setPendingSlot,
+    closeReservation: () => setReservation(null),
+    onBooked: finishBooking,
+  });
+
+  function reset() {
+    quoteRequestSequence.current += 1;
+    bookingRequestSequence.current += 1;
+    setPendingSlot(null);
+    setReservation(null);
+    setError("");
+    setNotice("");
+  }
+
+  useLayoutEffect(() => {
+    if (previousSearchContext.current === searchContext) return;
+    previousSearchContext.current = searchContext;
+    reset();
+  }, [searchContext]);
+
+  async function open(target: PitchReservationTarget) {
+    bookingRequestSequence.current += 1;
+    const requestSequence = ++quoteRequestSequence.current;
+    const requestContext = currentSearchContext.current;
+    setPendingSlot(pitchReservationTargetKey(target));
+    setError("");
+    setNotice("");
+    setReservation({ target, quote: null });
+    setPaymentMethod(
+      searchParams.get("bookResource") === target.resourceId &&
+        searchParams.get("bookStartsAt") === target.startsAt &&
+        searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE"
+        ? "PAY_BY_PHONE"
+        : "CASH",
+    );
+    const current = () =>
+      requestSequence === quoteRequestSequence.current &&
+      requestContext === currentSearchContext.current;
+    if (target.placePhone === undefined) {
+      // Only needed to offer "Call now" for payment by phone; a failure just hides that button.
+      void api
+        .get(target.placeId)
+        .then((place) => {
+          if (current())
+            setLoadedPhone({ placeId: target.placeId, phone: place.place.phone ?? null });
+        })
+        .catch(() => undefined);
+    }
+    try {
+      const quote = await api.getRentalQuote(target.placeId, target.resourceId, {
+        startsAt: target.startsAt,
+        durationMinutes: target.durationMinutes,
+      });
+      if (current()) setReservation({ target, quote });
+    } catch (reason) {
+      if (current()) setError(protectedError(reason, "Unable to confirm the current price"));
+    } finally {
+      if (current()) setPendingSlot(null);
+    }
+  }
+
+  async function confirm(selectedPaymentMethod?: PitchBookingPaymentMethod) {
+    if (!reservation?.quote) return;
+    const { target, quote } = reservation;
+    const requestSequence = ++bookingRequestSequence.current;
+    const isPaidReservation = quote.amountMinor > 0;
+    if (isPaidReservation && !selectedPaymentMethod) return;
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.set("bookResource", target.resourceId);
+    nextSearchParams.set("bookStartsAt", target.startsAt);
+    if (isPaidReservation && selectedPaymentMethod) {
+      nextSearchParams.set("bookPaymentMethod", selectedPaymentMethod);
+    } else {
+      nextSearchParams.delete("bookPaymentMethod");
+    }
+    for (const [name, value] of Object.entries(extraIntentParams?.(target) ?? {})) {
+      nextSearchParams.set(name, value);
+    }
+    const requestContext = contextFor(nextSearchParams);
+    previousSearchContext.current = requestContext;
+    currentSearchContext.current = requestContext;
+    const attempt = {
+      placeId: target.placeId,
+      resourceId: target.resourceId,
+      startsAt: target.startsAt,
+      durationMinutes: target.durationMinutes,
+      paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
+      expectedAmountMinor: quote.amountMinor,
+      expectedCurrency: quote.currency,
+      userId: null,
+    };
+    const current = () =>
+      requestSequence === bookingRequestSequence.current &&
+      requestContext === currentSearchContext.current;
+    setPendingSlot(pitchReservationTargetKey(target));
+    setError("");
+    setNotice("");
+    setSearchParams(nextSearchParams);
+    try {
+      const session = await hoomaApi.identity.meOptional();
+      if (!current()) return;
+      const scopedAttempt = { ...attempt, userId: session?.id ?? null };
+      const idempotencyKey = getOrCreatePitchBookingAttemptKey(
+        scopedAttempt,
+        getPitchBookingAttemptStorage(),
+        bookingAttemptKeys.current,
+      );
+      recovery.rememberAttempt(scopedAttempt, idempotencyKey);
+      const created = await api.createBooking(target.placeId, target.resourceId, {
+        startsAt: target.startsAt,
+        durationMinutes: target.durationMinutes,
+        idempotencyKey,
+        expectedAmountMinor: quote.amountMinor,
+        expectedCurrency: quote.currency,
+        ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
+      });
+      if (!current()) return;
+      if ("kind" in created) {
+        if (created.kind === "PRICE_CHANGED") {
+          recovery.rejectChangedQuote(scopedAttempt, idempotencyKey);
+          setReservation({ target, quote: created.quote });
+          setNotice("The price changed. Review the updated quote and confirm again.");
+          return;
+        }
+        throw new Error("Unable to reserve this time");
+      }
+      recovery.completeBooking(scopedAttempt, idempotencyKey, created.id);
+    } catch (reason) {
+      if (current()) setError(protectedError(reason, "Unable to reserve this time"));
+    } finally {
+      if (current()) setPendingSlot(null);
+    }
+  }
+
+  const placePhone =
+    reservation?.target.placePhone !== undefined
+      ? reservation.target.placePhone
+      : loadedPhone && loadedPhone.placeId === reservation?.target.placeId
+        ? loadedPhone.phone
+        : null;
+
+  return {
+    reservation,
+    placePhone,
+    pendingSlot,
+    paymentMethod,
+    setPaymentMethod,
+    error,
+    notice,
+    recovery,
+    open,
+    confirm,
+    close: reset,
+  };
+}

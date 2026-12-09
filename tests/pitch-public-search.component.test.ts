@@ -37,6 +37,18 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     if (url.pathname.endsWith("/pitch/search")) {
       return Response.json({ items: [availableSlot()], nextCursor: null });
     }
+    if (url.pathname.endsWith("/api/public/v1/pitch/place-1")) {
+      return Response.json({
+        id: "pitch-1",
+        place: {
+          id: "place-1",
+          name: "Venue",
+          phone: "+216 71 000 000",
+          imageUrl: null,
+          images: [],
+        },
+      });
+    }
     if (url.pathname.endsWith("/resources/field-1/quote")) {
       return Response.json({
         placeId: "place-1",
@@ -124,10 +136,11 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     quoteAmountMinor = 5000;
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
-    await waitFor(() => assert.ok(view.getByLabelText("Payment arrangement")));
-    fireEvent.change(view.getByLabelText("Payment arrangement"), {
-      target: { value: "PAY_BY_PHONE" },
-    });
+    await waitFor(() => assert.ok(view.getByRole("radio", { name: /Payment by phone/ })));
+    assert.equal(view.queryByRole("link", { name: /Call now/ }), null);
+    fireEvent.click(view.getByRole("radio", { name: /Payment by phone/ }));
+    const call = await view.findByRole("link", { name: /Call now/ });
+    assert.equal(call.getAttribute("href"), "tel:+21671000000");
     fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
     await waitFor(() => assert.equal(bookingBodies.length, 3));
     assert.equal(bookingBodies[0]?.paymentMethod, undefined);
@@ -244,8 +257,8 @@ test("changed server quote is displayed without automatically creating a second 
     assert.equal(bookingCount, 1, "the refreshed quote must not be submitted automatically");
     assert.equal(bookingInput?.expectedAmountMinor, 0);
     assert.equal(bookingInput?.expectedCurrency, "TND");
-    assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /3.*TND/);
-    assert.ok(view.getByLabelText("Payment arrangement"));
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /3.*TND/);
+    assert.ok(view.getByRole("group", { name: "Payment arrangement" }));
     assert.ok(view.getByRole("button", { name: "Reserve with Cash" }));
     cleanup();
   } finally {
@@ -355,12 +368,10 @@ test("rebooking carries place, field, and venue-local defaults into fresh availa
     assert.ok(search?.search.includes("fromTime=10%3A00"));
     assert.ok(search?.search.includes("toTime=11%3A00"));
     fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
-    await waitFor(() =>
-      assert.ok(view.getByRole("heading", { name: "Confirm this field reservation" })),
-    );
+    await waitFor(() => assert.ok(view.getByRole("dialog")));
     const quote = requests.find((request) => request.path.endsWith("/resources/field-1/quote"));
     assert.equal(quote?.method, "POST");
-    assert.match(view.getByText(/Total for 60 minutes/).textContent ?? "", /15 TND/);
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /15 TND/);
     assert.equal(
       requests.some((request) => request.method === "POST" && request.path.endsWith("/bookings")),
       false,

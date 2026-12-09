@@ -1,11 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type {
-  PitchAvailableSlot,
-  PitchBookingPaymentMethod,
-  PitchRentalQuote,
-  PublicPitch,
-} from "@hooma/contracts/pitch";
+import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
@@ -17,17 +12,17 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityResults } from "./PitchAvailabilityResults";
 import { PitchBookingAttemptRecovery } from "./PitchBookingAttemptRecovery";
-import { PitchReservationConfirmation } from "./PitchReservationConfirmation";
+import { PitchReservationSheet } from "./PitchReservationSheet";
 import { CrosshairIcon } from "../ui/HoomaIcons";
 import { PitchSearchBar } from "./PitchSearchBar";
 import { PitchTicket } from "./PitchTicket";
 import { parsePitchSearchFilters, serializePitchSearchFilters } from "./pitch-search-state";
-import {
-  getPitchBookingAttemptStorage,
-  getOrCreatePitchBookingAttemptKey,
-} from "./pitch-booking-attempt";
 import { pitchBookingInteractionContext } from "./pitch-booking-interaction";
-import { usePitchBookingRecovery } from "./usePitchBookingRecovery";
+import {
+  pitchReservationTargetFromSlot,
+  pitchReservationTargetKey,
+} from "./pitch-reservation-target";
+import { usePitchReservation } from "./usePitchReservation";
 import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
 
 type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
@@ -49,8 +44,12 @@ export function PitchPage() {
   const nearbyRequest = useRef(0);
   const deviceSession = useRef<DeviceLocationSession | null>(null);
   const locationAbort = useRef<AbortController | null>(null);
+  function reservationContext(params: URLSearchParams): string {
+    const query = serializePitchSearchFilters(parsePitchSearchFilters(params.toString(), today));
+    return `${pitchBookingInteractionContext(params, params.has("date"), query)}:nearby-${nearbyRevision}`;
+  }
   const selectedBookingResourceId = searchParams.get("bookResource");
-  const searchContext = `${pitchBookingInteractionContext(searchParams, searchActive, filterQuery)}:nearby-${nearbyRevision}`;
+  const searchContext = reservationContext(searchParams);
   const rebookResourceId = searchParams.get("rebookResourceId");
   const rebookPreferredStart = searchParams.get("rebookPreferredStart");
   const [items, setItems] = useState<PublicPitch[]>([]);
@@ -64,28 +63,19 @@ export function PitchPage() {
     }),
     [filters, nearbyLocation, selectedBookingResourceId],
   );
-  const [bookingError, setBookingError] = useState("");
-  const [bookingMessage, setBookingMessage] = useState("");
-  const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PitchBookingPaymentMethod>(
-    searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE" ? "PAY_BY_PHONE" : "CASH",
-  );
-  const [pendingSlot, setPendingSlot] = useState<string | null>(null);
-  const [quotedBooking, setQuotedBooking] = useState<{
-    readonly slot: PitchAvailableSlot;
-    readonly quote: PitchRentalQuote;
-  } | null>(null);
   const [activeSource, setActiveSource] = useState<PitchSource>("OWNER");
   const [error, setError] = useState("");
-  const quoteRequestSequence = useRef(0);
-  const bookingRequestSequence = useRef(0);
-  const currentSearchContext = useRef(searchContext);
-  const previousSearchContext = useRef(searchContext);
-  currentSearchContext.current = searchContext;
-  const bookingAttemptKeys = useRef(new Map<string, string>());
+  const reservationFlow = usePitchReservation({
+    hoomaApi,
+    api,
+    protectedError,
+    searchParams,
+    setSearchParams,
+    contextFor: reservationContext,
+  });
+  const { reservation, pendingSlot, recovery: bookingRecovery } = reservationFlow;
   const {
     availability,
-    setAvailability,
     loading: availabilityLoading,
     error: availabilityError,
   } = usePitchAvailabilitySearch(
@@ -95,21 +85,6 @@ export function PitchPage() {
     searchActive,
     protectedError,
   );
-  const bookingRecovery = usePitchBookingRecovery({
-    hoomaApi,
-    bookingApi: api,
-    protectedError,
-    quoteRequestSequence,
-    bookingRequestSequence,
-    currentSearchContext,
-    bookingAttemptKeys,
-    setBookingError,
-    setBookingMessage,
-    setCreatedBookingId,
-    setPendingSlot,
-    setAvailability,
-    setQuotedBooking,
-  });
 
   useEffect(
     () => () => {
@@ -175,18 +150,6 @@ export function PitchPage() {
     }
   }
 
-  useLayoutEffect(() => {
-    if (previousSearchContext.current === searchContext) return;
-    previousSearchContext.current = searchContext;
-    quoteRequestSequence.current += 1;
-    bookingRequestSequence.current += 1;
-    setPendingSlot(null);
-    setQuotedBooking(null);
-    setBookingError("");
-    setBookingMessage("");
-    setCreatedBookingId(null);
-  }, [searchContext]);
-
   useEffect(() => {
     setError("");
     void api
@@ -196,155 +159,6 @@ export function PitchPage() {
         setError(reason instanceof Error ? reason.message : "Unable to load Pitch"),
       );
   }, [api]);
-
-  async function requestBookingQuote(slot: PitchAvailableSlot) {
-    bookingRequestSequence.current += 1;
-    const requestSequence = ++quoteRequestSequence.current;
-    const requestContext = currentSearchContext.current;
-    const key = `${slot.resourceId}:${slot.startsAt}`;
-    setPendingSlot(key);
-    setBookingError("");
-    setBookingMessage("");
-    setCreatedBookingId(null);
-    setQuotedBooking(null);
-    const resumesPaymentByPhone =
-      searchParams.get("bookResource") === slot.resourceId &&
-      searchParams.get("bookStartsAt") === slot.startsAt &&
-      searchParams.get("bookPaymentMethod") === "PAY_BY_PHONE";
-    setPaymentMethod(resumesPaymentByPhone ? "PAY_BY_PHONE" : "CASH");
-    try {
-      const quote = await api.getRentalQuote(slot.place.id, slot.resourceId, {
-        startsAt: slot.startsAt,
-        durationMinutes: slot.slotDurationMinutes,
-      });
-      if (
-        requestSequence !== quoteRequestSequence.current ||
-        requestContext !== currentSearchContext.current
-      )
-        return;
-      setQuotedBooking({ slot, quote });
-    } catch (reason) {
-      if (
-        requestSequence === quoteRequestSequence.current &&
-        requestContext === currentSearchContext.current
-      ) {
-        setBookingError(protectedError(reason, "Unable to confirm the current price"));
-      }
-    } finally {
-      if (
-        requestSequence === quoteRequestSequence.current &&
-        requestContext === currentSearchContext.current
-      )
-        setPendingSlot(null);
-    }
-  }
-
-  async function confirmBooking(selectedPaymentMethod?: PitchBookingPaymentMethod) {
-    if (!quotedBooking) return;
-    const requestSequence = ++bookingRequestSequence.current;
-    const isPaidReservation = quotedBooking.quote.amountMinor > 0;
-    if (isPaidReservation && !selectedPaymentMethod) return;
-    const { slot } = quotedBooking;
-    const nextSearchParams = new URLSearchParams(searchParams);
-    nextSearchParams.set("bookResource", slot.resourceId);
-    nextSearchParams.set("bookStartsAt", slot.startsAt);
-    if (isPaidReservation && selectedPaymentMethod) {
-      nextSearchParams.set("bookPaymentMethod", selectedPaymentMethod);
-    } else {
-      nextSearchParams.delete("bookPaymentMethod");
-    }
-    const nextFilters = serializePitchSearchFilters(
-      parsePitchSearchFilters(nextSearchParams.toString(), today),
-    );
-    const requestContext =
-      pitchBookingInteractionContext(nextSearchParams, nextSearchParams.has("date"), nextFilters) +
-      `:nearby-${nearbyRevision}`;
-    previousSearchContext.current = requestContext;
-    currentSearchContext.current = requestContext;
-    const key = `${slot.resourceId}:${slot.startsAt}`;
-    const attempt = {
-      placeId: slot.place.id,
-      resourceId: slot.resourceId,
-      startsAt: slot.startsAt,
-      durationMinutes: slot.slotDurationMinutes,
-      paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
-      expectedAmountMinor: quotedBooking.quote.amountMinor,
-      expectedCurrency: quotedBooking.quote.currency,
-      userId: null,
-    };
-    setPendingSlot(key);
-    setBookingError("");
-    setBookingMessage("");
-    setSearchParams(nextSearchParams);
-    try {
-      const session = await hoomaApi.identity.meOptional();
-      if (
-        requestSequence !== bookingRequestSequence.current ||
-        requestContext !== currentSearchContext.current
-      )
-        return;
-      const scopedAttempt = { ...attempt, userId: session?.id ?? null };
-      const idempotencyKey = getOrCreatePitchBookingAttemptKey(
-        scopedAttempt,
-        getPitchBookingAttemptStorage(),
-        bookingAttemptKeys.current,
-      );
-      bookingRecovery.rememberAttempt(scopedAttempt, idempotencyKey);
-      const created = await api.createBooking(slot.place.id, slot.resourceId, {
-        startsAt: slot.startsAt,
-        durationMinutes: slot.slotDurationMinutes,
-        idempotencyKey,
-        expectedAmountMinor: quotedBooking.quote.amountMinor,
-        expectedCurrency: quotedBooking.quote.currency,
-        ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
-      });
-      if (
-        requestSequence !== bookingRequestSequence.current ||
-        requestContext !== currentSearchContext.current
-      ) {
-        return;
-      }
-      if ("kind" in created) {
-        if (created.kind === "PRICE_CHANGED") {
-          bookingRecovery.rejectChangedQuote(scopedAttempt, idempotencyKey);
-          setQuotedBooking({ slot, quote: created.quote });
-          setBookingMessage("The price changed. Review the updated quote and confirm again.");
-          return;
-        }
-        throw new Error("Unable to reserve this time");
-      }
-      bookingRecovery.completeBooking(
-        scopedAttempt,
-        idempotencyKey,
-        created.id,
-        isPaidReservation
-          ? "Your reservation is reserved unpaid. The venue owner will confirm after receiving payment."
-          : "Your reservation is confirmed.",
-      );
-      const clearedSearchParams = new URLSearchParams(serializePitchSearchFilters(filters));
-      const clearedContext =
-        pitchBookingInteractionContext(
-          clearedSearchParams,
-          clearedSearchParams.has("date"),
-          filterQuery,
-        ) + `:nearby-${nearbyRevision}`;
-      previousSearchContext.current = clearedContext;
-      currentSearchContext.current = clearedContext;
-      setSearchParams(clearedSearchParams, { replace: true });
-    } catch (reason) {
-      if (
-        requestSequence === bookingRequestSequence.current &&
-        requestContext === currentSearchContext.current
-      )
-        setBookingError(protectedError(reason, "Unable to reserve this time"));
-    } finally {
-      if (
-        requestSequence === bookingRequestSequence.current &&
-        requestContext === currentSearchContext.current
-      )
-        setPendingSlot(null);
-    }
-  }
 
   const grouped = useMemo(
     () => ({
@@ -363,29 +177,6 @@ export function PitchPage() {
       : activeSource === "FANHUB"
         ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} from FanHub`
         : `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} with source pending`;
-
-  const bookingFeedback = (
-    <>
-      {bookingError ? (
-        <p className="error" role="alert">
-          {bookingError}
-        </p>
-      ) : null}
-      {bookingMessage ? (
-        <p className="success" role="status">
-          {bookingMessage}
-        </p>
-      ) : null}
-      {createdBookingId ? (
-        <Link
-          className="pitch-booking-success-link"
-          to={`/pitch/bookings/${encodeURIComponent(createdBookingId)}`}
-        >
-          View reservation details
-        </Link>
-      ) : null}
-    </>
-  );
 
   return (
     <section className="pitch-page">
@@ -413,13 +204,7 @@ export function PitchPage() {
               setNearbyRevision((revision) => revision + 1);
               setNearbyPending(false);
               setNearbyError("");
-              quoteRequestSequence.current += 1;
-              bookingRequestSequence.current += 1;
-              setPendingSlot(null);
-              setQuotedBooking(null);
-              setBookingError("");
-              setBookingMessage("");
-              setCreatedBookingId(null);
+              reservationFlow.close();
               setSearchParams(serializePitchSearchFilters(nextFilters));
             }}
           />
@@ -464,10 +249,10 @@ export function PitchPage() {
             void bookingRecovery.retryUncertainBooking(attempt, paymentMethod)
           }
         />
-        {!searchActive && (bookingError || bookingMessage || createdBookingId) ? (
-          <section className="pitch-availability" aria-live="polite">
-            {bookingFeedback}
-          </section>
+        {!reservation && reservationFlow.error ? (
+          <p className="error" role="alert">
+            {reservationFlow.error}
+          </p>
         ) : null}
       </div>
 
@@ -497,7 +282,6 @@ export function PitchPage() {
                 continue.
               </p>
             ) : null}
-            {bookingFeedback}
             {availability && !availabilityLoading && !availabilityError ? (
               <PitchAvailabilityResults
                 slots={availability.items.filter(
@@ -511,26 +295,8 @@ export function PitchPage() {
                       }
                     : null
                 }
-                onBook={(slot) => void requestBookingQuote(slot)}
+                onBook={(slot) => void reservationFlow.open(pitchReservationTargetFromSlot(slot))}
                 pending={pendingSlot}
-              />
-            ) : null}
-            {quotedBooking ? (
-              <PitchReservationConfirmation
-                slot={quotedBooking.slot}
-                quote={quotedBooking.quote}
-                paymentMethod={paymentMethod}
-                onPaymentMethodChange={setPaymentMethod}
-                onConfirm={(method) => void confirmBooking(method)}
-                onCancel={() => {
-                  quoteRequestSequence.current += 1;
-                  bookingRequestSequence.current += 1;
-                  setPendingSlot(null);
-                  setQuotedBooking(null);
-                }}
-                confirming={
-                  pendingSlot === `${quotedBooking.slot.resourceId}:${quotedBooking.slot.startsAt}`
-                }
               />
             ) : null}
           </section>
@@ -613,6 +379,26 @@ export function PitchPage() {
           ) : null}
         </div>
       </div>
+
+      {reservation ? (
+        <div className="hooma-lane--content">
+          <PitchReservationSheet
+            target={reservation.target}
+            quote={reservation.quote}
+            placePhone={reservationFlow.placePhone}
+            paymentMethod={reservationFlow.paymentMethod}
+            onPaymentMethodChange={reservationFlow.setPaymentMethod}
+            onConfirm={(method) => void reservationFlow.confirm(method)}
+            onClose={reservationFlow.close}
+            confirming={
+              reservation.quote !== null &&
+              pendingSlot === pitchReservationTargetKey(reservation.target)
+            }
+            error={reservationFlow.error}
+            notice={reservationFlow.notice}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
