@@ -4,10 +4,16 @@ import { getDatabaseClient } from "@hooma/database";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { closeEndedPitchBookings } from "../apps/worker/src/pitch/pitch-booking-close.js";
 
 const db = getDatabaseClient();
-const repository = () => new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db));
+const repository = () =>
+  new PrismaPitchBookingRepository(
+    db,
+    new PrismaAuditWriter(db),
+    new PrismaEventPitchLinkReader(db),
+  );
 const serviceAt = (now: string) => new PitchBookingService(repository(), () => new Date(now));
 const code = (expected: string) => (error: unknown) =>
   error instanceof Error && "code" in error && error.code === expected;

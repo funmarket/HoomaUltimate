@@ -141,7 +141,6 @@ model PitchBooking {
   noShowWarning      PitchNoShowWarning?
   shares             PitchBookingShare[]
   shareTargets       PitchBookingShareTarget[]
-  playEvent          Event?             @relation("EventPitchBooking")
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])

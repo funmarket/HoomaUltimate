@@ -6,6 +6,7 @@ import { PitchBookingService } from "../apps/api/src/modules/pitch/application/p
 import { PitchAvailabilityWatchService } from "../apps/api/src/modules/pitch/application/pitch-availability-watch.service.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PrismaPitchAvailabilityWatchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-availability-watch.repository.js";
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { expirePitchAvailabilityWatches } from "../apps/worker/src/pitch/pitch-availability-watch-expiry.js";
@@ -58,7 +59,11 @@ async function createFixture(suffix: string) {
   });
   const now = new Date("2030-03-01T00:00:00.000Z");
   const bookings = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPitchBookingRepository(
+      db,
+      new PrismaAuditWriter(db),
+      new PrismaEventPitchLinkReader(db),
+    ),
     () => now,
   );
   const watches = new PitchAvailabilityWatchService(

@@ -17,6 +17,7 @@ import type {
 import type { PitchRentalConflict, PitchRentalQuoteFacts } from "@hooma/domain/pitch";
 import { PrismaPitchBookingCreateRepository } from "./prisma-pitch-booking-create.repository.js";
 import { PrismaPitchBookingQuoteRepository } from "./prisma-pitch-booking-quote.repository.js";
+import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import { PrismaPitchBookingReadRepository } from "./prisma-pitch-booking-read.repository.js";
 import { PrismaPitchBookingLifecycleRepository } from "./prisma-pitch-booking-lifecycle.repository.js";
 import { PrismaPitchBookingReceiptRepository } from "./prisma-pitch-booking-receipt.repository.js";
@@ -28,10 +29,10 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
   private readonly receipt: PrismaPitchBookingReceiptRepository;
   private readonly lifecycle: PrismaPitchBookingLifecycleRepository;
 
-  constructor(db: PrismaClient, auditWriter: AuditWriter) {
+  constructor(db: PrismaClient, auditWriter: AuditWriter, playLinks: PitchPlayLinkReader) {
     this.quote = new PrismaPitchBookingQuoteRepository(db);
     this.create = new PrismaPitchBookingCreateRepository(db, auditWriter);
-    this.reads = new PrismaPitchBookingReadRepository(db);
+    this.reads = new PrismaPitchBookingReadRepository(db, playLinks);
     this.receipt = new PrismaPitchBookingReceiptRepository(db, auditWriter);
     this.lifecycle = new PrismaPitchBookingLifecycleRepository(db, auditWriter);
     this.db = db;

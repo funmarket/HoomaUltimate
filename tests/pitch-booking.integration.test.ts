@@ -5,6 +5,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PitchBookingError } from "../apps/api/src/modules/pitch/application/pitch-booking.error.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
 import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-search.repository.js";
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
@@ -115,7 +116,11 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
     },
   });
   const service = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPitchBookingRepository(
+      db,
+      new PrismaAuditWriter(db),
+      new PrismaEventPitchLinkReader(db),
+    ),
     () => new Date("2030-03-01T00:00:00Z"),
   );
   // The race scenarios below make the winner random; settle holds (the venue confirmed them) so the
@@ -545,7 +550,11 @@ test("Pitch booking is atomic, idempotent, audited, and removes confirmed zero-p
 
     await settleHolds();
     const lifecycleService = new PitchBookingService(
-      new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+      new PrismaPitchBookingRepository(
+        db,
+        new PrismaAuditWriter(db),
+        new PrismaEventPitchLinkReader(db),
+      ),
       () => new Date("2030-03-03T10:00:00.000Z"),
     );
     const bookCash = (

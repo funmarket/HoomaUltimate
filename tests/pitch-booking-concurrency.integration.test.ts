@@ -5,6 +5,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PitchBookingError } from "../apps/api/src/modules/pitch/application/pitch-booking.error.js";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PrismaPitchResourceRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-resource.repository.js";
 import { PrismaPitchScheduleRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 
@@ -52,7 +53,7 @@ test("Pitch booking serializes with owner schedule, block, slot-size, and archiv
   });
   const auditWriter = new PrismaAuditWriter(db);
   const bookings = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, auditWriter),
+    new PrismaPitchBookingRepository(db, auditWriter, new PrismaEventPitchLinkReader(db)),
     () => new Date("2030-03-01T00:00:00Z"),
   );
   const schedules = new PrismaPitchScheduleRepository(db, auditWriter);

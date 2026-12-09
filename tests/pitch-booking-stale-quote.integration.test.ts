@@ -5,6 +5,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PitchBookingError } from "../apps/api/src/modules/pitch/application/pitch-booking.error.js";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 
 const db = getDatabaseClient();
 
@@ -50,7 +51,11 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     },
   });
   const service = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPitchBookingRepository(
+      db,
+      new PrismaAuditWriter(db),
+      new PrismaEventPitchLinkReader(db),
+    ),
     () => new Date("2030-03-01T00:00:00.000Z"),
   );
   const at = (hour: number) => `2030-03-04T${String(hour).padStart(2, "0")}:00:00.000Z`;

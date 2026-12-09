@@ -7,6 +7,7 @@ import {
   PitchBookingShareService,
 } from "../apps/api/src/modules/pitch/application/pitch-booking-share.service.js";
 import { PrismaPitchBookingShareRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking-share.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 
 const db = getDatabaseClient();
 const code = (expected: string) => (error: unknown) =>
@@ -86,7 +87,11 @@ async function fixture() {
 
 const service = (now = "2030-03-01T00:00:00Z") =>
   new PitchBookingShareService(
-    new PrismaPitchBookingShareRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPitchBookingShareRepository(
+      db,
+      new PrismaAuditWriter(db),
+      new PrismaEventPitchLinkReader(db),
+    ),
     () => new Date(now),
   );
 

@@ -5,6 +5,7 @@ import {
   pitchShareState,
 } from "@hooma/domain/pitch";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
+import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import type {
   PitchBookingShareRepository,
   PitchShareCreateOutcome,
@@ -14,6 +15,7 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
   constructor(
     private readonly db: PrismaClient,
     private readonly auditWriter: AuditWriter,
+    private readonly playLinks: PitchPlayLinkReader,
   ) {}
 
   async createShare(input: {
@@ -93,11 +95,11 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
         revokedAt: true,
         booking: {
           select: {
+            id: true,
             status: true,
             confirmedAt: true,
             startsAt: true,
             endsAt: true,
-            playEvent: { select: { id: true, status: true } },
             resource: {
               select: {
                 name: true,
@@ -116,6 +118,7 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
     if (!share || share.revokedAt) return null;
     const { booking } = share;
     const place = booking.resource.pitchCapability.place;
+    const link = (await this.playLinks.findLinks([booking.id])).get(booking.id);
     return {
       state: pitchShareState(booking),
       canJoin: canJoinFromPitchShare(booking, now),
@@ -127,7 +130,7 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
       city: place.city,
       fieldName: booking.resource.name,
       format: booking.resource.format,
-      playEventId: booking.playEvent?.status === "PUBLISHED" ? booking.playEvent.id : null,
+      playEventId: link?.status === "PUBLISHED" ? link.eventId : null,
     };
   }
 }

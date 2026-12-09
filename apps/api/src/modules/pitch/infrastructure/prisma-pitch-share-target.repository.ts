@@ -4,6 +4,7 @@ import type {
   PitchShareTarget,
 } from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
+import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import { canJoinFromPitchShare, pitchShareState } from "@hooma/domain/pitch";
 import type {
   PitchProposalFacts,
@@ -12,7 +13,10 @@ import type {
 } from "../application/pitch-share-target.repository.js";
 
 export class PrismaPitchShareTargetRepository implements PitchShareTargetRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly playLinks: PitchPlayLinkReader,
+  ) {}
 
   findBooking(bookingId: string): Promise<PitchShareTargetBooking | null> {
     return this.db.pitchBooking.findUnique({
@@ -233,11 +237,11 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         createdBy: { select: { presentation: { select: { username: true, displayName: true } } } },
         booking: {
           select: {
+            id: true,
             status: true,
             confirmedAt: true,
             startsAt: true,
             endsAt: true,
-            playEvent: { select: { id: true, status: true } },
             resource: {
               select: {
                 name: true,
@@ -253,8 +257,10 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         },
       },
     });
+    const links = await this.playLinks.findLinks(rows.map((row) => row.booking.id));
     return rows.map(({ id, pinnedAt, promotedEntryId, rsvps, createdBy, booking }) => {
       const place = booking.resource.pitchCapability.place;
+      const link = links.get(booking.id);
       return {
         cardId: id,
         state: pitchShareState(booking),
@@ -267,7 +273,7 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         city: place.city,
         fieldName: booking.resource.name,
         format: booking.resource.format,
-        playEventId: booking.playEvent?.status === "PUBLISHED" ? booking.playEvent.id : null,
+        playEventId: link?.status === "PUBLISHED" ? link.eventId : null,
         pinned: pinnedAt !== null,
         proposal:
           targetType === "ATHLETES"

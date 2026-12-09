@@ -48,7 +48,6 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   cancelledByUserId: true,
   noShowAt: true,
   noShowWarning: { select: { withdrawnAt: true } },
-  playEvent: { select: { id: true } },
   bookedByUser: {
     select: {
       presentation: { select: { username: true, displayName: true, photoUrl: true } },
@@ -101,6 +100,7 @@ export type PitchBookingReadRow = Prisma.PitchBookingGetPayload<{
 export function toReadItem(
   row: PitchBookingReadRow,
   viewerRole: "CUSTOMER" | "OWNER",
+  playEventId: string | null = null,
 ): PitchBookingReadItem {
   const place = row.resource.pitchCapability.place;
   const presentation = row.bookedByUser.presentation;
@@ -146,7 +146,7 @@ export function toReadItem(
           ? ("CUSTOMER" as const)
           : ("OWNER" as const),
     noShowAt: row.noShowAt?.toISOString() ?? null,
-    playEventId: row.playEvent?.id ?? null,
+    playEventId,
     resource: {
       id: row.resource.id,
       name: row.resource.name,
@@ -210,9 +210,12 @@ export function pageResult(
   rows: readonly PitchBookingReadRow[],
   limit: number,
   viewerRole: "CUSTOMER" | "OWNER",
+  playLinks: ReadonlyMap<string, { eventId: string }> = new Map(),
 ): PitchBookingReadPage {
   const hasMore = rows.length > limit;
-  const items = rows.slice(0, limit).map((row) => toReadItem(row, viewerRole));
+  const items = rows
+    .slice(0, limit)
+    .map((row) => toReadItem(row, viewerRole, playLinks.get(row.id)?.eventId ?? null));
   return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
 }
 

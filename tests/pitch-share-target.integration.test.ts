@@ -9,6 +9,7 @@ import { CommunityService } from "../apps/api/src/modules/communities/applicatio
 import { PrismaCommunityRepository } from "../apps/api/src/modules/communities/infrastructure/prisma-community.repository.js";
 import { PitchShareTargetService } from "../apps/api/src/modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { TeamService } from "../apps/api/src/modules/teams/application/team.service.js";
 import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
 
@@ -141,7 +142,7 @@ async function fixture() {
   };
   const service = (now = "2030-03-01T00:00:00Z") =>
     new PitchShareTargetService(
-      new PrismaPitchShareTargetRepository(db),
+      new PrismaPitchShareTargetRepository(db, new PrismaEventPitchLinkReader(db)),
       membership,
       calendar,
       () => new Date(now),

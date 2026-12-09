@@ -41,6 +41,7 @@ import { PitchScheduleService } from "../modules/pitch/application/pitch-schedul
 import { PrismaPitchScheduleRepository } from "../modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { PitchRateService } from "../modules/pitch/application/pitch-rate.service.js";
 import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prisma-pitch-rate.repository.js";
+import { PrismaEventPitchLinkReader } from "../modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
 import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
@@ -287,11 +288,17 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   // No driving provider is configured until routing infrastructure is approved, so routing metrics
   // stay honestly unavailable (the same stance as Events directions).
   const pitchDirectionsService = new PitchDirectionsService(approvedPitchReader);
+  // Events owns the Event.pitchBookingId link; Pitch reads it only through this narrow port.
+  const pitchPlayLinks = new PrismaEventPitchLinkReader(database);
   const pitchBookingService = new PitchBookingService(
-    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database)),
+    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database), pitchPlayLinks),
   );
   const pitchBookingShareService = new PitchBookingShareService(
-    new PrismaPitchBookingShareRepository(database, new PrismaAuditWriter(database)),
+    new PrismaPitchBookingShareRepository(
+      database,
+      new PrismaAuditWriter(database),
+      pitchPlayLinks,
+    ),
   );
   const pitchCalendarService = new PitchCalendarService(
     new PrismaPitchCalendarRepository(database),
@@ -349,7 +356,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const athletesHeroService = new AthletesHeroService(storage);
   const athletesCalendarRepository = new PrismaAthletesCalendarRepository(database);
-  const pitchShareTargetRepository = new PrismaPitchShareTargetRepository(database);
+  const pitchShareTargetRepository = new PrismaPitchShareTargetRepository(database, pitchPlayLinks);
   const athletesCalendarService = new AthletesCalendarService(
     athletesService,
     athletesCalendarRepository,

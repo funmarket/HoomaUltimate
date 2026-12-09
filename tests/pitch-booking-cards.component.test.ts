@@ -381,7 +381,7 @@ test("completed customer booking can rebook and cannot be shared", async () => {
       headers: { "content-type": "application/json" },
     })) as typeof fetch;
   try {
-    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { cleanup, render, waitFor } = await import("@testing-library/react");
     const React = environment.React;
     const { MemoryRouter } = await import("react-router-dom");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
