@@ -309,6 +309,13 @@ values wrap rather than being clipped; all facts, prices, verification and image
 This artwork treatment is independent of the selected application palette and preserves the
 existing ticket navigation and booking behavior.
 
+The customer day schedule opens on a single-line **AVAILABLE | RESERVED | UNAVAILABLE** tab row below the
+selected date and shows one category at a time, resetting to AVAILABLE on any date or field change.
+AVAILABLE lists only bookable slots; RESERVED lists occupied slots; UNAVAILABLE lists the remaining
+non-bookable slots (past, closed, blocked, unavailable). The public projection exposes no
+paid/unpaid or customer detail, so no finer split is shown. A compact empty state names the empty
+category; slots keep chronological order.
+
 Available customer reservation slots use the approved dark-green football-turf card with diagonal
 mowing stripes, subtle upper-right pitch markings, a thin lime outline and white sporting text.
 The first row pairs the actual time range with availability; the second pairs the actual hourly
