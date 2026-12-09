@@ -185,6 +185,23 @@
   color: var(--hooma-palette-muted);
 }
 
+:root[data-theme="light"] .play-action--commit,
+:root[data-theme="light"] .play-player-editor-actions .button:not(.secondary),
+:root[data-theme="light"] .play-mine .team-offer-request__actions .button:not(.secondary),
+:root[data-theme="light"] .teams-page a.button:not(.secondary),
+:root[data-theme="light"] .team-profile-page a.button:not(.secondary) {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: #ffffff;
+}
+
+/* Management actions: magenta. */
+:root[data-theme="light"] .play-event-management-action {
+  border-color: var(--hooma-palette-magenta);
+  background: var(--hooma-palette-magenta);
+  color: #ffffff;
+}
+
 :root[data-appearance="system"][data-theme="dark"] {
   --app-bg: #000000;
   --app-bg-raised: #0a0a0a;
