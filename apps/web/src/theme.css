@@ -202,6 +202,50 @@
   color: #ffffff;
 }
 
+:root[data-theme="dark"] .foundation-shell:has(.play-event-page > .play-event-card--matchday) {
+  background-image: url("./play-matchday-pitch.webp");
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: max(100%, 50svh) auto;
+}
+
+:root[data-theme="dark"] .play-event-page > .play-event-card--matchday::before,
+:root[data-theme="dark"]
+  .play-event-page
+  > .play-event-card--matchday
+  .play-event-card__pitch-grid {
+  display: none;
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled {
+  background: #000;
+  border-color: var(--app-positive);
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled:hover {
+  border-color: color-mix(in srgb, var(--app-positive) 76%, white);
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled
+  .whistle-action__signal {
+  color: var(--app-positive);
+}
+
+.play-event-page > .play-event-card--matchday .play-event-card__kicker {
+  border-color: var(--app-positive);
+  background: color-mix(in srgb, var(--app-positive) 12%, var(--hooma-palette-surface));
+  color: var(--app-positive);
+}
+
 :root[data-appearance="system"][data-theme="dark"] {
   --app-bg: #000000;
   --app-bg-raised: #0a0a0a;
