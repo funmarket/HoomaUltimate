@@ -50,7 +50,7 @@ export function PitchBookingAttemptRecovery({
               </p>
             ) : null}
             {requiresPaymentMethod ? (
-              <label className="pitch-reservation-confirmation__method">
+              <label className="pitch-recovery-method">
                 Payment arrangement
                 <select
                   aria-label="Payment arrangement"

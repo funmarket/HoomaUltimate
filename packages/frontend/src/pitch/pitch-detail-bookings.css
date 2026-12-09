@@ -254,11 +254,30 @@
 }
 
 .pitch-booking-card__side a,
-.pitch-booking-success-link,
 .pitch-booking-detail-card__venue-link {
   color: var(--app-lime);
   font-weight: 800;
   text-underline-offset: 3px;
+}
+
+.pitch-booking-secured {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--app-positive);
+  border-radius: 14px;
+  background: var(--app-surface);
+}
+
+.pitch-booking-secured strong {
+  color: var(--app-positive);
+  font-family: var(--font-display, inherit);
+  font-size: 1.25rem;
+}
+
+.pitch-booking-secured p {
+  margin: 0;
+  color: var(--app-text-secondary);
 }
 
 .pitch-booking-detail-card {

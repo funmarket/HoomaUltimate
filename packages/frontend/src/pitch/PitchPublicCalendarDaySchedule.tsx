@@ -4,7 +4,6 @@ import type {
   PitchPublicCalendarTimedSlot,
 } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
-import { pitchCalendarBookingPath } from "./pitch-calendar-booking-path";
 
 function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
   switch (slot.status) {
@@ -42,13 +41,15 @@ function slotCategory(slot: PitchPublicCalendarTimedSlot): SlotCategory {
 }
 
 export function PitchPublicCalendarDaySchedule({
-  placeId,
   schedule,
   loading,
+  onReserve,
 }: {
-  readonly placeId: string;
   readonly schedule: PitchPublicCalendarSchedule | null;
   readonly loading: boolean;
+  readonly onReserve: (
+    slot: Extract<PitchPublicCalendarTimedSlot, { readonly status: "AVAILABLE" }>,
+  ) => void;
 }) {
   const [category, setCategory] = useState<SlotCategory>("AVAILABLE");
   if (loading) {
@@ -113,12 +114,13 @@ export function PitchPublicCalendarDaySchedule({
               </div>
             ) : null}
             {slot.status === "AVAILABLE" ? (
-              <a
+              <button
+                type="button"
                 className="pitch-public-day-slot__reserve"
-                href={pitchCalendarBookingPath(placeId, schedule.date, schedule.resourceId, slot)}
+                onClick={() => onReserve(slot)}
               >
                 SCORE UR SPOT →
-              </a>
+              </button>
             ) : null}
           </article>
         );

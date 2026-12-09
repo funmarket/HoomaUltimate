@@ -88,8 +88,12 @@ test("customer calendar displays the complete live day schedule and links only a
 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  const { cleanup, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { MemoryRouter } = await import("react-router-dom");
+  const { HoomaFrontendProvider: FrontendProvider } =
+    await import("../packages/frontend/src/context.tsx");
+  const HoomaFrontendProvider = (props: React.ComponentProps<typeof FrontendProvider>) =>
+    React.createElement(MemoryRouter, null, React.createElement(FrontendProvider, props));
   const { PitchPlaceAvailability } =
     await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
   const view = render(
@@ -98,6 +102,7 @@ test("customer calendar displays the complete live day schedule and links only a
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(PitchPlaceAvailability, {
         placeId: "place-a",
+        placeName: "Venue A",
         timeZone: "Africa/Tunis",
         resources: [{ resourceId: "field-a", name: "Field A · 5v5" }],
       }),
@@ -110,15 +115,7 @@ test("customer calendar displays the complete live day schedule and links only a
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
     assert.ok(await view.findByText(/Slot total:.*TND/));
-    const reserve = await view.findByRole("link", { name: "SCORE UR SPOT →" });
-    const href = new URL(reserve.getAttribute("href")!, "http://localhost");
-    assert.equal(href.pathname, "/pitch");
-    assert.equal(href.searchParams.get("placeId"), "place-a");
-    assert.equal(href.searchParams.get("date"), date);
-    assert.equal(href.searchParams.get("bookResource"), "field-a");
-    assert.equal(href.searchParams.get("bookStartsAt"), startsAt);
-    assert.equal(href.searchParams.get("fromTime"), "10:00");
-    assert.equal(href.searchParams.get("toTime"), "11:00");
+    const reserve = await view.findByRole("button", { name: "SCORE UR SPOT →" });
     assert.equal(
       view.getByRole("combobox", { name: "Select field" }).hasAttribute("disabled"),
       true,
@@ -129,7 +126,24 @@ test("customer calendar displays the complete live day schedule and links only a
     assert.equal(
       params.some((value) => value.includes("/quote") || value.includes("/bookings")),
       false,
+      "browsing the calendar must not price or reserve anything",
     );
+    fireEvent.click(reserve);
+    const sheet = await view.findByRole("dialog");
+    assert.match(sheet.textContent ?? "", /10:00–11:00/);
+    await waitFor(() =>
+      assert.ok(
+        params.some((value) => value.includes("/place-a/resources/field-a/quote")),
+        "the card requests a server quote for the chosen field",
+      ),
+    );
+    assert.equal(
+      params.some((value) => value.endsWith("/bookings") || value.includes("/bookings?")),
+      false,
+      "opening the card must not create a reservation",
+    );
+    fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
+    assert.equal(view.queryByRole("dialog"), null);
     assert.equal(
       params.some((value) => value.includes("/pitch/search")),
       false,

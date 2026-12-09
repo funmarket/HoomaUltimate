@@ -53,8 +53,23 @@ export function createPitchRebookSearchUrl(booking: RebookSource, now = new Date
   return `/pitch?${params.toString()}`;
 }
 
+export function pitchBookingDetailPath(bookingId: string): string {
+  return `/pitch/bookings/${encodeURIComponent(bookingId)}`;
+}
+
+/** Router state set only when a reservation was created in this visit. */
+export const PITCH_BOOKED_NAVIGATION_STATE = { pitchBooked: true } as const;
+
+export function isPitchBookedNavigationState(state: unknown): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    (state as { readonly pitchBooked?: unknown }).pitchBooked === true
+  );
+}
+
 export function createPitchBookingShareUrl(bookingId: string, origin: string): string {
-  return new URL(`/pitch/bookings/${encodeURIComponent(bookingId)}`, origin).toString();
+  return new URL(pitchBookingDetailPath(bookingId), origin).toString();
 }
 
 export function createPitchPlayContextUrl(booking: {

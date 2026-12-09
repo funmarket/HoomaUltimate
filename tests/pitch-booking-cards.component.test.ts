@@ -187,6 +187,54 @@ test("customer receives a Find players link only when the server advertises the 
   }
 });
 
+test("a just-created reservation shows an honest SPOT Secured banner and a Pitch back link", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(booking("CUSTOMER", "ACTIVE", "UNPAID")), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const renderDetail = (entry: unknown) =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [entry as string] },
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    let view = renderDetail({
+      pathname: "/pitch/bookings/booking-1",
+      state: { pitchBooked: true },
+    });
+    await view.findByText("SPOT Secured");
+    assert.match(view.getByRole("status").textContent ?? "", /unpaid for now/);
+    assert.doesNotMatch(view.container.textContent ?? "", /paid by|payment received/i);
+    assert.equal(view.getByRole("link", { name: "‹ Pitch" }).getAttribute("href"), "/pitch");
+    cleanup();
+
+    view = renderDetail("/pitch/bookings/booking-1");
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.equal(view.queryByText("SPOT Secured"), null);
+    assert.ok(view.getByRole("link", { name: "← My bookings" }));
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
 test("booking detail exposes receipt confirmation only when the owner projection allows it", async () => {
   const environment = await installDom("http://localhost/pitch/bookings/booking-1");
   const originalFetch = globalThis.fetch;
