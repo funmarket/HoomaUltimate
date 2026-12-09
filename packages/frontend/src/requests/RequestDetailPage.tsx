@@ -395,6 +395,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
                   type="button"
                   className="help-action hooma-outline-control hooma-action hooma-outline-control--danger"
                   disabled={Boolean(pendingAction)}
+                  data-light-action="danger"
                   onClick={() => void transition("cancel")}
                 >
                   {pendingAction === "cancel" ? "Cancelling…" : "Cancel Request"}

@@ -396,6 +396,7 @@ function RideMineContent() {
                               className="ride-button"
                               type="button"
                               disabled={busyRequestId === ride.requestId}
+                              data-light-action="danger"
                               onClick={() => void updateRequestLifecycle(ride.requestId, "cancel")}
                             >
                               Cancel request
@@ -704,7 +705,13 @@ function RideMineMore({
   readonly onLoad: () => void;
 }) {
   return nextCursor ? (
-    <button className="ride-button" type="button" disabled={loading} onClick={onLoad}>
+    <button
+      className="ride-button"
+      data-light-action="neutral"
+      type="button"
+      disabled={loading}
+      onClick={onLoad}
+    >
       {loading ? "Loading…" : "Load more Ride history"}
     </button>
   ) : null;

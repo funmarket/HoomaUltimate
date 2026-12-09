@@ -70,7 +70,7 @@ test("explicit dark inherits the identical root app palette instead of redeclari
 test("Light and System keep their palette roles without a body override", async () => {
   const theme = await readFile(themeStyles, "utf8");
 
-  assert.match(theme, /:root\[data-theme="light"\]\s*\{[\s\S]*--app-bg:\s*#e9edf2/);
+  assert.match(theme, /:root\[data-theme="light"\]\s*\{[\s\S]*--app-bg:\s*#f7f9fc/);
   assert.match(
     theme,
     /:root\[data-appearance="system"\]\[data-theme="dark"\]\s*\{[\s\S]*--app-bg:\s*#000000/,
