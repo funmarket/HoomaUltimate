@@ -296,7 +296,11 @@ test("revoked Community access clears previously visible non-owner Request detai
     assert.equal(context.view.queryByRole("button", { name: "View map" }), null);
     assert.equal(context.view.queryByText("RIDE REQUEST · OPEN"), null);
     assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
-    assert.ok(context.view.getByText("This Ride request is no longer open to view."));
+    // The closed notice waits for the response panel's own response read; the private content
+    // assertions above must already hold without that read.
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("This Ride request is no longer open to view.")),
+    );
   } finally {
     context.close();
   }
