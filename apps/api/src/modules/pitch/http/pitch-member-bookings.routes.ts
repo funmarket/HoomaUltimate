@@ -86,6 +86,16 @@ export function registerPitchBookingsRoutes(
       ),
     ),
   );
+  router.delete(
+    "/bookings/:bookingId/no-show",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.withdrawNoShow(getAuth(request).userId, String(request.params.bookingId)),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/places/:placeId/bookings",
     asyncHandler(async (request, response) =>

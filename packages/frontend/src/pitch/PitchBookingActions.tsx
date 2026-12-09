@@ -4,7 +4,7 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { pitchTelHref } from "./pitch-booking-labels";
 
-type Step = "cancel" | "noShow" | null;
+type Step = "cancel" | "noShow" | "withdraw" | null;
 
 const OWNER_CANCEL_REASONS = [
   { value: "NO_PAYMENT", label: "No payment received" },
@@ -34,9 +34,10 @@ export function PitchBookingActions({
   const canConfirm = booking.allowedActions.includes("CONFIRM_BOOKING");
   const canCancel = booking.allowedActions.includes("CANCEL_BOOKING");
   const canNoShow = booking.allowedActions.includes("MARK_NO_SHOW");
+  const canWithdraw = booking.allowedActions.includes("WITHDRAW_NO_SHOW");
   const phone = owner ? booking.callbackPhone : booking.place.phone;
   const callable = booking.status === "ACTIVE" && phone;
-  if (!canConfirm && !canCancel && !canNoShow && !callable) return null;
+  if (!canConfirm && !canCancel && !canNoShow && !canWithdraw && !callable) return null;
 
   async function run(work: () => Promise<unknown>, fallback: string) {
     setSubmitting(true);
@@ -73,6 +74,11 @@ export function PitchBookingActions({
           {canNoShow ? (
             <button type="button" onClick={() => setStep("noShow")}>
               Record no-show
+            </button>
+          ) : null}
+          {canWithdraw ? (
+            <button type="button" onClick={() => setStep("withdraw")}>
+              Withdraw yellow card
             </button>
           ) : null}
           {canCancel ? (
@@ -142,6 +148,32 @@ export function PitchBookingActions({
             </button>
             <button type="button" disabled={submitting} onClick={() => setStep(null)}>
               Not now
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {step === "withdraw" ? (
+        <div
+          className="pitch-booking-actions__confirm"
+          role="group"
+          aria-label="Withdraw yellow card"
+        >
+          <p>
+            The customer’s Previous No Show warning is removed. Use this if the no-show was recorded
+            by mistake. It cannot be recorded again for this reservation.
+          </p>
+          <div className="pitch-booking-actions__row">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() =>
+                void run(() => api.withdrawNoShow(booking.id), "Unable to withdraw the warning")
+              }
+            >
+              {submitting ? "Withdrawing…" : "Withdraw warning"}
+            </button>
+            <button type="button" disabled={submitting} onClick={() => setStep(null)}>
+              Keep warning
             </button>
           </div>
         </div>

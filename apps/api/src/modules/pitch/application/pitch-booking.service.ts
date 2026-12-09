@@ -194,6 +194,16 @@ export class PitchBookingService {
     return { kind: "NO_SHOW_RECORDED" } as const;
   }
 
+  async withdrawNoShow(userId: string, bookingId: string) {
+    const result = await this.repository.withdrawNoShow(userId, bookingId, this.now());
+    this.assertLifecycleDone(
+      result,
+      "PITCH_BOOKING_NO_SHOW_NOT_ALLOWED",
+      "This no-show warning cannot be withdrawn",
+    );
+    return { kind: "NO_SHOW_WITHDRAWN" } as const;
+  }
+
   async getCustomerStanding(userId: string) {
     const warning = await this.repository.findActiveNoShowWarning(userId, this.now());
     return {

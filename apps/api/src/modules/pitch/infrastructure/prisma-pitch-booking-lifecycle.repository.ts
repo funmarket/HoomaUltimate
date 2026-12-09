@@ -229,6 +229,35 @@ export class PrismaPitchBookingLifecycleRepository {
     });
   }
 
+  /** A venue owner withdraws a no-show warning (for example recorded by mistake); audited, final. */
+  async withdrawNoShow(
+    ownerUserId: string,
+    bookingId: string,
+    now: Date,
+  ): Promise<PitchLifecycleOutcome> {
+    return this.db.$transaction(async (tx) => {
+      const scope = await this.lockOwnerScope(tx, ownerUserId, bookingId);
+      if (scope.kind !== "LOCKED") return scope;
+      const { booking } = scope;
+      const withdrawn = await tx.pitchNoShowWarning.updateMany({
+        where: { bookingId: booking.id, withdrawnAt: null },
+        data: { withdrawnAt: now },
+      });
+      if (withdrawn.count !== 1) return { kind: "NOT_ALLOWED" };
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: ownerUserId,
+          action: "PITCH_BOOKING_NO_SHOW_WITHDRAWN",
+          entityType: "PitchBooking",
+          entityId: booking.id,
+          metadata: { placeId: scope.placeId, resourceId: booking.resourceId },
+        },
+        tx,
+      );
+      return { kind: "DONE" };
+    });
+  }
+
   private async lockOwnerScope(
     tx: Tx,
     ownerUserId: string,

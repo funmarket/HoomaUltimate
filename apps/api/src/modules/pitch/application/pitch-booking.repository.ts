@@ -88,6 +88,7 @@ export interface PitchBookingRepository {
     reason: string | undefined,
   ): Promise<PitchLifecycleOutcome>;
   markNoShow(ownerUserId: string, bookingId: string, now: Date): Promise<PitchNoShowOutcome>;
+  withdrawNoShow(ownerUserId: string, bookingId: string, now: Date): Promise<PitchLifecycleOutcome>;
   findActiveNoShowWarning(
     userId: string,
     now: Date,

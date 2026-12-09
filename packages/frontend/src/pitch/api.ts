@@ -286,6 +286,12 @@ export function createPitchApi(transport: HoomaTransport) {
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/no-show`,
         { method: "POST" },
       ),
+    withdrawNoShow: (bookingId: string) =>
+      request<{ readonly kind: "NO_SHOW_WITHDRAWN" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/no-show`,
+        { method: "DELETE" },
+      ),
     confirmPaymentReceipt: (bookingId: string) =>
       request<{ readonly kind: "CONFIRMED" | "ALREADY_PAID" }>(
         transport,

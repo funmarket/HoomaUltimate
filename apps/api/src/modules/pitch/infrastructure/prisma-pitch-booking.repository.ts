@@ -112,6 +112,10 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
     return this.lifecycle.markNoShow(ownerUserId, bookingId, now);
   }
 
+  async withdrawNoShow(ownerUserId: string, bookingId: string, now: Date) {
+    return this.lifecycle.withdrawNoShow(ownerUserId, bookingId, now);
+  }
+
   async findActiveNoShowWarning(userId: string, now: Date) {
     const latest = await this.db.pitchNoShowWarning.findFirst({
       where: { userId, withdrawnAt: null, expiresAt: { gt: now } },

@@ -75,6 +75,7 @@ export const pitchBookingActionSchema = z.enum([
   "CANCEL_BOOKING",
   "MARK_PAID",
   "MARK_NO_SHOW",
+  "WITHDRAW_NO_SHOW",
   "FIND_PLAYERS",
 ]);
 

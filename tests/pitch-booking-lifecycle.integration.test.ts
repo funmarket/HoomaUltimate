@@ -276,6 +276,35 @@ test("an owner-reported no-show shows a yellow card for 28 days, never from venu
     );
     assert.equal((await standing(28 * day)).noShowWarning, null, "gone at exactly 28 days");
     assert.equal((await standing(60 * day)).noShowWarning, null);
+
+    assert.ok(
+      ownerView.allowedActions.includes("WITHDRAW_NO_SHOW"),
+      "the owner is offered to withdraw an active warning",
+    );
+    await assert.rejects(
+      reporter.withdrawNoShow(fixture.stranger.id, confirmedBooking.booking.id),
+      code("PITCH_BOOKING_NOT_FOUND"),
+    );
+    assert.equal(
+      (await reporter.withdrawNoShow(fixture.owner.id, confirmedBooking.booking.id)).kind,
+      "NO_SHOW_WITHDRAWN",
+    );
+    assert.equal((await reporter.getCustomerStanding(fixture.customer.id)).noShowWarning, null);
+    await assert.rejects(
+      reporter.withdrawNoShow(fixture.owner.id, confirmedBooking.booking.id),
+      code("PITCH_BOOKING_NO_SHOW_NOT_ALLOWED"),
+      "a warning is withdrawn once",
+    );
+    await assert.rejects(
+      reporter.markNoShow(fixture.owner.id, confirmedBooking.booking.id),
+      code("PITCH_BOOKING_NO_SHOW_NOT_ALLOWED"),
+      "a withdrawn warning is not re-issued for the same reservation",
+    );
+    const afterView = await reporter.getBookingForViewer(
+      fixture.owner.id,
+      confirmedBooking.booking.id,
+    );
+    assert.equal(afterView.allowedActions.includes("WITHDRAW_NO_SHOW"), false);
   } finally {
     await fixture.cleanup();
   }

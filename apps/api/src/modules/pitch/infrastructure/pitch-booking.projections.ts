@@ -47,6 +47,7 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   cancelReason: true,
   cancelledByUserId: true,
   noShowAt: true,
+  noShowWarning: { select: { withdrawnAt: true } },
   playEvent: { select: { id: true } },
   bookedByUser: {
     select: {
@@ -122,6 +123,8 @@ export function toReadItem(
   if (canCancelPitchBooking(row, viewerRole, now)) allowedActions.push("CANCEL_BOOKING");
   if (viewerRole === "OWNER" && canMarkPitchBookingNoShow(row, now))
     allowedActions.push("MARK_NO_SHOW");
+  if (viewerRole === "OWNER" && row.noShowAt !== null && row.noShowWarning?.withdrawnAt === null)
+    allowedActions.push("WITHDRAW_NO_SHOW");
   if (canFindPlayersFromPitchBooking(row, viewerRole, now)) allowedActions.push("FIND_PLAYERS");
   const common = {
     id: row.id,

@@ -80,11 +80,12 @@ async function mount(element: (react: typeof import("react")) => unknown) {
 }
 
 test("owner sees call, confirm, cancel with a reason, and no-show behind a second tap", async () => {
-  const requests: Array<{ path: string; body: unknown }> = [];
+  const requests: Array<{ path: string; method: string; body: unknown }> = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     requests.push({
       path: new URL(String(input)).pathname,
+      method: init?.method ?? "GET",
       body: init?.body ? JSON.parse(String(init.body)) : null,
     });
     return new Response(JSON.stringify(booking("OWNER", [])), {
@@ -97,7 +98,12 @@ test("owner sees call, confirm, cancel with a reason, and no-show behind a secon
     await import("../packages/frontend/src/pitch/PitchBookingActions.tsx");
   const { view, fireEvent, waitFor, cleanup, environment } = await mount((React) =>
     React.createElement(PitchBookingActions, {
-      booking: booking("OWNER", ["CONFIRM_BOOKING", "CANCEL_BOOKING", "MARK_NO_SHOW"]) as never,
+      booking: booking("OWNER", [
+        "CONFIRM_BOOKING",
+        "CANCEL_BOOKING",
+        "MARK_NO_SHOW",
+        "WITHDRAW_NO_SHOW",
+      ]) as never,
       onChanged: () => {
         changed += 1;
       },
@@ -120,9 +126,19 @@ test("owner sees call, confirm, cancel with a reason, and no-show behind a secon
     fireEvent.click(view.getByRole("button", { name: "Not now" }));
 
     fireEvent.click(view.getByRole("button", { name: "Cancel reservation" }));
+    fireEvent.click(view.getByRole("button", { name: "Keep reservation" }));
+    fireEvent.click(view.getByRole("button", { name: "Withdraw yellow card" }));
+    assert.equal(requests.filter((request) => request.method === "DELETE").length, 0);
+    fireEvent.click(view.getByRole("button", { name: "Withdraw warning" }));
+    await waitFor(() => assert.equal(changed, 2));
+    assert.ok(
+      requests.some((request) => request.method === "DELETE" && request.path.endsWith("/no-show")),
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Cancel reservation" }));
     fireEvent.change(view.getByLabelText("Reason"), { target: { value: "CUSTOMER_UNREACHABLE" } });
     fireEvent.click(view.getByRole("button", { name: "Yes, cancel" }));
-    await waitFor(() => assert.equal(changed, 2));
+    await waitFor(() => assert.equal(changed, 3));
     assert.deepEqual(requests.find((request) => request.path.endsWith("/cancellation"))?.body, {
       reason: "CUSTOMER_UNREACHABLE",
     });
