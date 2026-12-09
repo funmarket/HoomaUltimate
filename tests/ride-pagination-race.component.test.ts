@@ -203,6 +203,15 @@ async function mount(
       }
       return json({ items: [request("request-one", "First request")], nextCursor: "cursor-2" });
     }
+    // The Active Ride entry point reads the same endpoints with selection=active; none are live here.
+    if (kind === "mine" && url.includes("selection=active"))
+      return url.includes("/mine/responses?")
+        ? json({ items: [], nextCursor: null })
+        : json({
+            offers: { items: [], nextCursor: null },
+            requests: { items: [], nextCursor: null },
+            participations: { items: [], nextCursor: null },
+          });
     if (kind === "mine" && url.includes("/api/v1/rides/mine/responses?")) {
       if (mineCollection !== "responses") return json({ items: [], nextCursor: null });
       const cursor = new URL(url).searchParams.get("responseCursor");
@@ -260,31 +269,23 @@ async function mount(
       : kind === "offers"
         ? "Load more offers"
         : "Load more requests";
-  await waitFor(() =>
-    assert.ok(
-      kind === "mine"
-        ? view.getAllByRole("button", { name: moreLabel }).length ===
-            (mineCollection === "responses" ? 4 : 3)
-        : view.getByRole("button", { name: moreLabel }),
-    ),
-  );
   if (kind === "mine") {
-    const sectionTitle =
+    // Only the selected category renders its records and its own pagination control.
+    const tabTitle =
       mineCollection === "offers"
         ? "My Offers"
         : mineCollection === "requests"
           ? "My Requests"
           : mineCollection === "responses"
             ? "My Driver Responses"
-            : "My Trips / Participations";
-    const section = view.getByText(sectionTitle).closest("section");
-    assert.ok(section);
-    const paginationButton = [...section.querySelectorAll("button")].find(
-      (button) => button.textContent?.trim() === moreLabel,
-    );
-    assert.ok(paginationButton);
-    fireEvent.click(paginationButton);
-  } else fireEvent.click(view.getByRole("button", { name: moreLabel }));
+            : "My Trips";
+    fireEvent.click(await view.findByRole("tab", { name: new RegExp(tabTitle) }));
+    await waitFor(() => assert.equal(view.getAllByRole("button", { name: moreLabel }).length, 1));
+    fireEvent.click(view.getByRole("button", { name: moreLabel }));
+  } else {
+    await waitFor(() => assert.ok(view.getByRole("button", { name: moreLabel })));
+    fireEvent.click(view.getByRole("button", { name: moreLabel }));
+  }
   await waitFor(() => assert.equal(cursorCalls, 1));
   return {
     dom,
@@ -384,14 +385,14 @@ for (const collection of ["offers", "requests", "participations"] as const) {
           (item) => item !== collection,
         );
         for (const other of otherCollections) {
-          const sectionTitle =
-            other === "offers"
-              ? "My Offers"
-              : other === "requests"
-                ? "My Requests"
-                : "My Trips / Participations";
-          const section = context.view.getByText(sectionTitle).closest("section");
-          assert.ok(section?.querySelector("button"), `${other} continuation remains available`);
+          const tabTitle =
+            other === "offers" ? "My Offers" : other === "requests" ? "My Requests" : "My Trips";
+          // Switching category keeps that collection's loaded pages and its cursor.
+          context.fireEvent.click(context.view.getByRole("tab", { name: new RegExp(tabTitle) }));
+          assert.ok(
+            context.view.getByRole("button", { name: "Load more Ride history" }),
+            `${other} continuation remains available`,
+          );
         }
       } finally {
         context.close();
@@ -412,22 +413,10 @@ for (const collection of ["offers", "requests", "participations"] as const) {
       context.refresh();
       await context.waitFor(() => assert.ok(context.view.getByText("refresh page failed")));
       context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
-      assert.ok(context.view.getByText("My Offers"));
-      assert.ok(context.view.getByText("My Requests"));
-      assert.ok(context.view.getByText("My Trips / Participations"));
+      for (const title of ["My Offers", "My Requests", "My Trips"])
+        assert.ok(context.view.getByRole("tab", { name: new RegExp(title) }));
 
-      const sectionTitle =
-        collection === "offers"
-          ? "My Offers"
-          : collection === "requests"
-            ? "My Requests"
-            : "My Trips / Participations";
-      const section = context.view.getByText(sectionTitle).closest("section");
-      assert.ok(section);
-      const retry = [...section.querySelectorAll("button")].find((button) =>
-        button.textContent?.includes("Load more"),
-      );
-      assert.ok(retry);
+      const retry = context.view.getByRole("button", { name: "Load more Ride history" });
       context.fireEvent.click(retry);
       await context.waitFor(() => assert.ok(context.view.getByText(label)));
     } finally {
@@ -439,10 +428,12 @@ for (const collection of ["offers", "requests", "participations"] as const) {
 test("My Rides refresh retains the requested response page when it overlaps Load more", async () => {
   const context = await mount("mine", "responses");
   try {
+    // The selected category is "My Driver Responses" (mount selects it); refresh keeps its depth.
     context.refresh();
     context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
     await context.waitFor(() => assert.ok(context.view.getByText("Second response")));
     assert.ok(context.view.getByText("First response"));
+    context.fireEvent.click(context.view.getByRole("tab", { name: /My Offers/ }));
     assert.ok(context.view.getByText("First offer"));
     assert.equal(Boolean(context.view.queryByText("obsolete page failed")), false);
   } finally {

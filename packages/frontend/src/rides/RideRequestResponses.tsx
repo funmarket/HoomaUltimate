@@ -63,8 +63,10 @@ export function RideRequestResponsePanel({
   selectionLive = false,
   departureAt = null,
   rideLabel = null,
+  openRideHref,
   refreshToken,
   onChanged,
+  onAccepted,
 }: {
   readonly requestId: string;
   readonly owner: boolean;
@@ -82,8 +84,12 @@ export function RideRequestResponsePanel({
   readonly departureAt?: string | null;
   /** The Request's own journey label (`rideDirectionLabel`), or null where the Request is unavailable. */
   readonly rideLabel?: string | null;
+  /** Where the accepted Ride opens, for a surface that does not render the private card itself. */
+  readonly openRideHref?: string;
   readonly refreshToken: number;
   readonly onChanged: () => void;
+  /** The owner accepted a driver (not a decline): lets a surface keep its own Ride entry continuous. */
+  readonly onAccepted?: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
@@ -174,7 +180,7 @@ export function RideRequestResponsePanel({
     }
   }
 
-  async function run(action: () => Promise<unknown>, failure: string) {
+  async function run(action: () => Promise<unknown>, failure: string, accepted = false) {
     const generation = ++mutationGeneration.current;
     setBusy(true);
     setActionError("");
@@ -182,6 +188,7 @@ export function RideRequestResponsePanel({
       await action();
       if (generation !== mutationGeneration.current) return;
       setLoaded(false);
+      if (accepted) onAccepted?.();
       onChanged();
     } catch (reason) {
       if (generation === mutationGeneration.current)
@@ -226,6 +233,7 @@ export function RideRequestResponsePanel({
                     void run(
                       () => api.acceptRequestResponse(requestId, response.id),
                       "Unable to accept this driver",
+                      true,
                     )
                   }
                 >
@@ -245,6 +253,11 @@ export function RideRequestResponsePanel({
                   Decline
                 </button>
               </div>
+            ) : null}
+            {response.status === "ACCEPTED" && !selectionLive && openRideHref ? (
+              <a className="ride-link" href={openRideHref}>
+                Open Ride
+              </a>
             ) : null}
             {response.status === "ACCEPTED" && selectionLive ? (
               <RideCoordinationCard

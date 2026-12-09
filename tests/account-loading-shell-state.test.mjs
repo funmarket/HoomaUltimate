@@ -31,7 +31,7 @@ const accountCss = await readFile(
 test("account loading is a distinct shell/header state rather than guest presentation", () => {
   assert.match(
     shell,
-    /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh \} = useAccount\(\);/,
+    /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession \}\s*=\s*useAccount\(\);/,
   );
   assert.match(shell, /<HoomaAccountHeader[\s\S]*loading=\{loading\}/);
 
@@ -52,11 +52,14 @@ test("account loading is a distinct shell/header state rather than guest present
 
 test("classic auth screen consumes AccountProvider as the single account source of truth", () => {
   assert.match(auth, /import \{ useAccount \} from "\.\.\/account\/AccountProvider";/);
-  assert.match(auth, /const \{ me, loading, error: accountError, refresh \} = useAccount\(\);/);
+  assert.match(
+    auth,
+    /const \{ me, loading, error: accountError, refresh, endSession \} = useAccount\(\);/,
+  );
   assert.doesNotMatch(auth, /useState<MeResponse \| null>/);
   assert.doesNotMatch(auth, /api\.identity\.meOptional\(\)/);
   assert.doesNotMatch(auth, /api\.identity\.me\(\)/);
-  assert.match(auth, /await api\.identity\.logout\(\);\s+await refresh\(\);/);
+  assert.match(auth, /await api\.identity\.logout\(\);\s+endSession\(\);\s+await refresh\(\);/);
   assert.match(
     auth,
     /async function completeAuthentication\(nextPath\?: string\)[\s\S]*if \(await refresh\(\)\) \{\s*window\.location\.replace\(returnTo !== "\/" \? returnTo : \(nextPath \?\? "\/"\)\);/,

@@ -15,7 +15,9 @@ import {
   rideRequestCreateSchema,
   rideRequestForOwnerSchema,
   rideMeetingPointInputSchema,
+  rideMineQuerySchema,
 } from "../packages/contracts/src/rides.js";
+import { rideMineResponseQuerySchema } from "../packages/contracts/src/ride-request-responses.js";
 import {
   RidePolicyError,
   assertDriverCanReceivePassenger,
@@ -632,4 +634,13 @@ test("Ride meeting point visibility is limited to driver and accepted passenger"
     }),
     false,
   );
+});
+
+test("My Rides reads accept only the existing active selection filter", () => {
+  for (const schema of [rideMineQuerySchema, rideMineResponseQuerySchema]) {
+    assert.equal(schema.parse({}).selection, undefined);
+    assert.equal(schema.parse({ selection: "active" }).selection, "active");
+    assert.equal(schema.safeParse({ selection: "all" }).success, false);
+    assert.equal(schema.safeParse({ selection: ["active"] }).success, false);
+  }
 });

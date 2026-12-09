@@ -65,11 +65,15 @@ export type RideMineQuery = {
   readonly offerCursor?: string;
   readonly requestCursor?: string;
   readonly participationCursor?: string;
+  /** Only live accepted Rides (a MATCHED driver-selection Request). */
+  readonly selection?: "active";
 };
 
 export type RideMineResponseQuery = {
   readonly limit?: number;
   readonly responseCursor?: string;
+  /** Only this driver's live accepted Rides. */
+  readonly selection?: "active";
 };
 
 export type RideVehiclePhotoMetadata = {
@@ -96,6 +100,7 @@ function minePath(query: RideMineQuery = {}): string {
   if (query.offerCursor) params.set("offerCursor", query.offerCursor);
   if (query.requestCursor) params.set("requestCursor", query.requestCursor);
   if (query.participationCursor) params.set("participationCursor", query.participationCursor);
+  if (query.selection) params.set("selection", query.selection);
   return ridePath(`/mine?${params.toString()}`);
 }
 
@@ -378,6 +383,7 @@ export function createRideApi(transport: HoomaTransport) {
     getMyRequestResponses: (query: RideMineResponseQuery = {}) => {
       const params = new URLSearchParams({ limit: String(query.limit ?? 20) });
       if (query.responseCursor) params.set("responseCursor", query.responseCursor);
+      if (query.selection) params.set("selection", query.selection);
       return request<RideMineResponseList>(
         transport,
         ridePath(`/mine/responses?${params.toString()}`),

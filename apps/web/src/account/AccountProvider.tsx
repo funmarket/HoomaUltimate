@@ -1,6 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { MeResponse } from "@hooma/contracts";
-import { createPlatformAdminApi, useHoomaFrontend, type ManagedTeam } from "@hooma/frontend";
+import {
+  createPlatformAdminApi,
+  HoomaIdentityScope,
+  useHoomaFrontend,
+  type ManagedTeam,
+} from "@hooma/frontend";
 
 type AccountState = {
   readonly me: MeResponse | null;
@@ -9,6 +22,8 @@ type AccountState = {
   readonly loading: boolean;
   readonly error: string;
   readonly refresh: () => Promise<boolean>;
+  /** The server ended the session: drop the account at once instead of waiting for the next read. */
+  readonly endSession: () => void;
 };
 
 const AccountContext = createContext<AccountState | null>(null);
@@ -22,11 +37,27 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Only the newest read may apply: a response that resolves after a newer read, a sign-out or an
+  // unmount describes an account that is no longer current and must not restore it.
+  const readSequence = useRef(0);
+  // Whose authority (managed teams, platform access) the state currently holds.
+  const authorityOwner = useRef<string | null>(null);
+
   async function refresh(): Promise<boolean> {
+    const read = ++readSequence.current;
+    const isCurrent = () => read === readSequence.current;
     setLoading(true);
     setError("");
     try {
       const currentUser = await api.identity.meOptional();
+      if (!isCurrent()) return true;
+      // Authority belongs to one account: a different identity starts without the previous one's
+      // teams or platform access until its own reads settle.
+      if (authorityOwner.current !== (currentUser?.id ?? null)) {
+        authorityOwner.current = currentUser?.id ?? null;
+        setManagedTeams([]);
+        setHasPlatformControlAccess(false);
+      }
       setMe(currentUser);
       if (!currentUser) {
         setManagedTeams([]);
@@ -38,37 +69,56 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
           api.teams.managed(),
           platformAdmin.access(),
         ]);
+        if (!isCurrent()) return true;
         setManagedTeams(teams);
         setHasPlatformControlAccess(
           platformAccess.isPlatformOwner || platformAccess.managerCapabilities.length > 0,
         );
       } catch (reason) {
+        if (!isCurrent()) return true;
         setManagedTeams([]);
         setHasPlatformControlAccess(currentUser.platformRoles.includes("PLATFORM_ADMIN"));
         setError(reason instanceof Error ? reason.message : "Unable to load account authority");
       }
       return true;
     } catch (reason) {
+      if (!isCurrent()) return true;
       setMe(null);
       setManagedTeams([]);
       setHasPlatformControlAccess(false);
       setError(reason instanceof Error ? reason.message : "Unable to load account state");
       return false;
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
+  }
+
+  function endSession() {
+    readSequence.current++;
+    authorityOwner.current = null;
+    setLoading(false);
+    setMe(null);
+    setManagedTeams([]);
+    setHasPlatformControlAccess(false);
   }
 
   useEffect(() => {
     void refresh();
+    return () => {
+      readSequence.current++;
+    };
   }, [api, platformAdmin]);
 
   const value = useMemo<AccountState>(
-    () => ({ me, managedTeams, hasPlatformControlAccess, loading, error, refresh }),
+    () => ({ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession }),
     [me, managedTeams, hasPlatformControlAccess, loading, error],
   );
 
-  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
+  return (
+    <AccountContext.Provider value={value}>
+      <HoomaIdentityScope accountId={me?.id ?? null}>{children}</HoomaIdentityScope>
+    </AccountContext.Provider>
+  );
 }
 
 export function useAccount(): AccountState {

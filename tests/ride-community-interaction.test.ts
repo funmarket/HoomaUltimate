@@ -51,10 +51,10 @@ test("community Ride interaction returns canonical requester presentation", asyn
   assert.equal(result.isRequester, false);
 });
 
-test("community Ride interaction prevents Whistling yourself", async () => {
+test("community Ride interaction lets the owner post on their own public board", async () => {
   const service = serviceFor({ requesterUserId: "viewer-1" });
   const result = await service.getRequestInteraction("viewer-1", "community-1", "request-1");
-  assert.equal(result.canWhistle, false);
+  assert.equal(result.canWhistle, true);
   assert.equal(result.isRequester, true);
 });
 

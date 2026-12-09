@@ -39,13 +39,13 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
     /\.pitch-owner-calendar__slot--reserved-unpaid[\s\S]*?--app-warning/,
   );
   assert.match(calendarStyles, /\.pitch-owner-calendar__slot--blocked[\s\S]*?--app-text-secondary/);
-  assert.match(theme, /:root\[data-theme="light"\][\s\S]*?--app-positive:\s*#15803d/);
+  assert.match(theme, /:root\[data-theme="light"\][\s\S]*?--app-positive:\s*#008047/);
   assert.match(
     theme,
     /:root\[data-appearance="system"\]\[data-theme="dark"\][\s\S]*?--app-positive:\s*#a3e635/,
   );
   assert.match(theme, /--app-warning:\s*#c2410c/);
-  assert.match(theme, /--app-danger:\s*#dc2626/);
+  assert.match(theme, /--app-danger:\s*#c62828/);
   assert.match(theme, /--app-warning:\s*#ff913d/);
   assert.match(theme, /--app-danger:\s*#ff6b61/);
 });

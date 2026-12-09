@@ -119,7 +119,10 @@ export class WhistleService {
         action === "post"
           ? await this.rides.requireWhistlePost(userId, contextId)
           : await this.rides.requireWhistleRead(userId, contextId);
-      return { notificationRecipientUserId: authorization.ownerUserId };
+      // The owner posting on their own board has nobody to notify: no self-notification.
+      return authorization.ownerUserId === userId
+        ? {}
+        : { notificationRecipientUserId: authorization.ownerUserId };
     }
     if (contextType === "RIDE_PARTICIPATION") {
       if (!this.rides) {
