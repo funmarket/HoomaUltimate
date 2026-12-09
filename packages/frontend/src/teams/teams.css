@@ -568,3 +568,34 @@
 .teams-page .teams-member-surface:is(.panel, .member-gate) {
   box-shadow: none;
 }
+.team-game-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.team-game-actions .hooma-action {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.team-match__facts {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.team-match__thread {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.team-match__form {
+  display: grid;
+  gap: 8px;
+}
+.team-match__form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

@@ -685,6 +685,7 @@ Current foundation requirements include:
 - accepted challenge produces/associates one canonical TeamGame;
 - leader coordination appears only under its accepted-match authorization rules;
 - public Game data never leaks private leader conversation.
+- an accepted challenge's saved match opens from Teams Games and from Coach Control `Open` (`/teams/games/:gameId`, `/teams/challenges/:challengeId` resolving to it) for either authorized coaching side; opening or reloading only reads the existing TeamGame, shows both Teams, scheduling (TBA when unscheduled), venue and status, and shows leader coordination only to staff authorized for it. Match-specific lineups, readiness enforcement and unpublished opponent lineups are not part of this surface.
 
 ---
 
