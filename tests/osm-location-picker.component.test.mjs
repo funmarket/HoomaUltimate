@@ -439,8 +439,18 @@ test("Pick Me Up detail shows the owner pickup on a tile-free map and removes it
   );
   try {
     await view.findByText("Private pickup: Private address");
-    await view.findByRole("region", { name: "Map showing Private pickup point" });
-    const privateMap = maps.at(-1);
+    const pickupRegion = await view.findByRole("region", {
+      name: "Map showing Private pickup point",
+    });
+    // The region can render before the deferred viewer's map initialization effect.
+    // Bind to its own live renderer, not an earlier picker's entry in the shared harness.
+    const privateMap = await waitFor(() => {
+      const map = maps.find(
+        (candidate) => candidate.getContainer() === pickupRegion && !candidate.removed,
+      );
+      assert.ok(map, "Private pickup renderer must be initialized");
+      return map;
+    });
     assert.deepEqual(privateMap.options.center, [10, 36]);
     assert.deepEqual(privateMap.options.style.sources, {});
     assert.ok(requestedUrls.some((url) => url.endsWith("/api/v1/rides/requests/request-1/manage")));
