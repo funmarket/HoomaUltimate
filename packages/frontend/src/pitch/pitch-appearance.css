@@ -44,7 +44,7 @@
 }
 :root[data-theme="light"] .pitch-source-tab {
   border-color: var(--app-outline);
-  background: var(--app-subtle);
+  background: #e2f8ea;
   color: var(--app-text);
 }
 :root[data-theme="light"]
@@ -96,7 +96,7 @@
 }
 
 :root[data-theme="light"] .pitch-payment-receipt-action .button--secondary:not(:disabled) {
-  border-color: var(--hooma-palette-orange);
+  border-color: var(--app-warning);
   background: var(--hooma-palette-orange);
   color: #0b0b0b;
 }
