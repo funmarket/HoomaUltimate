@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { PitchPublicCalendarMonth, PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { CalendarIcon, UsersIcon } from "../ui/HoomaIcons";
@@ -6,27 +7,67 @@ import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
 import { PitchPublicCalendarDaySchedule } from "./PitchPublicCalendarDaySchedule";
+import { PitchReservationSheet } from "./PitchReservationSheet";
+import {
+  pitchReservationTargetFromCalendarSlot,
+  pitchReservationTargetKey,
+} from "./pitch-reservation-target";
+import { usePitchReservation } from "./usePitchReservation";
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
   shiftPitchCalendarMonth,
 } from "./pitch-calendar-time";
 
+const VENUE_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
 export function PitchPlaceAvailability({
   placeId,
+  placeName,
+  placePhone,
   resources = [],
   timeZone = null,
 }: {
   readonly placeId: string;
+  readonly placeName: string;
+  readonly placePhone?: string | null;
   readonly resources?: readonly { readonly resourceId: string; readonly name: string }[];
   readonly timeZone?: string | null;
 }) {
-  const { transport } = useHoomaFrontend();
+  const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
+  const [searchParams, setSearchParams] = useSearchParams();
   const today = pitchCalendarToday(timeZone);
-  const [date, setDate] = useState(today);
-  const [month, setMonth] = useState(() => pitchCalendarMonth(today));
-  const [resourceId, setResourceId] = useState(resources[0]?.resourceId ?? "");
+  // A guest who signed in to reserve returns with the booking intent in the URL; restore that
+  // field and date so the same time is on screen again.
+  const returnedDate = searchParams.get("date");
+  const returnedResourceId = searchParams.get("bookResource");
+  const [date, setDate] = useState(
+    returnedDate && VENUE_DATE.test(returnedDate) && returnedDate >= today ? returnedDate : today,
+  );
+  const [month, setMonth] = useState(() => pitchCalendarMonth(date));
+  const [resourceId, setResourceId] = useState(
+    resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
+      resources[0]?.resourceId ??
+      "",
+  );
+  const reservationFlow = usePitchReservation({
+    hoomaApi,
+    api,
+    protectedError,
+    searchParams,
+    setSearchParams,
+    contextFor: (params) =>
+      JSON.stringify([
+        placeId,
+        params.get("bookResource"),
+        params.get("bookStartsAt"),
+        params.get("bookPaymentMethod"),
+      ]),
+    extraIntentParams: () => ({ date }),
+    loadStoredAttempts: false,
+  });
+  const { reservation } = reservationFlow;
   const [monthData, setMonthData] = useState<PitchPublicCalendarMonth | null>(null);
   const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
@@ -178,13 +219,40 @@ export function PitchPlaceAvailability({
         ) : (
           <PitchPublicCalendarDaySchedule
             key={`${resourceId}:${date}`}
-            placeId={placeId}
             schedule={visibleDayData}
             loading={loadingDay}
+            onReserve={(slot) => {
+              const resource = resources.find((item) => item.resourceId === resourceId);
+              if (!resource) return;
+              void reservationFlow.open(
+                pitchReservationTargetFromCalendarSlot(
+                  { placeId, placeName, ...(placePhone !== undefined ? { placePhone } : {}) },
+                  { resourceId, resourceName: resource.name },
+                  slot,
+                ),
+              );
+            }}
           />
         )}
       </section>
       <PitchAvailabilityWatchForm placeId={placeId} resources={resources} timeZone={timeZone} />
+      {reservation ? (
+        <PitchReservationSheet
+          target={reservation.target}
+          quote={reservation.quote}
+          placePhone={reservationFlow.placePhone}
+          paymentMethod={reservationFlow.paymentMethod}
+          onPaymentMethodChange={reservationFlow.setPaymentMethod}
+          onConfirm={(method) => void reservationFlow.confirm(method)}
+          onClose={reservationFlow.close}
+          confirming={
+            reservation.quote !== null &&
+            reservationFlow.pendingSlot === pitchReservationTargetKey(reservation.target)
+          }
+          error={reservationFlow.error}
+          notice={reservationFlow.notice}
+        />
+      ) : null}
     </section>
   );
 }

@@ -138,8 +138,9 @@ test("booking recovery checks the original idempotent request before quote chang
     assert.equal(bookingRequests[0]?.idempotencyKey, recoveryAttempt.idempotencyKey);
     assert.equal(bookingRequests[0]?.expectedAmountMinor, undefined);
     assert.equal(bookingRequests[0]?.expectedCurrency, undefined);
-    assert.ok(await page.view.findByText("Your reservation is confirmed or already recorded."));
-    assert.ok(page.view.getByRole("link", { name: "View reservation details" }));
+    await page.waitFor(() =>
+      assert.match(page.dom.window.location.pathname, /^\/pitch\/bookings\//),
+    );
   } finally {
     page.cleanup();
   }

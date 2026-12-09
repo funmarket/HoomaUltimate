@@ -66,6 +66,7 @@ test("Telegram facade serves the shared HOOMA frontend while the shared runtime 
   assert.match(backButton, /button\.show\(\)/);
   assert.match(backButton, /button\.hide\(\)/);
   assert.match(backButton, /button\.onClick\(goBack\)/);
+  assert.match(backButton, /dismissTopDismissibleLayer\(\)/);
   assert.match(backButton, /button\.offClick\(goBack\)/);
   assert.match(shell, /useEffect\(\(\) => runtime\.connect\(\), \[runtime\]\)/);
   assert.match(shell, /useTelegramBackButton\(runtime\)/);

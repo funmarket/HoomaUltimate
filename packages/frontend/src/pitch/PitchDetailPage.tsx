@@ -348,6 +348,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <div className="hooma-lane--content">
         <PitchPlaceAvailability
           placeId={place.id}
+          placeName={place.name}
+          placePhone={place.phone ?? null}
           timeZone={place.timezone}
           resources={
             currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({

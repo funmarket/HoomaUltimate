@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import {
   createPitchBookingShareUrl,
+  isPitchBookedNavigationState,
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
 import { formatPitchHourlyRate } from "./pricing";
+
+function securedMessage(booking: PitchBookingReadItem): string {
+  if (booking.paymentStatus === "PAID") return "The venue owner has confirmed your payment.";
+  if (booking.paymentStatus === "UNPAID") {
+    return "Your reservation is unpaid for now. The venue owner confirms it after receiving your payment.";
+  }
+  return "This free reservation is confirmed.";
+}
 
 function bookingStatus(booking: PitchBookingReadItem): string {
   if (booking.status === "CANCELLED") return "Cancelled";
@@ -22,6 +31,7 @@ function bookingStatus(booking: PitchBookingReadItem): string {
 export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
+  const justBooked = isPitchBookedNavigationState(useLocation().state, bookingId);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,6 +48,11 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
       setLoading(false);
     }
   }, [api, bookingId, protectedError]);
+
+  async function retryLoad() {
+    setLoading(true);
+    await loadBooking();
+  }
 
   async function shareBooking() {
     if (!booking) return;
@@ -109,14 +124,45 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   return (
     <div className="hooma-lane--content">
       <section className="pitch-booking-detail-page">
-        <Link className="pitch-back-link" to="/pitch/bookings">
-          ← My bookings
-        </Link>
+        {justBooked ? (
+          <Link className="pitch-back-link" to="/pitch">
+            ‹ Pitch
+          </Link>
+        ) : (
+          <Link className="pitch-back-link" to="/pitch/bookings">
+            ← My bookings
+          </Link>
+        )}
         {loading ? <p role="status">Loading booking details…</p> : null}
-        {error ? (
+        {error && justBooked ? (
+          // The reservation was created; only reading it back failed. Never read as a failed
+          // booking, and never invite a second attempt.
+          <div className="pitch-booking-secured" role="status">
+            <strong>SPOT Secured</strong>
+            <p>
+              Your reservation was saved. We could not load its details just now, so there is no
+              need to reserve again.
+            </p>
+            <div className="pitch-booking-secured__actions">
+              <button type="button" onClick={() => void retryLoad()}>
+                Load reservation details
+              </button>
+              <Link to="/pitch/bookings">My bookings</Link>
+            </div>
+          </div>
+        ) : error ? (
           <div className="pitch-booking-detail-page__unavailable" role="alert">
             <h1>Booking unavailable</h1>
             <p>{error}</p>
+          </div>
+        ) : null}
+        {booking &&
+        justBooked &&
+        booking.viewerRole === "CUSTOMER" &&
+        booking.status === "ACTIVE" ? (
+          <div className="pitch-booking-secured" role="status">
+            <strong>SPOT Secured</strong>
+            <p>{securedMessage(booking)}</p>
           </div>
         ) : null}
         {booking ? (

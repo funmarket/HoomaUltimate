@@ -36,18 +36,6 @@
   margin-top: 4px;
 }
 
-.pitch-availability-card__book-link {
-  display: inline-flex;
-  min-height: var(--hooma-ui-touch-target);
-  align-items: center;
-  padding: 10px 14px;
-  border: 1px solid var(--hooma-ui-accent);
-  border-radius: var(--hooma-ui-radius-control);
-  color: var(--hooma-ui-accent);
-  font-weight: 800;
-  text-decoration: none;
-}
-
 .pitch-owner-calendar__price {
   display: grid;
   gap: 2px;
@@ -217,6 +205,7 @@
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .pitch-public-day-slot__reserve:hover {
