@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type * as ReactTypes from "react";
 
 async function installDom() {
   const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
@@ -31,7 +32,7 @@ async function installDom() {
   };
 }
 
-async function mount(element: (react: typeof import("react")) => unknown) {
+async function mount(element: (react: typeof ReactTypes) => unknown) {
   const environment = await installDom();
   const testing = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
