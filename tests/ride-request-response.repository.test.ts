@@ -211,3 +211,25 @@ test("a driver's history link needs an authorized Community context and never gu
     ["/rides/requests/global", null, null],
   );
 });
+
+test("the driver's active selection read keeps only this driver's accepted response on a MATCHED Request", async () => {
+  const wheres: Array<Record<string, unknown>> = [];
+  const db = {
+    rideRequestDriverResponse: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        wheres.push(args.where);
+        return [];
+      },
+    },
+  };
+  const repository = new PrismaRideRequestResponseRepository(db as unknown as PrismaClient);
+  await repository.listForDriver("driver-1", { limit: 20 });
+  await repository.listForDriver("driver-1", { limit: 20, selection: "active" });
+  assert.deepEqual(wheres[0], { driverUserId: "driver-1" });
+  // Scoped to the actor in the same query, so another driver's selection can never be returned.
+  assert.deepEqual(wheres[1], {
+    driverUserId: "driver-1",
+    status: "ACCEPTED",
+    rideRequest: { status: "MATCHED" },
+  });
+});

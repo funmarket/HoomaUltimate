@@ -1663,6 +1663,14 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
     if (url.pathname.endsWith("/rides/mine/responses")) {
       return Response.json({ items: [], nextCursor: null });
     }
+    if (url.pathname.endsWith("/rides/mine") && url.searchParams.get("selection") === "active") {
+      // The Active Ride entry point; not one of the page reads this test counts.
+      return Response.json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
+    }
     if (url.pathname.endsWith("/rides/mine")) {
       const offerCursor = url.searchParams.get("offerCursor");
       if (offerCursor) {
@@ -1712,21 +1720,24 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
     ),
   );
   try {
-    await waitFor(() => assert.ok(view.getByText("Mine request")));
-    fireEvent.click(view.getAllByText("Load more Ride history")[0]);
+    await waitFor(() => assert.ok(view.getByText("mine-offer-one")));
+    fireEvent.click(view.getByText("Load more Ride history"));
     await offerCursorStarted;
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.equal(offerCursorReads, 2));
     await waitFor(() =>
-      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 3),
+      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 2),
     );
     assert.ok(view.getByText("mine-offer-one"));
     assert.ok(view.getByText("mine-offer-two"));
     releaseOfferCursor();
     await waitFor(() =>
-      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 3),
+      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 2),
     );
+    // The request category keeps its refreshed lifecycle state without being reloaded on selection.
+    fireEvent.click(view.getByRole("tab", { name: /My Requests/ }));
     assert.ok(view.getByText("Mine request"));
+    assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 1);
     assert.equal(view.queryByText("Edit request"), null);
   } finally {
     releaseOfferCursor();

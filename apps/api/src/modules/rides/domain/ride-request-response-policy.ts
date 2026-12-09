@@ -28,15 +28,3 @@ export function canTransitionRideRequestResponseStatus(
 ): boolean {
   return rideRequestResponseTransitions[from].includes(to);
 }
-
-/**
- * The selected driver of a Request is live from acceptance until the owner fulfils or cancels it:
- * the response is ACCEPTED and the Request is still MATCHED. No clock term applies. Only this state
- * keeps a Request past its original expiry; it never reopens discovery or further acceptance.
- */
-export function isSelectedResponseLive(input: {
-  readonly responseStatus: RideRequestResponseStatus;
-  readonly requestStatus: string;
-}): boolean {
-  return input.responseStatus === "ACCEPTED" && input.requestStatus === "MATCHED";
-}

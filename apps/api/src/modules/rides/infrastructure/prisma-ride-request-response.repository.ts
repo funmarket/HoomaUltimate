@@ -1,3 +1,5 @@
+import { createRideEligibility } from "@hooma/database";
+import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type { PrismaClient } from "@hooma/database";
 import type {
   RideMineResponseList,
@@ -17,7 +19,6 @@ import { assertRideRequestStatusTransition } from "../domain/ride-policy.js";
 import {
   canTransitionRideRequestResponseStatus,
   isDriverSelectionRequest,
-  isSelectedResponseLive,
 } from "../domain/ride-request-response-policy.js";
 import {
   lockRideRequest,
@@ -83,27 +84,11 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     readonly responseId: string;
     readonly viewerUserId: string;
   }): Promise<boolean> {
-    const row = await this.db.rideRequestDriverResponse.findUnique({
-      where: { id: input.responseId },
-      select: {
-        status: true,
-        driverUserId: true,
-        rideRequest: { select: { status: true, requesterUserId: true } },
-      },
-    });
-    if (
-      !row ||
-      !isSelectedResponseLive({
-        responseStatus: row.status,
-        requestStatus: row.rideRequest.status,
-      })
-    ) {
-      return false;
-    }
-    return (
-      input.viewerUserId === row.driverUserId ||
-      input.viewerUserId === row.rideRequest.requesterUserId
+    const counterpart = await createRideEligibility(this.db).resolveLiveSelectedCounterpart(
+      input.responseId,
+      input.viewerUserId,
     );
+    return counterpart !== null;
   }
 
   async getForDriver(
@@ -147,7 +132,13 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
     query: RideMineResponseListQuery,
   ): Promise<RideMineResponseList> {
     const rows = await this.db.rideRequestDriverResponse.findMany({
-      where: { driverUserId },
+      where: {
+        driverUserId,
+        // A live selection: this driver's response accepted on a still MATCHED Request.
+        ...(query.selection === "active"
+          ? { status: "ACCEPTED" as const, rideRequest: { status: "MATCHED" as const } }
+          : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: query.limit + 1,
       ...(query.responseCursor ? { cursor: { id: query.responseCursor }, skip: 1 } : {}),

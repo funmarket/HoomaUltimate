@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { Prisma, createRideEligibility, type PrismaClient } from "@hooma/database";
 import { cashCurrencySchema } from "@hooma/contracts/money";
 import type {
   PublicRideOffer,
@@ -850,7 +850,16 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     input: RideMineListQuery,
   ): Promise<RideRequestForOwnerList> {
     const rows = await this.db.rideRequest.findMany({
-      where: { requesterUserId },
+      where: {
+        requesterUserId,
+        // A live selection is a MATCHED driver-selection Request (see isSelectedResponseLive).
+        ...(input.selection === "active"
+          ? {
+              status: "MATCHED" as const,
+              OR: [{ matchDayLeg: { not: null } }, { endpointPolicy: { not: null } }],
+            }
+          : {}),
+      },
       orderBy: [{ desiredDepartureAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.requestCursor ? { cursor: { id: input.requestCursor }, skip: 1 } : {}),
@@ -918,11 +927,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     readonly viewerUserId: string;
     readonly rideRequestId: string;
   }) {
-    const row = await this.db.rideRequest.findFirst({
-      where: communityRequestAudienceWhere(input),
-      select: { requesterUserId: true },
-    });
-    return row ? { requesterUserId: row.requesterUserId } : null;
+    const authorization = await createRideEligibility(this.db).authorizePublicOpenRequestActor(
+      input.rideRequestId,
+      input.viewerUserId,
+    );
+    return authorization ? { requesterUserId: authorization.ownerUserId } : null;
   }
 
   async getForRequester(
