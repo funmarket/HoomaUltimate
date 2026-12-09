@@ -36,7 +36,10 @@ export function createPitchBookingEventCancelHandler(database: PrismaClient): Ou
         select: { id: true, status: true, createdByUserId: true },
       });
       if (!current || current.status !== "PUBLISHED") return;
-      await tx.event.update({ where: { id: current.id }, data: { status: "CANCELLED" } });
+      await tx.event.update({
+        where: { id: current.id },
+        data: { status: "CANCELLED", pitchBookingId: null },
+      });
       await tx.eventPlayerInvite.updateMany({
         where: { eventId: current.id, status: "PENDING" },
         data: { status: "CANCELLED", respondedAt: at },

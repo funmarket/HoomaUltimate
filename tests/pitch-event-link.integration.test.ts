@@ -220,10 +220,10 @@ test("cancelling the reservation cancels the game once and tells joined players 
     };
     await handler(delivery);
     await handler(delivery);
-    assert.equal(
-      (await db.event.findUniqueOrThrow({ where: { id: game.id } })).status,
-      "CANCELLED",
-    );
+    const cancelledGame = await db.event.findUniqueOrThrow({ where: { id: game.id } });
+    assert.equal(cancelledGame.status, "CANCELLED");
+    // Same end state as an organiser cancel: the link is released, so there is one cancel semantics.
+    assert.equal(cancelledGame.pitchBookingId, null);
     const notes = await db.userNotification.findMany({
       where: { type: "EVENT_CANCELLED_PITCH_BOOKING", contextId: game.id },
     });
