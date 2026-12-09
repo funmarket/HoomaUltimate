@@ -88,9 +88,9 @@ test("a failed sign out keeps the account signed in, says so, and can be retried
 
     fireEvent.click(await openMenu());
     const alert = await view.findByRole("alert");
-    assert.match(alert.textContent ?? "", /still signed in/i);
+    assert.match(alert.textContent ?? "", /couldn.t confirm your sign-out/i);
     assert.equal(logouts, 1);
-    // The account was not reset: the member is still shown and no sign-out navigation happened.
+    // Local account state is untouched until a logout is confirmed.
     assert.ok(view.getByRole("button", { name: /Member A/ }));
 
     // Retrying succeeds, clears the message and ends the session.

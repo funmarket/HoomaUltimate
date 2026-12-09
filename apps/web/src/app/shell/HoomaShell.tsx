@@ -64,11 +64,10 @@ export function HoomaShell({
     try {
       await api.identity.logout();
     } catch {
-      // The server session is only ended on confirmed success; keep the local
-      // account state so the person is not shown as signed out while still signed in.
-      setSignOutError(
-        "Sign out did not complete. You are still signed in. Try again from the account menu.",
-      );
+      // A failed response does not prove the server kept the session (the request may have
+      // committed before the response was lost). Reset local account state only on a
+      // confirmed logout, and let the person retry.
+      setSignOutError("We couldn't confirm your sign-out. Please try again.");
       return;
     }
     endSession();
