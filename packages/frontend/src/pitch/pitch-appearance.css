@@ -30,7 +30,7 @@
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  button:where(:not(.primary, .hooma-outline-control)) {
+  button:where(:not(.primary, .hooma-outline-control, .pitch-source-tab)) {
   border-color: var(--app-outline);
   background: var(--app-subtle);
   color: var(--app-text-strong);
@@ -44,7 +44,7 @@
 }
 :root[data-theme="light"] .pitch-source-tab {
   border-color: var(--app-outline);
-  background: var(--app-subtle);
+  background: color-mix(in srgb, var(--app-positive) 12%, white);
   color: var(--app-text);
 }
 :root[data-theme="light"]

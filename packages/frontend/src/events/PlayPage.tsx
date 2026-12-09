@@ -370,6 +370,7 @@ export function PlayPage() {
             type="button"
             role="tab"
             aria-selected={activeView === "games"}
+            data-light-tab="sport"
             onClick={() => setActiveView("games")}
           >
             Games
@@ -379,6 +380,7 @@ export function PlayPage() {
             type="button"
             role="tab"
             aria-selected={activeView === "players"}
+            data-light-tab="people"
             onClick={() => setActiveView("players")}
           >
             Players
@@ -388,6 +390,7 @@ export function PlayPage() {
             type="button"
             role="tab"
             aria-selected={activeView === "requests"}
+            data-light-tab="management"
             onClick={() => setActiveView("requests")}
           >
             Requests
@@ -397,6 +400,7 @@ export function PlayPage() {
             type="button"
             role="tab"
             aria-selected={activeView === "mine"}
+            data-light-tab="neutral"
             onClick={() => setActiveView("mine")}
           >
             Mine
@@ -525,6 +529,7 @@ export function PlayPage() {
                       className="play-action play-action--danger"
                       type="button"
                       disabled={saving}
+                      data-light-action="danger"
                       onClick={() => void removeListing()}
                     >
                       Remove
@@ -779,6 +784,7 @@ export function PlayPage() {
                           className="play-action play-action--danger"
                           type="button"
                           disabled={saving}
+                          data-light-action="danger"
                           onClick={() => void removeListing()}
                         >
                           Remove

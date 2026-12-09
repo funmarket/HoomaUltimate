@@ -93,6 +93,7 @@ export function EventInvitesPanel() {
                 type="button"
                 className="button secondary"
                 disabled={busyInviteId === invite.id}
+                data-light-action="danger"
                 onClick={() => void decline(invite)}
               >
                 Decline

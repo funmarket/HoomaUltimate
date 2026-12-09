@@ -346,6 +346,7 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
                   <button
                     className="ride-button"
                     disabled={busy}
+                    data-light-action="danger"
                     onClick={() => void update("cancel")}
                   >
                     Cancel request

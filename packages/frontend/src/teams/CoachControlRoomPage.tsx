@@ -439,7 +439,9 @@ function CreateChallengeCard({
           Message
           <textarea name="message" rows={3} />
         </label>
-        <button type="submit">Send challenge</button>
+        <button type="submit" data-light-action="challenge">
+          Send challenge
+        </button>
       </form>
       {managedTeams.length > 1 ? (
         <small>Managed Teams cannot challenge themselves; the server enforces that rule.</small>
@@ -473,6 +475,7 @@ function ChallengeBoard({
                 challenge.status === "PENDING" ? (
                   <>
                     <button
+                      data-light-action="positive"
                       type="button"
                       onClick={() =>
                         void onRun(
@@ -485,6 +488,7 @@ function ChallengeBoard({
                       Accept
                     </button>
                     <button
+                      data-light-action="danger"
                       type="button"
                       onClick={() =>
                         void onRun(
@@ -511,6 +515,7 @@ function ChallengeBoard({
               actions={
                 challenge.status === "PENDING" ? (
                   <button
+                    data-light-action="danger"
                     type="button"
                     onClick={() =>
                       void onRun(

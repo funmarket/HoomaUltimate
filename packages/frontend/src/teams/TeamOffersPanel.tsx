@@ -98,6 +98,7 @@ export function TeamOffersPanel({ onAccepted }: { onAccepted?: () => void | Prom
                 type="button"
                 className="button secondary"
                 disabled={busyOfferId === offer.id}
+                data-light-action="danger"
                 onClick={() => void decline(offer)}
               >
                 Decline

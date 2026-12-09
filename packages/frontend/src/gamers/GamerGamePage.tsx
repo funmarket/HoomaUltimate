@@ -496,6 +496,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                           className="button"
                           type="button"
                           disabled={actionId === challenge.id}
+                          data-light-action="positive"
                           onClick={() => void updateChallenge(challenge, "accept")}
                         >
                           {isGamer ? "Accept" : "Rejoin & Accept"}
@@ -504,6 +505,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                           className="button secondary"
                           type="button"
                           disabled={actionId === challenge.id}
+                          data-light-action="danger"
                           onClick={() => void updateChallenge(challenge, "decline")}
                         >
                           Reject
@@ -514,6 +516,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                         className="button secondary"
                         type="button"
                         disabled={actionId === challenge.id}
+                        data-light-action="danger"
                         onClick={() => void updateChallenge(challenge, "cancel")}
                       >
                         Cancel challenge
