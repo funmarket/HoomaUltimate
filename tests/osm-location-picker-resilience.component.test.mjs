@@ -73,6 +73,35 @@ const { RidePrivateLocationSelector } =
 const { RideDestinationFields } =
   await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
 const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+test("GPS action is offered only once the device-location session exists", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const props = { initial: null, searchLocations: async () => [], onConfirm() {}, onCancel() {} };
+  // Server rendering runs no effects, so no session exists yet.
+  const before = new dom.window.DOMParser().parseFromString(
+    renderToStaticMarkup(React.createElement(OsmLocationPicker, props)),
+    "text/html",
+  );
+  const unready = [...before.querySelectorAll("button")].find(
+    (button) => button.textContent === "Use current location",
+  );
+  assert.equal(unready?.disabled, true);
+
+  const requests = [];
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: (_done, _fail, options) => requests.push(options) },
+  });
+  const view = render(React.createElement(OsmLocationPicker, props));
+  try {
+    const action = view.getByRole("button", { name: "Use current location" });
+    await waitFor(() => assert.equal(action.disabled, false));
+    fireEvent.click(action);
+    assert.equal(requests.length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => (resolve = done));
