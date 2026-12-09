@@ -100,3 +100,5 @@ export * from "./whistle/WhistleComposer";
 export * from "./whistle/useWhistleConversation";
 
 export * from "./user-photo";
+
+export { DeviceLocationPermissionControl } from "./maps/device/DeviceLocationPermissionControl";

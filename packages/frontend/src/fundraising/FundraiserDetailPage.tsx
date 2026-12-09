@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import type {
   FundraiserCampaign,
@@ -37,6 +37,7 @@ export function FundraiserDetailPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const contributionAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const [method, setMethod] = useState<"CASH" | "CRYPTO">("CASH");
   const [amount, setAmount] = useState("");
   const [visibility, setVisibility] = useState<"PUBLIC" | "ANONYMOUS">("ANONYMOUS");
@@ -131,19 +132,37 @@ export function FundraiserDetailPage() {
     }
     setBusy(true);
     setError("");
+    const input = {
+      method,
+      amountMinor,
+      visibility,
+      cryptoReference: method === "CRYPTO" ? cryptoReference.trim() || null : null,
+    };
+    // One key per unchanged intent: a retry after a lost or failed response must replay the same
+    // request, not record a second contribution. A changed intent gets a new key.
+    const fingerprint = JSON.stringify(input);
+    if (contributionAttempt.current?.fingerprint !== fingerprint)
+      contributionAttempt.current = { fingerprint, key: crypto.randomUUID() };
     try {
       await fundraising.contribute(fundraiserId, {
-        method,
-        amountMinor,
-        visibility,
-        idempotencyKey: crypto.randomUUID(),
-        cryptoReference: method === "CRYPTO" ? cryptoReference.trim() || null : null,
+        ...input,
+        idempotencyKey: contributionAttempt.current.key,
       });
-      setAmount("");
-      setCryptoReference("");
-      await reload();
     } catch (reason) {
       setError(protectedError(reason, "Unable to record your contribution intent"));
+      setBusy(false);
+      return;
+    }
+    // Recorded: the next contribution is a new intent.
+    contributionAttempt.current = null;
+    setAmount("");
+    setCryptoReference("");
+    try {
+      await reload();
+    } catch {
+      setError(
+        "Your contribution intent was recorded, but this page could not refresh. Reload to see it.",
+      );
     } finally {
       setBusy(false);
     }
