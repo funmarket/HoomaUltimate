@@ -66,4 +66,18 @@ export function registerPitchShareTargetRoutes(
       ),
     ),
   );
+  const pinRoute = (action: "pinCard" | "unpinCard") =>
+    asyncHandler(async (request, response) => {
+      await mapPitchResourceError(() =>
+        shareTargets[action](
+          getAuth(request).userId,
+          pitchShareTargetTypeSchema.parse(String(request.params.targetType).toUpperCase()),
+          String(request.params.targetId),
+          String(request.params.cardId),
+        ),
+      );
+      response.status(204).end();
+    });
+  router.put("/share-targets/:targetType/:targetId/bookings/:cardId/pin", pinRoute("pinCard"));
+  router.delete("/share-targets/:targetType/:targetId/bookings/:cardId/pin", pinRoute("unpinCard"));
 }

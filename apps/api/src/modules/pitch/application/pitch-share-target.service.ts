@@ -12,6 +12,7 @@ import type {
 } from "./pitch-share-target.repository.js";
 
 const CARD_LIMIT = 50;
+const PIN_LIMIT = 3;
 
 export class PitchShareTargetService {
   constructor(
@@ -53,7 +54,58 @@ export class PitchShareTargetService {
     await this.requireMember(userId, { targetType, targetId });
     return {
       items: await this.repository.listCards(targetType, targetId, this.clock(), CARD_LIMIT),
+      canPin: await this.membership.canPin(userId, targetType, targetId),
     };
+  }
+
+  async pinCard(
+    userId: string,
+    targetType: PitchShareTargetType,
+    targetId: string,
+    cardId: string,
+  ): Promise<void> {
+    await this.requirePinner(userId, targetType, targetId);
+    const outcome = await this.repository.pinCard({
+      cardId,
+      targetType,
+      targetId,
+      now: this.clock(),
+      limit: PIN_LIMIT,
+    });
+    if (outcome === "NOT_FOUND") {
+      throw new PitchBookingError(404, "PITCH_CARD_NOT_FOUND", "Booked game not found");
+    }
+    if (outcome === "LIMIT") {
+      throw new PitchBookingError(
+        409,
+        "PITCH_PIN_LIMIT",
+        `A team can pin at most ${PIN_LIMIT} games; unpin one first`,
+      );
+    }
+  }
+
+  async unpinCard(
+    userId: string,
+    targetType: PitchShareTargetType,
+    targetId: string,
+    cardId: string,
+  ): Promise<void> {
+    await this.requirePinner(userId, targetType, targetId);
+    await this.repository.unpinCard(cardId, targetType, targetId);
+  }
+
+  private async requirePinner(
+    userId: string,
+    targetType: PitchShareTargetType,
+    targetId: string,
+  ): Promise<void> {
+    if (!(await this.membership.canPin(userId, targetType, targetId))) {
+      throw new PitchBookingError(
+        403,
+        "PITCH_PIN_NOT_ALLOWED",
+        "Only a team coach can pin games on the Team page",
+      );
+    }
   }
 
   private async requireOwnBooking(userId: string, bookingId: string) {

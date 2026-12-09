@@ -9,6 +9,7 @@ import { CommunityService } from "../apps/api/src/modules/communities/applicatio
 import { PrismaCommunityRepository } from "../apps/api/src/modules/communities/infrastructure/prisma-community.repository.js";
 import { PitchShareTargetService } from "../apps/api/src/modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { TeamService } from "../apps/api/src/modules/teams/application/team.service.js";
 import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
 
 const db = getDatabaseClient();
@@ -111,6 +112,13 @@ async function fixture() {
     athletes: new AthletesContentAuthorization(new PrismaAthletesRepository(db)),
     teams: {
       isActiveMember: (id, userId) => new PrismaTeamRepository(db).isActiveMember(id, userId),
+      canManageTeamEvents: (id, userId) =>
+        new TeamService(
+          new PrismaTeamRepository(db),
+          {} as never,
+          {} as never,
+          {} as never,
+        ).canManageTeamEvents(id, userId),
     },
   });
   const service = (now = "2030-03-01T00:00:00Z") =>
@@ -230,6 +238,80 @@ test("cards disappear when sharing stops, the reservation is cancelled, or the g
     await f.service().stopSharingWithGroup(f.booker.id, f.booking.id, team);
     assert.equal((await f.service().listGroupCards(f.mate.id, "TEAM", f.team.id)).items.length, 0);
   } finally {
+    await f.cleanup();
+  }
+});
+
+test("a team coach pins up to three upcoming games to the top of the Team page; others cannot pin", async () => {
+  const f = await fixture();
+  const extra: string[] = [];
+  try {
+    await db.teamResponsibilityAssignment.create({
+      data: { teamId: f.team.id, userId: f.booker.id, role: "COACH" },
+    });
+    const team = { targetType: "TEAM", targetId: f.team.id } as const;
+    await f.service().shareWithGroup(f.booker.id, f.booking.id, team);
+    const first = (await f.service().listGroupCards(f.mate.id, "TEAM", f.team.id)).items[0]!;
+    assert.equal(first.pinned, false);
+    assert.equal((await f.service().listGroupCards(f.mate.id, "TEAM", f.team.id)).canPin, false);
+    assert.equal((await f.service().listGroupCards(f.booker.id, "TEAM", f.team.id)).canPin, true);
+
+    await assert.rejects(
+      f.service().pinCard(f.mate.id, "TEAM", f.team.id, first.cardId),
+      code("PITCH_PIN_NOT_ALLOWED"),
+    );
+    await assert.rejects(
+      f.service().pinCard(f.booker.id, "COMMUNITY", f.community.id, first.cardId),
+      code("PITCH_PIN_NOT_ALLOWED"),
+      "only Team pages can pin",
+    );
+
+    // three more later reservations to hit the limit
+    for (let index = 0; index < 3; index++) {
+      const booking = await db.pitchBooking.create({
+        data: {
+          resourceId: f.booking.resourceId,
+          bookedByUserId: f.booker.id,
+          startsAt: new Date(`2030-03-0${5 + index}T09:00:00Z`),
+          endsAt: new Date(`2030-03-0${5 + index}T10:00:00Z`),
+          durationMinutes: 60,
+          quotedPriceMinor: 0,
+          quotedCurrency: "TND",
+          idempotencyKey: `0f1c2d3e-4a5b-4c6d-8e7f-0000000001${index}0`,
+          callbackPhone: "+21620123456",
+          confirmedAt: new Date("2030-02-01T00:00:00Z"),
+        },
+      });
+      extra.push(booking.id);
+      await f.service().shareWithGroup(f.booker.id, booking.id, team);
+    }
+    const ordered = (await f.service().listGroupCards(f.booker.id, "TEAM", f.team.id)).items;
+    assert.equal(ordered.length, 4);
+    // pin the latest, then two more
+    await f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[3]!.cardId);
+    await f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[3]!.cardId); // idempotent
+    await f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[2]!.cardId);
+    await f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[1]!.cardId);
+    await assert.rejects(
+      f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[0]!.cardId),
+      code("PITCH_PIN_LIMIT"),
+    );
+    const afterPins = (await f.service().listGroupCards(f.mate.id, "TEAM", f.team.id)).items;
+    assert.deepEqual(
+      afterPins.map((card) => card.pinned),
+      [true, true, true, false],
+      "pinned cards come first, soonest first",
+    );
+    await f.service().unpinCard(f.booker.id, "TEAM", f.team.id, ordered[3]!.cardId);
+    await f.service().pinCard(f.booker.id, "TEAM", f.team.id, ordered[0]!.cardId);
+    // a cancelled reservation drops its card and frees its pin
+    await db.pitchBooking.update({ where: { id: extra[0]! }, data: { status: "CANCELLED" } });
+    const live = (await f.service().listGroupCards(f.mate.id, "TEAM", f.team.id)).items;
+    assert.equal(live.length, 3);
+  } finally {
+    await db.pitchBookingShareTarget.deleteMany({ where: { bookingId: { in: extra } } });
+    await db.pitchBooking.deleteMany({ where: { id: { in: extra } } });
+    await db.teamResponsibilityAssignment.deleteMany({ where: { teamId: f.team.id } });
     await f.cleanup();
   }
 });

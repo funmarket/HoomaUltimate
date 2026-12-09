@@ -8,6 +8,7 @@ interface MemberAthletes {
 }
 interface MemberTeams {
   isActiveMember(teamId: string, userId: string): Promise<boolean>;
+  canManageTeamEvents(teamId: string, userId: string): Promise<boolean>;
 }
 
 async function attempt(check: () => Promise<void>): Promise<boolean> {
@@ -36,6 +37,9 @@ export function createPitchShareTargetMembership(deps: {
         return attempt(() => deps.athletes.requireMemberContent(userId, targetId));
       }
       return deps.teams.isActiveMember(targetId, userId);
+    },
+    async canPin(userId, targetType, targetId) {
+      return targetType === "TEAM" && (await deps.teams.canManageTeamEvents(targetId, userId));
     },
   };
 }

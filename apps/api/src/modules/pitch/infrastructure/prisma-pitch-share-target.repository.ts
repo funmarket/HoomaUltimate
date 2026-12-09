@@ -53,6 +53,49 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     });
   }
 
+  async pinCard(input: {
+    cardId: string;
+    targetType: PitchShareTarget["targetType"];
+    targetId: string;
+    now: Date;
+    limit: number;
+  }): Promise<"PINNED" | "LIMIT" | "NOT_FOUND"> {
+    return this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pitch-pin:${input.targetType}:${input.targetId}`}))`;
+      const live = {
+        targetType: input.targetType,
+        targetId: input.targetId,
+        booking: { status: "ACTIVE" as const, endsAt: { gt: input.now } },
+      };
+      const card = await tx.pitchBookingShareTarget.findFirst({
+        where: { id: input.cardId, ...live },
+        select: { pinnedAt: true },
+      });
+      if (!card) return "NOT_FOUND";
+      if (card.pinnedAt) return "PINNED";
+      const pinned = await tx.pitchBookingShareTarget.count({
+        where: { ...live, pinnedAt: { not: null } },
+      });
+      if (pinned >= input.limit) return "LIMIT";
+      await tx.pitchBookingShareTarget.update({
+        where: { id: input.cardId },
+        data: { pinnedAt: input.now },
+      });
+      return "PINNED";
+    });
+  }
+
+  async unpinCard(
+    cardId: string,
+    targetType: PitchShareTarget["targetType"],
+    targetId: string,
+  ): Promise<void> {
+    await this.db.pitchBookingShareTarget.updateMany({
+      where: { id: cardId, targetType, targetId },
+      data: { pinnedAt: null },
+    });
+  }
+
   async listCards(
     targetType: PitchShareTarget["targetType"],
     targetId: string,
@@ -65,10 +108,15 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         targetId,
         booking: { status: "ACTIVE", endsAt: { gt: now } },
       },
-      orderBy: [{ booking: { startsAt: "asc" } }, { id: "asc" }],
+      orderBy: [
+        { pinnedAt: { sort: "desc", nulls: "last" } },
+        { booking: { startsAt: "asc" } },
+        { id: "asc" },
+      ],
       take: limit,
       select: {
         id: true,
+        pinnedAt: true,
         createdBy: { select: { presentation: { select: { username: true, displayName: true } } } },
         booking: {
           select: {
@@ -92,7 +140,7 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         },
       },
     });
-    return rows.map(({ id, createdBy, booking }) => {
+    return rows.map(({ id, pinnedAt, createdBy, booking }) => {
       const place = booking.resource.pitchCapability.place;
       return {
         cardId: id,
@@ -107,6 +155,7 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         fieldName: booking.resource.name,
         format: booking.resource.format,
         playEventId: booking.playEvent?.status === "PUBLISHED" ? booking.playEvent.id : null,
+        pinned: pinnedAt !== null,
         sharedBy: {
           username: createdBy.presentation?.username ?? "",
           displayName: createdBy.presentation?.displayName ?? "",

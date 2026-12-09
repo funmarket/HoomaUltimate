@@ -289,6 +289,18 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings`,
       ),
+    pinGroupBookingCard: (targetType: PitchShareTargetType, targetId: string, cardId: string) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings/${encodeURIComponent(cardId)}/pin`,
+        { method: "PUT" },
+      ),
+    unpinGroupBookingCard: (targetType: PitchShareTargetType, targetId: string, cardId: string) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings/${encodeURIComponent(cardId)}/pin`,
+        { method: "DELETE" },
+      ),
     getSharedBooking: (token: string) =>
       request<PitchSharedBooking>(
         transport,

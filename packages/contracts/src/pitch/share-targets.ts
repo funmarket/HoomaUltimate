@@ -22,13 +22,17 @@ export type PitchBookingShareTargets = z.infer<typeof pitchBookingShareTargetsSc
 export const pitchGroupBookingCardSchema = pitchSharedBookingSchema
   .extend({
     cardId: z.string().min(1),
-    playEventId: z.string().nullable(),
+    pinned: z.boolean(),
     sharedBy: z.object({ username: z.string(), displayName: z.string() }).strict(),
   })
   .strict();
 export type PitchGroupBookingCard = z.infer<typeof pitchGroupBookingCardSchema>;
 
 export const pitchGroupBookingCardsSchema = z
-  .object({ items: z.array(pitchGroupBookingCardSchema).max(50) })
+  .object({
+    items: z.array(pitchGroupBookingCardSchema).max(50),
+    /** Whether the reader may pin cards on this group page (Team coaches only). */
+    canPin: z.boolean(),
+  })
   .strict();
 export type PitchGroupBookingCards = z.infer<typeof pitchGroupBookingCardsSchema>;

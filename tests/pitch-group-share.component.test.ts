@@ -133,6 +133,7 @@ test("a group page shows shared reservation cards with the game link, and nothin
     fieldName: "Field A",
     format: "FIVE_V_FIVE",
     playEventId: "event-1",
+    pinned: false,
     sharedBy: { username: "u1", displayName: "U One" },
   };
   const originalFetch = globalThis.fetch;
@@ -140,7 +141,7 @@ test("a group page shows shared reservation cards with the game link, and nothin
   globalThis.fetch = (async () => {
     if (mode === "refused")
       return new Response("{}", { status: 403, headers: { "content-type": "application/json" } });
-    return new Response(JSON.stringify({ items: mode === "cards" ? [card] : [] }), {
+    return new Response(JSON.stringify({ items: mode === "cards" ? [card] : [], canPin: false }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
@@ -176,5 +177,78 @@ test("a group page shows shared reservation cards with the game link, and nothin
     }
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+async function until(condition: () => boolean) {
+  for (let attempt = 0; attempt < 60 && !condition(); attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.ok(condition(), "condition was not met in time");
+}
+
+test("a team coach can pin and unpin a game card; other readers see no pin control", async () => {
+  const card = {
+    cardId: "card-1",
+    state: "CONFIRMED",
+    canJoin: true,
+    startsAt: "2030-03-04T09:00:00.000Z",
+    endsAt: "2030-03-04T10:00:00.000Z",
+    timeZone: "Africa/Tunis",
+    placeId: "place-1",
+    placeName: "North Pitch",
+    city: "Tunis",
+    fieldName: "Field A",
+    format: "FIVE_V_FIVE",
+    playEventId: null,
+    pinned: false,
+    sharedBy: { username: "u1", displayName: "U One" },
+  };
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  let canPin = true;
+  let pinned = false;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (method === "PUT" || method === "DELETE") {
+      calls.push(`${method} ${new URL(url).pathname}`);
+      pinned = method === "PUT";
+      return new Response(null, { status: 204 });
+    }
+    return new Response(JSON.stringify({ items: [{ ...card, pinned }], canPin }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const { PitchGroupBookingCards } =
+    await import("../packages/frontend/src/pitch/PitchGroupBookingCards.tsx");
+  const { MemoryRouter } = await import("react-router-dom");
+  const render = () =>
+    mount((React) =>
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(PitchGroupBookingCards, { targetType: "TEAM", targetId: "t1" }),
+      ),
+    );
+  let mounted = await render();
+  try {
+    mounted.fireEvent.click(await mounted.view.findByRole("button", { name: "Pin to top" }));
+    await until(() => mounted.view.queryByText("Pinned") !== null);
+    mounted.fireEvent.click(mounted.view.getByRole("button", { name: "Unpin" }));
+    await until(() => mounted.view.queryByText("Pinned") === null);
+    assert.deepEqual(calls, [
+      "PUT /api/v1/pitch/share-targets/team/t1/bookings/card-1/pin",
+      "DELETE /api/v1/pitch/share-targets/team/t1/bookings/card-1/pin",
+    ]);
+    mounted.cleanup();
+    mounted.environment.restore();
+    canPin = false;
+    mounted = await render();
+    await mounted.view.findByText(/We booked North Pitch/);
+    assert.equal(mounted.view.queryByRole("button", { name: "Pin to top" }), null);
+  } finally {
+    mounted.cleanup();
+    globalThis.fetch = originalFetch;
+    mounted.environment.restore();
   }
 });

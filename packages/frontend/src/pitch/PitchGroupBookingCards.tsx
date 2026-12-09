@@ -32,29 +32,48 @@ export function PitchGroupBookingCards({
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [cards, setCards] = useState<PitchGroupBookingCard[]>([]);
+  const [canPin, setCanPin] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let current = true;
-    setCards([]);
     void api
       .listGroupBookingCards(targetType, targetId)
       .then((result) => {
-        if (current) setCards(result.items ?? []);
+        if (!current) return;
+        setCards(result.items ?? []);
+        setCanPin(result.canPin === true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (current) setCards([]);
+      });
     return () => {
       current = false;
     };
-  }, [api, targetType, targetId]);
+  }, [api, targetType, targetId, reload]);
+
+  async function togglePin(card: PitchGroupBookingCard) {
+    setPinError(null);
+    try {
+      if (card.pinned) await api.unpinGroupBookingCard(targetType, targetId, card.cardId);
+      else await api.pinGroupBookingCard(targetType, targetId, card.cardId);
+      setReload((value) => value + 1);
+    } catch (reason) {
+      setPinError(reason instanceof Error ? reason.message : "Could not update the pin");
+    }
+  }
 
   if (!cards.length) return null;
   return (
     <div className="hooma-lane--content">
       <section className="panel pitch-group-cards" aria-label="Booked games">
         <h2>Booked games</h2>
+        {pinError ? <p role="alert">{pinError}</p> : null}
         <ul>
           {cards.map((card) => (
             <li key={card.cardId}>
+              {card.pinned ? <p className="pitch-group-cards__pin">Pinned</p> : null}
               <p>
                 <strong>
                   We booked {card.placeName} · {card.fieldName}
@@ -77,6 +96,11 @@ export function PitchGroupBookingCards({
                   View venue
                 </Link>
               )}
+              {canPin ? (
+                <button type="button" className="pitch-action" onClick={() => void togglePin(card)}>
+                  {card.pinned ? "Unpin" : "Pin to top"}
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

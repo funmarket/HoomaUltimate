@@ -258,3 +258,7 @@
 .pitch-group-cards li p {
   margin: 0;
 }
+
+.pitch-group-cards .pitch-group-cards__pin {
+  font-weight: 700;
+}

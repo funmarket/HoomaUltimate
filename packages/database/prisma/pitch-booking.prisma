@@ -215,6 +215,8 @@ model PitchBookingShareTarget {
   targetId        String
   createdByUserId String
   createdAt       DateTime             @default(now())
+  /// Set when a Team coach pins the card to the top of that Team page (at most three live pins).
+  pinnedAt        DateTime?
   booking         PitchBooking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   createdBy       User                 @relation("PitchBookingShareTargetCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
 
