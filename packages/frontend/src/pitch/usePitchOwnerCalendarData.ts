@@ -31,10 +31,12 @@ export function usePitchOwnerCalendarResources(
   // the single-field view (the default) is shown.
   const activeCount = resources.filter((item) => !item.archivedAt).length;
   const allFields = allChoice === placeId && activeCount > 1;
-  // In All fields the field that block entry presets is always an active one.
+  // In All fields the field that block entry uses is always an active one: the owner's choice
+  // when it is active, otherwise the first active field.
+  const chosenActiveId = resources.find((item) => item.id === chosenId && !item.archivedAt)?.id;
   const resourceId =
     allFields && firstActiveId
-      ? firstActiveId
+      ? (chosenActiveId ?? firstActiveId)
       : resources.some((item) => item.id === chosenId)
         ? chosenId
         : (firstActiveId ?? resources[0]?.id ?? "");
