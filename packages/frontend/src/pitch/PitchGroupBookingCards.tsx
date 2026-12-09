@@ -50,7 +50,7 @@ export function PitchGroupBookingCards({
   if (!cards.length) return null;
   return (
     <div className="hooma-lane--content">
-      <section className="panel" aria-label="Booked games">
+      <section className="panel pitch-group-cards" aria-label="Booked games">
         <h2>Booked games</h2>
         <ul>
           {cards.map((card) => (

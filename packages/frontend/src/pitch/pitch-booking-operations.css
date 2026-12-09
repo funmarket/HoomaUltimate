@@ -237,3 +237,24 @@
   border-width: 2px;
   border-color: var(--app-lime);
 }
+
+.pitch-group-cards ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pitch-group-cards li {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.pitch-group-cards li p {
+  margin: 0;
+}
