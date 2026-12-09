@@ -1007,7 +1007,7 @@ Current rules:
 
 - body lives only in Redis transient storage;
 - maximum body length is 33 Unicode grapheme clusters, enforced server-side;
-- each User may create at most 11 Whistles per UTC calendar day **globally across every enabled context**;
+- each User may create at most 11 Whistles per UTC calendar day **globally across every enabled context** (implemented behavior; an owner-approved local-time direction is pending specification and is not implemented — see ADR-040);
 - quota enforcement is concurrency-safe at the durable metadata boundary;
 - the Whistle session is the UTC calendar day from `00:00 UTC` to the next `00:00 UTC`;
 - every Whistle expires at the next UTC midnight, not 24 hours after its individual creation time;

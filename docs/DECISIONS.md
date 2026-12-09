@@ -293,6 +293,8 @@ Temporary Event Chat remains separate from Whistle and must not be renamed or re
 
 ## ADR-040 — Whistle uses UTC-day sessions and direct visibility
 
+**Pending supersession note (this decision remains the implemented behavior):** the Product Owner has approved a local-time direction for the Whistle day. The exact rule is not yet specified and nothing is implemented; until a specified task is approved and merged, the UTC-day quota, expiry and reset below are current behavior. Do not edit this historical record when that change lands; add a superseding ADR.
+
 **Decision:** The product owner changed Whistle retention and visibility after ADR-025/ADR-039. This ADR supersedes only the old rolling 24-hour unread TTL and 60-second Reveal portions of those decisions. The single shared engine, 33-grapheme limit, global 11-per-UTC-day quota, Redis-only body rule and PostgreSQL-metadata-only rule remain unchanged.
 
 Current Whistle session invariants are:
@@ -756,6 +758,8 @@ The Request owner's explicit consent to show the saved private pickup to the sel
 Deployment order and compatibility. The migration (`20261208120000_ride_request_meeting_point_share`) is a single additive nullable `ADD COLUMN` with no default, backfill, index or rewrite; it takes a brief metadata lock only. Order: (1) apply the migration, (2) deploy the API and Worker, (3) deploy the web/Telegram front end. The new API reads the column in every driver-response query, so it must not run before the migration. The previous API ignores the column and keeps working against the migrated database, so a rollback of API or front end needs no schema change and the column can stay. A new front end against an old API sees no `meetingPointShared`/`sharedPickup` (treated as not shared) and the share endpoints would be absent, so the API deploys first. Existing rows stay not shared; no consent is inferred from earlier acceptances. Applying the migration to any hosted environment still requires Product Owner authorization.
 
 ## ADR-076 — Global Maps V4 and approved product evolution
+
+**Identifier note:** ADR-076 is this Maps V4 decision. The open Notifications candidate also labels its Ride Whistle audience decision "ADR-076"; that collision is its owner's to resolve by renumbering before merge (the audience decision itself is recorded here as ADR-077). No historical decision is lost.
 
 **Decision (8 December 2026):** The Global Maps V4 driving-only plan governs future geographical work; earlier conflicting no-reverse selection instructions are superseded. MapLibre, OpenStreetMap and device GPS are the only approved geographic foundation, with OSM-compatible geocoding and OSRM selected for isolated driving-routing work. No Google geographic SDK, API, tiles, keys, links or fallback; unrelated authentication remains unaffected. No walking, cycling or multimodal routing in this scope. Full/Lite/GPS First are presentation/loading modes, not travel profiles.
 

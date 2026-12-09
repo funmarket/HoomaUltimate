@@ -328,6 +328,15 @@ When one of these is pending, freeze that action only. Preserve the accepted can
 
 ---
 
+## 11A. Permanent delivery and replacement rules
+
+- **Original canonical implementation first**; then reuse, replace, reconcile and clean. No duplicated implementations or competing authorities.
+- **Replacing a mechanism** means migrating every affected consumer, verifying the replacement and removing confirmed superseded code in the same delivery. Do not leave a parallel old path.
+- **One authority each:** Global Theme (appearance tokens), Global Media (`hooma-media`), Maps foundation (no Google geographic dependency). Domains consume them and never carry private copies.
+- **Product worlds load independently:** each loads only its own queries, providers and shared capabilities; no unrelated initialization, polling, locks or rerenders.
+- **Newer explicit owner decisions supersede obsolete product text** but never unrelated architecture, security or privacy rules; record the supersession in the owning documents and keep the historical decision.
+- **Complete the delivery cycle** (inspect, change, verify, report) without unnecessary approval loops; consequential operations still need the authorization in §11. Keep tests lean and meaningful, and report only evidence-backed completion.
+
 ## 12. Preserved product-owner invariants
 
 Reconciling working rules never weakens these locked invariants: one product frontend and API behavior shared by Browser and Telegram (§1A); phone-first UI (§0A); the canonical Global Media bucket and its lifecycle (§0); server-side authorization and privacy boundaries, including private pickup/location privacy and no Whistle body persistence; and zero Google geographic dependency — geographic functionality uses the approved OpenStreetMap and driving stack, enforced mechanically by `scripts/architecture-check.mjs`.

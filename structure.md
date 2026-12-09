@@ -555,7 +555,7 @@ Production topology is role/data-authority based, never name based.
 - Each environment has one canonical live API role for normal product traffic.
 - Production Web and Telegram explicitly target that canonical API through the Web `/api/*` proxy
   path.
-- A service named `staging` is not genuine staging merely because of its label. Genuine staging
+- `HoomaUltimate-staging` is the owner-designated working service for the `phase-0-foundation` build (AGENTS.md §0), not an additional disposable test environment. The rule below concerns isolation claims, not that designation. A service named `staging` is not genuine staging merely because of its label. Genuine staging
   requires independently isolated runtime/data authority appropriate to its role; a service sharing
   production database/Outbox/storage authority is production/canary authority and must be
   treated/documented accordingly.
