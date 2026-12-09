@@ -13,6 +13,16 @@ test("Web auth exposes Telegram-backed password recovery without a plaintext tem
   assert.match(authApp, /Forgot password\?/);
   assert.match(authApp, /Send recovery code/);
   assert.match(authApp, /linked Telegram account/);
+  // The code is opened from a HOOMA notification in Telegram; it is not itself "sent" to Telegram.
+  assert.match(
+    authApp,
+    /notification[\s\S]*Open it there to view your short-lived\s+recovery code/,
+  );
+  assert.match(
+    authApp,
+    /sent a notification there\. Open it in Telegram to view your one-time recovery code/,
+  );
+  assert.doesNotMatch(authApp, /sent a one-time recovery code/);
   assert.match(authApp, /autoComplete="one-time-code"/);
   assert.match(authApp, /Reset password/);
   assert.doesNotMatch(authApp, /temporary password/i);
