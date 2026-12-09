@@ -1,0 +1,125 @@
+import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
+import type { UserNotificationItem } from "@hooma/frontend";
+import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui";
+import { ActivityTime } from "../activity/ActivityTime";
+
+function notificationTitle(item: UserNotificationItem): string {
+  if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
+  if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
+  if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
+  if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
+  if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
+  if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
+  if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
+  if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
+  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
+  if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";
+  if (item.type === "MODERATION_TEMPORARY_BAN") return "Temporary ban";
+  if (item.type === "MODERATION_READ_ONLY") return "Read-only restriction";
+  if (item.type === "MODERATION_ACCOUNT_DISABLED") return "Account disabled";
+  if (item.type === "MODERATION_SANCTION_CLEARED") return "Sanction cleared";
+  if (item.type === "RIDE_WHISTLE") return "New ride whistle";
+  return "New whistle";
+}
+
+function notificationDetail(
+  item: UserNotificationItem,
+  recovery: PasswordRecoveryCodeResponse | undefined,
+  telegramRuntime: boolean,
+  recoveryResolved: boolean,
+): string {
+  if (item.type === "PASSWORD_RECOVERY") {
+    if (telegramRuntime && recovery && Date.parse(recovery.expiresAt) > Date.now()) {
+      return `Recovery code: ${recovery.code} · Expires ${new Date(
+        recovery.expiresAt,
+      ).toLocaleTimeString()}`;
+    }
+    if (recoveryResolved)
+      return "Recovery code hidden. Start a new password recovery request if needed.";
+    return telegramRuntime
+      ? "Tap to view your one-time Web password recovery code"
+      : "Open HOOMA in Telegram to view your recovery code";
+  }
+  if (item.type === "MODERATION_SANCTION_CLEARED") {
+    return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
+  }
+  if (item.type === "PITCH_SLOT_AVAILABLE") {
+    return "A time you watched may be available. Check the current venue schedule.";
+  }
+  if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
+  if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
+  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
+  if (item.type === "MODERATION_RED_CARD_BAN") return "Third strike";
+  return new Date(item.createdAt).toLocaleString();
+}
+
+export function NotificationCard({
+  item,
+  recovery,
+  telegramRuntime,
+  recoveryResolved,
+  onSelect,
+  onOpen,
+}: {
+  readonly item: UserNotificationItem;
+  readonly recovery: PasswordRecoveryCodeResponse | undefined;
+  readonly telegramRuntime: boolean;
+  readonly recoveryResolved: boolean;
+  readonly onSelect: () => void;
+  readonly onOpen: () => void;
+}) {
+  const whistle = item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE";
+  const pitch = item.type.startsWith("PITCH_");
+  const unread = item.readAt === null;
+  const details = whistle
+    ? "You have a new Whistle."
+    : notificationDetail(item, recovery, telegramRuntime, recoveryResolved);
+  return (
+    <article className="hooma-notification-card" data-unread={unread ? "true" : "false"}>
+      <button
+        className="hooma-notification-item"
+        type="button"
+        onClick={whistle ? onOpen : onSelect}
+        data-unread={unread ? "true" : "false"}
+      >
+        <strong>
+          <span className="hooma-notification-card-icon">
+            {whistle ? (
+              <AccountMenuWhistleIcon />
+            ) : pitch ? (
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="4" y="6" width="16" height="15" rx="2" />
+                <path d="M8 3v6m8-6v6M4 11h16" />
+              </svg>
+            ) : (
+              <AccountMenuShieldIcon />
+            )}
+          </span>
+          {notificationTitle(item)}
+        </strong>
+        {whistle ? (
+          <span>{item.type === "RIDE_WHISTLE" ? "Ride request" : "Direct conversation"}</span>
+        ) : null}
+        {pitch ? <span>Pitch</span> : null}
+        {(!whistle && !pitch) || details !== new Date(item.createdAt).toLocaleString() ? (
+          <span>{details}</span>
+        ) : null}
+      </button>
+      <div className="hooma-notification-card-footer">
+        <ActivityTime dateTime={item.createdAt} />
+        <span>{unread ? "Unread" : "Read"}</span>
+        {whistle ? (
+          <button className="hooma-notification-refresh" type="button" onClick={onOpen}>
+            Open Whistle
+          </button>
+        ) : null}
+        {item.actionHref ? (
+          <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
+            {item.type === "PITCH_SLOT_AVAILABLE" ? "View Pitch" : "View booking"}
+          </button>
+        ) : null}
+      </div>
+    </article>
+  );
+}

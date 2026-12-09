@@ -353,6 +353,82 @@ test("inbox HTTP is private and read state is scoped to the same visible canonic
     assert.ok(!JSON.stringify(delivered).includes("N01 private isolated message"));
     assert.deepEqual(await readPage(webHeaders), delivered);
     assert.deepEqual(await readPage({ cookie: otherCookie }), { unreadCount: 0, items: [] });
+    const whistleOnly = await fetch(`${base}/api/v1/notifications?category=whistle&unread=true`, {
+      headers: webHeaders,
+    });
+    assert.equal(whistleOnly.status, 200);
+    assert.deepEqual(
+      (await whistleOnly.json()).items.map((item: { type: string }) => item.type),
+      ["DIRECT_USER_WHISTLE"],
+    );
+
+    const liveRecovery = await db.userNotification.create({
+      data: {
+        recipientUserId: recipient.userId,
+        type: "PASSWORD_RECOVERY",
+        contextType: "USER_DIRECT",
+        contextId: recipient.userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.userNotification.createMany({
+      data: Array.from({ length: 51 }, (_, index) => ({
+        recipientUserId: recipient.userId,
+        type: "MODERATION_READ_ONLY" as const,
+        contextType: "USER_DIRECT" as const,
+        contextId: recipient.userId,
+        sanctionId: `notifications-page-${index}`,
+      })),
+    });
+    const moderationPage = async (cursor?: string) => {
+      const response = await fetch(
+        `${base}/api/v1/notifications?category=moderation${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        { headers: webHeaders },
+      );
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const firstPage = await moderationPage();
+    assert.equal(firstPage.items.length, 50);
+    assert.equal(firstPage.unreadCount, 53);
+    assert.ok(firstPage.nextCursor);
+    const secondPage = await moderationPage(firstPage.nextCursor);
+    assert.equal(secondPage.items.length, 2);
+    assert.equal(secondPage.unreadCount, 53);
+    assert.equal(
+      new Set([...firstPage.items, ...secondPage.items].map((item) => item.id)).size,
+      52,
+    );
+    const bulkRead = await fetch(`${base}/api/v1/notifications/read-all`, {
+      method: "POST",
+      headers: webHeaders,
+    });
+    assert.equal(bulkRead.status, 200);
+    assert.deepEqual(await bulkRead.json(), { unreadCount: 1 });
+    assert.equal(
+      (await db.userNotification.findUniqueOrThrow({ where: { id: liveRecovery.id } })).readAt,
+      null,
+    );
+    const bulkReadAgain = await fetch(`${base}/api/v1/notifications/read-all`, {
+      method: "POST",
+      headers: webHeaders,
+    });
+    assert.deepEqual(await bulkReadAgain.json(), { unreadCount: 1 });
+    assert.deepEqual(
+      (await db.userNotification.findUniqueOrThrow({ where: { id: visible.id } })).readAt,
+      saved.readAt,
+    );
+    assert.equal(
+      await db.userNotification.count({
+        where: {
+          recipientUserId: recipient.userId,
+          sanctionId: { startsWith: "notifications-page-" },
+          readAt: null,
+        },
+      }),
+      0,
+    );
+
     assert.equal((await fetch(`${base}/api/v1/notifications`)).status, 401);
   } finally {
     await new Promise<void>((resolve, reject) =>

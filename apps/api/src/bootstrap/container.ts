@@ -1,3 +1,5 @@
+import { createRideEligibility } from "@hooma/database";
+import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
 import type { ApiConfig } from "@hooma/config";
@@ -116,6 +118,12 @@ import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prism
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
+import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
+import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
+import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
+import { PrismaGamerWhistleBoardReader } from "../modules/gamers/infrastructure/prisma-gamer-whistle-board.reader.js";
+import { PrismaRideWhistleBoardReader } from "../modules/rides/infrastructure/prisma-ride-whistle-board.reader.js";
+import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
 import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
@@ -530,6 +538,19 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const whistleRepository = new PrismaWhistleRepository(database);
   const whistleStore = new RedisWhistleStore(redis);
+  const whistleBoard = new WhistleBoardService(
+    new PrismaWhistleBoardRepository(database, {
+      communities: communityRepository,
+      athletes: athletesRepository,
+      events: eventRepository,
+      users: canonicalUserReader,
+      notifications: userNotificationRepository,
+      gamers: new PrismaGamerWhistleBoardReader(database),
+      rides: new PrismaRideWhistleBoardReader(database),
+    }),
+    whistleStore,
+    createWhistleBoardCursor(config.TELEGRAM_BOT_TOKEN),
+  );
   const whistleService = new WhistleService(
     whistleRepository,
     whistleStore,
@@ -539,7 +560,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     canonicalUserReader,
     athletesService,
     rideService,
-    rideRequestResponseService,
+    whistleBoard,
+    createRideEligibility(database),
+    requestDeviceTimeZone,
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
   const discoveryService = new DiscoveryService(discoveryRepository);
@@ -602,6 +625,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideRequestResponseService,
     rideCommunityInteractionService,
     userNotificationService,
+    notificationDeliveryRepository: new PrismaNotificationDeliveryRepository(
+      database,
+      new PrismaAuditWriter(database),
+    ),
     whistleService,
     discoveryService,
   };

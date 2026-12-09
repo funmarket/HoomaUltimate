@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const board = readFileSync("packages/frontend/src/whistle/HoomaWhistleBoard.tsx", "utf8");
+const composer = readFileSync("packages/frontend/src/whistle/WhistleComposer.tsx", "utf8");
 const action = readFileSync("packages/frontend/src/whistle/WhistleAction.tsx", "utf8");
 const room = readFileSync("packages/frontend/src/whistle/WhistleRoom.tsx", "utf8");
 const css = readFileSync("packages/frontend/src/whistle/whistle.css", "utf8");
@@ -10,8 +11,9 @@ const profile = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8"
 const gamer = readFileSync("packages/frontend/src/gamers/GamerWhistlePanel.tsx", "utf8");
 
 test("Community, Event, Athletes, and Ride share the canonical Whistle action", () => {
-  assert.match(board, /import \{ WhistleAction \} from "\.\/WhistleAction"/);
-  assert.match(board, /<WhistleAction[\s\S]*trailing=\{`\$\{feed\.remainingToday\}\/11`\}/);
+  assert.match(board, /<WhistleComposer[\s\S]*remaining=\{feed\.remainingToday\}/);
+  assert.match(composer, /import \{ WhistleAction \} from "\.\/WhistleAction"/);
+  assert.match(composer, /<WhistleAction[\s\S]*trailing=\{`\$\{remaining\}\/11`\}/);
   for (const context of ["COMMUNITY", "EVENT", "ATHLETES", "RIDE"]) {
     assert.match(board, new RegExp(`contextType=\\"${context}\\"`));
   }
@@ -20,9 +22,10 @@ test("Community, Event, Athletes, and Ride share the canonical Whistle action", 
 test("Direct user and Gamer direct Whistle reuse the same canonical action", () => {
   assert.match(profile, /WhistleAction/);
   assert.match(profile, /label="Open Whistle"/);
-  assert.match(profile, /trailing=\{`\$\{feed\.remainingToday\}\/11`\}/);
-  assert.match(gamer, /import \{ WhistleAction \} from "\.\.\/whistle\/WhistleAction"/);
-  assert.match(gamer, /<WhistleAction[\s\S]*trailing=\{`\$\{feed\.remainingToday\}\/11`\}/);
+  for (const source of [profile, gamer]) {
+    assert.match(source, /<WhistleComposer[\s\S]*remaining=\{feed\.remainingToday\}/);
+  }
+  assert.doesNotMatch(gamer, /<WhistleAction/);
 });
 
 function declarations(selector) {
