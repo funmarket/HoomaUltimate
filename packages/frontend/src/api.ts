@@ -28,7 +28,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { request, requestBinary, type HoomaTransport } from "./http";
+import { request, requestBinary, requestBlob, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -534,6 +534,11 @@ export function createHoomaApi(transport: HoomaTransport) {
   const pageBanners = createPageBannerApi(transport);
 
   const teams = {
+    identityContent: (id: string, slot: "badge" | "banner") =>
+      requestBlob(
+        transport,
+        "/api/v1/teams/" + encodeURIComponent(id) + "/identity/" + slot + "/content",
+      ),
     uploadIdentity: (id: string, slot: "badge" | "banner", file: File) =>
       requestBinary<{ mediaId: string }>(
         transport,

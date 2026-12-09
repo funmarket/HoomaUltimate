@@ -29,9 +29,11 @@ export interface TeamIdentityPublicMedia {
 export interface TeamIdentityMediaRepository {
   prepareIdentityUpload(input: TeamIdentityUploadIntent): Promise<void>;
   adoptPreparedIdentity(input: TeamIdentityAdoption): Promise<void>;
-  readPublicIdentityMedia(
+  /** `publicOnly` keeps the public/private-Community visibility filter; managers read without it. */
+  readIdentityMedia(
     teamId: string,
     slot: TeamIdentitySlot,
+    publicOnly: boolean,
   ): Promise<TeamIdentityPublicMedia | null>;
 }
 

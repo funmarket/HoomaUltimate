@@ -87,6 +87,20 @@ export function createTeamMemberRouter(
     asyncHandler(async (req, res) => res.json(await service.myTeams(getAuth(req).userId))),
   );
   router.get(
+    "/:teamId/identity/:slot/content",
+    asyncHandler(async (req, res) => {
+      const slot = identitySlotSchema.parse(String(req.params.slot));
+      const content = await media.contentManaged(
+        getAuth(req).userId,
+        String(req.params.teamId),
+        slot,
+      );
+      res.setHeader("cache-control", "private, no-store");
+      res.setHeader("x-content-type-options", "nosniff");
+      res.type("image/webp").send(Buffer.from(content.body));
+    }),
+  );
+  router.get(
     "/:teamId/control",
     asyncHandler(async (req, res) =>
       res.json(await service.managedDetail(getAuth(req).userId, String(req.params.teamId))),

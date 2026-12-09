@@ -117,12 +117,14 @@ export class PrismaTeamIdentityMediaRepository implements TeamIdentityMediaRepos
         });
     });
   }
-  async readPublicIdentityMedia(teamId: string, slot: TeamIdentitySlot) {
+  async readIdentityMedia(teamId: string, slot: TeamIdentitySlot, publicOnly: boolean) {
     const row = await this.db.team.findFirst({
       where: {
         id: teamId,
         status: "ACTIVE",
-        OR: [{ communityId: null }, { community: { visibility: "PUBLIC" } }],
+        ...(publicOnly
+          ? { OR: [{ communityId: null }, { community: { visibility: "PUBLIC" as const } }] }
+          : {}),
       },
       select: {
         badgeUrl: true,
