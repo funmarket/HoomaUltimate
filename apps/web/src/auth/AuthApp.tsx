@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useHoomaFrontend } from "@hooma/frontend";
+import { DeviceLocationPermissionControl, useHoomaFrontend } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 import {
   completeGamerSignupOnboarding,
@@ -391,6 +391,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
         <input name="email" type="email" autoComplete="email" />
       </label>
       <GamerSignupFields onboarding={gamerOnboarding} />
+      <DeviceLocationPermissionControl />
       <button
         className="hooma-outline-control hooma-action hooma-outline-control--primary"
         type="submit"

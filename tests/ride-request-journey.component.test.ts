@@ -22,13 +22,14 @@ type Fix = { readonly latitude: number; readonly longitude: number; readonly acc
 /** A fixed geolocation outcome, or "manual": callbacks are held and resolved by the test in any order. */
 type Geolocation = { readonly fix: Fix } | { readonly errorCode: number } | "manual";
 type PendingAcquisition = {
-  readonly success: (position: { coords: Fix }) => void;
+  readonly success: (position: { coords: Fix; timestamp: number }) => void;
   readonly failure: (error: { code: number; message: string }) => void;
   readonly options: PositionOptions;
 };
 type View = ReturnType<Rtl["render"]> & {
   readonly geolocationCalls: PositionOptions[];
   readonly geoPending: PendingAcquisition[];
+  readonly changePermission: (state: PermissionState) => void;
 };
 
 let rtl: Rtl;
@@ -224,20 +225,29 @@ async function withRequestPage(
   const geolocationCalls: PositionOptions[] = [];
   const geoPending: PendingAcquisition[] = [];
   const outcome = options.geolocation;
+  let permission: PermissionState = "granted";
+  const permissionStatus = new dom.window.EventTarget();
+  Object.defineProperty(permissionStatus, "state", { get: () => permission });
+  const changePermission = (state: PermissionState) => {
+    permission = state;
+    permissionStatus.dispatchEvent(new dom.window.Event("change"));
+  };
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     writable: true,
     value: {
       userAgent: "ride-journey-test",
+      permissions: { query: async () => permissionStatus },
       geolocation: {
         getCurrentPosition(
-          success: (position: { coords: Fix }) => void,
+          success: (position: { coords: Fix; timestamp: number }) => void,
           failure: (error: { code: number; message: string }) => void,
           positionOptions: PositionOptions,
         ) {
           geolocationCalls.push(positionOptions);
           if (outcome === "manual") geoPending.push({ success, failure, options: positionOptions });
-          else if (outcome && "fix" in outcome) success({ coords: { ...outcome.fix } });
+          else if (outcome && "fix" in outcome)
+            success({ coords: { ...outcome.fix }, timestamp: Date.now() });
           else if (outcome) failure({ code: outcome.errorCode, message: "" });
         },
       },
@@ -272,7 +282,7 @@ async function withRequestPage(
       ),
     );
     try {
-      await run(Object.assign(rendered, { geolocationCalls, geoPending }), calls);
+      await run(Object.assign(rendered, { geolocationCalls, geoPending, changePermission }), calls);
     } finally {
       rtl.cleanup();
     }
@@ -300,10 +310,10 @@ async function fillDestination(view: View) {
 }
 
 /** Resolves one held acquisition, so the test controls the order in which device callbacks arrive. */
-function resolveFix(view: View, index: number, fix: Fix) {
+function resolveFix(view: View, index: number, fix: Fix, timestamp = Date.now()) {
   const pending = view.geoPending[index];
   assert.ok(pending, `acquisition ${index} should be pending`);
-  rtl.act(() => pending.success({ coords: fix }));
+  rtl.act(() => pending.success({ coords: fix, timestamp }));
 }
 
 function failFix(view: View, index: number, code: number) {
@@ -1350,6 +1360,54 @@ test("a saved two-HOOMA request opens with no implicit community choice: One sta
         selection: "ONE",
         communityId: hoomaB.id,
       });
+    },
+  );
+});
+
+for (const [label, fix, stale] of [
+  ["out-of-range coordinates", { ...firstFix, latitude: 91 }, false],
+  ["a pre-request timestamp", firstFix, true],
+] as const) {
+  test(`Pick Me Up refuses ${label} through the canonical device session`, async () => {
+    await withRequestPage(
+      { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },
+      async (view) => {
+        clickButton(view, "Use my current location");
+        resolveFix(view, 0, fix, stale ? Date.now() - 60_000 : Date.now());
+        await view.findByRole("alert");
+        assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+      },
+    );
+  });
+}
+
+test("permission revocation withdraws an unconfirmed device pickup without changing a saved edit point", async () => {
+  const saved = { label: "Saved private pickup", latitude: 36.8, longitude: 10.2 };
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage: ownerRequest({
+        context: "GENERAL",
+        endpointPolicy: "CURRENT_LOCATION_PICKUP",
+        pickupLocation: saved,
+      }),
+      geolocation: "manual",
+    },
+    async (view, calls) => {
+      clickButton(view, await replaceCurrentLocationButton(view));
+      resolveFix(view, 0, secondFix);
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await rtl.act(async () => view.changePermission("denied"));
+      await view.findByRole("alert");
+      assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(
+        calls[0]?.body?.pickupLocation,
+        undefined,
+        "revocation must not overwrite the saved private point",
+      );
     },
   );
 });

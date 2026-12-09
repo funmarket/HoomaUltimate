@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useHoomaFrontend } from "@hooma/frontend";
+import { DeviceLocationPermissionControl, useHoomaFrontend } from "@hooma/frontend";
 import {
   completeGamerSignupOnboarding,
   GamerSignupFields,
@@ -85,6 +85,7 @@ export function TelegramAccountActivationPage() {
           join, create, play, contribute, challenge or use member-only features.
         </p>
         {!accountCreated ? <GamerSignupFields onboarding={gamerOnboarding} /> : null}
+        {!checking && !accountCreated ? <DeviceLocationPermissionControl /> : null}
         {checking ? <p className="status">Checking your HOOMA account…</p> : null}
         {!checking && !accountCreated ? (
           <button

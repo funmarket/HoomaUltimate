@@ -62,6 +62,8 @@ TelegramIdentity         -> User
 
 No heuristic merge is allowed.
 
+Initial Web registration and Telegram account activation offer an optional device-location permission action. An existing browser grant is observed without acquiring a position. Only an explicit action may request the browser/OS permission through the shared Device GPS capability; declining, unavailable GPS or a pending request never blocks account creation. This setup does not persist or send coordinates, create an account location preference or authorize location sharing. Future eligible features acquire their own positions on demand under their existing privacy and confirmation rules. Browser/OS revocation remains authoritative; no background tracking or automatic retry.
+
 ## 1.2A Product-owner locked Web/Telegram equivalence
 
 **PRODUCT OWNER LOCK:** Agents may not change or weaken this requirement without explicit Product Owner approval.
