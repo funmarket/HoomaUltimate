@@ -129,6 +129,11 @@ model PitchBooking {
   cancelReason       String?            @db.VarChar(100)
   cancelledAt        DateTime?
   completedAt        DateTime?
+  callbackPhone      String?            @db.VarChar(20)
+  confirmedAt        DateTime?
+  confirmedByUserId  String?
+  cancelledByUserId  String?
+  noShowAt           DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   resource           PitchResource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
@@ -137,6 +142,7 @@ model PitchBooking {
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])
   @@index([bookedByUserId, createdAt, id])
+  @@index([status, confirmedAt, endsAt])
 }
 
 model PitchAvailabilityWatch {
