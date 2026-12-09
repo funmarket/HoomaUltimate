@@ -324,6 +324,7 @@ enum UserNotificationType {
   PITCH_BOOKING_CONFIRMED
   PITCH_BOOKING_NO_SHOW
   PITCH_SLOT_AVAILABLE
+  EVENT_CANCELLED_PITCH_BOOKING
 }
 
 enum GamerGameStatus {
@@ -1091,10 +1092,12 @@ model Event {
   waitlistEnabled Boolean            @default(true)
   entryFeeMinor   BigInt             @default(0)
   currency        String             @default("TND")
+  pitchBookingId  String?            @unique
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   community       Community?         @relation(fields: [communityId], references: [id], onDelete: Cascade)
   place           Place?             @relation(fields: [placeId], references: [id], onDelete: Restrict)
+  pitchBooking    PitchBooking?      @relation("EventPitchBooking", fields: [pitchBookingId], references: [id], onDelete: Restrict)
   createdBy       User               @relation("EventCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   playDetails     PlayEventDetails?
   watchDetails    WatchEventDetails?

@@ -81,6 +81,7 @@ export function createPitchSharedBookingUrl(token: string, origin: string): stri
 }
 
 export function createPitchPlayContextUrl(booking: {
+  readonly bookingId: string;
   readonly placeId: string;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -88,6 +89,7 @@ export function createPitchPlayContextUrl(booking: {
 }): string {
   const params = new URLSearchParams({
     type: "PLAY",
+    bookingId: booking.bookingId,
     placeId: booking.placeId,
     startsAt: booking.startsAt,
     endsAt: booking.endsAt,

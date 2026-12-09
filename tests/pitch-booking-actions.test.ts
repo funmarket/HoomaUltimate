@@ -59,6 +59,7 @@ test("a shared booking link carries only the share token, never the booking id",
 test("Play handoff carries only the canonical venue, reserved interval, and venue timezone", () => {
   const url = new URL(
     createPitchPlayContextUrl({
+      bookingId: "booking-1",
       placeId: "place-1",
       startsAt: "2030-03-04T09:00:00.000Z",
       endsAt: "2030-03-04T10:30:00.000Z",
@@ -73,5 +74,5 @@ test("Play handoff carries only the canonical venue, reserved interval, and venu
   assert.equal(url.searchParams.get("startsAt"), "2030-03-04T09:00:00.000Z");
   assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:30:00.000Z");
   assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
-  assert.equal(url.searchParams.has("bookingId"), false);
+  assert.equal(url.searchParams.get("bookingId"), "booking-1");
 });

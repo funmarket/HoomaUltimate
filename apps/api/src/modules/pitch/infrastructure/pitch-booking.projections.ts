@@ -47,6 +47,7 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   cancelReason: true,
   cancelledByUserId: true,
   noShowAt: true,
+  playEvent: { select: { id: true } },
   bookedByUser: {
     select: {
       presentation: { select: { username: true, displayName: true, photoUrl: true } },
@@ -142,6 +143,7 @@ export function toReadItem(
           ? ("CUSTOMER" as const)
           : ("OWNER" as const),
     noShowAt: row.noShowAt?.toISOString() ?? null,
+    playEventId: row.playEvent?.id ?? null,
     resource: {
       id: row.resource.id,
       name: row.resource.name,

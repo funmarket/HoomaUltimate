@@ -225,6 +225,7 @@ export function CreateEventPage() {
         currency: "TND",
         communityId: String(data.get("communityId")),
         placeId,
+        pitchBookingId: playPrefill.pitchBookingId || null,
         type: "PLAY",
         venueName,
         address,

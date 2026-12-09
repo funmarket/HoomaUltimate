@@ -1,4 +1,5 @@
 import { lockPitchResourceRow, type PrismaClient } from "@hooma/database";
+import { PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC } from "@hooma/contracts/pitch";
 import { pitchBookingClosureAfterEnd } from "@hooma/domain/pitch";
 
 export interface PitchBookingCloseResult {
@@ -69,6 +70,16 @@ export async function closeEndedPitchBookings(
           },
         },
       });
+      if (closure.status === "CANCELLED") {
+        await tx.outboxEvent.create({
+          data: {
+            topic: PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+            aggregateType: "PitchBooking",
+            aggregateId: booking.id,
+            payload: { bookingId: booking.id, cancelledAt: now.toISOString() },
+          },
+        });
+      }
       if (closure.status === "COMPLETED") completedBookings += 1;
       else unconfirmedClosedBookings += 1;
     });

@@ -6,6 +6,7 @@ function booking(
   status = "ACTIVE",
   paymentStatus = "UNPAID",
   additionalActions: string[] = [],
+  playEventId: string | null = null,
 ) {
   const common = {
     id: "booking-1",
@@ -18,6 +19,7 @@ function booking(
     paymentMethod: "PAY_BY_PHONE",
     paymentStatus,
     createdAt: "2030-03-01T09:00:00.000Z",
+    playEventId,
     resource: {
       id: "field-1",
       name: "North field",
@@ -137,7 +139,7 @@ test("My Bookings opens private booking detail without customer self-confirmatio
     assert.equal(view.queryByText("Customer One"), null);
     assert.equal(view.queryByRole("button", { name: /confirm payment received/i }), null);
     assert.equal(view.queryByRole("link", { name: "Book this field again" }), null);
-    assert.equal(view.queryByRole("link", { name: "Find players" }), null);
+    assert.equal(view.queryByRole("link", { name: "Open for players" }), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -171,7 +173,7 @@ test("customer receives a Find players link only when the server advertises the 
         ),
       ),
     );
-    const link = await view.findByRole("link", { name: "Find players" });
+    const link = await view.findByRole("link", { name: "Open for players" });
     const url = new URL(link.getAttribute("href")!, "http://localhost");
     assert.equal(url.pathname, "/events/new");
     assert.equal(url.searchParams.get("type"), "PLAY");
@@ -179,7 +181,43 @@ test("customer receives a Find players link only when the server advertises the 
     assert.equal(url.searchParams.get("startsAt"), "2030-03-04T09:00:00.000Z");
     assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:00:00.000Z");
     assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
-    assert.equal(url.searchParams.has("bookingId"), false);
+    assert.equal(url.searchParams.get("bookingId"), "booking-1");
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a reservation with an open game links to it instead of offering to open another", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify(booking("CUSTOMER", "ACTIVE", "PAID", ["FIND_PLAYERS"], "event-9")),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+        ),
+      ),
+    );
+    const link = await view.findByRole("link", { name: "View game" });
+    assert.equal(link.getAttribute("href"), "/events/event-9");
+    assert.equal(view.queryByRole("link", { name: "Open for players" }), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

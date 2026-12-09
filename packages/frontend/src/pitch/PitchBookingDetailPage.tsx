@@ -324,17 +324,25 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                   Book this field again
                 </Link>
               ) : null}
-              {booking.allowedActions.includes("FIND_PLAYERS") ? (
+              {booking.playEventId ? (
+                <Link
+                  className="pitch-action pitch-action--active"
+                  to={`/events/${encodeURIComponent(booking.playEventId)}`}
+                >
+                  View game
+                </Link>
+              ) : booking.allowedActions.includes("FIND_PLAYERS") ? (
                 <Link
                   className="pitch-action pitch-action--active"
                   to={createPitchPlayContextUrl({
+                    bookingId: booking.id,
                     placeId: booking.place.id,
                     startsAt: booking.startsAt,
                     endsAt: booking.endsAt,
                     timeZone: booking.place.timeZone,
                   })}
                 >
-                  Find players
+                  Open for players
                 </Link>
               ) : null}
             </div>

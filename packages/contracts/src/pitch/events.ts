@@ -48,6 +48,16 @@ export const pitchBookingNoShowEventSchema = z
   })
   .strict();
 
+/** Emitted once whenever a booking leaves ACTIVE as CANCELLED; Events cancels a linked game from it. */
+export const pitchBookingReleasedForPlayEventSchema = z
+  .object({
+    bookingId: z.string().min(1),
+    cancelledAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC = "pitch.booking.released-for-play";
+
 export const PITCH_BOOKING_CREATED_TOPIC = "pitch.booking.created";
 
 export const PITCH_BOOKING_CONFIRMED_TOPIC = "pitch.booking.confirmed";

@@ -140,6 +140,7 @@ model PitchBooking {
   bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
   noShowWarning      PitchNoShowWarning?
   shares             PitchBookingShare[]
+  playEvent          Event?             @relation("EventPitchBooking")
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])

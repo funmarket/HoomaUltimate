@@ -18,7 +18,8 @@ export type UserNotificationType =
   | "PITCH_BOOKING_PAYMENT_CONFIRMED"
   | "PITCH_BOOKING_CONFIRMED"
   | "PITCH_BOOKING_NO_SHOW"
-  | "PITCH_SLOT_AVAILABLE";
+  | "PITCH_SLOT_AVAILABLE"
+  | "EVENT_CANCELLED_PITCH_BOOKING";
 export type UserNotificationContextType =
   | "COMMUNITY"
   | "EVENT"

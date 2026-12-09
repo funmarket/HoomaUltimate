@@ -60,6 +60,13 @@ function actionHref(record: UserNotificationRecord): string | null {
     return `/pitch/bookings/${encodeURIComponent(record.contextId)}`;
   }
   if (
+    record.type === "EVENT_CANCELLED_PITCH_BOOKING" &&
+    record.contextType === "EVENT" &&
+    /^[A-Za-z0-9_-]+$/.test(record.contextId)
+  ) {
+    return `/events/${encodeURIComponent(record.contextId)}`;
+  }
+  if (
     record.type === "PITCH_SLOT_AVAILABLE" &&
     record.contextType === "PITCH_AVAILABILITY" &&
     /^[A-Za-z0-9_-]+$/.test(record.contextId)

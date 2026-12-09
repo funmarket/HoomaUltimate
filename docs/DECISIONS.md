@@ -793,3 +793,11 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 
 **Reason:** A recipient needs to see what was booked and whether it is real, without leaking private contact or payment data and without a second booking authority.
 
+
+## ADR-082 — A Play game is opened on a confirmed Pitch reservation and ends with it
+
+**Decision (9 December 2026):** The customer who holds a confirmed, upcoming Pitch reservation may open a Play game on it. Events owns the link (`Event.pitchBookingId`, unique): creating a PLAY event with `pitchBookingId` is accepted only when Pitch confirms, through the narrow Events-owned port `EventPitchBookingReader`, that the reservation is the caller’s, active, owner-confirmed, upcoming and satisfies the existing Find-players rule, and when the event uses the reserved Place and start time; a second game for the same reservation is refused (`PITCH_BOOKING_ALREADY_OPEN`), and an organiser who cancels the game frees the reservation. Whenever a reservation becomes `CANCELLED` (customer, venue, or closed as never confirmed) Pitch writes one outbox event `pitch.booking.released-for-play`; a Worker handler cancels the linked published game (status, pending invites) and notifies each confirmed or waitlisted player once. The handler is idempotent and treats a missing or already-ended game as done. Community coach rights for creating PLAY events are unchanged.
+
+**Not decided here:** letting a booker without community coach rights open a game, a guest-visible Join link from the shared preview, and the Community/Team/Athletes cards.
+
+**Reason:** A cancelled reservation must not leave players going to a pitch that is no longer booked, and neither domain may write the other’s tables: Pitch announces the release, Events’ state is changed only by the Worker on the Events side of the contract.

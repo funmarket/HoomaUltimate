@@ -72,6 +72,8 @@ import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team
 import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructure/prisma-team-identity-media.repository.js";
 import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
+import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
@@ -382,6 +384,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     placeService,
     approvedPitchReader,
+    undefined,
+    new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
   );
   const watchCulturalPosterService = new WatchCulturalPosterService(
     eventService,

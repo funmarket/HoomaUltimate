@@ -94,6 +94,7 @@ const pitchBookingReadCommonSchema = z
     cancelReason: z.string().nullable(),
     cancelledByRole: z.enum(["CUSTOMER", "OWNER"]).nullable(),
     noShowAt: z.string().datetime({ offset: true }).nullable(),
+    playEventId: z.string().min(1).nullable(),
     resource: z
       .object({
         id: z.string().min(1),

@@ -11,6 +11,7 @@ function localValue(instant: string): string {
 test("booking handoff prefill preserves the canonical Place, exact instants, and venue timezone", () => {
   const params = new URLSearchParams({
     type: "PLAY",
+    bookingId: "booking-1",
     placeId: "place-1",
     startsAt: "2030-03-04T09:00:00.000Z",
     endsAt: "2030-03-04T10:30:00.000Z",
@@ -18,6 +19,7 @@ test("booking handoff prefill preserves the canonical Place, exact instants, and
   });
   const prefill = playEventPrefillFromSearch(params, false);
 
+  assert.equal(prefill.pitchBookingId, "booking-1");
   assert.equal(prefill.placeId, "place-1");
   assert.equal(prefill.startsAt, localValue("2030-03-04T09:00:00.000Z"));
   assert.equal(prefill.endsAt, localValue("2030-03-04T10:30:00.000Z"));
@@ -40,6 +42,7 @@ test("ordinary Play form ignores invalid timezone parameters and Watch defaults 
     "Europe/Paris",
   );
   assert.deepEqual(watch, {
+    pitchBookingId: "",
     placeId: "",
     startsAt: "",
     endsAt: "",

@@ -29,6 +29,7 @@ import {
   PITCH_BOOKING_CONFIRMED_TOPIC,
   PITCH_BOOKING_CREATED_TOPIC,
   PITCH_BOOKING_NO_SHOW_TOPIC,
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
@@ -64,6 +65,7 @@ import {
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
+import { createPitchBookingEventCancelHandler } from "./events/pitch-booking-event-cancel.js";
 import { createPitchSlotReleasedHandler } from "./pitch/pitch-slot-released.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
@@ -132,6 +134,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   PITCH_BOOKING_NO_SHOW_TOPIC,
   createPitchBookingNoShowNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+  createPitchBookingEventCancelHandler(database),
 );
 outboxHandlers.set(
   PITCH_SLOT_RELEASED_TOPIC,

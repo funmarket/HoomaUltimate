@@ -24,6 +24,7 @@ export function playEventPrefillFromSearch(
   deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Tunis",
 ) {
   return {
+    pitchBookingId: watchMode ? "" : (searchParams.get("bookingId") ?? ""),
     placeId: watchMode ? "" : (searchParams.get("placeId") ?? ""),
     startsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("startsAt")),
     endsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("endsAt")),

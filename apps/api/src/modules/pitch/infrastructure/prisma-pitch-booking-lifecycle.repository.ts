@@ -2,6 +2,7 @@ import {
   PITCH_BOOKING_CANCELLED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
   PITCH_BOOKING_NO_SHOW_TOPIC,
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
 import { lockPitchResourceRow, type Prisma, type PrismaClient } from "@hooma/database";
@@ -152,6 +153,14 @@ export class PrismaPitchBookingLifecycleRepository {
           },
         });
       }
+      await tx.outboxEvent.create({
+        data: {
+          topic: PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+          aggregateType: "PitchBooking",
+          aggregateId: booking.id,
+          payload: { bookingId: booking.id, cancelledAt: now.toISOString() },
+        },
+      });
       await tx.outboxEvent.create({
         data: {
           topic: PITCH_SLOT_RELEASED_TOPIC,
