@@ -300,3 +300,54 @@ test("any booker can open a game on their own confirmed reservation without a co
     await f.cleanup();
   }
 });
+
+test("releasing a reservation also cancels the Athletes Calendar entry promoted from it", async () => {
+  const f = await fixture();
+  const entryId = `entry-${Date.now().toString(36)}`;
+  try {
+    const athletes = await db.athletesCommunity.create({
+      data: {
+        slug: `promoted-${entryId}`,
+        name: "Promoted Athletes",
+        sport: "RUNNING",
+        createdByUserId: f.booker.id,
+      },
+    });
+    const b = await f.booking();
+    await db.athletesCalendarEntry.create({
+      data: {
+        id: entryId,
+        athletesCommunityId: athletes.id,
+        title: "Promoted",
+        startsAt: STARTS,
+        endsAt: ENDS,
+        timezone: "Africa/Tunis",
+        createdByUserId: f.booker.id,
+      },
+    });
+    const target = await db.pitchBookingShareTarget.create({
+      data: {
+        bookingId: b.id,
+        targetType: "ATHLETES",
+        targetId: athletes.id,
+        createdByUserId: f.booker.id,
+        promotedEntryId: entryId,
+      },
+    });
+    const handler = createPitchBookingEventCancelHandler(db);
+    const delivery = {
+      id: "outbox-promoted",
+      topic: PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+      payload: { bookingId: b.id, cancelledAt: "2030-03-01T00:00:00.000Z" },
+    };
+    await handler(delivery);
+    await handler(delivery);
+    const entry = await db.athletesCalendarEntry.findUniqueOrThrow({ where: { id: entryId } });
+    assert.equal(entry.cancelledAt?.toISOString(), "2030-03-01T00:00:00.000Z");
+    await db.pitchBookingShareTarget.delete({ where: { id: target.id } });
+    await db.athletesCalendarEntry.delete({ where: { id: entryId } });
+    await db.athletesCommunity.delete({ where: { id: athletes.id } });
+  } finally {
+    await f.cleanup();
+  }
+});

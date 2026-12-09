@@ -64,10 +64,10 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 398);
+  assert.equal(cascade.length, 400);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "3d456fdddecd51323a9ea304563c77e40bb60e2dadf1d09fd7e814efe866376d",
+    "a2af27d83eb1c2d587b6e132e32a6a1bf79f3a68aa883b0d41ee9adb19b450a2",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed search, ticket and calendar presentation",
   );
 });

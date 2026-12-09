@@ -6,12 +6,24 @@ import type { OutboxHandler } from "../outbox/outbox.runner.js";
  * Cancels the game opened on a Pitch reservation once that reservation is released (cancelled by the
  * customer or the venue, or closed as never confirmed). The Event owns its own state: this applies
  * the same effect as an organiser cancelling (status, pending invites) and tells every joined player
- * once. Idempotent: a missing link, or a game that is no longer published, is already done.
+ * once, and cancels the Athletes Calendar entry a Founder made from the reservation. Idempotent: a missing link, or a game that is no longer published, is already done.
  */
 export function createPitchBookingEventCancelHandler(database: PrismaClient): OutboxHandler {
   return async (event) => {
     const { bookingId, cancelledAt } = pitchBookingReleasedForPlayEventSchema.parse(event.payload);
     const at = new Date(cancelledAt);
+    // Athletes Calendar copies of this reservation (promoted proposals) end with it.
+    const promoted = await database.pitchBookingShareTarget.findMany({
+      where: { bookingId, promotedEntryId: { not: null } },
+      select: { promotedEntryId: true },
+    });
+    await database.athletesCalendarEntry.updateMany({
+      where: {
+        id: { in: promoted.flatMap((row) => (row.promotedEntryId ? [row.promotedEntryId] : [])) },
+        cancelledAt: null,
+      },
+      data: { cancelledAt: at },
+    });
     await database.$transaction(async (tx) => {
       const linked = await tx.event.findUnique({
         where: { pitchBookingId: bookingId },

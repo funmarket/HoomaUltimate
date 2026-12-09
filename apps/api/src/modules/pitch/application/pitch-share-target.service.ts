@@ -1,12 +1,15 @@
 import type {
   PitchBookingShareTargets,
   PitchGroupBookingCards,
+  PitchProposalPromoted,
+  PitchProposalRsvpStatus,
   PitchShareTarget,
   PitchShareTargetType,
 } from "@hooma/contracts/pitch";
 import { canCreatePitchBookingShare } from "@hooma/domain/pitch";
 import { PitchBookingError } from "./pitch-booking.error.js";
 import type {
+  PitchAthletesCalendar,
   PitchShareTargetMembership,
   PitchShareTargetRepository,
 } from "./pitch-share-target.repository.js";
@@ -18,6 +21,7 @@ export class PitchShareTargetService {
   constructor(
     private readonly repository: PitchShareTargetRepository,
     private readonly membership: PitchShareTargetMembership,
+    private readonly calendar: PitchAthletesCalendar,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
@@ -53,9 +57,65 @@ export class PitchShareTargetService {
   ): Promise<PitchGroupBookingCards> {
     await this.requireMember(userId, { targetType, targetId });
     return {
-      items: await this.repository.listCards(targetType, targetId, this.clock(), CARD_LIMIT),
+      items: await this.repository.listCards(
+        targetType,
+        targetId,
+        this.clock(),
+        CARD_LIMIT,
+        userId,
+        targetType === "ATHLETES" && (await this.membership.canPromote(userId, targetId)),
+      ),
       canPin: await this.membership.canPin(userId, targetType, targetId),
     };
+  }
+
+  async answerProposal(
+    userId: string,
+    athletesId: string,
+    cardId: string,
+    status: PitchProposalRsvpStatus,
+  ): Promise<void> {
+    await this.requireMember(userId, { targetType: "ATHLETES", targetId: athletesId });
+    const outcome = await this.repository.setProposalRsvp({
+      cardId,
+      athletesId,
+      userId,
+      status,
+      now: this.clock(),
+    });
+    if (outcome === "NOT_FOUND") {
+      throw new PitchBookingError(404, "PITCH_CARD_NOT_FOUND", "Booked game not found");
+    }
+    if (outcome === "PROMOTED") {
+      throw new PitchBookingError(
+        409,
+        "PITCH_PROPOSAL_PROMOTED",
+        "This game is on the Calendar now; answer there",
+      );
+    }
+  }
+
+  async promoteProposal(
+    userId: string,
+    athletesId: string,
+    cardId: string,
+  ): Promise<PitchProposalPromoted> {
+    if (!(await this.membership.canPromote(userId, athletesId))) {
+      throw new PitchBookingError(
+        403,
+        "PITCH_PROMOTE_NOT_ALLOWED",
+        "Only the Athletes Founder can add a game to the Calendar",
+      );
+    }
+    const result = await this.repository.promoteProposal({
+      cardId,
+      athletesId,
+      now: this.clock(),
+      createEntry: async (facts) =>
+        (await this.calendar.createEntry(userId, athletesId, facts)).entryId,
+    });
+    if (!result) throw new PitchBookingError(404, "PITCH_CARD_NOT_FOUND", "Booked game not found");
+    return { entryId: result.entryId };
   }
 
   async pinCard(

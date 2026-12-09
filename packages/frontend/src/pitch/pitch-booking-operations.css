@@ -262,3 +262,14 @@
 .pitch-group-cards .pitch-group-cards__pin {
   font-weight: 700;
 }
+
+.pitch-group-cards__proposal,
+.pitch-group-cards__proposal [role="group"] {
+  display: grid;
+  gap: 8px;
+}
+
+.pitch-group-cards__proposal button[aria-pressed="true"] {
+  border-width: 2px;
+  font-weight: 700;
+}

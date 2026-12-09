@@ -121,10 +121,29 @@ async function fixture() {
         ).canManageTeamEvents(id, userId),
     },
   });
+  const created: string[] = [];
+  const calendar = {
+    async createEntry(_userId: string, athletesId: string, facts: { fieldName: string }) {
+      const entry = await db.athletesCalendarEntry.create({
+        data: {
+          id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          athletesCommunityId: athletesId,
+          title: facts.fieldName,
+          startsAt: new Date("2030-03-04T09:00:00Z"),
+          endsAt: new Date("2030-03-04T10:00:00Z"),
+          timezone: "Africa/Tunis",
+          createdByUserId: booker.id,
+        },
+      });
+      created.push(entry.id);
+      return { entryId: entry.id };
+    },
+  };
   const service = (now = "2030-03-01T00:00:00Z") =>
     new PitchShareTargetService(
       new PrismaPitchShareTargetRepository(db),
       membership,
+      calendar,
       () => new Date(now),
     );
   return {
@@ -136,7 +155,13 @@ async function fixture() {
     team,
     athletes,
     service,
+    created,
     async cleanup() {
+      await db.pitchBookingShareTarget.updateMany({
+        where: { bookingId: booking.id },
+        data: { promotedEntryId: null },
+      });
+      await db.athletesCalendarEntry.deleteMany({ where: { id: { in: created } } });
       await db.pitchBookingShareTarget.deleteMany({ where: { bookingId: booking.id } });
       await db.pitchBooking.delete({ where: { id: booking.id } });
       await db.pitchResource.delete({ where: { id: resource.id } });
@@ -312,6 +337,58 @@ test("a team coach pins up to three upcoming games to the top of the Team page; 
     await db.pitchBookingShareTarget.deleteMany({ where: { bookingId: { in: extra } } });
     await db.pitchBooking.deleteMany({ where: { id: { in: extra } } });
     await db.teamResponsibilityAssignment.deleteMany({ where: { teamId: f.team.id } });
+    await f.cleanup();
+  }
+});
+
+test("Athletes members answer a proposal card and only the Founder promotes it to the Calendar once", async () => {
+  const f = await fixture();
+  try {
+    const athletes = { targetType: "ATHLETES", targetId: f.athletes.id } as const;
+    await f.service().shareWithGroup(f.booker.id, f.booking.id, athletes);
+    const read = async (userId: string) =>
+      (await f.service().listGroupCards(userId, "ATHLETES", f.athletes.id)).items[0]!;
+    const card = await read(f.mate.id);
+    assert.deepEqual(card.proposal, {
+      counts: { going: 0, maybe: 0, notGoing: 0 },
+      myStatus: null,
+      promotedEntryId: null,
+      canPromote: false,
+    });
+    assert.equal((await read(f.booker.id)).proposal?.canPromote, true, "the Founder can promote");
+
+    await f.service().answerProposal(f.mate.id, f.athletes.id, card.cardId, "GOING");
+    await f.service().answerProposal(f.mate.id, f.athletes.id, card.cardId, "MAYBE");
+    const answered = await read(f.mate.id);
+    assert.deepEqual(answered.proposal?.counts, { going: 0, maybe: 1, notGoing: 0 });
+    assert.equal(answered.proposal?.myStatus, "MAYBE");
+    await assert.rejects(
+      f.service().answerProposal(f.stranger.id, f.athletes.id, card.cardId, "GOING"),
+      code("PITCH_SHARE_TARGET_MEMBER_REQUIRED"),
+    );
+    await assert.rejects(
+      f.service().promoteProposal(f.mate.id, f.athletes.id, card.cardId),
+      code("PITCH_PROMOTE_NOT_ALLOWED"),
+    );
+
+    const [first, second] = await Promise.all([
+      f.service().promoteProposal(f.booker.id, f.athletes.id, card.cardId),
+      f.service().promoteProposal(f.booker.id, f.athletes.id, card.cardId),
+    ]);
+    assert.equal(first.entryId, second.entryId, "concurrent promotion creates one entry");
+    assert.equal(f.created.length, 1);
+    const promoted = await read(f.mate.id);
+    assert.equal(promoted.proposal?.promotedEntryId, first.entryId);
+    assert.equal((await read(f.booker.id)).proposal?.canPromote, false);
+    await assert.rejects(
+      f.service().answerProposal(f.mate.id, f.athletes.id, card.cardId, "GOING"),
+      code("PITCH_PROPOSAL_PROMOTED"),
+    );
+    await assert.rejects(
+      f.service().promoteProposal(f.booker.id, f.athletes.id, "missing-card"),
+      code("PITCH_CARD_NOT_FOUND"),
+    );
+  } finally {
     await f.cleanup();
   }
 });

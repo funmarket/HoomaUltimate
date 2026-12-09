@@ -217,9 +217,33 @@ model PitchBookingShareTarget {
   createdAt       DateTime             @default(now())
   /// Set when a Team coach pins the card to the top of that Team page (at most three live pins).
   pinnedAt        DateTime?
+  /// Athletes Calendar entry id created when an Athletes Founder promoted this proposal (id only).
+  promotedEntryId String?
+  rsvps           PitchShareTargetRsvp[]
   booking         PitchBooking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   createdBy       User                 @relation("PitchBookingShareTargetCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
 
   @@unique([bookingId, targetType, targetId], map: "PitchBookingShareTarget_booking_target_key")
   @@index([targetType, targetId, createdAt])
+}
+
+enum PitchProposalRsvpStatus {
+  GOING
+  MAYBE
+  NOT_GOING
+}
+
+/// A member's answer to an Athletes proposal card, before the Founder promotes it to the Calendar.
+model PitchShareTargetRsvp {
+  id            String                  @id @default(cuid())
+  shareTargetId String
+  userId        String
+  status        PitchProposalRsvpStatus
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  shareTarget   PitchBookingShareTarget @relation(fields: [shareTargetId], references: [id], onDelete: Cascade)
+  user          User                    @relation("PitchShareTargetRsvpUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shareTargetId, userId], map: "PitchShareTargetRsvp_target_user_key")
+  @@index([userId])
 }

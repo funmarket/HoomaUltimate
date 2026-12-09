@@ -1,7 +1,12 @@
-import type { PitchGroupBookingCard, PitchShareTarget } from "@hooma/contracts/pitch";
+import type {
+  PitchGroupBookingCard,
+  PitchProposalRsvpStatus,
+  PitchShareTarget,
+} from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
 import { canJoinFromPitchShare, pitchShareState } from "@hooma/domain/pitch";
 import type {
+  PitchProposalFacts,
   PitchShareTargetBooking,
   PitchShareTargetRepository,
 } from "../application/pitch-share-target.repository.js";
@@ -96,11 +101,117 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     });
   }
 
+  async setProposalRsvp(input: {
+    cardId: string;
+    athletesId: string;
+    userId: string;
+    status: PitchProposalRsvpStatus;
+    now: Date;
+  }): Promise<"SET" | "NOT_FOUND" | "PROMOTED"> {
+    const card = await this.db.pitchBookingShareTarget.findFirst({
+      where: {
+        id: input.cardId,
+        targetType: "ATHLETES",
+        targetId: input.athletesId,
+        booking: { status: "ACTIVE", endsAt: { gt: input.now } },
+      },
+      select: { promotedEntryId: true },
+    });
+    if (!card) return "NOT_FOUND";
+    if (card.promotedEntryId) return "PROMOTED";
+    await this.db.pitchShareTargetRsvp.upsert({
+      where: { shareTargetId_userId: { shareTargetId: input.cardId, userId: input.userId } },
+      create: { shareTargetId: input.cardId, userId: input.userId, status: input.status },
+      update: { status: input.status },
+    });
+    return "SET";
+  }
+
+  async promoteProposal(input: {
+    cardId: string;
+    athletesId: string;
+    now: Date;
+    createEntry: (facts: PitchProposalFacts) => Promise<string>;
+  }): Promise<{ kind: "PROMOTED" | "ALREADY"; entryId: string } | null> {
+    return this.db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pitch-promote:${input.cardId}`}))`;
+        const card = await tx.pitchBookingShareTarget.findFirst({
+          where: {
+            id: input.cardId,
+            targetType: "ATHLETES",
+            targetId: input.athletesId,
+            booking: { status: "ACTIVE", endsAt: { gt: input.now } },
+          },
+          select: {
+            promotedEntryId: true,
+            booking: {
+              select: {
+                startsAt: true,
+                endsAt: true,
+                resource: {
+                  select: {
+                    name: true,
+                    format: true,
+                    pitchCapability: {
+                      select: {
+                        place: {
+                          select: {
+                            name: true,
+                            address: true,
+                            city: true,
+                            timezone: true,
+                            latitude: true,
+                            longitude: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+        if (!card) return null;
+        if (card.promotedEntryId)
+          return { kind: "ALREADY" as const, entryId: card.promotedEntryId };
+        const place = card.booking.resource.pitchCapability.place;
+        const entryId = await input.createEntry({
+          placeName: place.name,
+          address: place.address,
+          city: place.city,
+          latitude: place.latitude === null ? null : Number(place.latitude),
+          longitude: place.longitude === null ? null : Number(place.longitude),
+          fieldName: card.booking.resource.name,
+          format: card.booking.resource.format,
+          startsAt: card.booking.startsAt,
+          endsAt: card.booking.endsAt,
+          timezone: place.timezone,
+        });
+        await tx.pitchBookingShareTarget.update({
+          where: { id: input.cardId },
+          data: { promotedEntryId: entryId },
+        });
+        return { kind: "PROMOTED" as const, entryId };
+      },
+      { timeout: 20_000 },
+    );
+  }
+
+  async isPromotedEntry(entryId: string): Promise<boolean> {
+    return (
+      (await this.db.pitchBookingShareTarget.count({ where: { promotedEntryId: entryId } })) > 0
+    );
+  }
+
   async listCards(
     targetType: PitchShareTarget["targetType"],
     targetId: string,
     now: Date,
     limit: number,
+    viewerUserId: string,
+    canPromote: boolean,
   ): Promise<PitchGroupBookingCard[]> {
     const rows = await this.db.pitchBookingShareTarget.findMany({
       where: {
@@ -117,6 +228,8 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
       select: {
         id: true,
         pinnedAt: true,
+        promotedEntryId: true,
+        rsvps: { select: { userId: true, status: true } },
         createdBy: { select: { presentation: { select: { username: true, displayName: true } } } },
         booking: {
           select: {
@@ -140,7 +253,7 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         },
       },
     });
-    return rows.map(({ id, pinnedAt, createdBy, booking }) => {
+    return rows.map(({ id, pinnedAt, promotedEntryId, rsvps, createdBy, booking }) => {
       const place = booking.resource.pitchCapability.place;
       return {
         cardId: id,
@@ -156,6 +269,19 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
         format: booking.resource.format,
         playEventId: booking.playEvent?.status === "PUBLISHED" ? booking.playEvent.id : null,
         pinned: pinnedAt !== null,
+        proposal:
+          targetType === "ATHLETES"
+            ? {
+                counts: {
+                  going: rsvps.filter((row) => row.status === "GOING").length,
+                  maybe: rsvps.filter((row) => row.status === "MAYBE").length,
+                  notGoing: rsvps.filter((row) => row.status === "NOT_GOING").length,
+                },
+                myStatus: rsvps.find((row) => row.userId === viewerUserId)?.status ?? null,
+                promotedEntryId,
+                canPromote: canPromote && promotedEntryId === null,
+              }
+            : null,
         sharedBy: {
           username: createdBy.presentation?.username ?? "",
           displayName: createdBy.presentation?.displayName ?? "",

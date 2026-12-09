@@ -426,6 +426,7 @@ model User {
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
   pitchNoShowWarnings           PitchNoShowWarning[]             @relation("PitchNoShowWarningUser")
   pitchBookingShareTargets PitchBookingShareTarget[] @relation("PitchBookingShareTargetCreator")
+  pitchShareTargetRsvps    PitchShareTargetRsvp[]    @relation("PitchShareTargetRsvpUser")
   pitchBookingShares            PitchBookingShare[]              @relation("PitchBookingShareCreator")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }

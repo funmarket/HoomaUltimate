@@ -42,6 +42,7 @@ test("the shared projection is strict and carries no private booking fields", ()
     city: "Tunis",
     fieldName: "Field 1",
     format: "FIVE_V_FIVE",
+    playEventId: null,
   };
   assert.ok(pitchSharedBookingSchema.safeParse(safe).success);
   for (const key of ["callbackPhone", "quotedPriceMinor", "paymentStatus", "bookingId", "customer"])

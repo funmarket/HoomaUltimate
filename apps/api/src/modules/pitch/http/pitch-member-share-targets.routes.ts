@@ -1,5 +1,9 @@
 import type { Router } from "express";
-import { pitchShareTargetSchema, pitchShareTargetTypeSchema } from "@hooma/contracts/pitch";
+import {
+  pitchProposalRsvpInputSchema,
+  pitchShareTargetSchema,
+  pitchShareTargetTypeSchema,
+} from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { PitchShareTargetService } from "../application/pitch-share-target.service.js";
@@ -80,4 +84,34 @@ export function registerPitchShareTargetRoutes(
     });
   router.put("/share-targets/:targetType/:targetId/bookings/:cardId/pin", pinRoute("pinCard"));
   router.delete("/share-targets/:targetType/:targetId/bookings/:cardId/pin", pinRoute("unpinCard"));
+  router.put(
+    "/share-targets/athletes/:athletesId/bookings/:cardId/rsvp",
+    asyncHandler(async (request, response) => {
+      await mapPitchResourceError(() =>
+        shareTargets.answerProposal(
+          getAuth(request).userId,
+          String(request.params.athletesId),
+          String(request.params.cardId),
+          pitchProposalRsvpInputSchema.parse(request.body).status,
+        ),
+      );
+      response.status(204).end();
+    }),
+  );
+  router.post(
+    "/share-targets/athletes/:athletesId/bookings/:cardId/calendar",
+    asyncHandler(async (request, response) =>
+      response
+        .status(201)
+        .json(
+          await mapPitchResourceError(() =>
+            shareTargets.promoteProposal(
+              getAuth(request).userId,
+              String(request.params.athletesId),
+              String(request.params.cardId),
+            ),
+          ),
+        ),
+    ),
+  );
 }

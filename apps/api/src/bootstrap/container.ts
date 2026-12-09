@@ -76,6 +76,7 @@ import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booki
 import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
 import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
 import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
@@ -348,6 +349,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const athletesHeroService = new AthletesHeroService(storage);
   const athletesCalendarRepository = new PrismaAthletesCalendarRepository(database);
+  const pitchShareTargetRepository = new PrismaPitchShareTargetRepository(database);
   const athletesCalendarService = new AthletesCalendarService(
     athletesService,
     athletesCalendarRepository,
@@ -355,6 +357,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
     new MediaProcessingAthletesCalendarMediaProcessor(),
+    undefined,
+    {
+      isReservationEntry: (entryId) => pitchShareTargetRepository.isPromotedEntry(entryId),
+    },
   );
   const athletesPhotoRepository = new PrismaAthletesPhotoRepository(database);
   const athletesPhotoService = new AthletesPhotoService(
@@ -375,12 +381,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
   );
   const pitchShareTargetService = new PitchShareTargetService(
-    new PrismaPitchShareTargetRepository(database),
+    pitchShareTargetRepository,
     createPitchShareTargetMembership({
       communities: communityService,
       athletes: athletesService,
       teams: teamService,
     }),
+    createPitchAthletesCalendar(athletesCalendarService),
   );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,

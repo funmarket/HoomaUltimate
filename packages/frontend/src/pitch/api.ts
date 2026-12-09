@@ -29,6 +29,8 @@ import type {
   PitchShareStatus,
   PitchBookingShareTargets,
   PitchGroupBookingCards,
+  PitchProposalPromoted,
+  PitchProposalRsvpStatus,
   PitchShareTarget,
   PitchShareTargetType,
   PitchSharedBooking,
@@ -300,6 +302,18 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings/${encodeURIComponent(cardId)}/pin`,
         { method: "DELETE" },
+      ),
+    answerProposal: (athletesId: string, cardId: string, status: PitchProposalRsvpStatus) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/athletes/${encodeURIComponent(athletesId)}/bookings/${encodeURIComponent(cardId)}/rsvp`,
+        { method: "PUT", body: JSON.stringify({ status }) },
+      ),
+    promoteProposal: (athletesId: string, cardId: string) =>
+      request<PitchProposalPromoted>(
+        transport,
+        `/api/v1/pitch/share-targets/athletes/${encodeURIComponent(athletesId)}/bookings/${encodeURIComponent(cardId)}/calendar`,
+        { method: "POST" },
       ),
     getSharedBooking: (token: string) =>
       request<PitchSharedBooking>(
