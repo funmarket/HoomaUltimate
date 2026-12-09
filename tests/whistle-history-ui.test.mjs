@@ -43,3 +43,24 @@ test("client history expires individual messages independently of quota reset", 
   assert.match(history, /Date.parse\(item.expiresAt\) > now/);
   assert.match(controller, /feed.items.map\(\(item\) => item.expiresAt\)/);
 });
+
+test("writable Whistle surfaces render message history before the composer", () => {
+  const surfaces = {
+    "shared context board": board,
+    "Gamers conversation": gamerDirect,
+    "direct profile conversation": userDirect,
+    "notification conversation": readFileSync(
+      "apps/web/src/notifications/NotificationWhistleRoom.tsx",
+      "utf8",
+    ),
+    "My Whistle Board conversation": readFileSync(
+      "apps/web/src/whistle/MyWhistleBoardPage.tsx",
+      "utf8",
+    ),
+  };
+  for (const [name, source] of Object.entries(surfaces)) {
+    const roomIndex = source.indexOf("<WhistleRoom");
+    const composerIndex = source.indexOf("<WhistleComposer");
+    assert.ok(roomIndex >= 0 && composerIndex > roomIndex, name);
+  }
+});

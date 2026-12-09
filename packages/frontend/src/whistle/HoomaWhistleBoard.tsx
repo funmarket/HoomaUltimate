@@ -124,6 +124,16 @@ function WhistleBoard({
         <small className="muted">Next reset: {resetLabel(feed.resetsAt)}</small>
       ) : null}
 
+      {error ? <div className="error-box">{error}</div> : null}
+      <WhistleRoom
+        items={feed.items}
+        loading={loading}
+        emptyText={`${emptyTitle} ${emptyText}`}
+        hasOlder={Boolean(feed.nextCursor)}
+        loadingOlder={loadingOlder}
+        onLoadOlder={() => void loadOlder()}
+      />
+
       {canCompose ? (
         <WhistleComposer
           label="Send a signal"
@@ -136,16 +146,6 @@ function WhistleBoard({
           variant="context"
         />
       ) : null}
-
-      {error ? <div className="error-box">{error}</div> : null}
-      <WhistleRoom
-        items={feed.items}
-        loading={loading}
-        emptyText={`${emptyTitle} ${emptyText}`}
-        hasOlder={Boolean(feed.nextCursor)}
-        loadingOlder={loadingOlder}
-        onLoadOlder={() => void loadOlder()}
-      />
     </article>
   );
 }
