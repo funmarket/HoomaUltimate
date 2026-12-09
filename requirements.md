@@ -641,6 +641,8 @@ Coach must be able to perform the real authorized Team-management lifecycle, inc
 
 The management surface is **Coach Control Room**, never Admin Dashboard.
 
+Team creation never loses a created Team: if a badge or banner upload fails after the Team is created, the Team is kept, its fields lock, and the form offers to retry only the remaining uploads (or continue without an image); it never creates a second Team, and concurrent submissions are ignored.
+
 ## 8.5 Assistant capabilities
 
 Assistant authority is explicit and granular.
