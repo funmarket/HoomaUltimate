@@ -98,3 +98,5 @@ export * from "./whistle/WhistleAction";
 export * from "./whistle/WhistleRoom";
 
 export * from "./user-photo";
+
+export { DeviceLocationPermissionControl } from "./maps/device/DeviceLocationPermissionControl";
