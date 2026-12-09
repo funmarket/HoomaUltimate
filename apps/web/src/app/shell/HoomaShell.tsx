@@ -31,6 +31,7 @@ export function HoomaShell({
   const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession } =
     useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
+  const [signOutError, setSignOutError] = useState("");
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
@@ -59,7 +60,17 @@ export function HoomaShell({
   }, [interactionNotice]);
 
   async function signOut() {
-    await api.identity.logout();
+    setSignOutError("");
+    try {
+      await api.identity.logout();
+    } catch {
+      // The server session is only ended on confirmed success; keep the local
+      // account state so the person is not shown as signed out while still signed in.
+      setSignOutError(
+        "Sign out did not complete. You are still signed in. Try again from the account menu.",
+      );
+      return;
+    }
     endSession();
     await refresh();
     navigate("/");
@@ -129,6 +140,13 @@ export function HoomaShell({
       {shellError ? (
         <div className="hooma-lane--content">
           <p className="status">{shellError}</p>
+        </div>
+      ) : null}
+      {signOutError ? (
+        <div className="hooma-lane--content">
+          <p className="status" role="alert">
+            {signOutError}
+          </p>
         </div>
       ) : null}
       <section className="shell-content">{children}</section>
