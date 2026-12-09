@@ -743,29 +743,32 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async canViewMemberContent(eventId: string, userId: string): Promise<boolean> {
-    return Boolean(
-      await this.db.event.findFirst({
-        where: {
-          id: eventId,
-          OR: [
-            { createdByUserId: userId },
-            {
-              community: {
-                is: {
-                  memberships: {
-                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                  },
+    return (await this.whistleContexts(userId, [eventId])).length !== 0;
+  }
+
+  whistleContexts(userId: string, ids?: string[], publishedOnly = false) {
+    return this.db.event.findMany({
+      where: {
+        ...(ids ? { id: { in: ids } } : {}),
+        ...(publishedOnly ? { status: "PUBLISHED" } : {}),
+        OR: [
+          { createdByUserId: userId },
+          {
+            community: {
+              is: {
+                memberships: {
+                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
                 },
               },
             },
-            {
-              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
-            },
-          ],
-        },
-        select: { id: true },
-      }),
-    );
+          },
+          {
+            rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+          },
+        ],
+      },
+      select: { id: true, title: true, type: true, status: true },
+    });
   }
 
   listFormations(eventId: string, includeDrafts: boolean) {
