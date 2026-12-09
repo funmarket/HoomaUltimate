@@ -75,21 +75,29 @@ test("notification migration preserves legacy contexts and booking notices appea
   try {
     const whistleRepository = new PrismaWhistleRepository(db);
     const deliver = createWhistleNotificationHandler(db);
-    for (const [id, createdAt] of [
-      [`whistle-${suffix}`, now],
-      [`expired-whistle-${suffix}`, new Date(now.getTime() - 24 * 60 * 60 * 1000)],
+    for (const [id, expiresBeforeDelivery] of [
+      [`whistle-${suffix}`, false],
+      [`expired-whistle-${suffix}`, true],
     ] as const) {
       await whistleRepository.createWithDailyQuota({
         id,
         authorUserId: actor.id,
         contextType: "USER_DIRECT",
         contextId: [actor.id, recipient.id].sort().join(":"),
-        createdAt,
-        expiresAt: nextLocalMidnight(createdAt, "UTC"),
+        createdAt: now,
+        expiresAt: nextLocalMidnight(now, "UTC"),
         timeZone: "UTC",
         dailyLimit: 11,
         notificationRecipientUserId: recipient.id,
       });
+      if (expiresBeforeDelivery) {
+        // Fixture-only time advancement: model a valid send expiring in transit.
+        // The producer must no longer accept an already-expired new send.
+        await db.whistleMetadata.update({
+          where: { id },
+          data: { expiresAt: new Date(now.getTime() - 1) },
+        });
+      }
       const intent = await db.outboxEvent.findFirstOrThrow({
         where: {
           topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
