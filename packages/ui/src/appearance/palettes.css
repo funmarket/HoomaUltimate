@@ -34,8 +34,10 @@
   --hooma-palette-focus: #0862b5;
   --hooma-palette-danger: #c62828;
   --hooma-palette-sport: var(--hooma-palette-raised);
-  --hooma-palette-violet: #6b3fbf;
+  --hooma-palette-violet: #7336ce;
   --hooma-palette-rose: #b03060;
+  --hooma-palette-magenta: #d50083;
+  --hooma-palette-orange: #ff7a00;
   --hooma-paper-selection: #e7f3ff;
   --hooma-paper-danger: #c62828;
   --hooma-paper-navigation: var(--hooma-palette-info);
