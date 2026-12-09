@@ -132,7 +132,7 @@ test("My Bookings opens private booking detail without customer self-confirmatio
     await waitFor(() => assert.ok(view.getByText("North field")));
     fireEvent.click(view.getByRole("link", { name: /view booking details/i }));
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
-    assert.ok(view.getByText("Reserved · unpaid"));
+    assert.ok(view.getByText("Confirmed · unpaid"));
     assert.ok(view.getByText("Payment by phone"));
     assert.equal(view.queryByText("Customer One"), null);
     assert.equal(view.queryByRole("button", { name: /confirm payment received/i }), null);
@@ -219,7 +219,7 @@ test("a just-created reservation shows an honest SPOT Secured banner and a Pitch
       state: { pitchBooked: true, bookingId: "booking-1" },
     });
     await view.findByText("SPOT Secured");
-    assert.match(view.getByRole("status").textContent ?? "", /unpaid for now/);
+    assert.match(view.getByRole("status").textContent ?? "", /venue will call you/);
     assert.doesNotMatch(view.container.textContent ?? "", /paid by|payment received/i);
     assert.equal(view.getByRole("link", { name: "‹ Pitch" }).getAttribute("href"), "/pitch");
     cleanup();
@@ -271,7 +271,7 @@ test("a created reservation stays acknowledged when its detail read fails, and n
     assert.doesNotMatch(view.container.textContent ?? "", /paid|confirmed/i);
     fireEvent.click(view.getByRole("button", { name: "Load reservation details" }));
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
-    assert.match(view.getByRole("status").textContent ?? "", /unpaid for now/);
+    assert.match(view.getByRole("status").textContent ?? "", /venue will call you/);
     cleanup();
 
     // Navigation state for another booking, or none, is never trusted as acknowledgement.

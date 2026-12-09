@@ -10,22 +10,39 @@ import {
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
-import { formatPitchHourlyRate } from "./pricing";
+import { PitchBookingActions } from "./PitchBookingActions";
+import { PitchYellowCardNotice } from "./PitchYellowCard";
+import {
+  pitchBookingPrice,
+  pitchBookingStateClass,
+  pitchBookingStatusLabel,
+} from "./pitch-booking-labels";
 
 function securedMessage(booking: PitchBookingReadItem): string {
-  if (booking.paymentStatus === "PAID") return "The venue owner has confirmed your payment.";
-  if (booking.paymentStatus === "UNPAID") {
-    return "Your reservation is unpaid for now. The venue owner confirms it after receiving your payment.";
-  }
-  return "This free reservation is confirmed.";
+  return `The venue will call you on ${booking.callbackPhone ?? "your phone"} to confirm. Your time is held until then.`;
 }
 
-function bookingStatus(booking: PitchBookingReadItem): string {
-  if (booking.status === "CANCELLED") return "Cancelled";
-  if (booking.status === "COMPLETED") return "Completed";
-  if (booking.paymentStatus === "PAID") return "Reserved · paid";
-  if (booking.paymentStatus === "UNPAID") return "Reserved · unpaid";
-  return "Confirmed · free";
+function stateNote(booking: PitchBookingReadItem): string | null {
+  const owner = booking.viewerRole === "OWNER";
+  if (booking.status === "ACTIVE" && booking.confirmedAt === null) {
+    return owner
+      ? "Call the customer, collect payment, then confirm. Until you confirm, this time stays reserved and off the Pitch page."
+      : securedMessage(booking);
+  }
+  if (booking.status === "ACTIVE") {
+    return owner
+      ? "Confirmed. This time stays reserved for the customer."
+      : "The venue confirmed your reservation.";
+  }
+  if (booking.status === "COMPLETED") {
+    return booking.noShowAt
+      ? "A no-show was recorded for this reservation."
+      : "This game has ended.";
+  }
+  if (booking.cancelReason === "VENUE_NEVER_CONFIRMED") {
+    return "The venue never confirmed this reservation before the game ended. It was not played and is not counted against you.";
+  }
+  return "This reservation is no longer active and the field time is available again.";
 }
 
 export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: string }) {
@@ -110,16 +127,8 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const endsAt = booking
     ? new Date(booking.endsAt).toLocaleTimeString(undefined, { timeStyle: "short", timeZone })
     : "";
-  const price = booking
-    ? booking.quotedPriceMinor === 0
-      ? "Free"
-      : `${formatPitchHourlyRate(booking.quotedPriceMinor, booking.quotedCurrency)} ${booking.quotedCurrency}`
-    : "";
-  const bookingStatusClass = booking
-    ? booking.status === "CANCELLED"
-      ? "cancelled"
-      : booking.paymentStatus.toLowerCase()
-    : "";
+  const price = booking ? pitchBookingPrice(booking) : "";
+  const bookingStatusClass = booking ? pitchBookingStateClass(booking) : "";
 
   return (
     <div className="hooma-lane--content">
@@ -174,7 +183,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                 <p>{booking.resource.name}</p>
               </div>
               <span className={`pitch-booking-card__status status-${bookingStatusClass}`}>
-                {bookingStatus(booking)}
+                {pitchBookingStatusLabel(booking)}
               </span>
             </div>
             <dl className="pitch-booking-detail-card__facts">
@@ -222,36 +231,26 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
               </div>
             ) : null}
 
+            {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
+              <PitchYellowCardNotice
+                expiresAt={booking.customerNoShowWarning.expiresAt}
+                audience="OWNER"
+              />
+            ) : null}
+            <p className="muted">{stateNote(booking)}</p>
             {booking.status === "ACTIVE" && booking.paymentStatus === "UNPAID" ? (
-              <div className="pitch-booking-detail-card__payment-note">
-                {booking.viewerRole === "OWNER" ? (
-                  <p>Confirm only after you receive payment directly from the customer.</p>
-                ) : (
-                  <p>
-                    Arrange payment directly with the venue owner. HOOMA does not process this
-                    payment.
-                    {booking.paymentMethod === "CASH"
-                      ? " Unpaid Cash reservations are cancelled 24 hours before start time."
-                      : " The Cash cancellation deadline does not apply to payment by phone."}
-                  </p>
-                )}
-                {booking.viewerRole === "CUSTOMER" && booking.place.phone ? (
-                  <a href={`tel:${booking.place.phone.replace(/[^+\d]/g, "")}`}>
-                    Contact venue · {booking.place.phone}
-                  </a>
-                ) : null}
-              </div>
+              <p className="pitch-booking-detail-card__payment-note">
+                {booking.viewerRole === "OWNER"
+                  ? "Mark payment received only after the customer has paid you directly."
+                  : "Arrange payment directly with the venue. HOOMA does not process this payment."}
+              </p>
             ) : null}
             {booking.paymentStatus === "PAID" ? (
               <p className="success" role="status">
                 The venue owner confirmed receipt of payment.
               </p>
             ) : null}
-            {booking.status === "CANCELLED" ? (
-              <p className="muted" role="status">
-                This reservation is no longer active and the field time is available again.
-              </p>
-            ) : null}
+            <PitchBookingActions booking={booking} onChanged={() => void loadBooking()} />
             {booking.viewerRole === "OWNER" ? (
               <PitchPaymentReceiptAction booking={booking} onConfirmed={() => void loadBooking()} />
             ) : null}

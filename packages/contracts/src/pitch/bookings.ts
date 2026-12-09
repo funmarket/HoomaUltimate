@@ -134,6 +134,11 @@ export const pitchBookingReadItemSchema = z.discriminatedUnion("viewerRole", [
   pitchBookingReadCommonSchema.extend({
     viewerRole: z.literal("OWNER"),
     callbackPhone: z.string().nullable(),
+    /** The customer's active no-show warning, visible only to the venue owner. */
+    customerNoShowWarning: z
+      .object({ expiresAt: z.string().datetime({ offset: true }) })
+      .strict()
+      .nullable(),
     customer: z
       .object({
         username: z.string().nullable(),

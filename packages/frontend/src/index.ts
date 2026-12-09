@@ -76,6 +76,7 @@ export * from "./pitch/PitchBookingDetailPage";
 export * from "./pitch/PitchMyBookingsPage";
 export * from "./pitch/PitchAddPage";
 export * from "./pitch/PitchManagePage";
+export * from "./pitch/PitchYellowCard";
 export * from "./pitch/PitchPage";
 export * from "./pitch/pricing";
 export * from "./requests/RequestCreatePage";

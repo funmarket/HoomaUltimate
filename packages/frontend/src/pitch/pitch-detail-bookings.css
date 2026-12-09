@@ -239,6 +239,7 @@
   font-weight: 800;
 }
 
+.pitch-booking-card__status.status-pending,
 .pitch-booking-card__status.status-unpaid {
   border-color: color-mix(in srgb, var(--app-warning, #ff913d) 60%, transparent);
   color: var(--app-warning, #ff913d);

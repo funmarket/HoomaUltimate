@@ -50,6 +50,12 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
   bookedByUser: {
     select: {
       presentation: { select: { username: true, displayName: true, photoUrl: true } },
+      pitchNoShowWarnings: {
+        where: { withdrawnAt: null },
+        orderBy: { expiresAt: "desc" },
+        take: 1,
+        select: { expiresAt: true },
+      },
     },
   },
   resource: {
@@ -97,6 +103,9 @@ export function toReadItem(
   const place = row.resource.pitchCapability.place;
   const presentation = row.bookedByUser.presentation;
   const now = new Date();
+  const latestWarning = row.bookedByUser.pitchNoShowWarnings[0];
+  const activeWarning =
+    latestWarning && latestWarning.expiresAt.getTime() > now.getTime() ? latestWarning : null;
   const allowedActions: PitchBookingReadItem["allowedActions"] = [];
   if (viewerRole === "OWNER" && canConfirmPitchBooking(row, now))
     allowedActions.push("CONFIRM_BOOKING");
@@ -159,7 +168,15 @@ export function toReadItem(
     allowedActions,
   };
   return viewerRole === "OWNER"
-    ? { ...common, viewerRole, callbackPhone: row.callbackPhone, customer: presentation }
+    ? {
+        ...common,
+        viewerRole,
+        callbackPhone: row.callbackPhone,
+        customer: presentation,
+        customerNoShowWarning: activeWarning
+          ? { expiresAt: activeWarning.expiresAt.toISOString() }
+          : null,
+      }
     : { ...common, viewerRole, callbackPhone: row.callbackPhone, customer: null };
 }
 

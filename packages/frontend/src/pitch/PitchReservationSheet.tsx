@@ -7,6 +7,7 @@ import type {
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import type { PitchReservationTarget } from "./pitch-reservation-target";
 import { formatPitchHourlyRate } from "./pricing";
+import { PitchYellowCardNotice } from "./PitchYellowCard";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -134,16 +135,7 @@ export function PitchReservationSheet({
         </header>
 
         {noShowWarning ? (
-          <p className="pitch-reservation-sheet__warning" role="status">
-            <strong>Previous No Show</strong>
-            <span>
-              This warning ends on{" "}
-              {new Date(noShowWarning.expiresAt).toLocaleDateString(undefined, {
-                dateStyle: "medium",
-              })}{" "}
-              if you do not get another one.
-            </span>
-          </p>
+          <PitchYellowCardNotice expiresAt={noShowWarning.expiresAt} audience="CUSTOMER" />
         ) : null}
 
         {quote ? (

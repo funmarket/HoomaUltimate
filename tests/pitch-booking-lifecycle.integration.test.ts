@@ -245,6 +245,22 @@ test("an owner-reported no-show shows a yellow card for 28 days, never from venu
       "one reservation yields one yellow card",
     );
 
+    const ownerView = await reporter.getBookingForViewer(
+      fixture.owner.id,
+      confirmedBooking.booking.id,
+    );
+    assert.ok(ownerView.viewerRole === "OWNER");
+    assert.ok(ownerView.customerNoShowWarning, "the venue owner sees the customer's warning");
+    const customerView = await reporter.getBookingForViewer(
+      fixture.customer.id,
+      confirmedBooking.booking.id,
+    );
+    assert.equal(
+      "customerNoShowWarning" in customerView,
+      false,
+      "the warning is never part of the customer's own booking read",
+    );
+
     const issuedAt = new Date(reportAt).getTime();
     const day = 24 * 60 * 60 * 1000;
     const standing = (offsetMs: number) =>

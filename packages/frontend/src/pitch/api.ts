@@ -24,6 +24,7 @@ import type {
   PitchResourceUpdateInput,
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
+  PitchBookingCancelInput,
   PitchBookingCreateInput,
   PitchCustomerStanding,
   PitchScheduleBlockCreateInput,
@@ -243,6 +244,24 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchBookingReadItem>(
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
+      ),
+    confirmBooking: (bookingId: string) =>
+      request<{ readonly kind: "CONFIRMED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/confirmation`,
+        { method: "POST" },
+      ),
+    cancelBooking: (bookingId: string, input: PitchBookingCancelInput = {}) =>
+      request<{ readonly kind: "CANCELLED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/cancellation`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    markNoShow: (bookingId: string) =>
+      request<{ readonly kind: "NO_SHOW_RECORDED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/no-show`,
+        { method: "POST" },
       ),
     confirmPaymentReceipt: (bookingId: string) =>
       request<{ readonly kind: "CONFIRMED" | "ALREADY_PAID" }>(
