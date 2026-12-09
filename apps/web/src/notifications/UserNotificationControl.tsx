@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
 import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend";
@@ -71,6 +72,7 @@ export function UserNotificationControl({
     notificationId: string;
     expiresAt: string;
     replyUsername?: string;
+    replyContext?: Exclude<WhistleNotificationAction["conversation"], { kind: "USER_DIRECT" }>;
   } | null>(null);
   const pendingWhistleAction = useRef<AbortController | null>(null);
   const closeConversation = useCallback(() => {
@@ -339,7 +341,7 @@ export function UserNotificationControl({
         expiresAt: action.expiresAt,
         ...(action.conversation.kind === "USER_DIRECT"
           ? { replyUsername: action.conversation.username }
-          : {}),
+          : { replyContext: action.conversation }),
       });
       void markRead(item);
     } catch {
@@ -507,12 +509,17 @@ export function UserNotificationControl({
           <div className="hooma-notification-list">
             {conversation ? (
               <NotificationWhistleRoom
-                key={JSON.stringify([conversation.notificationId, conversation.replyUsername])}
+                key={JSON.stringify([
+                  conversation.notificationId,
+                  conversation.replyUsername,
+                  conversation.replyContext,
+                ])}
                 notificationId={conversation.notificationId}
                 expiresAt={conversation.expiresAt}
                 {...(conversation.replyUsername
                   ? { replyUsername: conversation.replyUsername }
                   : {})}
+                {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
                 onClose={closeConversation}
               />
             ) : null}

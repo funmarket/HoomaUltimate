@@ -234,6 +234,7 @@ enum UserNotificationContextType {
   ATHLETES
   TEAM
   RIDE
+  RIDE_REQUEST_RESPONSE
   ULTRAS
   GAMER_SQUAD
   GAMER_DIRECT

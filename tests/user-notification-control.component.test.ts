@@ -1152,3 +1152,87 @@ test("hidden inbox polling stays quiet and foreground refreshes coalesce", async
     await waitFor(() => assert.equal(requests, initial + 1));
   } finally { globalThis.fetch = ui.originalFetch; ui.cleanup(); dom.window.close(); }
 });
+
+for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
+  test(`${contextType} notification opens and replies inline with exact authorized identity`, async () => {
+    const dom = installDom();
+    dom.window.HTMLElement.prototype.scrollTo = () => {};
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const contextId = contextType === "RIDE" ? "public-request" : "exact-selected-response";
+    const noticeId = `notice-${contextType}`;
+    const message = {
+      id: "message",
+      authorUserId: "peer",
+      body: "Meet at the entrance?",
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    };
+    let read = false;
+    let revoked = false;
+    const sent: { path: string; body: unknown }[] = [];
+    const ui = await renderAccountScopedBell(dom, {
+      fetcher: async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/api/v1/notifications")
+          return json({
+            unreadCount: read ? 0 : 1,
+            items: [
+              {
+                id: noticeId,
+                type: "RIDE_WHISTLE",
+                createdAt: message.createdAt,
+                expiresAt,
+                readAt: read ? message.createdAt : null,
+              },
+            ],
+          });
+        if (path.endsWith("/whistle-action"))
+          return json({
+            kind: "OPEN_WHISTLE",
+            expiresAt,
+            conversation: { kind: contextType, contextId },
+          });
+        if (path.endsWith("/read")) {
+          read = true;
+          return json({ ok: true });
+        }
+        if (path.endsWith("/whistle"))
+          return revoked
+            ? json({ error: { message: "Access revoked" } }, 403)
+            : json({ items: [message], remainingToday: 10, resetsAt: expiresAt, nextCursor: null });
+        if (path === `/api/v1/whistles/contexts/${contextType}/${contextId}`) {
+          sent.push({ path, body: JSON.parse(String(init?.body)) });
+          return json({ whistle: message, remainingToday: 9, resetsAt: expiresAt });
+        }
+        throw new Error(`Unexpected transport ${path}`);
+      },
+    });
+    try {
+      const { view, fireEvent, waitFor } = ui;
+      fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
+      fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+      await view.findByText(message.body);
+      const input = view.getByLabelText("Reply to this conversation");
+      fireEvent.change(input, { target: { value: "Ready at the gate" } });
+      fireEvent.submit(input.closest("form")!);
+      await waitFor(() =>
+        assert.deepEqual(sent, [
+          {
+            path: `/api/v1/whistles/contexts/${contextType}/${contextId}`,
+            body: { body: "Ready at the gate", notificationId: noticeId },
+          },
+        ]),
+      );
+      await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/ })));
+      revoked = true;
+      fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
+      fireEvent.click(view.getByRole("button", { name: "Open Whistle", exact: true }));
+      await view.findByText("This Whistle conversation is unavailable.");
+      assert.equal(view.queryByText(message.body), null);
+      assert.equal(view.queryByLabelText("Reply to this conversation"), null);
+    } finally {
+      ui.cleanup();
+      dom.window.close();
+    }
+  });
+}

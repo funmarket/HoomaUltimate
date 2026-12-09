@@ -27,7 +27,10 @@ export interface WhistleBoardReaders {
   readonly notifications: {
     countUnreadWhistleNotices(
       userId: string,
-      contexts: { contextType: "USER_DIRECT" | "RIDE"; contextId: string }[],
+      contexts: {
+        contextType: "USER_DIRECT" | "RIDE" | "RIDE_REQUEST_RESPONSE";
+        contextId: string;
+      }[],
     ): Promise<
       { contextType: string | null; contextId: string | null; _count: { _all: number } }[]
     >;

@@ -7,7 +7,6 @@ import type {
   UserNotificationReadOutcome,
   UserNotificationRecord,
   UserNotificationRepository,
-  WhistleNotificationType,
 } from "../application/user-notification.repository.js";
 
 function parseNotificationContextType(value: string): UserNotificationContextType {
@@ -17,6 +16,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "ATHLETES",
     "TEAM",
     "RIDE",
+    "RIDE_REQUEST_RESPONSE",
     "ULTRAS",
     "GAMER_SQUAD",
     "GAMER_DIRECT",
@@ -38,19 +38,14 @@ function recipientNotificationWhere(
 ): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
-    contextType: { in: ["USER_DIRECT", "RIDE", "PITCH_BOOKING", "PITCH_AVAILABILITY"] },
+    contextType: {
+      in: ["USER_DIRECT", "RIDE", "RIDE_REQUEST_RESPONSE", "PITCH_BOOKING", "PITCH_AVAILABILITY"],
+    },
     AND: [
       {
         OR: [
           { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
           { expiresAt: { gt: now } },
-          {
-            type: { in: ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] },
-            expiresAt: null,
-            createdAt: {
-              gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
-            },
-          },
         ],
       },
     ],
@@ -95,32 +90,6 @@ const categoryTypes = {
 
 export class PrismaUserNotificationRepository implements UserNotificationRepository {
   constructor(private readonly db: PrismaClient) {}
-
-  async createWhistleNotification(input: {
-    recipientUserId: string;
-    actorUserId: string;
-    type: WhistleNotificationType;
-    contextType: UserNotificationContextType;
-    contextId: string;
-    whistleId: string;
-    createdAt: Date;
-  }): Promise<UserNotificationRecord> {
-    const notification = await this.db.userNotification.upsert({
-      where: {
-        recipientUserId_type_whistleId: {
-          recipientUserId: input.recipientUserId,
-          type: input.type,
-          whistleId: input.whistleId,
-        },
-      },
-      create: input,
-      update: {},
-    });
-    return toRecord({
-      ...notification,
-      contextType: parseNotificationContextType(notification.contextType),
-    });
-  }
 
   async createModerationNotification(input: {
     recipientUserId: string;
@@ -290,7 +259,10 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
 
   countUnreadWhistleNotices(
     recipientUserId: string,
-    contexts: Array<{ contextType: "USER_DIRECT" | "RIDE"; contextId: string }>,
+    contexts: Array<{
+      contextType: "USER_DIRECT" | "RIDE" | "RIDE_REQUEST_RESPONSE";
+      contextId: string;
+    }>,
   ) {
     if (!contexts.length) return Promise.resolve([]);
     return this.db.userNotification.groupBy({

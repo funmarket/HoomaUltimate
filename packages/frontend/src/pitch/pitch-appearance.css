@@ -70,3 +70,9 @@
   color: var(--hooma-paper-on-accent);
   box-shadow: none;
 }
+
+:root[data-theme="light"] .pitch-public-day-categories button[aria-selected="true"] {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: var(--app-bg);
+}

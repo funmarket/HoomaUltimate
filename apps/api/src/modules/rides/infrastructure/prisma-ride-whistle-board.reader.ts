@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@hooma/database";
 import { canViewRideMeetingPoint, isAcceptedParticipationLive } from "../domain/ride-policy.js";
-import { isSelectedResponseLive } from "../domain/ride-request-response-policy.js";
+import { isSelectedResponseLive } from "@hooma/domain/rides";
 import {
   activeMembershipCommunities,
   communityRequestAudienceWhere,

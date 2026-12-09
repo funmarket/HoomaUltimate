@@ -53,6 +53,7 @@ export class PrismaWhistleRepository implements WhistleRepository {
     timeZone: string;
     dailyLimit: number;
     notificationRecipientUserId?: string;
+    notifyPublicParticipants?: boolean;
   }): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
     return this.db.$transaction(async (tx) => {
       const quota = await this.lockQuota(tx, input.authorUserId, input.createdAt, input.timeZone);
@@ -65,9 +66,10 @@ export class PrismaWhistleRepository implements WhistleRepository {
       `);
       const row = rows[0];
       if (!row) throw new Error("Whistle metadata insert returned no row");
-      if (input.notificationRecipientUserId) {
+      if (input.notificationRecipientUserId || input.notifyPublicParticipants) {
         const payload = whistleNotificationRequestedSchema.parse({
           recipientUserId: input.notificationRecipientUserId,
+          ...(input.notifyPublicParticipants ? { publicParticipants: true as const } : {}),
           actorUserId: input.authorUserId,
           contextType: input.contextType,
           contextId: input.contextId,

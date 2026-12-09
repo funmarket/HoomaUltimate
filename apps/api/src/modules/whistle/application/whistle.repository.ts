@@ -43,6 +43,7 @@ export interface WhistleRepository {
     timeZone: string;
     dailyLimit: number;
     notificationRecipientUserId?: string;
+    notifyPublicParticipants?: boolean;
   }): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null>;
   findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null>;
   quota(

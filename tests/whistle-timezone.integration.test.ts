@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
-import { getDatabaseClient } from "@hooma/database";
+import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { getDatabaseClient, PrismaClient } from "@hooma/database";
 import { loadApiConfig } from "@hooma/config";
 import { nextLocalMidnight } from "@hooma/domain/time";
 import { PrismaWhistleRepository } from "../apps/api/src/modules/whistle/infrastructure/prisma-whistle.repository.js";
@@ -197,5 +200,148 @@ test("device-derived zones reach server expiry; peers, notifications and board r
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+  }
+});
+
+test("quota migration preserves existing-user usage and historical expiry; probes rolling-writer compatibility", async (t) => {
+  const schema = `quota_${randomUUID().replaceAll("-", "")}`;
+  const url = new URL(process.env.DATABASE_URL!);
+  url.searchParams.set("schema", schema);
+  url.searchParams.set("connection_limit", "1");
+  const isolated = new PrismaClient({ datasources: { db: { url: url.toString() } } });
+  await db.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
+  try {
+    await isolated.$executeRawUnsafe('CREATE TABLE "User" ("id" TEXT PRIMARY KEY)');
+    await isolated.$executeRawUnsafe(
+      `CREATE TYPE "WhistleContextType" AS ENUM ('COMMUNITY', 'USER_DIRECT')`,
+    );
+    await isolated.$executeRawUnsafe(
+      'CREATE TABLE "WhistleMetadata" ("id" TEXT PRIMARY KEY, "authorUserId" TEXT NOT NULL REFERENCES "User"("id"), "contextType" "WhistleContextType" NOT NULL, "contextId" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL, "expiresAt" TIMESTAMP(3) NOT NULL)',
+    );
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "User" VALUES ('existing'), ('historical'), ('notices')`,
+    );
+    const now = new Date();
+    const expiry = nextLocalMidnight(now, "UTC");
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "WhistleMetadata" SELECT 'old-' || n, 'existing', 'COMMUNITY', 'migration', $1::timestamp, $2::timestamp FROM generate_series(1,8) n`,
+      now.toISOString(),
+      expiry.toISOString(),
+    );
+    const historical = new Date(now.getTime() - 48 * 3600000).toISOString();
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "WhistleMetadata" VALUES ('history', 'historical', 'COMMUNITY', 'migration', $1::timestamp, $1::timestamp)`,
+      historical,
+    );
+    await isolated.$executeRawUnsafe(
+      `CREATE TYPE "UserNotificationContextType" AS ENUM ('USER_DIRECT', 'RIDE')`,
+    );
+    await isolated.$executeRawUnsafe(
+      'CREATE TABLE "UserNotification" ("id" TEXT PRIMARY KEY, "type" TEXT NOT NULL, "contextType" "UserNotificationContextType" NOT NULL, "contextId" TEXT NOT NULL, "actorUserId" TEXT NOT NULL, "whistleId" TEXT, "expiresAt" TIMESTAMP(3))',
+    );
+    const noticeExpiry = nextLocalMidnight(now, "America/New_York").toISOString();
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "WhistleMetadata" VALUES ('notice-whistle', 'notices', 'USER_DIRECT', 'existing:notices', $1::timestamp, $2::timestamp)`,
+      now.toISOString(),
+      noticeExpiry,
+    );
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "UserNotification" VALUES ('legacy', 'DIRECT_USER_WHISTLE', 'USER_DIRECT', 'existing:notices', 'notices', 'notice-whistle', NULL), ('orphan', 'DIRECT_USER_WHISTLE', 'USER_DIRECT', 'existing:notices', 'notices', 'absent', NULL)`,
+    );
+    await promisify(execFile)(
+      process.execPath,
+      [
+        "node_modules/prisma/build/index.js",
+        "db",
+        "execute",
+        "--schema",
+        "packages/database/prisma",
+        "--file",
+        "packages/database/prisma/migrations/20261209000000_selected_response_notification_context/migration.sql",
+      ],
+      { env: { ...process.env, DATABASE_URL: url.toString() } },
+    );
+    const notices = await isolated.$queryRawUnsafe<Array<{ id: string; expiresAt: Date | null }>>(
+      'SELECT "id", "expiresAt" FROM "UserNotification" ORDER BY "id"',
+    );
+    assert.equal(notices[0]!.expiresAt?.toISOString(), noticeExpiry);
+    assert.equal(notices[1]!.expiresAt, null, "never invent expiry without original metadata");
+    const migrationPath =
+      "packages/database/prisma/migrations/20261209000001_whistle_local_quota/migration.sql";
+    const migration = await readFile(migrationPath, "utf8");
+    assert.match(migration, /BEGIN;[\s\S]*LOCK TABLE "WhistleMetadata"[\s\S]*COMMIT;/);
+    await promisify(execFile)(
+      process.execPath,
+      [
+        "node_modules/prisma/build/index.js",
+        "db",
+        "execute",
+        "--schema",
+        "packages/database/prisma",
+        "--file",
+        migrationPath,
+      ],
+      { env: { ...process.env, DATABASE_URL: url.toString() } },
+    );
+    const repository = new PrismaWhistleRepository(isolated);
+    const initial = await repository.quota("existing", now);
+    assert.equal(initial.used, 8);
+    assert.equal(initial.resetsAt.toISOString(), expiry.toISOString());
+    const oldRow = await isolated.$queryRawUnsafe<Array<{ expiresAt: Date }>>(
+      `SELECT "expiresAt" FROM "WhistleMetadata" WHERE "id" = 'history'`,
+    );
+    assert.equal(oldRow[0]!.expiresAt.toISOString(), historical);
+    assert.equal((await repository.quota("historical", now)).used, 0);
+    // Probe the actual prior writer shape inside a rolled-back transaction. It knows nothing
+    // about WhistleQuota; diagnostics must not be misrepresented as rolling-version acceptance.
+    let rolling: { metadata: number; quota: number } | undefined;
+    const rollback = new Error("rollback compatibility probe");
+    await assert.rejects(
+      isolated.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "WhistleMetadata" VALUES ('old-runtime', 'existing', 'COMMUNITY', 'migration', $1::timestamp, $2::timestamp)`,
+          now.toISOString(),
+          expiry.toISOString(),
+        );
+        const rows = await tx.$queryRawUnsafe<Array<{ metadata: bigint; quota: number }>>(
+          `SELECT (SELECT count(*) FROM "WhistleMetadata" WHERE "authorUserId" = 'existing') AS metadata, "used" AS quota FROM "WhistleQuota" WHERE "userId" = 'existing'`,
+        );
+        rolling = { metadata: Number(rows[0]!.metadata), quota: rows[0]!.quota };
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+    t.diagnostic(
+      `Mixed-version probe (rolled back): metadata usage=${rolling?.metadata}, canonical quota usage=${rolling?.quota}; quota synchronized=${rolling?.metadata === rolling?.quota}.`,
+    );
+    assert.equal((await repository.quota("existing", now)).used, 8);
+    const adopted = await repository.quota("existing", now, "Africa/Tunis");
+    assert.equal(adopted.used, 8);
+    assert.ok(adopted.resetsAt >= expiry);
+    for (let i = 0; i < 4; i++) {
+      const row = await repository.createWithDailyQuota({
+        id: `new-${i}`,
+        authorUserId: "existing",
+        contextType: "COMMUNITY",
+        contextId: "migration",
+        createdAt: now,
+        expiresAt: nextLocalMidnight(now, "Africa/Tunis"),
+        timeZone: "Africa/Tunis",
+        dailyLimit: 11,
+      });
+      assert.equal(Boolean(row), i < 3);
+    }
+    assert.equal((await repository.quota("existing", now)).used, 11);
+    assert.equal(
+      (
+        await isolated.$queryRawUnsafe<Array<{ expiresAt: Date }>>(
+          `SELECT "expiresAt" FROM "WhistleMetadata" WHERE "id" = 'old-1'`,
+        )
+      )[0]!.expiresAt.toISOString(),
+      expiry.toISOString(),
+    );
+  } finally {
+    await isolated.$disconnect();
+    await db.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
   }
 });

@@ -252,10 +252,16 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/month?month=${encodeURIComponent(month)}`,
       ),
-    getOwnerCalendarDay: (placeId: string, resourceId: string, date: string) =>
+    getOwnerCalendarDay: (
+      placeId: string,
+      resourceId: string,
+      date: string,
+      signal?: AbortSignal,
+    ) =>
       request<PitchOwnerCalendarDay>(
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/calendar/day?date=${encodeURIComponent(date)}`,
+        signal ? { signal } : undefined,
       ),
     createAvailabilityWatch: (
       placeId: string,

@@ -31,6 +31,7 @@ export type UserNotificationContextType =
   | "ATHLETES"
   | "TEAM"
   | "RIDE"
+  | "RIDE_REQUEST_RESPONSE"
   | "ULTRAS"
   | "GAMER_SQUAD"
   | "GAMER_DIRECT"
@@ -54,15 +55,6 @@ export type UserNotificationRecord = {
 };
 
 export interface UserNotificationRepository {
-  createWhistleNotification(input: {
-    recipientUserId: string;
-    actorUserId: string;
-    type: WhistleNotificationType;
-    contextType: UserNotificationContextType;
-    contextId: string;
-    whistleId: string;
-    createdAt: Date;
-  }): Promise<UserNotificationRecord>;
   createModerationNotification(input: {
     recipientUserId: string;
     actorUserId: string;

@@ -240,7 +240,9 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
     const result = await this.owners.notifications.countUnreadWhistleNotices(
       userId,
       rows.flatMap((row) =>
-        row.contextType === "USER_DIRECT" || row.contextType === "RIDE"
+        row.contextType === "USER_DIRECT" ||
+        row.contextType === "RIDE" ||
+        row.contextType === "RIDE_REQUEST_RESPONSE"
           ? [{ contextType: row.contextType, contextId: row.contextId }]
           : [],
       ),

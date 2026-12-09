@@ -630,7 +630,7 @@ test("direct User Whistle derives one protected canonical User pair through the 
   }
 });
 
-test("Whistle metadata, quota and notification intent commit atomically and private contexts stay silent", async () => {
+test("Whistle metadata, quota and notification intent commit atomically; Offer-seat notification intents are rejected", async () => {
   const [actor, recipient] = await Promise.all([
     db.user.create({ data: {} }),
     db.user.create({ data: {} }),
@@ -735,7 +735,7 @@ test("Whistle metadata, quota and notification intent commit atomically and priv
       await db.userNotification.count({
         where: { whistleId: ride!.id, type: "RIDE_WHISTLE", recipientUserId: actor.id },
       }),
-      1,
+      0,
     );
     await assert.rejects(
       createWhistleNotificationHandler(db)({

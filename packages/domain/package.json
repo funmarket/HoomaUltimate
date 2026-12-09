@@ -27,6 +27,10 @@
     "./time": {
       "types": "./src/time/index.ts",
       "default": "./dist/time/index.js"
+    },
+    "./rides": {
+      "types": "./src/rides/index.ts",
+      "default": "./dist/rides/index.js"
     }
   }
 }

@@ -69,9 +69,6 @@ test("the returned page stays bounded while the unread total is recipient-wide",
   const repository: UserNotificationRepository = {
     findForRecipient: async () => null,
     markAllOrdinaryRead: async () => ({ unreadCount: 0 }),
-    createWhistleNotification: async () => {
-      throw new Error("not used");
-    },
     createModerationNotification: async () => {
       throw new Error("not used");
     },

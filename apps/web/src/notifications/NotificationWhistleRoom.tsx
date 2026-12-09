@@ -1,3 +1,4 @@
+import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { useCallback, useEffect, useMemo } from "react";
 import {
   createProfileApi,
@@ -12,11 +13,16 @@ export function NotificationWhistleRoom({
   expiresAt,
   onClose,
   replyUsername,
+  replyContext,
 }: {
   readonly notificationId: string;
   readonly expiresAt: string;
   readonly onClose: () => void;
   readonly replyUsername?: string;
+  readonly replyContext?: Exclude<
+    WhistleNotificationAction["conversation"],
+    { kind: "USER_DIRECT" }
+  >;
 }) {
   const { api, transport } = useHoomaFrontend();
   const profile = useMemo(() => createProfileApi(transport), [transport]);
@@ -26,10 +32,14 @@ export function NotificationWhistleRoom({
   );
   const send = useCallback(
     (body: string) => {
-      if (!replyUsername) throw new Error("Whistle reply unavailable");
-      return profile.sendDirectWhistle(replyUsername, body, notificationId);
+      if (replyUsername) return profile.sendDirectWhistle(replyUsername, body, notificationId);
+      if (replyContext?.kind === "RIDE")
+        return api.whistles.sendToRide(replyContext.contextId, body, notificationId);
+      if (replyContext?.kind === "RIDE_REQUEST_RESPONSE")
+        return api.whistles.sendToRideRequestResponse(replyContext.contextId, body, notificationId);
+      throw new Error("Whistle reply unavailable");
     },
-    [notificationId, profile, replyUsername],
+    [api, notificationId, profile, replyUsername, replyContext],
   );
   const {
     feed,
@@ -46,7 +56,7 @@ export function NotificationWhistleRoom({
   } = useWhistleConversation({
     list,
     send,
-    canCompose: Boolean(replyUsername),
+    canCompose: Boolean(replyUsername || replyContext),
     initiallyAuthorized: false,
     poll: true,
   });
@@ -79,7 +89,9 @@ export function NotificationWhistleRoom({
           {feed.items.find((item) => item.author?.presentation?.username === replyUsername)?.author
             ?.presentation?.displayName ||
             replyUsername ||
-            "Whistle conversation"}
+            (replyContext?.kind === "RIDE_REQUEST_RESPONSE"
+              ? "Selected driver coordination"
+              : "Whistle conversation")}
         </strong>
       </header>
       {error ? (
@@ -103,7 +115,7 @@ export function NotificationWhistleRoom({
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
       />
-      {replyUsername && authorized ? (
+      {(replyUsername || replyContext) && authorized ? (
         <WhistleComposer
           label="Reply to this conversation"
           placeholder="Reply…"

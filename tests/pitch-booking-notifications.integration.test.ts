@@ -1,3 +1,7 @@
+import { nextLocalMidnight } from "@hooma/domain/time";
+import { PrismaWhistleRepository } from "../apps/api/src/modules/whistle/infrastructure/prisma-whistle.repository.js";
+import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
+import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -69,22 +73,31 @@ test("notification migration preserves legacy contexts and booking notices appea
   const service = new UserNotificationService(new PrismaUserNotificationRepository(db));
   const now = new Date();
   try {
-    await service.notifyWhistle({
-      recipientUserId: recipient.id,
-      actorUserId: actor.id,
-      contextType: "RIDE",
-      contextId: "ride-context",
-      whistleId: `whistle-${suffix}`,
-      createdAt: now,
-    });
-    await service.notifyWhistle({
-      recipientUserId: recipient.id,
-      actorUserId: actor.id,
-      contextType: "RIDE",
-      contextId: "expired-ride-context",
-      whistleId: `expired-whistle-${suffix}`,
-      createdAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
-    });
+    const whistleRepository = new PrismaWhistleRepository(db);
+    const deliver = createWhistleNotificationHandler(db);
+    for (const [id, createdAt] of [
+      [`whistle-${suffix}`, now],
+      [`expired-whistle-${suffix}`, new Date(now.getTime() - 24 * 60 * 60 * 1000)],
+    ] as const) {
+      await whistleRepository.createWithDailyQuota({
+        id,
+        authorUserId: actor.id,
+        contextType: "USER_DIRECT",
+        contextId: [actor.id, recipient.id].sort().join(":"),
+        createdAt,
+        expiresAt: nextLocalMidnight(createdAt, "UTC"),
+        timeZone: "UTC",
+        dailyLimit: 11,
+        notificationRecipientUserId: recipient.id,
+      });
+      const intent = await db.outboxEvent.findFirstOrThrow({
+        where: {
+          topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+          payload: { path: ["whistleId"], equals: id },
+        },
+      });
+      await deliver({ id: intent.id, topic: intent.topic, payload: intent.payload });
+    }
     await service.notifyModerationSanction({
       recipientUserId: recipient.id,
       actorUserId: actor.id,
@@ -112,10 +125,16 @@ test("notification migration preserves legacy contexts and booking notices appea
     assert.equal(page.items.length, 4);
     const booking = page.items.find((item) => item.type === "PITCH_BOOKING_CREATED");
     assert.equal(booking?.actionHref, `/pitch/bookings/booking_${suffix}`);
-    assert.ok(page.items.some((item) => item.type === "RIDE_WHISTLE"));
+    assert.ok(page.items.some((item) => item.type === "DIRECT_USER_WHISTLE"));
     assert.ok(page.items.some((item) => item.type === "MODERATION_YELLOW_CARD"));
     assert.ok(page.items.some((item) => item.type === "PASSWORD_RECOVERY"));
   } finally {
+    await db.outboxEvent.deleteMany({
+      where: {
+        topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+        payload: { path: ["actorUserId"], equals: actor.id },
+      },
+    });
     await db.userNotification.deleteMany({ where: { recipientUserId: recipient.id } });
     await db.user.deleteMany({ where: { id: { in: [recipient.id, actor.id] } } });
   }

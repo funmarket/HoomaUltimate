@@ -24,20 +24,20 @@
 
 :root[data-theme="light"] {
   --hooma-palette-surface: #ffffff;
-  --hooma-palette-raised: #f2f5f3;
+  --hooma-palette-raised: #f5f6f8;
   --hooma-palette-text: #192330;
   --hooma-palette-muted: #505b66;
-  --hooma-palette-text-strong: #050505;
+  --hooma-palette-text-strong: #0b0b0b;
   --hooma-palette-info: #005fcc;
   --hooma-palette-outline: #676d69;
   --hooma-palette-accent: #286442;
   --hooma-palette-focus: #0862b5;
-  --hooma-palette-danger: #9d2929;
+  --hooma-palette-danger: #c62828;
   --hooma-palette-sport: var(--hooma-palette-raised);
   --hooma-palette-violet: #6b3fbf;
   --hooma-palette-rose: #b03060;
   --hooma-paper-selection: #e7f3ff;
-  --hooma-paper-danger: #b91c1c;
+  --hooma-paper-danger: #c62828;
   --hooma-paper-navigation: var(--hooma-palette-info);
   --hooma-paper-warning: #a33c00;
   --hooma-paper-artwork-text: #f7f7f7;

@@ -1,3 +1,4 @@
+import { createRideEligibility } from "@hooma/database";
 import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
@@ -525,8 +526,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     canonicalUserReader,
     athletesService,
     rideService,
-    rideRequestResponseService,
     whistleBoard,
+    createRideEligibility(database),
     requestDeviceTimeZone,
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);

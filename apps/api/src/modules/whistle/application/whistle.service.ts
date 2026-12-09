@@ -1,3 +1,4 @@
+import type { RideNotificationEligibility } from "./ride-notification-eligibility.js";
 import { nextLocalMidnight } from "@hooma/domain/time";
 import { randomUUID } from "node:crypto";
 import type { WhistleBoardQuery, WhistleNotificationAction } from "@hooma/contracts/whistle";
@@ -8,10 +9,7 @@ import type { EventMemberContentAuthorizer } from "../../events/application/even
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
 import { RideError } from "../../rides/domain/ride-error.js";
-import type {
-  RideRequestResponseWhistleAuthorizer,
-  RideWhistleAccessAuthorizer,
-} from "../../rides/application/ride-whistle-access.authorizer.js";
+import type { RideWhistleAccessAuthorizer } from "../../rides/application/ride-whistle-access.authorizer.js";
 import type {
   WhistleContextType,
   WhistleListCursor,
@@ -54,7 +52,11 @@ function decodeListCursor(value: string | undefined): WhistleListCursor | undefi
   }
 }
 
-type ContextAuthorization = { readonly notificationRecipientUserId?: string };
+type ContextAuthorization = {
+  readonly notificationRecipientUserId?: string;
+  readonly notifyPublicParticipants?: boolean;
+  readonly publicOwnerUserId?: string;
+};
 
 export type WhistleListItem = {
   id: string;
@@ -83,8 +85,8 @@ export class WhistleService {
     private readonly users: CanonicalUserReader,
     private readonly athletes: AthletesMemberContentAuthorizer,
     private readonly rides?: RideWhistleAccessAuthorizer,
-    private readonly rideResponses?: RideRequestResponseWhistleAuthorizer,
     private readonly board?: WhistleBoardService,
+    private readonly rideNotifications?: RideNotificationEligibility,
     private readonly deviceTimeZone: () => string | undefined = () => undefined,
   ) {}
 
@@ -168,7 +170,12 @@ export class WhistleService {
         action === "post"
           ? await this.rides.requireWhistlePost(userId, contextId)
           : await this.rides.requireWhistleRead(userId, contextId);
-      return { notificationRecipientUserId: authorization.ownerUserId };
+      return authorization.ownerUserId === userId
+        ? { publicOwnerUserId: authorization.ownerUserId, notifyPublicParticipants: true }
+        : {
+            publicOwnerUserId: authorization.ownerUserId,
+            notificationRecipientUserId: authorization.ownerUserId,
+          };
     }
     if (contextType === "RIDE_PARTICIPATION") {
       if (!this.rides) {
@@ -182,15 +189,23 @@ export class WhistleService {
       return {};
     }
     if (contextType === "RIDE_REQUEST_RESPONSE") {
-      if (!this.rideResponses) {
+      if (!this.rideNotifications) {
         throw new AppError(
           409,
           "WHISTLE_CONTEXT_NOT_ENABLED",
           "RIDE_REQUEST_RESPONSE Whistle context is not enabled yet",
         );
       }
-      await this.rideResponses.requireResponseWhistle(userId, contextId);
-      return {};
+      const selection = await this.rideNotifications.resolveLiveSelectedCounterpart(
+        contextId,
+        userId,
+      );
+      if (!selection)
+        throw new RideError(
+          "RIDE_REQUEST_RESPONSE_WHISTLE_FORBIDDEN",
+          "Ride conversation unavailable",
+        );
+      return { notificationRecipientUserId: selection.counterpartUserId };
     }
     throw new AppError(
       409,
@@ -214,16 +229,24 @@ export class WhistleService {
     contextType: WhistleContextType,
     contextId: string,
     rawBody: string,
+    replyTo?: Parameters<WhistleService["resolveNotificationConversation"]>[1],
   ) {
+    if (replyTo) {
+      const action = await this.resolveNotificationConversation(userId, replyTo);
+      if (!action || action.conversation.kind !== contextType || replyTo.contextId !== contextId)
+        throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
+    }
     const authorization = await this.authorizeContext(userId, contextType, contextId, "post");
     return this.createAuthorized(
       userId,
       contextType,
       contextId,
       rawBody,
-      authorization.notificationRecipientUserId
-        ? { recipientUserId: authorization.notificationRecipientUserId }
-        : {},
+      authorization.notifyPublicParticipants
+        ? { publicParticipants: true }
+        : authorization.notificationRecipientUserId
+          ? { recipientUserId: authorization.notificationRecipientUserId }
+          : {},
     );
   }
 
@@ -269,7 +292,7 @@ export class WhistleService {
     notice: {
       whistleId: string;
       actorUserId: string;
-      contextType: "USER_DIRECT" | "RIDE";
+      contextType: "USER_DIRECT" | "RIDE" | "RIDE_REQUEST_RESPONSE";
       contextId: string;
     },
   ): Promise<WhistleNotificationAction | null> {
@@ -294,7 +317,7 @@ export class WhistleService {
       )
         return null;
       conversation = { kind: "USER_DIRECT", username };
-    } else {
+    } else if (notice.contextType === "RIDE") {
       try {
         const authorization = await this.authorizeContext(
           userId,
@@ -302,12 +325,23 @@ export class WhistleService {
           message.contextId,
           "read",
         );
-        if (authorization.notificationRecipientUserId !== userId) return null;
+        if (
+          message.authorUserId !== authorization.publicOwnerUserId &&
+          authorization.publicOwnerUserId !== userId
+        )
+          return null;
       } catch (error) {
         if (error instanceof RideError && error.code === "RIDE_WHISTLE_FORBIDDEN") return null;
         throw error;
       }
       conversation = { kind: "RIDE", contextId: message.contextId };
+    } else {
+      const selection = await this.rideNotifications?.resolveLiveSelectedCounterpart(
+        message.contextId,
+        message.authorUserId,
+      );
+      if (selection?.counterpartUserId !== userId) return null;
+      conversation = { kind: "RIDE_REQUEST_RESPONSE", contextId: message.contextId };
     }
     const bodies = await this.transientStore.getBodies([message.id]);
     if (!bodies.has(message.id) || message.expiresAt.getTime() <= Date.now()) return null;
@@ -389,7 +423,7 @@ export class WhistleService {
     contextType: WhistleContextType,
     contextId: string,
     rawBody: string,
-    notification: { readonly recipientUserId?: string } = {},
+    notification: { readonly recipientUserId?: string; readonly publicParticipants?: boolean } = {},
   ) {
     const body = rawBody.trim();
     const graphemes = graphemeCount(body);
@@ -417,8 +451,13 @@ export class WhistleService {
       dailyLimit: DAILY_LIMIT,
       ...(notification.recipientUserId &&
       notification.recipientUserId !== userId &&
-      (contextType === "RIDE" || contextType === "USER_DIRECT")
+      (contextType === "RIDE" ||
+        contextType === "USER_DIRECT" ||
+        contextType === "RIDE_REQUEST_RESPONSE")
         ? { notificationRecipientUserId: notification.recipientUserId }
+        : {}),
+      ...(notification.publicParticipants && contextType === "RIDE"
+        ? { notifyPublicParticipants: true }
         : {}),
     });
     if (!metadata) {

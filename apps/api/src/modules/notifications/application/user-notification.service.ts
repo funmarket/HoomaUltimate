@@ -3,20 +3,9 @@ import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import { UserNotificationError } from "../domain/user-notification-error.js";
 import { moderationNotificationType } from "@hooma/contracts/moderation-notification";
 import type {
-  UserNotificationContextType,
   UserNotificationRecord,
   UserNotificationRepository,
-  WhistleNotificationType,
 } from "./user-notification.repository.js";
-
-export type WhistleNotificationInput = {
-  recipientUserId: string;
-  actorUserId: string;
-  contextType: UserNotificationContextType;
-  contextId: string;
-  whistleId: string;
-  createdAt: Date;
-};
 
 export type ModerationSanctionNotificationInput = {
   recipientUserId: string;
@@ -35,12 +24,6 @@ export type ModerationSanctionClearNotificationInput = {
   sanctionId: string;
   clearedAt: Date;
 };
-
-function whistleNotificationType(
-  contextType: UserNotificationContextType,
-): WhistleNotificationType {
-  return contextType === "RIDE" ? "RIDE_WHISTLE" : "DIRECT_USER_WHISTLE";
-}
 
 function strikeNumber(type: UserNotificationRecord["type"]): number | null {
   if (type === "MODERATION_YELLOW_CARD") return 1;
@@ -106,19 +89,6 @@ function decodeCursor(cursor: string) {
 
 export class UserNotificationService {
   constructor(private readonly repository: UserNotificationRepository) {}
-
-  async notifyWhistle(input: WhistleNotificationInput): Promise<void> {
-    if (input.recipientUserId === input.actorUserId) return;
-    await this.repository.createWhistleNotification({
-      recipientUserId: input.recipientUserId,
-      actorUserId: input.actorUserId,
-      type: whistleNotificationType(input.contextType),
-      contextType: input.contextType,
-      contextId: input.contextId,
-      whistleId: input.whistleId,
-      createdAt: input.createdAt,
-    });
-  }
 
   async notifyModerationSanction(input: ModerationSanctionNotificationInput): Promise<void> {
     await this.repository.createModerationNotification({
@@ -208,7 +178,8 @@ export class UserNotificationService {
       const contextType = record.contextType;
       if (
         (record.type === "DIRECT_USER_WHISTLE" && contextType === "USER_DIRECT") ||
-        (record.type === "RIDE_WHISTLE" && contextType === "RIDE")
+        (record.type === "RIDE_WHISTLE" &&
+          (contextType === "RIDE" || contextType === "RIDE_REQUEST_RESPONSE"))
       ) {
         return {
           actorUserId: record.actorUserId,

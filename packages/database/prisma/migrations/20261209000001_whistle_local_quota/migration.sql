@@ -1,3 +1,5 @@
+BEGIN;
+LOCK TABLE "WhistleMetadata" IN SHARE ROW EXCLUSIVE MODE;
 -- Persist only quota accounting, never Whistle bodies. Existing message expiries stay immutable.
 CREATE TABLE "WhistleQuota" (
   "userId" TEXT NOT NULL PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE,
@@ -13,3 +15,4 @@ SELECT "authorUserId", 'UTC', COUNT(*)::integer,
 FROM "WhistleMetadata"
 WHERE "createdAt" >= date_trunc('day', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 GROUP BY "authorUserId";
+COMMIT;

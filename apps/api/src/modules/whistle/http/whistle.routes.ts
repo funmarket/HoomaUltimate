@@ -154,7 +154,10 @@ export function createWhistleRouter(
         return;
       }
       const contextType = contextSchema.parse(req.params.contextType) as WhistleContextType;
-      const input = createSchema.parse(req.body);
+      const input = directCreateSchema.parse(req.body);
+      const notice = input.notificationId
+        ? await resolveNotice(getAuth(req).userId, input.notificationId)
+        : undefined;
       res
         .status(201)
         .json(
@@ -163,6 +166,7 @@ export function createWhistleRouter(
             contextType,
             String(req.params.contextId),
             input.body,
+            notice,
           ),
         );
     }),

@@ -5,15 +5,23 @@ export const WHISTLE_NOTIFICATION_REQUESTED_TOPIC = "whistle.notification.reques
 // Metadata only. In particular, Whistle bodies must never enter Outbox payloads.
 export const whistleNotificationRequestedSchema = z
   .object({
-    recipientUserId: z.string().min(1),
+    recipientUserId: z.string().min(1).optional(),
     actorUserId: z.string().min(1),
-    contextType: z.enum(["RIDE", "USER_DIRECT"]),
+    contextType: z.enum(["RIDE", "USER_DIRECT", "RIDE_REQUEST_RESPONSE"]),
     contextId: z.string().min(1),
     whistleId: z.string().min(1),
     createdAt: z.string().datetime(),
+    publicParticipants: z.literal(true).optional(),
+    afterUserId: z.string().min(1).max(128).optional(),
   })
   .strict()
-  .refine((value) => value.recipientUserId !== value.actorUserId);
+  .refine((value) =>
+    value.publicParticipants
+      ? value.contextType === "RIDE" && value.recipientUserId === undefined
+      : Boolean(value.recipientUserId) &&
+        value.recipientUserId !== value.actorUserId &&
+        value.afterUserId === undefined,
+  );
 
 /** A recipient may resolve this action only through the authenticated notification endpoint. */
 export type WhistleNotificationAction = {
@@ -21,7 +29,7 @@ export type WhistleNotificationAction = {
   readonly expiresAt: string;
   readonly conversation:
     | { readonly kind: "USER_DIRECT"; readonly username: string }
-    | { readonly kind: "RIDE"; readonly contextId: string };
+    | { readonly kind: "RIDE" | "RIDE_REQUEST_RESPONSE"; readonly contextId: string };
 };
 
 export const whistleBoardQuerySchema = z.object({

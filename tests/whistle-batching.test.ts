@@ -70,7 +70,8 @@ function serviceWith(options: {
     {
       ...repository,
       async createWithDailyQuota(input) {
-        if (input.notificationRecipientUserId) options.notificationIntents?.push(input);
+        if (input.notificationRecipientUserId || input.notifyPublicParticipants)
+          options.notificationIntents?.push(input);
         return repository.createWithDailyQuota(input);
       },
     },
@@ -233,6 +234,41 @@ test("Ride Whistle authorizes through Ride domain and commits owner notification
   assert.equal(notifications[0]?.contextType, "RIDE");
   assert.equal(notifications[0]?.contextId, "ride-request-1");
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
+});
+
+test("the Request owner posting on their own public board creates no self-notification", async () => {
+  const notifications: Array<Record<string, unknown>> = [];
+  const service = serviceWith({
+    rides: {
+      async requireWhistlePost() {
+        return { ownerUserId: "ride-owner-1" };
+      },
+    },
+    repository: {
+      async createWithDailyQuota(input) {
+        return {
+          id: input.id,
+          authorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: input.expiresAt,
+        };
+      },
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
+      },
+    },
+    notificationIntents: notifications,
+  });
+
+  await service.create("ride-owner-1", "RIDE", "ride-request-1", "Still looking for a driver");
+
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0]?.notificationRecipientUserId, undefined);
+  assert.equal(notifications[0]?.notifyPublicParticipants, true);
 });
 
 test("a participation Whistle authorizes through Ride, keeps its own context, and sends no notification", async () => {
