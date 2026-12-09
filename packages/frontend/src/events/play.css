@@ -916,3 +916,9 @@ button.play-event-primary-action:focus-visible,
     width: 72px;
   }
 }
+
+:root[data-theme="light"] .play-event-management-action {
+  border-color: var(--hooma-palette-magenta);
+  background: var(--hooma-palette-magenta);
+  color: #ffffff;
+}

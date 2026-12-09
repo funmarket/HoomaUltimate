@@ -177,6 +177,7 @@ export function PitchPlaceAvailability({
           <p className="error">{dayError}</p>
         ) : (
           <PitchPublicCalendarDaySchedule
+            key={`${resourceId}:${date}`}
             placeId={placeId}
             schedule={visibleDayData}
             loading={loadingDay}

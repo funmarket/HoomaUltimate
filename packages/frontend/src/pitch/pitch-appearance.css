@@ -83,3 +83,21 @@
   background: color-mix(in srgb, var(--hooma-palette-magenta) 9%, #ffffff);
   color: var(--app-text-strong);
 }
+
+:root[data-theme="light"] .pitch-public-day-categories button[aria-selected="true"] {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: var(--hooma-palette-surface);
+}
+
+:root[data-theme="light"] .pitch-owner-link--toolbar {
+  border-color: var(--hooma-palette-magenta);
+  background: var(--hooma-palette-magenta);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .pitch-payment-receipt-action .button--secondary:not(:disabled) {
+  border-color: var(--hooma-palette-orange);
+  background: var(--hooma-palette-orange);
+  color: #0b0b0b;
+}
