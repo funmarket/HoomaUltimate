@@ -784,3 +784,12 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 **Supersedes:** the exact-24-hour Cash automatic release and the "Cash alone has a deadline" parts of ADR-069 and the earlier Pitch booking text; the instant-confirmation assumption for new reservations. Existing active reservations are treated as already confirmed by the migration. ADR-069's owner-only receipt assertion is unchanged. `pitch.slot.released` is retained and emitted on cancellation so availability watchers still hear about a freed time.
 
 **Reason:** The earlier rule punished the customer for the venue's follow-up and removed the owner's control of their own calendar. The owner-confirms model keeps one booking authority, adds the missing owner notification and callback contact, and writes the completion state that "book again" and reviews need.
+
+## ADR-081 — A Pitch booking is shared through a revocable token link with a narrow projection
+
+**Decision (9 December 2026):** The customer who holds a live Pitch reservation may share it. Pitch owns `PitchBookingShare`: an unguessable random token is returned once to the booker; only its SHA-256 hash is stored. At most one share is live per booking (creating a new one revokes the previous one atomically), the booker may revoke it at any time, and creation/revocation are audited. A guest may read `GET /api/public/v1/pitch/shares/:token`, which returns a strict projection: venue, field, format, time, venue time zone, live state (awaiting confirmation, confirmed, cancelled, completed) and whether joining is possible. It never contains the callback phone, price, payment, customer identity, booking id or owner details; unknown and revoked tokens give the same 404; responses are `no-store` with `no-referrer`. The old copy-the-booking-URL behaviour is retired because only the booker and owner could open that URL.
+
+**Not decided here:** posting a booking into Communities, Teams or Athletes (those domains have no card/pin/proposal model and each needs its own ADR and migration) and the Play "Open for players" handoff with outbox cancellation. Join is therefore only a state flag in the projection; the recipient page offers the venue link.
+
+**Reason:** A recipient needs to see what was booked and whether it is real, without leaking private contact or payment data and without a second booking authority.
+

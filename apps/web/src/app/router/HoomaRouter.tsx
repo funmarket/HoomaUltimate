@@ -37,6 +37,7 @@ import {
   PitchDetailPage,
   PitchListingEditPage,
   PitchBookingDetailPage,
+  PitchSharedBookingPage,
   PitchMyBookingsPage,
   PitchAddPage,
   PitchManagePage,
@@ -240,6 +241,11 @@ function PitchDetailRoute() {
   return <PitchDetailPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function PitchSharedBookingRoute() {
+  const { token } = useParams();
+  return <PitchSharedBookingPage token={requiredParam("token", token)} />;
+}
+
 function PitchBookingDetailRoute() {
   const { bookingId } = useParams();
   return <PitchBookingDetailPage bookingId={requiredParam("bookingId", bookingId)} />;
@@ -355,6 +361,7 @@ function HoomaRoutes() {
               <Route path="/pitch" element={<PitchPage />} />
               <Route path="/pitch/bookings" element={<PitchMyBookingsPage />} />
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
+              <Route path="/pitch/shared/:token" element={<PitchSharedBookingRoute />} />
               <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/edit" element={<PitchListingEditRoute />} />

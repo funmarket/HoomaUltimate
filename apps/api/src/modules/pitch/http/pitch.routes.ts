@@ -9,6 +9,8 @@ import type { PitchAvailabilityWatchService } from "../application/pitch-availab
 import type { PitchSuggestionService } from "../application/pitch-suggestion.service.js";
 import { registerPitchWatchesRoutes } from "./pitch-member-watches.routes.js";
 import { registerPitchCalendarRoutes } from "./pitch-member-calendar.routes.js";
+import type { PitchBookingShareService } from "../application/pitch-booking-share.service.js";
+import { registerPitchSharesRoutes } from "./pitch-member-shares.routes.js";
 import { registerPitchBookingsRoutes } from "./pitch-member-bookings.routes.js";
 import {
   registerPitchApplicationRoutes,
@@ -17,6 +19,7 @@ import {
 import { registerPitchResourcesRoutes } from "./pitch-member-resources.routes.js";
 import { registerPitchPricingRoutes } from "./pitch-member-pricing.routes.js";
 import { registerPitchSchedulesRoutes } from "./pitch-member-schedules.routes.js";
+export { createPitchSharePublicRouter } from "./pitch-public-shares.routes.js";
 export { createPitchPublicRouter } from "./pitch-public.routes.js";
 export function createPitchMemberRouter(
   suggestions: PitchSuggestionService,
@@ -27,10 +30,12 @@ export function createPitchMemberRouter(
   bookings: PitchBookingService,
   calendar: PitchCalendarService,
   availabilityWatches: PitchAvailabilityWatchService,
+  shares: PitchBookingShareService,
 ): Router {
   const router = Router();
   registerPitchWatchesRoutes(router, { availabilityWatches });
   registerPitchCalendarRoutes(router, { calendar });
+  registerPitchSharesRoutes(router, { shares });
   registerPitchBookingsRoutes(router, { bookings });
   registerPitchProfileRoutes(router, { suggestions, owner });
   registerPitchResourcesRoutes(router, { resources });

@@ -424,6 +424,7 @@ model User {
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
   pitchNoShowWarnings           PitchNoShowWarning[]             @relation("PitchNoShowWarningUser")
+  pitchBookingShares            PitchBookingShare[]              @relation("PitchBookingShareCreator")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }
 

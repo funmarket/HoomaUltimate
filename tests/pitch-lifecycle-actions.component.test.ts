@@ -198,3 +198,55 @@ test("the yellow card shows the Previous No Show warning with its end date, and 
     second.environment.restore();
   }
 });
+
+test("the booker shares a booking through a share link and can stop sharing", async () => {
+  const calls: string[] = [];
+  const originalFetch = globalThis.fetch;
+  const token = "t".repeat(43);
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    const method = init?.method ?? "GET";
+    calls.push(`${method} ${path}`);
+    const body = path.endsWith("/share")
+      ? method === "POST"
+        ? { token, path: `/pitch/shared/${token}` }
+        : method === "DELETE"
+          ? {}
+          : { active: false }
+      : booking("CUSTOMER", ["CANCEL_BOOKING"]);
+    return new Response(JSON.stringify(body), {
+      status: method === "POST" ? 201 : 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const copied: string[] = [];
+  const { PitchBookingDetailPage } =
+    await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+  const { MemoryRouter } = await import("react-router-dom");
+  const { view, fireEvent, waitFor, cleanup, environment } = await mount((React) =>
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+    ),
+  );
+  Object.defineProperty(globalThis.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => void copied.push(text) },
+  });
+  try {
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Share booking" })));
+    assert.equal(view.queryByRole("button", { name: "Stop sharing" }), null);
+    fireEvent.click(view.getByRole("button", { name: "Share booking" }));
+    await waitFor(() => assert.ok(view.getByText("Share link copied.")));
+    assert.equal(copied[0], `http://localhost/pitch/shared/${token}`);
+    assert.ok(!copied[0]!.includes("booking-1"), "the link never carries the booking id");
+    fireEvent.click(view.getByRole("button", { name: "Stop sharing" }));
+    await waitFor(() => assert.ok(calls.includes("DELETE /api/v1/pitch/bookings/booking-1/share")));
+    await waitFor(() => assert.equal(view.queryByRole("button", { name: "Stop sharing" }), null));
+  } finally {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});

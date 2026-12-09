@@ -25,6 +25,9 @@ import type {
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
   PitchBookingCancelInput,
+  PitchBookingShareCreated,
+  PitchShareStatus,
+  PitchSharedBooking,
   PitchBookingCreateInput,
   PitchCustomerStanding,
   PitchScheduleBlockCreateInput,
@@ -244,6 +247,26 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchBookingReadItem>(
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
+      ),
+    createBookingShare: (bookingId: string) =>
+      request<PitchBookingShareCreated>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`,
+        { method: "POST" },
+      ),
+    revokeBookingShare: (bookingId: string) =>
+      request<unknown>(transport, `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`, {
+        method: "DELETE",
+      }),
+    getBookingShareStatus: (bookingId: string) =>
+      request<PitchShareStatus>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`,
+      ),
+    getSharedBooking: (token: string) =>
+      request<PitchSharedBooking>(
+        transport,
+        `/api/public/v1/pitch/shares/${encodeURIComponent(token)}`,
       ),
     confirmBooking: (bookingId: string) =>
       request<{ readonly kind: "CONFIRMED" }>(

@@ -5,7 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import {
-  createPitchBookingShareUrl,
+  createPitchSharedBookingUrl,
   isPitchBookedNavigationState,
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
@@ -53,6 +53,23 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [shareError, setShareError] = useState("");
+  const [shareActive, setShareActive] = useState(false);
+  const sharable = booking?.viewerRole === "CUSTOMER" && booking.status === "ACTIVE";
+  useEffect(() => {
+    if (!booking || !sharable) {
+      setShareActive(false);
+      return;
+    }
+    let current = true;
+    void api
+      .getBookingShareStatus(booking.id)
+      .then((status) => current && setShareActive(status.active))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api, booking, sharable]);
 
   const loadBooking = useCallback(async () => {
     setError("");
@@ -73,12 +90,21 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
 
   async function shareBooking() {
     if (!booking) return;
-    const url = createPitchBookingShareUrl(booking.id, window.location.origin);
     setShareMessage("");
+    setShareError("");
+    let url: string;
+    try {
+      const created = await api.createBookingShare(booking.id);
+      url = createPitchSharedBookingUrl(created.token, window.location.origin);
+      setShareActive(true);
+    } catch (reason) {
+      setShareError(protectedError(reason, "Unable to create a share link"));
+      return;
+    }
     if (navigator.share) {
       try {
         await navigator.share({ title: "HOOMA Pitch booking", url });
-        setShareMessage("Booking link shared.");
+        setShareMessage("Booking shared.");
         return;
       } catch (reason) {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -86,9 +112,22 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     }
     try {
       await navigator.clipboard.writeText(url);
-      setShareMessage("Private booking link copied.");
+      setShareMessage("Share link copied.");
     } catch {
-      setError("Unable to share or copy the booking link on this device.");
+      setShareError("Unable to share or copy the link on this device.");
+    }
+  }
+
+  async function stopSharing() {
+    if (!booking) return;
+    setShareMessage("");
+    setShareError("");
+    try {
+      await api.revokeBookingShare(booking.id);
+      setShareActive(false);
+      setShareMessage("Sharing stopped. The old link no longer works.");
+    } catch (reason) {
+      setShareError(protectedError(reason, "Unable to stop sharing"));
     }
   }
 
@@ -261,9 +300,16 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
               View venue details
             </Link>
             <div className="pitch-booking-detail-card__actions">
-              <button type="button" onClick={() => void shareBooking()}>
-                Share private booking link
-              </button>
+              {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
+                <button type="button" onClick={() => void shareBooking()}>
+                  Share booking
+                </button>
+              ) : null}
+              {shareActive ? (
+                <button type="button" onClick={() => void stopSharing()}>
+                  Stop sharing
+                </button>
+              ) : null}
               {booking.viewerRole === "CUSTOMER" && booking.status === "COMPLETED" ? (
                 <Link
                   className="pitch-action pitch-action--active"
@@ -292,6 +338,11 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                 </Link>
               ) : null}
             </div>
+            {shareError ? (
+              <p className="error" role="alert">
+                {shareError}
+              </p>
+            ) : null}
             {shareMessage ? (
               <p className="success" role="status">
                 {shareMessage}

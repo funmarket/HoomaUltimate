@@ -334,14 +334,9 @@ test("booking detail exposes receipt confirmation only when the owner projection
   }
 });
 
-test("completed customer booking can rebook and shares only its canonical detail URL", async () => {
+test("completed customer booking can rebook and cannot be shared", async () => {
   const environment = await installDom("http://localhost/pitch/bookings/booking-1");
   const originalFetch = globalThis.fetch;
-  const shareCalls: ShareData[] = [];
-  Object.defineProperty(environment.dom.window.navigator, "share", {
-    configurable: true,
-    value: async (payload: ShareData) => shareCalls.push(payload),
-  });
   globalThis.fetch = (async () =>
     new Response(JSON.stringify(booking("CUSTOMER", "COMPLETED")), {
       status: 200,
@@ -372,12 +367,7 @@ test("completed customer booking can rebook and shares only its canonical detail
     assert.equal(rebookUrl.searchParams.get("placeId"), "place-1");
     assert.equal(rebookUrl.searchParams.get("rebookResourceId"), "field-1");
 
-    fireEvent.click(view.getByRole("button", { name: "Share private booking link" }));
-    await waitFor(() => assert.equal(shareCalls.length, 1));
-    assert.deepEqual(shareCalls[0], {
-      title: "HOOMA Pitch booking",
-      url: "http://localhost/pitch/bookings/booking-1",
-    });
+    assert.equal(view.queryByRole("button", { name: "Share booking" }), null);
     assert.equal(view.queryByText("Customer One"), null);
     cleanup();
   } finally {

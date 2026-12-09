@@ -139,6 +139,7 @@ model PitchBooking {
   resource           PitchResource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
   bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
   noShowWarning      PitchNoShowWarning?
+  shares             PitchBookingShare[]
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])
@@ -180,4 +181,19 @@ model PitchAvailabilityWatch {
   @@index([resourceId, cancelledAt, notifiedAt, expiresAt, startsAt])
   @@index([expiresAt, expiredAt, cancelledAt, notifiedAt])
   @@index([userId, cancelledAt, expiresAt, createdAt])
+}
+
+/// Pitch-owned revocable share link for a reservation. Only the SHA-256 of the token is stored.
+model PitchBookingShare {
+  id              String       @id @default(cuid())
+  bookingId       String
+  createdByUserId String
+  tokenHash       String       @db.VarChar(64)
+  createdAt       DateTime     @default(now())
+  revokedAt       DateTime?
+  booking         PitchBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  createdBy       User         @relation("PitchBookingShareCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tokenHash], map: "PitchBookingShare_tokenHash_key")
+  @@index([bookingId, revokedAt])
 }

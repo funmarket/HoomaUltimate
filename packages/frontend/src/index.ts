@@ -73,6 +73,7 @@ export * from "./platform-admin/api";
 export * from "./pitch/PitchDetailPage";
 export * from "./pitch/PitchListingEditPage";
 export * from "./pitch/PitchBookingDetailPage";
+export * from "./pitch/PitchSharedBookingPage";
 export * from "./pitch/PitchMyBookingsPage";
 export * from "./pitch/PitchAddPage";
 export * from "./pitch/PitchManagePage";

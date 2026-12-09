@@ -75,8 +75,9 @@ export function isPitchBookedNavigationState(state: unknown, bookingId: string):
   );
 }
 
-export function createPitchBookingShareUrl(bookingId: string, origin: string): string {
-  return new URL(pitchBookingDetailPath(bookingId), origin).toString();
+/** The recipient-facing link for a share token; it never contains the booking id. */
+export function createPitchSharedBookingUrl(token: string, origin: string): string {
+  return new URL(`/pitch/shared/${encodeURIComponent(token)}`, origin).toString();
 }
 
 export function createPitchPlayContextUrl(booking: {
