@@ -1103,6 +1103,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             <button
               className="ride-button ride-button--primary"
               type="submit"
+              data-light-action="positive"
               disabled={saving || communityAudienceInvalid}
             >
               {saving

@@ -443,7 +443,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               </label>
             </section>
             {error ? <p className="error">{error}</p> : null}
-            <button className="ride-button ride-button--primary" type="submit" disabled={saving}>
+            <button
+              className="ride-button ride-button--primary"
+              data-light-action="positive"
+              type="submit"
+              disabled={saving}
+            >
               {saving
                 ? editing
                   ? "Saving..."

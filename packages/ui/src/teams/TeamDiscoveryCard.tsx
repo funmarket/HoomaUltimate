@@ -43,9 +43,11 @@ export function TeamDiscoveryCard({
           <b>{playerCount}</b> active players
         </div>
         <div className="team-discovery-actions">
-          <a href={`/teams/${encodeURIComponent(id)}`}>View team</a>
+          <a data-light-action="view" href={`/teams/${encodeURIComponent(id)}`}>
+            View team
+          </a>
           {challengeHref ? (
-            <a className="primary" href={challengeHref}>
+            <a className="primary" data-light-action="challenge" href={challengeHref}>
               Challenge
             </a>
           ) : null}

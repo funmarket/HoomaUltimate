@@ -190,6 +190,7 @@ export function TeamsPage() {
           <button
             className={tab === "discover" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "discover"}
+            data-light-tab="positive"
             type="button"
             onClick={() => setTab("discover")}
           >
@@ -198,6 +199,7 @@ export function TeamsPage() {
           <button
             className={tab === "mine" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "mine"}
+            data-light-tab="people"
             type="button"
             onClick={() => setTab("mine")}
           >
@@ -206,6 +208,7 @@ export function TeamsPage() {
           <button
             className={tab === "requests" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "requests"}
+            data-light-tab="management"
             type="button"
             onClick={() => setTab("requests")}
           >
@@ -214,6 +217,7 @@ export function TeamsPage() {
           <button
             className={tab === "games" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "games"}
+            data-light-tab="sport"
             type="button"
             onClick={() => setTab("games")}
           >
@@ -270,7 +274,7 @@ export function TeamsPage() {
                 <span className="eyebrow">BUILD YOUR SIDE</span>
                 <p className="muted">Team creation now has its own page.</p>
               </div>
-              <a className="button" href="/teams/new">
+              <a className="button" data-light-action="positive" href="/teams/new">
                 Create A Team
               </a>
             </div>
@@ -382,7 +386,11 @@ export function TeamsPage() {
                     Incoming and outgoing challenge requests for Teams you are authorized to manage.
                   </p>
                 </div>
-                <a className="hooma-outline-control hooma-action" href="/teams/control">
+                <a
+                  className="hooma-outline-control hooma-action"
+                  data-light-action="management"
+                  href="/teams/control"
+                >
                   Open Control Room
                 </a>
               </div>
@@ -434,6 +442,7 @@ export function TeamsPage() {
                                 className="hooma-outline-control hooma-action"
                                 type="button"
                                 disabled={actingChallengeId === challenge.id}
+                                data-light-action="danger"
                                 onClick={() => void respondToChallenge(challenge.id, "decline")}
                               >
                                 Decline
@@ -445,6 +454,7 @@ export function TeamsPage() {
                               className="hooma-outline-control hooma-action"
                               type="button"
                               disabled={actingChallengeId === challenge.id}
+                              data-light-action="danger"
                               onClick={() => void respondToChallenge(challenge.id, "cancel")}
                             >
                               Cancel
@@ -476,7 +486,11 @@ export function TeamsPage() {
                     details.
                   </p>
                 </div>
-                <a className="hooma-outline-control hooma-action" href="/teams/control">
+                <a
+                  className="hooma-outline-control hooma-action"
+                  data-light-action="management"
+                  href="/teams/control"
+                >
                   Open Control Room
                 </a>
               </div>
