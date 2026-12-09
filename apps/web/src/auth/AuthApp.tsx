@@ -33,9 +33,8 @@ export function AuthApp() {
 
   async function completeAuthentication(nextPath?: string) {
     setError("");
-    if (await refresh()) {
-      window.location.replace(returnTo !== "/" ? returnTo : (nextPath ?? "/"));
-    }
+    // With an explicit returnTo the signed-in effect above owns the redirect, so it happens once.
+    if ((await refresh()) && returnTo === "/") window.location.replace(nextPath ?? "/");
   }
 
   async function completeWithWarning(message: string) {
@@ -209,7 +208,7 @@ function PasswordRecoveryForm({
       setLoginUsername(username);
       setRequested(true);
       setMessage(
-        "If this Web login has a linked Telegram account, HOOMA sent a one-time recovery code there.",
+        "If this Web login has a linked Telegram account, HOOMA sent a notification there. Open it in Telegram to view your one-time recovery code.",
       );
     } catch (reason) {
       onError(reason instanceof Error ? reason.message : "Unable to request password recovery");
@@ -251,7 +250,8 @@ function PasswordRecoveryForm({
         <form onSubmit={(event) => void requestCode(event)}>
           <p>
             Enter your Web login username. If that account is linked to Telegram, HOOMA will send a
-            short-lived recovery code to the linked Telegram account.
+            notification to the linked Telegram account. Open it there to view your short-lived
+            recovery code.
           </p>
           <label>
             Login username

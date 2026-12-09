@@ -74,6 +74,8 @@ export function OsmLocationPicker({
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
   const [automaticAddress, setAutomaticAddress] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  // The device-location session is created in an effect; the GPS action is offered only once it exists.
+  const [deviceReady, setDeviceReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
   const labelTooLong = label.trim().length > labelMaxLength;
@@ -133,6 +135,7 @@ export function OsmLocationPicker({
     activeRef.current = true;
     const session = createDeviceLocationSession(createBrowserDeviceLocation());
     deviceLocation.current = session;
+    setDeviceReady(true);
     const stopObserving = session.subscribePermission(() => {
       const permission = session.getPermission();
       if (!selectedFromDevice.current || (permission !== "DENIED" && permission !== "PROMPT"))
@@ -153,6 +156,7 @@ export function OsmLocationPicker({
       session.dispose();
       deviceLocation.current = null;
       activeRef.current = false;
+      setDeviceReady(false);
     };
   }, []);
 
@@ -333,7 +337,7 @@ export function OsmLocationPicker({
     <button
       type="button"
       className="osm-location-picker__button"
-      disabled={pending === "gps"}
+      disabled={pending === "gps" || !deviceReady}
       onClick={() => void useCurrentLocation()}
     >
       Use current location
