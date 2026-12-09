@@ -4,6 +4,7 @@ import {
   whistleNotificationRequestedSchema,
 } from "@hooma/contracts/whistle";
 import { utcTimestamp, Prisma, type PrismaClient } from "@hooma/database";
+import { WhistleSendExpiredError } from "../domain/whistle-send-error.js";
 import type {
   WhistleContextType,
   WhistleListCursor,
@@ -60,12 +61,15 @@ export class PrismaWhistleRepository implements WhistleRepository {
       if (quota.used >= input.dailyLimit) return null;
       const rows = await tx.$queryRaw<MetadataRow[]>(Prisma.sql`
         INSERT INTO "WhistleMetadata" ("id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt")
-        VALUES (${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${utcTimestamp(input.createdAt)}, ${utcTimestamp(input.expiresAt)})
+        SELECT ${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${utcTimestamp(input.createdAt)}, ${utcTimestamp(input.expiresAt)}
+        WHERE ${utcTimestamp(input.expiresAt)} > (clock_timestamp() AT TIME ZONE 'UTC')
         RETURNING "id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt",
           NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
       `);
       const row = rows[0];
-      if (!row) throw new Error("Whistle metadata insert returned no row");
+      // clock_timestamp(), unlike transaction-start time, includes time spent waiting
+      // for the account lock. Throwing also rolls back any quota-zone/reset adoption.
+      if (!row) throw new WhistleSendExpiredError();
       if (input.notificationRecipientUserId || input.notifyPublicParticipants) {
         const payload = whistleNotificationRequestedSchema.parse({
           recipientUserId: input.notificationRecipientUserId,

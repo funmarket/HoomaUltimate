@@ -9,14 +9,12 @@ export function PitchAvailabilityResults({
   slots,
   bookingIntent,
   onBook,
-  bookingHref,
   emptyMessage = "Try another date, time range, or location.",
   pending,
 }: {
   readonly slots: readonly PitchAvailableSlot[];
   readonly bookingIntent?: { readonly resourceId: string; readonly startsAt: string } | null;
   readonly onBook?: (slot: PitchAvailableSlot) => void;
-  readonly bookingHref?: (slot: PitchAvailableSlot) => string;
   readonly emptyMessage?: string;
   readonly pending?: string | null;
 }) {
@@ -60,10 +58,6 @@ export function PitchAvailabilityResults({
                       ? "Continue booking"
                       : "Reserve this time"}
                 </button>
-              ) : bookingHref ? (
-                <a className="pitch-availability-card__book-link" href={bookingHref(slot)}>
-                  Reserve this time
-                </a>
               ) : null}
             </div>
           </article>

@@ -1,3 +1,4 @@
+import { WhistleSendExpiredError } from "../apps/api/src/modules/whistle/domain/whistle-send-error.js";
 import { nextLocalMidnight } from "@hooma/domain/time";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -544,4 +545,32 @@ test("confirmed quota refusal may clean its uncommitted body without masking the
     service.create("sender", "COMMUNITY", "community", "over quota"),
     /Daily Whistle limit/,
   );
+});
+
+test("confirmed expired-send refusal cleans only its uncommitted body and reports a retryable conflict", async () => {
+  let prepared = "";
+  let cleaned = "";
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        throw new WhistleSendExpiredError();
+      },
+    },
+    store: {
+      async putBody(id) {
+        prepared = id;
+      },
+      async deleteBody(id) {
+        cleaned = id;
+        throw new Error("cleanup unavailable");
+      },
+    },
+  });
+  await assert.rejects(service.create("sender", "COMMUNITY", "community", "retry this"), {
+    statusCode: 409,
+    code: "WHISTLE_SEND_EXPIRED",
+    message: "Whistle expired before it could be sent. Please try again.",
+  });
+  assert.ok(prepared);
+  assert.equal(cleaned, prepared);
 });

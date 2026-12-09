@@ -20,7 +20,8 @@ const db = getDatabaseClient();
 test("account-serialized quota survives zone hopping, concurrency, midnight and message cleanup", async () => {
   const user = await db.user.create({ data: {} });
   const repository = new PrismaWhistleRepository(db);
-  const now = new Date("2026-12-08T12:00:00Z");
+  const year = new Date().getUTCFullYear() + 1;
+  const now = new Date(`${year}-12-08T12:00:00Z`);
   const expiresAt = nextLocalMidnight(now, "America/New_York");
   try {
     const sends = await Promise.all(
@@ -72,18 +73,18 @@ test("account-serialized quota survives zone hopping, concurrency, midnight and 
       );
     }
     const held = await repository.quota(user.id, now);
-    assert.equal(held.resetsAt.toISOString(), "2026-12-11T05:00:00.000Z");
+    assert.equal(held.resetsAt.toISOString(), `${year}-12-11T05:00:00.000Z`);
     // Cleanup of bodies/metadata must never replenish the retained account quota.
     await cleanupExpiredWhistles(db, expiresAt);
     assert.equal((await repository.quota(user.id, new Date(held.resetsAt.getTime() - 1))).used, 11);
     assert.equal((await repository.quota(user.id, held.resetsAt)).used, 0);
     assert.equal(
       (await repository.quota(user.id, held.resetsAt)).resetsAt.toISOString(),
-      "2026-12-12T05:00:00.000Z",
+      `${year}-12-12T05:00:00.000Z`,
     );
     assert.equal(
       (await repository.quota(user.id, held.resetsAt, "Asia/Tokyo")).resetsAt.toISOString(),
-      "2026-12-12T15:00:00.000Z",
+      `${year}-12-12T15:00:00.000Z`,
     );
   } finally {
     await db.user.delete({ where: { id: user.id } });
@@ -401,5 +402,81 @@ test("quota migration preserves existing-user usage and historical expiry; probe
   } finally {
     await isolated.$disconnect();
     await db.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
+  }
+});
+
+test("expiry after waiting for the account lock refuses without quota, metadata or intent changes", async () => {
+  const user = await db.user.create({ data: {} });
+  const repository = new PrismaWhistleRepository(db);
+  const id = randomUUID();
+  const now = new Date();
+  await db.whistleQuota.create({
+    data: {
+      userId: user.id,
+      timeZone: "UTC",
+      used: 2,
+      resetsAt: nextLocalMidnight(now, "UTC"),
+    },
+  });
+  const before = await db.whistleQuota.findUniqueOrThrow({ where: { userId: user.id } });
+  let release!: () => void;
+  let acquired!: () => void;
+  const holding = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const locked = new Promise<void>((resolve) => {
+    acquired = resolve;
+  });
+  const blocker = db.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      `whistle-quota:${user.id}`,
+    );
+    acquired();
+    await holding;
+  });
+  try {
+    await locked;
+    const [clock] = await db.$queryRaw<
+      Array<{ now: Date }>
+    >`SELECT clock_timestamp() AT TIME ZONE 'UTC' AS now`;
+    const expiresAt = new Date(clock!.now.getTime() + 250);
+    const pending = repository.createWithDailyQuota({
+      id,
+      authorUserId: user.id,
+      contextType: "USER_DIRECT",
+      contextId: "expiry-review",
+      createdAt: now,
+      expiresAt,
+      timeZone: "Africa/Tunis",
+      dailyLimit: 11,
+      notificationRecipientUserId: "expiry-peer",
+    });
+    const refusal = assert.rejects(pending, { code: "WHISTLE_SEND_EXPIRED" });
+    // Hold the real account lock until the database clock passes the immutable deadline.
+    for (;;) {
+      const [current] = await db.$queryRaw<
+        Array<{ now: Date }>
+      >`SELECT clock_timestamp() AT TIME ZONE 'UTC' AS now`;
+      if (current!.now >= expiresAt) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    release();
+    await blocker;
+    await refusal;
+    assert.deepEqual(
+      await db.whistleQuota.findUniqueOrThrow({ where: { userId: user.id } }),
+      before,
+    );
+    assert.equal(await db.whistleMetadata.count({ where: { id } }), 0);
+    assert.equal(
+      await db.outboxEvent.count({ where: { payload: { path: ["whistleId"], equals: id } } }),
+      0,
+    );
+  } finally {
+    release();
+    await blocker;
+    await db.outboxEvent.deleteMany({ where: { payload: { path: ["whistleId"], equals: id } } });
+    await db.user.delete({ where: { id: user.id } });
   }
 });

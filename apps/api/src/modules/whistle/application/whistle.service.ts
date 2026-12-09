@@ -1,3 +1,4 @@
+import { WhistleSendExpiredError } from "../domain/whistle-send-error.js";
 import type { RideNotificationEligibility } from "./ride-notification-eligibility.js";
 import { nextLocalMidnight } from "@hooma/domain/time";
 import { randomUUID } from "node:crypto";
@@ -440,26 +441,34 @@ export class WhistleService {
     await this.transientStore.putBody(id, body, expiresAt);
     // A transaction error can have an ambiguous commit outcome. Never compensate
     // by deleting this body; unreferenced Redis bodies expire at their original expiry.
-    const metadata = await this.repository.createWithDailyQuota({
-      id,
-      authorUserId: userId,
-      contextType,
-      contextId,
-      createdAt: now,
-      expiresAt,
-      timeZone: quota.timeZone,
-      dailyLimit: DAILY_LIMIT,
-      ...(notification.recipientUserId &&
-      notification.recipientUserId !== userId &&
-      (contextType === "RIDE" ||
-        contextType === "USER_DIRECT" ||
-        contextType === "RIDE_REQUEST_RESPONSE")
-        ? { notificationRecipientUserId: notification.recipientUserId }
-        : {}),
-      ...(notification.publicParticipants && contextType === "RIDE"
-        ? { notifyPublicParticipants: true }
-        : {}),
-    });
+    let metadata: Awaited<ReturnType<WhistleRepository["createWithDailyQuota"]>>;
+    try {
+      metadata = await this.repository.createWithDailyQuota({
+        id,
+        authorUserId: userId,
+        contextType,
+        contextId,
+        createdAt: now,
+        expiresAt,
+        timeZone: quota.timeZone,
+        dailyLimit: DAILY_LIMIT,
+        ...(notification.recipientUserId &&
+        notification.recipientUserId !== userId &&
+        (contextType === "RIDE" ||
+          contextType === "USER_DIRECT" ||
+          contextType === "RIDE_REQUEST_RESPONSE")
+          ? { notificationRecipientUserId: notification.recipientUserId }
+          : {}),
+        ...(notification.publicParticipants && contextType === "RIDE"
+          ? { notifyPublicParticipants: true }
+          : {}),
+      });
+    } catch (error) {
+      if (!(error instanceof WhistleSendExpiredError)) throw error;
+      // This typed refusal guarantees no metadata/quota/intent committed.
+      await this.transientStore.deleteBody(id).catch(() => undefined);
+      throw new AppError(409, error.code, error.message);
+    }
     if (!metadata) {
       // A quota refusal is a confirmed non-commit, unlike a transaction error.
       await this.transientStore.deleteBody(id).catch(() => undefined);

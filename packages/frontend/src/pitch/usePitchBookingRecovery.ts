@@ -1,10 +1,5 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import type {
-  PitchAvailableSlot,
-  PitchBookingPaymentMethod,
-  PitchRentalQuote,
-  PitchAvailabilitySearchResult,
-} from "@hooma/contracts/pitch";
+import { useEffect, useState } from "react";
+import type { PitchBookingPaymentMethod, PitchRentalQuote } from "@hooma/contracts/pitch";
 import type { HoomaApi } from "../api";
 import type { PitchApi } from "./api";
 import {
@@ -18,43 +13,44 @@ import {
   type PitchBookingRecoveryAttempt,
 } from "./pitch-booking-attempt";
 
-type QuotedBooking = { readonly slot: PitchAvailableSlot; readonly quote: PitchRentalQuote };
 type ProtectedError = (reason: unknown, fallback: string) => string;
 
 export function usePitchBookingRecovery({
   hoomaApi,
   bookingApi,
   protectedError,
+  loadStoredAttempts,
   quoteRequestSequence,
   bookingRequestSequence,
   currentSearchContext,
   bookingAttemptKeys,
   setBookingError,
   setBookingMessage,
-  setCreatedBookingId,
   setPendingSlot,
-  setAvailability,
-  setQuotedBooking,
+  closeReservation,
+  onBooked,
 }: {
   readonly hoomaApi: HoomaApi;
   readonly bookingApi: PitchApi;
   readonly protectedError: ProtectedError;
+  readonly loadStoredAttempts: boolean;
   readonly quoteRequestSequence: { current: number };
   readonly bookingRequestSequence: { current: number };
   readonly currentSearchContext: { current: string };
   readonly bookingAttemptKeys: { current: Map<string, string> };
   readonly setBookingError: (message: string) => void;
   readonly setBookingMessage: (message: string) => void;
-  readonly setCreatedBookingId: (id: string | null) => void;
   readonly setPendingSlot: (slot: string | null) => void;
-  readonly setAvailability: Dispatch<SetStateAction<PitchAvailabilitySearchResult | null>>;
-  readonly setQuotedBooking: Dispatch<SetStateAction<QuotedBooking | null>>;
+  readonly closeReservation: () => void;
+  /** Called once a reservation exists, so the caller can open it. */
+  readonly onBooked: (bookingId: string) => void;
 }) {
   const [attempts, setAttempts] = useState<readonly PitchBookingRecoveryAttempt[]>([]);
   const [pendingAttemptKey, setPendingAttemptKey] = useState<string | null>(null);
   const [changedQuotes, setChangedQuotes] = useState<Record<string, PitchRentalQuote>>({});
 
   useEffect(() => {
+    if (!loadStoredAttempts) return;
     let current = true;
     void hoomaApi.identity
       .meOptional()
@@ -73,7 +69,7 @@ export function usePitchBookingRecovery({
     return () => {
       current = false;
     };
-  }, [hoomaApi]);
+  }, [hoomaApi, loadStoredAttempts]);
 
   function rememberAttempt(input: PitchBookingAttemptInput, idempotencyKey: string) {
     if (!input.userId) return;
@@ -90,10 +86,7 @@ export function usePitchBookingRecovery({
     input: PitchBookingAttemptInput,
     idempotencyKey: string,
     bookingId: string,
-    message: string,
   ) {
-    setBookingMessage(message);
-    setCreatedBookingId(bookingId);
     clearPitchBookingAttemptKey(input, getPitchBookingAttemptStorage(), bookingAttemptKeys.current);
     if (input.userId) {
       const attempt: PitchBookingRecoveryAttempt = {
@@ -103,17 +96,8 @@ export function usePitchBookingRecovery({
       const storage = getPitchBookingAttemptStorage();
       setAttempts((current) => forgetPitchBookingRecoveryAttempt(attempt, storage, current));
     }
-    setAvailability((current) =>
-      current
-        ? {
-            ...current,
-            items: current.items.filter(
-              (item) => item.resourceId !== input.resourceId || item.startsAt !== input.startsAt,
-            ),
-          }
-        : current,
-    );
-    setQuotedBooking(null);
+    closeReservation();
+    onBooked(bookingId);
   }
 
   function rejectChangedQuote(input: PitchBookingAttemptInput, idempotencyKey: string) {
@@ -170,9 +154,8 @@ export function usePitchBookingRecovery({
     setPendingAttemptKey(idempotencyKey);
     setBookingError("");
     setBookingMessage("");
-    setCreatedBookingId(null);
     setPendingSlot(null);
-    setQuotedBooking(null);
+    closeReservation();
     try {
       const session = await hoomaApi.identity.meOptional();
       if (session?.id !== attempt.input.userId) {
@@ -202,12 +185,7 @@ export function usePitchBookingRecovery({
         }
         throw new Error("Unable to check this reservation yet");
       }
-      completeBooking(
-        input,
-        idempotencyKey,
-        created.id,
-        "Your reservation is confirmed or already recorded.",
-      );
+      completeBooking(input, idempotencyKey, created.id);
     } catch (reason) {
       if (
         requestSequence === bookingRequestSequence.current &&

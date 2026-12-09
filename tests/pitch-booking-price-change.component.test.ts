@@ -83,7 +83,7 @@ test("a changed quote is shown for explicit confirmation before a new booking re
     assert.equal(bookingRequests.length, 1, "the changed quote must not submit automatically");
     assert.equal(bookingRequests[0]?.expectedAmountMinor, 5000);
     assert.equal(bookingRequests[0]?.expectedCurrency, "TND");
-    assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /7.*TND/);
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /7.*TND/);
     assert.ok(view.getByText(/the price changed/i));
 
     fireEvent.click(view.getByRole("button", { name: "Reserve with Cash" }));
