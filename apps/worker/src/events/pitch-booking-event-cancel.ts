@@ -7,6 +7,11 @@ import type { OutboxHandler } from "../outbox/outbox.runner.js";
  * customer or the venue, or closed as never confirmed). The Event owns its own state: this applies
  * the same effect as an organiser cancelling (status, pending invites) and tells every joined player
  * once, and cancels the Athletes Calendar entry a Founder made from the reservation. Idempotent: a missing link, or a game that is no longer published, is already done.
+ *
+ * The Worker is a separate deployable and cannot call API services, so each effect mirrors the
+ * canonical owner operation exactly: Events `cancel` (lock, status, pending invites, link cleared),
+ * Athletes Calendar `cancel` (`cancelledAt` where not yet cancelled) and the shared
+ * `UserNotification` row with a per-recipient dedupe key.
  */
 export function createPitchBookingEventCancelHandler(database: PrismaClient): OutboxHandler {
   return async (event) => {
