@@ -80,10 +80,10 @@
 }
 
 :root[data-theme="light"] {
-  --hooma-ui-bg: #f0f2f5;
+  --hooma-ui-bg: #e9edf2;
   --hooma-ui-surface: #ffffff;
   --hooma-ui-surface-raised: #ffffff;
-  --hooma-ui-subtle: #efefef;
+  --hooma-ui-subtle: #f5f6f8;
   --hooma-ui-outline: var(--hooma-palette-outline);
   --hooma-ui-outline-hover: #0866ff;
   --hooma-ui-text: var(--hooma-palette-text-strong);
@@ -93,10 +93,10 @@
   --hooma-ui-text-secondary: var(--hooma-ui-text-meta);
   --hooma-ui-accent: #2f6f3e;
 
-  --app-bg: #f0f2f5;
+  --app-bg: #e9edf2;
   --app-bg-raised: #ffffff;
   --app-surface: #ffffff;
-  --app-subtle: #efefef;
+  --app-subtle: #f5f6f8;
   --app-text-strong: var(--hooma-palette-text-strong);
   --app-text: var(--hooma-palette-text);
   --app-text-secondary: var(--hooma-palette-muted);
@@ -106,13 +106,13 @@
   --app-accent-soft: #eaf5ed;
   --app-gold: #8a6500;
   --app-gold-dim: #6f5200;
-  --app-positive: #15803d;
+  --app-positive: #008047;
   --app-positive-soft: #dcfce7;
-  --app-people-blue: #0866ff;
+  --app-people-blue: #0075c9;
   --app-warning: #c2410c;
-  --app-danger: #dc2626;
+  --app-danger: #c62828;
   --app-lime: var(--app-accent);
-  --app-line: #e4e6eb;
+  --app-line: #e1e5eb;
   --app-line-strong: #dbdbdb;
   --app-outline: var(--hooma-palette-outline);
   --app-outline-gold: transparent;
