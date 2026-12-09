@@ -11,6 +11,7 @@ import {
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
 import { PitchBookingActions } from "./PitchBookingActions";
+import { PitchGroupSharePanel } from "./PitchGroupSharePanel";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
 import {
   pitchBookingPrice,
@@ -299,6 +300,9 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             >
               View venue details
             </Link>
+            {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
+              <PitchGroupSharePanel bookingId={booking.id} />
+            ) : null}
             <div className="pitch-booking-detail-card__actions">
               {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
                 <button type="button" onClick={() => void shareBooking()}>

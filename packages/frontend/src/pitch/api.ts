@@ -27,6 +27,10 @@ import type {
   PitchBookingCancelInput,
   PitchBookingShareCreated,
   PitchShareStatus,
+  PitchBookingShareTargets,
+  PitchGroupBookingCards,
+  PitchShareTarget,
+  PitchShareTargetType,
   PitchSharedBooking,
   PitchBookingCreateInput,
   PitchCustomerStanding,
@@ -262,6 +266,28 @@ export function createPitchApi(transport: HoomaTransport) {
       request<PitchShareStatus>(
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`,
+      ),
+    listBookingShareTargets: (bookingId: string) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+      ),
+    shareBookingWithGroup: (bookingId: string, target: PitchShareTarget) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+        { method: "POST", body: JSON.stringify(target) },
+      ),
+    stopSharingBookingWithGroup: (bookingId: string, target: PitchShareTarget) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+        { method: "DELETE", body: JSON.stringify(target) },
+      ),
+    listGroupBookingCards: (targetType: PitchShareTargetType, targetId: string) =>
+      request<PitchGroupBookingCards>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings`,
       ),
     getSharedBooking: (token: string) =>
       request<PitchSharedBooking>(

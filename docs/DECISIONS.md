@@ -793,7 +793,6 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 
 **Reason:** A recipient needs to see what was booked and whether it is real, without leaking private contact or payment data and without a second booking authority.
 
-
 ## ADR-082 — A Play game is opened on a confirmed Pitch reservation and ends with it
 
 **Decision (9 December 2026):** The customer who holds a confirmed, upcoming Pitch reservation may open a Play game on it. Events owns the link (`Event.pitchBookingId`, unique): creating a PLAY event with `pitchBookingId` is accepted only when Pitch confirms, through the narrow Events-owned port `EventPitchBookingReader`, that the reservation is the caller’s, active, owner-confirmed, upcoming and satisfies the existing Find-players rule, and when the event uses the reserved Place and start time; a second game for the same reservation is refused (`PITCH_BOOKING_ALREADY_OPEN`), and an organiser who cancels the game frees the reservation. Whenever a reservation becomes `CANCELLED` (customer, venue, or closed as never confirmed) Pitch writes one outbox event `pitch.booking.released-for-play`; a Worker handler cancels the linked published game (status, pending invites) and notifies each confirmed or waitlisted player once. The handler is idempotent and treats a missing or already-ended game as done. Owner decision (9 December 2026): the booker needs **no community** — a PLAY game with no community is valid only when it carries `pitchBookingId` for the caller’s own playable reservation; creating a community game still requires Founder/Coach rights, and a community-less game without a reservation is still refused (`COMMUNITY_REQUIRED`). The booker, as creator, manages that game.
@@ -801,3 +800,9 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 **Not decided here:** a guest-visible Join link from the shared preview, and the Community/Team/Athletes cards.
 
 **Reason:** A cancelled reservation must not leave players going to a pitch that is no longer booked, and neither domain may write the other’s tables: Pitch announces the release, Events’ state is changed only by the Worker on the Events side of the contract.
+
+## ADR-083 — A booker shares a live reservation with their own groups through Pitch-owned id references
+
+- **Decision:** `PitchBookingShareTarget` (Pitch-owned; `bookingId`, `targetType` COMMUNITY | TEAM | ATHLETES, `targetId`, `createdByUserId`, `revokedAt`) records that a booker shared their reservation with a group. Pitch stores only ids. Whether someone belongs to a group is answered by the owning domain (Communities, Teams, Athletes) through the narrow `PitchShareTargetMembership` port, composed in `apps/api/src/bootstrap/pitch-share-target-membership.ts`; Pitch imports none of those domains. Group pages show cards only for live reservations (ACTIVE, not yet ended); the strict card projection carries venue, field, time, live state and a venue link, never phone, price, payment or booking id.
+- **Scope:** Community, Team and Athletes pages list the cards for their members. A Team coach pin, the Athletes RSVP proposal card with Founder promotion to the Calendar and a public Join link are not implemented.
+- **Consequence:** a group never owns booking data, and Pitch never reads group membership tables.

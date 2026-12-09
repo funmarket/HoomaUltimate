@@ -1,3 +1,4 @@
+import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
 import { sports, sportLabel } from "./sports";
@@ -485,6 +486,7 @@ function AthletesDetailContent({
       ) : null}
       {detail.viewerRole ? (
         <>
+          <PitchGroupBookingCards targetType="ATHLETES" targetId={id} />
           <div className="hooma-lane--content">
             <AthletesCalendar athletesCommunityId={id} founder={founder} />
           </div>

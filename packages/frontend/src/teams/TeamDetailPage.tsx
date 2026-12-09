@@ -1,3 +1,4 @@
+import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useEffect, useMemo, useState } from "react";
 import { TeamBadge, TeamBanner } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
@@ -172,6 +173,8 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
           </section>
         </div>
       </div>
+
+      <PitchGroupBookingCards targetType="TEAM" targetId={team.id} />
 
       <div className="hooma-lane--content">
         <section className="panel team-public-boundary">
