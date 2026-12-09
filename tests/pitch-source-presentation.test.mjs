@@ -13,7 +13,7 @@ test("Pitch discovery exposes current ownership-derived source states with hones
 
   assert.match(page, /By Owner/);
   assert.match(page, /FanHub/);
-  assert.match(page, /Source pending/);
+  assert.match(page, /accessibleName: "Source pending"/);
   assert.match(page, /directorySource === "OWNER"/);
   assert.match(page, /directorySource === "FANHUB"/);
   assert.match(page, /directorySource == null/);

@@ -42,7 +42,7 @@
   color: var(--app-text);
   box-shadow: var(--app-elevate);
 }
-:root[data-theme="light"] :is(.pitch-source-tab, .pitch-source-tab small) {
+:root[data-theme="light"] .pitch-source-tab {
   border-color: var(--app-outline);
   background: var(--app-subtle);
   color: var(--app-text);
@@ -77,8 +77,7 @@
   color: #ffffff;
 }
 
-:root[data-theme="light"] .pitch-source-tab.is-active,
-:root[data-theme="light"] .pitch-source-tab.is-active small {
+:root[data-theme="light"] .pitch-source-tab.is-active {
   border-color: var(--hooma-palette-magenta);
   background: color-mix(in srgb, var(--hooma-palette-magenta) 9%, #ffffff);
   color: var(--app-text-strong);
