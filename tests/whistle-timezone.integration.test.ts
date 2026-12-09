@@ -266,6 +266,43 @@ test("quota migration preserves existing-user usage and historical expiry; probe
     );
     assert.equal(notices[0]!.expiresAt?.toISOString(), noticeExpiry);
     assert.equal(notices[1]!.expiresAt, null, "never invent expiry without original metadata");
+    const guardPath = "packages/database/scripts/migrate-deploy.mjs";
+    const guardedEnv = {
+      ...process.env,
+      DATABASE_URL: url.toString(),
+      NODE_ENV: "production",
+      CI: "",
+      GITHUB_ACTIONS: "",
+    };
+    delete guardedEnv.HOOMA_WHISTLE_CUTOVER_ACK;
+    const execute = promisify(execFile);
+    await assert.rejects(
+      execute(process.execPath, [guardPath], { env: guardedEnv }),
+      (error: unknown) =>
+        error instanceof Error &&
+        /coordinated cutover/.test(String((error as Error & { stderr?: string }).stderr)),
+    );
+    assert.equal(
+      (
+        await isolated.$queryRawUnsafe<Array<{ name: string | null }>>(
+          `SELECT to_regclass('"WhistleQuota"')::text AS name`,
+        )
+      )[0]!.name,
+      null,
+      "blocked pre-deploy must not start Prisma or write schema",
+    );
+    await execute(process.execPath, [guardPath, "--check"], {
+      env: { ...guardedEnv, HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota" },
+    });
+    assert.equal(
+      (
+        await isolated.$queryRawUnsafe<Array<{ name: string | null }>>(
+          `SELECT to_regclass('"WhistleQuota"')::text AS name`,
+        )
+      )[0]!.name,
+      null,
+      "read-only check must not apply migrations even with acknowledgement",
+    );
     const migrationPath =
       "packages/database/prisma/migrations/20261209000001_whistle_local_quota/migration.sql";
     const migration = await readFile(migrationPath, "utf8");
@@ -282,6 +319,27 @@ test("quota migration preserves existing-user usage and historical expiry; probe
         migrationPath,
       ],
       { env: { ...process.env, DATABASE_URL: url.toString() } },
+    );
+    await isolated.$executeRawUnsafe(
+      'CREATE TABLE "_prisma_migrations" ("migration_name" TEXT NOT NULL, "finished_at" TIMESTAMP, "rolled_back_at" TIMESTAMP)',
+    );
+    await isolated.$executeRawUnsafe(
+      `INSERT INTO "_prisma_migrations" VALUES ('20261209000001_whistle_local_quota', NULL, NULL)`,
+    );
+    await assert.rejects(
+      execute(process.execPath, [guardPath, "--check"], { env: guardedEnv }),
+      /Command failed/,
+    );
+    await isolated.$executeRawUnsafe(
+      `UPDATE "_prisma_migrations" SET "finished_at" = CURRENT_TIMESTAMP`,
+    );
+    await execute(process.execPath, [guardPath, "--check"], { env: guardedEnv });
+    await isolated.$executeRawUnsafe(
+      `UPDATE "_prisma_migrations" SET "rolled_back_at" = CURRENT_TIMESTAMP`,
+    );
+    await assert.rejects(
+      execute(process.execPath, [guardPath, "--check"], { env: guardedEnv }),
+      /Command failed/,
     );
     const repository = new PrismaWhistleRepository(isolated);
     const initial = await repository.quota("existing", now);

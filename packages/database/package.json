@@ -11,7 +11,7 @@
     "generate": "prisma generate --schema prisma",
     "validate": "prisma validate --schema prisma",
     "migrate:dev": "prisma migrate dev --schema prisma",
-    "migrate:deploy": "prisma migrate deploy --schema prisma",
+    "migrate:deploy": "node scripts/migrate-deploy.mjs",
     "migrate:status": "prisma migrate status --schema prisma"
   },
   "dependencies": {
