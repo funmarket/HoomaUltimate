@@ -604,6 +604,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   className="ride-button"
                   type="button"
                   disabled={busy}
+                  data-light-action="danger"
                   onClick={() => void cancelOffer()}
                 >
                   Cancel Ride offer
@@ -659,6 +660,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                         className="ride-button"
                         type="button"
                         disabled={busy}
+                        data-light-action="danger"
                         onClick={() => void setParticipationStatus(participation, "cancel")}
                       >
                         Remove

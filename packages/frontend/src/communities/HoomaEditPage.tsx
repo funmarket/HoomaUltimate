@@ -295,6 +295,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
                 className="entity-delete-action"
                 type="button"
                 disabled={deleting || saving}
+                data-light-action="danger"
                 onClick={() => void deleteHooma()}
               >
                 {deleting ? "Deleting…" : "Delete HOOMA"}

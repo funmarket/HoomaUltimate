@@ -160,7 +160,12 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
             <p className="eyebrow">EVENT MANAGEMENT</p>
             <h3>Delete Match</h3>
             <p>Remove this match from active Play surfaces while keeping its historical records.</p>
-            <button type="button" disabled={deleting || pending} onClick={() => void deleteEvent()}>
+            <button
+              type="button"
+              disabled={deleting || pending}
+              data-light-action="danger"
+              onClick={() => void deleteEvent()}
+            >
               {deleting ? "Deleting…" : "Delete Match"}
             </button>
           </section>
@@ -194,7 +199,12 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
           <p className="eyebrow">EVENT MANAGEMENT</p>
           <h3>Delete Event</h3>
           <p>Remove this event from active Watch feeds while keeping its historical records.</p>
-          <button type="button" disabled={deleting || pending} onClick={() => void deleteEvent()}>
+          <button
+            type="button"
+            disabled={deleting || pending}
+            data-light-action="danger"
+            onClick={() => void deleteEvent()}
+          >
             {deleting ? "Deleting…" : "Delete Event"}
           </button>
         </section>

@@ -231,6 +231,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
                 className="entity-delete-action"
                 type="button"
                 disabled={deleting || saving}
+                data-light-action="danger"
                 onClick={() => void deleteTeam()}
               >
                 {deleting ? "Deleting…" : "Delete Team"}

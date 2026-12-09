@@ -115,7 +115,7 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
         </span>
       </div>
       <div className="pickup-match-card-cta">
-        <span>Match page</span>
+        <span data-light-action="view">Match page</span>
       </div>
     </a>
   );
