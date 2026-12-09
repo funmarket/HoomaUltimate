@@ -381,21 +381,23 @@ export function PitchPage() {
       </div>
 
       {reservation ? (
-        <PitchReservationSheet
-          target={reservation.target}
-          quote={reservation.quote}
-          placePhone={reservationFlow.placePhone}
-          paymentMethod={reservationFlow.paymentMethod}
-          onPaymentMethodChange={reservationFlow.setPaymentMethod}
-          onConfirm={(method) => void reservationFlow.confirm(method)}
-          onClose={reservationFlow.close}
-          confirming={
-            reservation.quote !== null &&
-            pendingSlot === pitchReservationTargetKey(reservation.target)
-          }
-          error={reservationFlow.error}
-          notice={reservationFlow.notice}
-        />
+        <div className="hooma-lane--content">
+          <PitchReservationSheet
+            target={reservation.target}
+            quote={reservation.quote}
+            placePhone={reservationFlow.placePhone}
+            paymentMethod={reservationFlow.paymentMethod}
+            onPaymentMethodChange={reservationFlow.setPaymentMethod}
+            onConfirm={(method) => void reservationFlow.confirm(method)}
+            onClose={reservationFlow.close}
+            confirming={
+              reservation.quote !== null &&
+              pendingSlot === pitchReservationTargetKey(reservation.target)
+            }
+            error={reservationFlow.error}
+            notice={reservationFlow.notice}
+          />
+        </div>
       ) : null}
     </section>
   );
