@@ -308,6 +308,11 @@ export class TeamService {
     return game;
   }
 
+  /** Narrow membership answer for other domains (for example Pitch group sharing). */
+  isActiveMember(teamId: string, userId: string): Promise<boolean> {
+    return this.repository.isActiveMember(teamId, userId);
+  }
+
   async requireCapability(
     userId: string,
     teamId: string,

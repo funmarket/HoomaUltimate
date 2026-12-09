@@ -140,6 +140,7 @@ model PitchBooking {
   bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
   noShowWarning      PitchNoShowWarning?
   shares             PitchBookingShare[]
+  shareTargets       PitchBookingShareTarget[]
   playEvent          Event?             @relation("EventPitchBooking")
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
@@ -197,4 +198,26 @@ model PitchBookingShare {
 
   @@unique([tokenHash], map: "PitchBookingShare_tokenHash_key")
   @@index([bookingId, revokedAt])
+}
+
+enum PitchShareTargetType {
+  COMMUNITY
+  TEAM
+  ATHLETES
+}
+
+/// Pitch-owned record that the booker shared a live reservation with a group they belong to.
+/// The group is referenced by id only; its membership is answered by the owning domain.
+model PitchBookingShareTarget {
+  id              String               @id @default(cuid())
+  bookingId       String
+  targetType      PitchShareTargetType
+  targetId        String
+  createdByUserId String
+  createdAt       DateTime             @default(now())
+  booking         PitchBooking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  createdBy       User                 @relation("PitchBookingShareTargetCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, targetType, targetId], map: "PitchBookingShareTarget_booking_target_key")
+  @@index([targetType, targetId, createdAt])
 }

@@ -1,0 +1,69 @@
+import type { Router } from "express";
+import { pitchShareTargetSchema, pitchShareTargetTypeSchema } from "@hooma/contracts/pitch";
+import { asyncHandler } from "../../../http/middleware/async-handler.js";
+import { getAuth } from "../../identity/http/auth-request.js";
+import type { PitchShareTargetService } from "../application/pitch-share-target.service.js";
+import { mapPitchResourceError } from "./pitch-route-support.js";
+
+export function registerPitchShareTargetRoutes(
+  router: Router,
+  shareTargets: PitchShareTargetService,
+): void {
+  router.get(
+    "/bookings/:bookingId/share-targets",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          shareTargets.listBookingTargets(
+            getAuth(request).userId,
+            String(request.params.bookingId),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/bookings/:bookingId/share-targets",
+    asyncHandler(async (request, response) =>
+      response
+        .status(201)
+        .json(
+          await mapPitchResourceError(() =>
+            shareTargets.shareWithGroup(
+              getAuth(request).userId,
+              String(request.params.bookingId),
+              pitchShareTargetSchema.parse(request.body),
+            ),
+          ),
+        ),
+    ),
+  );
+  router.delete(
+    "/bookings/:bookingId/share-targets",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          shareTargets.stopSharingWithGroup(
+            getAuth(request).userId,
+            String(request.params.bookingId),
+            pitchShareTargetSchema.parse(request.body),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/share-targets/:targetType/:targetId/bookings",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          shareTargets.listGroupCards(
+            getAuth(request).userId,
+            pitchShareTargetTypeSchema.parse(String(request.params.targetType).toUpperCase()),
+            String(request.params.targetId),
+          ),
+        ),
+      ),
+    ),
+  );
+}

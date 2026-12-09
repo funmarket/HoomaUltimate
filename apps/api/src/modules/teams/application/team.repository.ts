@@ -34,6 +34,8 @@ export interface TeamRepository {
   listMine(userId: string): Promise<unknown>;
   listManaged(userId: string): Promise<unknown>;
   access(teamId: string, userId: string): Promise<TeamAccessRecord | null>;
+  /** An active player or a Coach/Assistant of an active Team. */
+  isActiveMember(teamId: string, userId: string): Promise<boolean>;
   create(userId: string, input: TeamCreateInput): Promise<unknown>;
   update(teamId: string, input: TeamUpdateInput): Promise<unknown>;
   addPlayer(teamId: string, targetUserId: string): Promise<unknown>;

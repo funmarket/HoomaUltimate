@@ -10,6 +10,7 @@ import { createPitchMemberRouter } from "../apps/api/src/modules/pitch/http/pitc
 async function withBookings(
   bookings: Partial<Record<keyof PitchBookingService, (...args: never[]) => unknown>>,
   run: (base: string) => Promise<void>,
+  shareTargets: unknown = {},
 ) {
   const app = express();
   app.use(express.json());
@@ -30,6 +31,7 @@ async function withBookings(
       unused,
       unused,
       unused,
+      shareTargets as never,
     ),
   );
   app.use(errorHandler as never);
@@ -118,5 +120,56 @@ test("lifecycle routes map not-found and not-allowed outcomes and reject a malfo
       });
       assert.ok(bad.status >= 400 && bad.status < 500);
     },
+  );
+});
+
+test("group share routes act as the authenticated user and validate the group", async () => {
+  const calls: unknown[] = [];
+  const shareTargets = {
+    shareWithGroup: async (userId: string, id: string, target: unknown) => {
+      calls.push(["share", userId, id, target]);
+      return { targets: [target] };
+    },
+    stopSharingWithGroup: async (userId: string, id: string, target: unknown) => {
+      calls.push(["stop", userId, id, target]);
+      return { targets: [] };
+    },
+    listBookingTargets: async () => ({ targets: [] }),
+    listGroupCards: async (userId: string, type: string, id: string) => {
+      calls.push(["cards", userId, type, id]);
+      return { items: [] };
+    },
+  };
+  await withBookings(
+    {},
+    async (base) => {
+      const json = { "content-type": "application/json" };
+      const target = { targetType: "TEAM", targetId: "team-1" };
+      const shared = await fetch(`${base}/pitch/bookings/b1/share-targets`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify(target),
+      });
+      assert.equal(shared.status, 201);
+      const stopped = await fetch(`${base}/pitch/bookings/b1/share-targets`, {
+        method: "DELETE",
+        headers: json,
+        body: JSON.stringify(target),
+      });
+      assert.equal(stopped.status, 200);
+      assert.equal((await fetch(`${base}/pitch/share-targets/team/team-1/bookings`)).status, 200);
+      const bad = await fetch(`${base}/pitch/bookings/b1/share-targets`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ targetType: "PUBLIC", targetId: "x" }),
+      });
+      assert.ok(bad.status >= 400 && bad.status < 500);
+      assert.deepEqual(calls, [
+        ["share", "member-1", "b1", target],
+        ["stop", "member-1", "b1", target],
+        ["cards", "member-1", "TEAM", "team-1"],
+      ]);
+    },
+    shareTargets,
   );
 });

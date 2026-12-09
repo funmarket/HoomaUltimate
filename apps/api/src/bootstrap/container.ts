@@ -74,6 +74,9 @@ import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/p
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
 import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
 import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
+import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
+import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
@@ -371,6 +374,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
     approvedPitchReader,
   );
+  const pitchShareTargetService = new PitchShareTargetService(
+    new PrismaPitchShareTargetRepository(database),
+    createPitchShareTargetMembership({
+      communities: communityService,
+      athletes: athletesService,
+      teams: teamService,
+    }),
+  );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
     new PrismaTeamIdentityMediaRepository(database),
@@ -542,6 +553,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchDirectionsService,
     pitchBookingService,
     pitchBookingShareService,
+    pitchShareTargetService,
     pitchCalendarService,
     pitchAvailabilityWatchService,
     pitchModerationService,

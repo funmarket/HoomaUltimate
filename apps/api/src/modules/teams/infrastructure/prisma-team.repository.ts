@@ -273,6 +273,20 @@ export class PrismaTeamRepository implements TeamRepository {
     return rows.map(withTeamIdentityUrls);
   }
 
+  async isActiveMember(teamId: string, userId: string): Promise<boolean> {
+    const count = await this.db.team.count({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        OR: [
+          { players: { some: { userId, active: true } } },
+          { responsibilities: { some: { userId, revokedAt: null } } },
+        ],
+      },
+    });
+    return count > 0;
+  }
+
   async access(teamId: string, userId: string): Promise<TeamAccessRecord | null> {
     const team = await this.db.team.findUnique({
       where: { id: teamId },
