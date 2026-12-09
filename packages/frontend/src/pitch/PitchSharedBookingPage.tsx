@@ -86,6 +86,14 @@ export function PitchSharedBookingPage({ token }: { readonly token: string }) {
                     ? "The venue confirmed this time."
                     : "This game has already started."}
             </p>
+            {shared.playEventId && shared.state !== "CANCELLED" ? (
+              <Link
+                className="pitch-action pitch-action--active"
+                to={`/events/${shared.playEventId}`}
+              >
+                Join the game
+              </Link>
+            ) : null}
             <Link to={`/pitch/${shared.placeId}`}>View the venue</Link>
           </article>
         )}

@@ -32,6 +32,8 @@ export const pitchSharedBookingSchema = z
     city: z.string().nullable(),
     fieldName: z.string(),
     format: z.string(),
+    /** The open Play game on this reservation, if any. Joining still needs sign-in. */
+    playEventId: z.string().nullable(),
   })
   .strict();
 export type PitchSharedBooking = z.infer<typeof pitchSharedBookingSchema>;

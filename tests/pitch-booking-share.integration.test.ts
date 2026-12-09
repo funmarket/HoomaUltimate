@@ -113,7 +113,27 @@ test("a share link previews the reservation safely, tracks its live state and ca
       where: { id: f.booking.id },
       data: { confirmedAt: new Date() },
     });
-    assert.equal((await shares.getSharedBooking(created.token)).canJoin, true);
+    const confirmed = await shares.getSharedBooking(created.token);
+    assert.equal(confirmed.canJoin, true);
+    assert.equal(confirmed.playEventId, null, "no game opened yet");
+
+    const game = await db.event.create({
+      data: {
+        createdByUserId: f.booker.id,
+        type: "PLAY",
+        title: "Share game",
+        startsAt: f.booking.startsAt,
+        pitchBookingId: f.booking.id,
+      },
+    });
+    try {
+      assert.equal((await shares.getSharedBooking(created.token)).playEventId, game.id);
+      await db.event.update({ where: { id: game.id }, data: { status: "CANCELLED" } });
+      assert.equal((await shares.getSharedBooking(created.token)).playEventId, null);
+      await db.event.update({ where: { id: game.id }, data: { status: "PUBLISHED" } });
+    } finally {
+      await db.event.delete({ where: { id: game.id } });
+    }
 
     await db.pitchBooking.update({ where: { id: f.booking.id }, data: { status: "CANCELLED" } });
     const cancelled = await shares.getSharedBooking(created.token);

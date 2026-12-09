@@ -41,6 +41,7 @@ const shared = {
   city: "Tunis",
   fieldName: "Field 1",
   format: "FIVE_V_FIVE",
+  playEventId: null,
 };
 
 async function render(status: number, body: unknown) {
@@ -91,6 +92,27 @@ test("a shared booking shows the plain summary and live state without any privat
     assert.doesNotMatch(page.view.container.textContent ?? "", /\+216|TND|paid|phone/i);
   } finally {
     page.done();
+  }
+});
+
+test("a shared booking with an open game offers Join the game and none without one", async () => {
+  const open = await render(200, { ...shared, playEventId: "game-1" });
+  try {
+    await open.waitFor(() =>
+      assert.equal(
+        open.view.getByRole("link", { name: "Join the game" }).getAttribute("href"),
+        "/events/game-1",
+      ),
+    );
+  } finally {
+    open.done();
+  }
+  const none = await render(200, shared);
+  try {
+    await none.waitFor(() => assert.ok(none.view.getByText("Confirmed")));
+    assert.equal(none.view.queryByRole("link", { name: "Join the game" }), null);
+  } finally {
+    none.done();
   }
 });
 

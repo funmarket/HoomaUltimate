@@ -97,6 +97,7 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
             confirmedAt: true,
             startsAt: true,
             endsAt: true,
+            playEvent: { select: { id: true, status: true } },
             resource: {
               select: {
                 name: true,
@@ -126,6 +127,7 @@ export class PrismaPitchBookingShareRepository implements PitchBookingShareRepos
       city: place.city,
       fieldName: booking.resource.name,
       format: booking.resource.format,
+      playEventId: booking.playEvent?.status === "PUBLISHED" ? booking.playEvent.id : null,
     };
   }
 }
