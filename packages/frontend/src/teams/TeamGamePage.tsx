@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HoomaApiError } from "../api";
 import type { TeamChallengeMessageView, TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
@@ -88,89 +88,160 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           ) : null}
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
-        {game.challenge ? <LeaderCoordination challengeId={game.challenge.id} /> : null}
+        {game.challenge ? (
+          <LeaderCoordination key={game.challenge.id} challengeId={game.challenge.id} />
+        ) : null}
       </div>
     </article>
   );
 }
 
+type ConversationState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "denied" }
+  | { readonly kind: "failed"; readonly message: string }
+  | { readonly kind: "ready"; readonly messages: TeamChallengeMessageView[] };
+
+/** The writable conversation exists only after a successful authorized read of it. */
 function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
   const { api, protectedError } = useHoomaFrontend();
-  const [messages, setMessages] = useState<TeamChallengeMessageView[] | null>(null);
-  const [hidden, setHidden] = useState(false);
+  const [state, setState] = useState<ConversationState>({ kind: "loading" });
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      setMessages(await api.teams.challengeMessages(challengeId));
-      setError("");
-    } catch (reason) {
-      if (reason instanceof HoomaApiError && (reason.status === 404 || reason.status === 403)) {
-        setHidden(true);
-        return;
-      }
-      setError(protectedError(reason, "Unable to load leader messages"));
-    }
-  }, [api, challengeId, protectedError]);
+  const [sendError, setSendError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [refreshError, setRefreshError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const context = useRef({ api, challengeId });
+  context.current = { api, challengeId };
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    setState({ kind: "loading" });
+    setDraft("");
+    setSendError("");
+    setNotice("");
+    setRefreshError("");
+    void api.teams
+      .challengeMessages(challengeId)
+      .then((messages) => {
+        if (active) setState({ kind: "ready", messages });
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        if (reason instanceof HoomaApiError && (reason.status === 404 || reason.status === 403)) {
+          setState({ kind: "denied" });
+          return;
+        }
+        setState({
+          kind: "failed",
+          message: protectedError(reason, "Unable to load leader messages"),
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, challengeId, protectedError, attempt]);
+
+  async function refresh(requestApi: typeof api, requestChallengeId: string) {
+    try {
+      const messages = await requestApi.teams.challengeMessages(requestChallengeId);
+      if (context.current.api !== requestApi || context.current.challengeId !== requestChallengeId)
+        return;
+      setState({ kind: "ready", messages });
+      setRefreshError("");
+    } catch {
+      if (context.current.api !== requestApi || context.current.challengeId !== requestChallengeId)
+        return;
+      setRefreshError("Sent, but the conversation could not be refreshed.");
+    }
+  }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || sending) return;
+    if (state.kind !== "ready" || !body || sending) return;
+    const requestApi = api;
+    const requestChallengeId = challengeId;
     setSending(true);
-    setError("");
+    setSendError("");
+    setNotice("");
     try {
-      await api.teams.sendChallengeMessage(challengeId, body);
-      setDraft("");
+      await requestApi.teams.sendChallengeMessage(requestChallengeId, body);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to send message"));
-      setSending(false);
+      if (
+        context.current.api === requestApi &&
+        context.current.challengeId === requestChallengeId
+      ) {
+        setSendError(protectedError(reason, "Unable to send message"));
+        setSending(false);
+      }
       return;
     }
+    if (context.current.api !== requestApi || context.current.challengeId !== requestChallengeId)
+      return;
+    setDraft("");
+    setNotice("Message sent.");
     setSending(false);
-    await load();
+    await refresh(requestApi, requestChallengeId);
   }
 
-  if (hidden) return null;
+  if (state.kind === "denied") return null;
   return (
     <section aria-labelledby="team-match-leaders">
       <h3 id="team-match-leaders">Leader coordination</h3>
-      <p className="muted">Visible only to the two Teams&apos; coaching staff.</p>
-      {messages && !messages.length ? <p className="muted">No messages yet.</p> : null}
-      <ul className="team-match__thread">
-        {(messages ?? []).map((message) => (
-          <li key={message.id}>
-            <strong>{message.author?.presentation?.displayName ?? "Coach"}</strong>
-            <p>{message.body}</p>
-          </li>
-        ))}
-      </ul>
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
+      {state.kind === "loading" ? <p className="status">Checking access…</p> : null}
+      {state.kind === "failed" ? (
+        <div className="error-box" role="alert">
+          <p>{state.message}</p>
+          <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+            Try again
+          </button>
+        </div>
       ) : null}
-      <form className="team-match__form" onSubmit={(event) => void send(event)}>
-        <label>
-          Message
-          <textarea
-            name="body"
-            rows={3}
-            maxLength={1000}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={sending || !draft.trim()}>
-          {sending ? "Sending…" : "Send"}
-        </button>
-      </form>
+      {state.kind === "ready" ? (
+        <>
+          <p className="muted">Visible only to the two Teams&apos; coaching staff.</p>
+          {!state.messages.length ? <p className="muted">No messages yet.</p> : null}
+          <ul className="team-match__thread">
+            {state.messages.map((message) => (
+              <li key={message.id}>
+                <strong>{message.author?.presentation?.displayName ?? "Coach"}</strong>
+                <p>{message.body}</p>
+              </li>
+            ))}
+          </ul>
+          {notice ? <p className="success">{notice}</p> : null}
+          {refreshError ? (
+            <div className="error-box" role="alert">
+              <p>{refreshError}</p>
+              <button type="button" onClick={() => void refresh(api, challengeId)}>
+                Refresh
+              </button>
+            </div>
+          ) : null}
+          {sendError ? (
+            <p className="error" role="alert">
+              {sendError}
+            </p>
+          ) : null}
+          <form className="team-match__form" onSubmit={(event) => void send(event)}>
+            <label>
+              Message
+              <textarea
+                name="body"
+                rows={3}
+                maxLength={1000}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </label>
+            <button type="submit" disabled={sending || !draft.trim()}>
+              {sending ? "Sending…" : "Send"}
+            </button>
+          </form>
+        </>
+      ) : null}
     </section>
   );
 }

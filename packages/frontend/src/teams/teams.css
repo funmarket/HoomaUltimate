@@ -599,3 +599,33 @@
   width: 100%;
   box-sizing: border-box;
 }
+.team-match {
+  min-width: 0;
+  max-width: 100%;
+}
+.team-match .team-game-card {
+  display: block;
+  min-width: 0;
+}
+.team-match h2,
+.team-match h3,
+.team-match p,
+.team-match li,
+.team-match label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-match > a,
+.team-match .team-game-pitch-link,
+.team-match button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.team-match__form button {
+  justify-content: center;
+  width: 100%;
+}
+.team-match__form textarea {
+  max-width: 100%;
+}

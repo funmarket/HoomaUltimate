@@ -80,7 +80,10 @@ test("the saved match opens read-only for either coach, never creates a game, an
   const original = globalThis.fetch;
   const calls: string[] = [];
   let gameMode: "ok" | "fail" | "denied" = "ok";
-  let messagesMode: "ok" | "denied" = "ok";
+  let messagesMode: "ok" | "denied" | "fail" | "hold" = "ok";
+  let releaseHold: (() => void) | null = null;
+  let refreshFails = false;
+  let ch3Reads = 0;
   let sendFails = true;
   const thread: Array<{ id: string; body: string; author: unknown }> = [];
   globalThis.fetch = async (input, init) => {
@@ -97,9 +100,19 @@ test("the saved match opens read-only for either coach, never creates a game, an
     }
     if (pathname === "/api/v1/teams/challenges/ch-1/messages") {
       if (messagesMode === "denied") return json({ error: { message: "nope" } }, 404);
+      if (method === "GET" && messagesMode === "fail")
+        return json({ error: { message: "Conversation down" } }, 503);
+      if (method === "GET" && messagesMode === "hold")
+        await new Promise<void>((resolve) => (releaseHold = resolve));
+      if (method === "GET" && refreshFails && thread.length)
+        return json({ error: { message: "Refresh down" } }, 503);
       if (method === "POST") {
         if (sendFails) return json({ error: { message: "Send failed" } }, 500);
-        thread.push({ id: "m1", body: JSON.parse(String(init?.body)).body, author: null });
+        thread.push({
+          id: `m${thread.length + 1}`,
+          body: JSON.parse(String(init?.body)).body,
+          author: null,
+        });
         return json(thread[0], 201);
       }
       return json(thread);
@@ -113,6 +126,17 @@ test("the saved match opens read-only for either coach, never creates a game, an
         challengedTeam: { id: "t-b", name: "Beta United" },
         game: { id: "game-1" },
       });
+    if (pathname === "/api/v1/teams/challenges/ch-3") {
+      ch3Reads += 1;
+      return json({
+        id: "ch-3",
+        status: "ACCEPTED",
+        proposedAt: null,
+        challengerTeam: { id: "t-a", name: "Alpha FC" },
+        challengedTeam: { id: "t-b", name: "Beta United" },
+        game: ch3Reads > 1 ? { id: "game-1" } : null,
+      });
+    }
     if (pathname === "/api/v1/teams/challenges/ch-2")
       return json({
         id: "ch-2",
@@ -163,6 +187,34 @@ test("the saved match opens read-only for either coach, never creates a game, an
     await view.findByText("Kickoff at 6");
     rtl.cleanup();
 
+    // Fail closed: no composer while access is unconfirmed or the read failed; retry restores it.
+    messagesMode = "hold";
+    view = mount(ctx, "/teams/games/game-1", [gameRoute]);
+    await view.findByText("Checking access…");
+    assert.ok(!view.queryByLabelText("Message"));
+    messagesMode = "ok";
+    releaseHold!();
+    await view.findByLabelText("Message");
+    rtl.cleanup();
+    messagesMode = "fail";
+    view = mount(ctx, "/teams/games/game-1", [gameRoute]);
+    await view.findByText("Conversation down");
+    assert.ok(!view.queryByLabelText("Message"));
+    messagesMode = "ok";
+    rtl.fireEvent.click(view.getByText("Try again"));
+    await view.findByLabelText("Message");
+    // A confirmed send stays confirmed when the follow-up refresh fails.
+    refreshFails = true;
+    rtl.fireEvent.change(view.getByLabelText("Message"), { target: { value: "Second note" } });
+    rtl.fireEvent.click(view.getByText("Send"));
+    await view.findByText("Message sent.");
+    await view.findByText(/could not be refreshed/);
+    assert.ok(view.getByLabelText("Message"));
+    refreshFails = false;
+    rtl.fireEvent.click(view.getByText("Refresh"));
+    await view.findByText("Second note");
+    rtl.cleanup();
+
     // A coach denied coordination still sees the match, without the panel.
     messagesMode = "denied";
     view = mount(ctx, "/teams/games/game-1", [gameRoute]);
@@ -186,6 +238,11 @@ test("the saved match opens read-only for either coach, never creates a game, an
 
     // Challenge links: accepted opens the saved match; pending shows a summary only.
     view = mount(ctx, "/teams/challenges/ch-1", [gameRoute, challengeRoute]);
+    await view.findByText("Northside Pitch");
+    rtl.cleanup();
+    view = mount(ctx, "/teams/challenges/ch-3", [gameRoute, challengeRoute]);
+    await view.findByText(/saved match is not available yet/);
+    rtl.fireEvent.click(view.getByText("Try again"));
     await view.findByText("Northside Pitch");
     rtl.cleanup();
     view = mount(ctx, "/teams/challenges/ch-2", [gameRoute, challengeRoute]);

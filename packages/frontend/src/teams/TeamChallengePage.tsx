@@ -70,7 +70,12 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
               </h2>
               <p>{friendlyDate(state.challenge.proposedAt)}</p>
               {state.challenge.status === "ACCEPTED" ? (
-                <p className="muted">The saved match is not available yet. Try again shortly.</p>
+                <>
+                  <p className="muted">The saved match is not available yet.</p>
+                  <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+                    Try again
+                  </button>
+                </>
               ) : (
                 <p className="muted">A match opens here once this challenge is accepted.</p>
               )}
