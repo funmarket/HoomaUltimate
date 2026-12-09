@@ -21,6 +21,9 @@ function repositoryStub(onCreate: () => void): EventRepository {
     canAccessPlay: async () => false,
     getRsvp: async () => null,
     formationRoster: async () => [],
+    attendanceRoster: async () => [],
+    markNoShow: async () => "MARKED",
+    clearNoShow: async () => "CLEARED",
     create: async () => {
       onCreate();
       return { id: "event-1" } as never;

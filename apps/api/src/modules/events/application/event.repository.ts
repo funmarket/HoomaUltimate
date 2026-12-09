@@ -32,6 +32,7 @@ export interface EventAccessRecord {
   readonly createdByUserId: string;
   readonly status: "PUBLISHED" | "CANCELLED" | "COMPLETED";
   readonly startsAt: Date;
+  readonly endsAt: Date | null;
   readonly entryFeeMinor: bigint;
 }
 
@@ -56,6 +57,15 @@ export interface FormationRosterPlayer {
   } | null;
 }
 
+export interface AttendancePlayer {
+  readonly userId: string;
+  readonly status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  readonly presentation: FormationRosterPlayer["presentation"];
+}
+
+export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIGIBLE";
+export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
+
 export interface EventRepository {
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
@@ -64,6 +74,9 @@ export interface EventRepository {
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
   getRsvp(eventId: string, userId: string): Promise<{ status: EventRsvpState } | null>;
   formationRoster(eventId: string): Promise<FormationRosterPlayer[]>;
+  attendanceRoster(eventId: string): Promise<AttendancePlayer[]>;
+  markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
+  clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
   update(eventId: string, input: EventUpdateInput): Promise<PublicEvent>;
   cancel(eventId: string): Promise<unknown>;
