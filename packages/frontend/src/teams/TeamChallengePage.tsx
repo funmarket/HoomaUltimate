@@ -13,7 +13,7 @@ type ChallengeState =
 
 /** Resolves a challenge link: accepted challenges open their saved match, others show a summary. */
 export function TeamChallengePage({ challengeId }: { readonly challengeId: string }) {
-  const { api } = useHoomaFrontend();
+  const { api, protectedError } = useHoomaFrontend();
   const [state, setState] = useState<ChallengeState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -33,13 +33,13 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
         }
         setState({
           kind: "failed",
-          message: reason instanceof Error ? reason.message : "Unable to load this challenge",
+          message: protectedError(reason, "Unable to load this challenge"),
         });
       });
     return () => {
       active = false;
     };
-  }, [api, challengeId, attempt]);
+  }, [api, challengeId, protectedError, attempt]);
 
   if (state.kind === "ready" && state.challenge.status === "ACCEPTED" && state.challenge.game?.id)
     return <Navigate replace to={`/teams/games/${encodeURIComponent(state.challenge.game.id)}`} />;

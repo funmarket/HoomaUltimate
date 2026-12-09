@@ -19,7 +19,7 @@ const STATUS_LABEL: Record<TeamGameDetail["status"], string> = {
 
 /** Teams-owned saved match opened from Games or Coach Control; reads only, never creates a game. */
 export function TeamGamePage({ gameId }: { readonly gameId: string }) {
-  const { api } = useHoomaFrontend();
+  const { api, protectedError } = useHoomaFrontend();
   const [state, setState] = useState<GameState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -39,13 +39,13 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
         }
         setState({
           kind: "failed",
-          message: reason instanceof Error ? reason.message : "Unable to load this match",
+          message: protectedError(reason, "Unable to load this match"),
         });
       });
     return () => {
       active = false;
     };
-  }, [api, gameId, attempt]);
+  }, [api, gameId, protectedError, attempt]);
 
   return (
     <div className="hooma-lane--content">
