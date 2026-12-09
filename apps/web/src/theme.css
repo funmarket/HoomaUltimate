@@ -145,11 +145,13 @@
   background: var(--app-positive);
 }
 
-:root[data-theme="light"] .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):hover {
+:root[data-theme="light"]
+  .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):hover {
   background: var(--hooma-action-hover);
 }
 
-:root[data-theme="light"] .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):active {
+:root[data-theme="light"]
+  .hooma-outline-control--primary:not(:disabled):not([aria-disabled="true"]):active {
   border-color: var(--hooma-action-hover);
   background: color-mix(in srgb, var(--app-positive) 68%, #000000);
 }
@@ -165,7 +167,8 @@
   box-shadow: none;
 }
 
-:root[data-theme="light"] .hooma-outline-control:is(
+:root[data-theme="light"]
+  .hooma-outline-control:is(
     [aria-checked="true"],
     [aria-pressed="true"],
     [aria-selected="true"]
