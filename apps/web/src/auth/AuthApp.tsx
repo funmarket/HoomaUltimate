@@ -33,9 +33,8 @@ export function AuthApp() {
 
   async function completeAuthentication(nextPath?: string) {
     setError("");
-    if (await refresh()) {
-      window.location.replace(returnTo !== "/" ? returnTo : (nextPath ?? "/"));
-    }
+    // With an explicit returnTo the signed-in effect above owns the redirect, so it happens once.
+    if ((await refresh()) && returnTo === "/") window.location.replace(nextPath ?? "/");
   }
 
   async function completeWithWarning(message: string) {
