@@ -7,7 +7,7 @@ import {
   getOrCreatePitchBookingAttemptKey,
   getPitchBookingAttemptStorage,
 } from "./pitch-booking-attempt";
-import { PITCH_BOOKED_NAVIGATION_STATE, pitchBookingDetailPath } from "./pitch-booking-actions";
+import { pitchBookedNavigationState, pitchBookingDetailPath } from "./pitch-booking-actions";
 import { pitchReservationTargetKey, type PitchReservationTarget } from "./pitch-reservation-target";
 import { usePitchBookingRecovery } from "./usePitchBookingRecovery";
 
@@ -79,7 +79,7 @@ export function usePitchReservation({
       currentSearchContext.current = clearedContext;
       setSearchParams(cleared, { replace: true });
     }
-    navigate(pitchBookingDetailPath(bookingId), { state: PITCH_BOOKED_NAVIGATION_STATE });
+    navigate(pitchBookingDetailPath(bookingId), { state: pitchBookedNavigationState(bookingId) });
   }
 
   const recovery = usePitchBookingRecovery({

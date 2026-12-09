@@ -31,7 +31,7 @@ function bookingStatus(booking: PitchBookingReadItem): string {
 export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const justBooked = isPitchBookedNavigationState(useLocation().state);
+  const justBooked = isPitchBookedNavigationState(useLocation().state, bookingId);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,6 +48,11 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
       setLoading(false);
     }
   }, [api, bookingId, protectedError]);
+
+  async function retryLoad() {
+    setLoading(true);
+    await loadBooking();
+  }
 
   async function shareBooking() {
     if (!booking) return;
@@ -129,7 +134,23 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
           </Link>
         )}
         {loading ? <p role="status">Loading booking details…</p> : null}
-        {error ? (
+        {error && justBooked ? (
+          // The reservation was created; only reading it back failed. Never read as a failed
+          // booking, and never invite a second attempt.
+          <div className="pitch-booking-secured" role="status">
+            <strong>SPOT Secured</strong>
+            <p>
+              Your reservation was saved. We could not load its details just now, so there is no
+              need to reserve again.
+            </p>
+            <div className="pitch-booking-secured__actions">
+              <button type="button" onClick={() => void retryLoad()}>
+                Load reservation details
+              </button>
+              <Link to="/pitch/bookings">My bookings</Link>
+            </div>
+          </div>
+        ) : error ? (
           <div className="pitch-booking-detail-page__unavailable" role="alert">
             <h1>Booking unavailable</h1>
             <p>{error}</p>

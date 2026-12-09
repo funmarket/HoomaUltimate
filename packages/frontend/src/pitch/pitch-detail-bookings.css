@@ -280,6 +280,30 @@
   color: var(--app-text-secondary);
 }
 
+.pitch-booking-secured__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.pitch-booking-secured__actions button,
+.pitch-booking-secured__actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 9px 14px;
+  border: 1px solid var(--app-outline);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--app-text-strong);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+
 .pitch-booking-detail-card {
   display: grid;
   gap: 18px;

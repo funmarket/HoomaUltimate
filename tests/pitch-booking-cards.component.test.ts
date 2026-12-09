@@ -216,7 +216,7 @@ test("a just-created reservation shows an honest SPOT Secured banner and a Pitch
       );
     let view = renderDetail({
       pathname: "/pitch/bookings/booking-1",
-      state: { pitchBooked: true },
+      state: { pitchBooked: true, bookingId: "booking-1" },
     });
     await view.findByText("SPOT Secured");
     assert.match(view.getByRole("status").textContent ?? "", /unpaid for now/);
@@ -229,6 +229,60 @@ test("a just-created reservation shows an honest SPOT Secured banner and a Pitch
     assert.equal(view.queryByText("SPOT Secured"), null);
     assert.ok(view.getByRole("link", { name: "← My bookings" }));
     cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a created reservation stays acknowledged when its detail read fails, and never invites a second attempt", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  let reads = 0;
+  globalThis.fetch = (async () => {
+    reads += 1;
+    if (reads === 1) return Response.json({ error: { message: "Server error" } }, { status: 500 });
+    return Response.json(booking("CUSTOMER", "ACTIVE", "UNPAID"));
+  }) as typeof fetch;
+  try {
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const renderDetail = (state: unknown) =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [{ pathname: "/pitch/bookings/booking-1", state }] },
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    const view = renderDetail({ pitchBooked: true, bookingId: "booking-1" });
+    const status = await view.findByText(/Your reservation was saved/);
+    assert.match(status.parentElement?.textContent ?? "", /SPOT Secured/);
+    assert.equal(view.queryByText("Booking unavailable"), null);
+    assert.equal(view.queryByRole("alert"), null);
+    assert.doesNotMatch(view.container.textContent ?? "", /paid|confirmed/i);
+    fireEvent.click(view.getByRole("button", { name: "Load reservation details" }));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
+    assert.match(view.getByRole("status").textContent ?? "", /unpaid for now/);
+    cleanup();
+
+    // Navigation state for another booking, or none, is never trusted as acknowledgement.
+    reads = 0;
+    for (const state of [{ pitchBooked: true, bookingId: "someone-else" }, undefined]) {
+      reads = 0;
+      const other = renderDetail(state);
+      await other.findByText("Booking unavailable");
+      assert.equal(other.queryByText(/Your reservation was saved/), null);
+      cleanup();
+    }
   } finally {
     globalThis.fetch = originalFetch;
     environment.restore();
