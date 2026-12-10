@@ -32,6 +32,7 @@ import { DonationError } from "../../modules/donations/domain/donation-error.js"
 import { FundraisingError } from "../../modules/fundraising/domain/fundraising-error.js";
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
+import { TeamError } from "../../modules/teams/domain/team-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
 import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
@@ -365,6 +366,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     error instanceof AthletesIdentityMediaError
   ) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof TeamError) {
+    response.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof AppError) {

@@ -14,7 +14,7 @@ import type {
   TeamLineupInput,
   TeamUpdateInput,
 } from "@hooma/contracts";
-import { AppError } from "../apps/api/src/http/errors/app-error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 
 class ChallengePolicyRepository implements TeamRepository {
   challengeRecord: TeamChallengeRecord | null = null;
@@ -118,7 +118,7 @@ test("Assistant without RESPOND_TO_CHALLENGE cannot read accepted challenge coor
   await assert.rejects(
     () => service.messages("assistant-1", accepted.id),
     (error: unknown) =>
-      error instanceof AppError &&
+      error instanceof TeamError &&
       error.statusCode === 404 &&
       error.code === "TEAM_CHALLENGE_NOT_FOUND",
   );
@@ -151,7 +151,7 @@ test("challenge coordination remains closed before acceptance even for authorize
   await assert.rejects(
     () => service.createMessage("coach-1", accepted.id, "Too early"),
     (error: unknown) =>
-      error instanceof AppError &&
+      error instanceof TeamError &&
       error.statusCode === 409 &&
       error.code === "TEAM_CHALLENGE_COORDINATION_NOT_OPEN",
   );

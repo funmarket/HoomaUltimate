@@ -1,6 +1,6 @@
 import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
-import { AppError } from "../../../http/errors/app-error.js";
+import { TeamError } from "../domain/team-error.js";
 import { evaluateTeamReadiness } from "../domain/team-challenge-readiness.js";
 import type { TeamChallengeAcceptanceRepository } from "../application/team-challenge-acceptance.repository.js";
 import { snapshotGameSquads } from "./prisma-team-game-snapshot.js";
@@ -44,7 +44,7 @@ async function assertBothTeamsReady(tx: Prisma.TransactionClient, challenge: Cha
       await loadTeamReadinessFacts(tx, teamId, challenge.format),
     );
     if (!readiness.ready)
-      throw new AppError(
+      throw new TeamError(
         409,
         "TEAM_CHALLENGE_NOT_READY",
         `The ${side} Team is no longer match-ready; the Challenge stays pending`,

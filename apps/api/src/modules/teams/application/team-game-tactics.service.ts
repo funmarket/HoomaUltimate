@@ -1,6 +1,6 @@
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { validateGameFormation } from "../domain/team-game-formation-policy.js";
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type { TeamGameTacticsRepository } from "./team-game-tactics.repository.js";
 
 /** Narrow capabilities this service needs from the Teams authorization owner. */
@@ -24,8 +24,7 @@ export class TeamGameTacticsService {
         ? Promise.resolve(false)
         : this.access.canViewTeam(userId, game.awayTeamId),
     ]);
-    if (!viewHome && !viewAway)
-      throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!viewHome && !viewAway) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const [editableHome, editableAway] = await Promise.all([
       this.canEdit(userId, game.homeTeamId),
       game.awayTeamId === game.homeTeamId
@@ -51,21 +50,21 @@ export class TeamGameTacticsService {
   ) {
     const game = await this.requireGame(gameId);
     if (game.status === "COMPLETED" || game.status === "CANCELLED")
-      throw new TeamGameError(409, "TEAM_GAME_CLOSED", "This game is closed for formation changes");
+      throw new TeamError(409, "TEAM_GAME_CLOSED", "This game is closed for formation changes");
     const teamId = side === "HOME" ? game.homeTeamId : game.awayTeamId;
     if (!(await this.access.canViewTeam(userId, teamId)))
-      throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+      throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     await this.access.requireManageLineup(userId, teamId);
     const participantIds = new Set(await this.repository.listSideParticipantIds(gameId, side));
     const violation = validateGameFormation(formation, game.format, participantIds);
     if (violation)
-      throw new TeamGameError(400, `TEAM_GAME_FORMATION_${violation}`, violationText(violation));
+      throw new TeamError(400, `TEAM_GAME_FORMATION_${violation}`, violationText(violation));
     return this.repository.saveFormation({ gameId, teamId, side, userId, formation });
   }
 
   private async requireGame(gameId: string) {
     const game = await this.repository.getGame(gameId);
-    if (!game) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!game) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     return game;
   }
 
