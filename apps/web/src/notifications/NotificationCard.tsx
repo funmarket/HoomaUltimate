@@ -5,6 +5,10 @@ import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "TEAM_CHALLENGE_RECEIVED") return "New Team challenge";
+  if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "Challenge accepted";
+  if (item.type === "TEAM_CHALLENGE_DECLINED") return "Challenge declined";
+  if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "Team membership ended";
   if (item.type === "TEAM_OFFER_RECEIVED") return "New Team invitation";
   if (item.type === "TEAM_OFFER_ACCEPTED") return "Team invitation accepted";
   if (item.type === "TEAM_OFFER_DECLINED") return "Team invitation declined";
@@ -53,6 +57,11 @@ function notificationDetail(
       ? "Tap to view your one-time Web password recovery code"
       : "Open HOOMA in Telegram to view your recovery code";
   }
+  if (item.type === "TEAM_CHALLENGE_RECEIVED")
+    return "Your Team received a challenge. Open it to respond.";
+  if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "The other Team accepted your challenge.";
+  if (item.type === "TEAM_CHALLENGE_DECLINED") return "The other Team declined your challenge.";
+  if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "A Team manager ended your membership.";
   if (item.type === "MODERATION_SANCTION_CLEARED") {
     return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
   }
@@ -145,24 +154,28 @@ export function NotificationCard({
         ) : null}
         {item.actionHref ? (
           <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
-            {item.type === "TEAM_OFFER_RECEIVED"
-              ? "View invitations"
-              : item.type === "PITCH_SLOT_AVAILABLE"
-                ? "View Pitch"
-                : item.type === "PITCH_GAME_SHARED"
-                  ? "View group"
-                  : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
-                      item.type === "EVENT_CANCELLED" ||
-                      item.type === "EVENT_WAITLIST_PROMOTED" ||
-                      item.type === "EVENT_INVITATION_RECEIVED"
-                    ? "View game"
-                    : item.type === "TEAM_GAME_GUEST_INVITED" ||
-                        item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                        item.type === "TEAM_GAME_CANCELLED"
-                      ? "View match"
-                      : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                        ? "Check in"
-                        : "View booking"}
+            {item.type.startsWith("TEAM_CHALLENGE_")
+              ? "View challenge"
+              : item.type === "TEAM_MEMBERSHIP_REMOVED"
+                ? "View Teams"
+                : item.type === "TEAM_OFFER_RECEIVED"
+                  ? "View invitations"
+                  : item.type === "PITCH_SLOT_AVAILABLE"
+                    ? "View Pitch"
+                    : item.type === "PITCH_GAME_SHARED"
+                      ? "View group"
+                      : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
+                          item.type === "EVENT_CANCELLED" ||
+                          item.type === "EVENT_WAITLIST_PROMOTED" ||
+                          item.type === "EVENT_INVITATION_RECEIVED"
+                        ? "View game"
+                        : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                            item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                            item.type === "TEAM_GAME_CANCELLED"
+                          ? "View match"
+                          : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                            ? "Check in"
+                            : "View booking"}
           </button>
         ) : null}
       </div>

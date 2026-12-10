@@ -34,7 +34,10 @@ test("guest invites join as GUEST participants only when the invitee accepts", a
       format: "FIVE_V_FIVE",
     },
   });
-  await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+  await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+    challenge.id,
+    challenge.createdByUserId,
+  );
   const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
   const coachOf = new Map([
     [home.id, homeCoach.id],

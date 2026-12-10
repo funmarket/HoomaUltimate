@@ -90,7 +90,10 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
         format: "FIVE_V_FIVE",
       },
     });
-    await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+    await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+      challenge.id,
+      challenge.createdByUserId,
+    );
     const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
     const gid = game.id;
 

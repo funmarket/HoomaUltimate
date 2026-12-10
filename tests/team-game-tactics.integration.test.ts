@@ -44,7 +44,10 @@ test("accepted Challenge games snapshot both lineups; each side is edited indepe
 
   try {
     const stranger = await db.user.create({ data: {} });
-    await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+    await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+      challenge.id,
+      challenge.createdByUserId,
+    );
     const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
     assert.equal(game.format, "FIVE_V_FIVE");
 

@@ -31,7 +31,10 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
       format: "FIVE_V_FIVE",
     },
   });
-  await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+  await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+    challenge.id,
+    challenge.createdByUserId,
+  );
   const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
   assert.equal(game.status, "SCHEDULING");
 

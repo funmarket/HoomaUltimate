@@ -35,7 +35,10 @@ test("squad changes stay on the managed side, keep starters, and restore removed
       format: "FIVE_V_FIVE",
     },
   });
-  await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+  await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+    challenge.id,
+    challenge.createdByUserId,
+  );
   const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
   const coachOf = new Map([
     [home.id, homeCoach.id],

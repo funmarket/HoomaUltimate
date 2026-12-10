@@ -75,8 +75,8 @@ test("concurrent Team challenge accept and decline cannot produce a declined cha
   const fixture = await createFixture("accept-decline");
   try {
     await Promise.allSettled([
-      acceptance.accept(fixture.challenge.id),
-      repository.declineChallenge(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id, fixture.challenge.createdByUserId),
+      repository.declineChallenge(fixture.challenge.id, fixture.challenge.createdByUserId),
     ]);
 
     const challenge = await db.teamChallenge.findUniqueOrThrow({
@@ -98,8 +98,8 @@ test("concurrent Team challenge accepts are idempotent and create exactly one Te
   const fixture = await createFixture("double-accept");
   try {
     const [first, second] = await Promise.all([
-      acceptance.accept(fixture.challenge.id),
-      acceptance.accept(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id, fixture.challenge.createdByUserId),
+      acceptance.accept(fixture.challenge.id, fixture.challenge.createdByUserId),
     ]);
 
     assert.equal(first?.status, "ACCEPTED");
@@ -124,7 +124,7 @@ test("concurrent Team challenge accept and cancel leave one coherent terminal st
   const fixture = await createFixture("accept-cancel");
   try {
     await Promise.allSettled([
-      acceptance.accept(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id, fixture.challenge.createdByUserId),
       repository.cancelChallenge(fixture.challenge.id),
     ]);
 
@@ -148,7 +148,7 @@ test("accepting while a Team is no longer match-ready leaves the Challenge pendi
   try {
     await db.teamLineup.deleteMany({ where: { teamId: fixture.challenged.id } });
     await assert.rejects(
-      () => acceptance.accept(fixture.challenge.id),
+      () => acceptance.accept(fixture.challenge.id, fixture.challenge.createdByUserId),
       (error: { code?: string }) => error.code === "TEAM_CHALLENGE_NOT_READY",
     );
     const challenge = await db.teamChallenge.findUniqueOrThrow({
