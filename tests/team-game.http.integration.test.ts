@@ -182,6 +182,7 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     const attendance = await json(await call(awayCoach, "GET", `/games/${gid}/check-ins`));
     assert.deepEqual(attendance.checkedInUserIds, [playerSession.userId]);
     assert.equal(attendance.checkedIn, false, "checkedIn is the reader's own state");
+    assert.equal(attendance.eligible, false, "a coach outside the squad is not eligible");
     assert.equal(
       (await json(await call(playerSession, "GET", `/games/${gid}/check-ins`))).checkedIn,
       true,

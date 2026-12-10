@@ -61,6 +61,7 @@ export class TeamGameCheckInService {
     return {
       opensAt: opensAt?.toISOString() ?? null,
       open: denial === null,
+      eligible: inSquad,
       checkedIn: checkedInUserIds.includes(userId),
       checkedInUserIds,
     };

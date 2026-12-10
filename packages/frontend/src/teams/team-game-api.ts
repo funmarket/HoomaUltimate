@@ -51,6 +51,8 @@ export type TeamGameTactics = {
 export type TeamGameAttendance = {
   opensAt: string | null;
   open: boolean;
+  /** True only for an active squad participant: the one who may check in. */
+  eligible: boolean;
   checkedIn: boolean;
   checkedInUserIds: string[];
 };

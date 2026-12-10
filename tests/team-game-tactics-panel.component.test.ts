@@ -71,6 +71,7 @@ test("tactics panel edits only the managed side and saves through the game forma
       return json({
         opensAt: "2026-06-01T12:00:00.000Z",
         open: true,
+        eligible: true,
         checkedIn,
         checkedInUserIds: checkedIn ? ["u-h1"] : [],
       });
