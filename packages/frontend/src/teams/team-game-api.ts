@@ -91,6 +91,18 @@ export type MatchWhistle = {
   nextCursor: string | null;
 };
 
+export type TeamGameListItem = {
+  id: string;
+  kind: "CHALLENGE" | "INTERNAL";
+  format: string;
+  status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+  scheduledAt: string | null;
+  endsAt: string | null;
+  venueName: string | null;
+  homeTeam: { id: string; name: string };
+  awayTeam: { id: string; name: string };
+};
+
 export function createTeamGameApi(transport: HoomaTransport) {
   return {
     tactics: (gameId: string) =>
@@ -166,6 +178,11 @@ export function createTeamGameApi(transport: HoomaTransport) {
         transport,
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/match-whistle/messages`,
         { method: "POST", body: JSON.stringify({ body }) },
+      ),
+    teamGames: (teamId: string) =>
+      request<{ games: TeamGameListItem[] }>(
+        transport,
+        `/api/v1/teams/${encodeURIComponent(teamId)}/games`,
       ),
   };
 }

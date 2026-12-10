@@ -1,0 +1,16 @@
+export interface TeamGameListItem {
+  readonly id: string;
+  readonly kind: "CHALLENGE" | "INTERNAL";
+  readonly format: string;
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+  readonly scheduledAt: Date | null;
+  readonly endsAt: Date | null;
+  readonly venueName: string | null;
+  readonly homeTeam: { readonly id: string; readonly name: string };
+  readonly awayTeam: { readonly id: string; readonly name: string };
+}
+
+export interface TeamGameListRepository {
+  /** Games where the Team is either side, soonest first. No lineup, squad, check-in or chat data. */
+  listForTeam(teamId: string, limit: number): Promise<TeamGameListItem[]>;
+}
