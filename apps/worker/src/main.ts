@@ -21,6 +21,7 @@ import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
 import { DONATION_IMAGE_CLEANUP_TOPIC } from "@hooma/contracts/donations";
 import { FUNDRAISER_COVER_RECONCILE_TOPIC } from "@hooma/contracts/fundraising";
 import {
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
@@ -67,6 +68,8 @@ import {
 } from "./notifications/pitch-booking-lifecycle-notification.js";
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
+import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
+import { createEventReconfirmationReminderHandler } from "./notifications/event-reconfirmation-reminder-notification.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
 import { createPitchBookingEventCancelHandler } from "./events/pitch-booking-event-cancel.js";
@@ -127,6 +130,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   PITCH_BOOKING_CREATED_TOPIC,
   createPitchBookingCreatedNotificationHandler(database),
+);
+outboxHandlers.set(
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  createEventReconfirmationReminderHandler(database),
 );
 outboxHandlers.set(
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,
@@ -241,6 +248,7 @@ let requestExpiryRunning = false;
 let rideExpiryRunning = false;
 let pitchBookingExpiryRunning = false;
 let pitchAvailabilityWatchExpiryRunning = false;
+let eventReconfirmationReminderRunning = false;
 let whistleCleanupRunning = false;
 let shuttingDown = false;
 let cleanupPromise: Promise<void> | null = null;
@@ -250,6 +258,7 @@ let requestExpiryPromise: Promise<void> | null = null;
 let rideExpiryPromise: Promise<void> | null = null;
 let pitchBookingExpiryPromise: Promise<void> | null = null;
 let pitchAvailabilityWatchExpiryPromise: Promise<void> | null = null;
+let eventReconfirmationReminderPromise: Promise<void> | null = null;
 let whistleCleanupPromise: Promise<void> | null = null;
 
 async function runEventChatCleanup(): Promise<void> {
@@ -378,6 +387,23 @@ async function runPitchAvailabilityWatchExpiry(): Promise<void> {
   await pitchAvailabilityWatchExpiryPromise;
 }
 
+async function runEventReconfirmationReminders(): Promise<void> {
+  if (eventReconfirmationReminderRunning || shuttingDown) return;
+  eventReconfirmationReminderRunning = true;
+  eventReconfirmationReminderPromise = (async () => {
+    try {
+      const result = await enqueueEventReconfirmationReminders(database);
+      if (result.enqueued > 0) console.log("Event reconfirmation reminders enqueued", result);
+    } catch (error) {
+      console.error("Event reconfirmation reminders failed", error);
+    } finally {
+      eventReconfirmationReminderRunning = false;
+      eventReconfirmationReminderPromise = null;
+    }
+  })();
+  await eventReconfirmationReminderPromise;
+}
+
 async function runDonationExpiry(): Promise<void> {
   if (shuttingDown) return;
   try {
@@ -430,6 +456,7 @@ void runRequestExpiry();
 void runRideExpiry();
 void runPitchBookingExpiry();
 void runPitchAvailabilityWatchExpiry();
+void runEventReconfirmationReminders();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -444,6 +471,10 @@ const pitchBookingExpiryTimer = setInterval(
 );
 const pitchAvailabilityWatchExpiryTimer = setInterval(
   () => void runPitchAvailabilityWatchExpiry(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const eventReconfirmationReminderTimer = setInterval(
+  () => void runEventReconfirmationReminders(),
   REQUEST_EXPIRY_INTERVAL_MS,
 );
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
@@ -470,6 +501,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(rideExpiryTimer);
   clearInterval(pitchBookingExpiryTimer);
   clearInterval(pitchAvailabilityWatchExpiryTimer);
+  clearInterval(eventReconfirmationReminderTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
@@ -482,6 +514,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       rideExpiryPromise,
       pitchBookingExpiryPromise,
       pitchAvailabilityWatchExpiryPromise,
+      eventReconfirmationReminderPromise,
       whistleCleanupPromise,
       gamerMatchesPromise,
       outboxPromise,

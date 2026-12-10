@@ -24,6 +24,10 @@
       "types": "./src/pitch/index.ts",
       "default": "./dist/pitch/index.js"
     },
+    "./events": {
+      "types": "./src/events/index.ts",
+      "default": "./dist/events/index.js"
+    },
     "./time": {
       "types": "./src/time/index.ts",
       "default": "./dist/time/index.js"
