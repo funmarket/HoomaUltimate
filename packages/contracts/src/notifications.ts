@@ -34,6 +34,25 @@ export const teamOfferNotificationSchema = z.object({
 });
 export type TeamOfferNotification = z.infer<typeof teamOfferNotificationSchema>;
 
+export const TEAM_GAME_NOTIFICATION_TOPIC = "team.game.notification.requested";
+export const teamGameNotificationTypes = [
+  "TEAM_GAME_GUEST_INVITED",
+  "TEAM_GAME_SCHEDULE_PROPOSED",
+  "TEAM_GAME_CANCELLED",
+] as const;
+/** One row per trigger; the Worker resolves recipients and re-checks the state at delivery time. */
+export const teamGameNotificationSchema = z
+  .object({
+    type: z.enum(teamGameNotificationTypes),
+    gameId: z.string().min(1),
+    /** Guest invite id or schedule proposal id; absent for a cancellation. */
+    referenceId: z.string().min(1).optional(),
+    actorUserId: z.string().min(1),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type TeamGameNotification = z.infer<typeof teamGameNotificationSchema>;
+
 // Keep previously released views fixed. Append a view for new notification types.
 const notificationTypesByView = [
   [
@@ -61,6 +80,7 @@ const notificationTypesByView = [
   teamOfferNotificationTypes,
   ["EVENT_RECONFIRMATION_REMINDER"],
   ["EVENT_CANCELLED", "EVENT_WAITLIST_PROMOTED", "EVENT_INVITATION_RECEIVED"],
+  teamGameNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -110,6 +130,10 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "EVENT_WAITLIST_PROMOTED":
     case "EVENT_INVITATION_RECEIVED":
       return [{ context: "EVENT", prefix: "/events/" }];
+    case "TEAM_GAME_GUEST_INVITED":
+    case "TEAM_GAME_SCHEDULE_PROPOSED":
+    case "TEAM_GAME_CANCELLED":
+      return [{ context: "TEAM", prefix: "/teams/games/" }];
     case "PITCH_GAME_SHARED":
       return [
         { context: "COMMUNITY", prefix: "/hooma/" },

@@ -1,4 +1,8 @@
-import { TEAM_OFFER_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
+import {
+  TEAM_GAME_NOTIFICATION_TOPIC,
+  TEAM_OFFER_NOTIFICATION_TOPIC,
+} from "@hooma/contracts/notifications";
+import { createTeamGameNotificationHandler } from "./notifications/team-game-notification.js";
 import { createTeamOfferNotificationHandler } from "./notifications/team-offer-notification.js";
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createWhistleNotificationHandler } from "./notifications/whistle-notification.js";
@@ -124,6 +128,7 @@ const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
 outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
+outboxHandlers.set(TEAM_GAME_NOTIFICATION_TOPIC, createTeamGameNotificationHandler(database));
 outboxHandlers.set(
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   createWhistleNotificationHandler(database),

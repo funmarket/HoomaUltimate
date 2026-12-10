@@ -12,5 +12,5 @@ export interface TeamGameLifecycleRepository {
    * Cancels an open game that has not started and, in the same transaction, closes its open
    * schedule proposal and pending guest invitations. Returns false when the game is no longer open.
    */
-  cancel(gameId: string, now: Date): Promise<boolean>;
+  cancel(gameId: string, actorUserId: string, now: Date): Promise<boolean>;
 }

@@ -39,7 +39,7 @@ export class TeamGameLifecycleService {
         "TEAM_GAME_STARTED",
         "A game that has started cannot be cancelled",
       );
-    if (!(await this.repository.cancel(gameId, now)))
+    if (!(await this.repository.cancel(gameId, actorId, now)))
       throw new TeamGameError(409, "TEAM_GAME_CLOSED", "This game is already closed");
     return { cancelled: true };
   }
