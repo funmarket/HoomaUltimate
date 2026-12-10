@@ -22,6 +22,7 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "TEAM_GAME_GUEST_INVITED") return "Match invitation";
   if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED") return "Match time proposed";
   if (item.type === "TEAM_GAME_CANCELLED") return "Match cancelled";
+  if (item.type === "TEAM_GAME_CHECK_IN_OPEN") return "Check-in is open";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
@@ -73,6 +74,8 @@ function notificationDetail(
   if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED")
     return "The other Team proposed a time for your match. Open it to answer.";
   if (item.type === "TEAM_GAME_CANCELLED") return "A Coach cancelled this Team match.";
+  if (item.type === "TEAM_GAME_CHECK_IN_OPEN")
+    return "Your match starts within the hour. Check in to confirm you are there.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
@@ -157,7 +160,9 @@ export function NotificationCard({
                         item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
                         item.type === "TEAM_GAME_CANCELLED"
                       ? "View match"
-                      : "View booking"}
+                      : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                        ? "Check in"
+                        : "View booking"}
           </button>
         ) : null}
       </div>

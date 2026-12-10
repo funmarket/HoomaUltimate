@@ -1,6 +1,7 @@
 import {
   notificationTypesForView,
   teamGameNotificationTypes,
+  teamGameReminderNotificationTypes,
   teamOfferNotificationTypes,
 } from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
@@ -63,6 +64,7 @@ function recipientNotificationWhere(
           { type: "PITCH_GAME_SHARED" },
           { contextType: "TEAM", type: { in: [...teamOfferNotificationTypes] } },
           { contextType: "TEAM", type: { in: [...teamGameNotificationTypes] } },
+          { contextType: "TEAM", type: { in: [...teamGameReminderNotificationTypes] } },
         ],
       },
       {
