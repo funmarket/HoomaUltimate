@@ -392,40 +392,70 @@
   color: var(--hooma-palette-text);
   box-shadow: var(--app-elevate);
 }
-.hooma-notification-popover header {
+.hooma-notification-popover > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 7px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 55%, transparent);
 }
-.hooma-notification-popover header span {
+.hooma-notification-popover > header strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.hooma-notification-popover > header span {
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .hooma-notification-refresh {
-  min-width: 48px;
-  min-height: 48px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  padding: 8px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 40px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 10px;
   background: transparent;
   color: var(--hooma-palette-accent);
   font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
-.hooma-notification-refresh:hover:not(:disabled),
-.hooma-notification-refresh:focus-visible {
+.hooma-notification-refresh::before {
+  position: absolute;
+  z-index: -1;
+  inset: 6px 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  background: transparent;
+  content: "";
+  pointer-events: none;
+}
+.hooma-notification-refresh:hover:not(:disabled)::before {
   background: var(--hooma-palette-raised);
+}
+.hooma-notification-refresh:focus-visible {
+  outline: 0;
+}
+.hooma-notification-refresh:focus-visible::before {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
 .hooma-notification-refresh:disabled {
   cursor: not-allowed;
-  background: var(--hooma-palette-raised);
   color: var(--hooma-palette-muted);
-  border-color: var(--hooma-palette-outline);
+}
+.hooma-notification-refresh:disabled::before {
+  background: var(--hooma-palette-raised);
 }
 .hooma-notification-list {
   flex: 1;
@@ -436,16 +466,16 @@
 }
 .hooma-notification-list > p {
   margin: 0;
-  padding: 18px 10px;
+  padding: 12px 10px;
   color: var(--hooma-palette-muted);
 }
 .hooma-notification-item {
   width: 100%;
   display: grid;
-  gap: 4px;
+  gap: 2px;
   border: 0;
   border-radius: 12px;
-  padding: 11px 12px;
+  padding: 8px 10px;
   background: transparent;
   color: inherit;
   text-align: left;
@@ -461,41 +491,58 @@
 }
 .hooma-notification-item span {
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.hooma-notification-item strong {
+  font-size: 14px;
+  line-height: 1.25;
 }
 
 .hooma-notification-filters {
   display: flex;
-  gap: 4px;
-  padding: 4px 8px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px 8px;
+  overflow-x: hidden;
+  overscroll-behavior-inline: contain;
 }
 .hooma-notification-filters button {
   flex: 0 0 auto;
 }
-.hooma-notification-filters button[aria-pressed="true"] {
+.hooma-notification-filters button[aria-pressed="true"]::before {
   background: var(--hooma-palette-raised);
   border-color: var(--hooma-palette-accent);
+}
+.hooma-notification-filters button[aria-pressed="true"] {
   color: var(--hooma-palette-text);
 }
 
 .hooma-notification-card {
-  margin-block-end: 6px;
+  margin-block-end: 4px;
   border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
+  border-inline-start: 3px solid transparent;
+  border-radius: 12px;
   background: var(--hooma-palette-surface);
 }
 .hooma-notification-card[data-unread="true"] {
-  border-color: var(--hooma-palette-accent);
+  border-inline-start-color: var(--hooma-palette-accent);
+}
+.hooma-notification-card[data-unread="true"] .hooma-notification-item {
+  background: transparent;
+}
+.hooma-notification-card[data-unread="true"] .hooma-notification-item:hover,
+.hooma-notification-card[data-unread="true"] .hooma-notification-item:focus-visible {
+  background: color-mix(in srgb, var(--hooma-palette-accent) 18%, transparent);
 }
 .hooma-notification-card-icon {
   display: inline-flex;
   vertical-align: middle;
-  margin-inline-end: 6px;
+  margin-inline-end: 5px;
 }
 .hooma-notification-card-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: var(--hooma-palette-accent);
   stroke-width: 1.8;
@@ -506,14 +553,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  font-size: 13px;
+  gap: 2px;
+  padding: 0 8px 4px;
+  font-size: 11px;
   color: var(--hooma-palette-muted);
 }
 .hooma-notification-item {
-  min-height: 48px;
-  border-radius: 14px;
+  min-height: 44px;
+  border-radius: 11px;
   overflow-wrap: anywhere;
 }
 .hooma-notification-item:focus-visible {
@@ -524,14 +571,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
+  gap: 2px;
+}
+.hooma-my-whistle-board form label {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 13px;
 }
 .hooma-my-whistle-board input {
   display: block;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 100%;
-  min-height: 48px;
+  min-height: 44px;
+  margin-block-start: 4px;
+  padding-inline: 10px;
   border: 1px solid var(--hooma-field-outline);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
 }
@@ -558,16 +614,32 @@
 .hooma-notification-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 2px;
+  padding: 0 8px 2px;
 }
 .hooma-notification-whistle-room {
   display: grid;
-  gap: 8px;
-  padding: 8px;
+  gap: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  margin: 0;
+}
+.hooma-notification-conversation-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(82dvh, 680px);
+  padding: 10px;
   border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  margin-block-end: 8px;
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  box-shadow: var(--app-elevate);
+  overflow: auto;
+}
+.hooma-notification-conversation-dialog::backdrop {
+  background: rgb(0 0 0 / 52%);
 }
 .hooma-notification-whistle-room .whistle-room {
   height: auto;
@@ -595,8 +667,8 @@
   overflow-wrap: anywhere;
 }
 .hooma-notification-whistle-room .hooma-notification-conversation-header button {
-  flex: 0 0 48px;
-  min-height: 48px;
+  flex: 0 0 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -648,7 +720,7 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   padding-inline: 10px;
   border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
@@ -668,6 +740,14 @@
   border-radius: 14px;
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-text);
+}
+.hooma-my-whistle-board h1 {
+  margin-block: 0 10px;
+  font-size: clamp(1.35rem, 5vw, 1.6rem);
+  line-height: 1.2;
+}
+.hooma-my-whistle-board > p {
+  margin-block: 0 12px;
 }
 .hooma-whistle-board-conversation .whistle-room {
   height: clamp(160px, 36vh, 320px);

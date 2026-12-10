@@ -75,6 +75,7 @@ export function UserNotificationControl({
     replyContext?: Exclude<WhistleNotificationAction["conversation"], { kind: "USER_DIRECT" }>;
   } | null>(null);
   const pendingWhistleAction = useRef<AbortController | null>(null);
+  const conversationDialogRef = useRef<HTMLDialogElement>(null);
   const closeConversation = useCallback(() => {
     pendingWhistleAction.current?.abort();
     pendingWhistleAction.current = null;
@@ -86,21 +87,39 @@ export function UserNotificationControl({
   }, [enabled, closeConversation]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const { anchorRef, popoverRef, style } = useAnchoredPopover({
-    open,
-    onClose: closePanel,
-  });
 
   function clearRecoveryDisplay() {
     recoveryPresentationGeneration.current += 1;
     setRecoveryCodes({});
   }
 
-  function closePanel() {
+  function dismissPanel() {
     clearRecoveryDisplay();
-    closeConversation();
+    const panel = popoverRef.current;
+    if (panel?.matches(":popover-open")) panel.hidePopover();
     setOpen(false);
   }
+
+  function closePanel() {
+    dismissPanel();
+    closeConversation();
+  }
+
+  const { anchorRef, popoverRef, style } = useAnchoredPopover({
+    open,
+    onClose: dismissPanel,
+    onPointerHoverOpen: () => {
+      setOpen(true);
+      void load();
+    },
+  });
+
+  useEffect(() => {
+    const dialog = conversationDialogRef.current;
+    if (!dialog) return;
+    if (conversation && !dialog.open) dialog.showModal();
+    else if (!conversation && dialog.open) dialog.close();
+  }, [conversation]);
 
   useEffect(() => {
     if (!telegramRuntime) clearRecoveryDisplay();
@@ -343,6 +362,7 @@ export function UserNotificationControl({
           ? { replyUsername: action.conversation.username }
           : { replyContext: action.conversation }),
       });
+      dismissPanel();
       void markRead(item);
     } catch {
       if (!controller.signal.aborted && generation === requestGeneration.current)
@@ -358,6 +378,7 @@ export function UserNotificationControl({
     if (item.type !== "PASSWORD_RECOVERY") {
       if (item.actionHref && (await markRead(item))) {
         if (generation !== requestGeneration.current) return;
+        closePanel();
         if (onNavigate) onNavigate(item.actionHref);
         else window.location.assign(item.actionHref);
       } else if (!item.actionHref) await markRead(item);
@@ -452,7 +473,15 @@ export function UserNotificationControl({
               disabled={loadState === "loading"}
               onClick={() => void load()}
             >
-              Refresh
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none">
+                <path
+                  d="M20 7v5h-5M4 17v-5h5m10-1a7 7 0 0 0-12.2-4.6L4 8m16 8-2.8 2.6A7 7 0 0 1 4.8 14"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
           </header>
           <div
@@ -507,22 +536,6 @@ export function UserNotificationControl({
             </p>
           ) : null}
           <div className="hooma-notification-list">
-            {conversation ? (
-              <NotificationWhistleRoom
-                key={JSON.stringify([
-                  conversation.notificationId,
-                  conversation.replyUsername,
-                  conversation.replyContext,
-                ])}
-                notificationId={conversation.notificationId}
-                expiresAt={conversation.expiresAt}
-                {...(conversation.replyUsername
-                  ? { replyUsername: conversation.replyUsername }
-                  : {})}
-                {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
-                onClose={closeConversation}
-              />
-            ) : null}
             {items.length ? (
               items.map((item) => (
                 <NotificationCard
@@ -555,6 +568,31 @@ export function UserNotificationControl({
             ) : null}
           </div>
         </section>
+      ) : null}
+      {conversation ? (
+        <dialog
+          ref={conversationDialogRef}
+          className="hooma-notification-conversation-dialog"
+          aria-label="Whistle conversation"
+          onCancel={closeConversation}
+          onClose={closeConversation}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeConversation();
+          }}
+        >
+          <NotificationWhistleRoom
+            key={JSON.stringify([
+              conversation.notificationId,
+              conversation.replyUsername,
+              conversation.replyContext,
+            ])}
+            notificationId={conversation.notificationId}
+            expiresAt={conversation.expiresAt}
+            {...(conversation.replyUsername ? { replyUsername: conversation.replyUsername } : {})}
+            {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
+            onClose={closeConversation}
+          />
+        </dialog>
       ) : null}
     </div>
   );

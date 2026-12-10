@@ -54,6 +54,17 @@ function installDom() {
   htmlProto.hidePopover = function hidePopover(this: HTMLElement) {
     this.removeAttribute("data-popover-open");
   };
+  const dialogProto = dom.window.HTMLDialogElement.prototype as unknown as {
+    showModal: () => void;
+    close: () => void;
+  };
+  dialogProto.showModal = function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  dialogProto.close = function close(this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new dom.window.Event("close"));
+  };
   return dom;
 }
 
@@ -416,6 +427,7 @@ test("booking notification marks read before following its server supplied deep 
     fireEvent.click(notice);
     await waitFor(() => assert.deepEqual(sequence, ["read", "navigate"]));
     assert.deepEqual(navigations, ["/pitch/bookings/booking_1"]);
+    assert.equal(bellPopover(), null, "destination navigation dismisses the notification menu");
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();
@@ -485,6 +497,52 @@ test("crossing the bell-to-panel gap keeps the notification panel open", async (
     timers.restore();
 
     assert.ok(bellPopover());
+  } finally {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("a fine pointer opens notifications on hover and dismisses after leaving both surfaces", async () => {
+  const dom = installDom();
+  enableFinePointerHover(dom);
+  const { view, act, cleanup, fireEvent, waitFor, originalFetch } = await renderBell(dom);
+  try {
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    const trigger = view.getByRole("button", { name: /Notifications, 1 unread/i });
+    await act(async () => {
+      trigger.parentElement!.dispatchEvent(new dom.window.Event("pointerenter"));
+    });
+    await waitFor(() => assert.ok(bellPopover()));
+    assert.ok(view.getByText(/Yellow card warning/i));
+
+    const timers = captureCloseTimers(dom);
+    fireEvent.pointerMove(document.body, { pointerType: "mouse", clientX: 4, clientY: 520 });
+    const pending = timers.pending();
+    timers.restore();
+    assert.equal(pending.length, 1);
+    await act(async () => pending[0].callback());
+    assert.equal(bellPopover(), null);
+  } finally {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("coarse pointers keep the notification bell tap-to-toggle", async () => {
+  const dom = installDom();
+  enableFinePointerHover(dom, false);
+  const { view, cleanup, fireEvent, waitFor, originalFetch } = await renderBell(dom);
+  try {
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
+    fireEvent.pointerEnter(view.getByRole("button", { name: /Notifications, 1 unread/i }), { pointerType: "touch" });
+    assert.equal(bellPopover(), null);
+    fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
+    await waitFor(() => assert.ok(bellPopover()));
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;
@@ -1069,6 +1127,8 @@ test("opening a direct notice shows history and reply together, retries safely a
     const { view, fireEvent, waitFor, act } = ui;
     fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
     fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+    await waitFor(() => assert.ok(view.getByRole("dialog", { name: "Whistle conversation" })));
+    assert.equal(bellPopover(), null, "opening the conversation dismisses the notification menu");
     fireEvent.click(await view.findByRole("button", { name: "Retry conversation" }));
     await waitFor(() => assert.ok(view.getByText(message.body)));
     const input = view.getByLabelText("Reply to this conversation");
@@ -1226,6 +1286,7 @@ for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
       await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/ })));
       revoked = true;
       fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
+      fireEvent.click(view.getByRole("button", { name: /Notifications, 0 unread/ }));
       fireEvent.click(view.getByRole("button", { name: "Open Whistle", exact: true }));
       await view.findByText("This Whistle conversation is unavailable.");
       assert.equal(view.queryByText(message.body), null);
