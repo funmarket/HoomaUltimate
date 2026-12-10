@@ -47,7 +47,6 @@ import {
   PlaceDetailPage,
   PlaceEditPage,
   PlacesPage,
-  PlayPage,
   RequestCreatePage,
   RequestDetailPage,
   DonationsPage,
@@ -71,6 +70,7 @@ import {
   WatchPage,
 } from "@hooma/frontend";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
+import { PlayRoute } from "../../pages/PlayRoute";
 import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
@@ -373,7 +373,7 @@ function HoomaRoutes() {
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin/*" element={<AdminApp />} />
-              <Route path="/play" element={<PlayPage />} />
+              <Route path="/play" element={<PlayRoute />} />
               <Route path="/watch" element={<WatchPage />} />
               <Route path="/gear-up" element={<Navigate to="/athletes/gear-up" replace />} />
               <Route path="/gear-up/products/:productId" element={<LegacyGearUpProductRoute />} />

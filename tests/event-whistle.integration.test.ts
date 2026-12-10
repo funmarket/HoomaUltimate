@@ -171,7 +171,7 @@ async function createEvent(base: string, cookie: string, communityId: string) {
   return (await response.json()) as { id: string };
 }
 
-function whistlePath(contextType: "COMMUNITY" | "EVENT" | "TEAM", contextId: string) {
+function whistlePath(contextType: "COMMUNITY" | "EVENT" | "ULTRAS", contextId: string) {
   return `/api/v1/whistles/contexts/${contextType}/${contextId}`;
 }
 
@@ -317,10 +317,10 @@ test("Event Whistle reuses canonical Event access and the global Whistle quota",
       "CONFIRMED",
     );
 
-    const disabledTeamContext = await fetch(`${base}${whistlePath("TEAM", "not-enabled")}`, {
+    const disabledContext = await fetch(`${base}${whistlePath("ULTRAS", "not-enabled")}`, {
       headers: headers(founder.cookie),
     });
-    assert.equal(disabledTeamContext.status, 409);
+    assert.equal(disabledContext.status, 409);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

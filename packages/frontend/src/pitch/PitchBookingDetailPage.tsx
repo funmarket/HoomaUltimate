@@ -10,6 +10,7 @@ import {
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
+import { openStreetMapHref } from "../places/place-map-location";
 import { PitchBookingActions } from "./PitchBookingActions";
 import { PitchGroupSharePanel } from "./PitchGroupSharePanel";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
@@ -261,7 +262,15 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                 <dt>Venue</dt>
                 <dd>
                   {booking.place.address}
-                  {booking.place.city ? `, ${booking.place.city}` : ""}
+                  {booking.place.city ? `, ${booking.place.city}` : ""}{" "}
+                  <a
+                    href={openStreetMapHref(booking.place)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Directions to ${booking.place.name}`}
+                  >
+                    Directions
+                  </a>
                 </dd>
               </div>
             </dl>

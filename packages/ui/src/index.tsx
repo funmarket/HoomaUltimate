@@ -41,6 +41,7 @@ export { TeamBadge, TeamBanner } from "./teams/TeamMedia.js";
 export type { TeamBadgeProps, TeamBannerProps } from "./teams/TeamMedia.js";
 export { PickupMatchCard } from "./play/PickupMatchCard.js";
 export { WATCH_COLLECTOR_TICKET_MASTER } from "./brand/watch-assets.js";
+export { UserAvatar } from "./media/UserAvatar.js";
 export { MediaUploadField } from "./media/MediaUploadField.js";
 export type { MediaPreview, MediaUploadFieldProps } from "./media/MediaUploadField.js";
 export { MediaGalleryEditor } from "./media/MediaGalleryEditor.js";

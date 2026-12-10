@@ -254,3 +254,132 @@
 :root[data-theme="light"] :is(.public-profile-page, .profile-page) {
   color: var(--app-text);
 }
+
+.user-card-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 28rem);
+  max-width: 100%;
+  max-height: calc(
+    min(100dvh, var(--hooma-viewport-height, 100dvh)) -
+      max(12px, var(--hooma-safe-area-inset-top), var(--hooma-content-safe-area-inset-top))
+  );
+  margin: 0 auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 18px 18px 0 0;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.user-card-sheet::backdrop {
+  background: color-mix(in srgb, var(--hooma-ui-bg) 78%, transparent);
+}
+
+.user-card-sheet__content {
+  display: grid;
+  gap: 12px;
+  padding: 14px
+    max(12px, var(--hooma-safe-area-inset-right), var(--hooma-content-safe-area-inset-right))
+    max(14px, var(--hooma-safe-area-inset-bottom), var(--hooma-content-safe-area-inset-bottom))
+    max(12px, var(--hooma-safe-area-inset-left), var(--hooma-content-safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+
+.user-card-sheet__header {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 10px;
+}
+
+.user-card-sheet__avatar {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  font-weight: 700;
+}
+
+.user-card-sheet__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-card-sheet__header :is(h2, p),
+.user-card-sheet__record :is(h3, p),
+.user-card-sheet__stats,
+.user-card-sheet__stats dd,
+.user-card-sheet__teams,
+.user-card-sheet__content > p {
+  margin: 0;
+}
+
+.user-card-sheet h2 {
+  font-size: var(--type-section);
+}
+
+.user-card-sheet h3 {
+  font-size: var(--type-body);
+}
+
+.user-card-sheet__handle,
+.user-card-sheet dt {
+  color: var(--hooma-palette-muted);
+  font-size: var(--type-caption);
+}
+
+.user-card-sheet__close {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.user-card-sheet__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.user-card-sheet dd {
+  font-weight: 700;
+}
+
+.user-card-sheet__record {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-block: 1px solid var(--hooma-palette-outline);
+}
+
+.user-card-sheet__teams,
+.user-card-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+  padding: 0;
+}
+
+.user-card-sheet__teams {
+  list-style: none;
+}
+
+.user-card-sheet .hooma-outline-control {
+  min-height: 44px;
+}
+
+.user-card-sheet__actions > .profile-whistle {
+  flex: 1 0 100%;
+}

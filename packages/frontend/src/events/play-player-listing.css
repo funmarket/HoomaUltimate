@@ -159,6 +159,15 @@
   text-decoration: none;
 }
 
+button.play-player-card__profile-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .play-player-card__profile-link:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;

@@ -25,8 +25,10 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(card, /listing\.pitchYellowCard \? \(/, "the Pitch yellow card has its own signal");
   assert.doesNotMatch(card, /pitchYellowCard[^\n]*attendance|attendance[^\n]*pitchYellowCard/);
   assert.doesNotMatch(card, /aria-disabled="true"/);
+  assert.match(card, /aria-haspopup="dialog"/);
+  assert.match(card, /onOpenProfile\(presentation\.username\)/);
   assert.match(card, /disabled=\{actionDisabled\}/);
-  assert.match(card, /<\/a>\s+<button[\s\S]*className=\{`play-player-card__action/);
+  assert.match(card, /<\/a>\s+\)\}\s+<button[\s\S]*className=\{`play-player-card__action/);
   assert.doesNotMatch(
     css,
     /\.play-player-card__profile-link\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/s,
