@@ -1118,6 +1118,7 @@ model PlayEventDetails {
   skillLevel SkillLevel          @default(MIXED)
   format     FootballFormat
   visibility PlayEventVisibility @default(OPEN)
+  reconfirmationEnabled Boolean @default(false)
   event      Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
@@ -1145,6 +1146,7 @@ model EventRsvp {
   status           EventRsvpStatus @default(CONFIRMED)
   waitlistSequence BigInt?
   checkedInAt      DateTime?
+  reconfirmedAt    DateTime?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   event            Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)

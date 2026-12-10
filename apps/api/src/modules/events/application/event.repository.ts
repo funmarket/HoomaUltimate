@@ -28,6 +28,7 @@ export interface EventAccessRecord {
   readonly type: "PLAY" | "WATCH";
   readonly playVisibility: "OPEN" | "PRIVATE" | null;
   readonly playFormat: FootballFormatInput | null;
+  readonly playReconfirmation: boolean;
   readonly watchKind: "MATCH" | "CULTURAL" | null;
   readonly createdByUserId: string;
   readonly status: "PUBLISHED" | "CANCELLED" | "COMPLETED";
@@ -60,8 +61,11 @@ export interface FormationRosterPlayer {
 export interface AttendancePlayer {
   readonly userId: string;
   readonly status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  readonly reconfirmedAt: Date | null;
   readonly presentation: FormationRosterPlayer["presentation"];
 }
+
+export type ReconfirmOutcome = "RECONFIRMED" | "ALREADY_RECONFIRMED" | "NOT_CONFIRMED";
 
 export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIGIBLE";
 export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
@@ -72,7 +76,11 @@ export interface EventRepository {
   getPublic(eventId: string): Promise<PublicEvent | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
-  getRsvp(eventId: string, userId: string): Promise<{ status: EventRsvpState } | null>;
+  getRsvp(
+    eventId: string,
+    userId: string,
+  ): Promise<{ status: EventRsvpState; reconfirmedAt: Date | null } | null>;
+  reconfirm(eventId: string, userId: string): Promise<ReconfirmOutcome>;
   formationRoster(eventId: string): Promise<FormationRosterPlayer[]>;
   attendanceRoster(eventId: string): Promise<AttendancePlayer[]>;
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;

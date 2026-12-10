@@ -135,6 +135,7 @@ function playAccess(overrides: Partial<EventAccessRecord> = {}): EventAccessReco
     type: "PLAY",
     playVisibility: "OPEN",
     playFormat: "FIVE_V_FIVE",
+    playReconfirmation: false,
     watchKind: null,
     createdByUserId: "founder",
     status: "PUBLISHED",
@@ -215,6 +216,7 @@ test("EventService authorizes cultural poster management only for an active cult
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -276,6 +278,7 @@ test("EventService restricts Match logo mutation to the creator of an active Wat
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "MATCH",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -293,6 +296,7 @@ test("EventService restricts Match logo mutation to the creator of an active Wat
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -395,6 +399,7 @@ test("EventService checks persisted Cultural subtype on partial updates", async 
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "user-1",
     status: "PUBLISHED",
@@ -443,6 +448,12 @@ test("EventService returns only the authenticated user's RSVP state", async () =
       checkInOpensAt: "2026-12-01T17:00:00.000Z",
       attended: false,
       checkInUnavailableReason: "WAITLISTED",
+      reconfirmation: {
+        enabled: false,
+        opensAt: "2026-11-30T18:00:00.000Z",
+        reconfirmedAt: null,
+        canReconfirm: false,
+      },
     },
   });
 });
@@ -638,4 +649,29 @@ test("Event directions route to the authorized canonical Place and recheck acces
   await assert.rejects(service.getDrivingDirections("viewer", "match", origin, signal), {
     code: "EVENT_NOT_FOUND",
   });
+});
+
+test("EventService offers reconfirmation only inside the 24-hour window and once", async () => {
+  const startsAt = (hours: number) => new Date(Date.now() + hours * 60 * 60_000);
+  const stateFor = async (
+    hours: number,
+    options: { enabled?: boolean; reconfirmedAt?: Date | null } = {},
+  ) => {
+    const repository = repositoryStub(() => {});
+    repository.access = async () =>
+      playAccess({ startsAt: startsAt(hours), playReconfirmation: options.enabled ?? true });
+    repository.canAccessPlay = async () => true;
+    repository.getRsvp = async () => ({
+      status: "CONFIRMED",
+      reconfirmedAt: options.reconfirmedAt ?? null,
+    });
+    const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+    return (await service.getMyRsvp("user-1", "event-1")).actions.reconfirmation.canReconfirm;
+  };
+
+  assert.equal(await stateFor(30), false);
+  assert.equal(await stateFor(12), true);
+  assert.equal(await stateFor(12, { enabled: false }), false);
+  assert.equal(await stateFor(12, { reconfirmedAt: new Date() }), false);
+  assert.equal(await stateFor(-1), false);
 });

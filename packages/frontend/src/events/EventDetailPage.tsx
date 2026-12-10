@@ -173,6 +173,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     }
   }
 
+  async function reconfirm() {
+    setActionPending(true);
+    setError("");
+    setStatus("");
+    try {
+      await eventApi.reconfirm(eventId);
+      setStatus("Thanks, you are still coming.");
+      await reloadParticipation();
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to reconfirm"));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
   async function leave() {
     setActionPending(true);
     setError("");
@@ -446,6 +461,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 {rsvp === "CONFIRMED" ? "✓ " : ""}
                 {rsvpLabel}
               </div>
+            ) : null}
+            {actions?.reconfirmation.canReconfirm ? (
+              <div className="play-reconfirm">
+                <p>Still coming? Let the organiser know, or cancel your spot below.</p>
+                <button
+                  className="play-event-primary-action"
+                  type="button"
+                  disabled={actionPending}
+                  onClick={() => void reconfirm()}
+                >
+                  {actionPending ? "Updating…" : "Yes, I'm still coming"}
+                </button>
+              </div>
+            ) : actions?.reconfirmation.reconfirmedAt && rsvp === "CONFIRMED" ? (
+              <p className="play-reconfirm">You reconfirmed your spot.</p>
             ) : null}
             {rsvp === "ATTENDED" ? (
               <div className="play-event-primary-action play-event-primary-action--static">

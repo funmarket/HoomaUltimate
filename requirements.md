@@ -716,6 +716,8 @@ Play match visibility is owned by `PlayEventDetails.visibility`, not by the pare
 
 Play attendance (owner-approved rules, 9 December 2026): from the end of a Play game until 24 hours later, its creator and the Community coaches authorized for that Community game may record a confirmed player who did not check in as a **no-show**, and may correct a mistaken no-show within the same window. A player who checked in (`ATTENDED`) can never be classified as a no-show, waitlisted or cancelled players are not eligible, and a recorded no-show cannot be erased by the player cancelling or rejoining. A no-show is a private organizer record: no automatic sanction, no public rating or negative reputation, and it is separate from the Pitch booker no-show warning. A cancellation less than 3 hours before kickoff is the late-cancellation threshold reserved for the later reliability read model.
 
+Attendance reconfirmation (G3, owner-approved 10 December 2026): optional per Play game, set by the game's organiser (the creator, or the Community coaches already authorized to manage it) when creating or editing the game, off by default. When enabled, a confirmed player sees "Still coming?" from 24 hours before kickoff until kickoff and can **reconfirm** or **withdraw** (the existing RSVP cancellation). Not reconfirming never cancels a spot and carries no penalty or automatic restriction; the organiser sees who reconfirmed in the attendance list. A new in-app reminder notification follows the canonical Global Notifications versioned inbox and is delivered separately.
+
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
 ## 9.1 Players looking to play

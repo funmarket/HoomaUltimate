@@ -46,6 +46,7 @@ export type PublicEventPlayDetails = {
   readonly skillLevel: string;
   readonly format: string;
   readonly visibility: PublicPlayEventVisibility;
+  readonly reconfirmationEnabled: boolean;
 };
 
 export type PublicWatchMatchDetails = {
