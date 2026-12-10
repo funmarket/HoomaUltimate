@@ -6,6 +6,7 @@ import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
+import { playAgainHref } from "./play-event-prefill";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
@@ -558,6 +559,11 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               <EventShareControl eventId={eventId} />
             ) : null}
             {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
+            {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
+              <a className="play-again-link" href={playAgainHref(event)}>
+                Play again next week
+              </a>
+            ) : null}
           </section>
         ) : null}
       </div>
