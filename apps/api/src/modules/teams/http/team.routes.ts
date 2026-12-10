@@ -90,7 +90,7 @@ export function createTeamMemberRouter(
     "/:teamId/identity/:slot/content",
     asyncHandler(async (req, res) => {
       const slot = identitySlotSchema.parse(String(req.params.slot));
-      const content = await media.contentManaged(
+      const content = await media.contentForMember(
         getAuth(req).userId,
         String(req.params.teamId),
         slot,

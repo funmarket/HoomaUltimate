@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { useHoomaFrontend } from "../context";
 
 const PUBLIC_CONTENT_PREFIX = "/api/public/v1/teams/";
+const MEMBER_CONTENT_PREFIX = "/api/v1/teams/";
+
+/** True for HOOMA-served Team image routes (public or member), false for external image URLs. */
+export function isTeamMediaRoute(url: string | null | undefined): boolean {
+  return Boolean(url?.startsWith(PUBLIC_CONTENT_PREFIX) || url?.startsWith(MEMBER_CONTENT_PREFIX));
+}
 
 export interface ManagedTeamImages {
   readonly badgeUrl?: string;
@@ -15,18 +21,17 @@ interface ImageSource {
 }
 
 /**
- * Private-Community Teams hide their images from the public route, and an <img> cannot carry
- * session headers, so managed Teams load their own images through the authorized route as blobs.
- * Object URLs are revoked when the Teams, account or page change.
+ * Member reads point a Team's image at the authenticated route (private-Community Teams hide it
+ * from the public route, and an <img> cannot carry session headers), so those images load once as
+ * blobs. Public URLs stay plain <img> sources, so nothing is requested twice. Object URLs are
+ * revoked when the Teams, account or page change.
  */
 export function useManagedTeamImages(
   teams: readonly ImageSource[],
-  managedIds: ReadonlySet<string>,
 ): ReadonlyMap<string, ManagedTeamImages> {
   const { api } = useHoomaFrontend();
   const [images, setImages] = useState<ReadonlyMap<string, ManagedTeamImages>>(new Map());
   const key = teams
-    .filter((team) => managedIds.has(team.id))
     .map((team) => `${team.id}|${team.badgeUrl ?? ""}|${team.bannerUrl ?? ""}`)
     .join(",");
 
@@ -34,13 +39,12 @@ export function useManagedTeamImages(
     let active = true;
     const urls: string[] = [];
     setImages(new Map());
-    const wanted = teams.filter((team) => managedIds.has(team.id));
     void Promise.all(
-      wanted.map(async (team) => {
+      teams.map(async (team) => {
         const entry: { badgeUrl?: string; bannerUrl?: string } = {};
         for (const slot of ["badge", "banner"] as const) {
           const source = slot === "badge" ? team.badgeUrl : team.bannerUrl;
-          if (!source?.startsWith(PUBLIC_CONTENT_PREFIX)) continue;
+          if (!source?.startsWith(MEMBER_CONTENT_PREFIX)) continue;
           try {
             const blob = await api.teams.identityContent(team.id, slot);
             if (!active) return null;
