@@ -77,6 +77,7 @@ test("WhistleRoom follows latest by default but never yanks a user out of histor
   const { WhistleRoom } = await import("../packages/frontend/src/whistle/WhistleRoom");
 
   const first = whistle("1", "2026-09-12T10:00:00.000Z");
+  first.author!.presentation!.photoUrl = "/api/public/v1/profiles/avatar/user-1/photo-1";
   const second = whistle("2", "2026-09-12T10:01:00.000Z");
   const third = whistle("3", "2026-09-12T10:02:00.000Z");
   const room = (items: WhistleListItem[]) =>
@@ -90,6 +91,15 @@ test("WhistleRoom follows latest by default but never yanks a user out of histor
     );
 
   const view = render(room([first]));
+
+  const avatar = view.container.querySelector(".whistle-message__avatar img")!;
+  assert.equal(
+    avatar.getAttribute("src"),
+    "http://api.test/api/public/v1/profiles/avatar/user-1/photo-1",
+  );
+  fireEvent.error(avatar);
+  assert.equal(view.container.querySelector(".whistle-message__avatar img"), null);
+  assert.equal(view.container.querySelector(".whistle-message__avatar")?.textContent, "U1");
 
   const roomElement = view.getByRole("log") as HTMLDivElement;
   assert.equal(roomElement.scrollTop, 300);
