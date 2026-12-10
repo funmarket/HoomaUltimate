@@ -1,4 +1,14 @@
-import type { NotificationListQuery } from "@hooma/contracts/notifications";
+import type {
+  NotificationListQuery,
+  UserNotificationContextType,
+  UserNotificationType,
+} from "@hooma/contracts/notifications";
+import type { ModerationNotificationType } from "@hooma/contracts/moderation-notification";
+export type {
+  UserNotificationContextType,
+  UserNotificationType,
+} from "@hooma/contracts/notifications";
+export type { ModerationNotificationType } from "@hooma/contracts/moderation-notification";
 
 export type NotificationListOptions = {
   readonly category?: NotificationListQuery["category"];
@@ -8,36 +18,6 @@ export type NotificationListOptions = {
 
 export type WhistleNotificationType = "DIRECT_USER_WHISTLE" | "RIDE_WHISTLE";
 
-export type ModerationNotificationType =
-  | "MODERATION_YELLOW_CARD"
-  | "MODERATION_SECOND_YELLOW_CARD"
-  | "MODERATION_RED_CARD_BAN"
-  | "MODERATION_TEMPORARY_BAN"
-  | "MODERATION_READ_ONLY"
-  | "MODERATION_ACCOUNT_DISABLED"
-  | "MODERATION_SANCTION_CLEARED";
-
-export type UserNotificationType =
-  | WhistleNotificationType
-  | ModerationNotificationType
-  | "PASSWORD_RECOVERY"
-  | "PITCH_BOOKING_CREATED"
-  | "PITCH_BOOKING_CANCELLED"
-  | "PITCH_BOOKING_PAYMENT_CONFIRMED"
-  | "PITCH_SLOT_AVAILABLE";
-export type UserNotificationContextType =
-  | "COMMUNITY"
-  | "EVENT"
-  | "ATHLETES"
-  | "TEAM"
-  | "RIDE"
-  | "RIDE_REQUEST_RESPONSE"
-  | "ULTRAS"
-  | "GAMER_SQUAD"
-  | "GAMER_DIRECT"
-  | "USER_DIRECT"
-  | "PITCH_BOOKING"
-  | "PITCH_AVAILABILITY";
 export type UserNotificationReadOutcome = "marked_read" | "already_read" | "not_found";
 
 export type UserNotificationRecord = {
