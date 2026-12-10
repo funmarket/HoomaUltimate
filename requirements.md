@@ -716,6 +716,8 @@ Play match visibility is owned by `PlayEventDetails.visibility`, not by the pare
 
 Play attendance (owner-approved rules, 9 December 2026): from the end of a Play game until 24 hours later, its creator and the Community coaches authorized for that Community game may record a confirmed player who did not check in as a **no-show**, and may correct a mistaken no-show within the same window. A player who checked in (`ATTENDED`) can never be classified as a no-show, waitlisted or cancelled players are not eligible, and a recorded no-show cannot be erased by the player cancelling or rejoining. A no-show is a private organizer record: no automatic sanction, no public rating or negative reputation, and it is separate from the Pitch booker no-show warning. A cancellation less than 3 hours before kickoff is the late-cancellation threshold reserved for the later reliability read model.
 
+Attendance reliability (G4b): the Play Player Card shows **Attendance N% · M games**, a read model over the recorded `ATTENDED` / `NO_SHOW` outcomes of Play games (rate = attended ÷ recorded). The rate appears only after three recorded outcomes; it is never a sanction, public rating, participation restriction or Pitch reservation penalty. The Pitch no-show Yellow Card remains a separate Pitch-owned authority; the card may later show it as its own indicator, never merged into this rate. Late cancellations are not counted.
+
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
 ## 9.1 Players looking to play

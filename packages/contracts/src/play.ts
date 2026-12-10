@@ -15,6 +15,14 @@ export const playEventInviteInputSchema = z.object({
   eventId: z.string().min(1),
 });
 
+/** Recorded Play attendance for a player card. `rate` stays null until enough outcomes are recorded. */
+export const playAttendanceSummarySchema = z.object({
+  recorded: z.number().int().min(0),
+  attended: z.number().int().min(0),
+  rate: z.number().min(0).max(1).nullable(),
+});
+
+export type PlayAttendanceSummary = z.infer<typeof playAttendanceSummarySchema>;
 export type PlayLookingFor = z.infer<typeof playLookingForSchema>;
 export type PlayPlayerListingInput = z.infer<typeof playPlayerListingInputSchema>;
 export type PlayTeamOfferInput = z.infer<typeof playTeamOfferInputSchema>;

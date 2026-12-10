@@ -11,6 +11,7 @@ export type PublicPlayPlayerListing = {
   id: string;
   lookingFor: PlayLookingFor;
   updatedAt: string;
+  attendance: { recorded: number; attended: number; rate: number | null };
   presentation: {
     username: string;
     displayName: string;

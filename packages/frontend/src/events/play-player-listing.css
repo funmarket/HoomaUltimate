@@ -436,3 +436,8 @@
     align-self: center;
   }
 }
+
+.play-player-card__attendance {
+  color: var(--app-text-secondary, #c8c3b8);
+  font-size: 12px;
+}
