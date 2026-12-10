@@ -157,7 +157,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       : "Rates being set";
   const description =
     currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
-  const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
 
   return (
     <section className="pitch-detail-page">
@@ -209,62 +208,52 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       </div>
 
       <div className="hooma-lane--content">
-        <div className="place-info-grid pitch-info-grid">
-          <article>
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Address</span>
-            </div>
-            <strong>{place.address}</strong>
-            {place.city ? <span className="place-info-card__secondary">{place.city}</span> : null}
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Houma</span>
-            </div>
-            <strong>{place.houma || "—"}</strong>
+        <section className="pitch-contact-card" aria-labelledby="pitch-address-heading">
+          <h2 id="pitch-address-heading">
+            <PinIcon size={24} /> Address
+          </h2>
+          <p className="pitch-contact-card__address" dir="auto">
+            {place.address}
+          </p>
+          {place.city ? (
+            <p className="pitch-contact-card__city" dir="auto">
+              {place.city}
+            </p>
+          ) : null}
+          <div className="pitch-contact-card__houma">
+            <strong>HOOMA:</strong>
             <a
-              className="place-info-card__action"
               href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
+              aria-label={place.houma ? `View ${place.houma} on map` : "View on map"}
             >
-              View on map
+              <PinIcon size={19} /> <bdi>{place.houma || "View on map"}</bdi>
             </a>
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PhoneIcon />
-              <span>Contact</span>
+          </div>
+          {place.phone || place.email || place.websiteUrl ? (
+            <div className="pitch-contact-card__links">
+              {place.phone ? (
+                <a
+                  className="pitch-contact-card__phone"
+                  href={`tel:${place.phone}`}
+                  aria-label={`Call ${place.phone}`}
+                >
+                  <span>
+                    <PhoneIcon size={25} />
+                  </span>
+                  <bdi dir="ltr">{place.phone}</bdi>
+                </a>
+              ) : null}
+              {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
+              {place.websiteUrl ? (
+                <a href={place.websiteUrl} target="_blank" rel="noreferrer">
+                  Website
+                </a>
+              ) : null}
             </div>
-            {hasContact ? (
-              <div className="place-info-values">
-                {place.phone ? <a href={`tel:${place.phone}`}>{place.phone}</a> : null}
-                {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
-                {place.websiteUrl ? (
-                  <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                    Website
-                  </a>
-                ) : null}
-              </div>
-            ) : (
-              <strong>—</strong>
-            )}
-            {place.phone ? (
-              <a className="place-info-card__action" href={`tel:${place.phone}`}>
-                <PhoneIcon size={16} /> Call
-              </a>
-            ) : null}
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <InfoIcon />
-              <span>About</span>
-            </div>
-            <strong>{place.description || currentItem.summary || "—"}</strong>
-          </article>
-        </div>
+          ) : null}
+        </section>
       </div>
 
       {place.images.length || place.imageUrl ? (
@@ -274,16 +263,16 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       ) : null}
 
       <div className="hooma-lane--content">
+        <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
+          <h2 id="pitch-about-heading">
+            <InfoIcon /> About
+          </h2>
+          <p dir="auto">{place.description || currentItem.summary || "—"}</p>
+        </section>
+      </div>
+
+      <div className="hooma-lane--content">
         <div className="pitch-detail-actions">
-          {place.phone ? (
-            <a
-              className="pitch-detail-action pitch-detail-action--primary"
-              href={`tel:${place.phone}`}
-            >
-              <PhoneIcon size={18} />
-              Contact venue
-            </a>
-          ) : null}
           {!hasActiveVerifiedOwnership ? (
             <button
               className="pitch-detail-action pitch-detail-action--secondary"

@@ -57,8 +57,7 @@
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
 }
-:root[data-theme="light"]
-  :is(.pitch-action--primary, .pitch-detail-action--primary, .pitch-detail-action--secondary) {
+:root[data-theme="light"] :is(.pitch-action--primary, .pitch-detail-action--secondary) {
   border-color: var(--app-people-blue);
   background: var(--hooma-palette-surface);
   color: var(--app-people-blue);
