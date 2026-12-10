@@ -75,6 +75,8 @@ import { TeamChallengeReadinessService } from "../modules/teams/application/team
 import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { EventShareService } from "../modules/events/application/event-share.service.js";
+import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
@@ -391,6 +393,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     placeService,
     approvedPitchReader,
   );
+  const eventShareService = new EventShareService(
+    new PrismaEventShareRepository(database),
+    (userId, access) => eventService.canManageGame(userId, access),
+  );
   const watchCulturalPosterService = new WatchCulturalPosterService(
     eventService,
     new PrismaWatchCulturalPosterRepository(database),
@@ -539,6 +545,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const discoveryService = new DiscoveryService(discoveryRepository);
 
   return {
+    eventShareService,
     database,
     redis,
     apiRateLimiter,

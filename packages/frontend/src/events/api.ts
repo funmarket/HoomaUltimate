@@ -1,5 +1,12 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
-import type { EventDirectionsVenue, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type {
+  EventDirectionsVenue,
+  EventShareCreated,
+  EventShareStatus,
+  EventSharedGame,
+  PublicEvent,
+  PublicEventPage,
+} from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
@@ -188,6 +195,19 @@ export function createEventApi(transport: HoomaTransport) {
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
         ...(signal ? { signal } : {}),
       }),
+    sharedGame: (token: string) =>
+      request<EventSharedGame>(
+        transport,
+        `/api/public/v1/events/shares/${encodeURIComponent(token)}`,
+      ),
+    shareStatus: (id: string) =>
+      request<EventShareStatus>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`),
+    createShare: (id: string) =>
+      request<EventShareCreated>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, {
+        method: "POST",
+      }),
+    revokeShare: (id: string) =>
+      request(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, { method: "DELETE" }),
     attendance: (id: string) =>
       request<EventAttendancePlayer[]>(
         transport,

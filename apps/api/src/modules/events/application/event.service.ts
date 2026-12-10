@@ -30,6 +30,8 @@ function hasErrorCode(error: unknown, code: string): boolean {
   return (error as { readonly code?: unknown }).code === code;
 }
 
+type ManageFacts = Pick<EventAccessRecord, "createdByUserId" | "type" | "communityId">;
+
 export class EventService {
   constructor(
     private readonly repository: EventRepository,
@@ -634,7 +636,12 @@ export class EventService {
       );
   }
 
-  private async canManage(userId: string, access: EventAccessRecord): Promise<boolean> {
+  /** The one manage rule (creator, or a Play game's community coach), offered to Event sharing. */
+  canManageGame(userId: string, access: ManageFacts): Promise<boolean> {
+    return this.canManage(userId, access);
+  }
+
+  private async canManage(userId: string, access: ManageFacts): Promise<boolean> {
     if (access.createdByUserId === userId) return true;
     if (access.type !== "PLAY" || !access.communityId) return false;
     try {
