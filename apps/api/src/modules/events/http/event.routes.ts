@@ -156,6 +156,32 @@ export function createEventMemberRouter(
     ),
   );
   router.get(
+    "/:eventId/previous-players",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.previousPlayersForInvite(
+          getAuth(request).userId,
+          String(request.params.eventId),
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/:eventId/previous-players/:userId/invitation",
+    asyncHandler(async (request, response) =>
+      response
+        .status(201)
+        .json(
+          await service.invitePreviousPlayer(
+            getAuth(request).userId,
+            String(request.params.eventId),
+            String(request.params.userId),
+          ),
+        ),
+    ),
+  );
+  router.get(
     "/:eventId/manage",
     asyncHandler(async (request, response) =>
       response.json(

@@ -39,6 +39,16 @@ export type EventAttendancePlayer = {
   reconfirmedAt: string | null;
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
+export type PreviousPlayerForInvite = {
+  readonly userId: string;
+  readonly gamesTogether: number;
+  readonly presentation: {
+    readonly displayName: string;
+    readonly username: string;
+    readonly photoUrl: string | null;
+  } | null;
+};
+
 export type EventAttendanceRoster = {
   window: { opensAt: string; closesAt: string; open: boolean };
   players: EventAttendancePlayer[];
@@ -225,6 +235,17 @@ export function createEventApi(transport: HoomaTransport) {
       }),
     revokeShare: (id: string) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, { method: "DELETE" }),
+    previousPlayers: (id: string) =>
+      request<{ players: PreviousPlayerForInvite[] }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/previous-players`,
+      ),
+    invitePreviousPlayer: (id: string, userId: string) =>
+      request<unknown>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/previous-players/${encodeURIComponent(userId)}/invitation`,
+        { method: "POST" },
+      ),
     attendance: (id: string) =>
       request<EventAttendanceRoster>(
         transport,
