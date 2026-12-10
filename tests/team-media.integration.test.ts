@@ -231,7 +231,7 @@ test("standalone Team keeps URL media and managed uploads on the existing Team m
   }
 });
 
-test("a private-Community Team is readable and its image deliverable only to its managers", async () => {
+test("a private-Community Team is readable and its image deliverable only to its managers and active players", async () => {
   await resetDatabase();
   const storage = new MemoryObjectStorage();
   const app = createApp(config, createContainer(config, { objectStorage: storage }));
@@ -285,6 +285,46 @@ test("a private-Community Team is readable and its image deliverable only to its
     assert.equal((await fetch(`${base}/api/public/v1/teams/${team.id}`)).status, 404);
     assert.equal(
       (await fetch(`${base}/api/public/v1/teams/${team.id}/identity/badge/content`)).status,
+      404,
+    );
+
+    // Member reads point at the authenticated route; an active player (not a manager) sees the
+    // image too, while a former player does not.
+    const managedList = (await (
+      await fetch(`${base}/api/v1/teams/managed`, { headers: memberHeaders(owner) })
+    ).json()) as { id: string; badgeUrl: string | null }[];
+    assert.equal(
+      managedList.find((row) => row.id === team.id)?.badgeUrl,
+      `/api/v1/teams/${team.id}/identity/badge/content`,
+    );
+    const player = await register(base, `private_player_${suffix}`);
+    const credential = await db.webCredential.findFirstOrThrow({
+      where: { loginUsername: { contains: `private_player_${suffix}` } },
+    });
+    const row = await db.teamPlayer.create({
+      data: { teamId: team.id, userId: credential.userId, positions: [] },
+    });
+    const mine = (await (
+      await fetch(`${base}/api/v1/teams/mine`, { headers: memberHeaders(player) })
+    ).json()) as { id: string; badgeUrl: string | null }[];
+    assert.equal(
+      mine.find((entry) => entry.id === team.id)?.badgeUrl,
+      `/api/v1/teams/${team.id}/identity/badge/content`,
+    );
+    const playerImage = await fetch(`${base}/api/v1/teams/${team.id}/identity/badge/content`, {
+      headers: memberHeaders(player),
+    });
+    assert.equal(playerImage.status, 200);
+    await db.teamPlayer.update({
+      where: { id: row.id },
+      data: { active: false, leftAt: new Date() },
+    });
+    assert.equal(
+      (
+        await fetch(`${base}/api/v1/teams/${team.id}/identity/badge/content`, {
+          headers: memberHeaders(player),
+        })
+      ).status,
       404,
     );
 
