@@ -20,6 +20,8 @@ test("Play player cards route to the canonical profile and use real React-owned 
   );
   assert.match(card, /lookingForGame \? onInvite\?\.\(listing\) : onHire\?\.\(listing\)/);
   assert.match(card, /lookingForGame \? "Invite" : "Offer a spot"/);
+  assert.match(card, /Not enough games recorded/);
+  assert.match(card, /listing\.attendance\.rate !== null/);
   assert.doesNotMatch(card, /aria-disabled="true"/);
   assert.match(card, /disabled=\{actionDisabled\}/);
   assert.match(card, /<\/a>\s+<button[\s\S]*className=\{`play-player-card__action/);
