@@ -73,7 +73,7 @@ export function PassportHeader({
         <dl className="hooma-passport-stats" aria-label="Football profile">
           <div>
             <dt>Rating</dt>
-            <dd>{player.overallRating}</dd>
+            <dd className="hooma-passport-card__ovr">{player.overallRating}</dd>
           </div>
           <div>
             <dt>Position</dt>

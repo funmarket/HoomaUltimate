@@ -11,10 +11,10 @@
   align-items: start;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--hooma-palette-outline);
+  border: 1px solid #222;
   border-radius: 16px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text-strong);
+  background: #070808;
+  color: #fff;
 }
 
 .hooma-passport-card__photo {
@@ -23,7 +23,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--hooma-palette-raised);
+  background: #101010;
   font-size: var(--type-section);
   font-weight: 700;
 }
@@ -49,15 +49,24 @@
 }
 
 .hooma-passport-card h1 {
+  color: #fff;
   font-size: var(--type-title);
   line-height: 1.15;
 }
 
 .hooma-passport-card__kicker,
-.hooma-passport-card__handle,
 .hooma-passport-stats dt {
-  color: var(--hooma-palette-muted);
+  color: #9a9a9a;
   font-size: var(--type-caption);
+}
+
+.hooma-passport-card__handle {
+  color: #5ce1ff;
+  font-size: var(--type-caption);
+}
+
+.hooma-passport-card__ovr {
+  color: #ffd200;
 }
 
 .hooma-passport-card__copy > .passport-badges {
@@ -71,7 +80,8 @@
   gap: 8px;
   margin: 0;
   padding-top: 10px;
-  border-top: 1px solid var(--hooma-palette-outline);
+  border-top: 1px solid #2a2a2a;
+  background: #0b0b0b;
 }
 
 .hooma-passport-stats dd {
@@ -109,6 +119,19 @@
   border-radius: 999px;
   color: var(--hooma-palette-text);
   font-size: var(--type-caption);
+}
+
+.hooma-passport-card .passport-badges span {
+  border-color: currentColor;
+  color: #22e35a;
+}
+
+.hooma-passport-card .passport-badges [data-identity="FAN"] {
+  color: #5ce1ff;
+}
+
+.hooma-passport-card .passport-badges [data-identity="GAMER"] {
+  color: #ff6a00;
 }
 
 .profile-edit-form,
@@ -226,4 +249,8 @@
 
 .public-profile-state a {
   width: fit-content;
+}
+
+:root[data-theme="light"] :is(.public-profile-page, .profile-page) {
+  color: var(--app-text);
 }
