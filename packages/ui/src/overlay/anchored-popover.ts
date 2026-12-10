@@ -36,6 +36,8 @@ export interface AnchoredPopoverPointerOptions {
    * native light dismiss are unaffected. Enabled by default.
    */
   readonly closeOnPointerLeave?: boolean;
+  /** Open on hover only when the active input supports a fine pointer with hover. */
+  readonly onPointerHoverOpen?: () => void;
 }
 
 function supportsFinePointerHover(): boolean {
@@ -126,6 +128,7 @@ export function useAnchoredPopover({
   maxWidth,
   avoidSelector,
   closeOnPointerLeave = true,
+  onPointerHoverOpen,
 }: AnchoredPopoverOptions &
   AnchoredPopoverPointerOptions & {
     readonly open: boolean;
@@ -137,6 +140,8 @@ export function useAnchoredPopover({
   const [style, setStyle] = useState<CSSProperties>({});
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onPointerHoverOpenRef = useRef(onPointerHoverOpen);
+  onPointerHoverOpenRef.current = onPointerHoverOpen;
   const pointerOpenedRef = useRef(false);
   const geometryOptions = useMemo<AnchoredPopoverOptions>(
     () => ({
@@ -160,6 +165,28 @@ export function useAnchoredPopover({
     document.addEventListener("pointerdown", markPointerIntent, true);
     return () => document.removeEventListener("pointerdown", markPointerIntent, true);
   }, []);
+
+  useEffect(() => {
+    const anchorElement = anchorRef.current;
+    if (!anchorElement || open || !onPointerHoverOpenRef.current) return;
+
+    function openOnHover(event: Event) {
+      const pointerEvent = event as PointerEvent;
+      if (!supportsFinePointerHover()) return;
+      if (
+        pointerEvent.pointerType &&
+        pointerEvent.pointerType !== "mouse" &&
+        pointerEvent.pointerType !== "pen"
+      ) {
+        return;
+      }
+      pointerOpenedRef.current = true;
+      onPointerHoverOpenRef.current?.();
+    }
+
+    anchorElement.addEventListener("pointerenter", openOnHover);
+    return () => anchorElement.removeEventListener("pointerenter", openOnHover);
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
