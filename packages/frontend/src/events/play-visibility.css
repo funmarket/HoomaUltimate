@@ -114,6 +114,8 @@
   color: var(--app-text);
   font-weight: 700;
   text-decoration: none;
+}
+
 .play-reconfirmation-field {
   display: flex;
   align-items: flex-start;
