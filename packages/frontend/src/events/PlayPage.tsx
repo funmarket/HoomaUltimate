@@ -763,31 +763,31 @@ export function PlayPage({
                 </span>
               </div>
             ) : null}
+            {PlayerOverlay && selectedPlayer ? (
+              <PlayerOverlay
+                key={selectedPlayer.id}
+                listing={selectedPlayer}
+                onClose={() => setOpenPlayer(null)}
+                action={
+                  !actionBusy &&
+                  me &&
+                  me.id === accountId &&
+                  me.presentation.username !== selectedPlayer.presentation?.username
+                    ? {
+                        label: selectedPlayer.lookingFor === "GAME" ? "Invite" : "Offer a spot",
+                        run: () => {
+                          setOpenPlayer(null);
+                          if (selectedPlayer.lookingFor === "GAME")
+                            void startInvite(selectedPlayer);
+                          else void startHire(selectedPlayer);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
           </section>
         </div>
-      ) : null}
-
-      {PlayerOverlay && selectedPlayer ? (
-        <PlayerOverlay
-          key={selectedPlayer.id}
-          listing={selectedPlayer}
-          onClose={() => setOpenPlayer(null)}
-          action={
-            !actionBusy &&
-            me &&
-            me.id === accountId &&
-            me.presentation.username !== selectedPlayer.presentation?.username
-              ? {
-                  label: selectedPlayer.lookingFor === "GAME" ? "Invite" : "Offer a spot",
-                  run: () => {
-                    setOpenPlayer(null);
-                    if (selectedPlayer.lookingFor === "GAME") void startInvite(selectedPlayer);
-                    else void startHire(selectedPlayer);
-                  },
-                }
-              : undefined
-          }
-        />
       ) : null}
 
       {activeView === "requests" ? (
