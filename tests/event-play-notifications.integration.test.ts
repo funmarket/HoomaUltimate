@@ -209,3 +209,51 @@ test("organiser cancellation notifies joined players once and leaves the game re
     await f.cleanup();
   }
 });
+
+test("a delayed row from an older episode does not notify once a newer episode exists", async () => {
+  const f = await fixture();
+  try {
+    await db.eventRsvp.createMany({
+      data: [
+        { eventId: f.game.id, userId: f.first.id, status: "CONFIRMED" },
+        { eventId: f.game.id, userId: f.second.id, status: "WAITLISTED", waitlistSequence: 1n },
+      ],
+    });
+    await repository.cancelRsvp(f.game.id, f.first.id);
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: f.game.id, userId: f.second.id } },
+      data: { status: "WAITLISTED", waitlistSequence: 2n },
+    });
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: f.game.id, userId: f.first.id } },
+      data: { status: "CONFIRMED", waitlistSequence: null },
+    });
+    await repository.cancelRsvp(f.game.id, f.first.id);
+    assert.equal((await f.rows(EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC)).length, 2);
+    await f.deliver(
+      EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+      createEventWaitlistPromotedNotificationHandler(db),
+    );
+    assert.equal(
+      await f.notices("EVENT_WAITLIST_PROMOTED", f.second.id),
+      1,
+      "one notice, from the newest episode",
+    );
+
+    await repository.upsertPlayerInvite(f.game.id, f.stranger.id, f.creator.id);
+    await db.eventPlayerInvite.update({
+      where: { eventId_targetUserId: { eventId: f.game.id, targetUserId: f.stranger.id } },
+      data: { status: "DECLINED", respondedAt: new Date() },
+    });
+    await repository.upsertPlayerInvite(f.game.id, f.stranger.id, f.creator.id);
+    assert.equal((await f.rows(EVENT_INVITATION_NOTIFY_TOPIC)).length, 2);
+    await f.deliver(EVENT_INVITATION_NOTIFY_TOPIC, createEventInvitationNotificationHandler(db));
+    assert.equal(
+      await f.notices("EVENT_INVITATION_RECEIVED", f.stranger.id),
+      1,
+      "one notice, from the newest episode",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});

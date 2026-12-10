@@ -13,6 +13,33 @@ import type { OutboxHandler } from "../outbox/outbox.runner.js";
  * are not tied to the optional reconfirmation-reminder setting.
  */
 
+/**
+ * A delayed row from an older episode must not notify once a newer episode for the same player
+ * and game exists: the newer row describes the current state and announces it itself.
+ */
+async function hasNewerEpisode(
+  database: PrismaClient,
+  event: Parameters<OutboxHandler>[0],
+  eventId: string,
+  userId: string,
+) {
+  const own = await database.outboxEvent.findUnique({
+    where: { id: event.id },
+    select: { createdAt: true },
+  });
+  if (!own) return false;
+  return (
+    (await database.outboxEvent.count({
+      where: {
+        topic: event.topic,
+        aggregateId: eventId,
+        createdAt: { gt: own.createdAt },
+        payload: { path: ["userId"], equals: userId },
+      },
+    })) > 0
+  );
+}
+
 /** Tells every joined player once that the organiser cancelled a Play game. */
 export function createEventCancelledNotificationHandler(database: PrismaClient): OutboxHandler {
   return async (event) => {
@@ -61,6 +88,7 @@ export function createEventWaitlistPromotedNotificationHandler(
       select: { status: true, event: { select: { status: true, createdByUserId: true } } },
     });
     if (!rsvp || rsvp.status !== "CONFIRMED" || rsvp.event.status !== "PUBLISHED") return;
+    if (await hasNewerEpisode(database, event, eventId, userId)) return;
     const dedupeKey = `event-waitlist-promoted:${event.id}`;
     await database.userNotification.upsert({
       where: { dedupeKey },
@@ -88,6 +116,7 @@ export function createEventInvitationNotificationHandler(database: PrismaClient)
       select: { status: true, event: { select: { status: true } } },
     });
     if (!invite || invite.status !== "PENDING" || invite.event.status !== "PUBLISHED") return;
+    if (await hasNewerEpisode(database, event, eventId, userId)) return;
     const dedupeKey = `event-invitation:${event.id}`;
     await database.userNotification.upsert({
       where: { dedupeKey },
