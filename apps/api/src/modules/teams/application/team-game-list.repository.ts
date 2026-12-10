@@ -11,6 +11,6 @@ export interface TeamGameListItem {
 }
 
 export interface TeamGameListRepository {
-  /** Games where the Team is either side, soonest first. No lineup, squad, check-in or chat data. */
+  /** Games where the Team is either side: unscheduled first, then latest kickoff first. No lineup, squad, check-in or chat data. */
   listForTeam(teamId: string, limit: number): Promise<TeamGameListItem[]>;
 }
