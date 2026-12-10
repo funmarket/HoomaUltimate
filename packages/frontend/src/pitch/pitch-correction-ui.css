@@ -66,7 +66,7 @@
 
 .pitch-public-day-categories button {
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 2px;
   border: 1px solid var(--app-line);
   border-radius: 10px;
