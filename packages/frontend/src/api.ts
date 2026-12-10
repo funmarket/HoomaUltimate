@@ -238,6 +238,17 @@ export type TeamGameSummary = {
   homeTeam: { id: string; name: string };
   awayTeam: { id: string; name: string };
 };
+export type TeamGameDetail = TeamGameSummary & {
+  challenge: { id: string; status: TeamChallengeSummary["status"]; message: string | null } | null;
+};
+export type TeamChallengeMessageView = {
+  id: string;
+  challengeId: string;
+  authorUserId: string;
+  body: string;
+  createdAt: string;
+  author?: { presentation: { displayName: string; username: string } | null };
+};
 export type TeamListFilters = {
   search?: string;
   city?: string;
@@ -681,6 +692,24 @@ export function createHoomaApi(transport: HoomaTransport) {
     outgoingChallenges: () =>
       request<TeamChallengeSummary[]>(transport, "/api/v1/teams/challenges/outgoing"),
     games: () => request<TeamGameSummary[]>(transport, "/api/v1/teams/games"),
+    game: (id: string) =>
+      request<TeamGameDetail>(transport, `/api/v1/teams/games/${encodeURIComponent(id)}`),
+    challenge: (id: string) =>
+      request<TeamChallengeSummary>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}`,
+      ),
+    challengeMessages: (id: string) =>
+      request<TeamChallengeMessageView[]>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
+      ),
+    sendChallengeMessage: (id: string, body: string) =>
+      request<TeamChallengeMessageView>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      ),
     acceptChallenge: (id: string) =>
       request(transport, `/api/v1/teams/challenges/${encodeURIComponent(id)}/accept`, {
         method: "POST",
