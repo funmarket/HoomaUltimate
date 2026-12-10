@@ -212,6 +212,46 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     const own = await json(await call(playerSession, "GET", `/${home.id}/discipline`));
     assert.ok(own.cards.every((card: { userId: string }) => card.userId === target));
     assert.equal((await call(playerSession, "POST", `/games/${gid}/check-in`, {})).status, 200);
+    // Match Whistle: per-match authorization. Squad members and either side's manager post; outsiders see 404;
+    // a Team Room suspension (the Red above) never blocks it.
+    assert.equal((await call(outsider, "GET", `/games/${gid}/match-whistle`)).status, 404);
+    assert.equal(
+      (await call(outsider, "POST", `/games/${gid}/match-whistle/messages`, { body: "hi" })).status,
+      404,
+    );
+    assert.equal(
+      (await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, { body: "   " }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, {
+          body: "x".repeat(1201),
+        })
+      ).status,
+      400,
+    );
+    const posted = await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, {
+      body: "On my way",
+    });
+    assert.equal(posted.status, 201);
+    assert.equal(
+      (
+        await call(awayCoach, "POST", `/games/${gid}/match-whistle/messages`, {
+          body: "See you there",
+        })
+      ).status,
+      201,
+    );
+    const whistle = await json(await call(homeCoach, "GET", `/games/${gid}/match-whistle`));
+    assert.deepEqual(
+      whistle.messages.map((m: { body: string }) => m.body),
+      ["On my way", "See you there"],
+    );
+    const room = await db.teamGameChatRoom.findUniqueOrThrow({ where: { gameId: gid } });
+    assert.ok(room.closesAt > room.opensAt);
+
     const voided = await call(homeCoach, "POST", `/${home.id}/discipline/${y2.red.id}/void`, {
       reason: "error",
     });

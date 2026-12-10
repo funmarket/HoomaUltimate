@@ -75,6 +75,8 @@ import { TeamDisciplineService } from "../modules/teams/application/team-discipl
 import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
 import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
 import { PrismaTeamGameScheduleRepository } from "../modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
+import { TeamGameMatchWhistleService } from "../modules/teams/application/team-game-match-whistle.service.js";
+import { PrismaTeamGameMatchWhistleRepository } from "../modules/teams/infrastructure/prisma-team-game-match-whistle.repository.js";
 import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
@@ -413,6 +415,16 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
         teamService.requireCapability(userId, teamId, "MANAGE_TEAM_EVENTS"),
     },
   );
+  const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
+    new PrismaTeamGameMatchWhistleRepository(database),
+    {
+      isSideManager: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_LINEUP").then(
+          () => true,
+          () => false,
+        ),
+    },
+  );
   const teamGameTacticsService = new TeamGameTacticsService(
     new PrismaTeamGameTacticsRepository(database),
     teamGameLineupAccess,
@@ -626,6 +638,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamService,
     teamIdentityMediaService,
     teamGameTacticsService,
+    teamGameMatchWhistleService,
     teamGameScheduleService,
     teamDisciplineService,
     teamGameSquadService,

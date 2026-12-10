@@ -41,6 +41,7 @@ import { createAthletesCalendarMediaCleanupHandler } from "./athletes/athletes-c
 import { createAthletesIdentityMediaCleanupHandler } from "./athletes/athletes-identity-media-cleanup.js";
 import { createAthletesPhotoCleanupHandler } from "./athletes/athletes-photo-cleanup.js";
 import { cleanupExpiredEventChat } from "./events/event-chat-cleanup.js";
+import { cleanupExpiredTeamGameChat } from "./teams/team-game-chat-cleanup.js";
 import { createWatchCulturalPosterCleanupHandler } from "./events/watch-cultural-poster-cleanup.js";
 import { createWatchMatchLogoCleanupHandler } from "./events/watch-match-logo-cleanup.js";
 import { createGearUpProductImageCleanupHandler } from "./gear-up/gear-up-product-image-cleanup.js";
@@ -225,6 +226,10 @@ async function runEventChatCleanup(): Promise<void> {
       const result = await cleanupExpiredEventChat(database);
       if (result.deletedMessages > 0 || result.deletedRooms > 0) {
         console.log("Event chat cleanup completed", result);
+      }
+      const matchWhistle = await cleanupExpiredTeamGameChat(database);
+      if (matchWhistle.deletedMessages > 0 || matchWhistle.deletedRooms > 0) {
+        console.log("Match Whistle cleanup completed", matchWhistle);
       }
     } catch (error) {
       console.error("Event chat cleanup failed", error);

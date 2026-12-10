@@ -393,6 +393,7 @@ model User {
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
   teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
   teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
+  teamGameChatMessages          TeamGameChatMessage[]          @relation("TeamGameChatMessageUser")
   teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
   teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
   teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
@@ -1089,6 +1090,7 @@ model TeamGame {
   participants TeamGameParticipant[]
   formations  TeamGameFormation[]
   checkIns    TeamGameCheckIn[]
+  chatRoom    TeamGameChatRoom?
   scheduleProposals TeamGameScheduleProposal[]
   disciplineCards TeamDisciplineCard[]
 
