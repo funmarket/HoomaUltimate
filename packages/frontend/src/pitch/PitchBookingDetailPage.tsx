@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -56,6 +56,8 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const [shareMessage, setShareMessage] = useState("");
   const [shareError, setShareError] = useState("");
   const [shareActive, setShareActive] = useState(false);
+  // A share the viewer creates or stops is newer than any status read still in flight.
+  const shareChangedByViewer = useRef(false);
   const sharable = booking?.viewerRole === "CUSTOMER" && booking.status === "ACTIVE";
   useEffect(() => {
     if (!booking || !sharable) {
@@ -63,9 +65,10 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
       return;
     }
     let current = true;
+    shareChangedByViewer.current = false;
     void api
       .getBookingShareStatus(booking.id)
-      .then((status) => current && setShareActive(status.active))
+      .then((status) => current && !shareChangedByViewer.current && setShareActive(status.active))
       .catch(() => undefined);
     return () => {
       current = false;
@@ -97,6 +100,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     try {
       const created = await api.createBookingShare(booking.id);
       url = createPitchSharedBookingUrl(created.token, window.location.origin);
+      shareChangedByViewer.current = true;
       setShareActive(true);
     } catch (reason) {
       setShareError(protectedError(reason, "Unable to create a share link"));
@@ -125,6 +129,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     setShareError("");
     try {
       await api.revokeBookingShare(booking.id);
+      shareChangedByViewer.current = true;
       setShareActive(false);
       setShareMessage("Sharing stopped. The old link no longer works.");
     } catch (reason) {
