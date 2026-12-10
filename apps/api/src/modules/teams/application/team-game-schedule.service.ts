@@ -17,6 +17,7 @@ export class TeamGameScheduleService {
     private readonly repository: TeamGameScheduleRepository,
     private readonly access: TeamGameScheduleAccess,
     private readonly now: () => Date = () => new Date(),
+    private readonly onScheduleConfirmed: (gameId: string) => Promise<void> = async () => {},
   ) {}
 
   async list(userId: string, gameId: string) {
@@ -77,9 +78,12 @@ export class TeamGameScheduleService {
         "TEAM_GAME_SCHEDULE_STALE",
         "This proposal's kickoff has already passed",
       );
-    return present(
+    const result = present(
       unwrap(await this.repository.respond({ gameId, proposalId, userId, decision, now })),
     );
+    // The accepted schedule is committed; retention follow-up must never undo or fail it.
+    if (decision === "ACCEPT") await this.onScheduleConfirmed(gameId).catch(() => undefined);
+    return result;
   }
 
   private async authorize(userId: string, teamId: string) {

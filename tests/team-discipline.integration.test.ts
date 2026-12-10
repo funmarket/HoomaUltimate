@@ -120,3 +120,31 @@ test("two Yellow Cards in one Team produce one Red and a Team Room suspension on
     (await service.history(player.id, teamA.id)).cards.every((card) => card.userId === player.id),
   );
 });
+
+test("voiding a Yellow Card that produced a Red lifts that Red and its suspension", async () => {
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const coach = await db.user.create({ data: {} });
+  const player = await db.user.create({ data: {} });
+  const team = await db.team.create({
+    data: { slug: `dv-${suffix}`, name: "Discipline void", createdByUserId: coach.id },
+  });
+  await db.teamPlayer.create({ data: { teamId: team.id, userId: player.id, positions: [] } });
+  const service = new TeamDisciplineService(new PrismaTeamDisciplineRepository(db), {
+    canViewTeam: async () => true,
+    requireCoach: async (userId) => {
+      if (userId !== coach.id)
+        throw new TeamDisciplineError(403, "TEAM_COACH_REQUIRED", "Coach required");
+    },
+  });
+  await service.issueYellow(coach.id, team.id, player.id, { reason: "one" });
+  const second = await service.issueYellow(coach.id, team.id, player.id, { reason: "two" });
+  assert.ok(second.red);
+  assert.ok(await service.teamRoomSuspendedUntil(team.id, player.id));
+
+  await service.voidCard(coach.id, team.id, second.yellow.id, "wrong player");
+  assert.equal(await service.teamRoomSuspendedUntil(team.id, player.id), null);
+  const red = await db.teamDisciplineCard.findUniqueOrThrow({ where: { id: second.red!.id } });
+  assert.ok(red.voidedAt);
+  assert.equal(red.voidedByUserId, coach.id);
+  assert.equal(await db.teamDisciplineCard.count({ where: { teamId: team.id } }), 3);
+});

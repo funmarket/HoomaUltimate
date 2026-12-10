@@ -9,6 +9,7 @@ import type {
   WhistleContextType,
   WhistleListCursor,
   WhistleMetadataRecord,
+  WhistleMetadataInsert,
   WhistleRepository,
 } from "../application/whistle.repository.js";
 
@@ -44,32 +45,18 @@ function rowToRecord(row: MetadataRow): WhistleMetadataRecord {
 export class PrismaWhistleRepository implements WhistleRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async createWithDailyQuota(input: {
-    id: string;
-    authorUserId: string;
-    contextType: WhistleContextType;
-    contextId: string;
-    createdAt: Date;
-    expiresAt: Date;
-    timeZone: string;
-    dailyLimit: number;
-    notificationRecipientUserId?: string;
-    notifyPublicParticipants?: boolean;
-  }): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
+  async createWithDailyQuota(
+    input: WhistleMetadataInsert & {
+      timeZone: string;
+      dailyLimit: number;
+      notificationRecipientUserId?: string;
+      notifyPublicParticipants?: boolean;
+    },
+  ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
     return this.db.$transaction(async (tx) => {
       const quota = await this.lockQuota(tx, input.authorUserId, input.createdAt, input.timeZone);
       if (quota.used >= input.dailyLimit) return null;
-      const rows = await tx.$queryRaw<MetadataRow[]>(Prisma.sql`
-        INSERT INTO "WhistleMetadata" ("id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt")
-        SELECT ${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${utcTimestamp(input.createdAt)}, ${utcTimestamp(input.expiresAt)}
-        WHERE ${utcTimestamp(input.expiresAt)} > (clock_timestamp() AT TIME ZONE 'UTC')
-        RETURNING "id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt",
-          NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
-      `);
-      const row = rows[0];
-      // clock_timestamp(), unlike transaction-start time, includes time spent waiting
-      // for the account lock. Throwing also rolls back any quota-zone/reset adoption.
-      if (!row) throw new WhistleSendExpiredError();
+      const row = await this.insertActiveMetadata(tx, input);
       if (input.notificationRecipientUserId || input.notifyPublicParticipants) {
         const payload = whistleNotificationRequestedSchema.parse({
           recipientUserId: input.notificationRecipientUserId,
@@ -88,8 +75,71 @@ export class PrismaWhistleRepository implements WhistleRepository {
         where: { userId: input.authorUserId },
         data: { used: { increment: 1 } },
       });
-      return { ...rowToRecord(row), quotaUsed: quota.used + 1, resetsAt: quota.resetsAt };
+      return { ...row, quotaUsed: quota.used + 1, resetsAt: quota.resetsAt };
     });
+  }
+
+  createMatchMessage(input: WhistleMetadataInsert): Promise<WhistleMetadataRecord> {
+    return this.db.$transaction(async (tx) => {
+      const row = await this.insertActiveMetadata(tx, input);
+      const presentation = await tx.userPresentation.findUnique({
+        where: { userId: input.authorUserId },
+        select: { displayName: true, username: true, photoUrl: true },
+      });
+      return { ...row, author: { presentation } };
+    });
+  }
+
+  async extendMatchMessages(
+    gameId: string,
+    closesAt: Date,
+    extendBodies: (ids: readonly string[]) => Promise<readonly string[]>,
+  ): Promise<void> {
+    const batchSize = 100;
+    let afterId = "";
+    for (;;) {
+      const ids = await this.db.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "WhistleMetadata"
+          WHERE "contextType" = 'TEAM_GAME' AND "contextId" = ${gameId}
+            AND "id" > ${afterId}
+            AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')
+            AND "expiresAt" < ${utcTimestamp(closesAt)}
+          ORDER BY "id" LIMIT ${batchSize} FOR UPDATE
+        `;
+        const ids = rows.map(({ id }) => id);
+        if (ids.length) {
+          const live = await extendBodies(ids);
+          if (live.length) {
+            await tx.whistleMetadata.updateMany({
+              where: { id: { in: [...live] } },
+              data: { expiresAt: closesAt },
+            });
+          }
+        }
+        return ids;
+      });
+      if (ids.length < batchSize) return;
+      afterId = ids[ids.length - 1]!;
+    }
+  }
+
+  private async insertActiveMetadata(
+    database: Pick<Prisma.TransactionClient, "$queryRaw">,
+    input: WhistleMetadataInsert,
+  ): Promise<WhistleMetadataRecord> {
+    const rows = await database.$queryRaw<MetadataRow[]>(Prisma.sql`
+      INSERT INTO "WhistleMetadata" ("id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt")
+      SELECT ${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${utcTimestamp(input.createdAt)}, ${utcTimestamp(input.expiresAt)}
+      WHERE ${utcTimestamp(input.expiresAt)} > (clock_timestamp() AT TIME ZONE 'UTC')
+      RETURNING "id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt",
+        NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
+    `);
+    const row = rows[0];
+    // clock_timestamp(), unlike transaction-start time, includes time spent waiting
+    // for the account lock. Throwing also rolls back any quota-zone/reset adoption.
+    if (!row) throw new WhistleSendExpiredError();
+    return rowToRecord(row);
   }
 
   private async lockQuota(
