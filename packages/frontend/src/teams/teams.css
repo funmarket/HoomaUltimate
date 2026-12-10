@@ -894,7 +894,7 @@
 .team-match-card__teams {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 8px;
 }
 .team-match-card__side {
@@ -929,6 +929,7 @@
   background: rgba(0, 0, 0, 0.45);
 }
 .team-match-card__side strong {
+  min-height: 2.3em; /* two lines on every side, so the rows below line up */
   max-width: 100%;
   font-size: 15px;
   line-height: 1.15;
@@ -941,6 +942,7 @@
   overflow: hidden;
 }
 .team-match-card__vs {
+  margin-top: 20px; /* centres the circle on the 84px crest */
   display: grid;
   place-items: center;
   width: 44px;
@@ -1005,7 +1007,66 @@
     width: 68px;
     height: 68px;
   }
+  .team-match-card__vs {
+    margin-top: 12px;
+  }
   .team-match-card__side strong {
     font-size: 13px;
   }
+}
+.team-match-card__community {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-match-card__stat {
+  padding: 2px 10px;
+  border: 1px solid var(--teams-gold);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.team-match-card__coach {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.15;
+}
+.team-match-card__coach > span {
+  min-width: 0;
+  display: grid;
+}
+.team-match-card__coach b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-match-card__coach small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.team-match-card__coach img,
+.team-match-card__coach-initials {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--teams-gold);
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 12px;
+  font-weight: 800;
 }

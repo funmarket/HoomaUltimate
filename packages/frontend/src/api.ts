@@ -225,6 +225,15 @@ export type TeamChallengeSummary = {
   challengedTeam: { id: string; name: string; badgeUrl?: string | null };
   game?: { id: string; status?: string; place?: TeamGamePlace | null } | null;
 };
+/** Team identity on a Game card; the extras are present on the Games list only. */
+export type TeamGameCardTeam = {
+  id: string;
+  name: string;
+  badgeUrl?: string | null;
+  gamesPlayed?: number;
+  coach?: { displayName: string; photoUrl: string | null } | null;
+  community?: { name: string } | null;
+};
 export type TeamGameSummary = {
   id: string;
   kind?: "CHALLENGE" | "INTERNAL";
@@ -237,8 +246,8 @@ export type TeamGameSummary = {
   venueName: string | null;
   address: string | null;
   place: TeamGamePlace | null;
-  homeTeam: { id: string; name: string; badgeUrl?: string | null };
-  awayTeam: { id: string; name: string; badgeUrl?: string | null };
+  homeTeam: TeamGameCardTeam;
+  awayTeam: TeamGameCardTeam;
 };
 export type TeamGameDetail = TeamGameSummary & {
   challenge: { id: string; status: TeamChallengeSummary["status"]; message: string | null } | null;
