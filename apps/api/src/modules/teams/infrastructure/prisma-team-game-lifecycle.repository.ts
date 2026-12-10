@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
+import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type {
   TeamGameLifecycleGame,
   TeamGameLifecycleRepository,
@@ -14,7 +15,7 @@ export class PrismaTeamGameLifecycleRepository implements TeamGameLifecycleRepos
     });
   }
 
-  cancel(gameId: string, now: Date): Promise<boolean> {
+  cancel(gameId: string, actorUserId: string, now: Date): Promise<boolean> {
     return this.db.$transaction(async (tx) => {
       // Guarded by status and kickoff so a concurrent confirmation or start cannot be overridden.
       const { count } = await tx.teamGame.updateMany({
@@ -34,6 +35,7 @@ export class PrismaTeamGameLifecycleRepository implements TeamGameLifecycleRepos
         where: { gameId, status: "PENDING" },
         data: { status: "CANCELLED", respondedAt: now },
       });
+      await enqueueTeamGameNotice(tx, { type: "TEAM_GAME_CANCELLED", gameId, actorUserId });
       return true;
     });
   }

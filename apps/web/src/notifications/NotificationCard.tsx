@@ -19,6 +19,9 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "EVENT_CANCELLED") return "Game cancelled";
   if (item.type === "EVENT_WAITLIST_PROMOTED") return "You are in";
   if (item.type === "EVENT_INVITATION_RECEIVED") return "Game invitation";
+  if (item.type === "TEAM_GAME_GUEST_INVITED") return "Match invitation";
+  if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED") return "Match time proposed";
+  if (item.type === "TEAM_GAME_CANCELLED") return "Match cancelled";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
@@ -65,6 +68,11 @@ function notificationDetail(
   }
   if (item.type === "EVENT_INVITATION_RECEIVED")
     return "You were invited to play. Open it to answer.";
+  if (item.type === "TEAM_GAME_GUEST_INVITED")
+    return "You were invited to join a Team match as a guest. Open it to answer.";
+  if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED")
+    return "The other Team proposed a time for your match. Open it to answer.";
+  if (item.type === "TEAM_GAME_CANCELLED") return "A Coach cancelled this Team match.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
@@ -145,7 +153,11 @@ export function NotificationCard({
                       item.type === "EVENT_WAITLIST_PROMOTED" ||
                       item.type === "EVENT_INVITATION_RECEIVED"
                     ? "View game"
-                    : "View booking"}
+                    : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                        item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                        item.type === "TEAM_GAME_CANCELLED"
+                      ? "View match"
+                      : "View booking"}
           </button>
         ) : null}
       </div>

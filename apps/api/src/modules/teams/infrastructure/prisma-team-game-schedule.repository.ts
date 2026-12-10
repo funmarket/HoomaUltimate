@@ -6,6 +6,7 @@ import type {
   TeamGameScheduleProposalRecord,
   TeamGameScheduleRepository,
 } from "../application/team-game-schedule.repository.js";
+import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 
 const proposalSelect = {
   id: true,
@@ -73,6 +74,12 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
       const value = await tx.teamGameScheduleProposal.create({
         data: { gameId, proposedByTeamId: teamId, proposedByUserId: userId, ...details },
         select: proposalSelect,
+      });
+      await enqueueTeamGameNotice(tx, {
+        type: "TEAM_GAME_SCHEDULE_PROPOSED",
+        gameId,
+        referenceId: value.id,
+        actorUserId: userId,
       });
       return { status: "OK", value } as const;
     });

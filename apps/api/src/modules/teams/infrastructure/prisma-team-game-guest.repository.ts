@@ -1,3 +1,4 @@
+import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type { PrismaClient } from "@hooma/database";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import type {
@@ -105,10 +106,23 @@ export class PrismaTeamGameGuestRepository implements TeamGameGuestRepository {
             createdAt: new Date(),
           },
         });
+        await enqueueTeamGameNotice(tx, {
+          type: "TEAM_GAME_GUEST_INVITED",
+          gameId,
+          referenceId: existing.id,
+          actorUserId: invitedByUserId,
+        });
         return "INVITED";
       }
-      await tx.teamGameGuestInvite.create({
+      const created = await tx.teamGameGuestInvite.create({
         data: { gameId, teamId, side, invitedUserId, invitedByUserId },
+        select: { id: true },
+      });
+      await enqueueTeamGameNotice(tx, {
+        type: "TEAM_GAME_GUEST_INVITED",
+        gameId,
+        referenceId: created.id,
+        actorUserId: invitedByUserId,
       });
       return "INVITED";
     });
