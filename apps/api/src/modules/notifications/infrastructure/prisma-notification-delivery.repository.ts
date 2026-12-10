@@ -6,10 +6,26 @@ import {
   MODERATION_NOTIFICATION_REQUESTED_TOPIC,
   moderationNotificationRequestedSchema,
 } from "@hooma/contracts/moderation-notification";
+import {
+  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+  PITCH_SLOT_RELEASED_TOPIC,
+} from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 
-const ownedTopics = [WHISTLE_NOTIFICATION_REQUESTED_TOPIC, MODERATION_NOTIFICATION_REQUESTED_TOPIC];
+const replayTopics = [
+  WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
+  MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+];
+const observedTopics = [
+  ...replayTopics,
+  PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_SLOT_RELEASED_TOPIC,
+];
+const eventMetadata = { id: true, topic: true, attempts: true, createdAt: true } as const;
+const diagnosticPageSize = 50;
 
 export class PrismaNotificationDeliveryRepository {
   constructor(
@@ -17,19 +33,45 @@ export class PrismaNotificationDeliveryRepository {
     private readonly audit: AuditWriter,
   ) {}
 
-  failures() {
-    return this.db.outboxEvent.findMany({
-      where: { topic: { in: ownedTopics }, status: "FAILED" },
+  async failures() {
+    const events = await this.db.outboxEvent.findMany({
+      where: { topic: { in: observedTopics }, status: "FAILED" },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      take: 50,
-      select: { id: true, topic: true, attempts: true, createdAt: true, updatedAt: true },
+      take: diagnosticPageSize,
+      select: { ...eventMetadata, updatedAt: true },
     });
+    return events.map((event) => ({
+      ...event,
+      replaySupported: replayTopics.some((topic) => topic === event.topic),
+    }));
+  }
+
+  async status(now = new Date()) {
+    const pending = { topic: { in: observedTopics }, status: "PENDING" } as const;
+    const [oldestDue, retrying] = await Promise.all([
+      this.db.outboxEvent.findFirst({
+        where: { ...pending, availableAt: { lte: now } },
+        orderBy: { availableAt: "asc" },
+        select: { availableAt: true },
+      }),
+      this.db.outboxEvent.findMany({
+        where: { ...pending, attempts: { gt: 0 } },
+        orderBy: [{ availableAt: "asc" }, { id: "asc" }],
+        take: diagnosticPageSize,
+        select: { ...eventMetadata, availableAt: true },
+      }),
+    ]);
+    return {
+      checkedAt: now,
+      oldestDueWaitMs: oldestDue ? now.getTime() - oldestDue.availableAt.getTime() : null,
+      retrying,
+    };
   }
 
   replay(eventId: string, actorUserId: string, now = new Date()) {
     return this.db.$transaction(async (tx) => {
       const event = await tx.outboxEvent.findFirst({
-        where: { id: eventId, topic: { in: ownedTopics }, status: "FAILED" },
+        where: { id: eventId, topic: { in: replayTopics }, status: "FAILED" },
         select: { topic: true, payload: true },
       });
       if (!event) return false;
