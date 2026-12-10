@@ -25,6 +25,7 @@ export function playEventPrefillFromSearch(
 ) {
   const text = (key: string) => (watchMode ? "" : (searchParams.get(key) ?? ""));
   return {
+    pitchBookingId: watchMode ? "" : (searchParams.get("bookingId") ?? ""),
     communityId: text("communityId"),
     title: text("title"),
     description: text("description"),

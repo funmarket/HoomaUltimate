@@ -26,6 +26,7 @@ const attempt: PitchBookingAttemptInput = {
   startsAt: "2030-03-04T09:00:00.000Z",
   durationMinutes: 60,
   paymentMethod: "CASH",
+  callbackPhone: "+21620123456",
 };
 
 test("uncertain retries reuse the logical Pitch booking key; changed input starts a new attempt", () => {

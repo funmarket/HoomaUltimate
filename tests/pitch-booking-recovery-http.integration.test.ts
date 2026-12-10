@@ -131,6 +131,7 @@ test("authenticated HTTP retry recovers its committed booking after availability
       startsAt,
       durationMinutes: 60,
       idempotencyKey,
+      callbackPhone: "+21620123456",
       expectedAmountMinor: 0,
       expectedCurrency: "TND",
     });

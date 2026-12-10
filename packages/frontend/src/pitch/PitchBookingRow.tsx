@@ -1,7 +1,10 @@
 import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
 import { formatPitchCalendarTime } from "./pitch-calendar-time";
 import { formatPitchHourlyRate } from "./pricing";
+import { pitchBookingStateClass, pitchBookingStatusLabel } from "./pitch-booking-labels";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
+import { PitchBookingActions } from "./PitchBookingActions";
+import { PitchYellowCardNotice } from "./PitchYellowCard";
 
 type Props = {
   readonly slot: PitchOwnerCalendarSlot;
@@ -26,9 +29,10 @@ export function pitchSlotLabel(slot: PitchOwnerCalendarSlot) {
     case "UNAVAILABLE":
       return "Unavailable · pricing or setup required";
     case "RESERVED":
-      return slot.paymentStatus === "PAID" ? "Reserved · paid" : "Reserved · unpaid";
+      if (slot.awaitingConfirmation) return "Reserved · awaiting confirmation";
+      return slot.paymentStatus === "PAID" ? "Confirmed · paid" : "Confirmed · unpaid";
     case "CONFIRMED_FREE":
-      return "Confirmed · free";
+      return slot.awaitingConfirmation ? "Reserved · awaiting confirmation" : "Confirmed · free";
     case "COMPLETED":
       return "Completed booking";
     case "BLOCKED":
@@ -56,8 +60,11 @@ export function PitchBookingRow({
   onPaymentConfirmed,
 }: Props) {
   const expandable = "bookingId" in slot;
-  const slotClass =
-    slot.status === "RESERVED"
+  const awaiting =
+    (slot.status === "RESERVED" || slot.status === "CONFIRMED_FREE") && slot.awaitingConfirmation;
+  const slotClass = awaiting
+    ? `${slot.status.toLowerCase()}-pending`
+    : slot.status === "RESERVED"
       ? `reserved-${slot.paymentStatus.toLowerCase()}`
       : slot.status.toLowerCase();
   const content = (
@@ -68,7 +75,7 @@ export function PitchBookingRow({
           : ""}
       </span>
       <span
-        className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
+        className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${awaiting ? " status-pending" : slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
       >
         {pitchSlotLabel(slot)}
       </span>
@@ -151,23 +158,19 @@ export function PitchBookingRow({
               {booking.paymentMethod ? (
                 <span>Payment by {booking.paymentMethod === "CASH" ? "Cash" : "phone"}</span>
               ) : null}
-              <span className={`status-${booking.paymentStatus.toLowerCase()}`}>
-                {booking.paymentStatus === "PAID"
-                  ? "Confirmed · paid"
-                  : booking.paymentStatus === "UNPAID"
-                    ? "Reserved · unpaid"
-                    : "No payment required"}
-              </span>
-              <span className="muted">
-                {booking.status === "COMPLETED"
-                  ? "Completed"
-                  : slot.status === "CONFIRMED_FREE"
-                    ? "Confirmed free booking"
-                    : "Reserved"}
+              <span className={`status-${pitchBookingStateClass(booking)}`}>
+                {pitchBookingStatusLabel(booking)}
               </span>
               <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>
                 Open full booking card
               </a>
+              {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
+                <PitchYellowCardNotice
+                  expiresAt={booking.customerNoShowWarning.expiresAt}
+                  audience="OWNER"
+                />
+              ) : null}
+              <PitchBookingActions booking={booking} onChanged={onPaymentConfirmed} />
               <PitchPaymentReceiptAction booking={booking} onConfirmed={onPaymentConfirmed} />
             </>
           )}

@@ -1,31 +1,49 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import {
-  createPitchBookingShareUrl,
+  createPitchSharedBookingUrl,
   isPitchBookedNavigationState,
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
-import { formatPitchHourlyRate } from "./pricing";
+import { PitchBookingActions } from "./PitchBookingActions";
+import { PitchGroupSharePanel } from "./PitchGroupSharePanel";
+import { PitchYellowCardNotice } from "./PitchYellowCard";
+import {
+  pitchBookingPrice,
+  pitchBookingStateClass,
+  pitchBookingStatusLabel,
+} from "./pitch-booking-labels";
 
 function securedMessage(booking: PitchBookingReadItem): string {
-  if (booking.paymentStatus === "PAID") return "The venue owner has confirmed your payment.";
-  if (booking.paymentStatus === "UNPAID") {
-    return "Your reservation is unpaid for now. The venue owner confirms it after receiving your payment.";
-  }
-  return "This free reservation is confirmed.";
+  return `The venue will call you on ${booking.callbackPhone ?? "your phone"} to confirm. Your time is held until then.`;
 }
 
-function bookingStatus(booking: PitchBookingReadItem): string {
-  if (booking.status === "CANCELLED") return "Cancelled";
-  if (booking.status === "COMPLETED") return "Completed";
-  if (booking.paymentStatus === "PAID") return "Reserved · paid";
-  if (booking.paymentStatus === "UNPAID") return "Reserved · unpaid";
-  return "Confirmed · free";
+function stateNote(booking: PitchBookingReadItem): string | null {
+  const owner = booking.viewerRole === "OWNER";
+  if (booking.status === "ACTIVE" && booking.confirmedAt === null) {
+    return owner
+      ? "Call the customer, collect payment, then confirm. Until you confirm, this time stays reserved and off the Pitch page."
+      : securedMessage(booking);
+  }
+  if (booking.status === "ACTIVE") {
+    return owner
+      ? "Confirmed. This time stays reserved for the customer."
+      : "The venue confirmed your reservation.";
+  }
+  if (booking.status === "COMPLETED") {
+    return booking.noShowAt
+      ? "A no-show was recorded for this reservation."
+      : "This game has ended.";
+  }
+  if (booking.cancelReason === "VENUE_NEVER_CONFIRMED") {
+    return "The venue never confirmed this reservation before the game ended. It was not played and is not counted against you.";
+  }
+  return "This reservation is no longer active and the field time is available again.";
 }
 
 export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: string }) {
@@ -36,6 +54,26 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [shareError, setShareError] = useState("");
+  const [shareActive, setShareActive] = useState(false);
+  // A share the viewer creates or stops is newer than any status read still in flight.
+  const shareChangedByViewer = useRef(false);
+  const sharable = booking?.viewerRole === "CUSTOMER" && booking.status === "ACTIVE";
+  useEffect(() => {
+    if (!booking || !sharable) {
+      setShareActive(false);
+      return;
+    }
+    let current = true;
+    shareChangedByViewer.current = false;
+    void api
+      .getBookingShareStatus(booking.id)
+      .then((status) => current && !shareChangedByViewer.current && setShareActive(status.active))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api, booking, sharable]);
 
   const loadBooking = useCallback(async () => {
     setError("");
@@ -56,12 +94,22 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
 
   async function shareBooking() {
     if (!booking) return;
-    const url = createPitchBookingShareUrl(booking.id, window.location.origin);
     setShareMessage("");
+    setShareError("");
+    let url: string;
+    try {
+      const created = await api.createBookingShare(booking.id);
+      url = createPitchSharedBookingUrl(created.token, window.location.origin);
+      shareChangedByViewer.current = true;
+      setShareActive(true);
+    } catch (reason) {
+      setShareError(protectedError(reason, "Unable to create a share link"));
+      return;
+    }
     if (navigator.share) {
       try {
         await navigator.share({ title: "HOOMA Pitch booking", url });
-        setShareMessage("Booking link shared.");
+        setShareMessage("Booking shared.");
         return;
       } catch (reason) {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -69,9 +117,23 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     }
     try {
       await navigator.clipboard.writeText(url);
-      setShareMessage("Private booking link copied.");
+      setShareMessage("Share link copied.");
     } catch {
-      setError("Unable to share or copy the booking link on this device.");
+      setShareError("Unable to share or copy the link on this device.");
+    }
+  }
+
+  async function stopSharing() {
+    if (!booking) return;
+    setShareMessage("");
+    setShareError("");
+    try {
+      await api.revokeBookingShare(booking.id);
+      shareChangedByViewer.current = true;
+      setShareActive(false);
+      setShareMessage("Sharing stopped. The old link no longer works.");
+    } catch (reason) {
+      setShareError(protectedError(reason, "Unable to stop sharing"));
     }
   }
 
@@ -110,16 +172,8 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const endsAt = booking
     ? new Date(booking.endsAt).toLocaleTimeString(undefined, { timeStyle: "short", timeZone })
     : "";
-  const price = booking
-    ? booking.quotedPriceMinor === 0
-      ? "Free"
-      : `${formatPitchHourlyRate(booking.quotedPriceMinor, booking.quotedCurrency)} ${booking.quotedCurrency}`
-    : "";
-  const bookingStatusClass = booking
-    ? booking.status === "CANCELLED"
-      ? "cancelled"
-      : booking.paymentStatus.toLowerCase()
-    : "";
+  const price = booking ? pitchBookingPrice(booking) : "";
+  const bookingStatusClass = booking ? pitchBookingStateClass(booking) : "";
 
   return (
     <div className="hooma-lane--content">
@@ -174,7 +228,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                 <p>{booking.resource.name}</p>
               </div>
               <span className={`pitch-booking-card__status status-${bookingStatusClass}`}>
-                {bookingStatus(booking)}
+                {pitchBookingStatusLabel(booking)}
               </span>
             </div>
             <dl className="pitch-booking-detail-card__facts">
@@ -222,36 +276,26 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
               </div>
             ) : null}
 
+            {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
+              <PitchYellowCardNotice
+                expiresAt={booking.customerNoShowWarning.expiresAt}
+                audience="OWNER"
+              />
+            ) : null}
+            <p className="muted">{stateNote(booking)}</p>
             {booking.status === "ACTIVE" && booking.paymentStatus === "UNPAID" ? (
-              <div className="pitch-booking-detail-card__payment-note">
-                {booking.viewerRole === "OWNER" ? (
-                  <p>Confirm only after you receive payment directly from the customer.</p>
-                ) : (
-                  <p>
-                    Arrange payment directly with the venue owner. HOOMA does not process this
-                    payment.
-                    {booking.paymentMethod === "CASH"
-                      ? " Unpaid Cash reservations are cancelled 24 hours before start time."
-                      : " The Cash cancellation deadline does not apply to payment by phone."}
-                  </p>
-                )}
-                {booking.viewerRole === "CUSTOMER" && booking.place.phone ? (
-                  <a href={`tel:${booking.place.phone.replace(/[^+\d]/g, "")}`}>
-                    Contact venue · {booking.place.phone}
-                  </a>
-                ) : null}
-              </div>
+              <p className="pitch-booking-detail-card__payment-note">
+                {booking.viewerRole === "OWNER"
+                  ? "Mark payment received only after the customer has paid you directly."
+                  : "Arrange payment directly with the venue. HOOMA does not process this payment."}
+              </p>
             ) : null}
             {booking.paymentStatus === "PAID" ? (
               <p className="success" role="status">
                 The venue owner confirmed receipt of payment.
               </p>
             ) : null}
-            {booking.status === "CANCELLED" ? (
-              <p className="muted" role="status">
-                This reservation is no longer active and the field time is available again.
-              </p>
-            ) : null}
+            <PitchBookingActions booking={booking} onChanged={() => void loadBooking()} />
             {booking.viewerRole === "OWNER" ? (
               <PitchPaymentReceiptAction booking={booking} onConfirmed={() => void loadBooking()} />
             ) : null}
@@ -261,10 +305,20 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             >
               View venue details
             </Link>
+            {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
+              <PitchGroupSharePanel bookingId={booking.id} />
+            ) : null}
             <div className="pitch-booking-detail-card__actions">
-              <button type="button" onClick={() => void shareBooking()}>
-                Share private booking link
-              </button>
+              {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
+                <button type="button" onClick={() => void shareBooking()}>
+                  Share booking
+                </button>
+              ) : null}
+              {shareActive ? (
+                <button type="button" onClick={() => void stopSharing()}>
+                  Stop sharing
+                </button>
+              ) : null}
               {booking.viewerRole === "CUSTOMER" && booking.status === "COMPLETED" ? (
                 <Link
                   className="pitch-action pitch-action--active"
@@ -279,20 +333,33 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                   Book this field again
                 </Link>
               ) : null}
-              {booking.allowedActions.includes("FIND_PLAYERS") ? (
+              {booking.playEventId ? (
+                <Link
+                  className="pitch-action pitch-action--active"
+                  to={`/events/${encodeURIComponent(booking.playEventId)}`}
+                >
+                  View game
+                </Link>
+              ) : booking.allowedActions.includes("FIND_PLAYERS") ? (
                 <Link
                   className="pitch-action pitch-action--active"
                   to={createPitchPlayContextUrl({
+                    bookingId: booking.id,
                     placeId: booking.place.id,
                     startsAt: booking.startsAt,
                     endsAt: booking.endsAt,
                     timeZone: booking.place.timeZone,
                   })}
                 >
-                  Find players
+                  Open for players
                 </Link>
               ) : null}
             </div>
+            {shareError ? (
+              <p className="error" role="alert">
+                {shareError}
+              </p>
+            ) : null}
             {shareMessage ? (
               <p className="success" role="status">
                 {shareMessage}
