@@ -1,5 +1,5 @@
 import { activeSuspensionEnd } from "../domain/team-discipline-policy.js";
-import { TeamDisciplineError } from "./team-discipline.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type {
   TeamDisciplineCardRecord,
   TeamDisciplineRepository,
@@ -26,7 +26,7 @@ export class TeamDisciplineService {
   ) {
     await this.requireVisibleCoach(actorId, teamId);
     if (input.gameId && !(await this.repository.gameInvolvesTeam(input.gameId, teamId)))
-      throw new TeamDisciplineError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+      throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const result = await this.repository.issueYellow({
       teamId,
       userId: playerUserId,
@@ -36,7 +36,7 @@ export class TeamDisciplineService {
       now: this.now(),
     });
     if (result.status === "NOT_ACTIVE_PLAYER")
-      throw new TeamDisciplineError(
+      throw new TeamError(
         409,
         "TEAM_DISCIPLINE_NOT_ACTIVE_PLAYER",
         "Only active Team players receive cards",
@@ -55,20 +55,16 @@ export class TeamDisciplineService {
       now: this.now(),
     });
     if (result.status === "NOT_FOUND")
-      throw new TeamDisciplineError(404, "TEAM_DISCIPLINE_CARD_NOT_FOUND", "Card not found");
+      throw new TeamError(404, "TEAM_DISCIPLINE_CARD_NOT_FOUND", "Card not found");
     if (result.status === "ALREADY_VOIDED")
-      throw new TeamDisciplineError(
-        409,
-        "TEAM_DISCIPLINE_CARD_ALREADY_VOIDED",
-        "Card is already voided",
-      );
+      throw new TeamError(409, "TEAM_DISCIPLINE_CARD_ALREADY_VOIDED", "Card is already voided");
     return present(result.card);
   }
 
   /** Coaches read the whole Team ledger; any other member reads only their own cards. */
   async history(actorId: string, teamId: string) {
     if (!(await this.access.canViewTeam(actorId, teamId)))
-      throw new TeamDisciplineError(404, "TEAM_NOT_FOUND", "Team not found");
+      throw new TeamError(404, "TEAM_NOT_FOUND", "Team not found");
     const coach = await this.access.requireCoach(actorId, teamId).then(
       () => true,
       () => false,
@@ -85,10 +81,10 @@ export class TeamDisciplineService {
   /** Port for the future Team Room Whistle context authorizer. */
   async requireTeamRoomAccess(userId: string, teamId: string): Promise<void> {
     if (!(await this.access.canViewTeam(userId, teamId)))
-      throw new TeamDisciplineError(404, "TEAM_NOT_FOUND", "Team not found");
+      throw new TeamError(404, "TEAM_NOT_FOUND", "Team not found");
     const until = await this.teamRoomSuspendedUntil(teamId, userId);
     if (until)
-      throw new TeamDisciplineError(
+      throw new TeamError(
         403,
         "TEAM_ROOM_SUSPENDED",
         `Team Room access is suspended until ${until.toISOString()}`,
@@ -97,7 +93,7 @@ export class TeamDisciplineService {
 
   private async requireVisibleCoach(actorId: string, teamId: string) {
     if (!(await this.access.canViewTeam(actorId, teamId)))
-      throw new TeamDisciplineError(404, "TEAM_NOT_FOUND", "Team not found");
+      throw new TeamError(404, "TEAM_NOT_FOUND", "Team not found");
     await this.access.requireCoach(actorId, teamId);
   }
 }

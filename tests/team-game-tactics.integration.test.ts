@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import type { TeamGameFormationInput } from "@hooma/contracts/team-games";
-import { TeamGameError } from "../apps/api/src/modules/teams/application/team-game.error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 import { TeamGameTacticsService } from "../apps/api/src/modules/teams/application/team-game-tactics.service.js";
 import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamGameTacticsRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
@@ -38,7 +38,7 @@ test("accepted Challenge games snapshot both lineups; each side is edited indepe
     canViewTeam: async (userId, teamId) => coachOf.get(teamId) === userId,
     requireManageLineup: async (userId, teamId) => {
       if (coachOf.get(teamId) !== userId)
-        throw new TeamGameError(403, "TEAM_CAPABILITY_REQUIRED", "Not allowed");
+        throw new TeamError(403, "TEAM_CAPABILITY_REQUIRED", "Not allowed");
     },
   });
 

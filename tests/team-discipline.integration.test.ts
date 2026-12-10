@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
-import { TeamDisciplineError } from "../apps/api/src/modules/teams/application/team-discipline.error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 import { TeamDisciplineService } from "../apps/api/src/modules/teams/application/team-discipline.service.js";
 import { PrismaTeamDisciplineRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-discipline.repository.js";
 import { TEAM_ROOM_SUSPENSION_DAYS } from "../apps/api/src/modules/teams/domain/team-discipline-policy.js";
@@ -33,8 +33,7 @@ test("two Yellow Cards in one Team produce one Red and a Team Room suspension on
     {
       canViewTeam: async (userId) => userId === coach.id || userId === player.id,
       requireCoach: async (userId) => {
-        if (userId !== coach.id)
-          throw new TeamDisciplineError(403, "TEAM_COACH_REQUIRED", "Coach required");
+        if (userId !== coach.id) throw new TeamError(403, "TEAM_COACH_REQUIRED", "Coach required");
       },
     },
     () => now,
@@ -132,8 +131,7 @@ test("voiding a Yellow Card that produced a Red lifts that Red and its suspensio
   const service = new TeamDisciplineService(new PrismaTeamDisciplineRepository(db), {
     canViewTeam: async () => true,
     requireCoach: async (userId) => {
-      if (userId !== coach.id)
-        throw new TeamDisciplineError(403, "TEAM_COACH_REQUIRED", "Coach required");
+      if (userId !== coach.id) throw new TeamError(403, "TEAM_COACH_REQUIRED", "Coach required");
     },
   });
   await service.issueYellow(coach.id, team.id, player.id, { reason: "one" });

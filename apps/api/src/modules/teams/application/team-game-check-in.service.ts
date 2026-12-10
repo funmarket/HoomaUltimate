@@ -1,5 +1,5 @@
 import { evaluateCheckIn, type CheckInDenial } from "../domain/team-game-check-in-policy.js";
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type { TeamGameCheckInRepository } from "./team-game-check-in.repository.js";
 
 export interface TeamGameCheckInAccess {
@@ -27,15 +27,11 @@ export class TeamGameCheckInService {
   ) {
     const game = await this.requireGame(gameId);
     if (!(await this.repository.isActiveParticipant(gameId, userId)))
-      throw new TeamGameError(
-        403,
-        "TEAM_GAME_NOT_IN_SQUAD",
-        "Only the published squad can check in",
-      );
+      throw new TeamError(403, "TEAM_GAME_NOT_IN_SQUAD", "Only the published squad can check in");
     const { denial } = evaluateCheckIn(game, this.now());
     if (denial) {
       const [status, message] = DENIALS[denial];
-      throw new TeamGameError(status, `TEAM_GAME_CHECK_IN_${denial}`, message);
+      throw new TeamError(status, `TEAM_GAME_CHECK_IN_${denial}`, message);
     }
     const record = await this.repository.record({
       gameId,
@@ -55,7 +51,7 @@ export class TeamGameCheckInService {
       this.repository.isActiveParticipant(gameId, userId),
     ]);
     if (!home && !away && !inSquad)
-      throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+      throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const { opensAt, denial } = evaluateCheckIn(game, this.now());
     const checkedInUserIds = await this.repository.listCheckedInUserIds(gameId);
     return {
@@ -69,7 +65,7 @@ export class TeamGameCheckInService {
 
   private async requireGame(gameId: string) {
     const game = await this.repository.getGame(gameId);
-    if (!game) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!game) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     return game;
   }
 }
