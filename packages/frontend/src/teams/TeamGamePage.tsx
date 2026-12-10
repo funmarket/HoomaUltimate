@@ -3,6 +3,7 @@ import { HoomaApiError } from "../api";
 import type { TeamChallengeMessageView, TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
 import { friendlyDate } from "./team-format";
+import { TeamGameTacticsPanel } from "./TeamGameTacticsPanel";
 
 type GameState =
   | { readonly kind: "loading" }
@@ -88,6 +89,7 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           ) : null}
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
+        <TeamGameTacticsPanel key={game.id} gameId={game.id} />
         {game.challenge ? (
           <LeaderCoordination key={game.challenge.id} challengeId={game.challenge.id} />
         ) : null}
