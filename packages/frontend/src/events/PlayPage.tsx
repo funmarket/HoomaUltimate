@@ -9,6 +9,7 @@ import { TeamOffersPanel } from "../teams/TeamOffersPanel";
 import { createTeamOfferApi, type RecruitingTeam } from "../teams/team-offer-api";
 import type { PublicEvent } from "./api";
 import { EventInvitesPanel } from "./EventInvitesPanel";
+import { TeamGameGuestInvitesPanel } from "../teams/TeamGameGuestInvitesPanel";
 import {
   createPlayApi,
   type ManagedPlayEvent,
@@ -825,6 +826,7 @@ export function PlayPage() {
                 <h3 className="play-mine-heading">Waiting on you</h3>
                 <EventInvitesPanel />
                 <TeamOffersPanel />
+                <TeamGameGuestInvitesPanel />
               </>
             ) : null}
           </section>
