@@ -249,6 +249,14 @@ export function createEventMemberRouter(
       response.json(await service.join(getAuth(request).userId, String(request.params.eventId))),
     ),
   );
+  router.post(
+    "/:eventId/reconfirmation",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.reconfirm(getAuth(request).userId, String(request.params.eventId)),
+      ),
+    ),
+  );
   router.delete(
     "/:eventId/rsvp",
     asyncHandler(async (request, response) =>

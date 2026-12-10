@@ -6,6 +6,7 @@ import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
+import { playAgainHref } from "./play-event-prefill";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
@@ -169,6 +170,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
       setError(protectedError(reason, "Unable to join event"));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function reconfirm() {
+    setActionPending(true);
+    setError("");
+    setStatus("");
+    try {
+      await eventApi.reconfirm(eventId);
+      setStatus("Thanks, you are still coming.");
+      await reloadParticipation();
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to reconfirm"));
     } finally {
       setActionPending(false);
     }
@@ -448,6 +464,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 {rsvpLabel}
               </div>
             ) : null}
+            {actions?.reconfirmation.canReconfirm ? (
+              <div className="play-reconfirm">
+                <p>Still coming? Let the organiser know, or cancel your spot below.</p>
+                <button
+                  className="play-event-primary-action"
+                  type="button"
+                  disabled={actionPending}
+                  onClick={() => void reconfirm()}
+                >
+                  {actionPending ? "Updating…" : "Yes, I'm still coming"}
+                </button>
+              </div>
+            ) : actions?.reconfirmation.reconfirmedAt && rsvp === "CONFIRMED" ? (
+              <p className="play-reconfirm">You reconfirmed your spot.</p>
+            ) : null}
             {rsvp === "ATTENDED" ? (
               <div className="play-event-primary-action play-event-primary-action--static">
                 Checked in
@@ -528,6 +559,11 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               <EventShareControl eventId={eventId} />
             ) : null}
             {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
+            {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
+              <a className="play-again-link" href={playAgainHref(event)}>
+                Play again next week
+              </a>
+            ) : null}
           </section>
         ) : null}
       </div>

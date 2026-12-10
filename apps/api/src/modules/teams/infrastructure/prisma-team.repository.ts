@@ -175,6 +175,22 @@ const teamSummarySelect = {
   _count: { select: { players: { where: { leftAt: null, active: true } } } },
 } satisfies Prisma.TeamSelect;
 
+/** Privacy-safe Team identity for Challenge/Game reads: no media keys, ids or persistence fields. */
+export const challengeTeamSelect = {
+  id: true,
+  slug: true,
+  name: true,
+  city: true,
+  houma: true,
+} satisfies Prisma.TeamSelect;
+
+const gameChallengeSelect = {
+  id: true,
+  status: true,
+  format: true,
+  message: true,
+} satisfies Prisma.TeamChallengeSelect;
+
 const gamePlaceSelect = {
   id: true,
   name: true,
@@ -557,7 +573,11 @@ export class PrismaTeamRepository implements TeamRepository {
         createdByUserId: userId,
         ...(input.message !== undefined ? { message: input.message } : {}),
       },
-      include: { challengerTeam: true, challengedTeam: true, place: { select: gamePlaceSelect } },
+      include: {
+        challengerTeam: { select: challengeTeamSelect },
+        challengedTeam: { select: challengeTeamSelect },
+        place: { select: gamePlaceSelect },
+      },
     });
   }
 
@@ -572,8 +592,8 @@ export class PrismaTeamRepository implements TeamRepository {
     return this.db.teamChallenge.findFirst({
       where: { id: challengeId, OR: this.challengeViewFilters(userId) },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamSelect },
+        challengedTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
@@ -586,8 +606,8 @@ export class PrismaTeamRepository implements TeamRepository {
         challengedTeam: { OR: this.capabilityTeamFilters(userId, "RESPOND_TO_CHALLENGE") },
       },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamSelect },
+        challengedTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
@@ -608,8 +628,8 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamSelect },
+        challengedTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
@@ -665,10 +685,10 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: true,
-        awayTeam: true,
+        homeTeam: { select: challengeTeamSelect },
+        awayTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
-        challenge: true,
+        challenge: { select: gameChallengeSelect },
       },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
       take: limit,
@@ -685,10 +705,10 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: true,
-        awayTeam: true,
+        homeTeam: { select: challengeTeamSelect },
+        awayTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
-        challenge: true,
+        challenge: { select: gameChallengeSelect },
       },
     });
   }

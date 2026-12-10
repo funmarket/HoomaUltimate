@@ -691,13 +691,14 @@ Rules:
 ```text
 TeamGame
   id
-  challengeId        unique
+  kind               CHALLENGE | INTERNAL
+  format             FootballFormat
+  challengeId?       unique, required for CHALLENGE
   homeTeamId
   awayTeamId
   scheduledAt?
   endsAt?
   venueName?
-  matchFormat?
   status             SCHEDULING | CONFIRMED | COMPLETED | CANCELLED
   createdAt
   updatedAt
@@ -714,7 +715,10 @@ Rules:
 - public Game DTO excludes private leader messages;
 - public upcoming Game sorting uses scheduled date/time where present; unscheduled accepted Games are grouped as scheduling rather than assigned fake times.
 
-A future game-specific lineup association may be added deliberately; it is not created speculatively in the normalization schema.
+- `CHALLENGE` games have a Challenge and two distinct Teams; `INTERNAL` games have no Challenge and the same Team on both sides (database check `TeamGame_kind_shape_check`); `format` is copied from the Challenge on acceptance;
+- game squads are `TeamGameParticipant` rows (unique per game and User, one side only; `TEAM_PLAYER` or one-match `GUEST`), and game-scoped formations are `TeamGameFormation` with slots and bench referencing participants, at most one current editable version per game side; these never overwrite the Team-wide `TeamLineup`;
+- `TeamChallengeMessage.senderTeamId` records which Team an author spoke for; historical rows stay NULL and are never inferred;
+- game child rows are deleted only with their TeamGame; ordinary Team archive does not remove match history.
 
 ---
 
@@ -856,6 +860,7 @@ PlayEventDetails
   skillLevel
   format
   visibility: OPEN | PRIVATE
+  reconfirmationEnabled   -- organiser opt-in, default false
 ```
 
 Play-specific fields belong here or in the canonical Play/Event contract rather than contaminating unrelated future Watch details. `visibility` is match-owned Play policy: `OPEN` is visible through authenticated Play Open Matches, while `PRIVATE` is hidden from unrelated accounts and direct IDs. Community privacy remains Community-owned and does not decide Play match discovery or grant private Community access to match viewers.
@@ -874,6 +879,7 @@ EventRsvp
   status
   waitlistSequence?
   checkedInAt?
+  reconfirmedAt?          -- optional player reconfirmation; cleared on cancel/rejoin
   createdAt
   updatedAt
 ```
