@@ -32,9 +32,26 @@ export function HoomaShell({
     useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   const [signOutError, setSignOutError] = useState("");
+  const [chromeHidden, setChromeHidden] = useState(false);
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
+
+  useEffect(() => {
+    let previousY = window.scrollY;
+    const onScroll = () => {
+      const nextY = window.scrollY;
+      const delta = nextY - previousY;
+
+      if (nextY <= 12 || delta < -5) setChromeHidden(false);
+      else if (delta > 5) setChromeHidden(true);
+
+      previousY = nextY;
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const routeNoticeMessage = readInteractionNotice(location.state)?.message ?? "";
   useEffect(() => {
@@ -100,7 +117,10 @@ export function HoomaShell({
   });
 
   return (
-    <main className={`foundation-shell foundation-shell--${shellPresentation}`}>
+    <main
+      className={`foundation-shell foundation-shell--${shellPresentation}`}
+      data-chrome-hidden={chromeHidden || undefined}
+    >
       <HoomaAccountHeader
         user={user}
         loading={loading}
@@ -152,6 +172,7 @@ export function HoomaShell({
       ) : null}
       <section className="shell-content">{children}</section>
       <HoomaBottomNav
+        hidden={chromeHidden}
         pathname={navPathname}
         onNavigate={(href) =>
           navigateWithPageBannerPrefetch(
