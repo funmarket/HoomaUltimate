@@ -488,6 +488,20 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
+    team: (teamId: string, cursor?: string) =>
+      request<WhistleList>(
+        transport,
+        whistleListPath(`/api/v1/whistles/contexts/TEAM/${encodeURIComponent(teamId)}`, cursor),
+      ),
+    sendToTeam: (teamId: string, body: string) =>
+      request<{
+        whistle: WhistleListItem;
+        remainingToday: number;
+        resetsAt: string;
+      }>(transport, `/api/v1/whistles/contexts/TEAM/${encodeURIComponent(teamId)}`, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      }),
     sendToAthletes: (athletesCommunityId: string, body: string) =>
       request<{
         whistle: WhistleListItem;

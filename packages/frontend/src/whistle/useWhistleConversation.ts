@@ -31,6 +31,7 @@ export function useWhistleConversation({
   const [sending, setSending] = useState(false);
   const [authorized, setAuthorized] = useState(initiallyAuthorized);
   const [error, setError] = useState("");
+  const [deniedStatus, setDeniedStatus] = useState<number | null>(null);
   const generation = useRef(0);
   const listRequest = useRef<Promise<void> | null>(null);
   const olderPending = useRef(false);
@@ -47,6 +48,7 @@ export function useWhistleConversation({
       if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
         readVersion.current += 1;
         setAuthorized(false);
+        setDeniedStatus(reason.status);
         setFeed(emptyWhistleList());
         setBody("");
       }
@@ -74,6 +76,7 @@ export function useWhistleConversation({
             };
           setFeed((previous) => mergeNewestWhistlePage(previous, next));
           setAuthorized(true);
+          setDeniedStatus(null);
           setError("");
         })
         .catch((reason: unknown) => {
@@ -230,6 +233,7 @@ export function useWhistleConversation({
     loadingOlder,
     sending,
     authorized,
+    deniedStatus,
     error,
     load,
     loadOlder,

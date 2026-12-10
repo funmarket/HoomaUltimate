@@ -11,6 +11,7 @@ import type { EventMemberContentAuthorizer } from "../../events/application/even
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
 import { RideError } from "../../rides/domain/ride-error.js";
+import type { TeamRoomWhistleAuthorizer } from "./team-room-whistle.authorizer.js";
 import type { RideWhistleAccessAuthorizer } from "../../rides/application/ride-whistle-access.authorizer.js";
 import type {
   WhistleContextType,
@@ -93,6 +94,7 @@ export class WhistleService {
     private readonly board?: WhistleBoardService,
     private readonly rideNotifications?: RideNotificationEligibility,
     private readonly deviceTimeZone: () => string | undefined = () => undefined,
+    private readonly teamRooms?: TeamRoomWhistleAuthorizer,
   ) {}
 
   listBoard(userId: string, query: WhistleBoardQuery) {
@@ -161,6 +163,18 @@ export class WhistleService {
     }
     if (contextType === "ATHLETES") {
       await this.athletes.requireMemberContent(userId, contextId);
+      return {};
+    }
+    if (contextType === "TEAM") {
+      if (!this.teamRooms) {
+        throw new AppError(
+          409,
+          "WHISTLE_CONTEXT_NOT_ENABLED",
+          "TEAM Whistle context is not enabled yet",
+        );
+      }
+      // The Team Room is the only Whistle a Team Red suspends; the Teams policy owns the decision.
+      await this.teamRooms.requireTeamRoomAccess(userId, contextId);
       return {};
     }
     if (contextType === "RIDE") {

@@ -1,4 +1,5 @@
 import { TeamGamesPanel } from "./TeamGamesPanel";
+import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useEffect, useMemo, useState } from "react";
 import { TeamBadge, TeamBanner } from "@hooma/ui";
@@ -102,6 +103,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
 
       <div className="hooma-lane--content">
         <TeamGamesPanel teamId={team.id} />
+        <TeamRoomWhistleBoard teamId={team.id} />
         <div className="two-col team-profile-grid">
           <section className="panel">
             <span className="eyebrow">SQUAD</span>

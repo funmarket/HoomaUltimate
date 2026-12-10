@@ -308,6 +308,28 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
       headers: { origin: config.WEB_ORIGIN, cookie: outsider.cookie },
     });
     assert.equal(publicContext.status, 400);
+
+    // Team Room (global Whistle TEAM context): Team viewers only; the Red above closes it for the
+    // suspended player alone, while the Coach is unaffected and Match Whistle stayed open for them.
+    const teamRoom = (who: { cookie: string }, method: "GET" | "POST", body?: unknown) =>
+      fetch(`${base}/api/v1/whistles/contexts/TEAM/${home.id}`, {
+        method,
+        headers: {
+          origin: config.WEB_ORIGIN,
+          "content-type": "application/json",
+          cookie: who.cookie,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    assert.equal((await teamRoom(outsider, "GET")).status, 404);
+    assert.equal((await teamRoom(outsider, "POST", { body: "hi" })).status, 404);
+    const suspendedRead = await teamRoom(playerSession, "GET");
+    assert.equal(suspendedRead.status, 403);
+    assert.equal((await json(suspendedRead)).error.code, "TEAM_ROOM_SUSPENDED");
+    assert.equal((await teamRoom(playerSession, "POST", { body: "let me in" })).status, 403);
+    assert.equal((await teamRoom(homeCoach, "POST", { body: "Training 7pm" })).status, 201);
+    const roomList = await json(await teamRoom(homeCoach, "GET"));
+    assert.equal(roomList.items.length, 1);
     const boardActivity = await fetch(
       `${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${metadata.id}`,
       {
