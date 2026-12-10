@@ -69,6 +69,8 @@ import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/pri
 import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
 import { TeamGameCheckInService } from "../modules/teams/application/team-game-check-in.service.js";
 import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
+import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
+import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
 import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
@@ -387,13 +389,18 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaTeamGameCheckInRepository(database),
     teamService,
   );
+  const teamGameLineupAccess = {
+    canViewTeam: (userId: string, teamId: string) => teamService.canViewTeam(userId, teamId),
+    requireManageLineup: (userId: string, teamId: string) =>
+      teamService.requireCapability(userId, teamId, "MANAGE_LINEUP"),
+  };
   const teamGameTacticsService = new TeamGameTacticsService(
     new PrismaTeamGameTacticsRepository(database),
-    {
-      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
-      requireManageLineup: (userId, teamId) =>
-        teamService.requireCapability(userId, teamId, "MANAGE_LINEUP"),
-    },
+    teamGameLineupAccess,
+  );
+  const teamGameSquadService = new TeamGameSquadService(
+    new PrismaTeamGameSquadRepository(database),
+    teamGameLineupAccess,
   );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
@@ -600,6 +607,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamService,
     teamIdentityMediaService,
     teamGameTacticsService,
+    teamGameSquadService,
     teamGameCheckInService,
     eventService,
     watchCulturalPosterService,
