@@ -4,6 +4,7 @@ import test from "node:test";
 
 const teamsPagePath = "packages/frontend/src/teams/TeamsPage.tsx";
 const controlRoomPath = "packages/frontend/src/teams/CoachControlRoomPage.tsx";
+const composerPath = "packages/frontend/src/teams/TeamChallengeComposer.tsx";
 
 test("Team discovery Challenge carries the selected opponent into Coach Control Room", async () => {
   const [teamsPage, controlRoom] = await Promise.all([
@@ -21,12 +22,15 @@ test("Team discovery Challenge carries the selected opponent into Coach Control 
 });
 
 test("Coach Control Room chooses opponents by Team identity, never by a typed database id", async () => {
-  const controlRoom = await readFile(controlRoomPath, "utf8");
+  const [controlRoom, composer] = await Promise.all([
+    readFile(controlRoomPath, "utf8"),
+    readFile(composerPath, "utf8"),
+  ]);
 
-  assert.match(controlRoom, />\s*Opponent Team\s*</);
-  assert.match(controlRoom, /<select[\s\S]*name="challengedTeamId"/);
+  assert.match(composer, />\s*Opponent Team\s*</);
+  assert.match(composer, /<select[\s\S]*name="challengedTeamId"/);
   assert.match(controlRoom, /api\.teams\.publicList\(\{ limit: 100 \}\)/);
-  assert.match(controlRoom, /<option[\s\S]*value=\{candidate\.id\}[\s\S]*candidate\.name/);
-  assert.doesNotMatch(controlRoom, /Opponent Team ID/);
-  assert.doesNotMatch(controlRoom, /<input name="challengedTeamId"/);
+  assert.match(composer, /<option[\s\S]*value=\{candidate\.id\}[\s\S]*candidate\.name/);
+  assert.doesNotMatch(composer, /Opponent Team ID/);
+  assert.doesNotMatch(composer, /<input name="challengedTeamId"/);
 });

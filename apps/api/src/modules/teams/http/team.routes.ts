@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import { z } from "zod";
 import {
+  footballFormatSchema,
   teamAssistantSchema,
   teamChallengeCreateSchema,
   teamChallengeMessageSchema,
@@ -98,6 +99,22 @@ export function createTeamMemberRouter(
       res.setHeader("cache-control", "private, no-store");
       res.setHeader("x-content-type-options", "nosniff");
       res.type("image/webp").send(Buffer.from(content.body));
+    }),
+  );
+  router.get(
+    "/:teamId/challenge-readiness",
+    asyncHandler(async (req, res) => {
+      const query = z
+        .object({ opponentTeamId: z.string().min(1), format: footballFormatSchema })
+        .parse(req.query);
+      res.json(
+        await service.challengeReadiness(
+          getAuth(req).userId,
+          String(req.params.teamId),
+          query.opponentTeamId,
+          query.format,
+        ),
+      );
     }),
   );
   router.get(
