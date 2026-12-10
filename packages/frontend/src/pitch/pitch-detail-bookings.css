@@ -74,7 +74,7 @@
 }
 
 .pitch-owner-link--toolbar {
-  min-height: 40px;
+  min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--app-line-strong);
   border-radius: 12px;
@@ -384,7 +384,7 @@
 }
 
 .pitch-booking-detail-card__actions button {
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 16px;
   border: 1px solid var(--app-line);
   border-radius: 12px;
@@ -406,7 +406,7 @@
   margin-top: 0;
 }
 .pitch-detail-action {
-  min-height: 46px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

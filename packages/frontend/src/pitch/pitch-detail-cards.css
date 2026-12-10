@@ -50,7 +50,7 @@
 
 .pitch-detail-card__actions > a:first-child {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   padding: 8px 15px;
@@ -74,7 +74,7 @@
 .pitch-owner-link,
 .pitch-claim-link {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   padding: 6px 4px;
