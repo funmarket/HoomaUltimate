@@ -221,8 +221,8 @@ export type TeamChallengeSummary = {
   address: string | null;
   place: TeamGamePlace | null;
   message: string | null;
-  challengerTeam: { id: string; name: string };
-  challengedTeam: { id: string; name: string };
+  challengerTeam: { id: string; name: string; badgeUrl?: string | null };
+  challengedTeam: { id: string; name: string; badgeUrl?: string | null };
   game?: { id: string; status?: string; place?: TeamGamePlace | null } | null;
 };
 export type TeamGameSummary = {
@@ -237,8 +237,8 @@ export type TeamGameSummary = {
   venueName: string | null;
   address: string | null;
   place: TeamGamePlace | null;
-  homeTeam: { id: string; name: string };
-  awayTeam: { id: string; name: string };
+  homeTeam: { id: string; name: string; badgeUrl?: string | null };
+  awayTeam: { id: string; name: string; badgeUrl?: string | null };
 };
 export type TeamGameDetail = TeamGameSummary & {
   challenge: { id: string; status: TeamChallengeSummary["status"]; message: string | null } | null;

@@ -323,9 +323,7 @@ test("Teams member surfaces use the selected palette without changing the groupe
     css,
     /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
   );
-  assert.match(
-    css,
-    /\.challenge-card,\s*\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/,
-  );
-  assert.match(css, /\.team-fixture\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
+  assert.match(css, /\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
+  assert.match(css, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
+  assert.doesNotMatch(css, /\.challenge-card|\.team-fixture/);
 });

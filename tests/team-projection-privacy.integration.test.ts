@@ -77,6 +77,15 @@ test("Challenge and Game reads never expose Team media keys or persistence field
         assert.ok(!json.includes(key), `${name} must not contain ${key}`);
       assert.ok(json.includes(home.name), `${name} still names the Teams`);
     }
+    // Challenge and Game lists carry only the crest, as the public image route.
+    for (const name of ["outgoing", "games"] as const) {
+      const json = JSON.stringify(payloads[name]);
+      assert.ok(
+        json.includes(`/api/public/v1/teams/${home.id}/identity/badge/content`),
+        `${name} resolves the crest route`,
+      );
+      assert.ok(!json.includes("identity/banner"), `${name} carries no banner`);
+    }
   } finally {
     await db.teamGame.deleteMany({ where: { homeTeamId: home.id } });
     await db.teamChallenge.deleteMany({ where: { challengerTeamId: home.id } });

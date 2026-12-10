@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import { TeamDiscoveryCard } from "@hooma/ui";
+import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
 import { useManagedTeamImages } from "./use-managed-team-images";
@@ -12,6 +12,20 @@ type TeamsTab = "discover" | "mine" | "requests" | "games";
 function fixtureStatusLabel(status: string): string {
   if (status === "SCHEDULING") return "Time to agree";
   return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
+function fixtureStatusTone(status: string): "accent" | "gold" | "neutral" {
+  if (status === "CONFIRMED") return "accent";
+  return status === "SCHEDULING" ? "gold" : "neutral";
+}
+
+function challengeStatusLabel(status: string): string {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function challengeStatusTone(status: string): "accent" | "gold" | "neutral" {
+  if (status === "ACCEPTED") return "accent";
+  return status === "PENDING" ? "gold" : "neutral";
 }
 
 function report(reason: unknown): string {
@@ -415,63 +429,52 @@ export function TeamsPage() {
                   const location =
                     challenge.place?.name || challenge.venueName || challenge.address;
                   return (
-                    <article className="challenge-card" key={challenge.id}>
-                      <div>
-                        <span className="eyebrow">
-                          {incomingChallenge ? "INCOMING" : "OUTGOING"} · {challenge.status}
-                        </span>
-                        <h3>
-                          {challenge.challengerTeam.name} vs {challenge.challengedTeam.name}
-                        </h3>
-                        <p>
-                          {challenge.format.replaceAll("_", " ")} ·{" "}
-                          {friendlyDate(challenge.proposedAt)}
-                        </p>
-                        {location ? <p className="team-game-location">{location}</p> : null}
-                        {challenge.place ? (
-                          <a className="team-game-pitch-link" href={`/pitch/${challenge.place.id}`}>
-                            View Pitch
-                          </a>
-                        ) : null}
-                        {challenge.message ? <p className="muted">{challenge.message}</p> : null}
-                      </div>
-                      {challenge.status === "PENDING" ? (
-                        <div className="challenge-actions">
-                          {incomingChallenge ? (
-                            <>
-                              <button
-                                className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                                type="button"
-                                disabled={actingChallengeId === challenge.id}
-                                onClick={() => void respondToChallenge(challenge.id, "accept")}
-                              >
-                                Accept
-                              </button>
-                              <button
-                                className="hooma-outline-control hooma-action"
-                                type="button"
-                                disabled={actingChallengeId === challenge.id}
-                                data-light-action="danger"
-                                onClick={() => void respondToChallenge(challenge.id, "decline")}
-                              >
-                                Decline
-                              </button>
-                            </>
-                          ) : null}
-                          {outgoingChallenge ? (
-                            <button
-                              className="hooma-outline-control hooma-action"
-                              type="button"
-                              disabled={actingChallengeId === challenge.id}
-                              data-light-action="danger"
-                              onClick={() => void respondToChallenge(challenge.id, "cancel")}
-                            >
-                              Cancel
-                            </button>
-                          ) : null}
-                        </div>
+                    <TeamMatchCard
+                      key={challenge.id}
+                      eyebrow={incomingChallenge ? "Incoming" : "Outgoing"}
+                      statusLabel={challengeStatusLabel(challenge.status)}
+                      statusTone={challengeStatusTone(challenge.status)}
+                      home={challenge.challengerTeam}
+                      away={challenge.challengedTeam}
+                      dateLabel={friendlyDate(challenge.proposedAt)}
+                      formatLabel={challenge.format.replaceAll("_", " ")}
+                      venue={location}
+                      message={challenge.message}
+                    >
+                      {challenge.status === "PENDING" && incomingChallenge ? (
+                        <>
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled={actingChallengeId === challenge.id}
+                            onClick={() => void respondToChallenge(challenge.id, "accept")}
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actingChallengeId === challenge.id}
+                            data-light-action="danger"
+                            onClick={() => void respondToChallenge(challenge.id, "decline")}
+                          >
+                            Decline
+                          </button>
+                        </>
                       ) : null}
-                    </article>
+                      {challenge.status === "PENDING" && outgoingChallenge ? (
+                        <button
+                          type="button"
+                          disabled={actingChallengeId === challenge.id}
+                          data-light-action="danger"
+                          onClick={() => void respondToChallenge(challenge.id, "cancel")}
+                        >
+                          Cancel
+                        </button>
+                      ) : null}
+                      {challenge.place ? (
+                        <a href={`/pitch/${challenge.place.id}`}>View Pitch</a>
+                      ) : null}
+                    </TeamMatchCard>
                   );
                 })}
               </div>
@@ -505,32 +508,22 @@ export function TeamsPage() {
                 {games.map((game) => {
                   const location = game.place?.name || game.venueName || game.address;
                   return (
-                    <article className="team-fixture" key={game.id}>
-                      <div className="team-fixture__top">
-                        <span
-                          className={`team-fixture__status team-fixture__status--${game.status.toLowerCase()}`}
-                        >
-                          {fixtureStatusLabel(game.status)}
-                        </span>
-                        <time>{friendlyDate(game.scheduledAt)}</time>
-                      </div>
-                      <h3 className="team-fixture__teams">
-                        <a
-                          className="team-fixture__link"
-                          href={`/teams/games/${encodeURIComponent(game.id)}`}
-                        >
-                          <span>{game.homeTeam.name}</span>
-                          <em>vs</em>
-                          <span>{game.awayTeam.name}</span>
-                        </a>
-                      </h3>
-                      {location ? <p className="team-game-location">{location}</p> : null}
-                      {game.place ? (
-                        <a className="team-game-pitch-link" href={`/pitch/${game.place.id}`}>
-                          View Pitch
-                        </a>
-                      ) : null}
-                    </article>
+                    <TeamMatchCard
+                      key={game.id}
+                      statusLabel={fixtureStatusLabel(game.status)}
+                      statusTone={fixtureStatusTone(game.status)}
+                      home={game.homeTeam}
+                      away={game.awayTeam}
+                      dateLabel={friendlyDate(game.scheduledAt)}
+                      formatLabel={game.format ? game.format.replaceAll("_", " ") : null}
+                      venue={location}
+                      href={`/teams/games/${encodeURIComponent(game.id)}`}
+                    >
+                      {game.place ? <a href={`/pitch/${game.place.id}`}>View Pitch</a> : null}
+                      <a className="primary" href={`/teams/games/${encodeURIComponent(game.id)}`}>
+                        View game
+                      </a>
+                    </TeamMatchCard>
                   );
                 })}
               </div>
