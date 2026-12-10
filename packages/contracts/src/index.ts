@@ -302,6 +302,8 @@ export const eventCreateSchema = z
     waitlistEnabled: z.boolean().default(true),
     entryFeeMinor: z.number().int().min(0).max(100_000_000).default(0),
     currency: z.string().trim().length(3).default("TND"),
+    /** Extra weekly copies of a Play game, created as ordinary independent games. */
+    repeatWeeks: z.number().int().min(0).max(11).default(0),
     play: z
       .object({
         pitchType: playPitchTypeSchema,
@@ -315,6 +317,13 @@ export const eventCreateSchema = z
     watch: watchEventDetailsSchema.optional().nullable(),
   })
   .superRefine((input, context) => {
+    if (input.repeatWeeks > 0 && (input.type !== "PLAY" || input.pitchBookingId)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["repeatWeeks"],
+        message: "Only a Play game outside a pitch reservation can repeat weekly",
+      });
+    }
     if (input.type === "PLAY") {
       if (!input.communityId) {
         context.addIssue({

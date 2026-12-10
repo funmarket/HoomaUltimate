@@ -12,6 +12,8 @@ import { EventService } from "../apps/api/src/modules/events/application/event.s
 import { EventError } from "../apps/api/src/modules/events/domain/event-error.js";
 import type { ApprovedPitchReader } from "../apps/api/src/modules/pitch/application/approved-pitch.reader.js";
 
+const weeklyBatches: number[] = [];
+
 function repositoryStub(onCreate: () => void): EventRepository {
   return {
     listPublic: async () => ({ items: [], nextCursor: null }),
@@ -26,6 +28,10 @@ function repositoryStub(onCreate: () => void): EventRepository {
     clearNoShow: async () => "CLEARED",
     create: async () => {
       onCreate();
+      return { id: "event-1" } as never;
+    },
+    createWeekly: async (_userId, _input, later) => {
+      weeklyBatches.push(later.length);
       return { id: "event-1" } as never;
     },
     update: async () => ({}) as never,
@@ -53,6 +59,7 @@ const watchInput: EventCreateInput = {
   communityId: null,
   placeId: "place-1",
   type: "WATCH",
+  repeatWeeks: 0,
   title: "Esperance vs Club Africain",
   startsAt: "2026-08-22T18:00:00.000Z",
   timezone: "Africa/Tunis",
@@ -72,6 +79,7 @@ const playInput: EventCreateInput = {
   communityId: "community-1",
   placeId: null,
   type: "PLAY",
+  repeatWeeks: 0,
   title: "Friday football",
   startsAt: "2026-08-22T18:00:00.000Z",
   timezone: "Africa/Tunis",
@@ -674,4 +682,36 @@ test("EventService offers reconfirmation only inside the 24-hour window and once
   assert.equal(await stateFor(12, { enabled: false }), false);
   assert.equal(await stateFor(12, { reconfirmedAt: new Date() }), false);
   assert.equal(await stateFor(-1), false);
+});
+
+test("EventService authorizes a weekly Play series once, before any game is created", async () => {
+  weeklyBatches.length = 0;
+  let created = false;
+  const denied = new EventService(
+    repositoryStub(() => {
+      created = true;
+    }),
+    {
+      requireCoach: async () => {
+        throw new EventError("COMMUNITY_COACH_REQUIRED", "Coach required");
+      },
+    } as CommunityCoachAuthorizer,
+    approvedPlaces(),
+  );
+  await assert.rejects(() => denied.create("user-1", { ...playInput, repeatWeeks: 3 }));
+  assert.deepEqual(weeklyBatches, []);
+  assert.equal(created, false);
+
+  const allowed = new EventService(
+    repositoryStub(() => {}),
+    { requireCoach: async () => {} } as CommunityCoachAuthorizer,
+    approvedPlaces(),
+  );
+  await allowed.create("user-1", { ...playInput, repeatWeeks: 3 });
+  assert.deepEqual(weeklyBatches, [3]);
+  await assert.rejects(
+    () => allowed.create("user-1", { ...playInput, repeatWeeks: 3, entryFeeMinor: 500 }),
+    (error: unknown) => error instanceof EventError && error.code === "EVENT_PAYMENTS_NOT_ENABLED",
+  );
+  assert.deepEqual(weeklyBatches, [3]);
 });

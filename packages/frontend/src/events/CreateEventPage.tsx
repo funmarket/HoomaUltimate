@@ -97,6 +97,7 @@ export function CreateEventPage() {
       const created = await eventApi.create({
         communityId: null,
         placeId: value.placeId,
+        repeatWeeks: 0,
         type: "WATCH",
         title: value.title,
         description: value.description,
@@ -227,6 +228,7 @@ export function CreateEventPage() {
         communityId: String(data.get("communityId") || "") || null,
         placeId,
         pitchBookingId: playPrefill.pitchBookingId || null,
+        repeatWeeks: playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0),
         type: "PLAY",
         venueName,
         address,
@@ -398,6 +400,20 @@ export function CreateEventPage() {
               defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
             />
             <PlayReconfirmationField />
+            {playPrefill.pitchBookingId ? null : (
+              <label>
+                Repeat
+                <select name="repeatWeeks" defaultValue="0">
+                  <option value="0">Just this game</option>
+                  <option value="3">Every week, 4 games in total</option>
+                  <option value="7">Every week, 8 games in total</option>
+                  <option value="11">Every week, 12 games in total</option>
+                </select>
+                <small className="muted">
+                  Each week is its own game at the same local time, with its own players and spots.
+                </small>
+              </label>
+            )}
             <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">
               Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into
