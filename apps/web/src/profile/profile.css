@@ -1,25 +1,185 @@
-.profile-edit-form {
+.profile-page,
+.public-profile-page {
   display: grid;
-  gap: 14px;
+  min-width: 0;
+  gap: 12px;
+}
+
+.hooma-passport-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #222;
+  border-radius: 16px;
+  background: #070808;
+  color: #fff;
+}
+
+.hooma-passport-card__photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #101010;
+  font-size: var(--type-section);
+  font-weight: 700;
+}
+
+.hooma-passport-card__photo img,
+.public-profile-team-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hooma-passport-card__photo img {
+  object-position: center top;
+}
+
+.hooma-passport-card__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hooma-passport-card__copy > :is(h1, p) {
+  margin: 0;
+}
+
+.hooma-passport-card h1 {
+  color: #fff;
+  font-size: var(--type-title);
+  line-height: 1.15;
+}
+
+.hooma-passport-card__kicker,
+.hooma-passport-stats dt {
+  color: #9a9a9a;
+  font-size: var(--type-caption);
+}
+
+.hooma-passport-card__handle {
+  color: #5ce1ff;
+  font-size: var(--type-caption);
+}
+
+.hooma-passport-card__ovr {
+  color: #ffd200;
+}
+
+.hooma-passport-card__copy > .passport-badges {
+  margin-top: 8px;
+}
+
+.hooma-passport-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #2a2a2a;
+  background: #0b0b0b;
+}
+
+.hooma-passport-stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.profile-actions,
+.passport-badges,
+.profile-identity-options,
+.profile-position-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-page .hooma-outline-control,
+.profile-whistle-trigger {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.profile-utility-link {
+  justify-self: start;
+}
+
+.passport-badges span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  color: var(--hooma-palette-text);
+  font-size: var(--type-caption);
+}
+
+.hooma-passport-card .passport-badges span {
+  border-color: currentColor;
+  color: #22e35a;
+}
+
+.hooma-passport-card .passport-badges [data-identity="FAN"] {
+  color: #5ce1ff;
+}
+
+.hooma-passport-card .passport-badges [data-identity="GAMER"] {
+  color: #ff6a00;
+}
+
+.profile-edit-form,
+.profile-edit-fields,
+.profile-identity-fieldset,
+.profile-player-fields,
+.profile-gamer-note,
+.profile-inline-state,
+.profile-whistle {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.profile-edit-form h1 {
+  margin: 0;
+}
+
+.profile-edit-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-identity-fieldset,
+.profile-player-fields,
+.profile-gamer-note {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-surface);
 }
 
 .profile-edit-form label {
   display: grid;
   gap: 6px;
-  color: var(--hooma-text, #f2ead7);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-body);
 }
 
-.profile-edit-form input,
-.profile-edit-form select,
-.profile-edit-form textarea {
+.profile-edit-form :is(input, select, textarea):not([type="checkbox"]) {
   width: 100%;
-  border: 1px solid var(--hooma-border, #6d624a);
+  min-width: 0;
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 10px;
-  background: var(--hooma-surface-strong, #0e0e0c);
-  color: var(--hooma-text, #f5edd7);
-  padding: 11px 12px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-palette-text);
+  padding: 10px 12px;
   font: inherit;
 }
 
@@ -27,397 +187,70 @@
   resize: vertical;
 }
 
-.profile-edit-form button {
-  width: fit-content;
-  border: 1px solid #b8ff2a;
-  border-radius: 999px;
-  background: transparent;
-  color: #b8ff2a;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-weight: 500;
-  padding: 10px 14px;
-  cursor: pointer;
-}
-
-.profile-edit-form button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.profile-identity-fieldset,
-.profile-player-fields {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--hooma-border, #6d624a);
-  border-radius: 12px;
-}
-
-.profile-identity-fieldset legend,
-.profile-player-fields legend {
-  padding: 0 6px;
-  color: var(--hooma-text, #f2ead7);
-  font-weight: 600;
-}
-
-.profile-identity-options,
-.profile-position-options,
-.profile-identity-badges,
-.public-profile-identities {
+.profile-edit-form :is(.profile-identity-options, .profile-position-options) label {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.profile-identity-options label,
-.profile-position-options label {
-  display: flex;
-  width: auto;
   align-items: center;
-  gap: 7px;
-  padding: 8px 10px;
-  border: 1px solid var(--hooma-border, #6d624a);
+  min-height: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
-  background: var(--hooma-surface-strong, #0e0e0c);
 }
 
-.profile-identity-options input,
-.profile-position-options input {
-  width: auto;
+.profile-edit-form input[type="checkbox"] {
   margin: 0;
-  padding: 0;
 }
 
-.profile-identity-badges span,
-.public-profile-identities span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 4px 10px;
-  border: 1px solid #22e35a;
-  border-radius: 999px;
-  background: transparent;
-  color: #22e35a;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.public-profile-identities span[data-identity="PLAYER"],
-.profile-identity-badges span[data-identity="PLAYER"] {
-  background: transparent;
-  border-color: #22e35a;
-  color: #22e35a;
-}
-
-.public-profile-identities span[data-identity="FAN"] {
-  border-color: #5ce1ff;
-  color: #5ce1ff;
-}
-
-.public-profile-identities span[data-identity="GAMER"] {
-  border-color: #ff6a00;
-  color: #ff6a00;
-}
-
-.profile-gamer-note,
-.profile-inline-state {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--hooma-border, #6d624a);
-  border-radius: 12px;
-  background: var(--hooma-surface-strong, #0e0e0c);
-}
-
-.profile-gamer-note a {
-  width: fit-content;
-  color: #b8ff2a;
-  font-weight: 500;
-}
-
-.public-profile-page,
-.profile-page {
-  display: grid;
-  gap: 12px;
-}
-
-.hooma-passport-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 42%;
-  min-height: 210px;
-  max-height: 260px;
-  overflow: hidden;
-  border: 1px solid #222;
-  border-radius: 16px;
-  background: #070808;
-}
-
-.hooma-passport-card__copy {
-  min-width: 0;
-  padding: 14px 12px 12px 14px;
-  align-self: center;
-}
-
-.hooma-passport-card__kicker {
-  display: none;
-}
-
-.hooma-passport-card h1 {
-  margin: 0;
-  color: #fff;
-  font-size: 44px;
-  line-height: 0.86;
-  letter-spacing: -0.05em;
-  text-transform: uppercase;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hooma-passport-card__handle {
-  margin: 6px 0 0;
-  color: #5ce1ff;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.hooma-passport-card__ovr {
-  margin: 10px 0 0;
-  color: #ffd200;
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 0.9;
-}
-
-.hooma-passport-card__pos {
-  margin: 4px 0 8px;
-  color: #ff6a00;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.hooma-passport-card__photo {
-  min-width: 0;
-  min-height: 210px;
-  max-height: 260px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #101010;
-  color: #fff;
-  font-size: 56px;
-  font-weight: 700;
-}
-
-.hooma-passport-card__photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-.hooma-passport-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid #2a2a2a;
-  border-radius: 14px;
-  background: #0b0b0b;
-}
-
-.hooma-passport-stats > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 8px;
-  border: 0;
-  border-right: 1px solid #2a2a2a;
-  border-radius: 0;
-  background: transparent;
-}
-
-.hooma-passport-stats > div:last-child {
-  border-right: 0;
-}
-
-.hooma-passport-stats span {
-  color: #9a9a9a;
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hooma-passport-stats strong {
-  min-width: 0;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hooma-passport-stats .is-yellow {
-  color: #ffd200;
-}
-
-.hooma-passport-stats .is-orange {
-  color: #ff6a00;
-}
-
-.hooma-passport-stats .is-green {
-  color: #22e35a;
+.profile-edit-fields > .hooma-outline-control,
+.profile-inline-state > .hooma-outline-control {
+  justify-self: start;
 }
 
 .public-profile-bio {
   margin: 0;
-  color: var(--hooma-paper-text-secondary, #e8e8e8);
+  color: var(--hooma-palette-muted);
+  overflow-wrap: anywhere;
   line-height: 1.5;
 }
 
-.public-profile-teams .eyebrow,
 .public-profile-teams h2,
-.public-profile-contact .eyebrow,
-.public-profile-contact h2,
-.public-profile-contact .muted {
-  display: none;
+.public-profile-contact h2 {
+  margin: 0 0 8px;
+  font-size: var(--type-card);
 }
 
-.public-profile-team-list {
+.public-profile-team-list,
+.public-profile-state {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .public-profile-team-list a {
-  min-width: 0;
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  column-gap: 10px;
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  padding: 10px 12px;
-  border: 1px solid #2a2a2a;
-  border-radius: 14px;
-  background: #0b0b0b;
-  color: #fff;
+  min-height: 44px;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  color: var(--hooma-palette-text-strong);
   text-decoration: none;
-}
-
-.public-profile-team-list a > span:last-child {
-  border: 1px solid #22e35a;
-  border-radius: 999px;
-  color: #22e35a;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  padding: 5px 10px;
+  overflow-wrap: anywhere;
 }
 
 .public-profile-team-badge {
-  width: 42px;
-  height: 42px;
   display: grid;
   place-items: center;
+  aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
-  background: #111;
-  font-weight: 600;
-}
-
-.public-profile-team-badge img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.public-profile-contact {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.public-profile-contact button {
-  width: 100%;
-  min-height: 48px;
-  border: 1px solid #b8ff2a;
-  border-radius: 999px;
-  background: transparent;
-  color: #b8ff2a;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.public-profile-state {
-  display: grid;
-  gap: 14px;
+  background: var(--hooma-palette-raised);
 }
 
 .public-profile-state a {
   width: fit-content;
-  color: #5ce1ff;
 }
-
-@media (min-width: 760px) {
-  .hooma-passport-card {
-    min-height: 280px;
-    max-height: none;
-  }
-
-  .hooma-passport-card h1 {
-    font-size: 64px;
-  }
-
-  .hooma-passport-card__ovr {
-    font-size: 56px;
-  }
-}
-
-/* Theme colors for this component’s existing surfaces and states. */
 
 :root[data-theme="light"] :is(.public-profile-page, .profile-page) {
   color: var(--app-text);
-}
-
-:root[data-theme="light"] :is(.public-profile-team-list a, .public-profile-contact, .profile-form),
-:root[data-theme="light"]
-  :is(
-    .profile-edit-form input,
-    .profile-edit-form select,
-    .profile-edit-form textarea,
-    .profile-identity-options label,
-    .profile-position-options label,
-    .profile-gamer-note,
-    .profile-inline-state
-  ) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text-strong);
-}
-
-:root[data-theme="light"]
-  :is(.profile-edit-form button, .public-profile-contact button, .profile-gamer-note a) {
-  border-color: var(--app-accent);
-  color: var(--app-accent-hover);
 }

@@ -94,6 +94,7 @@ import { TeamChallengeReadinessService } from "../modules/teams/application/team
 import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { publicTeamWhere } from "../modules/teams/infrastructure/public-team-visibility.js";
 import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
 import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
 import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
@@ -238,7 +239,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
-  const identityRepository = new PrismaIdentityRepository(database);
+  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere());
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
     identityRepository,

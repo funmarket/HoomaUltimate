@@ -519,7 +519,9 @@ Clicking a listed entity opens the real entity page. Management entry points app
 
 ## 6.3 Edit profile
 
-The user has a clear Edit Profile action.
+Profile opens in view mode with a compact Passport, an Edit Profile action and Public Preview through the canonical public profile route. Cancel discards unsaved edits. A successfully uploaded profile photo is already committed and remains visible after Cancel.
+
+Public Profile shows active memberships only for Teams visible under the Teams public read rules. Team membership labels do not imply recruitment status. The private Profile keeps its existing memberships and responsibilities.
 
 Profile editing updates the canonical Identity/UserPresentation source rather than duplicating page-local state.
 
