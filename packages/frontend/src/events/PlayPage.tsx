@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayLookingFor } from "@hooma/contracts/play";
-import { PickupMatchCard } from "@hooma/ui";
+import { PickupMatchCard, UserAvatar } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
@@ -584,19 +584,13 @@ export function PlayPage({
               >
                 <div className="play-sheet__person">
                   <div className="play-sheet__avatar" aria-hidden="true">
-                    {offerListing.presentation?.photoUrl ? (
-                      <img
-                        src={
-                          resolveCanonicalUserPhotoUrl(
-                            offerListing.presentation.photoUrl,
-                            transport.baseUrl,
-                          ) ?? undefined
-                        }
-                        alt=""
-                      />
-                    ) : (
-                      <span>{(offerListing.presentation?.displayName ?? "P").slice(0, 1)}</span>
-                    )}
+                    <UserAvatar
+                      src={resolveCanonicalUserPhotoUrl(
+                        offerListing.presentation?.photoUrl,
+                        transport.baseUrl,
+                      )}
+                      displayName={offerListing.presentation?.displayName ?? "Player"}
+                    />
                   </div>
                   <div>
                     <strong>{offerListing.presentation?.displayName ?? "Player"}</strong>
@@ -671,19 +665,13 @@ export function PlayPage({
               >
                 <div className="play-sheet__person">
                   <div className="play-sheet__avatar" aria-hidden="true">
-                    {inviteListing.presentation?.photoUrl ? (
-                      <img
-                        src={
-                          resolveCanonicalUserPhotoUrl(
-                            inviteListing.presentation.photoUrl,
-                            transport.baseUrl,
-                          ) ?? undefined
-                        }
-                        alt=""
-                      />
-                    ) : (
-                      <span>{(inviteListing.presentation?.displayName ?? "P").slice(0, 1)}</span>
-                    )}
+                    <UserAvatar
+                      src={resolveCanonicalUserPhotoUrl(
+                        inviteListing.presentation?.photoUrl,
+                        transport.baseUrl,
+                      )}
+                      displayName={inviteListing.presentation?.displayName ?? "Player"}
+                    />
                   </div>
                   <div>
                     <strong>{inviteListing.presentation?.displayName ?? "Player"}</strong>
