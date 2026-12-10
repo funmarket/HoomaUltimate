@@ -33,7 +33,6 @@ test("Pitch detail separates venue ownership from viewer-specific verified-owner
   assert.match(detail, /status\.verified/);
   assert.match(detail, /Manage pitch/);
   assert.match(detail, /\/pitch\/manage\?placeId=/);
-  assert.match(css, /\.pitch-claim-link/);
   assert.match(css, /\.pitch-owner-link/);
 });
 

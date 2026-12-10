@@ -1,14 +1,4 @@
 @media (max-width: 520px) {
-  .pitch-detail-card__footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .pitch-detail-card__actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .place-business-rate-row {
     grid-template-columns: minmax(0, 1fr) 96px;
   }
@@ -17,15 +7,6 @@
 @media (min-width: 720px) {
   .pitch-directory {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pitch-detail-card__header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-
-  .pitch-detail-gallery {
-    grid-auto-columns: minmax(54%, 1fr);
   }
 }
 .page-banner__eyebrow {
