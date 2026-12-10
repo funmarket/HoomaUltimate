@@ -282,6 +282,18 @@
 }
 
 :root[data-theme="dark"] .foundation-shell:has(.play-event-page > .play-event-card--matchday) {
+  isolation: isolate;
+}
+
+:root[data-theme="dark"]
+  .foundation-shell:has(.play-event-page > .play-event-card--matchday)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  max-width: inherit;
+  margin-inline: auto;
+  z-index: -1;
+  pointer-events: none;
   background-image: url("./play-matchday-pitch.webp");
   background-position: center top;
   background-repeat: no-repeat;
