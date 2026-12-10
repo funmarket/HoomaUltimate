@@ -36,9 +36,42 @@ export type TeamGameSideView = {
 };
 
 export type TeamGameTactics = {
-  game: { id: string; kind: "CHALLENGE" | "INTERNAL"; format: string; status: string };
+  game: {
+    id: string;
+    kind: "CHALLENGE" | "INTERNAL";
+    format: string;
+    status: string;
+    homeTeamId: string;
+    awayTeamId: string;
+  };
   editable: Record<TeamGameSide, boolean>;
   sides: Record<TeamGameSide, TeamGameSideView>;
+};
+
+export type TeamGameAttendance = {
+  opensAt: string | null;
+  open: boolean;
+  checkedIn: boolean;
+  checkedInUserIds: string[];
+};
+
+export type TeamGameScheduleProposal = {
+  id: string;
+  gameId: string;
+  proposedByTeamId: string;
+  startsAt: string;
+  endsAt: string;
+  venueName: string | null;
+  address: string | null;
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "SUPERSEDED";
+  createdAt: string;
+};
+
+export type TeamGameScheduleInput = {
+  side: TeamGameSide;
+  startsAt: string;
+  endsAt: string;
+  venueName?: string | null;
 };
 
 export function createTeamGameApi(transport: HoomaTransport) {
@@ -53,6 +86,50 @@ export function createTeamGameApi(transport: HoomaTransport) {
         transport,
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/sides/${side}/formation`,
         { method: "PUT", body: JSON.stringify(input) },
+      ),
+    addParticipant: (gameId: string, side: TeamGameSide, userId: string) =>
+      request<{ added: boolean }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/sides/${side}/participants`,
+        { method: "POST", body: JSON.stringify({ userId }) },
+      ),
+    removeParticipant: (gameId: string, side: TeamGameSide, userId: string) =>
+      request<{ removed: boolean }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/sides/${side}/participants/${encodeURIComponent(userId)}`,
+        { method: "DELETE" },
+      ),
+    attendance: (gameId: string) =>
+      request<TeamGameAttendance>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/check-ins`,
+      ),
+    checkIn: (gameId: string, location?: { latitude: number; longitude: number }) =>
+      request<{ checkedIn: boolean; checkedInAt: string }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/check-in`,
+        { method: "POST", body: JSON.stringify(location ?? {}) },
+      ),
+    scheduleProposals: (gameId: string) =>
+      request<{ proposals: TeamGameScheduleProposal[] }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/schedule-proposals`,
+      ),
+    propose: (gameId: string, input: TeamGameScheduleInput) =>
+      request<TeamGameScheduleProposal>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/schedule-proposals`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    respondToProposal: (
+      gameId: string,
+      proposalId: string,
+      action: "accept" | "decline" | "withdraw",
+    ) =>
+      request<TeamGameScheduleProposal>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/schedule-proposals/${encodeURIComponent(proposalId)}/${action}`,
+        { method: "POST" },
       ),
   };
 }

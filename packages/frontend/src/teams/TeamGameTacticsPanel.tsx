@@ -18,6 +18,9 @@ import {
   type TeamGameTactics,
 } from "./team-game-api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
+import { TeamGameCheckInCard } from "./TeamGameCheckInCard";
+import { TeamGameSchedulePanel } from "./TeamGameSchedulePanel";
+import { TeamGameSquadControls } from "./TeamGameSquadControls";
 
 type Draft = {
   name: string;
@@ -142,10 +145,17 @@ export function TeamGameTacticsPanel({ gameId }: { readonly gameId: string }) {
           side={side}
           format={tactics.game.format as FootballFormat}
           data={tactics.sides[side]}
+          teamId={side === "HOME" ? tactics.game.homeTeamId : tactics.game.awayTeamId}
           editable={tactics.editable[side] && !closed}
           onSaved={() => setAttempt((value) => value + 1)}
         />
       ))}
+      <TeamGameCheckInCard gameId={gameId} confirmed={tactics.game.status === "CONFIRMED"} />
+      <TeamGameSchedulePanel
+        gameId={gameId}
+        tactics={tactics}
+        onConfirmed={() => setAttempt((value) => value + 1)}
+      />
     </section>
   );
 }
@@ -155,6 +165,7 @@ function SideBoard({
   side,
   format,
   data,
+  teamId,
   editable,
   onSaved,
 }: {
@@ -162,6 +173,7 @@ function SideBoard({
   side: TeamGameSide;
   format: FootballFormat;
   data: TeamGameSideView;
+  teamId: string;
   editable: boolean;
   onSaved: () => void;
 }) {
@@ -220,6 +232,15 @@ function SideBoard({
       <h3>
         {label} side {editable ? "" : "· view only"}
       </h3>
+      {editable ? (
+        <TeamGameSquadControls
+          gameId={gameId}
+          side={side}
+          teamId={teamId}
+          participants={data.participants}
+          onChanged={onSaved}
+        />
+      ) : null}
       <TeamLineupPitch
         teamName={`${label} side`}
         lineup={
