@@ -1,5 +1,12 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
-import type { EventDirectionsVenue, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type {
+  EventDirectionsVenue,
+  EventShareCreated,
+  EventShareStatus,
+  EventSharedGame,
+  PublicEvent,
+  PublicEventPage,
+} from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
@@ -19,10 +26,17 @@ export type EventParticipationActions = {
   checkInOpensAt: string;
   attended: boolean;
   checkInUnavailableReason: string | null;
+  reconfirmation: {
+    enabled: boolean;
+    opensAt: string;
+    reconfirmedAt: string | null;
+    canReconfirm: boolean;
+  };
 };
 export type EventAttendancePlayer = {
   userId: string;
   status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  reconfirmedAt: string | null;
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
 export type MyEventRsvp = {
@@ -116,6 +130,12 @@ export function createEventApi(transport: HoomaTransport) {
       ),
     myRsvp: (id: string) =>
       request<MyEventRsvp>(transport, `/api/v1/events/${encodeURIComponent(id)}/rsvp`),
+    reconfirm: (id: string) =>
+      request<{ reconfirmedAt: string }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/reconfirmation`,
+        { method: "POST" },
+      ),
     formationRoster: (id: string) =>
       request<FormationRoster>(
         transport,
@@ -188,6 +208,19 @@ export function createEventApi(transport: HoomaTransport) {
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
         ...(signal ? { signal } : {}),
       }),
+    sharedGame: (token: string) =>
+      request<EventSharedGame>(
+        transport,
+        `/api/public/v1/events/shares/${encodeURIComponent(token)}`,
+      ),
+    shareStatus: (id: string) =>
+      request<EventShareStatus>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`),
+    createShare: (id: string) =>
+      request<EventShareCreated>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, {
+        method: "POST",
+      }),
+    revokeShare: (id: string) =>
+      request(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, { method: "DELETE" }),
     attendance: (id: string) =>
       request<EventAttendancePlayer[]>(
         transport,

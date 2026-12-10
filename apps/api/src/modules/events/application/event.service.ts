@@ -17,7 +17,11 @@ import type { CommunityCoachAuthorizer } from "../../communities/application/com
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
 import { EventError } from "../domain/event-error.js";
-import { eventCheckInOpensAt, eventNoShowWindow } from "../domain/event-policy.js";
+import {
+  eventCheckInOpensAt,
+  eventNoShowWindow,
+  eventReconfirmOpensAt,
+} from "../domain/event-policy.js";
 import type {
   EventAccessRecord,
   EventOpenPlayListInput,
@@ -29,6 +33,8 @@ function hasErrorCode(error: unknown, code: string): boolean {
   if (!error || typeof error !== "object" || !("code" in error)) return false;
   return (error as { readonly code?: unknown }).code === code;
 }
+
+type ManageFacts = Pick<EventAccessRecord, "createdByUserId" | "type" | "communityId">;
 
 export class EventService {
   constructor(
@@ -218,10 +224,26 @@ export class EventService {
       else checkInUnavailableReason = "RSVP_NOT_ELIGIBLE";
     }
 
+    const reconfirmOpensAt = eventReconfirmOpensAt(access.startsAt);
+    const canReconfirm =
+      active &&
+      !isCreator &&
+      access.playReconfirmation &&
+      rsvp?.status === "CONFIRMED" &&
+      !rsvp.reconfirmedAt &&
+      now >= reconfirmOpensAt &&
+      now < access.startsAt;
+
     return {
       rsvp,
       actions: {
         isCreator,
+        reconfirmation: {
+          enabled: access.playReconfirmation,
+          opensAt: reconfirmOpensAt.toISOString(),
+          reconfirmedAt: rsvp?.reconfirmedAt?.toISOString() ?? null,
+          canReconfirm,
+        },
         canJoin,
         canCancelRsvp,
         canCheckIn,
@@ -230,6 +252,26 @@ export class EventService {
         checkInUnavailableReason,
       },
     };
+  }
+
+  /** Optional reconfirmation: a confirmed player says they are still coming. No consequence if unused. */
+  async reconfirm(userId: string, eventId: string): Promise<{ reconfirmedAt: string }> {
+    const { rsvp, actions } = await this.getMyRsvp(userId, eventId);
+    if (!actions.reconfirmation.canReconfirm) {
+      if (rsvp?.reconfirmedAt) return { reconfirmedAt: rsvp.reconfirmedAt.toISOString() };
+      throw new EventError(
+        "EVENT_RECONFIRMATION_UNAVAILABLE",
+        "Reconfirmation is not available for this game right now",
+      );
+    }
+    const outcome = await this.repository.reconfirm(eventId, userId);
+    if (outcome === "NOT_CONFIRMED")
+      throw new EventError(
+        "EVENT_RECONFIRMATION_UNAVAILABLE",
+        "Only a confirmed player can reconfirm",
+      );
+    const refreshed = await this.repository.getRsvp(eventId, userId);
+    return { reconfirmedAt: (refreshed?.reconfirmedAt ?? new Date()).toISOString() };
   }
 
   async requireMemberContent(userId: string, eventId: string): Promise<void> {
@@ -634,7 +676,12 @@ export class EventService {
       );
   }
 
-  private async canManage(userId: string, access: EventAccessRecord): Promise<boolean> {
+  /** The one manage rule (creator, or a Play game's community coach), offered to Event sharing. */
+  canManageGame(userId: string, access: ManageFacts): Promise<boolean> {
+    return this.canManage(userId, access);
+  }
+
+  private async canManage(userId: string, access: ManageFacts): Promise<boolean> {
     if (access.createdByUserId === userId) return true;
     if (access.type !== "PLAY" || !access.communityId) return false;
     try {

@@ -8,6 +8,7 @@ import { GameLocationPicker } from "../game-location/GameLocationPicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
+import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { playEventPrefillFromSearch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
@@ -233,6 +234,7 @@ export function CreateEventPage() {
           skillLevel: String(data.get("skillLevel")) as "MIXED",
           format: String(data.get("format")) as "FIVE_V_FIVE",
           visibility: String(data.get("visibility")) as PlayEventVisibility,
+          reconfirmationEnabled: data.get("reconfirmation") === "on",
         },
         watch: null,
       });
@@ -391,6 +393,7 @@ export function CreateEventPage() {
             <PlayVisibilityField
               defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
             />
+            <PlayReconfirmationField />
             <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">
               Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into

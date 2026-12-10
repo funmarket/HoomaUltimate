@@ -5,6 +5,7 @@ import { createApiRateLimitMiddleware } from "../rate-limit/api-rate-limit.middl
 import { createCommunityPublicRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesPublicRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createDiscoveryPublicRouter } from "../../modules/discovery/http/discovery.routes.js";
+import { createEventSharePublicRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventPublicRouter } from "../../modules/events/http/event.routes.js";
 import { createGamerPublicRouter } from "../../modules/gamers/http/gamer.routes.js";
 import {
@@ -94,6 +95,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/teams",
     createTeamPublicRouter(container.teamService, container.teamIdentityMediaService),
   );
+  router.use("/events", createEventSharePublicRouter(container.eventShareService));
   router.use(
     "/events",
     createEventPublicRouter(
