@@ -11,22 +11,28 @@ export function PitchBookingCard({ booking }: { readonly booking: PitchBookingRe
   const stateClass = pitchBookingStateClass(booking);
   const when = pitchBookingWhen(booking);
   const amount = pitchBookingPrice(booking);
+  const field = booking.resource.name;
+  const venue = booking.place.name;
   return (
     <article className={`pitch-booking-card pitch-booking-card--${stateClass}`}>
-      <div className="pitch-booking-card__content">
-        <p className="pitch-booking-card__eyebrow">{booking.place.name}</p>
-        <h2>{booking.resource.name}</h2>
-        <p>{when}</p>
-        <p className="muted">
-          {booking.durationMinutes} minutes · {amount}
-        </p>
-      </div>
-      <div className="pitch-booking-card__side">
+      <div className="pitch-booking-card__top">
         <span className={`pitch-booking-card__status status-${stateClass}`}>
           {pitchBookingStatusLabel(booking)}
         </span>
-        <Link to={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</Link>
+        <strong className="pitch-booking-card__price">{amount}</strong>
       </div>
+      <div className="pitch-booking-card__content">
+        <h2>{venue}</h2>
+        {field !== venue ? <p className="pitch-booking-card__field">{field}</p> : null}
+        <p className="pitch-booking-card__when">{when}</p>
+        <p className="muted">{booking.durationMinutes} minutes</p>
+      </div>
+      <Link
+        className="pitch-booking-card__link"
+        to={`/pitch/bookings/${encodeURIComponent(booking.id)}`}
+      >
+        View booking details
+      </Link>
     </article>
   );
 }

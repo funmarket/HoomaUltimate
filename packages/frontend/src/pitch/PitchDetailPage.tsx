@@ -155,8 +155,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     : hasFieldRates
       ? "See field rates"
       : "Rates being set";
-  const description =
-    currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
+  // The full description lives in the About card; the hero shows only the short summary.
+  const heroDescription =
+    currentItem.summary ?? (place.description ? null : "Rent this football pitch through HOOMA.");
   const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
 
   return (
@@ -200,7 +201,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         <header className="pitch-detail-hero">
           <p className="pitch-detail-hero__eyebrow">PITCH RENTAL</p>
           <h1>{place.name}</h1>
-          <p className="pitch-detail-hero__description">{description}</p>
+          {heroDescription ? (
+            <p className="pitch-detail-hero__description">{heroDescription}</p>
+          ) : null}
           <div className="pitch-detail-rate" aria-label="Hourly rental price">
             <strong>{rate}</strong>
             <span>{startingRate ? `${startingRate.currency} / hour, starting from` : ""}</span>
@@ -208,14 +211,27 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </header>
       </div>
 
+      {place.images.length || place.imageUrl ? (
+        <div className="hooma-lane--media">
+          <PlaceGallery place={place} />
+        </div>
+      ) : null}
+
       <div className="hooma-lane--content">
         <div className="place-info-grid pitch-info-grid">
-          <article>
+          <article className="pitch-info-card--wide">
+            <div className="place-info-card__heading">
+              <InfoIcon />
+              <span>About</span>
+            </div>
+            <strong>{place.description || currentItem.summary || "—"}</strong>
+          </article>
+          <article className="pitch-info-card--wide">
             <div className="place-info-card__heading">
               <PinIcon />
               <span>Address</span>
             </div>
-            <strong>{place.address}</strong>
+            <strong dir="auto">{place.address}</strong>
             {place.city ? <span className="place-info-card__secondary">{place.city}</span> : null}
           </article>
           <article>
@@ -257,21 +273,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               </a>
             ) : null}
           </article>
-          <article>
-            <div className="place-info-card__heading">
-              <InfoIcon />
-              <span>About</span>
-            </div>
-            <strong>{place.description || currentItem.summary || "—"}</strong>
-          </article>
         </div>
       </div>
-
-      {place.images.length || place.imageUrl ? (
-        <div className="hooma-lane--media">
-          <PlaceGallery place={place} />
-        </div>
-      ) : null}
 
       <div className="hooma-lane--content">
         <div className="pitch-detail-actions">

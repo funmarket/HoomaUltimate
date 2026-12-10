@@ -132,7 +132,12 @@ test("My Bookings opens private booking detail without customer self-confirmatio
       ),
     );
     await waitFor(() => assert.ok(view.getByText("North field")));
-    fireEvent.click(view.getByRole("link", { name: /view booking details/i }));
+    // The card leads with the venue, then the field, the time and a full-width action.
+    assert.ok(view.getByRole("heading", { name: "North Pitch" }));
+    assert.ok(view.getByText("Confirmed · unpaid").className.includes("status-unpaid"));
+    const detailLink = view.getByRole("link", { name: /view booking details/i });
+    assert.ok(detailLink.className.includes("pitch-booking-card__link"));
+    fireEvent.click(detailLink);
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
     assert.ok(view.getByText("Confirmed · unpaid"));
     assert.ok(view.getByText("Payment by phone"));

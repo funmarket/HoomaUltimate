@@ -38,6 +38,18 @@ test("Pitch detail follows the shared Place detail composition", () => {
   assert.doesNotMatch(detail, /pitch-detail-card/);
 });
 
+test("Pitch detail puts the gallery first, then full-width About and Address above the Houma/Contact row", () => {
+  const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
+  const at = (text) => detail.indexOf(text);
+
+  assert.ok(at("<PlaceGallery") < at('className="place-info-grid pitch-info-grid"'));
+  assert.ok(at("<span>About</span>") < at("<span>Address</span>"));
+  assert.ok(at("<span>Address</span>") < at("<span>Houma</span>"));
+  assert.ok(at("<span>Houma</span>") < at("<span>Contact</span>"));
+  assert.equal(detail.match(/className="pitch-info-card--wide"/g)?.length, 2);
+  assert.match(detail, /<strong dir="auto">\{place\.address\}<\/strong>/);
+});
+
 test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
