@@ -15,7 +15,7 @@
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  :is(.panel, .pitch-card, .pitch-detail-card, .pitch-form, .game-location__panel) {
+  :is(.panel, .pitch-form, .game-location__panel) {
   border-color: var(--app-outline);
   background: var(--hooma-palette-surface);
   color: var(--app-text);
