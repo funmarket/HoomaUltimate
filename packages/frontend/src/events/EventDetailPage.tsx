@@ -430,6 +430,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               </div>
             ) : null}
 
+            {event.status === "CANCELLED" ? (
+              <p className="play-reconfirm" role="status">
+                This game was cancelled. Nobody can join it any more.
+              </p>
+            ) : null}
+
             <div className="play-event-card__facts" aria-label="Match facts">
               <div>
                 <span>Format</span>

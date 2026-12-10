@@ -74,6 +74,8 @@ import { TeamGameCheckInService } from "../modules/teams/application/team-game-c
 import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
 import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
 import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
+import { TeamGameLifecycleService } from "../modules/teams/application/team-game-lifecycle.service.js";
+import { PrismaTeamGameLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
 import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
 import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
@@ -92,6 +94,7 @@ import { TeamChallengeReadinessService } from "../modules/teams/application/team
 import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { publicTeamWhere } from "../modules/teams/infrastructure/public-team-visibility.js";
 import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
 import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
 import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
@@ -236,7 +239,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
-  const identityRepository = new PrismaIdentityRepository(database);
+  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere());
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
     identityRepository,
@@ -452,6 +455,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const teamGameGuestService = new TeamGameGuestService(
     new PrismaTeamGameGuestRepository(database),
     teamGameLineupAccess,
+  );
+  const teamGameLifecycleService = new TeamGameLifecycleService(
+    new PrismaTeamGameLifecycleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
   );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
@@ -699,6 +709,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamDisciplineService,
     teamGameSquadService,
     teamGameGuestService,
+    teamGameLifecycleService,
     teamGameCheckInService,
     eventService,
     watchCulturalPosterService,

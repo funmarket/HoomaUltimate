@@ -90,7 +90,7 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           ) : null}
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
-        <TeamGameTacticsPanel key={game.id} gameId={game.id} />
+        <TeamGameTacticsPanel key={game.id} gameId={game.id} scheduledAt={game.scheduledAt} />
         <TeamGameMatchWhistlePanel key={`${game.id}-whistle`} gameId={game.id} />
         {game.challenge ? (
           <LeaderCoordination key={game.challenge.id} challengeId={game.challenge.id} />

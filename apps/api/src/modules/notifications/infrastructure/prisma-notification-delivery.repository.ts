@@ -7,7 +7,12 @@ import {
   MODERATION_NOTIFICATION_REQUESTED_TOPIC,
   moderationNotificationRequestedSchema,
 } from "@hooma/contracts/moderation-notification";
-import { EVENT_RECONFIRMATION_REMINDER_TOPIC } from "@hooma/contracts/events";
+import {
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+} from "@hooma/contracts/events";
 import {
   PITCH_BOOKING_CANCELLED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
@@ -35,6 +40,9 @@ const observedTopics = [
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
   EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
 ];
 const eventMetadata = { id: true, topic: true, attempts: true, createdAt: true } as const;
 const diagnosticPageSize = 50;

@@ -78,24 +78,32 @@ export class EventService {
 
   async getVisiblePlay(eventId: string, viewerUserId: string) {
     const access = await this.repository.access(eventId);
-    if (
-      !access ||
-      access.type !== "PLAY" ||
-      !(await this.repository.canAccessPlay(eventId, viewerUserId))
-    ) {
+    if (!access || access.type !== "PLAY") {
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
+    return this.readPlayForViewer(eventId, access.status, viewerUserId);
+  }
+
+  /** A cancelled game stays readable to its own organisers and players (read-only); other states follow Play access. */
+  private async readPlayForViewer(eventId: string, status: string, viewerUserId: string) {
+    if (status === "CANCELLED") {
+      if (!(await this.repository.canViewCancelledPlay(eventId, viewerUserId)))
+        throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      const event = await this.repository.getPublic(eventId, true);
+      if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      return event;
+    }
+    if (!(await this.repository.canAccessPlay(eventId, viewerUserId)))
+      throw new EventError("EVENT_NOT_FOUND", "Event not found");
     return this.getPublic(eventId);
   }
 
   async getVisible(eventId: string, viewerUserId?: string) {
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    if (
-      access.type === "PLAY" &&
-      (!viewerUserId || !(await this.repository.canAccessPlay(eventId, viewerUserId)))
-    ) {
-      throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    if (access.type === "PLAY") {
+      if (!viewerUserId) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      return this.readPlayForViewer(eventId, access.status, viewerUserId);
     }
     return this.getPublic(eventId);
   }
@@ -199,8 +207,13 @@ export class EventService {
   async getMyRsvp(userId: string, eventId: string) {
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    if (access.type === "PLAY" && !(await this.repository.canAccessPlay(eventId, userId))) {
-      throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    if (access.type === "PLAY") {
+      // A cancelled game is readable history for its own people; every action below stays off.
+      const allowed =
+        access.status === "CANCELLED"
+          ? await this.repository.canViewCancelledPlay(eventId, userId)
+          : await this.repository.canAccessPlay(eventId, userId);
+      if (!allowed) throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
     const rsvp = await this.repository.getRsvp(eventId, userId);
     const isCreator = access.createdByUserId === userId;
