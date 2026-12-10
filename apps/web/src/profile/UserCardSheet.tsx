@@ -129,7 +129,11 @@ export function UserCardSheet({
           <ul className="user-card-sheet__teams" aria-label="Public Team memberships">
             {profile.teams.map((team) => (
               <li key={team.id}>
-                <Link to={`/teams/${encodeURIComponent(team.id)}`} onClick={onClose}>
+                <Link
+                  className="hooma-outline-control"
+                  to={`/teams/${encodeURIComponent(team.id)}`}
+                  onClick={onClose}
+                >
                   {team.name}
                 </Link>
               </li>
