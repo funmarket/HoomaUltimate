@@ -10,6 +10,7 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
   if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
   if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
+  if (item.type === "PITCH_GAME_SHARED") return "Game booked";
   if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
@@ -47,6 +48,7 @@ function notificationDetail(
   if (item.type === "PITCH_SLOT_AVAILABLE") {
     return "A time you watched may be available. Check the current venue schedule.";
   }
+  if (item.type === "PITCH_GAME_SHARED") return "A member booked a game. See it in the group.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
@@ -116,7 +118,11 @@ export function NotificationCard({
         ) : null}
         {item.actionHref ? (
           <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
-            {item.type === "PITCH_SLOT_AVAILABLE" ? "View Pitch" : "View booking"}
+            {item.type === "PITCH_SLOT_AVAILABLE"
+              ? "View Pitch"
+              : item.type === "PITCH_GAME_SHARED"
+                ? "View group"
+                : "View booking"}
           </button>
         ) : null}
       </div>

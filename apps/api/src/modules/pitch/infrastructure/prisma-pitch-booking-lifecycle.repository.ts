@@ -1,3 +1,4 @@
+import { enqueuePitchShareTargetNotices } from "./pitch-share-target-notice.js";
 import {
   PITCH_BOOKING_CANCELLED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
@@ -60,6 +61,20 @@ export class PrismaPitchBookingLifecycleRepository {
           metadata: { placeId: scope.placeId, resourceId: booking.resourceId },
         },
         tx,
+      );
+      const earlierShares = await tx.pitchBookingShareTarget.findMany({
+        where: { bookingId: booking.id },
+        select: { id: true, createdByUserId: true, targetType: true, targetId: true },
+      });
+      await enqueuePitchShareTargetNotices(
+        tx,
+        earlierShares.map(({ id, createdByUserId, targetType, targetId }) => ({
+          shareTargetId: id,
+          actorUserId: createdByUserId,
+          targetType,
+          targetId,
+        })),
+        now,
       );
       if (booking.bookedByUserId !== ownerUserId) {
         await tx.outboxEvent.create({

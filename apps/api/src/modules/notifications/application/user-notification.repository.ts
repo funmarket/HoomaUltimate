@@ -27,7 +27,8 @@ export type UserNotificationType =
   | "PITCH_BOOKING_CONFIRMED"
   | "PITCH_BOOKING_NO_SHOW"
   | "PITCH_SLOT_AVAILABLE"
-  | "EVENT_CANCELLED_PITCH_BOOKING";
+  | "EVENT_CANCELLED_PITCH_BOOKING"
+  | "PITCH_GAME_SHARED";
 export type UserNotificationContextType =
   | "COMMUNITY"
   | "EVENT"

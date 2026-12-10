@@ -27,6 +27,7 @@ import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma
 import {
   PITCH_BOOKING_CANCELLED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
   PITCH_BOOKING_CREATED_TOPIC,
   PITCH_BOOKING_NO_SHOW_TOPIC,
   PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
@@ -62,6 +63,7 @@ import {
   createPitchBookingCreatedNotificationHandler,
   createPitchBookingNoShowNotificationHandler,
 } from "./notifications/pitch-booking-lifecycle-notification.js";
+import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
@@ -122,6 +124,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   PITCH_BOOKING_CREATED_TOPIC,
   createPitchBookingCreatedNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
+  createPitchShareTargetNotificationHandler(database),
 );
 outboxHandlers.set(
   PITCH_BOOKING_CONFIRMED_TOPIC,

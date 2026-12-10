@@ -78,3 +78,17 @@ export const pitchSlotReleasedEventSchema = z
     afterWatchId: z.string().min(1).optional(),
   })
   .strict();
+
+export const PITCH_SHARE_TARGET_NOTIFY_TOPIC = "pitch.share-target.notify";
+
+/** Intent to tell the members of one group that a confirmed game was shared with it. */
+export const pitchShareTargetNotifySchema = z
+  .object({
+    shareTargetId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    targetType: z.enum(["COMMUNITY", "TEAM", "ATHLETES"]),
+    targetId: z.string().min(1),
+    requestedAt: z.string().datetime({ offset: true }),
+    afterUserId: z.string().min(1).optional(),
+  })
+  .strict();

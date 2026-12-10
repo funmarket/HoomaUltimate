@@ -38,17 +38,25 @@ function recipientNotificationWhere(
 ): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
-    contextType: {
-      in: [
-        "USER_DIRECT",
-        "RIDE",
-        "RIDE_REQUEST_RESPONSE",
-        "PITCH_BOOKING",
-        "PITCH_AVAILABILITY",
-        "EVENT",
-      ],
-    },
     AND: [
+      {
+        // Group-share notices are the only notices written in the group contexts.
+        OR: [
+          {
+            contextType: {
+              in: [
+                "USER_DIRECT",
+                "RIDE",
+                "RIDE_REQUEST_RESPONSE",
+                "PITCH_BOOKING",
+                "PITCH_AVAILABILITY",
+                "EVENT",
+              ],
+            },
+          },
+          { type: "PITCH_GAME_SHARED" },
+        ],
+      },
       {
         OR: [
           { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
@@ -84,6 +92,7 @@ const categoryTypes = {
     "PITCH_BOOKING_CONFIRMED",
     "PITCH_BOOKING_NO_SHOW",
     "EVENT_CANCELLED_PITCH_BOOKING",
+    "PITCH_GAME_SHARED",
     "PITCH_SLOT_AVAILABLE",
   ],
   moderation: [

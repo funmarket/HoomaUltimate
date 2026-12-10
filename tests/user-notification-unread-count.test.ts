@@ -48,6 +48,12 @@ function recipientHonouringDb(rows: readonly NotificationRow[]) {
     if (where.readAt === null && candidate.readAt !== null) return false;
     const contextFilter = where.contextType as { in?: readonly string[] } | undefined;
     if (contextFilter?.in && !contextFilter.in.includes(candidate.contextType)) return false;
+    if (where.type !== undefined && typeof where.type === "string" && candidate.type !== where.type)
+      return false;
+    const all = where.AND as Array<Record<string, unknown>> | undefined;
+    if (all?.some((clause) => !matches(candidate, clause))) return false;
+    const any = where.OR as Array<Record<string, unknown>> | undefined;
+    if (any && !any.some((clause) => matches(candidate, clause))) return false;
     return true;
   }
   return {

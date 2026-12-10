@@ -44,6 +44,12 @@ function actionHref(record: UserNotificationRecord): string | null {
   ) {
     return `/pitch/bookings/${encodeURIComponent(record.contextId)}`;
   }
+  if (record.type === "PITCH_GAME_SHARED" && /^[A-Za-z0-9_-]+$/.test(record.contextId)) {
+    const id = encodeURIComponent(record.contextId);
+    if (record.contextType === "COMMUNITY") return `/hooma/${id}`;
+    if (record.contextType === "TEAM") return `/teams/${id}`;
+    if (record.contextType === "ATHLETES") return `/athletes/${id}`;
+  }
   if (
     record.type === "EVENT_CANCELLED_PITCH_BOOKING" &&
     record.contextType === "EVENT" &&

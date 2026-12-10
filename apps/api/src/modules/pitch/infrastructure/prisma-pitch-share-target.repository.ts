@@ -4,6 +4,7 @@ import type {
   PitchShareTarget,
 } from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
+import { enqueuePitchShareTargetNotices } from "./pitch-share-target-notice.js";
 import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import { canJoinFromPitchShare, pitchShareState } from "@hooma/domain/pitch";
 import type {
@@ -30,21 +31,31 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     userId: string;
     target: PitchShareTarget;
   }): Promise<void> {
-    await this.db.pitchBookingShareTarget.upsert({
-      where: {
-        bookingId_targetType_targetId: {
-          bookingId: input.bookingId,
-          targetType: input.target.targetType,
-          targetId: input.target.targetId,
-        },
-      },
-      create: {
+    await this.db.$transaction(async (tx) => {
+      const key = {
         bookingId: input.bookingId,
         targetType: input.target.targetType,
         targetId: input.target.targetId,
-        createdByUserId: input.userId,
-      },
-      update: {},
+      };
+      const existing = await tx.pitchBookingShareTarget.findUnique({
+        where: { bookingId_targetType_targetId: key },
+        select: { id: true },
+      });
+      if (existing) return;
+      const created = await tx.pitchBookingShareTarget.create({
+        data: { ...key, createdByUserId: input.userId },
+        select: { id: true },
+      });
+      // Members hear about a game only once the venue has confirmed it (see confirm in the
+      // lifecycle repository for a share made earlier).
+      const confirmed = await tx.pitchBooking.count({
+        where: { id: input.bookingId, status: "ACTIVE", confirmedAt: { not: null } },
+      });
+      if (confirmed) {
+        await enqueuePitchShareTargetNotices(tx, [
+          { shareTargetId: created.id, actorUserId: input.userId, ...input.target },
+        ]);
+      }
     });
   }
 

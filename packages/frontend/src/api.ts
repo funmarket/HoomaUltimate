@@ -265,7 +265,8 @@ export type UserNotificationItem = {
     | "PITCH_BOOKING_CONFIRMED"
     | "PITCH_BOOKING_NO_SHOW"
     | "PITCH_SLOT_AVAILABLE"
-    | "EVENT_CANCELLED_PITCH_BOOKING";
+    | "EVENT_CANCELLED_PITCH_BOOKING"
+    | "PITCH_GAME_SHARED";
   readonly actionHref: string | null;
   readonly actorUserId: string | null;
   readonly strikeNumber: number | null;
