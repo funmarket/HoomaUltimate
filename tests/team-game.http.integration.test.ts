@@ -64,6 +64,8 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+    // Route payloads are asserted field by field; a typed mirror would only duplicate the contracts.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const json = async (response: Response) => (await response.json()) as Record<string, any>;
 
     const makeTeam = async (label: string, coach: { userId: string }) => {
