@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+
+test("organiser attendance panel marks and undoes a no-show, leaves attended players alone", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
+  const previous = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const originalFetch = globalThis.fetch;
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  let ana = "CONFIRMED";
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const { pathname } = new URL(String(input));
+    const method = init?.method ?? "GET";
+    calls.push(`${method} ${pathname}`);
+    if (pathname.endsWith("/no-show")) {
+      ana = method === "PUT" ? "NO_SHOW" : "CONFIRMED";
+      return new Response(null, { status: 204 });
+    }
+    return new Response(
+      JSON.stringify([
+        {
+          userId: "u1",
+          status: ana,
+          presentation: { displayName: "Ana", username: "ana", photoUrl: null },
+        },
+        {
+          userId: "u2",
+          status: "ATTENDED",
+          presentation: { displayName: "Bo", username: "bo", photoUrl: null },
+        },
+      ]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, render, fireEvent } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { EventAttendancePanel } =
+      await import("../packages/frontend/src/events/EventAttendancePanel.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(EventAttendancePanel, { eventId: "e1" }),
+      ),
+    );
+    const until = async (check: () => boolean) => {
+      for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 20));
+      assert.ok(check());
+    };
+    const buttons = () => [...view.container.querySelectorAll("button")].map((b) => b.textContent);
+    await until(() => buttons().length === 1);
+    assert.deepEqual(buttons(), ["Mark no-show"], "attended player has no control");
+    fireEvent.click(view.container.querySelector("button")!);
+    await until(() => buttons()[0] === "Undo no-show");
+    assert.match(view.container.textContent ?? "", /No-show/);
+    fireEvent.click(view.container.querySelector("button")!);
+    await until(() => buttons()[0] === "Mark no-show");
+    assert.ok(calls.includes("PUT /api/v1/events/e1/attendance/u1/no-show"));
+    assert.ok(calls.includes("DELETE /api/v1/events/e1/attendance/u1/no-show"));
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, d] of previous) {
+      if (d) Object.defineProperty(globalThis, key, d);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
