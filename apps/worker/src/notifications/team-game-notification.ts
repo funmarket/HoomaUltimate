@@ -1,5 +1,5 @@
 import { teamGameNotificationSchema } from "@hooma/contracts/notifications";
-import type { PrismaClient } from "@hooma/database";
+import { teamCapabilityUserWhere, type PrismaClient } from "@hooma/database";
 import type { OutboxHandler } from "../outbox/outbox.runner.js";
 
 /*
@@ -9,26 +9,22 @@ import type { OutboxHandler } from "../outbox/outbox.runner.js";
  * here, never a Teams service call, so delivery has no dependency on the API process.
  */
 
-async function teamManagers(
-  database: PrismaClient,
-  teamId: string,
-  capability: "MANAGE_TEAM_EVENTS" | "MANAGE_LINEUP",
-): Promise<string[]> {
-  const assignments = await database.teamResponsibilityAssignment.findMany({
-    where: { teamId, revokedAt: null },
-    select: { userId: true, role: true },
+/**
+ * Everyone who may manage the Team's events: its Coach, Assistants granted the capability and
+ * eligible Community managers. This is the same projection the Team challenge notices use, so
+ * the audience matches who may answer the proposal.
+ */
+async function teamEventManagers(database: PrismaClient, teamId: string): Promise<string[]> {
+  const team = await database.team.findUnique({
+    where: { id: teamId },
+    select: { communityId: true },
   });
-  const assistants = assignments.filter(({ role }) => role === "ASSISTANT").map((a) => a.userId);
-  const granted = assistants.length
-    ? await database.teamCapabilityGrant.findMany({
-        where: { teamId, capability, revokedAt: null, userId: { in: assistants } },
-        select: { userId: true },
-      })
-    : [];
-  return [
-    ...assignments.filter(({ role }) => role === "COACH").map((a) => a.userId),
-    ...granted.map((g) => g.userId),
-  ];
+  if (!team) return [];
+  const managers = await database.user.findMany({
+    where: teamCapabilityUserWhere(teamId, team.communityId, "MANAGE_TEAM_EVENTS"),
+    select: { id: true },
+  });
+  return managers.map((manager) => manager.id);
 }
 
 async function resolveRecipients(
@@ -71,7 +67,7 @@ async function resolveRecipients(
   if (proposal?.status !== "PENDING") return [];
   const answeringTeam =
     proposal.proposedByTeamId === game.homeTeamId ? game.awayTeamId : game.homeTeamId;
-  return teamManagers(database, answeringTeam, "MANAGE_TEAM_EVENTS");
+  return teamEventManagers(database, answeringTeam);
 }
 
 export function createTeamGameNotificationHandler(database: PrismaClient): OutboxHandler {

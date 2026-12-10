@@ -13,7 +13,7 @@ export function observeOsmMapFailure(map: MapLibreMap, fail: () => void) {
     if (event.sourceId === osmRasterSourceId && event.tile) loadedRasterTile = true;
   });
   map.on("error", (event) => {
-    if ("tile" in event) requestedRasterTile = true;
+    if (event && typeof event === "object" && "tile" in event) requestedRasterTile = true;
     else fail();
   });
   map.on("idle", () => {

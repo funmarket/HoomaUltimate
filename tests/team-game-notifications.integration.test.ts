@@ -36,6 +36,20 @@ test("Team game notices reach the right people, only while they are still true, 
       grantedBy: awayCoach!.id,
     },
   });
+  // The AWAY Team belongs to a Community: its Founder may answer a proposal, a plain member may not.
+  const [founder, communityMember] = await Promise.all(
+    Array.from({ length: 2 }, () => db.user.create({ data: {} })),
+  );
+  const community = await db.community.create({
+    data: { slug: `tn-c-${suffix}`, name: "Notice Community", createdByUserId: founder!.id },
+  });
+  await db.communityMembership.createMany({
+    data: [
+      { communityId: community.id, userId: founder!.id, role: "FOUNDER" },
+      { communityId: community.id, userId: communityMember!.id, role: "MEMBER" },
+    ],
+  });
+  await db.team.update({ where: { id: away.id }, data: { communityId: community.id } });
   const challenge = await db.teamChallenge.create({
     data: {
       challengerTeamId: home.id,
@@ -109,6 +123,8 @@ test("Team game notices reach the right people, only while they are still true, 
   assert.equal(await noticesFor(guest!.id, "TEAM_GAME_GUEST_INVITED"), 1);
   assert.equal(await noticesFor(awayCoach!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 1);
   assert.equal(await noticesFor(assistant!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 1);
+  assert.equal(await noticesFor(founder!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 1);
+  assert.equal(await noticesFor(communityMember!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 0);
   assert.equal(await noticesFor(homeCoach!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 0);
   assert.equal(await noticesFor(player!.id, "TEAM_GAME_SCHEDULE_PROPOSED"), 0);
   // Redelivery of the same Outbox rows never repeats a notice.
