@@ -26,6 +26,7 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
         challengedTeamId: away.id,
         createdByUserId: homeCoach.id,
         format: "FIVE_V_FIVE",
+        status: "ACCEPTED",
       },
     });
     return db.teamGame.create({
