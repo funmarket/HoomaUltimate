@@ -1,0 +1,32 @@
+// Mutual schedule proposals for a TeamGame. The opposing Team's response confirms the kickoff on the game.
+
+enum TeamGameScheduleProposalStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  SUPERSEDED
+}
+
+model TeamGameScheduleProposal {
+  id                String                         @id @default(cuid())
+  gameId            String
+  proposedByTeamId  String
+  proposedByUserId  String
+  startsAt          DateTime
+  endsAt            DateTime
+  placeId           String?
+  venueName         String?
+  address           String?
+  status            TeamGameScheduleProposalStatus @default(PENDING)
+  respondedByUserId String?
+  respondedAt       DateTime?
+  createdAt         DateTime                       @default(now())
+  game              TeamGame                       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  proposedByTeam    Team                           @relation(fields: [proposedByTeamId], references: [id], onDelete: Cascade)
+  proposedBy        User                           @relation("TeamGameScheduleProposer", fields: [proposedByUserId], references: [id], onDelete: Restrict)
+  respondedBy       User?                          @relation("TeamGameScheduleResponder", fields: [respondedByUserId], references: [id], onDelete: SetNull)
+  place             Place?                         @relation("TeamGameScheduleVenue", fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@index([gameId, status, createdAt])
+}

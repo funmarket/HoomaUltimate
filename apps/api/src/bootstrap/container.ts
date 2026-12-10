@@ -76,6 +76,8 @@ import { TeamGameSquadService } from "../modules/teams/application/team-game-squ
 import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
 import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
 import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
+import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
+import { PrismaTeamGameScheduleRepository } from "../modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
 import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
@@ -426,6 +428,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
     },
   );
+  const teamGameScheduleService = new TeamGameScheduleService(
+    new PrismaTeamGameScheduleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageSchedule: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_TEAM_EVENTS"),
+    },
+  );
   const pitchShareTargetService = new PitchShareTargetService(
     pitchShareTargetRepository,
     createPitchShareTargetMembership({
@@ -657,6 +667,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamService,
     teamIdentityMediaService,
     teamGameTacticsService,
+    teamGameScheduleService,
     teamDisciplineService,
     teamGameSquadService,
     teamGameCheckInService,
