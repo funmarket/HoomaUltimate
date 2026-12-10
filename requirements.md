@@ -1339,6 +1339,11 @@ Sanction expiry describes the sanction and does not hide its historical notifica
 
 Identity sanction issuance and clearing commit the moderation state change, its existing audit record, and a metadata-only moderation notification intent in the same PostgreSQL transaction. The canonical Outbox Worker retries delivery and upserts by the existing recipient/type/sanction identity; replay preserves read state. Notification delivery failure never rolls back or misreports a committed moderation action. Existing sanction authority, effects, target recipient, and notification type policy remain unchanged. Outbox payloads do not copy moderation reasons or free-form notes.
 
+Platform Admin delivery diagnostics use metadata from the existing Outbox. Diagnostics show how long
+the oldest due pending notification has waited, scheduled retries and terminal failures for existing
+Whistle, moderation and Pitch notification topics. Responses omit payloads and raw errors. Audited
+replay remains limited to Whistle and moderation events that pass their existing eligibility checks.
+
 A durable notification may indicate that a Whistle exists, for example “Youssef sent you a Whistle,” but must never contain the Whistle body.
 
 Actual Telegram notification delivery, when enabled, requires real configured delivery with retry/idempotency; setting a delivered timestamp without an attempt is not sufficient.
