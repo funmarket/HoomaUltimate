@@ -181,6 +181,12 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     assert.equal((await call(playerSession, "POST", `/games/${gid}/check-in`, {})).status, 200);
     const attendance = await json(await call(awayCoach, "GET", `/games/${gid}/check-ins`));
     assert.deepEqual(attendance.checkedInUserIds, [playerSession.userId]);
+    assert.equal(attendance.checkedIn, false, "checkedIn is the reader's own state");
+    assert.equal(attendance.eligible, false, "a coach outside the squad is not eligible");
+    assert.equal(
+      (await json(await call(playerSession, "GET", `/games/${gid}/check-ins`))).checkedIn,
+      true,
+    );
     assert.equal((await call(outsider, "GET", `/games/${gid}/check-ins`)).status, 404);
 
     // Discipline: only the Coach cards; two Yellows make a Red; check-in still works for the suspended player.
