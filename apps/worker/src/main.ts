@@ -21,7 +21,10 @@ import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
 import { DONATION_IMAGE_CLEANUP_TOPIC } from "@hooma/contracts/donations";
 import { FUNDRAISER_COVER_RECONCILE_TOPIC } from "@hooma/contracts/fundraising";
 import {
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
   EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
@@ -69,6 +72,11 @@ import {
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
 import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
+import {
+  createEventCancelledNotificationHandler,
+  createEventInvitationNotificationHandler,
+  createEventWaitlistPromotedNotificationHandler,
+} from "./notifications/event-play-notifications.js";
 import { createEventReconfirmationReminderHandler } from "./notifications/event-reconfirmation-reminder-notification.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
@@ -134,6 +142,15 @@ outboxHandlers.set(
 outboxHandlers.set(
   EVENT_RECONFIRMATION_REMINDER_TOPIC,
   createEventReconfirmationReminderHandler(database),
+);
+outboxHandlers.set(EVENT_CANCELLED_NOTIFY_TOPIC, createEventCancelledNotificationHandler(database));
+outboxHandlers.set(
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+  createEventWaitlistPromotedNotificationHandler(database),
+);
+outboxHandlers.set(
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  createEventInvitationNotificationHandler(database),
 );
 outboxHandlers.set(
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,

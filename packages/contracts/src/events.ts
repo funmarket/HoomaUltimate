@@ -13,6 +13,27 @@ export const eventReconfirmationReminderPayloadSchema = z
   .object({ eventId: z.string().trim().min(1), userId: z.string().trim().min(1) })
   .strict();
 
+/** Organiser-initiated cancellation of a Play/Watch event: one notice per joined player. */
+export const EVENT_CANCELLED_NOTIFY_TOPIC = "event.cancelled.notify";
+/** A waitlisted player moved onto the confirmed list; one row per promotion episode. */
+export const EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC = "event.waitlist-promoted.notify";
+/** A new or re-opened Event invitation; one row per invitation episode. */
+export const EVENT_INVITATION_NOTIFY_TOPIC = "event.invitation.notify";
+
+export const eventCancelledNotifyPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1) })
+  .strict();
+export const eventWaitlistPromotedNotifyPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1), userId: z.string().trim().min(1) })
+  .strict();
+export const eventInvitationNotifyPayloadSchema = z
+  .object({
+    eventId: z.string().trim().min(1),
+    userId: z.string().trim().min(1),
+    invitedByUserId: z.string().trim().min(1),
+  })
+  .strict();
+
 export const watchMatchLogoCleanupPayloadSchema = z
   .object({
     eventId: z.string().trim().min(1),

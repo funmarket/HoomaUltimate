@@ -87,9 +87,11 @@ export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
 export interface EventRepository {
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
-  getPublic(eventId: string): Promise<PublicEvent | null>;
+  getPublic(eventId: string, includeCancelled?: boolean): Promise<PublicEvent | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
+  /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
+  canViewCancelledPlay(eventId: string, userId: string): Promise<boolean>;
   getRsvp(
     eventId: string,
     userId: string,
