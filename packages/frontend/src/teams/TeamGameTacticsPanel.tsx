@@ -18,6 +18,7 @@ import {
   type TeamGameTactics,
 } from "./team-game-api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
+import { TeamGameCancelControl } from "./TeamGameCancelControl";
 import { TeamGameCheckInCard } from "./TeamGameCheckInCard";
 import { TeamGameSchedulePanel } from "./TeamGameSchedulePanel";
 import { TeamGameSquadControls } from "./TeamGameSquadControls";
@@ -100,7 +101,13 @@ function draftFrom(side: TeamGameSideView, format: FootballFormat, teamLabel: st
 }
 
 /** Both sides' game-scoped formations. The opponent side and closed games are read-only. */
-export function TeamGameTacticsPanel({ gameId }: { readonly gameId: string }) {
+export function TeamGameTacticsPanel({
+  gameId,
+  scheduledAt = null,
+}: {
+  readonly gameId: string;
+  readonly scheduledAt?: string | null;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [tactics, setTactics] = useState<TeamGameTactics | null>(null);
@@ -156,6 +163,14 @@ export function TeamGameTacticsPanel({ gameId }: { readonly gameId: string }) {
         tactics={tactics}
         onConfirmed={() => setAttempt((value) => value + 1)}
       />
+      {!closed &&
+      (tactics.editable.HOME || tactics.editable.AWAY) &&
+      (!scheduledAt || new Date(scheduledAt).getTime() > Date.now()) ? (
+        <TeamGameCancelControl
+          gameId={gameId}
+          onCancelled={() => setAttempt((value) => value + 1)}
+        />
+      ) : null}
     </section>
   );
 }

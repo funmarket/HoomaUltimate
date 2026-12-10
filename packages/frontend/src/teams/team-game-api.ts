@@ -101,6 +101,12 @@ export function createTeamGameApi(transport: HoomaTransport) {
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/sides/${side}/participants/${encodeURIComponent(userId)}`,
         { method: "DELETE" },
       ),
+    cancelGame: (gameId: string) =>
+      request<{ cancelled: boolean }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/cancel`,
+        { method: "POST" },
+      ),
     attendance: (gameId: string) =>
       request<TeamGameAttendance>(
         transport,

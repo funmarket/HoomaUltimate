@@ -74,6 +74,8 @@ import { TeamGameCheckInService } from "../modules/teams/application/team-game-c
 import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
 import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
 import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
+import { TeamGameLifecycleService } from "../modules/teams/application/team-game-lifecycle.service.js";
+import { PrismaTeamGameLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
 import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
 import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
@@ -459,6 +461,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaTeamGameGuestRepository(database),
     teamGameLineupAccess,
   );
+  const teamGameLifecycleService = new TeamGameLifecycleService(
+    new PrismaTeamGameLifecycleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
+  );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
     new PrismaTeamIdentityMediaRepository(database),
@@ -677,6 +686,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamDisciplineService,
     teamGameSquadService,
     teamGameGuestService,
+    teamGameLifecycleService,
     teamGameCheckInService,
     eventService,
     watchCulturalPosterService,

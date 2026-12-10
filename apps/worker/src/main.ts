@@ -68,6 +68,7 @@ import {
 } from "./notifications/pitch-booking-lifecycle-notification.js";
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
+import { completeFinishedTeamGames } from "./teams/team-game-completion.js";
 import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
 import { createEventReconfirmationReminderHandler } from "./notifications/event-reconfirmation-reminder-notification.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
@@ -404,6 +405,16 @@ async function runEventReconfirmationReminders(): Promise<void> {
   await eventReconfirmationReminderPromise;
 }
 
+async function runTeamGameCompletion(): Promise<void> {
+  if (shuttingDown) return;
+  try {
+    const result = await completeFinishedTeamGames(database);
+    if (result.completed > 0) console.log("Team game completion finished", result);
+  } catch (error) {
+    console.error("Team game completion failed", error);
+  }
+}
+
 async function runDonationExpiry(): Promise<void> {
   if (shuttingDown) return;
   try {
@@ -457,6 +468,7 @@ void runRideExpiry();
 void runPitchBookingExpiry();
 void runPitchAvailabilityWatchExpiry();
 void runEventReconfirmationReminders();
+void runTeamGameCompletion();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -475,6 +487,10 @@ const pitchAvailabilityWatchExpiryTimer = setInterval(
 );
 const eventReconfirmationReminderTimer = setInterval(
   () => void runEventReconfirmationReminders(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const teamGameCompletionTimer = setInterval(
+  () => void runTeamGameCompletion(),
   REQUEST_EXPIRY_INTERVAL_MS,
 );
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
@@ -502,6 +518,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(pitchBookingExpiryTimer);
   clearInterval(pitchAvailabilityWatchExpiryTimer);
   clearInterval(eventReconfirmationReminderTimer);
+  clearInterval(teamGameCompletionTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
