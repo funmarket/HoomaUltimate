@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { EventShareCreated, EventSharedGame } from "@hooma/contracts/events";
-import { AppError } from "../../../http/errors/app-error.js";
+import { EventError } from "../domain/event-error.js";
 import type { EventShareAccess, EventShareRepository } from "./event-share.repository.js";
 
 export function hashEventShareToken(token: string): string {
@@ -36,7 +36,7 @@ export class EventShareService {
 
   async getSharedGame(token: string): Promise<EventSharedGame> {
     const game = await this.repository.findShared(hashEventShareToken(token), this.clock());
-    if (!game) throw new AppError(404, "EVENT_SHARE_NOT_FOUND", "Shared game not found");
+    if (!game) throw new EventError("EVENT_SHARE_NOT_FOUND", "Shared game not found");
     return game;
   }
 
@@ -51,15 +51,15 @@ export class EventShareService {
   ): Promise<void> {
     const access = await this.repository.access(eventId, userId);
     if (!access || access.type !== "PLAY") {
-      throw new AppError(404, "EVENT_NOT_FOUND", "Event not found");
+      throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
     const allowed =
       (await this.canManage(userId, access)) || (!access.inviteOnly && access.confirmedParticipant);
     if (!allowed) {
-      throw new AppError(403, "EVENT_SHARE_FORBIDDEN", "You cannot share this game");
+      throw new EventError("EVENT_SHARE_FORBIDDEN", "You cannot share this game");
     }
     if (options.live && access.status !== "PUBLISHED") {
-      throw new AppError(409, "EVENT_NOT_ACTIVE", "Only an upcoming game can be shared");
+      throw new EventError("EVENT_NOT_ACTIVE", "Only an upcoming game can be shared");
     }
   }
 }
