@@ -12,6 +12,7 @@ import { createPitchDirectionsMemberRouter } from "../../modules/pitch/http/pitc
 import { createCommunityMemberRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesMemberRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createTeamMemberRouter } from "../../modules/teams/http/team.routes.js";
+import { createTeamGameCheckInRouter } from "../../modules/teams/http/team-game-check-in.routes.js";
 import { createTeamGameTacticsRouter } from "../../modules/teams/http/team-game-tactics.routes.js";
 import { createEventShareMemberRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
@@ -104,6 +105,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     ),
   );
   router.use("/teams", createTeamGameTacticsRouter(container.teamGameTacticsService));
+  router.use("/teams", createTeamGameCheckInRouter(container.teamGameCheckInService));
   router.use(
     "/teams",
     createTeamMemberRouter(container.teamService, container.teamIdentityMediaService),
