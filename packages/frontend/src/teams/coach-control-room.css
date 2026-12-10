@@ -177,3 +177,145 @@
     grid-template-columns: 1fr;
   }
 }
+
+.team-manage-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 16px;
+  border: 1px solid var(--teams-line);
+  border-radius: 20px;
+  background: #0c0d0c;
+  color: var(--hooma-on-artwork);
+  box-shadow: var(--app-elevate);
+}
+.team-manage-header .team-manage-header__banner {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.team-manage-header .team-media-banner.is-fallback {
+  background:
+    url("/teams/lineup-stadium.webp") center / cover no-repeat,
+    #0c0d0c;
+}
+.team-manage-header .team-media-banner__overlay {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.35) 0%,
+    rgba(0, 0, 0, 0.62) 45%,
+    rgba(0, 0, 0, 0.92) 100%
+  );
+}
+.team-manage-header__content {
+  display: grid;
+  gap: 14px;
+  padding: 18px 16px 16px;
+}
+.team-manage-header__content :is(h2, p, strong, label, span, li) {
+  color: inherit;
+}
+.team-manage-header .team-manage-header__content .eyebrow {
+  margin: 0;
+  color: inherit;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.team-manage-header h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.1;
+}
+.team-manage-header__team {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.team-manage-header__badge {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 900;
+}
+.team-manage-header__identity {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.team-manage-header__identity strong {
+  font-size: 20px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.team-manage-header__identity ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.team-manage-header__identity li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.team-manage-header label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.team-manage-header__content > * {
+  min-width: 0;
+}
+.team-manage-header .team-manage-header__content select {
+  min-height: 48px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background-color: rgba(0, 0, 0, 0.45);
+  color: var(--hooma-on-artwork);
+  color-scheme: dark;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+.team-manage-header__profile {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--hooma-on-artwork);
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
+}
+.team-manage-header__profile:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+@media (min-width: 700px) {
+  .team-manage-header__content {
+    padding: 22px;
+  }
+  .team-manage-header__badge {
+    width: 88px;
+    height: 88px;
+  }
+  .team-manage-header h2 {
+    font-size: 32px;
+  }
+}
+
+.control-room__grid > .team-matchday {
+  margin: 0;
+}
