@@ -391,6 +391,9 @@ model User {
   teamCapabilityGrants          TeamCapabilityGrant[]          @relation("CapabilityRecipient")
   teamCapabilityGrantsGiven     TeamCapabilityGrant[]          @relation("CapabilityGrantor")
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
+  teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
+  teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
+  teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
   teamChallengeMessages         TeamChallengeMessage[]
   eventsCreated                 Event[]                        @relation("EventCreator")
@@ -898,6 +901,9 @@ model Team {
   challengesSent       TeamChallenge[]                @relation("ChallengeChallenger")
   challengesReceived   TeamChallenge[]                @relation("ChallengeChallenged")
   homeGames            TeamGame[]                     @relation("GameHomeTeam")
+  challengeMessagesSent TeamChallengeMessage[]        @relation("ChallengeMessageSenderTeam")
+  gameParticipants     TeamGameParticipant[]          @relation("TeamGameParticipantTeam")
+  gameFormations       TeamGameFormation[]            @relation("TeamGameFormationTeam")
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherTeam")
@@ -919,6 +925,7 @@ model TeamPlayer {
   team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   lineupSlots TeamLineupSlot[]
+  gameParticipations TeamGameParticipant[]
 
   @@unique([teamId, userId])
   @@index([teamId, active])
@@ -1041,17 +1048,21 @@ model TeamChallengeMessage {
   id           String        @id @default(cuid())
   challengeId  String
   authorUserId String
+  senderTeamId String?
   body         String
   createdAt    DateTime      @default(now())
   challenge    TeamChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   author       User          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  senderTeam   Team?         @relation("ChallengeMessageSenderTeam", fields: [senderTeamId], references: [id], onDelete: SetNull)
 
   @@index([challengeId, createdAt])
 }
 
 model TeamGame {
   id          String         @id @default(cuid())
-  challengeId String         @unique
+  kind        TeamGameKind   @default(CHALLENGE)
+  format      FootballFormat
+  challengeId String?        @unique
   homeTeamId  String
   awayTeamId  String
   scheduledAt DateTime?
@@ -1062,10 +1073,12 @@ model TeamGame {
   status      TeamGameStatus @default(SCHEDULING)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
-  challenge   TeamChallenge  @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  challenge   TeamChallenge? @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   homeTeam    Team           @relation("GameHomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
   awayTeam    Team           @relation("GameAwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
   place       Place?         @relation("TeamGamePlace", fields: [placeId], references: [id], onDelete: Restrict)
+  participants TeamGameParticipant[]
+  formations  TeamGameFormation[]
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])

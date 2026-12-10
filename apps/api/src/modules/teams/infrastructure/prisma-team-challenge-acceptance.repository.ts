@@ -10,6 +10,8 @@ async function ensureGame(tx: Prisma.TransactionClient, challenge: ChallengeRow)
   await tx.teamGame.upsert({
     where: { challengeId: challenge.id },
     create: {
+      kind: "CHALLENGE",
+      format: challenge.format,
       challengeId: challenge.id,
       homeTeamId: challenge.challengerTeamId,
       awayTeamId: challenge.challengedTeamId,
