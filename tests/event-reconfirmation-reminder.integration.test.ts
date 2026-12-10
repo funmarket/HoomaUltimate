@@ -115,3 +115,48 @@ test("reconfirmation reminders flow through the Outbox once, to players still ow
     await db.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });
   }
 });
+
+test("a game rescheduled outside the 24 h window before delivery gets no reminder", async () => {
+  const [creator, player] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const game = await db.event.create({
+    data: {
+      createdByUserId: creator.id,
+      type: "PLAY",
+      title: "Reminder rescheduled",
+      startsAt: new Date(Date.now() + 12 * HOUR),
+      playDetails: {
+        create: {
+          pitchType: "FIVE_A_SIDE",
+          skillLevel: "MIXED",
+          format: "FIVE_V_FIVE",
+          reconfirmationEnabled: true,
+        },
+      },
+    },
+  });
+  try {
+    await db.eventRsvp.create({
+      data: { eventId: game.id, userId: player.id, status: "CONFIRMED" },
+    });
+    assert.equal((await enqueueEventReconfirmationReminders(db)).enqueued, 1);
+    await db.event.update({
+      where: { id: game.id },
+      data: { startsAt: new Date(Date.now() + 72 * HOUR) },
+    });
+    const handler = createEventReconfirmationReminderHandler(db);
+    for (const row of await db.outboxEvent.findMany({
+      where: { topic: EVENT_RECONFIRMATION_REMINDER_TOPIC, aggregateId: game.id },
+    })) {
+      await handler({ id: row.id, topic: row.topic, payload: row.payload } as never);
+    }
+    assert.equal(await db.userNotification.count({ where: { contextId: game.id } }), 0);
+  } finally {
+    await db.outboxEvent.deleteMany({ where: { aggregateId: game.id } });
+    await db.userNotification.deleteMany({ where: { contextId: game.id } });
+    await db.event.deleteMany({ where: { id: game.id } });
+    await db.user.deleteMany({ where: { id: { in: [creator.id, player.id] } } });
+  }
+});

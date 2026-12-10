@@ -1,5 +1,6 @@
 import { eventReconfirmationReminderPayloadSchema } from "@hooma/contracts/events";
 import type { PrismaClient } from "@hooma/database";
+import { eventReconfirmOpensAt } from "@hooma/domain/events";
 import type { OutboxHandler } from "../outbox/outbox.runner.js";
 
 /** Delivers one "Still coming?" notice, re-checking at delivery time that it is still wanted. */
@@ -23,7 +24,8 @@ export function createEventReconfirmationReminderHandler(database: PrismaClient)
       },
     });
     const game = rsvp?.event;
-    // Cancelled, reconfirmed, withdrawn, already started, opted out, or the organiser: nothing to say.
+    const now = new Date();
+    // Cancelled, reconfirmed, withdrawn, started, rescheduled out of the window, opted out, or the organiser: nothing to say.
     if (
       !rsvp ||
       !game ||
@@ -31,7 +33,9 @@ export function createEventReconfirmationReminderHandler(database: PrismaClient)
       rsvp.reconfirmedAt ||
       game.type !== "PLAY" ||
       game.status !== "PUBLISHED" ||
-      game.startsAt <= new Date() ||
+      game.startsAt <= now ||
+      // A game rescheduled later is outside the shared 24 h window again; the sweep re-queues it then.
+      eventReconfirmOpensAt(game.startsAt) > now ||
       game.createdByUserId === userId ||
       !game.playDetails?.reconfirmationEnabled
     ) {
