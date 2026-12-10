@@ -6,6 +6,12 @@ export type EventDirectionsVenue = DirectionsVenue;
 
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
 export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";
+/** One due reconfirmation reminder for one confirmed player of one Play game. */
+export const EVENT_RECONFIRMATION_REMINDER_TOPIC = "event.reconfirmation.reminder-due";
+
+export const eventReconfirmationReminderPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1), userId: z.string().trim().min(1) })
+  .strict();
 
 export const watchMatchLogoCleanupPayloadSchema = z
   .object({

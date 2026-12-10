@@ -19,6 +19,7 @@ import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
 import { DONATION_IMAGE_CLEANUP_TOPIC } from "@hooma/contracts/donations";
 import { FUNDRAISER_COVER_RECONCILE_TOPIC } from "@hooma/contracts/fundraising";
 import {
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
@@ -65,7 +66,8 @@ import {
 } from "./notifications/pitch-booking-lifecycle-notification.js";
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
-import { sendEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
+import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
+import { createEventReconfirmationReminderHandler } from "./notifications/event-reconfirmation-reminder-notification.js";
 import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
 import { createPitchBookingEventCancelHandler } from "./events/pitch-booking-event-cancel.js";
@@ -125,6 +127,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   PITCH_BOOKING_CREATED_TOPIC,
   createPitchBookingCreatedNotificationHandler(database),
+);
+outboxHandlers.set(
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  createEventReconfirmationReminderHandler(database),
 );
 outboxHandlers.set(
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,
@@ -383,8 +389,8 @@ async function runEventReconfirmationReminders(): Promise<void> {
   eventReconfirmationReminderRunning = true;
   eventReconfirmationReminderPromise = (async () => {
     try {
-      const result = await sendEventReconfirmationReminders(database);
-      if (result.reminders > 0) console.log("Event reconfirmation reminders sent", result);
+      const result = await enqueueEventReconfirmationReminders(database);
+      if (result.enqueued > 0) console.log("Event reconfirmation reminders enqueued", result);
     } catch (error) {
       console.error("Event reconfirmation reminders failed", error);
     } finally {

@@ -1,22 +1,25 @@
+import { createHash } from "node:crypto";
+import { EVENT_RECONFIRMATION_REMINDER_TOPIC } from "@hooma/contracts/events";
 import type { PrismaClient } from "@hooma/database";
 import { EVENT_RECONFIRM_OPENS_BEFORE_MS } from "@hooma/domain/events";
 
 const PAGE_SIZE = 500;
 
 /**
- * Reminds confirmed players to reconfirm, once the 24-hour window before kickoff has opened, for
- * Play games whose organiser enabled reconfirmation. One in-app notification per player and game
- * (the dedupe key makes reruns and downtime harmless). It never cancels or penalises anyone.
+ * Finds confirmed players who are due a reconfirmation reminder (an opted-in Play game inside the
+ * shared 24-hour window) and hands each one to the Notifications Outbox. The Outbox event id is a
+ * hash of game and player, so reruns, overlaps and downtime enqueue each reminder at most once; the
+ * notification itself is written by the registered Notifications handler.
  */
-export async function sendEventReconfirmationReminders(
+export async function enqueueEventReconfirmationReminders(
   database: PrismaClient,
   now = new Date(),
-): Promise<{ readonly reminders: number }> {
+): Promise<{ readonly enqueued: number }> {
   if (!Number.isFinite(now.getTime())) {
     throw new RangeError("Reconfirmation reminders require a valid instant");
   }
-  const opensBefore = new Date(now.getTime() + EVENT_RECONFIRM_OPENS_BEFORE_MS);
-  let reminders = 0;
+  const windowEnd = new Date(now.getTime() + EVENT_RECONFIRM_OPENS_BEFORE_MS);
+  let enqueued = 0;
   let cursor: string | undefined;
   for (;;) {
     const page = await database.eventRsvp.findMany({
@@ -26,7 +29,7 @@ export async function sendEventReconfirmationReminders(
         event: {
           type: "PLAY",
           status: "PUBLISHED",
-          startsAt: { gt: now, lte: opensBefore },
+          startsAt: { gt: now, lte: windowEnd },
           playDetails: { reconfirmationEnabled: true },
         },
       },
@@ -42,22 +45,24 @@ export async function sendEventReconfirmationReminders(
     });
     if (page.length === 0) break;
     cursor = page[page.length - 1]!.id;
-    const created = await database.userNotification.createMany({
+    const created = await database.outboxEvent.createMany({
       data: page
         .filter((rsvp) => rsvp.userId !== rsvp.event.createdByUserId)
         .map((rsvp) => ({
-          recipientUserId: rsvp.userId,
-          actorUserId: rsvp.event.createdByUserId,
-          type: "EVENT_RECONFIRMATION_REMINDER" as const,
-          contextType: "EVENT" as const,
-          contextId: rsvp.eventId,
-          dedupeKey: `event-reconfirmation-reminder:${rsvp.eventId}:${rsvp.userId}`,
-          createdAt: now,
+          id: createHash("sha256")
+            .update(
+              JSON.stringify([EVENT_RECONFIRMATION_REMINDER_TOPIC, rsvp.eventId, rsvp.userId]),
+            )
+            .digest("hex"),
+          topic: EVENT_RECONFIRMATION_REMINDER_TOPIC,
+          aggregateType: "Event",
+          aggregateId: rsvp.eventId,
+          payload: { eventId: rsvp.eventId, userId: rsvp.userId },
         })),
       skipDuplicates: true,
     });
-    reminders += created.count;
+    enqueued += created.count;
     if (page.length < PAGE_SIZE) break;
   }
-  return { reminders };
+  return { enqueued };
 }
