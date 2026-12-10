@@ -48,7 +48,8 @@ function recipientHonouringDb(rows: readonly NotificationRow[]) {
     if (where.readAt === null && candidate.readAt !== null) return false;
     const contextFilter = where.contextType as { in?: readonly string[] } | undefined;
     if (contextFilter?.in && !contextFilter.in.includes(candidate.contextType)) return false;
-    return true;
+    const conditions = where.AND as Array<{ type?: { in?: readonly string[] } }> | undefined;
+    return !conditions?.some(({ type }) => type?.in && !type.in.includes(candidate.type));
   }
   return {
     userNotification: {
@@ -110,6 +111,8 @@ test("the repository counts unread rows across all applicable notifications, not
     row({ id: "u1-ride-read", contextType: "RIDE", readAt: new Date("2026-09-18T09:00:00.000Z") }),
     // Not a user-delivered notification context: excluded from both the page and the total.
     row({ id: "u1-team", contextType: "TEAM", readAt: null }),
+    // A newer worker can persist a type an older inbox does not yet support.
+    row({ id: "u1-future", type: "FUTURE_NOTIFICATION_TYPE", contextType: "PITCH_BOOKING" }),
     // Another recipient's unread rows must never influence the caller.
     row({ id: "u2-a", recipientUserId: "user-2", readAt: null }),
     row({ id: "u2-b", recipientUserId: "user-2", readAt: null }),
@@ -124,6 +127,8 @@ test("the repository counts unread rows across all applicable notifications, not
 
   const page = await repository.listForRecipient("user-1", 2);
   assert.equal(page.length, 2);
+  const fullPage = await repository.listForRecipient("user-1", 50);
+  assert.equal(fullPage.some((entry) => entry.id === "u1-future"), false);
   assert.equal(
     page.every((entry) => entry.recipientUserId === "user-1"),
     true,
@@ -150,5 +155,26 @@ test("a recipient with more unread notifications than the page size still gets a
   assert.equal(response.unreadCount, 55);
   assert.ok(
     response.unreadCount > response.items.filter((item) => item.readAt === null).length,
+  );
+});
+
+test("notification cursors are tied to the advertised inbox view and legacy cursors still work", async () => {
+  const rows = Array.from({ length: 60 }, (_, index) => row({ id: `cursor-${index}` }));
+  const repository = new PrismaUserNotificationRepository(recipientHonouringDb(rows) as never);
+  const service = new UserNotificationService(repository);
+
+  const legacy = await service.listForRecipient("user-1");
+  const newer = await service.listForRecipient("user-1", { view: "2" });
+  assert.ok(legacy.nextCursor);
+  assert.ok(newer.nextCursor);
+  await service.listForRecipient("user-1", { cursor: legacy.nextCursor });
+  await service.listForRecipient("user-1", { cursor: newer.nextCursor, view: "2" });
+  await assert.rejects(
+    service.listForRecipient("user-1", { cursor: legacy.nextCursor, view: "2" }),
+    /Invalid notification cursor/,
+  );
+  await assert.rejects(
+    service.listForRecipient("user-1", { cursor: newer.nextCursor }),
+    /Invalid notification cursor/,
   );
 });
