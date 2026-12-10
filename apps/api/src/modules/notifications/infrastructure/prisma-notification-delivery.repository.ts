@@ -1,3 +1,4 @@
+import { TEAM_OFFER_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import {
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   whistleNotificationRequestedSchema,
@@ -24,6 +25,7 @@ const replayTopics = [
 ];
 const observedTopics = [
   ...replayTopics,
+  TEAM_OFFER_NOTIFICATION_TOPIC,
   PITCH_BOOKING_CREATED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
   PITCH_BOOKING_CANCELLED_TOPIC,
