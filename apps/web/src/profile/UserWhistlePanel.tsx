@@ -13,10 +13,12 @@ export function UserWhistlePanel({
   username,
   recipientName,
   compact = false,
+  triggerClassName,
 }: {
   readonly username: string;
   readonly recipientName: string;
   readonly compact?: boolean;
+  readonly triggerClassName?: string | undefined;
 }) {
   const { me, loading } = useAccount();
   const { authenticationHref } = useHoomaFrontend();
@@ -25,7 +27,7 @@ export function UserWhistlePanel({
   if (!me) {
     const href = authenticationHref(`/profile/${encodeURIComponent(username)}`);
     return href ? (
-      <a className="hooma-outline-control" href={href}>
+      <a className={triggerClassName ?? "hooma-outline-control"} href={href}>
         Sign in to Whistle
       </a>
     ) : null;
@@ -36,6 +38,7 @@ export function UserWhistlePanel({
       username={username}
       recipientName={recipientName}
       compact={compact}
+      triggerClassName={triggerClassName}
     />
   );
 }
@@ -44,10 +47,12 @@ function DirectWhistle({
   username,
   recipientName,
   compact,
+  triggerClassName,
 }: {
   username: string;
   recipientName: string;
   compact: boolean;
+  triggerClassName?: string | undefined;
 }) {
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
@@ -72,7 +77,7 @@ function DirectWhistle({
     return (
       <button
         type="button"
-        className="hooma-outline-control hooma-outline-control--primary"
+        className={triggerClassName ?? "hooma-outline-control hooma-outline-control--primary"}
         onClick={() => setOpen(true)}
       >
         Whistle
