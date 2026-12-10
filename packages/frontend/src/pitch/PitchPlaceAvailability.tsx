@@ -31,12 +31,17 @@ export function PitchPlaceAvailability({
   placePhone,
   resources = [],
   timeZone = null,
+  requestedResourceId,
+  onResourceChange,
 }: {
   readonly placeId: string;
   readonly placeName: string;
   readonly placePhone?: string | null;
   readonly resources?: readonly { readonly resourceId: string; readonly name: string }[];
   readonly timeZone?: string | null;
+  /** A field chosen elsewhere on the page (the field cards). */
+  readonly requestedResourceId?: string;
+  readonly onResourceChange?: (resourceId: string) => void;
 }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -97,6 +102,16 @@ export function PitchPlaceAvailability({
   }, [monthData, resourceId]);
   const visibleDayData =
     dayData?.resourceId === resourceId && dayData.date === date ? dayData : null;
+
+  useEffect(() => {
+    if (requestedResourceId && resources.some((item) => item.resourceId === requestedResourceId)) {
+      setResourceId(requestedResourceId);
+    }
+  }, [requestedResourceId, resources]);
+
+  useEffect(() => {
+    if (resourceId) onResourceChange?.(resourceId);
+  }, [onResourceChange, resourceId]);
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -162,6 +177,7 @@ export function PitchPlaceAvailability({
 
   return (
     <section
+      id="pitch-book"
       className="pitch-place-availability"
       aria-labelledby="pitch-place-availability-heading"
     >

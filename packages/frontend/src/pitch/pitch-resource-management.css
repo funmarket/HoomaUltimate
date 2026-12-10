@@ -140,24 +140,6 @@
   font-size: 0.78rem;
   font-weight: 750;
 }
-.pitch-detail-resource-rates {
-  display: grid;
-  gap: 8px;
-  max-width: 640px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pitch-detail-resource-rates li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--app-line);
-  border-radius: 10px;
-  background: var(--app-surface);
-}
 .pitch-resource-form > label,
 .pitch-resource-form__grid label {
   display: grid;
@@ -280,10 +262,6 @@
   .pitch-rate-form__base,
   .pitch-rate-form__rule {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pitch-detail-resource-rates li {
-    flex-direction: column;
   }
 
   .pitch-resource-archive-confirm {

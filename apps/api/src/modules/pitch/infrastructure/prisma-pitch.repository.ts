@@ -39,6 +39,11 @@ const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
     select: {
       id: true,
       name: true,
+      format: true,
+      surfaceType: true,
+      environment: true,
+      floodlit: true,
+      slotDurationMinutes: true,
       baseRateMinor: true,
       currency: true,
       rateRules: { select: { priceMinor: true } },
@@ -81,6 +86,11 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
               ...resource.rateRules.map((rule) => rule.priceMinor),
             ),
             currency: resourceCurrency,
+            format: resource.format,
+            surfaceType: resource.surfaceType,
+            environment: resource.environment,
+            floodlit: resource.floodlit,
+            slotDurationMinutes: resource.slotDurationMinutes,
           },
         ];
   });
