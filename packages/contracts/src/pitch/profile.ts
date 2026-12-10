@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FootballFormatInput } from "../football-format.js";
 import { cashCurrencySchema } from "../money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
@@ -7,6 +8,7 @@ import {
   type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "../places.js";
+import type { PitchResourceEnvironment, PitchResourceSurfaceType } from "./resources.js";
 
 export const pitchCapabilityKindSchema = z.literal("PITCH");
 
@@ -102,6 +104,11 @@ export interface PublicPitch {
       readonly name: string;
       readonly amountMinor: number;
       readonly currency: PitchRentalCurrency;
+      readonly format: FootballFormatInput;
+      readonly surfaceType: PitchResourceSurfaceType;
+      readonly environment: PitchResourceEnvironment;
+      readonly floodlit: boolean;
+      readonly slotDurationMinutes: number;
     }[];
     readonly startingRate: {
       readonly amountMinor: number;

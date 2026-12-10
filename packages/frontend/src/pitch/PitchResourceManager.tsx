@@ -8,6 +8,14 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
+import {
+  PITCH_ENVIRONMENT_OPTIONS,
+  PITCH_FORMAT_OPTIONS,
+  PITCH_SURFACE_OPTIONS,
+  pitchEnvironmentLabel,
+  pitchFormatLabel,
+  pitchSurfaceLabel,
+} from "./pitch-resource-labels";
 import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 
@@ -32,36 +40,6 @@ const EMPTY_FORM: PitchResourceCreateInput = {
   floodlit: false,
   slotDurationMinutes: 60,
 };
-
-const FORMATS = [
-  ["FIVE_V_FIVE", "5 a side"],
-  ["SIX_V_SIX", "6 a side"],
-  ["SEVEN_V_SEVEN", "7 a side"],
-  ["EIGHT_V_EIGHT", "8 a side"],
-  ["NINE_V_NINE", "9 a side"],
-  ["TEN_V_TEN", "10 a side"],
-  ["ELEVEN_V_ELEVEN", "11 a side"],
-] as const;
-
-const SURFACES: readonly [PitchResourceSurfaceType, string][] = [
-  ["ARTIFICIAL_TURF", "Artificial turf"],
-  ["NATURAL_GRASS", "Natural grass"],
-  ["HARD_SURFACE", "Hard surface"],
-  ["OTHER", "Other"],
-];
-
-const ENVIRONMENTS: readonly [PitchResourceEnvironment, string][] = [
-  ["OUTDOOR", "Outdoor"],
-  ["INDOOR", "Indoor"],
-  ["COVERED", "Covered"],
-];
-function formatLabel(value: string): string {
-  return FORMATS.find(([format]) => format === value)?.[1] ?? value;
-}
-
-function optionLabel<T extends string>(options: readonly (readonly [T, string])[], value: T) {
-  return options.find(([key]) => key === value)?.[1] ?? value;
-}
 
 export function PitchResourceManager({
   placeId,
@@ -171,8 +149,8 @@ export function PitchResourceManager({
             <div className="pitch-resource-card__facts">
               <h4>{resource.name}</h4>
               <p>
-                {formatLabel(resource.format)} · {optionLabel(SURFACES, resource.surfaceType)} ·{" "}
-                {optionLabel(ENVIRONMENTS, resource.environment)}
+                {pitchFormatLabel(resource.format)} · {pitchSurfaceLabel(resource.surfaceType)} ·{" "}
+                {pitchEnvironmentLabel(resource.environment)}
               </p>
               <p>
                 {resource.slotDurationMinutes} minute slots ·{" "}
@@ -291,7 +269,7 @@ export function PitchResourceManager({
                   setForm({ ...form, format: event.target.value as typeof form.format })
                 }
               >
-                {FORMATS.map(([value, label]) => (
+                {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -306,7 +284,7 @@ export function PitchResourceManager({
                   setForm({ ...form, surfaceType: event.target.value as PitchResourceSurfaceType })
                 }
               >
-                {SURFACES.map(([value, label]) => (
+                {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -321,7 +299,7 @@ export function PitchResourceManager({
                   setForm({ ...form, environment: event.target.value as PitchResourceEnvironment })
                 }
               >
-                {ENVIRONMENTS.map(([value, label]) => (
+                {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

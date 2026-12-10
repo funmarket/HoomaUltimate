@@ -9,6 +9,7 @@ import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchVenueDirections } from "./PitchVenueDirections";
+import { PitchFieldCards } from "./PitchFieldCards";
 import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -22,6 +23,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [canEditListing, setCanEditListing] = useState(false);
   const claimRequested = new URLSearchParams(window.location.search).get("claim") === "1";
   const [claimOpen, setClaimOpen] = useState(false);
+  const [selectedResourceId, setSelectedResourceId] = useState("");
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -203,19 +205,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             <strong>{rate}</strong>
             <span>{startingRate ? `${startingRate.currency} / hour, starting from` : ""}</span>
           </div>
-          {hasFieldRates ? (
-            <ul className="pitch-detail-resource-rates" aria-label="Hourly rates by field">
-              {fieldRates.map((resourceRate) => (
-                <li key={resourceRate.resourceId}>
-                  <span>{resourceRate.name}</span>
-                  <strong>
-                    From {formatPitchHourlyRate(resourceRate.amountMinor, resourceRate.currency)}{" "}
-                    {resourceRate.currency} / hour
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </header>
       </div>
 
@@ -345,8 +334,23 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </div>
       ) : null}
 
+      {hasFieldRates ? (
+        <div className="hooma-lane--content">
+          <PitchFieldCards
+            fields={fieldRates}
+            selectedResourceId={selectedResourceId}
+            onSelect={(resourceId) => {
+              setSelectedResourceId(resourceId);
+              document.getElementById("pitch-book")?.scrollIntoView({ block: "start" });
+            }}
+          />
+        </div>
+      ) : null}
+
       <div className="hooma-lane--content">
         <PitchPlaceAvailability
+          requestedResourceId={selectedResourceId}
+          onResourceChange={setSelectedResourceId}
           placeId={place.id}
           placeName={place.name}
           placePhone={place.phone ?? null}

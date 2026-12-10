@@ -1,35 +1,19 @@
 import type { FormEvent } from "react";
 import { ChevronDownIcon, FilterIcon } from "../ui/HoomaIcons";
+import {
+  pitchEnvironmentLabel,
+  pitchFormatLabel,
+  pitchSurfaceLabel,
+} from "./pitch-resource-labels";
 import type { PitchSearchFilters } from "./pitch-search-state";
-
-const FORMAT_LABELS: Record<string, string> = {
-  FIVE_V_FIVE: "5 a side",
-  SIX_V_SIX: "6 a side",
-  SEVEN_V_SEVEN: "7 a side",
-  EIGHT_V_EIGHT: "8 a side",
-  NINE_V_NINE: "9 a side",
-  TEN_V_TEN: "10 a side",
-  ELEVEN_V_ELEVEN: "11 a side",
-};
-const SURFACE_LABELS: Record<string, string> = {
-  ARTIFICIAL_TURF: "Artificial turf",
-  NATURAL_GRASS: "Natural grass",
-  HARD_SURFACE: "Hard surface",
-  OTHER: "Other surface",
-};
-const ENVIRONMENT_LABELS: Record<string, string> = {
-  OUTDOOR: "Outdoor",
-  INDOOR: "Indoor",
-  COVERED: "Covered",
-};
 
 /** Compact description of the optional filters in force; empty when only the date applies. */
 export function pitchSearchSummary(filters: PitchSearchFilters): string {
   const optional = [
     filters.q,
-    filters.format ? FORMAT_LABELS[filters.format] : undefined,
-    filters.surfaceType ? SURFACE_LABELS[filters.surfaceType] : undefined,
-    filters.environment ? ENVIRONMENT_LABELS[filters.environment] : undefined,
+    filters.format ? pitchFormatLabel(filters.format) : undefined,
+    filters.surfaceType ? pitchSurfaceLabel(filters.surfaceType) : undefined,
+    filters.environment ? pitchEnvironmentLabel(filters.environment) : undefined,
     filters.fromTime && filters.toTime ? `${filters.fromTime}–${filters.toTime}` : undefined,
   ].filter((part): part is string => Boolean(part));
   return optional.length ? [filters.date, ...optional].join(" · ") : "";
