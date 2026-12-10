@@ -373,7 +373,11 @@ test("Team lifecycle includes resumable lineup drafts, publish privacy, and scop
         message: "Friday?",
       }),
     });
-    assert.equal(unreadyChallenge.status, 409, "an unready challenger Team cannot create a Challenge");
+    assert.equal(
+      unreadyChallenge.status,
+      409,
+      "an unready challenger Team cannot create a Challenge",
+    );
     await makeTeamMatchReady(db, teamOne.id, founder.userId);
 
     const challengeResponse = await fetch(`${base}/api/v1/teams/challenges`, {
