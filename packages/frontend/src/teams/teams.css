@@ -629,3 +629,45 @@
   justify-content: center;
   width: 100%;
 }
+
+/* Matchday sections: phone-first, single column, 44px touch targets. */
+.team-matchday {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 16px 0;
+}
+.team-matchday__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.team-matchday__squad {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-matchday__squad li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.team-matchday__squad li[data-voided="true"] {
+  opacity: 0.6;
+}
+.team-matchday button,
+.team-matchday select,
+.team-matchday input {
+  min-height: 44px;
+  max-width: 100%;
+}
+.team-matchday__proposal {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

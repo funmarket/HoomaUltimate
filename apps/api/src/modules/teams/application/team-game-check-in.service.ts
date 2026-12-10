@@ -46,19 +46,24 @@ export class TeamGameCheckInService {
     return { checkedIn: true, checkedInAt: record.checkedInAt.toISOString() };
   }
 
-  /** Attendance for members of either side; the squad is already visible to them. */
+  /** Attendance for members of either side and for squad participants, guests included. */
   async attendance(userId: string, gameId: string) {
     const game = await this.requireGame(gameId);
-    const [home, away] = await Promise.all([
+    const [home, away, inSquad] = await Promise.all([
       this.access.canViewTeam(userId, game.homeTeamId),
       this.access.canViewTeam(userId, game.awayTeamId),
+      this.repository.isActiveParticipant(gameId, userId),
     ]);
-    if (!home && !away) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!home && !away && !inSquad)
+      throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const { opensAt, denial } = evaluateCheckIn(game, this.now());
+    const checkedInUserIds = await this.repository.listCheckedInUserIds(gameId);
     return {
       opensAt: opensAt?.toISOString() ?? null,
       open: denial === null,
-      checkedInUserIds: await this.repository.listCheckedInUserIds(gameId),
+      eligible: inSquad,
+      checkedIn: checkedInUserIds.includes(userId),
+      checkedInUserIds,
     };
   }
 
