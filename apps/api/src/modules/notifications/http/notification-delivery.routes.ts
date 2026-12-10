@@ -10,7 +10,7 @@ const eventIdSchema = z.string().min(1).max(128);
 
 export function createNotificationDeliveryRouter(
   authorizer: Pick<PlatformAdminAuthorizer, "requirePlatformAdmin">,
-  delivery: Pick<PrismaNotificationDeliveryRepository, "failures" | "replay">,
+  delivery: Pick<PrismaNotificationDeliveryRepository, "failures" | "status" | "replay">,
 ): Router {
   const router = Router();
   router.use((_request, response, next) => {
@@ -22,6 +22,13 @@ export function createNotificationDeliveryRouter(
     asyncHandler(async (request, response) => {
       await authorizer.requirePlatformAdmin(getAuth(request).userId);
       response.json({ items: await delivery.failures() });
+    }),
+  );
+  router.get(
+    "/status",
+    asyncHandler(async (request, response) => {
+      await authorizer.requirePlatformAdmin(getAuth(request).userId);
+      response.json(await delivery.status());
     }),
   );
   router.post(

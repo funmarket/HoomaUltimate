@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { NotificationListQuery } from "@hooma/contracts/notifications";
+import {
+  notificationActionHref,
+  type NotificationListQuery,
+  type UserNotificationItem,
+  type UserNotificationPage,
+} from "@hooma/contracts/notifications";
 import { UserNotificationError } from "../domain/user-notification-error.js";
 import { moderationNotificationType } from "@hooma/contracts/moderation-notification";
 import type {
@@ -32,27 +37,7 @@ function strikeNumber(type: UserNotificationRecord["type"]): number | null {
   return null;
 }
 
-function actionHref(record: UserNotificationRecord): string | null {
-  if (
-    (record.type === "PITCH_BOOKING_CREATED" ||
-      record.type === "PITCH_BOOKING_CANCELLED" ||
-      record.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") &&
-    record.contextType === "PITCH_BOOKING" &&
-    /^[A-Za-z0-9_-]+$/.test(record.contextId)
-  ) {
-    return `/pitch/bookings/${encodeURIComponent(record.contextId)}`;
-  }
-  if (
-    record.type === "PITCH_SLOT_AVAILABLE" &&
-    record.contextType === "PITCH_AVAILABILITY" &&
-    /^[A-Za-z0-9_-]+$/.test(record.contextId)
-  ) {
-    return `/pitch/${encodeURIComponent(record.contextId)}`;
-  }
-  return null;
-}
-
-function serialize(record: UserNotificationRecord) {
+function serialize(record: UserNotificationRecord): UserNotificationItem {
   return {
     id: record.id,
     recipientUserId: record.recipientUserId,
@@ -62,7 +47,7 @@ function serialize(record: UserNotificationRecord) {
     ...(record.type === "DIRECT_USER_WHISTLE" || record.type === "RIDE_WHISTLE"
       ? {}
       : { contextId: record.contextId }),
-    actionHref: actionHref(record),
+    actionHref: notificationActionHref(record.type, record.contextType, record.contextId),
     sanctionId: record.sanctionId,
     strikeNumber: strikeNumber(record.type),
     expiresAt: record.expiresAt ? record.expiresAt.toISOString() : null,
@@ -148,7 +133,10 @@ export class UserNotificationService {
     }
   }
 
-  async listForRecipient(recipientUserId: string, query: NotificationListQuery = {}) {
+  async listForRecipient(
+    recipientUserId: string,
+    query: NotificationListQuery = {},
+  ): Promise<UserNotificationPage> {
     const limit = 50;
     const before = query.cursor ? decodeCursor(query.cursor) : undefined;
     const [rows, unreadCount] = await Promise.all([
