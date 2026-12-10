@@ -272,6 +272,25 @@ export function createEventMemberRouter(
     ),
   );
   router.get(
+    "/:eventId/attendance",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.attendance(getAuth(request).userId, String(request.params.eventId)),
+      ),
+    ),
+  );
+  const noShowRoute = (action: "markNoShow" | "clearNoShow") =>
+    asyncHandler(async (request, response) => {
+      await service[action](
+        getAuth(request).userId,
+        String(request.params.eventId),
+        String(request.params.userId),
+      );
+      response.status(204).end();
+    });
+  router.put("/:eventId/attendance/:userId/no-show", noShowRoute("markNoShow"));
+  router.delete("/:eventId/attendance/:userId/no-show", noShowRoute("clearNoShow"));
+  router.get(
     "/:eventId/formations",
     asyncHandler(async (request, response) =>
       response.json(
