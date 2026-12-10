@@ -10,6 +10,8 @@ import type {
   EventOpenPlayListInput,
   EventPublicListInput,
   EventRepository,
+  NoShowClearOutcome,
+  NoShowOutcome,
 } from "../application/event.repository.js";
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
@@ -148,6 +150,7 @@ export class PrismaEventRepository implements EventRepository {
         createdByUserId: true,
         status: true,
         startsAt: true,
+        endsAt: true,
         entryFeeMinor: true,
         playDetails: { select: { visibility: true, format: true } },
       },
@@ -160,6 +163,7 @@ export class PrismaEventRepository implements EventRepository {
       createdByUserId: event.createdByUserId,
       status: event.status,
       startsAt: event.startsAt,
+      endsAt: event.endsAt,
       entryFeeMinor: event.entryFeeMinor,
       playVisibility: event.playDetails?.visibility ?? null,
       playFormat: event.playDetails?.format ?? null,
@@ -232,6 +236,56 @@ export class PrismaEventRepository implements EventRepository {
       status: row.status as "CONFIRMED" | "ATTENDED",
       presentation: row.user.presentation,
     }));
+  }
+
+  async attendanceRoster(eventId: string) {
+    const rows = await this.db.eventRsvp.findMany({
+      where: { eventId, status: { in: ["CONFIRMED", "ATTENDED", "NO_SHOW"] } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        userId: true,
+        status: true,
+        user: {
+          select: {
+            presentation: { select: { displayName: true, username: true, photoUrl: true } },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      userId: row.userId,
+      status: row.status as "CONFIRMED" | "ATTENDED" | "NO_SHOW",
+      presentation: row.user.presentation,
+    }));
+  }
+
+  async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (!rsvp) return "NOT_ELIGIBLE";
+      if (rsvp.status === "ATTENDED") return "ATTENDED";
+      if (rsvp.status === "NO_SHOW") return "ALREADY_MARKED";
+      if (rsvp.status !== "CONFIRMED") return "NOT_ELIGIBLE";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "NO_SHOW" } });
+      return "MARKED";
+    });
+  }
+
+  async clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (!rsvp || rsvp.status !== "NO_SHOW") return "NOT_MARKED";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "CONFIRMED" } });
+      return "CLEARED";
+    });
   }
 
   async create(userId: string, input: EventCreateInput) {
@@ -522,7 +576,7 @@ export class PrismaEventRepository implements EventRepository {
       const existing = await tx.eventRsvp.findUnique({
         where: { eventId_userId: { eventId, userId } },
       });
-      if (!existing || existing.status === "CANCELLED")
+      if (!existing || existing.status === "CANCELLED" || existing.status === "NO_SHOW")
         return { cancelled: false, promotedUserId: null };
       if (existing.status === "ATTENDED") throw new Error("RSVP_ALREADY_ATTENDED");
       await tx.eventRsvp.update({
@@ -743,29 +797,32 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async canViewMemberContent(eventId: string, userId: string): Promise<boolean> {
-    return Boolean(
-      await this.db.event.findFirst({
-        where: {
-          id: eventId,
-          OR: [
-            { createdByUserId: userId },
-            {
-              community: {
-                is: {
-                  memberships: {
-                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                  },
+    return (await this.whistleContexts(userId, [eventId])).length !== 0;
+  }
+
+  whistleContexts(userId: string, ids?: string[], publishedOnly = false) {
+    return this.db.event.findMany({
+      where: {
+        ...(ids ? { id: { in: ids } } : {}),
+        ...(publishedOnly ? { status: "PUBLISHED" } : {}),
+        OR: [
+          { createdByUserId: userId },
+          {
+            community: {
+              is: {
+                memberships: {
+                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
                 },
               },
             },
-            {
-              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
-            },
-          ],
-        },
-        select: { id: true },
-      }),
-    );
+          },
+          {
+            rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+          },
+        ],
+      },
+      select: { id: true, title: true, type: true, status: true },
+    });
   }
 
   listFormations(eventId: string, includeDrafts: boolean) {
@@ -903,6 +960,8 @@ async function joinEvent(
     where: { eventId_userId: { eventId, userId } },
     select: { status: true },
   });
+  // An organiser-recorded no-show stays until the organiser corrects it; the player cannot rejoin over it.
+  if (existing?.status === "NO_SHOW") throw new Error("EVENT_NOT_ACTIVE");
   if (existing?.status === "CONFIRMED" || existing?.status === "ATTENDED") {
     return { status: "CONFIRMED" };
   }

@@ -83,7 +83,7 @@ test("Team lineup management uses TeamPlayer identity and resumable current stat
 
   assert.match(manager, /api\s*\.\s*currentLineup\(team\.id\)/);
   assert.match(manager, /api\s*\.\s*saveCurrentLineup\(team\.id, input\)/);
-  assert.match(manager, /\[api, team\.id, team\.name\]/);
+  assert.match(manager, /\[api, team\.id, team\.name, loadAttempt\]/);
   assert.match(manager, /let active = true/);
   assert.match(manager, /if \(!active\) return/);
   assert.match(manager, /teamPlayerId/);

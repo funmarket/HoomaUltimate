@@ -1,3 +1,4 @@
+import { detectDeviceTimezone } from "../packages/frontend/src/time/device-timezone.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -84,6 +85,12 @@ test("shared transport handles JSON and binary responses", async () => {
     const blobHeaders = new Headers(calls[2]?.init?.headers);
     const errorHeaders = new Headers(calls[3]?.init?.headers);
 
+    const zone = detectDeviceTimezone();
+    assert.equal(
+      jsonHeaders.get("X-Hooma-Time-Zone"),
+      zone.kind === "detected" ? zone.timezone : null,
+    );
+    assert.equal(uploadHeaders.get("X-Hooma-Time-Zone"), jsonHeaders.get("X-Hooma-Time-Zone"));
     assert.equal(jsonHeaders.get("content-type"), "application/json");
     assert.equal(calls[1]?.init?.body, binaryBody);
     assert.equal(uploadHeaders.get("content-type"), "image/webp");

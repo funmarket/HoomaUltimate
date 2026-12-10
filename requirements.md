@@ -641,6 +641,8 @@ Coach must be able to perform the real authorized Team-management lifecycle, inc
 
 The management surface is **Coach Control Room**, never Admin Dashboard.
 
+Team management pages (settings, lineup, Coach Control Room) read the Team through the authenticated management read (`GET /api/v1/teams/:teamId/control`), authorized server-side for the Team's direct responsibility holders, Community Founder/Coach and Platform Admin. It does not use the public Team read, so a Team in a private Community stays manageable while remaining outside public discovery. A failed current-lineup read blocks the lineup board with a retry instead of offering an empty, writable board. A Team's badge and banner for its members (active players, managers and Platform Admin) are delivered through the authenticated `GET /api/v1/teams/:teamId/identity/:slot/content` (same authorization as the management read, same canonical Global Media object); the public image route keeps hiding private-Community Teams. Member reads (`mine`, `managed`, `control`) return that authenticated image path, while public reads keep the public path, so each image is requested once.
+
 ## 8.5 Assistant capabilities
 
 Assistant authority is explicit and granular.
@@ -712,6 +714,8 @@ Core Play/Event requirements include:
 - eventual Replay integration when Replay is implemented.
 
 Play match visibility is owned by `PlayEventDetails.visibility`, not by the parent Community. `OPEN` Play matches are discoverable and viewable by authenticated HOOMA accounts, including when linked to a `PRIVATE` Community. `PRIVATE` Play matches are hidden from unrelated accounts and direct IDs must not bypass that policy. Creator, authorized manager, active participant and pending/accepted invitee access remains valid for Play lifecycle actions where the Play/Event policy grants it. Seeing or joining an OPEN Play match does not grant Community membership or private Community content access.
+
+Play attendance (owner-approved rules, 9 December 2026): from the end of a Play game until 24 hours later, its creator and the Community coaches authorized for that Community game may record a confirmed player who did not check in as a **no-show**, and may correct a mistaken no-show within the same window. A player who checked in (`ATTENDED`) can never be classified as a no-show, waitlisted or cancelled players are not eligible, and a recorded no-show cannot be erased by the player cancelling or rejoining. A no-show is a private organizer record: no automatic sanction, no public rating or negative reputation, and it is separate from the Pitch booker no-show warning. A cancellation less than 3 hours before kickoff is the late-cancellation threshold reserved for the later reliability read model.
 
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
@@ -1318,6 +1322,11 @@ For `USER_DIRECT`:
 
 ## 21.6 Notifications
 
+The shared Web/Telegram inbox uses one typed list, read and action response contract. The client
+validates responses before applying unread state or opening a destination. Only supported Pitch
+destinations can be followed directly. Whistle notices omit the conversation identifier from the
+inbox and use the authorized Whistle action endpoint to resolve the conversation on demand.
+
 Existing USER_DIRECT and legacy RIDE Whistle notification intent commits in the same PostgreSQL transaction as Whistle metadata and the global quota check. The canonical Outbox Worker delivers the intent using the existing recipient/type/whistleId notification uniqueness key, retries failures and preserves read state on replay. No message body enters the intent. Delivery failure must not turn a committed send into an application failure or delete its Redis body. Product Owner decision (8 December 2026; D11/D14 target, implementation and release pending): private RIDE_PARTICIPATION (Offer-seat coordination) remains notification-silent. Private RIDE_REQUEST_RESPONSE Whistles notify only the live authorized counterpart. For an OPEN public Request, eligible drivers may post to the owner, and the owner may reply to distinct currently eligible drivers who authored a Whistle in that Request conversation during the current UTC session. No self-notice, unrelated recipients, historical fanout or Community-wide broadcast. Revalidate authorization at send, delivery and conversation opening; keep public Request ID and private accepted-response ID distinct. Reuse RIDE_WHISTLE, canonical metadata-only Outbox and existing dedup/read-state semantics; an additive notification-context enum change requires governed migration acceptance. No body, private coordinates, address or consent-protected content in notifications. UTC Whistle expiry never closes an otherwise live accepted Ride.
 
 Redis and PostgreSQL are not a distributed transaction. Redis body storage precedes the PostgreSQL transaction; a failed or ambiguously acknowledged transaction may leave an unreferenced TTL-bound body, which is retained rather than risking deletion of committed content. Confirmed quota refusal can remove its uncommitted body. Redis loss after commit can leave metadata/quota/notification intent without a readable body; feeds omit missing bodies with no durable fallback. A lost HTTP response or commit acknowledgement remains an ambiguous send outcome; this milestone adds no client-send idempotency contract or automatic POST replay. Delayed notification delivery retains the original event timestamp and recipient even if the transient body has expired; no body is reconstructed or its UTC expiry extended.
@@ -1325,6 +1334,11 @@ Redis and PostgreSQL are not a distributed transaction. Redis body storage prece
 N02 keeps the shared bell scoped to the canonical signed-in User identity through the existing shell key; the `UserNotificationControl` interface stays unchanged. Opening the bell refreshes immediately through the existing coalesced list load. The existing poll, visible-tab refresh and manual refresh cannot overlap for one control instance. The server unread total remains authoritative: a successful mark-read is reflected locally at most once and then refreshed from the server; a list response started before that mutation is discarded and reloaded. Failed actions and refreshes preserve the last known state and expose retry. Repeated mark-read and password-recovery actions cannot issue duplicate requests while pending or after success. Account switches remount the control, and stale list, mark-read and recovery completions are ignored; a stale mark-read cannot trigger navigation. Every successful recovery-code read invalidates older list responses, even when the notice was already read and no local unread decrement applies. Account generation is rechecked immediately before navigation after mark-read. N02 does not alter recovery-code lifetime or presentation. N03 keeps at most one returned plaintext recovery code in ephemeral bell state. Closing the bell, hiding the document, page hide, leaving Telegram runtime, account change or unmount clears the presentation; the server-returned expiry removes plaintext even while the bell stays open. A response from a previous presentation cannot restore the secret. Clearing a displayed code preserves successful-action deduplication and does not automatically issue a replacement; the user is directed to start a new recovery request if needed. Identity retains all challenge issuance, validity and single-use reset authority. Recovery failures use generic, non-secret UI copy.
 
 The shared Web/Telegram inbox resolves its recipient from authenticated canonical User identity.
+Clients may advertise the inbox contract version they support. The list, unread total and read
+operations use that same view. Requests without a version use the original view, and an older
+server returns only the types it knows when a newer client connects. A pagination cursor is valid
+only in the view that issued it. Producer releases that add inbox types must preserve older views.
+
 Inbox list and read responses are private and must not be cached. Marking a notice read applies
 the same recipient, supported-context and password-recovery expiry rules as listing it. Foreign,
 unknown, unsupported-context and expired recovery notices return the same not-found result.
@@ -1332,6 +1346,11 @@ Repeated reads of an accessible notice succeed without changing its original rea
 Sanction expiry describes the sanction and does not hide its historical notification.
 
 Identity sanction issuance and clearing commit the moderation state change, its existing audit record, and a metadata-only moderation notification intent in the same PostgreSQL transaction. The canonical Outbox Worker retries delivery and upserts by the existing recipient/type/sanction identity; replay preserves read state. Notification delivery failure never rolls back or misreports a committed moderation action. Existing sanction authority, effects, target recipient, and notification type policy remain unchanged. Outbox payloads do not copy moderation reasons or free-form notes.
+
+Platform Admin delivery diagnostics use metadata from the existing Outbox. Diagnostics show how long
+the oldest due pending notification has waited, scheduled retries and terminal failures for existing
+Whistle, moderation and Pitch notification topics. Responses omit payloads and raw errors. Audited
+replay remains limited to Whistle and moderation events that pass their existing eligibility checks.
 
 A durable notification may indicate that a Whistle exists, for example “Youssef sent you a Whistle,” but must never contain the Whistle body.
 

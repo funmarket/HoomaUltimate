@@ -346,6 +346,26 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - The existing Worker delivers moderation intents through the canonical Outbox retry/deduplication path and existing `(recipientUserId,type,sanctionId)` uniqueness. Replay preserves notification read state. Free-form sanction/clear reasons are excluded from payloads.
 - Exact-head CI, independent review, merge approval and post-merge deployment verification remain release gates. This milestone does not change sanction policy, audience, Maps, Drive, Pitch mechanics, or future approved Notifications/Whistle UX milestones.
 
+## Global Notifications N06 — shared inbox response and action contract
+
+- Shared response schemas preserve existing inbox fields and pagination, validate read acknowledgements
+  and reject malformed actions before they can affect navigation or unread state.
+- Pitch destination rules are shared across the API and client. Whistle conversation identity remains
+  available only through the authorized action endpoint.
+
+## Global Notifications — inbox compatibility across releases
+
+- The inbox gates types by the client-advertised contract view. Older clients use the original
+  view and keep working when later domain releases add notice types. List, unread count, read and
+  read-all use the same selection, and cursors stay within their issuing view.
+
+## Global Notifications N10 — Outbox delivery diagnostics
+
+- Platform Admin can inspect due-queue wait, scheduled retries and terminal failures for existing
+  notification topics, including Pitch. Diagnostics use bounded metadata reads without exposing
+  Outbox payloads or raw errors. Whistle and moderation keep their existing audited replay,
+  and Pitch diagnostics are read-only.
+
 ## Drive PR-A — Active Ride continuity
 
 - After a driver is accepted, the owner and the selected driver now have a direct path back to the Ride: an "Active Rides" section first in My Rides, a compact participant-only "Your Ride" row at the top of Community HOOMA NOW (with an "Open Ride" link to the existing Ride detail, which already renders the private coordination card and Whistle), an "Open Ride" link on the accepted response in the owner panel, and "ACTIVE RIDE" instead of raw `MATCHED` on My Requests.
@@ -408,3 +428,6 @@ Zero-tolerance audit corrections (same PR): the public Community feed is the onl
 - Initial profile Device GPS permission wiring: one shared optional control is used by Web registration and Telegram account activation. It observes existing grants via the original permission hook without GPS, requests the browser/OS permission only on an explicit action, handles denial/revocation/retry and cancels pending work on unmount. It emits no point, account field, persistent preference or sharing consent; account creation remains independent of permission and GPS availability. The original hook now accepts an uninitialized screen session without subscribing. Focused session/permission and Drive-journey coverage totals 65 passing checks; frontend build, Web typecheck and changed-source lint pass. Rendered Web registration and Telegram activation components passed 28 phone/theme checks (320–430 CSS px, Graphite/Light), including denial, grant, revocation, 48px actions, uninterrupted account submission and unchanged credential-only/empty account payloads. These are controlled browser/transport fixtures, not physical OS prompts, hosted signup or Telegram WebView acceptance.
 
 - Teams accepted-match journey (T01): the existing saved TeamGame now opens on a Teams-owned match page from Teams Games and Coach Control `Open` for both authorized coaching sides, repairing the previously dead `/teams/challenges/:id` link. Frontend-only over the existing game, challenge and leader-message endpoints; no schema, readiness, lineup-persistence or TeamChallengeMessage change. Match-specific lineups (G1) and readiness enforcement (G2) remain separate, undecided work.
+- Teams management reads (T03/T04): Team Edit, Lineup and Coach Control now read the Team through one authenticated management read that reuses the Team detail projection and the existing managed-Team filter (Platform Admin allowed), so private-Community Teams are manageable; the redundant managed-list pre-check was removed. A failed current-lineup read now blocks the lineup board with Try again instead of leaving an overwritable empty board. No schema, migration or public-read change. Managers also get their private-Community Team's badge/banner through an authenticated content route reusing the management authorization and the existing media read path, loaded as revocable blob URLs on the Teams page; covered by a real-PostgreSQL integration test (manager allowed, stranger and public denied).
+- Team member images (T06): active players join managers in reading their Team's badge/banner through the authenticated image route; member Team reads return that path and public reads keep the public one, so private-Community Team images load once with no duplicate public attempt. Frontend loads them as revocable blob URLs. No schema change.
+- Play attendance G4a (Events): the creator and authorized Community coaches record confirmed, not-attended players as `NO_SHOW` from the end of the game for 24 hours (`PUT|DELETE /api/v1/events/:eventId/attendance/:userId/no-show`, 204; `GET /api/v1/events/:eventId/attendance` for the organiser roster and window), using existing `EventRsvp.status` (no schema change) and the existing `requireManage` authorization. `ATTENDED` is protected, a mistaken no-show is correctable in the same window, and the player cannot cancel or rejoin over a recorded no-show. No sanction, public rating or Pitch yellow-card link. Backend only: the organiser control belongs in the roster/check-in UI coordinated with the Play recovery. Focused unit and real-PostgreSQL tests added. Audit rows for the correction and the late-cancel read model remain later G4 work.

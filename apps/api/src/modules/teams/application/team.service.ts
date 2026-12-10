@@ -33,6 +33,20 @@ export class TeamService {
     return team;
   }
 
+  async managedDetail(userId: string, teamId: string) {
+    const anyTeam = await this.platformAdmin.isPlatformAdmin(userId);
+    const team = await this.repository.getManaged(teamId, userId, anyTeam);
+    if (!team) throw new AppError(404, "TEAM_NOT_FOUND", "Team not found");
+    return team;
+  }
+
+  /** Players and managers (and Platform Admin) may read the Team's own images, private Community included. */
+  async assertCanViewTeamMedia(userId: string, teamId: string): Promise<void> {
+    const anyTeam = await this.platformAdmin.isPlatformAdmin(userId);
+    if (!(await this.repository.isMember(teamId, userId, anyTeam)))
+      throw new AppError(404, "TEAM_NOT_FOUND", "Team not found");
+  }
+
   myTeams(userId: string) {
     return this.repository.listMine(userId);
   }

@@ -1,3 +1,4 @@
+import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
 import { lazy, Suspense, useMemo } from "react";
 import {
   BrowserRouter,
@@ -356,6 +357,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin/*" element={<AdminApp />} />

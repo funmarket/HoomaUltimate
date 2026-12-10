@@ -40,14 +40,13 @@ export class RedisWhistleStore implements WhistleTransientStore {
     }
   }
 
-  async putBody(whistleId: string, body: string, expiresInMilliseconds: number): Promise<void> {
-    const ttl = Math.max(1, Math.floor(expiresInMilliseconds));
+  async putBody(whistleId: string, body: string, expiresAt: Date): Promise<void> {
     const result = await this.command([
       "SET",
       this.bodyKey(whistleId),
       body,
-      "PX",
-      String(ttl),
+      "PXAT",
+      String(expiresAt.getTime()),
       "NX",
     ]);
     if (result !== "OK") {

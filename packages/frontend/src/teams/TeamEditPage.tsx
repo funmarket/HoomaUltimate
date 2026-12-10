@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { TeamControlDetail } from "../api";
 import { useHoomaFrontend } from "../context";
+import { isTeamMediaRoute } from "./use-managed-team-images";
 
 function externalTeamMediaUrl(value: string | null): string {
-  return value?.startsWith("/api/public/v1/teams/") ? "" : (value ?? "");
+  return isTeamMediaRoute(value) ? "" : (value ?? "");
 }
 
 type TeamEditPageProps = {
@@ -30,14 +31,9 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     setNotice("");
     setTeam(null);
 
-    void Promise.all([api.teams.managed(), api.teams.publicDetail(teamId), api.identity.me()])
-      .then(([managedTeams, detail, identity]) => {
+    void Promise.all([api.teams.controlDetail(teamId), api.identity.me()])
+      .then(([detail, identity]) => {
         if (!active) return;
-        const isPlatformAdmin = identity.platformRoles.includes("PLATFORM_ADMIN");
-        if (!isPlatformAdmin && !managedTeams.some((candidate) => candidate.id === teamId)) {
-          setError("You do not currently manage this Team.");
-          return;
-        }
         setMe(identity);
         setTeam(detail);
       })
@@ -73,13 +69,13 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         city: String(data.get("city")).trim() || null,
         houma: String(data.get("houma")).trim() || null,
         badgeUrl:
-          team.badgeUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.badgeUrl) &&
           !badgeUrl &&
           !(badgeFile instanceof File && badgeFile.size)
             ? undefined
             : badgeUrl || null,
         bannerUrl:
-          team.bannerUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.bannerUrl) &&
           !bannerUrl &&
           !(bannerFile instanceof File && bannerFile.size)
             ? undefined
@@ -89,7 +85,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         await api.teams.uploadIdentity(team.id, "badge", badgeFile);
       if (bannerFile instanceof File && bannerFile.size)
         await api.teams.uploadIdentity(team.id, "banner", bannerFile);
-      const refreshed = await api.teams.publicDetail(team.id);
+      const refreshed = await api.teams.controlDetail(team.id);
       setTeam(refreshed);
       setNotice("Team settings saved.");
     } catch (reason) {

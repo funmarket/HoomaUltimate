@@ -50,14 +50,14 @@ export function createProfileApi(transport: HoomaTransport) {
         transport,
         whistleListPath(`/api/v1/whistles/users/${encodeURIComponent(username)}`, cursor),
       ),
-    sendDirectWhistle: (username: string, body: string) =>
+    sendDirectWhistle: (username: string, body: string, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/users/${encodeURIComponent(username)}`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, notificationId }),
       }),
   };
 }

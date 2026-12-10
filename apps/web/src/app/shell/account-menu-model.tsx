@@ -18,6 +18,7 @@ export interface AccountMenuModelInput {
   readonly hasPlatformControlAccess: boolean;
   readonly onCoachControlRoom: () => void;
   readonly onSettings: () => void;
+  readonly onWhistleBoard?: () => void;
   readonly onPlatformControlRoom: () => void;
 }
 
@@ -46,6 +47,17 @@ export function buildAccountMenuSections(
     id: "account",
     label: "Account",
     items: [
+      ...(input.onWhistleBoard
+        ? [
+            {
+              id: "my-whistle-board",
+              title: "My Whistle Board",
+              subtitle: "Your active conversations",
+              icon: <AccountMenuWhistleIcon />,
+              onSelect: input.onWhistleBoard,
+            },
+          ]
+        : []),
       {
         id: "settings-security",
         title: "Settings & Security",

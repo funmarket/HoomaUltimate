@@ -139,7 +139,7 @@ test("Direct Gamer Whistle stays on the shared Whistle engine with server-derive
   assert.match(whistleService, /createAuthorized/);
   assert.match(whistleService, /DAILY_LIMIT = 11/);
   assert.match(whistleService, /graphemes > 33/);
-  assert.match(whistleService, /nextUtcMidnight/);
+  assert.match(whistleService, /nextLocalMidnight/);
 
   assert.match(whistleRoutes, /"\/gamers\/:profileId"/);
   assert.doesNotMatch(whistleRoutes, /contextSchema = z\.enum\(\[[^\]]*GAMER_DIRECT/s);
