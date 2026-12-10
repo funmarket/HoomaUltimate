@@ -18,15 +18,18 @@ test("Pitch discovery keeps navigation outside the page body and exposes only Ad
   assert.doesNotMatch(page, /className="pitch-actions"/);
 });
 
-test("Pitch detail follows the shared Place detail composition", () => {
+test("Pitch detail keeps the unified contact card above media and About below it", () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
   assert.match(detail, /<PlaceGallery place=\{place\} \/>/);
-  assert.match(detail, /className="place-info-grid pitch-info-grid"/);
-  assert.match(detail, />Address</);
-  assert.match(detail, />Houma</);
-  assert.match(detail, />Contact</);
-  assert.match(detail, />About</);
+  const contact = detail.indexOf('className="pitch-contact-card"');
+  const gallery = detail.indexOf("<PlaceGallery");
+  const about = detail.indexOf('className="pitch-detail-about"');
+  assert.ok(contact >= 0 && contact < gallery && gallery < about);
+  assert.match(detail, /Address\s*<\/h2>/);
+  assert.match(detail, />HOOMA:<\/strong>/);
+  assert.match(detail, /className="pitch-contact-card__phone"/);
+  assert.match(detail, /About\s*<\/h2>/);
   assert.match(detail, /View on map/);
   // The public price comes only from field pricing, never the legacy venue-wide rate.
   assert.match(
@@ -59,5 +62,5 @@ test("Pitch detail uses Add a Pitch wording and dark outlined primary actions", 
   assert.match(detail, />\s*Add a Pitch\s*</);
   assert.doesNotMatch(detail, />\s*Suggest a Pitch\s*</);
   assert.match(css, /\.pitch-action--primary[\s\S]*?background:\s*#0b0c0a/);
-  assert.match(css, /\.pitch-detail-action--primary[\s\S]*?background:\s*#0b0c0a/);
+  assert.match(css, /\.pitch-contact-card__phone[\s\S]*?border:\s*2px solid var\(--app-positive\)/);
 });
