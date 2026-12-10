@@ -353,6 +353,12 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - Pitch destination rules are shared across the API and client. Whistle conversation identity remains
   available only through the authorized action endpoint.
 
+## Global Notifications — inbox compatibility across releases
+
+- The inbox gates types by the client-advertised contract view. Older clients use the original
+  view and keep working when later domain releases add notice types. List, unread count, read and
+  read-all use the same selection, and cursors stay within their issuing view.
+
 ## Global Notifications N10 — Outbox delivery diagnostics
 
 - Platform Admin can inspect due-queue wait, scheduled retries and terminal failures for existing

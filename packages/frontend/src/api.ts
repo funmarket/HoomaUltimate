@@ -1,4 +1,6 @@
 import {
+  legacyNotificationInboxView,
+  notificationInboxClientView,
   notificationReadAllSchema,
   notificationReadSchema,
   userNotificationPageSchema,
@@ -538,9 +540,15 @@ export function createHoomaApi(transport: HoomaTransport) {
       ),
   };
 
+  const notificationView = new URLSearchParams();
+  if (notificationInboxClientView !== legacyNotificationInboxView) {
+    notificationView.set("view", notificationInboxClientView);
+  }
+  const notificationWriteQuery = notificationView.size ? `?${notificationView}` : "";
+
   const notifications = {
-    async list(query: NotificationListQuery = {}) {
-      const search = new URLSearchParams();
+    async list(query: Omit<NotificationListQuery, "view"> = {}) {
+      const search = new URLSearchParams(notificationView);
       if (query.category) search.set("category", query.category);
       if (query.unread) search.set("unread", query.unread);
       if (query.cursor) search.set("cursor", query.cursor);
@@ -553,7 +561,11 @@ export function createHoomaApi(transport: HoomaTransport) {
     markAllRead: async () =>
       parseNotificationResponse(
         notificationReadAllSchema,
-        await request<unknown>(transport, "/api/v1/notifications/read-all", { method: "POST" }),
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/read-all${notificationWriteQuery}`,
+          { method: "POST" },
+        ),
       ),
     listWhistleConversation: (notificationId: string, cursor?: string) =>
       request<WhistleList>(
@@ -574,7 +586,7 @@ export function createHoomaApi(transport: HoomaTransport) {
         notificationReadSchema,
         await request<unknown>(
           transport,
-          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read${notificationWriteQuery}`,
           { method: "POST" },
         ),
       ),
