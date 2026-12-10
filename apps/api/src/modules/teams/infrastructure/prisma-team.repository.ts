@@ -1,3 +1,4 @@
+import { publicTeamWhere } from "./public-team-visibility.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { TEAM_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/teams";
 import type {
@@ -95,12 +96,6 @@ function lineupSlots(input: TeamLineupInput) {
     isStarter: slot.isStarter,
     sortOrder: slot.sortOrder,
   }));
-}
-
-function publicCommunityTeamFilter(): Prisma.TeamWhereInput {
-  return {
-    OR: [{ communityId: null }, { community: { visibility: "PUBLIC" } }],
-  };
 }
 
 const lineupSelect = {
@@ -228,8 +223,7 @@ export class PrismaTeamRepository implements TeamRepository {
     const search = input.search?.trim();
     const rows = await this.db.team.findMany({
       where: {
-        status: "ACTIVE",
-        AND: [publicCommunityTeamFilter()],
+        AND: [publicTeamWhere()],
         ...(search
           ? {
               OR: [
@@ -255,7 +249,7 @@ export class PrismaTeamRepository implements TeamRepository {
 
   async getPublic(teamId: string) {
     const row = await this.db.team.findFirst({
-      where: { id: teamId, status: "ACTIVE", AND: [publicCommunityTeamFilter()] },
+      where: { id: teamId, ...publicTeamWhere() },
       select: teamDetailSelect,
     });
     return row ? withTeamIdentityUrls(row) : null;

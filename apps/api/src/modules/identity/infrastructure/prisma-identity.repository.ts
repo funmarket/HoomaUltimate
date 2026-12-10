@@ -16,7 +16,10 @@ import type {
 } from "../application/identity.repository.js";
 
 export class PrismaIdentityRepository implements IdentityRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly publicTeamFilter: Prisma.TeamWhereInput,
+  ) {}
 
   async createWebIdentity(input: {
     loginUsername: string;
@@ -225,7 +228,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
               select: { skillLevel: true, preferredPositions: true, overallRating: true },
             },
             teamPlayers: {
-              where: { leftAt: null, active: true },
+              where: { leftAt: null, active: true, team: this.publicTeamFilter },
               orderBy: { joinedAt: "asc" },
               select: {
                 team: {

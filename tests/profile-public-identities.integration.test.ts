@@ -81,6 +81,7 @@ async function publicProfile(base: string) {
   assert.equal(response.status, 200);
   return (await response.json()) as {
     identities: string[];
+    teams: { id: string; name: string }[];
     player: {
       skillLevel: string;
       preferredPositions: string[];
@@ -137,6 +138,55 @@ test("public Passport projects canonical identities and only exposes Player deta
     assert.ok(user);
     assert.deepEqual(user.identities, []);
     assert.ok(user.playerProfile);
+
+    const userId = user.playerProfile.userId;
+    try {
+      const [publicCommunity, privateCommunity] = await db.$transaction(
+        (["PUBLIC", "PRIVATE"] as const).map((visibility) =>
+          db.community.create({
+            data: {
+              slug: `passport-fixture-${visibility.toLowerCase()}`,
+              name: `Passport ${visibility} community`,
+              visibility,
+              createdByUserId: userId,
+            },
+          }),
+        ),
+      );
+      assert.ok(publicCommunity && privateCommunity);
+      const teams = await db.$transaction(
+        [
+          { name: "Standalone", active: true },
+          { name: "Public community", active: true, communityId: publicCommunity.id },
+          { name: "Private community", active: true, communityId: privateCommunity.id },
+          { name: "Archived", active: true, status: "ARCHIVED" as const },
+          { name: "Inactive membership", active: false },
+        ].map(({ name, active, communityId, status }) =>
+          db.team.create({
+            data: {
+              slug: `passport-fixture-${name.toLowerCase().replaceAll(" ", "-")}`,
+              name,
+              communityId: communityId ?? null,
+              status: status ?? "ACTIVE",
+              createdByUserId: userId,
+              players: { create: { userId, active, positions: [] } },
+            },
+          }),
+        ),
+      );
+
+      const visible = (await publicProfile(base)).teams.map(({ id }) => id).sort();
+      assert.deepEqual(
+        visible,
+        teams
+          .slice(0, 2)
+          .map(({ id }) => id)
+          .sort(),
+      );
+    } finally {
+      await db.team.deleteMany({ where: { createdByUserId: userId } });
+      await db.community.deleteMany({ where: { createdByUserId: userId } });
+    }
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

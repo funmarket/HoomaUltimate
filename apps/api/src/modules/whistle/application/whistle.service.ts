@@ -379,12 +379,31 @@ export class WhistleService {
   }
 
   // Team routes authorize a live match window before calling these methods.
-  async listMatchMessages(gameId: string, closesAt: Date): Promise<WhistleListItem[]> {
+  // Newest page first on the wire cursor; items are returned oldest to newest within the page.
+  async listMatchMessages(
+    gameId: string,
+    closesAt: Date,
+    encodedCursor?: string,
+  ): Promise<{ items: WhistleListItem[]; nextCursor: string | null }> {
     const now = new Date();
-    if (now >= closesAt) return [];
-    const rows = await this.repository.listActive("TEAM_GAME", gameId, now, LIST_PAGE_SIZE);
-    const items = await this.readMessages(rows);
-    return new Date() < closesAt ? items.reverse() : [];
+    if (now >= closesAt) return { items: [], nextCursor: null };
+    const rows = await this.repository.listActive(
+      "TEAM_GAME",
+      gameId,
+      now,
+      LIST_PAGE_SIZE + 1,
+      decodeListCursor(encodedCursor),
+    );
+    const pageRows = rows.slice(0, LIST_PAGE_SIZE);
+    const items = await this.readMessages(pageRows);
+    if (new Date() >= closesAt) return { items: [], nextCursor: null };
+    return {
+      items: items.reverse(),
+      nextCursor:
+        rows.length > LIST_PAGE_SIZE && pageRows.length
+          ? encodeListCursor(pageRows[pageRows.length - 1]!)
+          : null,
+    };
   }
 
   async createMatchMessage(userId: string, gameId: string, rawBody: string, closesAt: Date) {

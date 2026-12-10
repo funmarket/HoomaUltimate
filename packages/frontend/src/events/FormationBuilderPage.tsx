@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  footballFormatLabel,
+  footballFormatSchema,
+  type FootballFormatInput,
+} from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
 import { useEventApi } from "./useEventApi";
 
-type Format =
-  | "FIVE_V_FIVE"
-  | "SIX_V_SIX"
-  | "SEVEN_V_SEVEN"
-  | "EIGHT_V_EIGHT"
-  | "NINE_V_NINE"
-  | "TEN_V_TEN"
-  | "ELEVEN_V_ELEVEN";
+type Format = FootballFormatInput;
 type Team = "A" | "B";
 type SlotTemplate = {
   position: string;
@@ -30,16 +28,6 @@ type Slot = SlotTemplate & {
   label: string;
   userId: string | null;
 };
-
-const FORMAT_OPTIONS: ReadonlyArray<{ value: Format; label: string }> = [
-  { value: "FIVE_V_FIVE", label: "5 v 5" },
-  { value: "SIX_V_SIX", label: "6 v 6" },
-  { value: "SEVEN_V_SEVEN", label: "7 v 7" },
-  { value: "EIGHT_V_EIGHT", label: "8 v 8" },
-  { value: "NINE_V_NINE", label: "9 v 9" },
-  { value: "TEN_V_TEN", label: "10 v 10" },
-  { value: "ELEVEN_V_ELEVEN", label: "11 v 11" },
-];
 
 const markingLine = "rgba(247, 248, 241, 0.84)";
 
@@ -235,7 +223,7 @@ function defaultFormation(format: Format): FormationPreset {
 }
 
 function isFormat(value: string | null | undefined): value is Format {
-  return FORMAT_OPTIONS.some((option) => option.value === value);
+  return footballFormatSchema.safeParse(value).success;
 }
 
 function makeSlots(format: Format, presetId = defaultFormation(format).id): Slot[] {
@@ -277,9 +265,7 @@ function playerInitials(player: FormationRosterPlayer): string {
 }
 
 function formatLabel(format: Format): string {
-  return (
-    FORMAT_OPTIONS.find((option) => option.value === format)?.label ?? format.replaceAll("_", " ")
-  );
+  return footballFormatLabel(format);
 }
 
 function PlayerPortrait({

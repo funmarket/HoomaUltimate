@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { MeResponse, PlayEventVisibility, WatchEventKind } from "@hooma/contracts";
+import {
+  FOOTBALL_FORMATS,
+  footballFormatLabel,
+  footballFormatSchema,
+  type MeResponse,
+  type PlayEventVisibility,
+  type WatchEventKind,
+} from "@hooma/contracts";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -235,7 +242,7 @@ export function CreateEventPage() {
         play: {
           pitchType: String(data.get("pitchType")) as "FIVE_A_SIDE",
           skillLevel: String(data.get("skillLevel")) as "MIXED",
-          format: String(data.get("format")) as "FIVE_V_FIVE",
+          format: footballFormatSchema.parse(data.get("format")),
           visibility: String(data.get("visibility")) as PlayEventVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
         },
@@ -368,9 +375,11 @@ export function CreateEventPage() {
               <label>
                 Format
                 <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
-                  <option value="FIVE_V_FIVE">5 v 5</option>
-                  <option value="SEVEN_V_SEVEN">7 v 7</option>
-                  <option value="ELEVEN_V_ELEVEN">11 v 11</option>
+                  {FOOTBALL_FORMATS.map((option) => (
+                    <option key={option} value={option}>
+                      {footballFormatLabel(option)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>

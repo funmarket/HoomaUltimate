@@ -328,10 +328,17 @@ test("Light action labels use accessible HOOMA green pairings", async () => {
     "utf8",
   );
   assert.match(forms, /hooma-outline-control hooma-action hooma-outline-control--primary/);
-  assert.match(
-    light,
-    /\.profile-edit-form button[\s\S]*border-color:\s*#2f6f3e;[\s\S]*color:\s*#245c33/,
+  const profileEditor = await readFile(
+    new URL("../apps/web/src/profile/ProfileEditor.tsx", import.meta.url),
+    "utf8",
   );
+  assert.match(
+    profileEditor,
+    /className="hooma-outline-control hooma-outline-control--primary"\s+type="submit"/,
+  );
+  assertLightRole(light, ".hooma-outline-control--primary", "--hooma-action-ink", "#ffffff");
+  assertLightRole(light, ".hooma-outline-control--primary", "background", "#008047");
+  assert.ok(contrastRatio("#ffffff", "#008047") >= 4.5);
   assert.ok(contrastRatio("#ffffff", "#2f6f3e") >= 4.5);
   assert.ok(contrastRatio("#245c33", "#ffffff") >= 4.5);
 });
