@@ -472,7 +472,7 @@ export class TeamService {
     return challenge;
   }
 
-  private async requireDirectCoach(userId: string, teamId: string): Promise<void> {
+  async requireDirectCoach(userId: string, teamId: string): Promise<void> {
     const access = await this.repository.access(teamId, userId);
     if (!access || access.responsibility !== "COACH") {
       throw new AppError(403, "TEAM_COACH_REQUIRED", "Direct Team Coach responsibility required");
