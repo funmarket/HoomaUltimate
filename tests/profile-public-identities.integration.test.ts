@@ -166,8 +166,8 @@ test("public Passport projects canonical identities and only exposes Player deta
             data: {
               slug: `passport-fixture-${name.toLowerCase().replaceAll(" ", "-")}`,
               name,
-              communityId,
-              status,
+              communityId: communityId ?? null,
+              status: status ?? "ACTIVE",
               createdByUserId: userId,
               players: { create: { userId, active, positions: [] } },
             },

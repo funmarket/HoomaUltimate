@@ -41,12 +41,15 @@ export function PassportHeader({
   player,
 }: {
   presentation: { displayName: string; username: string; photoUrl: string | null };
-  identities?: readonly ProfileIdentity[];
-  player?: {
-    overallRating: number;
-    skillLevel: string;
-    preferredPositions: readonly string[];
-  } | null;
+  identities?: readonly ProfileIdentity[] | undefined;
+  player?:
+    | {
+        overallRating: number;
+        skillLevel: string;
+        preferredPositions: readonly string[];
+      }
+    | null
+    | undefined;
 }) {
   const { transport } = useHoomaFrontend();
   const photoUrl = resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl);
