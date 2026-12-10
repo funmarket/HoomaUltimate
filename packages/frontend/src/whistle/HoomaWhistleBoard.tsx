@@ -6,7 +6,13 @@ import { useWhistleConversation } from "./useWhistleConversation";
 import { WhistleRoom } from "./WhistleRoom";
 
 type BoardContext =
-  "COMMUNITY" | "EVENT" | "ATHLETES" | "RIDE" | "RIDE_PARTICIPATION" | "RIDE_REQUEST_RESPONSE";
+  | "COMMUNITY"
+  | "EVENT"
+  | "ATHLETES"
+  | "TEAM"
+  | "RIDE"
+  | "RIDE_PARTICIPATION"
+  | "RIDE_REQUEST_RESPONSE";
 
 /** Private Ride contexts: a refusal means the viewer has no access (now), so the board stays hidden. */
 const isPrivateRideContext = (contextType: BoardContext) =>
@@ -47,15 +53,17 @@ function WhistleBoard({
         ? api.whistles.community(contextId, cursor)
         : contextType === "ATHLETES"
           ? api.whistles.athletes(contextId, cursor)
-          : contextType === "RIDE"
-            ? cursor
-              ? api.whistles.ride(contextId, cursor)
-              : api.whistles.ride(contextId)
-            : contextType === "RIDE_PARTICIPATION"
-              ? api.whistles.rideParticipation(contextId, cursor)
-              : contextType === "RIDE_REQUEST_RESPONSE"
-                ? api.whistles.rideRequestResponse(contextId, cursor)
-                : listEventWhistles(transport, contextId, cursor),
+          : contextType === "TEAM"
+            ? api.whistles.team(contextId, cursor)
+            : contextType === "RIDE"
+              ? cursor
+                ? api.whistles.ride(contextId, cursor)
+                : api.whistles.ride(contextId)
+              : contextType === "RIDE_PARTICIPATION"
+                ? api.whistles.rideParticipation(contextId, cursor)
+                : contextType === "RIDE_REQUEST_RESPONSE"
+                  ? api.whistles.rideRequestResponse(contextId, cursor)
+                  : listEventWhistles(transport, contextId, cursor),
     [api, contextId, contextType, transport],
   );
 
@@ -63,6 +71,7 @@ function WhistleBoard({
     (body: string) => {
       if (contextType === "COMMUNITY") return api.whistles.sendToCommunity(contextId, body);
       if (contextType === "ATHLETES") return api.whistles.sendToAthletes(contextId, body);
+      if (contextType === "TEAM") return api.whistles.sendToTeam(contextId, body);
       if (contextType === "RIDE") return api.whistles.sendToRide(contextId, body);
       if (contextType === "RIDE_PARTICIPATION")
         return api.whistles.sendToRideParticipation(contextId, body);
@@ -81,6 +90,7 @@ function WhistleBoard({
     loadingOlder,
     sending,
     authorized,
+    deniedStatus,
     error,
     loadOlder,
     submit,
@@ -91,6 +101,17 @@ function WhistleBoard({
     initiallyAuthorized: contextType !== "EVENT",
     poll: true,
   });
+
+  // A suspended Team member stays on the Team page but sees why the Team Room is closed to them.
+  if (contextType === "TEAM" && !loading && !authorized)
+    return deniedStatus === 403 && error ? (
+      <article className="panel hooma-hq-module whistle-module">
+        <span className="eyebrow">{eyebrow}</span>
+        <p className="muted" role="status">
+          {error}
+        </p>
+      </article>
+    ) : null;
 
   if (
     (contextType === "EVENT" ||
@@ -186,6 +207,19 @@ export function AthletesWhistleBoard({
       eyebrow="ATHLETES · MEMBERS ONLY"
       emptyTitle="Quiet in this Athletes community."
       emptyText="Be the first active member to send a short signal today."
+    />
+  );
+}
+
+/** The permanent Team Room: Team viewers only, closed to a member while their Team Red is active. */
+export function TeamRoomWhistleBoard({ teamId }: { readonly teamId: string }) {
+  return (
+    <WhistleBoard
+      contextType="TEAM"
+      contextId={teamId}
+      eyebrow="TEAM ROOM · MEMBERS"
+      emptyTitle="Quiet in the Team Room."
+      emptyText="Be the first to send a short signal to your Team today."
     />
   );
 }
