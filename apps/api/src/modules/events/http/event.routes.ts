@@ -86,7 +86,19 @@ export function createEventPublicRouter(
   router.get(
     "/:eventId",
     asyncHandler(async (request, response) => {
-      response.json(await service.getPublicEvent(String(request.params.eventId)));
+      const eventId = String(request.params.eventId);
+      const auth = await resolveAuthentication(request, identity, config);
+      // Guests read public (Watch) events only. A signed-in viewer is resolved by the same
+      // visibility rules as the Play detail route, so one request serves either kind of event
+      // without a guaranteed 404 first. The answer depends on who asks, so it is never shared.
+      // Accounts that may not read authenticated content (disabled or banned) stay on the guest path.
+      const moderation = auth ? await identity.moderationStatus(auth.userId) : null;
+      if (!auth || moderation?.isDisabled || moderation?.isBanned) {
+        return response.json(await service.getPublicEvent(eventId));
+      }
+      response.setHeader("Cache-Control", "private, no-store");
+      response.setHeader("Vary", "Authorization, Cookie");
+      response.json(await service.getVisible(eventId, auth.userId));
     }),
   );
   return router;
