@@ -181,6 +181,13 @@ export const challengeTeamSelect = {
   houma: true,
 } satisfies Prisma.TeamSelect;
 
+/** List reads add only the crest, so Challenge and Game cards can show both Teams. */
+const challengeTeamCardSelect = {
+  ...challengeTeamSelect,
+  badgeUrl: true,
+  badgeMediaId: true,
+} satisfies Prisma.TeamSelect;
+
 const gameChallengeSelect = {
   id: true,
   status: true,
@@ -196,6 +203,16 @@ const gamePlaceSelect = {
   houma: true,
 } satisfies Prisma.PlaceSelect;
 
+type CrestTeam = { id: string; badgeUrl: string | null; badgeMediaId: string | null };
+
+// Members read their own Team image through the authenticated route, so a private-Community
+// Team's image resolves with one request; public reads keep the public route.
+function teamIdentityBase(teamId: string, audience: "public" | "member") {
+  return audience === "member"
+    ? `/api/v1/teams/${encodeURIComponent(teamId)}`
+    : `/api/public/v1/teams/${encodeURIComponent(teamId)}`;
+}
+
 function withTeamIdentityUrls<
   T extends {
     id: string;
@@ -206,18 +223,31 @@ function withTeamIdentityUrls<
   },
 >(row: T, audience: "public" | "member" = "public") {
   const { badgeMediaId, bannerMediaId, ...publicRow } = row;
-  // Members read their own Team image through the authenticated route, so a private-Community
-  // Team's image resolves with one request; public reads keep the public route.
-  const base =
-    audience === "member"
-      ? `/api/v1/teams/${encodeURIComponent(row.id)}`
-      : `/api/public/v1/teams/${encodeURIComponent(row.id)}`;
+  const base = teamIdentityBase(row.id, audience);
   return {
     ...publicRow,
     badgeUrl: badgeMediaId ? `${base}/identity/badge/content` : row.badgeUrl,
     bannerUrl: bannerMediaId ? `${base}/identity/banner/content` : row.bannerUrl,
   };
 }
+/** Resolves each listed Team's crest to its public image route and never exposes media ids. */
+function withCardCrests<K extends string, R extends Record<K, CrestTeam>>(
+  row: R,
+  keys: readonly K[],
+): R {
+  const resolved = { ...row };
+  for (const key of keys) {
+    const { badgeMediaId, ...team } = row[key];
+    resolved[key] = {
+      ...team,
+      badgeUrl: badgeMediaId
+        ? `${teamIdentityBase(team.id, "public")}/identity/badge/content`
+        : team.badgeUrl,
+    } as R[K];
+  }
+  return resolved;
+}
+
 export class PrismaTeamRepository implements TeamRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -612,24 +642,25 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  listIncoming(userId: string, limit: number) {
-    return this.db.teamChallenge.findMany({
+  async listIncoming(userId: string, limit: number) {
+    const rows = await this.db.teamChallenge.findMany({
       where: {
         challengedTeam: { OR: this.capabilityTeamFilters(userId, "RESPOND_TO_CHALLENGE") },
       },
       include: {
-        challengerTeam: { select: challengeTeamSelect },
-        challengedTeam: { select: challengeTeamSelect },
+        challengerTeam: { select: challengeTeamCardSelect },
+        challengedTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
     });
+    return rows.map((row) => withCardCrests(row, ["challengerTeam", "challengedTeam"] as const));
   }
 
-  listOutgoing(userId: string, limit: number) {
-    return this.db.teamChallenge.findMany({
+  async listOutgoing(userId: string, limit: number) {
+    const rows = await this.db.teamChallenge.findMany({
       where: {
         OR: [
           { challengerTeam: { OR: this.capabilityTeamFilters(userId, "CREATE_CHALLENGE") } },
@@ -640,14 +671,15 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        challengerTeam: { select: challengeTeamSelect },
-        challengedTeam: { select: challengeTeamSelect },
+        challengerTeam: { select: challengeTeamCardSelect },
+        challengedTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
     });
+    return rows.map((row) => withCardCrests(row, ["challengerTeam", "challengedTeam"] as const));
   }
 
   async declineChallenge(challengeId: string, actorUserId: string) {
@@ -693,8 +725,8 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  listGames(userId: string, limit: number) {
-    return this.db.teamGame.findMany({
+  async listGames(userId: string, limit: number) {
+    const rows = await this.db.teamGame.findMany({
       where: {
         OR: [
           { homeTeam: { OR: this.managedTeamFilters(userId) } },
@@ -702,14 +734,15 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: { select: challengeTeamSelect },
-        awayTeam: { select: challengeTeamSelect },
+        homeTeam: { select: challengeTeamCardSelect },
+        awayTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         challenge: { select: gameChallengeSelect },
       },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
       take: limit,
     });
+    return rows.map((row) => withCardCrests(row, ["homeTeam", "awayTeam"] as const));
   }
 
   getGame(gameId: string, userId: string) {

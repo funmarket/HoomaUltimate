@@ -37,6 +37,8 @@ export { HOME_GATEWAYS } from "./home/home-gateways.js";
 export type { HomeGatewayId, HomeGatewayItem } from "./home/home-gateways.js";
 export { TeamDiscoveryCard } from "./teams/TeamDiscoveryCard.js";
 export type { TeamDiscoveryCardProps } from "./teams/TeamDiscoveryCard.js";
+export { TeamMatchCard } from "./teams/TeamMatchCard.js";
+export type { TeamMatchCardProps, TeamMatchCardSide } from "./teams/TeamMatchCard.js";
 export { TeamBadge, TeamBanner } from "./teams/TeamMedia.js";
 export type { TeamBadgeProps, TeamBannerProps } from "./teams/TeamMedia.js";
 export { PickupMatchCard } from "./play/PickupMatchCard.js";
