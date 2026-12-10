@@ -29,7 +29,7 @@ const place = {
 
 test("a failed first field read shows the error, not an endless spinner or a false empty list", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch/manage?placeId=place-1",
+    url: "http://localhost/pitch/manage?placeId=place-1&section=fields",
   });
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
   const previous = new Map(

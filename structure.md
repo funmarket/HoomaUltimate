@@ -195,6 +195,8 @@ Pitch presentation CSS is split into responsibility-labeled segments behind the 
 `pitch.css` and `pitch-detail.css` entry points. Their imports preserve the pre-extraction rule,
 declaration, and media-query order exactly; theme ownership does not regroup or reorder the cascade.
 
+Manage Pitch is a dashboard (`PitchManageDashboard`) over the existing owner components: the open section is a `?section=` URL state (`pitch-manage-sections.ts`), `usePitchBookingQueue` is the single reservation read and pending classification shared by the Needs action summary and the reservation list, `PitchResourceManager` takes a `view` (fields, pricing or hours) rather than a second manager, and the venue time zone is initialized only by the background `PitchVenueLocationInitializer`. `pitch-manage-dashboard.css` is a new import in the Pitch cascade outside the reviewed fingerprint, like the correction layer.
+
 Pitch owner mutations lock a resource only when its ID and authorized Pitch capability ID match in
 the same database predicate. Owner calendar reads are invalidated by successful mutations before
 the current view is refreshed, so delayed ordinary reads cannot overwrite newer mutation data.

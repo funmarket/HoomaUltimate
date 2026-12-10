@@ -36,7 +36,7 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 9);
+  assert.equal(pitchImports.length, 10);
   assert.equal(detailImports.length, 1);
   assert.deepEqual(pitchImports.slice(0, 6), [
     "./pitch-layout.css",
@@ -50,6 +50,7 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     "./pitch-calendar.css",
     "./pitch-booking-operations.css",
     "./pitch-correction-ui.css",
+    "./pitch-manage-dashboard.css",
   ]);
   assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
   assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
@@ -60,7 +61,9 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
   assert.doesNotMatch(frontendIndex, /pitch-bookings\.css/);
 
   const roots = [
-    postcss.parse(await readPitchCss(pitchEntry, ["./pitch-correction-ui.css"])),
+    postcss.parse(
+      await readPitchCss(pitchEntry, ["./pitch-correction-ui.css", "./pitch-manage-dashboard.css"]),
+    ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));

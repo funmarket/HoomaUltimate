@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PitchBookingReadItem, PitchBookingReadPage } from "@hooma/contracts/pitch";
-import { useHoomaFrontend } from "../context";
-import { createPitchApi } from "./api";
+import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
+import type { PitchBookingQueue } from "./usePitchBookingQueue";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import { PitchBookingActions } from "./PitchBookingActions";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
@@ -12,43 +10,14 @@ import {
 } from "./pitch-booking-labels";
 
 export function PitchBookingManagement({
-  placeId,
-  refreshEpoch,
+  queue,
   onChanged,
 }: {
-  readonly placeId: string;
-  readonly refreshEpoch: number;
+  readonly queue: PitchBookingQueue;
   readonly onChanged: () => void;
 }) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const api = useMemo(() => createPitchApi(transport), [transport]);
-  const [page, setPage] = useState<PitchBookingReadPage | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    void api
-      .listPlaceBookings(placeId, { limit: 50 })
-      .then((result) => {
-        if (active) setPage(result);
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(protectedError(reason, "Unable to load Pitch bookings"));
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, placeId, protectedError, refreshEpoch]);
-
-  const items = useMemo(() => {
-    const all = page?.items ?? [];
-    const pending = all
-      .filter((item) => item.status === "ACTIVE" && item.confirmedAt === null)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const rest = all
-      .filter((item) => !pending.includes(item))
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
-    return { pending, rest };
-  }, [page]);
+  const { loaded, error, pending, rest } = queue;
+  const items = { pending, rest };
 
   const renderItem = (booking: PitchBookingReadItem) => (
     <article className="pitch-booking-management__item" key={booking.id}>
@@ -104,7 +73,7 @@ export function PitchBookingManagement({
           {error}
         </p>
       ) : null}
-      {!page ? (
+      {!loaded ? (
         <p role="status">Loading reservations…</p>
       ) : items.pending.length + items.rest.length === 0 ? (
         <p className="muted">No reservations yet.</p>

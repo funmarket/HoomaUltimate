@@ -75,7 +75,7 @@ async function withDom<T>(
   }) => Promise<T>,
 ): Promise<T> {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch/manage?placeId=place-1",
+    url: "http://localhost/pitch/manage?placeId=place-1&section=pricing",
   });
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
   const previous = new Map(
@@ -184,14 +184,14 @@ test("Manage Pitch has no venue-wide hourly rate editor; per-field pricing is th
         React.createElement(PitchManagePage),
       ),
     );
-    await testing.waitFor(() => assert.ok(view.getByText("Pitch resources")));
+    await testing.waitFor(() => assert.ok(view.getByRole("heading", { name: "Pricing" })));
 
     assert.equal(view.queryByLabelText("Hourly rental price"), null);
     assert.equal(view.queryByText("Manage rental offer"), null);
     assert.equal(view.queryByRole("button", { name: "Save changes" }), null);
     // The approved venue-wide rate is no longer presented as the current public price.
     assert.equal(view.queryByText(/50\.?0*0? TND \/ hour/), null);
-    assert.ok(view.getByText(/Customers see the lowest price among your fields/));
+    assert.equal(view.queryByRole("button", { name: "Manage hours" }), null);
     // The field manager is still the pricing entry point.
     const manage = await view.findByRole("button", { name: "Manage rates" });
     testing.fireEvent.click(manage);
