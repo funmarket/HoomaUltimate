@@ -1,54 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
+import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
 import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend";
 import { useAnchoredPopover } from "@hooma/ui";
+import { NotificationCard } from "./NotificationCard";
+import { NotificationWhistleRoom } from "./NotificationWhistleRoom";
 
-function notificationTitle(item: UserNotificationItem): string {
-  if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
-  if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
-  if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
-  if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
-  if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
-  if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
-  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
-  if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";
-  if (item.type === "MODERATION_TEMPORARY_BAN") return "Temporary ban";
-  if (item.type === "MODERATION_READ_ONLY") return "Read-only restriction";
-  if (item.type === "MODERATION_ACCOUNT_DISABLED") return "Account disabled";
-  if (item.type === "MODERATION_SANCTION_CLEARED") return "Sanction cleared";
-  if (item.type === "RIDE_WHISTLE") return "New ride whistle";
-  return "New whistle";
+const inboxFilters = [
+  { key: "all", label: "All" },
+  { key: "unread", label: "Unread" },
+  { key: "whistle", label: "Whistle" },
+  { key: "bookings", label: "Bookings" },
+  { key: "moderation", label: "Moderation" },
+  { key: "security", label: "Security" },
+] as const;
+
+type InboxFilter = (typeof inboxFilters)[number]["key"];
+function queryForFilter(filter: InboxFilter): NotificationListQuery {
+  if (filter === "all") return {};
+  if (filter === "unread") return { unread: "true" };
+  return { category: filter };
 }
 
-function notificationDetail(
-  item: UserNotificationItem,
-  recovery: PasswordRecoveryCodeResponse | undefined,
-  telegramRuntime: boolean,
-  recoveryResolved: boolean,
-): string {
-  if (item.type === "PASSWORD_RECOVERY") {
-    if (telegramRuntime && recovery && Date.parse(recovery.expiresAt) > Date.now()) {
-      return `Recovery code: ${recovery.code} · Expires ${new Date(
-        recovery.expiresAt,
-      ).toLocaleTimeString()}`;
-    }
-    if (recoveryResolved)
-      return "Recovery code hidden. Start a new password recovery request if needed.";
-    return telegramRuntime
-      ? "Tap to view your one-time Web password recovery code"
-      : "Open HOOMA in Telegram to view your recovery code";
-  }
-  if (item.type === "MODERATION_SANCTION_CLEARED") {
-    return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
-  }
-  if (item.type === "PITCH_SLOT_AVAILABLE") {
-    return "A time you watched may be available. Check the current venue schedule.";
-  }
-  if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
-  if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
-  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
-  if (item.type === "MODERATION_RED_CARD_BAN") return "Third strike";
-  return new Date(item.createdAt).toLocaleString();
+// Only transient Whistle/recovery notices expire out of the inbox. Sanction expiry
+// describes the restriction and must not erase moderation history.
+function isCurrentInboxItem(item: UserNotificationItem): boolean {
+  return (
+    !["DIRECT_USER_WHISTLE", "RIDE_WHISTLE", "PASSWORD_RECOVERY"].includes(item.type) ||
+    !item.expiresAt ||
+    Date.parse(item.expiresAt) > Date.now()
+  );
 }
 
 export function UserNotificationControl({
@@ -72,6 +54,13 @@ export function UserNotificationControl({
   const readConfirmed = useRef(new Set<string>());
   const [items, setItems] = useState<readonly UserNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const filterRef = useRef<InboxFilter>("all");
+  const [nextCursor, setNextCursor] = useState<string>();
+  const hasLoadedOlder = useRef(false);
+  const readAllPending = useRef(false);
+  const bulkReadRevision = useRef(0);
+  const [readingAll, setReadingAll] = useState(false);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
   const [open, setOpen] = useState(false);
@@ -79,6 +68,22 @@ export function UserNotificationControl({
     Readonly<Record<string, PasswordRecoveryCodeResponse>>
   >({});
   const [actionError, setActionError] = useState("");
+  const [conversation, setConversation] = useState<{
+    notificationId: string;
+    expiresAt: string;
+    replyUsername?: string;
+    replyContext?: Exclude<WhistleNotificationAction["conversation"], { kind: "USER_DIRECT" }>;
+  } | null>(null);
+  const pendingWhistleAction = useRef<AbortController | null>(null);
+  const closeConversation = useCallback(() => {
+    pendingWhistleAction.current?.abort();
+    pendingWhistleAction.current = null;
+    setConversation(null);
+  }, []);
+  useEffect(() => () => pendingWhistleAction.current?.abort(), []);
+  useEffect(() => {
+    if (!enabled) closeConversation();
+  }, [enabled, closeConversation]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const { anchorRef, popoverRef, style } = useAnchoredPopover({
@@ -93,6 +98,7 @@ export function UserNotificationControl({
 
   function closePanel() {
     clearRecoveryDisplay();
+    closeConversation();
     setOpen(false);
   }
 
@@ -126,7 +132,7 @@ export function UserNotificationControl({
     return () => window.clearTimeout(timer);
   }, [recoveryCodes]);
 
-  async function load(generation = requestGeneration.current): Promise<void> {
+  async function load(generation = requestGeneration.current, cursor?: string): Promise<void> {
     if (!enabled || generation !== requestGeneration.current) return;
     const pending = inFlightLoad.current;
     if (pending?.generation === generation) return pending.promise;
@@ -135,14 +141,34 @@ export function UserNotificationControl({
     const promise = (async () => {
       setLoadState((current) => (current === "ready" ? current : "loading"));
       try {
-        const page = await api.notifications.list();
+        const page = await api.notifications.list({
+          ...queryForFilter(filterRef.current),
+          ...(cursor ? { cursor } : {}),
+        });
         if (generation !== requestGeneration.current) return;
         // A list started before a successful read may contain a stale unread total.
         if (mutationAtStart !== mutationGeneration.current) {
           refreshAfterLoad.current = true;
           return;
         }
-        setItems(page.items);
+        const preserveOlder = hasLoadedOlder.current;
+        if (cursor || preserveOlder) {
+          const incomingIds = new Set(page.items.map((item) => item.id));
+          setItems((previous) => {
+            const retained = previous.filter(
+              (item) =>
+                isCurrentInboxItem(item) &&
+                !incomingIds.has(item.id) &&
+                (filterRef.current !== "unread" ||
+                  (item.readAt === null && !readConfirmed.current.has(item.id))),
+            );
+            return cursor ? [...retained, ...page.items] : [...page.items, ...retained];
+          });
+        } else {
+          setItems(page.items);
+        }
+        if (cursor || !preserveOlder) setNextCursor(page.nextCursor);
+        if (cursor) hasLoadedOlder.current = true;
         setUnreadCount(page.unreadCount);
         setLoadError("");
         setLoadState("ready");
@@ -173,6 +199,12 @@ export function UserNotificationControl({
     recoveryInFlight.current.clear();
     recoveryResolved.current.clear();
     readConfirmed.current.clear();
+    filterRef.current = "all";
+    setFilter("all");
+    setNextCursor(undefined);
+    hasLoadedOlder.current = false;
+    readAllPending.current = false;
+    setReadingAll(false);
     if (!enabled) {
       setItems([]);
       setUnreadCount(0);
@@ -196,14 +228,58 @@ export function UserNotificationControl({
     const refreshIfVisible = () => {
       if (document.visibilityState === "visible") void load(generation);
     };
-    const timer = window.setInterval(() => void load(generation), 30_000);
+    const timer = window.setInterval(refreshIfVisible, 30_000);
     document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
       if (requestGeneration.current === generation) requestGeneration.current += 1;
     };
   }, [api, enabled]);
+
+  function selectFilter(next: InboxFilter) {
+    if (next === filterRef.current) return;
+    filterRef.current = next;
+    setFilter(next);
+    setItems([]);
+    setNextCursor(undefined);
+    hasLoadedOlder.current = false;
+    setLoadState("loading");
+    closeConversation();
+    clearRecoveryDisplay();
+    mutationGeneration.current += 1;
+    if (inFlightLoad.current) refreshAfterLoad.current = true;
+    void load();
+  }
+
+  async function readAll() {
+    if (readAllPending.current) return;
+    const generation = requestGeneration.current;
+    readAllPending.current = true;
+    bulkReadRevision.current += 1;
+    setReadingAll(true);
+    setActionError("");
+    try {
+      const { unreadCount: total } = await api.notifications.markAllRead();
+      if (generation !== requestGeneration.current) return;
+      mutationGeneration.current += 1;
+      hasLoadedOlder.current = false;
+      setNextCursor(undefined);
+      setUnreadCount(total);
+      if (inFlightLoad.current) refreshAfterLoad.current = true;
+      void load(generation);
+    } catch {
+      if (generation === requestGeneration.current)
+        setActionError("Notifications could not be marked as read. Try again.");
+    } finally {
+      if (generation === requestGeneration.current) {
+        readAllPending.current = false;
+        setReadingAll(false);
+      }
+    }
+  }
 
   async function markRead(item: UserNotificationItem) {
     const currentItem = itemsRef.current.find((entry) => entry.id === item.id);
@@ -217,6 +293,7 @@ export function UserNotificationControl({
     if (!currentItem) return false;
     if (markReadInFlight.current.has(item.id)) return false;
     const generation = requestGeneration.current;
+    const bulkAtStart = bulkReadRevision.current;
     markReadInFlight.current.add(item.id);
     try {
       await api.notifications.markRead(item.id);
@@ -232,7 +309,8 @@ export function UserNotificationControl({
           return { ...entry, readAt: new Date().toISOString() };
         }),
       );
-      if (wasUnread) setUnreadCount((current) => Math.max(0, current - 1));
+      if (wasUnread && bulkAtStart === bulkReadRevision.current && !readAllPending.current)
+        setUnreadCount((current) => Math.max(0, current - 1));
       setActionError("");
       void load(generation);
       return true;
@@ -245,6 +323,32 @@ export function UserNotificationControl({
       return false;
     } finally {
       markReadInFlight.current.delete(item.id);
+    }
+  }
+
+  async function openWhistle(item: UserNotificationItem) {
+    if (pendingWhistleAction.current) return;
+    setActionError("");
+    setConversation(null);
+    const controller = new AbortController();
+    const generation = requestGeneration.current;
+    pendingWhistleAction.current = controller;
+    try {
+      const action = await api.notifications.resolveWhistleAction(item.id, controller.signal);
+      if (controller.signal.aborted || generation !== requestGeneration.current) return;
+      setConversation({
+        notificationId: item.id,
+        expiresAt: action.expiresAt,
+        ...(action.conversation.kind === "USER_DIRECT"
+          ? { replyUsername: action.conversation.username }
+          : { replyContext: action.conversation }),
+      });
+      void markRead(item);
+    } catch {
+      if (!controller.signal.aborted && generation === requestGeneration.current)
+        setActionError("This Whistle conversation is unavailable.");
+    } finally {
+      if (pendingWhistleAction.current === controller) pendingWhistleAction.current = null;
     }
   }
 
@@ -270,6 +374,7 @@ export function UserNotificationControl({
       return;
     }
     const presentationGeneration = recoveryPresentationGeneration.current;
+    const bulkAtStart = bulkReadRevision.current;
     recoveryInFlight.current.add(item.id);
     try {
       const recovery = await api.identity.passwordRecoveryCodeFromNotification(item.id);
@@ -293,7 +398,8 @@ export function UserNotificationControl({
       );
       if (wasUnread) {
         readConfirmed.current.add(item.id);
-        setUnreadCount((current) => Math.max(0, current - 1));
+        if (bulkAtStart === bulkReadRevision.current && !readAllPending.current)
+          setUnreadCount((current) => Math.max(0, current - 1));
       }
       void load(generation);
     } catch {
@@ -349,7 +455,49 @@ export function UserNotificationControl({
               Refresh
             </button>
           </header>
-          {actionError ? <p className="error">{actionError}</p> : null}
+          <div
+            className="hooma-notification-filters"
+            role="group"
+            aria-label="Notification filters"
+          >
+            {inboxFilters.map(({ key, label }) => (
+              <button
+                className="hooma-notification-refresh"
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => selectFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="hooma-notification-tools">
+            <button
+              className="hooma-notification-refresh"
+              type="button"
+              disabled={!unreadCount || readingAll}
+              onClick={() => void readAll()}
+            >
+              {readingAll ? "Marking as read…" : "Read All"}
+            </button>
+            <button
+              className="hooma-notification-refresh"
+              type="button"
+              onClick={() => {
+                closePanel();
+                if (onNavigate) onNavigate("/whistle");
+                else window.location.assign("/whistle");
+              }}
+            >
+              My Whistle Board
+            </button>
+          </div>
+          {actionError ? (
+            <p className="error" role="alert">
+              {actionError}
+            </p>
+          ) : null}
           {loadError ? (
             <p className="error" role="alert">
               Notifications could not be refreshed. {loadError}{" "}
@@ -359,25 +507,33 @@ export function UserNotificationControl({
             </p>
           ) : null}
           <div className="hooma-notification-list">
+            {conversation ? (
+              <NotificationWhistleRoom
+                key={JSON.stringify([
+                  conversation.notificationId,
+                  conversation.replyUsername,
+                  conversation.replyContext,
+                ])}
+                notificationId={conversation.notificationId}
+                expiresAt={conversation.expiresAt}
+                {...(conversation.replyUsername
+                  ? { replyUsername: conversation.replyUsername }
+                  : {})}
+                {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
+                onClose={closeConversation}
+              />
+            ) : null}
             {items.length ? (
               items.map((item) => (
-                <button
-                  className="hooma-notification-item"
-                  data-unread={item.readAt === null ? "true" : "false"}
-                  type="button"
+                <NotificationCard
                   key={item.id}
-                  onClick={() => void selectNotification(item)}
-                >
-                  <strong>{notificationTitle(item)}</strong>
-                  <span>
-                    {notificationDetail(
-                      item,
-                      recoveryCodes[item.id],
-                      telegramRuntime,
-                      recoveryResolved.current.has(item.id),
-                    )}
-                  </span>
-                </button>
+                  item={item}
+                  recovery={recoveryCodes[item.id]}
+                  telegramRuntime={telegramRuntime}
+                  recoveryResolved={recoveryResolved.current.has(item.id)}
+                  onSelect={() => void selectNotification(item)}
+                  onOpen={() => void openWhistle(item)}
+                />
               ))
             ) : (
               <p>
@@ -388,6 +544,15 @@ export function UserNotificationControl({
                     : "No notifications yet."}
               </p>
             )}
+            {nextCursor ? (
+              <button
+                className="hooma-notification-refresh"
+                type="button"
+                onClick={() => void load(requestGeneration.current, nextCursor)}
+              >
+                Load more
+              </button>
+            ) : null}
           </div>
         </section>
       ) : null}

@@ -40,11 +40,17 @@ export interface WhistleRepository {
     contextId: string;
     createdAt: Date;
     expiresAt: Date;
-    dayKey: string;
+    timeZone: string;
     dailyLimit: number;
     notificationRecipientUserId?: string;
-  }): Promise<(WhistleMetadataRecord & { quotaUsed: number }) | null>;
-  quotaUsed(userId: string, dayKey: string): Promise<number>;
+    notifyPublicParticipants?: boolean;
+  }): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null>;
+  findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null>;
+  quota(
+    userId: string,
+    now: Date,
+    timeZone?: string,
+  ): Promise<{ used: number; resetsAt: Date; timeZone: string }>;
   listActive(
     contextType: WhistleContextType,
     contextId: string,

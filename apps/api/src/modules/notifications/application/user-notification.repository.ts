@@ -1,3 +1,11 @@
+import type { NotificationListQuery } from "@hooma/contracts/notifications";
+
+export type NotificationListOptions = {
+  readonly category?: NotificationListQuery["category"];
+  readonly unreadOnly?: boolean;
+  readonly before?: { readonly createdAt: Date; readonly id: string };
+};
+
 export type WhistleNotificationType = "DIRECT_USER_WHISTLE" | "RIDE_WHISTLE";
 
 export type ModerationNotificationType =
@@ -23,6 +31,7 @@ export type UserNotificationContextType =
   | "ATHLETES"
   | "TEAM"
   | "RIDE"
+  | "RIDE_REQUEST_RESPONSE"
   | "ULTRAS"
   | "GAMER_SQUAD"
   | "GAMER_DIRECT"
@@ -46,15 +55,6 @@ export type UserNotificationRecord = {
 };
 
 export interface UserNotificationRepository {
-  createWhistleNotification(input: {
-    recipientUserId: string;
-    actorUserId: string;
-    type: WhistleNotificationType;
-    contextType: UserNotificationContextType;
-    contextId: string;
-    whistleId: string;
-    createdAt: Date;
-  }): Promise<UserNotificationRecord>;
   createModerationNotification(input: {
     recipientUserId: string;
     actorUserId: string;
@@ -80,7 +80,16 @@ export interface UserNotificationRepository {
     notificationId: string,
     now: Date,
   ): Promise<UserNotificationRecord | null>;
-  listForRecipient(recipientUserId: string, limit: number): Promise<UserNotificationRecord[]>;
+  findForRecipient(
+    recipientUserId: string,
+    notificationId: string,
+  ): Promise<UserNotificationRecord | null>;
+  listForRecipient(
+    recipientUserId: string,
+    limit: number,
+    options?: NotificationListOptions,
+  ): Promise<UserNotificationRecord[]>;
+  markAllOrdinaryRead(recipientUserId: string): Promise<{ unreadCount: number }>;
   countUnreadForRecipient(recipientUserId: string): Promise<number>;
   markRead(recipientUserId: string, notificationId: string): Promise<UserNotificationReadOutcome>;
 }

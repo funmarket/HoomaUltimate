@@ -237,6 +237,7 @@ const IDENTITY_ADMIN_STATUS: Record<IdentityAdminErrorCode, number> = {
 
 const USER_NOTIFICATION_STATUS: Record<UserNotificationErrorCode, number> = {
   USER_NOTIFICATION_NOT_FOUND: 404,
+  USER_NOTIFICATION_INVALID_CURSOR: 400,
 };
 
 const PASSWORD_RECOVERY_STATUS: Record<PasswordRecoveryErrorCode, number> = {

@@ -12,7 +12,7 @@ function item(id: string, createdAt: string): WhistleListItem {
     authorUserId: `author-${id}`,
     body: `body-${id}`,
     createdAt,
-    expiresAt: "2026-09-13T00:00:00.000Z",
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
   };
 }
 
@@ -75,7 +75,7 @@ test("older page advances only the older-history cursor and deduplicates overlap
   assert.equal(merged.nextCursor, null);
 });
 
-test("UTC reset replaces client history instead of retaining previous-day Whistle bodies", () => {
+test("quota reset preserves another sender's active messages and removes only expired bodies", () => {
   const previousDay = page(
     [item("previous-day", "2026-09-12T23:59:00.000Z")],
     null,
@@ -83,6 +83,27 @@ test("UTC reset replaces client history instead of retaining previous-day Whistl
   );
   const newDay = page([], null, "2026-09-14T00:00:00.000Z");
 
-  assert.deepEqual(mergeNewestWhistlePage(previousDay, newDay), newDay);
-  assert.deepEqual(mergeOlderWhistlePage(previousDay, newDay), newDay);
+  for (const merge of [mergeNewestWhistlePage, mergeOlderWhistlePage]) {
+    assert.equal(merge(previousDay, newDay).items[0]?.id, "previous-day");
+    previousDay.items[0]!.expiresAt = new Date(Date.now() - 1).toISOString();
+    assert.equal(merge(previousDay, newDay).items.length, 0);
+    previousDay.items[0]!.expiresAt = new Date(Date.now() + 3600000).toISOString();
+  }
+});
+
+test("server clock preserves shared expiry when the device clock is changed", () => {
+  const now = Date.now;
+  const message = item("active", "2026-09-12T12:00:00.000Z");
+  message.expiresAt = "2026-09-13T04:00:00.000Z";
+  const previous = page([message], null);
+  try {
+    Date.now = () => Date.parse("2099-01-01T00:00:00Z");
+    const incoming = { ...page([], null), serverNow: "2026-09-13T00:00:00.000Z" };
+    assert.equal(mergeNewestWhistlePage(previous, incoming).items[0]?.id, message.id);
+    Date.now = () => Date.parse("2000-01-01T00:00:00Z");
+    incoming.serverNow = message.expiresAt;
+    assert.equal(mergeNewestWhistlePage(previous, incoming).items.length, 0);
+  } finally {
+    Date.now = now;
+  }
 });

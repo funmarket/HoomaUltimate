@@ -132,6 +132,10 @@
       "types": "./src/whistle.ts",
       "default": "./dist/whistle.js"
     },
+    "./notifications": {
+      "types": "./src/notifications.ts",
+      "default": "./dist/notifications.js"
+    },
     "./moderation-notification": {
       "types": "./src/moderation-notification.ts",
       "default": "./dist/moderation-notification.js"
