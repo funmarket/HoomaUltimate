@@ -31,6 +31,10 @@
     "./rides": {
       "types": "./src/rides/index.ts",
       "default": "./dist/rides/index.js"
+    },
+    "./matchday": {
+      "types": "./src/matchday/index.ts",
+      "default": "./dist/matchday/index.js"
     }
   }
 }

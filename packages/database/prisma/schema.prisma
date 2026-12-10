@@ -392,6 +392,7 @@ model User {
   teamCapabilityGrantsGiven     TeamCapabilityGrant[]          @relation("CapabilityGrantor")
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
   teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
+  teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
   teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
   teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
@@ -1079,6 +1080,7 @@ model TeamGame {
   place       Place?         @relation("TeamGamePlace", fields: [placeId], references: [id], onDelete: Restrict)
   participants TeamGameParticipant[]
   formations  TeamGameFormation[]
+  checkIns    TeamGameCheckIn[]
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])

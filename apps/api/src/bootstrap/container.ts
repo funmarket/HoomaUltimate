@@ -67,6 +67,8 @@ import { PrismaAthletesCalendarRepository } from "../modules/athletes/infrastruc
 import { PrismaAthletesPhotoRepository } from "../modules/athletes/infrastructure/prisma-athletes-photo.repository.js";
 import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/prisma-athletes.repository.js";
 import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
+import { TeamGameCheckInService } from "../modules/teams/application/team-game-check-in.service.js";
+import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
 import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
@@ -381,6 +383,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
   );
+  const teamGameCheckInService = new TeamGameCheckInService(
+    new PrismaTeamGameCheckInRepository(database),
+    teamService,
+  );
   const teamGameTacticsService = new TeamGameTacticsService(
     new PrismaTeamGameTacticsRepository(database),
     {
@@ -594,6 +600,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamService,
     teamIdentityMediaService,
     teamGameTacticsService,
+    teamGameCheckInService,
     eventService,
     watchCulturalPosterService,
     watchMatchLogoService,

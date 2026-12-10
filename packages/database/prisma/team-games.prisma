@@ -90,3 +90,18 @@ model TeamGameFormationBench {
   @@unique([formationId, participantId])
   @@unique([formationId, sortOrder])
 }
+
+// Attendance truth for a TeamGame: one check-in per user per game, only by squad participants.
+model TeamGameCheckIn {
+  id          String   @id @default(cuid())
+  gameId      String
+  userId      String
+  checkedInAt DateTime @default(now())
+  latitude    Float?
+  longitude   Float?
+  game        TeamGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user        User     @relation("TeamGameCheckInUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@index([gameId, checkedInAt])
+}
