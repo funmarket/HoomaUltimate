@@ -6,10 +6,16 @@ import { AppError } from "../../../http/errors/app-error.js";
 import { TeamGameError } from "../application/team-game.error.js";
 import type { TeamGameCheckInService } from "../application/team-game-check-in.service.js";
 
+/** Location is optional; when sent, latitude and longitude come together. An empty body is a plain check-in. */
 const checkInBodySchema = z
-  .object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
-  .nullable()
-  .optional();
+  .object({
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+  })
+  .strict()
+  .refine((body) => (body.latitude === undefined) === (body.longitude === undefined), {
+    message: "latitude and longitude must be sent together",
+  });
 
 async function mapTeamGameError<T>(operation: () => Promise<T>): Promise<T> {
   try {
@@ -19,6 +25,12 @@ async function mapTeamGameError<T>(operation: () => Promise<T>): Promise<T> {
       throw new AppError(error.statusCode, error.code, error.message);
     throw error;
   }
+}
+
+function locationFrom(body: z.infer<typeof checkInBodySchema>) {
+  return body.latitude === undefined || body.longitude === undefined
+    ? null
+    : { latitude: body.latitude, longitude: body.longitude };
 }
 
 export function createTeamGameCheckInRouter(service: TeamGameCheckInService): Router {
@@ -41,7 +53,7 @@ export function createTeamGameCheckInRouter(service: TeamGameCheckInService): Ro
           service.checkIn(
             getAuth(req).userId,
             String(req.params.gameId),
-            checkInBodySchema.parse(req.body) ?? null,
+            locationFrom(checkInBodySchema.parse(req.body ?? {})),
           ),
         ),
       ),
