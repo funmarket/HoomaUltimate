@@ -27,6 +27,8 @@ export function TeamsPage() {
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [houma, setHouma] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [search, city, houma].filter((value) => value.trim()).length;
   const [loading, setLoading] = useState(true);
   const [memberLoading, setMemberLoading] = useState(false);
   const [actingChallengeId, setActingChallengeId] = useState("");
@@ -235,31 +237,48 @@ export function TeamsPage() {
       {tab === "discover" ? (
         <>
           <div className="hooma-lane--content">
-            <section className="teams-filter-bar panel">
-              <label className="field">
-                <span>Search</span>
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Team, city or houma"
-                />
-              </label>
-              <label className="field">
-                <span>City</span>
-                <input
-                  value={city}
-                  onChange={(event) => setCity(event.target.value)}
-                  placeholder="Any city"
-                />
-              </label>
-              <label className="field">
-                <span>Houma</span>
-                <input
-                  value={houma}
-                  onChange={(event) => setHouma(event.target.value)}
-                  placeholder="Any houma"
-                />
-              </label>
+            <section
+              className={filtersOpen ? "teams-filter-bar panel is-open" : "teams-filter-bar panel"}
+            >
+              <button
+                type="button"
+                className="teams-filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="teams-filter-fields"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <span>Search &amp; filters</span>
+                {activeFilters ? (
+                  <b aria-label={`${activeFilters} active`}>{activeFilters}</b>
+                ) : null}
+                <i aria-hidden="true" />
+              </button>
+              <div className="teams-filter-fields" id="teams-filter-fields">
+                <label className="field">
+                  <span>Search</span>
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Team, city or houma"
+                  />
+                </label>
+                <label className="field">
+                  <span>City</span>
+                  <input
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                    placeholder="Any city"
+                  />
+                </label>
+                <label className="field">
+                  <span>Houma</span>
+                  <input
+                    value={houma}
+                    onChange={(event) => setHouma(event.target.value)}
+                    placeholder="Any houma"
+                  />
+                </label>
+              </div>
             </section>
           </div>
 

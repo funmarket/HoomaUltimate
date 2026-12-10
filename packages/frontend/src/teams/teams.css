@@ -175,8 +175,15 @@
 
 .teams-filter-bar {
   display: grid;
+  gap: 12px;
+}
+.teams-filter-fields {
+  display: grid;
   grid-template-columns: 2fr 1fr 1fr;
   gap: 12px;
+}
+.teams-filter-toggle {
+  display: none;
 }
 /* Preserve the existing panel and input geometry; only swap their visual roles. */
 .teams-page .teams-filter-bar.panel {
@@ -492,11 +499,66 @@
   .team-discovery-grid {
     grid-template-columns: 1fr;
   }
-  .teams-filter-bar {
+  .teams-filter-fields {
     grid-template-columns: 1fr 1fr;
   }
   .teams-filter-bar .field:first-child {
     grid-column: 1/-1;
+  }
+  /* Phone: one compact row until opened; the fields keep their state while collapsed. */
+  .teams-page .teams-filter-bar.panel {
+    padding: 0;
+    gap: 0;
+  }
+  .teams-filter-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--hooma-palette-text);
+    font: inherit;
+    font-weight: 850;
+    text-align: left;
+    cursor: pointer;
+  }
+  .teams-filter-toggle:focus-visible {
+    outline: 2px solid var(--hooma-palette-focus);
+    outline-offset: -2px;
+  }
+  .teams-filter-toggle b {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--hooma-palette-accent);
+    color: var(--hooma-palette-canvas);
+    font-size: 11px;
+  }
+  .teams-filter-toggle i {
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+  }
+  .teams-filter-bar.is-open .teams-filter-toggle i {
+    transform: rotate(-135deg);
+  }
+  .teams-filter-fields {
+    display: none;
+    padding: 0 16px 16px;
+  }
+  .teams-filter-bar.is-open .teams-filter-fields {
+    display: grid;
   }
   .team-create-panel {
     grid-template-columns: 1fr 1fr;
@@ -526,7 +588,7 @@
   .teams-tab {
     font-size: 12px;
   }
-  .teams-filter-bar,
+  .teams-filter-fields,
   .team-create-panel {
     grid-template-columns: 1fr;
   }
