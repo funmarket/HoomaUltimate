@@ -65,7 +65,7 @@ test("field cards show each field's real attributes and select a field on tap", 
   );
   const north = view.getByRole("button", { name: /North field/ });
   assert.equal(north.getAttribute("aria-pressed"), "true");
-  for (const text of ["5 a side", "Artificial turf", "Outdoor", "Floodlit", "90 min", "Selected"]) {
+  for (const text of ["5v5", "Artificial turf", "Outdoor", "Floodlit", "90 min", "Selected"]) {
     assert.ok(within(north).getByText(text), text);
   }
   assert.ok(within(north).getByText(/From 12 TND \/ hour/));
@@ -73,7 +73,7 @@ test("field cards show each field's real attributes and select a field on tap", 
   assert.equal(hall.getAttribute("aria-pressed"), "false");
   assert.equal(within(hall).queryByText("Floodlit"), null);
   assert.equal(within(hall).queryByText("Selected"), null);
-  assert.ok(within(hall).getByText("7 a side"));
+  assert.ok(within(hall).getByText("7v7"));
   assert.ok(within(hall).getByText("Hard surface"));
   fireEvent.click(hall);
   assert.deepEqual(picked, ["f2"]);

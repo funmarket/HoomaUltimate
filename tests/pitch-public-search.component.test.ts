@@ -648,7 +648,7 @@ test("the phone search panel collapses by default, keeps its filters and collaps
     const toggle = await view.findByRole("button", { name: /Search & filters/ });
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     // Active filters are summarised while collapsed; Near me and My bookings stay reachable.
-    assert.match(toggle.textContent ?? "", /2030-06-12 · 5 a side/);
+    assert.match(toggle.textContent ?? "", /2030-06-12 · 5v5/);
     assert.ok(view.getByRole("button", { name: "Use my current location" }));
     assert.ok(view.getByRole("link", { name: "My bookings" }));
 

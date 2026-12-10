@@ -5,10 +5,14 @@ import {
   type FootballFormatInput,
 } from "@hooma/contracts";
 
-/** Pitch presents football formats as "N a side"; the format values themselves are canonical. */
+/** Pitch presents football formats as "NvN"; the format values themselves are canonical. */
 export const PITCH_FORMAT_OPTIONS: readonly (readonly [FootballFormatInput, string])[] =
   FOOTBALL_FORMATS.map(
-    (format) => [format, `${FOOTBALL_FORMAT_PLAYER_COUNTS[format]} a side`] as const,
+    (format) =>
+      [
+        format,
+        `${FOOTBALL_FORMAT_PLAYER_COUNTS[format]}v${FOOTBALL_FORMAT_PLAYER_COUNTS[format]}`,
+      ] as const,
   );
 
 export const PITCH_SURFACE_OPTIONS: readonly (readonly [PitchResourceSurfaceType, string])[] = [
