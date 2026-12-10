@@ -48,9 +48,14 @@ export class TeamService {
 
   /** Players and managers (and Platform Admin) may read the Team's own images, private Community included. */
   async assertCanViewTeamMedia(userId: string, teamId: string): Promise<void> {
-    const anyTeam = await this.platformAdmin.isPlatformAdmin(userId);
-    if (!(await this.repository.isMember(teamId, userId, anyTeam)))
+    if (!(await this.canViewTeam(userId, teamId)))
       throw new AppError(404, "TEAM_NOT_FOUND", "Team not found");
+  }
+
+  /** Active players, managers and Platform Admin. */
+  async canViewTeam(userId: string, teamId: string): Promise<boolean> {
+    const anyTeam = await this.platformAdmin.isPlatformAdmin(userId);
+    return this.repository.isMember(teamId, userId, anyTeam);
   }
 
   myTeams(userId: string) {
