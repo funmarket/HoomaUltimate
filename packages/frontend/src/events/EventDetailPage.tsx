@@ -6,6 +6,7 @@ import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
+import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
 import { playAgainHref } from "./play-event-prefill";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
@@ -557,6 +558,9 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             </div>
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
               <EventShareControl eventId={eventId} />
+            ) : null}
+            {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
+              <EventPreviousPlayersPanel eventId={eventId} />
             ) : null}
             {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
             {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
