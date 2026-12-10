@@ -19,6 +19,7 @@ import {
   suggestCanonicalPlace,
 } from "../../places/boundary/canonical-place.persistence.js";
 import { reviewPendingPlace } from "../../places/boundary/place-moderation.persistence.js";
+import { enqueuePitchApplicationOutcome } from "./pitch-application-outcome.outbox.js";
 import type {
   PendingPitchReview,
   PitchModerationDecision,
@@ -607,7 +608,12 @@ export class PrismaPitchRepository implements PitchRepository {
           status: "PENDING",
           place: { moderationStatus: "PENDING", archivedAt: null },
         },
-        select: { placeId: true, hourlyRateMinor: true, currency: true },
+        select: {
+          placeId: true,
+          hourlyRateMinor: true,
+          currency: true,
+          place: { select: { suggestedByUserId: true } },
+        },
       });
       if (!pitch) return false;
       if (
@@ -643,6 +649,14 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
+      await enqueuePitchApplicationOutcome(tx, {
+        recipientUserId: pitch.place.suggestedByUserId,
+        actorUserId,
+        placeId: pitch.placeId,
+        target: "INITIAL_SUGGESTION",
+        decision: status,
+        reviewedAt,
+      });
       return true;
     });
   }
@@ -658,6 +672,7 @@ export class PrismaPitchRepository implements PitchRepository {
         where: { id: applicationId, kind: "PITCH", status: "PENDING" },
         select: {
           placeId: true,
+          applicantUserId: true,
           summary: true,
           hourlyRateMinor: true,
           currency: true,
@@ -719,6 +734,14 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
+      await enqueuePitchApplicationOutcome(tx, {
+        recipientUserId: application.applicantUserId,
+        actorUserId,
+        placeId: application.placeId,
+        target: "OWNER_REVISION",
+        decision: status,
+        reviewedAt,
+      });
       return true;
     });
   }
