@@ -184,3 +184,21 @@ test("notification cursors are tied to the advertised inbox view and legacy curs
     /Invalid notification cursor/,
   );
 });
+
+// prettier-ignore
+test("Pitch lifecycle notice types are served only to clients that advertise view 2", async () => {
+  const rows: NotificationRow[] = [
+    row({ id: "old", type: "PITCH_BOOKING_CREATED", contextType: "PITCH_BOOKING" }),
+    row({ id: "confirmed", type: "PITCH_BOOKING_CONFIRMED", contextType: "PITCH_BOOKING" }),
+    row({ id: "shared", type: "PITCH_GAME_SHARED", contextType: "COMMUNITY" }),
+  ];
+  const repository = new PrismaUserNotificationRepository(recipientHonouringDb(rows) as never);
+
+  const legacy = await repository.listForRecipient("user-1", 50);
+  assert.deepEqual(legacy.map((entry) => entry.id), ["old"]);
+  assert.equal(await repository.countUnreadForRecipient("user-1"), 1);
+
+  const next = await repository.listForRecipient("user-1", 50, { view: "2" });
+  assert.deepEqual(next.map((entry) => entry.id).sort(), ["confirmed", "old", "shared"]);
+  assert.equal(await repository.countUnreadForRecipient("user-1", "2"), 3);
+});
