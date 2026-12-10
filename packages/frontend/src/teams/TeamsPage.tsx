@@ -3,17 +3,11 @@ import type { MeResponse } from "@hooma/contracts";
 import { TeamDiscoveryCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
+import { useManagedTeamImages } from "./use-managed-team-images";
 import { PageBanner } from "../page-banner/PageBanner";
+import { friendlyDate } from "./team-format";
 
 type TeamsTab = "discover" | "mine" | "requests" | "games";
-
-function friendlyDate(value: string | null): string {
-  if (!value) return "Scheduling TBA";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? "Scheduling TBA"
-    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
 
 function report(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Teams error";
@@ -41,6 +35,7 @@ export function TeamsPage() {
   const [notice, setNotice] = useState("");
 
   const managedIds = useMemo(() => new Set(managedTeams.map((team) => team.id)), [managedTeams]);
+  const managedImages = useManagedTeamImages(myTeams);
   const challenges = useMemo(() => {
     const byId = new Map<string, TeamChallengeSummary>();
     for (const challenge of [...incoming, ...outgoing]) byId.set(challenge.id, challenge);
@@ -357,8 +352,8 @@ export function TeamsPage() {
                       key={team.id}
                       id={team.id}
                       name={team.name}
-                      badgeUrl={team.badgeUrl}
-                      bannerUrl={team.bannerUrl}
+                      badgeUrl={managedImages.get(team.id)?.badgeUrl ?? team.badgeUrl}
+                      bannerUrl={managedImages.get(team.id)?.bannerUrl ?? team.bannerUrl}
                       city={team.city}
                       houma={team.houma}
                       motto={team.motto}
@@ -517,7 +512,15 @@ export function TeamsPage() {
                           </a>
                         ) : null}
                       </div>
-                      <strong>{game.status === "SCHEDULING" ? "TBA" : "MATCH"}</strong>
+                      <div className="team-game-actions">
+                        <strong>{game.status === "SCHEDULING" ? "TBA" : "MATCH"}</strong>
+                        <a
+                          className="hooma-outline-control hooma-action"
+                          href={`/teams/games/${encodeURIComponent(game.id)}`}
+                        >
+                          Open match
+                        </a>
+                      </div>
                     </article>
                   );
                 })}

@@ -46,6 +46,8 @@ export * from "./teams/TeamDetailPage";
 export * from "./teams/CoachControlRoomPage";
 export * from "./teams/TeamEditPage";
 export * from "./teams/TeamLineupPage";
+export * from "./teams/TeamGamePage";
+export * from "./teams/TeamChallengePage";
 export * from "./teams/team-offer-api";
 export * from "./teams/TeamOffersPanel";
 export { DrivingJourney } from "./maps/DrivingJourney";
@@ -96,6 +98,8 @@ export * from "./athletes/AthletesPhotoBoard";
 export * from "./whistle/history";
 export * from "./whistle/WhistleAction";
 export * from "./whistle/WhistleRoom";
+export * from "./whistle/WhistleComposer";
+export * from "./whistle/useWhistleConversation";
 
 export * from "./user-photo";
 

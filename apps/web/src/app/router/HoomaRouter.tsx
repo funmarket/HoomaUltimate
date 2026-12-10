@@ -1,3 +1,4 @@
+import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
 import { lazy, Suspense, useMemo } from "react";
 import {
   BrowserRouter,
@@ -59,7 +60,9 @@ import {
   RideRequestsPage,
   RidesPage,
   TeamDetailPage,
+  TeamChallengePage,
   TeamEditPage,
+  TeamGamePage,
   TeamLineupPage,
   TeamsPage,
   useHoomaFrontend,
@@ -176,6 +179,16 @@ function TeamEditRoute() {
 function TeamLineupRoute() {
   const { teamId } = useParams();
   return <TeamLineupPage teamId={requiredParam("teamId", teamId)} />;
+}
+
+function TeamGameRoute() {
+  const { gameId } = useParams();
+  return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
+}
+
+function TeamChallengeRoute() {
+  const { challengeId } = useParams();
+  return <TeamChallengePage challengeId={requiredParam("challengeId", challengeId)} />;
 }
 
 function HoomaDetailRoute() {
@@ -344,6 +357,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin/*" element={<AdminApp />} />
@@ -406,6 +420,8 @@ function HoomaRoutes() {
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/control" element={<CoachControlRoomPage />} />
+              <Route path="/teams/games/:gameId" element={<TeamGameRoute />} />
+              <Route path="/teams/challenges/:challengeId" element={<TeamChallengeRoute />} />
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />

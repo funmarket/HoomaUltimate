@@ -1,3 +1,4 @@
+import { createNotificationDeliveryRouter } from "../../modules/notifications/http/notification-delivery.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -134,7 +135,17 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/rides",
     createRideCommunityInteractionRouter(container.rideCommunityInteractionService),
   );
-  router.use("/notifications", createUserNotificationRouter(container.userNotificationService));
+  router.use(
+    "/admin/notification-delivery",
+    createNotificationDeliveryRouter(
+      container.platformAdminService,
+      container.notificationDeliveryRepository,
+    ),
+  );
+  router.use(
+    "/notifications",
+    createUserNotificationRouter(container.userNotificationService, container.whistleService),
+  );
   router.use(
     "/whistles",
     createApiRateLimitMiddleware(container.apiRateLimiter, {
@@ -153,6 +164,11 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
     }),
   );
-  router.use("/whistles", createWhistleRouter(container.whistleService));
+  router.use(
+    "/whistles",
+    createWhistleRouter(container.whistleService, (userId, notificationId) =>
+      container.userNotificationService.requireWhistleNotice(userId, notificationId),
+    ),
+  );
   return router;
 }

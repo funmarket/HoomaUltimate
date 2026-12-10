@@ -20,6 +20,11 @@ export type EventParticipationActions = {
   attended: boolean;
   checkInUnavailableReason: string | null;
 };
+export type EventAttendancePlayer = {
+  userId: string;
+  status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  presentation: { displayName: string; username: string; photoUrl: string | null } | null;
+};
 export type MyEventRsvp = {
   rsvp: { status: EventRsvpState } | null;
   actions: EventParticipationActions;
@@ -183,6 +188,17 @@ export function createEventApi(transport: HoomaTransport) {
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
         ...(signal ? { signal } : {}),
       }),
+    attendance: (id: string) =>
+      request<EventAttendancePlayer[]>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/attendance`,
+      ),
+    setNoShow: (id: string, userId: string, noShow: boolean) =>
+      request(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/no-show`,
+        { method: noShow ? "PUT" : "DELETE" },
+      ),
     chat: (id: string) =>
       request<EventChatRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/chat`),
     postChat: (id: string, body: string) =>
