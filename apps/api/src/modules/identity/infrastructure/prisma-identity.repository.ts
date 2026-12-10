@@ -1,6 +1,7 @@
 import type { TelegramIdentityInput } from "@hooma/auth";
 import type { UserModerationStatus } from "@hooma/contracts";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { publicTeamWhere } from "../../teams/infrastructure/public-team-visibility.js";
 import { replaceProfilePhoto } from "./prisma-avatar.repository.js";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import type {
@@ -225,7 +226,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
               select: { skillLevel: true, preferredPositions: true, overallRating: true },
             },
             teamPlayers: {
-              where: { leftAt: null, active: true },
+              where: { leftAt: null, active: true, team: publicTeamWhere() },
               orderBy: { joinedAt: "asc" },
               select: {
                 team: {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   createProfileApi,
   useHoomaFrontend,
@@ -7,6 +7,7 @@ import {
   WhistleRoom,
   WhistleComposer,
 } from "@hooma/frontend";
+import { useAccount } from "../account/AccountProvider";
 
 export function UserWhistlePanel({
   username,
@@ -15,9 +16,30 @@ export function UserWhistlePanel({
   readonly username: string;
   readonly recipientName: string;
 }) {
-  const { api, transport } = useHoomaFrontend();
+  const { me, loading } = useAccount();
+  const { authenticationHref } = useHoomaFrontend();
+
+  if (me?.presentation.username === username || (!me && loading)) return null;
+  if (!me) {
+    const href = authenticationHref(`/profile/${encodeURIComponent(username)}`);
+    return href ? (
+      <a className="hooma-outline-control" href={href}>
+        Sign in to Whistle
+      </a>
+    ) : null;
+  }
+  return (
+    <DirectWhistle
+      key={JSON.stringify([me.id, username])}
+      username={username}
+      recipientName={recipientName}
+    />
+  );
+}
+
+function DirectWhistle({ username, recipientName }: { username: string; recipientName: string }) {
+  const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const [isSelf, setIsSelf] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const list = useCallback(
     (cursor?: string) => profileApi.directWhistles(username, cursor),
@@ -28,36 +50,26 @@ export function UserWhistlePanel({
     [profileApi, username],
   );
   const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
-    useWhistleConversation({ list, send, enabled: open && isSelf === false });
-
-  useEffect(() => {
-    let active = true;
-    void api.identity
-      .meOptional()
-      .then((me) => {
-        if (active) setIsSelf(me?.presentation.username === username);
-      })
-      .catch(() => {
-        if (active) setIsSelf(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, username]);
-
-  if (isSelf !== false) return null;
+    useWhistleConversation({ list, send, enabled: open });
 
   if (!open) {
     return (
-      <div className="profile-edit-form profile-inline-state">
-        <span className="muted">Send a short private signal that disappears at the UTC reset.</span>
-        <WhistleAction type="button" label="Open Whistle" onClick={() => setOpen(true)} />
+      <div className="profile-whistle">
+        <span className="muted">
+          Send a short private signal that disappears at the sender’s daily reset.
+        </span>
+        <WhistleAction
+          className="profile-whistle-trigger"
+          type="button"
+          label="Open Whistle"
+          onClick={() => setOpen(true)}
+        />
       </div>
     );
   }
 
   return (
-    <div className="profile-edit-form" aria-label={`Direct Whistle with ${recipientName}`}>
+    <div className="profile-whistle" aria-label={`Direct Whistle with ${recipientName}`}>
       <WhistleRoom
         items={feed.items}
         loading={loading}
