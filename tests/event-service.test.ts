@@ -21,6 +21,7 @@ function repositoryStub(onCreate: () => void): EventRepository {
     getPublic: async () => null,
     access: async () => null,
     canAccessPlay: async () => false,
+    canViewCancelledPlay: async () => false,
     getRsvp: async () => null,
     formationRoster: async () => [],
     attendanceRoster: async () => [],

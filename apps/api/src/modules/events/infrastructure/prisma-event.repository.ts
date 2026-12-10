@@ -3,6 +3,11 @@ import {
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
+import {
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+} from "@hooma/contracts/events";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
@@ -110,11 +115,15 @@ export class PrismaEventRepository implements EventRepository {
     return this.serializePage(rows, input.limit, false);
   }
 
-  async getPublic(eventId: string) {
+  async getPublic(eventId: string, includeCancelled = false) {
     const row = await this.db.event.findFirst({
       where: {
         id: eventId,
-        status: { in: ["PUBLISHED", "COMPLETED"] },
+        status: {
+          in: includeCancelled
+            ? ["PUBLISHED", "COMPLETED", "CANCELLED"]
+            : ["PUBLISHED", "COMPLETED"],
+        },
         OR: [
           { type: "PLAY" },
           {
@@ -204,6 +213,35 @@ export class PrismaEventRepository implements EventRepository {
               playerInvites: {
                 some: { targetUserId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
               },
+            },
+          ],
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
+  /** Historical read of a cancelled Play game: its organisers and players only; never joinable or discoverable. */
+  async canViewCancelledPlay(eventId: string, userId: string): Promise<boolean> {
+    return Boolean(
+      await this.db.event.findFirst({
+        where: {
+          id: eventId,
+          type: "PLAY",
+          status: "CANCELLED",
+          OR: [
+            { createdByUserId: userId },
+            {
+              community: {
+                is: {
+                  memberships: {
+                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+                  },
+                },
+              },
+            },
+            {
+              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
             },
           ],
         },
@@ -616,6 +654,16 @@ export class PrismaEventRepository implements EventRepository {
         where: { eventId, status: "PENDING" },
         data: { status: "CANCELLED", respondedAt: now },
       });
+      // One notice per cancellation: the status guard above makes this row once-only.
+      await tx.outboxEvent.create({
+        data: {
+          topic: EVENT_CANCELLED_NOTIFY_TOPIC,
+          aggregateType: "Event",
+          aggregateId: eventId,
+          payload: { eventId },
+          availableAt: now,
+        },
+      });
     });
     return { cancelled: true };
   }
@@ -671,6 +719,15 @@ export class PrismaEventRepository implements EventRepository {
             data: { status: "CONFIRMED", waitlistSequence: null },
           });
           promotedUserId = next.userId;
+          // A new row per promotion episode: a player who leaves and is promoted again is told again.
+          await tx.outboxEvent.create({
+            data: {
+              topic: EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+              aggregateType: "Event",
+              aggregateId: eventId,
+              payload: { eventId, userId: next.userId },
+            },
+          });
         }
       }
       return { cancelled: true, promotedUserId };
@@ -788,6 +845,21 @@ export class PrismaEventRepository implements EventRepository {
       });
       if (rsvp && ["CONFIRMED", "WAITLISTED", "ATTENDED"].includes(rsvp.status))
         throw new Error("EVENT_INVITE_ALREADY_JOINED");
+      const previous = await tx.eventPlayerInvite.findUnique({
+        where: { eventId_targetUserId: { eventId, targetUserId } },
+        select: { status: true },
+      });
+      // Notify a new or re-opened invitation only; pressing Invite again on a pending one is silent.
+      if (previous?.status !== "PENDING") {
+        await tx.outboxEvent.create({
+          data: {
+            topic: EVENT_INVITATION_NOTIFY_TOPIC,
+            aggregateType: "Event",
+            aggregateId: eventId,
+            payload: { eventId, userId: targetUserId, invitedByUserId },
+          },
+        });
+      }
       return tx.eventPlayerInvite.upsert({
         where: { eventId_targetUserId: { eventId, targetUserId } },
         create: { eventId, targetUserId, invitedByUserId },

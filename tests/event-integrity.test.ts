@@ -36,6 +36,7 @@ function repositoryStub(
   return {
     access: async () => accessRecord,
     canAccessPlay: async () => true,
+    canViewCancelledPlay: async () => true,
     getRsvp: async () => rsvp as never,
   } as unknown as EventRepository;
 }

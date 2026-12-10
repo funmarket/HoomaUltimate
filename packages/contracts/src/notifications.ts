@@ -60,6 +60,7 @@ const notificationTypesByView = [
   ],
   teamOfferNotificationTypes,
   ["EVENT_RECONFIRMATION_REMINDER"],
+  ["EVENT_CANCELLED", "EVENT_WAITLIST_PROMOTED", "EVENT_INVITATION_RECEIVED"],
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -105,6 +106,9 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
     case "EVENT_CANCELLED_PITCH_BOOKING":
     case "EVENT_RECONFIRMATION_REMINDER":
+    case "EVENT_CANCELLED":
+    case "EVENT_WAITLIST_PROMOTED":
+    case "EVENT_INVITATION_RECEIVED":
       return [{ context: "EVENT", prefix: "/events/" }];
     case "PITCH_GAME_SHARED":
       return [
