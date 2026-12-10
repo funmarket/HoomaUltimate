@@ -27,7 +27,10 @@ export interface TeamIdentityImageProcessor {
 
 export class TeamIdentityMediaService {
   constructor(
-    private readonly teams: Pick<TeamService, "assertCanManageIdentityMedia" | "managedDetail">,
+    private readonly teams: Pick<
+      TeamService,
+      "assertCanManageIdentityMedia" | "assertCanViewTeamMedia"
+    >,
     private readonly repository: TeamIdentityMediaRepository,
     private readonly storage: ObjectStorage | null,
     private readonly scope: MediaStorageScope | null,
@@ -38,9 +41,9 @@ export class TeamIdentityMediaService {
     return this.content(teamId, slot, true);
   }
 
-  /** Managers (and Platform Admin) read their Team's image even inside a private Community. */
-  async contentManaged(userId: string, teamId: string, slot: TeamIdentitySlot) {
-    await this.teams.managedDetail(userId, teamId);
+  /** Team members (players, managers, Platform Admin) read their Team's image even in a private Community. */
+  async contentForMember(userId: string, teamId: string, slot: TeamIdentitySlot) {
+    await this.teams.assertCanViewTeamMedia(userId, teamId);
     return this.content(teamId, slot, false);
   }
 

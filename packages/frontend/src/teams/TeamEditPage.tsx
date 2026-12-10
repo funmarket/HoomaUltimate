@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { TeamControlDetail } from "../api";
 import { useHoomaFrontend } from "../context";
+import { isTeamMediaRoute } from "./use-managed-team-images";
 
 function externalTeamMediaUrl(value: string | null): string {
-  return value?.startsWith("/api/public/v1/teams/") ? "" : (value ?? "");
+  return isTeamMediaRoute(value) ? "" : (value ?? "");
 }
 
 type TeamEditPageProps = {
@@ -68,13 +69,13 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         city: String(data.get("city")).trim() || null,
         houma: String(data.get("houma")).trim() || null,
         badgeUrl:
-          team.badgeUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.badgeUrl) &&
           !badgeUrl &&
           !(badgeFile instanceof File && badgeFile.size)
             ? undefined
             : badgeUrl || null,
         bannerUrl:
-          team.bannerUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.bannerUrl) &&
           !bannerUrl &&
           !(bannerFile instanceof File && bannerFile.size)
             ? undefined
