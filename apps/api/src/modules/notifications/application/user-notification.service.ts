@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   legacyNotificationInboxView,
   notificationActionHref,
+  teamOfferNotificationTypes,
   notificationInboxViewSchema,
   type NotificationListQuery,
   type UserNotificationItem,
@@ -46,7 +47,9 @@ function serialize(record: UserNotificationRecord): UserNotificationItem {
     actorUserId: record.actorUserId,
     type: record.type,
     contextType: record.contextType,
-    ...(record.type === "DIRECT_USER_WHISTLE" || record.type === "RIDE_WHISTLE"
+    ...(record.type === "DIRECT_USER_WHISTLE" ||
+    record.type === "RIDE_WHISTLE" ||
+    teamOfferNotificationTypes.some((type) => type === record.type)
       ? {}
       : { contextId: record.contextId }),
     actionHref: notificationActionHref(record.type, record.contextType, record.contextId),

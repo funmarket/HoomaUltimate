@@ -17,6 +17,23 @@ export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
 
 const moderationType = moderationNotificationTypeSchema.enum;
 
+export const TEAM_OFFER_NOTIFICATION_TOPIC = "team.offer.notification.requested";
+export const teamOfferNotificationTypes = [
+  "TEAM_OFFER_RECEIVED",
+  "TEAM_OFFER_ACCEPTED",
+  "TEAM_OFFER_DECLINED",
+] as const;
+const teamOfferInboxHref = "/profile";
+const teamOfferNotificationTypeSchema = z.enum(teamOfferNotificationTypes);
+export const teamOfferNotificationSchema = z.object({
+  type: teamOfferNotificationTypeSchema,
+  offerId: z.string().min(1),
+  recipientUserId: z.string().min(1),
+  actorUserId: z.string().min(1),
+  occurredAt: z.string().datetime(),
+});
+export type TeamOfferNotification = z.infer<typeof teamOfferNotificationSchema>;
+
 // Keep previously released views fixed. Append a view for new notification types.
 const notificationTypesByView = [
   [
@@ -41,6 +58,7 @@ const notificationTypesByView = [
     "EVENT_CANCELLED_PITCH_BOOKING",
     "PITCH_GAME_SHARED",
   ],
+  teamOfferNotificationTypes,
   ["EVENT_RECONFIRMATION_REMINDER"],
 ] as const;
 
@@ -108,6 +126,7 @@ export function notificationActionHref(
   context: UserNotificationContextType,
   id: string,
 ): string | null {
+  if (type === "TEAM_OFFER_RECEIVED") return context === "TEAM" ? teamOfferInboxHref : null;
   const destination = notificationDestinations(type).find(
     (candidate) => candidate.context === context,
   );
@@ -139,6 +158,14 @@ export const userNotificationItemSchema = z
       item.contextId !== undefined
     )
       return false;
+    if (teamOfferNotificationTypeSchema.safeParse(item.type).success) {
+      return (
+        item.contextId === undefined &&
+        item.contextType === "TEAM" &&
+        (item.actionHref === null ||
+          (item.type === "TEAM_OFFER_RECEIVED" && item.actionHref === teamOfferInboxHref))
+      );
+    }
     if (item.actionHref === null) return true;
     const destination = notificationDestinations(item.type).find(
       (candidate) =>

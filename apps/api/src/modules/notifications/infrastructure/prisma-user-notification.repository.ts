@@ -1,4 +1,7 @@
-import { notificationTypesForView } from "@hooma/contracts/notifications";
+import {
+  notificationTypesForView,
+  teamOfferNotificationTypes,
+} from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   ModerationNotificationType,
@@ -43,7 +46,6 @@ function recipientNotificationWhere(
     AND: [
       { type: { in: notificationTypesForView(view) } },
       {
-        // Group-share notices are the only notices written in the group contexts.
         OR: [
           {
             contextType: {
@@ -58,6 +60,7 @@ function recipientNotificationWhere(
             },
           },
           { type: "PITCH_GAME_SHARED" },
+          { contextType: "TEAM", type: { in: [...teamOfferNotificationTypes] } },
         ],
       },
       {

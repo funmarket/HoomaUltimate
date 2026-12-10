@@ -1337,9 +1337,15 @@ For `USER_DIRECT`:
 ## 21.6 Notifications
 
 The shared Web/Telegram inbox uses one typed list, read and action response contract. The client
-validates responses before applying unread state or opening a destination. Only supported Pitch
-destinations can be followed directly. Whistle notices omit the conversation identifier from the
+validates responses before applying unread state or opening an allowlisted destination.
+Whistle notices omit the conversation identifier from the
 inbox and use the authorized Whistle action endpoint to resolve the conversation on demand.
+
+Team player invitations notify the invited player when the offer first becomes pending. An
+acceptance or decline notifies the offering manager if they still have roster authority when
+the response commits. Notifications carry no invitation message or private Team details.
+Invitation notices lead to the account's existing invitation list, which checks authorization
+and status. A retry of a pending offer does not create another notice.
 
 Existing USER_DIRECT and legacy RIDE Whistle notification intent commits in the same PostgreSQL transaction as Whistle metadata and the global quota check. The canonical Outbox Worker delivers the intent using the existing recipient/type/whistleId notification uniqueness key, retries failures and preserves read state on replay. No message body enters the intent. Delivery failure must not turn a committed send into an application failure or delete its Redis body. Product Owner decision (8 December 2026; D11/D14 target, implementation and release pending): private RIDE_PARTICIPATION (Offer-seat coordination) remains notification-silent. Private RIDE_REQUEST_RESPONSE Whistles notify only the live authorized counterpart. For an OPEN public Request, eligible drivers may post to the owner, and the owner may reply to distinct currently eligible drivers who authored a Whistle in that Request conversation during the current UTC session. No self-notice, unrelated recipients, historical fanout or Community-wide broadcast. Revalidate authorization at send, delivery and conversation opening; keep public Request ID and private accepted-response ID distinct. Reuse RIDE_WHISTLE, canonical metadata-only Outbox and existing dedup/read-state semantics; an additive notification-context enum change requires governed migration acceptance. No body, private coordinates, address or consent-protected content in notifications. UTC Whistle expiry never closes an otherwise live accepted Ride.
 

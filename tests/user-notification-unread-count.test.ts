@@ -186,11 +186,12 @@ test("notification cursors are tied to the advertised inbox view and legacy curs
 });
 
 // prettier-ignore
-test("Pitch lifecycle notice types are served only to clients that advertise view 2, and the reconfirmation reminder only from view 3", async () => {
+test("Pitch lifecycle notice types are served only to clients that advertise view 2, with Team invitations in view 3 and the reconfirmation reminder in view 4", async () => {
   const rows: NotificationRow[] = [
     row({ id: "old", type: "PITCH_BOOKING_CREATED", contextType: "PITCH_BOOKING" }),
     row({ id: "confirmed", type: "PITCH_BOOKING_CONFIRMED", contextType: "PITCH_BOOKING" }),
     row({ id: "shared", type: "PITCH_GAME_SHARED", contextType: "COMMUNITY" }),
+    row({ id: "invite", type: "TEAM_OFFER_RECEIVED", contextType: "TEAM" }),
     row({ id: "reminder", type: "EVENT_RECONFIRMATION_REMINDER", contextType: "EVENT" }),
   ];
   const repository = new PrismaUserNotificationRepository(recipientHonouringDb(rows) as never);
@@ -203,7 +204,11 @@ test("Pitch lifecycle notice types are served only to clients that advertise vie
   assert.deepEqual(next.map((entry) => entry.id).sort(), ["confirmed", "old", "shared"]);
   assert.equal(await repository.countUnreadForRecipient("user-1", "2"), 3);
 
-  const latest = await repository.listForRecipient("user-1", 50, { view: "3" });
-  assert.deepEqual(latest.map((entry) => entry.id).sort(), ["confirmed", "old", "reminder", "shared"]);
+  const teams = await repository.listForRecipient("user-1", 50, { view: "3" });
+  assert.deepEqual(teams.map((entry) => entry.id).sort(), ["confirmed", "invite", "old", "shared"]);
   assert.equal(await repository.countUnreadForRecipient("user-1", "3"), 4);
+
+  const latest = await repository.listForRecipient("user-1", 50, { view: "4" });
+  assert.deepEqual(latest.map((entry) => entry.id).sort(), ["confirmed", "invite", "old", "reminder", "shared"]);
+  assert.equal(await repository.countUnreadForRecipient("user-1", "4"), 5);
 });
