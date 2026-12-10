@@ -53,6 +53,13 @@ export const teamGameNotificationSchema = z
   .strict();
 export type TeamGameNotification = z.infer<typeof teamGameNotificationSchema>;
 
+/** System reminder, not an actor action: the Worker queues one row per squad member not yet checked in. */
+export const TEAM_GAME_CHECK_IN_REMINDER_TOPIC = "team.game.check-in.reminder-due";
+export const teamGameReminderNotificationTypes = ["TEAM_GAME_CHECK_IN_OPEN"] as const;
+export const teamGameCheckInReminderSchema = z
+  .object({ gameId: z.string().min(1), userId: z.string().min(1) })
+  .strict();
+
 // Keep previously released views fixed. Append a view for new notification types.
 const notificationTypesByView = [
   [
@@ -81,6 +88,7 @@ const notificationTypesByView = [
   ["EVENT_RECONFIRMATION_REMINDER"],
   ["EVENT_CANCELLED", "EVENT_WAITLIST_PROMOTED", "EVENT_INVITATION_RECEIVED"],
   teamGameNotificationTypes,
+  teamGameReminderNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -133,6 +141,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_GAME_GUEST_INVITED":
     case "TEAM_GAME_SCHEDULE_PROPOSED":
     case "TEAM_GAME_CANCELLED":
+    case "TEAM_GAME_CHECK_IN_OPEN":
       return [{ context: "TEAM", prefix: "/teams/games/" }];
     case "PITCH_GAME_SHARED":
       return [

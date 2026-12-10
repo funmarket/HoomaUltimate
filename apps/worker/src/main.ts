@@ -1,4 +1,5 @@
 import {
+  TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
   TEAM_GAME_NOTIFICATION_TOPIC,
   TEAM_OFFER_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
@@ -76,6 +77,8 @@ import {
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
 import { completeFinishedTeamGames } from "./teams/team-game-completion.js";
+import { enqueueTeamGameCheckInReminders } from "./teams/team-game-check-in-reminder.js";
+import { createTeamGameCheckInReminderHandler } from "./notifications/team-game-check-in-reminder.js";
 import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
 import {
   createEventCancelledNotificationHandler,
@@ -129,6 +132,10 @@ const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
 outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
 outboxHandlers.set(TEAM_GAME_NOTIFICATION_TOPIC, createTeamGameNotificationHandler(database));
+outboxHandlers.set(
+  TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
+  createTeamGameCheckInReminderHandler(database),
+);
 outboxHandlers.set(
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   createWhistleNotificationHandler(database),
@@ -437,6 +444,16 @@ async function runTeamGameCompletion(): Promise<void> {
   }
 }
 
+async function runTeamGameCheckInReminders(): Promise<void> {
+  if (shuttingDown) return;
+  try {
+    const result = await enqueueTeamGameCheckInReminders(database);
+    if (result.enqueued > 0) console.log("Team game check-in reminders enqueued", result);
+  } catch (error) {
+    console.error("Team game check-in reminders failed", error);
+  }
+}
+
 async function runDonationExpiry(): Promise<void> {
   if (shuttingDown) return;
   try {
@@ -491,6 +508,7 @@ void runPitchBookingExpiry();
 void runPitchAvailabilityWatchExpiry();
 void runEventReconfirmationReminders();
 void runTeamGameCompletion();
+void runTeamGameCheckInReminders();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -513,6 +531,10 @@ const eventReconfirmationReminderTimer = setInterval(
 );
 const teamGameCompletionTimer = setInterval(
   () => void runTeamGameCompletion(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const teamGameCheckInReminderTimer = setInterval(
+  () => void runTeamGameCheckInReminders(),
   REQUEST_EXPIRY_INTERVAL_MS,
 );
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
@@ -541,6 +563,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(pitchAvailabilityWatchExpiryTimer);
   clearInterval(eventReconfirmationReminderTimer);
   clearInterval(teamGameCompletionTimer);
+  clearInterval(teamGameCheckInReminderTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
