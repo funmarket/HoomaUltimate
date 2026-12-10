@@ -639,7 +639,7 @@
   overflow: auto;
 }
 .hooma-notification-conversation-dialog::backdrop {
-  background: rgb(0 0 0 / 52%);
+  background: transparent;
 }
 .hooma-notification-whistle-room .whistle-room {
   height: auto;
