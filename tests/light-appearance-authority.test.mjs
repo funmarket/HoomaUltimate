@@ -571,6 +571,12 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "team-media.css: .team-media-banner",
     "team-media.css: .team-media-banner__overlay",
     "teams.css: .team-profile-badge",
+    "teams.css: .team-discovery-card-pro",
+    "teams.css: .team-discovery-card-pro .team-media-banner.is-fallback",
+    "teams.css: .team-discovery-card-pro .team-media-banner__overlay",
+    "teams.css: .team-discovery-badge span",
+    "teams.css: .team-discovery-visibility",
+    "teams.css: .team-discovery-actions a",
     "watch.css: .watch-ticket__photo-panel",
     "watch.css: .watch-ticket__photo-panel img",
   ]);
