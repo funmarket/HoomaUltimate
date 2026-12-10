@@ -30,14 +30,9 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     setNotice("");
     setTeam(null);
 
-    void Promise.all([api.teams.managed(), api.teams.publicDetail(teamId), api.identity.me()])
-      .then(([managedTeams, detail, identity]) => {
+    void Promise.all([api.teams.controlDetail(teamId), api.identity.me()])
+      .then(([detail, identity]) => {
         if (!active) return;
-        const isPlatformAdmin = identity.platformRoles.includes("PLATFORM_ADMIN");
-        if (!isPlatformAdmin && !managedTeams.some((candidate) => candidate.id === teamId)) {
-          setError("You do not currently manage this Team.");
-          return;
-        }
         setMe(identity);
         setTeam(detail);
       })
@@ -89,7 +84,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         await api.teams.uploadIdentity(team.id, "badge", badgeFile);
       if (bannerFile instanceof File && bannerFile.size)
         await api.teams.uploadIdentity(team.id, "banner", bannerFile);
-      const refreshed = await api.teams.publicDetail(team.id);
+      const refreshed = await api.teams.controlDetail(team.id);
       setTeam(refreshed);
       setNotice("Team settings saved.");
     } catch (reason) {

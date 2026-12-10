@@ -50,7 +50,7 @@ export function CoachControlRoomPage() {
       setTeam(null);
       return;
     }
-    void api.teams.publicDetail(selectedTeamId).then(setTeam).catch(reportError);
+    void api.teams.controlDetail(selectedTeamId).then(setTeam).catch(reportError);
   }, [api, selectedTeamId]);
 
   async function reloadManagedTeams() {
@@ -84,7 +84,7 @@ export function CoachControlRoomPage() {
   }
 
   async function reloadSelectedTeam() {
-    if (selectedTeamId) setTeam(await api.teams.publicDetail(selectedTeamId));
+    if (selectedTeamId) setTeam(await api.teams.controlDetail(selectedTeamId));
   }
 
   async function reloadChallenges() {

@@ -28,7 +28,7 @@ test("Team settings use the existing Team update API on a dedicated route", asyn
   assert.match(page, /api\.teams\.update\(team\.id/);
   assert.match(page, /name="badgeUrl"/);
   assert.match(page, /name="bannerUrl"/);
-  assert.match(page, /api\.teams\.managed\(\)/);
+  assert.match(page, /api\.teams\.controlDetail\(teamId\)/);
   assert.match(routes, /path="\/teams\/:teamId\/edit"/);
   assert.match(routes, /<TeamEditPage teamId=/);
 });

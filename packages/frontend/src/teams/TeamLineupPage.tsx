@@ -21,14 +21,10 @@ export function TeamLineupPage({ teamId }: TeamLineupPageProps) {
     setNotice("");
     setTeam(null);
 
-    void Promise.all([api.teams.managed(), api.teams.publicDetail(teamId)])
-      .then(([managedTeams, detail]) => {
-        if (!active) return;
-        if (!managedTeams.some((candidate) => candidate.id === teamId)) {
-          setError("You do not currently manage this Team.");
-          return;
-        }
-        setTeam(detail);
+    void api.teams
+      .controlDetail(teamId)
+      .then((detail) => {
+        if (active) setTeam(detail);
       })
       .catch((reason: unknown) => {
         if (!active) return;

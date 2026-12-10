@@ -27,16 +27,27 @@ export interface TeamIdentityImageProcessor {
 
 export class TeamIdentityMediaService {
   constructor(
-    private readonly teams: Pick<TeamService, "assertCanManageIdentityMedia">,
+    private readonly teams: Pick<TeamService, "assertCanManageIdentityMedia" | "managedDetail">,
     private readonly repository: TeamIdentityMediaRepository,
     private readonly storage: ObjectStorage | null,
     private readonly scope: MediaStorageScope | null,
     private readonly processor: TeamIdentityImageProcessor,
   ) {}
 
-  async contentPublic(
+  contentPublic(teamId: string, slot: TeamIdentitySlot) {
+    return this.content(teamId, slot, true);
+  }
+
+  /** Managers (and Platform Admin) read their Team's image even inside a private Community. */
+  async contentManaged(userId: string, teamId: string, slot: TeamIdentitySlot) {
+    await this.teams.managedDetail(userId, teamId);
+    return this.content(teamId, slot, false);
+  }
+
+  private async content(
     teamId: string,
     slot: TeamIdentitySlot,
+    publicOnly: boolean,
   ): Promise<{ readonly body: Uint8Array; readonly contentType: "image/webp" }> {
     if (!this.storage || !this.scope) {
       throw new TeamIdentityMediaError(
@@ -45,7 +56,7 @@ export class TeamIdentityMediaService {
         "HOOMA media storage is not configured",
       );
     }
-    const media = await this.repository.readPublicIdentityMedia(teamId, slot);
+    const media = await this.repository.readIdentityMedia(teamId, slot, publicOnly);
     if (!media) {
       throw new TeamIdentityMediaError(
         404,

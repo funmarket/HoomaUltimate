@@ -36,7 +36,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { HoomaApiError, request, requestBinary, type HoomaTransport } from "./http";
+import { HoomaApiError, request, requestBinary, requestBlob, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -584,6 +584,11 @@ export function createHoomaApi(transport: HoomaTransport) {
   const pageBanners = createPageBannerApi(transport);
 
   const teams = {
+    identityContent: (id: string, slot: "badge" | "banner") =>
+      requestBlob(
+        transport,
+        "/api/v1/teams/" + encodeURIComponent(id) + "/identity/" + slot + "/content",
+      ),
     uploadIdentity: (id: string, slot: "badge" | "banner", file: File) =>
       requestBinary<{ mediaId: string }>(
         transport,
@@ -598,6 +603,8 @@ export function createHoomaApi(transport: HoomaTransport) {
     managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
     publicDetail: (teamId: string) =>
       request<TeamControlDetail>(transport, `/api/public/v1/teams/${encodeURIComponent(teamId)}`),
+    controlDetail: (teamId: string) =>
+      request<TeamControlDetail>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/control`),
     create: (input: TeamCreateInput) =>
       request<{ id: string }>(transport, "/api/v1/teams", {
         method: "POST",
