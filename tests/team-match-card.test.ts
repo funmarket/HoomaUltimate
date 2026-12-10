@@ -51,3 +51,35 @@ test("Match card renders its actions and message", () => {
   assert.match(html, /team-match-card__message">Friendly\?/);
   assert.match(html, /team-match-card__actions"><button[^>]*>Accept/);
 });
+
+test("Match card shows each side's games played, Coach and Community only when given", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(TeamMatchCard, {
+      home: {
+        id: "a",
+        name: "Raiders",
+        gamesPlayed: 2,
+        coach: { displayName: "Sam Lee", photoUrl: "https://media.test/sam.webp" },
+        community: { name: "Fun Market FC" },
+      },
+      away: {
+        id: "b",
+        name: "Hawks",
+        gamesPlayed: 0,
+        coach: { displayName: "Ana Cruz", photoUrl: null },
+      },
+      statusLabel: "Confirmed",
+      dateLabel: "Dec 9",
+    }),
+  );
+  assert.match(html, /GM: 2/);
+  assert.match(html, /GM: 0/);
+  assert.match(html, /src="https:\/\/media\.test\/sam\.webp"/);
+  assert.match(html, /<span aria-hidden="true"[^>]*>AC<\/span>/);
+  assert.match(html, /Fun Market FC/);
+  assert.equal((html.match(/team-match-card__community/g) ?? []).length, 1);
+  const plain = renderToStaticMarkup(
+    React.createElement(TeamMatchCard, { ...sides, statusLabel: "Pending", dateLabel: "Dec 9" }),
+  );
+  assert.doesNotMatch(plain, /GM:|team-match-card__coach|team-match-card__community/);
+});

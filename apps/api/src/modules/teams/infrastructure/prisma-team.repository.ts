@@ -188,6 +188,23 @@ const challengeTeamCardSelect = {
   badgeMediaId: true,
 } satisfies Prisma.TeamSelect;
 
+/**
+ * Game cards add the Team's Coach and public Community name. The Coach is the earliest active
+ * COACH responsibility; only the display name and photo the Coach already shows publicly are read.
+ */
+const gameTeamCardSelect = {
+  ...challengeTeamCardSelect,
+  community: { select: { name: true, visibility: true } },
+  responsibilities: {
+    where: { role: "COACH", revokedAt: null },
+    orderBy: { createdAt: "asc" },
+    take: 1,
+    select: {
+      user: { select: { presentation: { select: { displayName: true, photoUrl: true } } } },
+    },
+  },
+} satisfies Prisma.TeamSelect;
+
 const gameChallengeSelect = {
   id: true,
   status: true,
@@ -734,15 +751,55 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: { select: challengeTeamCardSelect },
-        awayTeam: { select: challengeTeamCardSelect },
+        homeTeam: { select: gameTeamCardSelect },
+        awayTeam: { select: gameTeamCardSelect },
         place: { select: gamePlaceSelect },
         challenge: { select: gameChallengeSelect },
       },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
       take: limit,
     });
-    return rows.map((row) => withCardCrests(row, ["homeTeam", "awayTeam"] as const));
+    const played = await this.completedGameCounts(
+      rows.flatMap((row) => [row.homeTeam.id, row.awayTeam.id]),
+    );
+    return rows.map((row) => {
+      const withMeta = (team: (typeof row)["homeTeam"]) => {
+        const { community, responsibilities, ...rest } = team;
+        return {
+          ...rest,
+          gamesPlayed: played.get(team.id) ?? 0,
+          coach: responsibilities[0]?.user.presentation ?? null,
+          community: community?.visibility === "PUBLIC" ? { name: community.name } : null,
+        };
+      };
+      return withCardCrests(
+        { ...row, homeTeam: withMeta(row.homeTeam), awayTeam: withMeta(row.awayTeam) },
+        ["homeTeam", "awayTeam"] as const,
+      );
+    });
+  }
+
+  /** Completed games per Team (a neutral count: no results or points). */
+  private async completedGameCounts(teamIds: readonly string[]) {
+    const ids = [...new Set(teamIds)];
+    const [asHome, asAway] = await Promise.all([
+      this.db.teamGame.groupBy({
+        by: ["homeTeamId"],
+        where: { status: "COMPLETED", homeTeamId: { in: ids } },
+        _count: { _all: true },
+      }),
+      this.db.teamGame.groupBy({
+        by: ["awayTeamId"],
+        where: { status: "COMPLETED", awayTeamId: { in: ids } },
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = new Map<string, number>();
+    for (const row of asHome) counts.set(row.homeTeamId, row._count._all);
+    for (const row of asAway) {
+      counts.set(row.awayTeamId, (counts.get(row.awayTeamId) ?? 0) + row._count._all);
+    }
+    return counts;
   }
 
   getGame(gameId: string, userId: string) {

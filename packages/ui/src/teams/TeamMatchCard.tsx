@@ -1,11 +1,17 @@
 import type { ReactNode } from "react";
 import { TeamCalendarIcon, TeamPinIcon } from "./TeamCardIcons.js";
+import { UserAvatar } from "../media/UserAvatar.js";
 import { TeamBadge } from "./TeamMedia.js";
 
 export interface TeamMatchCardSide {
   readonly id: string;
   readonly name: string;
   readonly badgeUrl?: string | null | undefined;
+  /** Completed games, shown as "GM: n". Omitted on challenge cards. */
+  readonly gamesPlayed?: number | undefined;
+  readonly coach?:
+    { readonly displayName: string; readonly photoUrl: string | null } | null | undefined;
+  readonly community?: { readonly name: string } | null | undefined;
 }
 
 export interface TeamMatchCardProps {
@@ -30,6 +36,25 @@ function Side({ team }: { readonly team: TeamMatchCardSide }) {
     <div className="team-match-card__side">
       <TeamBadge name={team.name} src={team.badgeUrl} className="team-match-card__badge" />
       <strong>{team.name}</strong>
+      {team.community ? (
+        <span className="team-match-card__community">{team.community.name}</span>
+      ) : null}
+      {team.gamesPlayed !== undefined ? (
+        <span className="team-match-card__stat">GM: {team.gamesPlayed}</span>
+      ) : null}
+      {team.coach ? (
+        <span className="team-match-card__coach">
+          <UserAvatar
+            src={team.coach.photoUrl}
+            displayName={team.coach.displayName}
+            fallbackClassName="team-match-card__coach-initials"
+          />
+          <span>
+            <small>Coach</small>
+            <b>{team.coach.displayName}</b>
+          </span>
+        </span>
+      ) : null}
     </div>
   );
 }
