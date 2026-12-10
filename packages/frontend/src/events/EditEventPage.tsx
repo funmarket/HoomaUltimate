@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PlayEventVisibility } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { createEventApi, type PublicEvent } from "./api";
+import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -88,9 +89,10 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     setNotice("");
     setError("");
     try {
-      const updated = await api.update(event.id, { play: { visibility } });
+      const reconfirmationEnabled = data.get("reconfirmation") === "on";
+      const updated = await api.update(event.id, { play: { visibility, reconfirmationEnabled } });
       setEvent(updated);
-      setNotice("Match visibility saved.");
+      setNotice("Match settings saved.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to save match visibility"));
     } finally {
@@ -144,6 +146,10 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
           <form className="event-form panel" onSubmit={savePlay}>
             <PlayVisibilityField
               defaultValue={event.playDetails?.visibility ?? "OPEN"}
+              disabled={pending || deleting}
+            />
+            <PlayReconfirmationField
+              defaultChecked={event.playDetails?.reconfirmationEnabled ?? false}
               disabled={pending || deleting}
             />
             <button

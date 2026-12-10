@@ -8,6 +8,7 @@ import { GameLocationPicker } from "../game-location/GameLocationPicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
+import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { playEventPrefillFromSearch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
@@ -233,6 +234,7 @@ export function CreateEventPage() {
           skillLevel: String(data.get("skillLevel")) as "MIXED",
           format: String(data.get("format")) as "FIVE_V_FIVE",
           visibility: String(data.get("visibility")) as PlayEventVisibility,
+          reconfirmationEnabled: data.get("reconfirmation") === "on",
         },
         watch: null,
       });
@@ -305,7 +307,11 @@ export function CreateEventPage() {
           <form className="event-form panel" onSubmit={submitPlay}>
             <label>
               HOOMA community
-              <select name="communityId" required>
+              <select
+                name="communityId"
+                required
+                defaultValue={playPrefill.communityId || undefined}
+              >
                 {communities.map((community) => (
                   <option value={community.id} key={community.id}>
                     {community.name}
@@ -315,11 +321,11 @@ export function CreateEventPage() {
             </label>
             <label>
               Game title
-              <input name="title" required />
+              <input name="title" required defaultValue={playPrefill.title} />
             </label>
             <label>
               Description
-              <textarea name="description" rows={4} />
+              <textarea name="description" rows={4} defaultValue={playPrefill.description} />
             </label>
             <div className="form-grid">
               <label>
@@ -345,11 +351,17 @@ export function CreateEventPage() {
             <div className="form-grid">
               <label>
                 Capacity
-                <input name="capacity" type="number" min="1" max="1000" />
+                <input
+                  name="capacity"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  defaultValue={playPrefill.capacity}
+                />
               </label>
               <label>
                 Format
-                <select name="format" defaultValue="FIVE_V_FIVE">
+                <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
                   <option value="FIVE_V_FIVE">5 v 5</option>
                   <option value="SEVEN_V_SEVEN">7 v 7</option>
                   <option value="ELEVEN_V_ELEVEN">11 v 11</option>
@@ -359,7 +371,7 @@ export function CreateEventPage() {
             <div className="form-grid">
               <label>
                 Pitch type
-                <select name="pitchType" defaultValue="FIVE_A_SIDE">
+                <select name="pitchType" defaultValue={playPrefill.pitchType || "FIVE_A_SIDE"}>
                   <option value="FIVE_A_SIDE">5-a-side</option>
                   <option value="SEVEN_A_SIDE">7-a-side</option>
                   <option value="ELEVEN_A_SIDE">11-a-side</option>
@@ -370,7 +382,7 @@ export function CreateEventPage() {
               </label>
               <label>
                 Skill level
-                <select name="skillLevel" defaultValue="MIXED">
+                <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
                   <option value="MIXED">Mixed</option>
                   <option value="BEGINNER">Beginner</option>
                   <option value="INTERMEDIATE">Intermediate</option>
@@ -378,7 +390,10 @@ export function CreateEventPage() {
                 </select>
               </label>
             </div>
-            <PlayVisibilityField />
+            <PlayVisibilityField
+              defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
+            />
+            <PlayReconfirmationField />
             <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">
               Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into

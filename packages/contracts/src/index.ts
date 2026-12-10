@@ -307,6 +307,7 @@ export const eventCreateSchema = z
         skillLevel: skillLevelSchema.default("MIXED"),
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
+        reconfirmationEnabled: z.boolean().default(false),
       })
       .optional()
       .nullable(),
@@ -398,7 +399,12 @@ export const eventUpdateSchema = z.object({
   address: z.string().trim().max(240).optional().nullable(),
   capacity: z.number().int().positive().max(1000).optional().nullable(),
   waitlistEnabled: z.boolean().optional(),
-  play: z.object({ visibility: playEventVisibilitySchema }).optional(),
+  play: z
+    .object({
+      visibility: playEventVisibilitySchema.optional(),
+      reconfirmationEnabled: z.boolean().optional(),
+    })
+    .optional(),
   watch: watchEventDetailsSchema.optional(),
 });
 export const eventFormationSchema = z.object({

@@ -12,6 +12,7 @@ import type {
   EventRepository,
   NoShowClearOutcome,
   NoShowOutcome,
+  ReconfirmOutcome,
 } from "../application/event.repository.js";
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
@@ -152,7 +153,7 @@ export class PrismaEventRepository implements EventRepository {
         startsAt: true,
         endsAt: true,
         entryFeeMinor: true,
-        playDetails: { select: { visibility: true, format: true } },
+        playDetails: { select: { visibility: true, format: true, reconfirmationEnabled: true } },
       },
     });
     if (!event) return null;
@@ -167,6 +168,7 @@ export class PrismaEventRepository implements EventRepository {
       entryFeeMinor: event.entryFeeMinor,
       playVisibility: event.playDetails?.visibility ?? null,
       playFormat: event.playDetails?.format ?? null,
+      playReconfirmation: event.playDetails?.reconfirmationEnabled ?? false,
     };
     if (event.type !== "WATCH") return { ...base, watchKind: null };
     const cultural = await this.db.watchCulturalEventDetails.findUnique({
@@ -213,7 +215,21 @@ export class PrismaEventRepository implements EventRepository {
   getRsvp(eventId: string, userId: string) {
     return this.db.eventRsvp.findUnique({
       where: { eventId_userId: { eventId, userId } },
-      select: { status: true },
+      select: { status: true, reconfirmedAt: true },
+    });
+  }
+
+  async reconfirm(eventId: string, userId: string): Promise<ReconfirmOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { id: true, status: true, reconfirmedAt: true },
+      });
+      if (!rsvp || rsvp.status !== "CONFIRMED") return "NOT_CONFIRMED";
+      if (rsvp.reconfirmedAt) return "ALREADY_RECONFIRMED";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { reconfirmedAt: new Date() } });
+      return "RECONFIRMED";
     });
   }
 
@@ -245,6 +261,7 @@ export class PrismaEventRepository implements EventRepository {
       select: {
         userId: true,
         status: true,
+        reconfirmedAt: true,
         user: {
           select: {
             presentation: { select: { displayName: true, username: true, photoUrl: true } },
@@ -255,6 +272,7 @@ export class PrismaEventRepository implements EventRepository {
     return rows.map((row) => ({
       userId: row.userId,
       status: row.status as "CONFIRMED" | "ATTENDED" | "NO_SHOW",
+      reconfirmedAt: row.reconfirmedAt,
       presentation: row.user.presentation,
     }));
   }
@@ -345,6 +363,7 @@ export class PrismaEventRepository implements EventRepository {
             skillLevel: input.play.skillLevel,
             format: input.play.format,
             visibility: input.play.visibility,
+            reconfirmationEnabled: input.play.reconfirmationEnabled,
           },
         });
       }
@@ -430,7 +449,12 @@ export class PrismaEventRepository implements EventRepository {
       if (current.type === "PLAY" && input.play) {
         await tx.playEventDetails.update({
           where: { eventId },
-          data: { visibility: input.play.visibility },
+          data: {
+            ...(input.play.visibility !== undefined ? { visibility: input.play.visibility } : {}),
+            ...(input.play.reconfirmationEnabled !== undefined
+              ? { reconfirmationEnabled: input.play.reconfirmationEnabled }
+              : {}),
+          },
         });
       }
       if (current.type === "WATCH" && input.watch?.kind === "MATCH") {
@@ -602,7 +626,7 @@ export class PrismaEventRepository implements EventRepository {
       if (existing.status === "ATTENDED") throw new Error("RSVP_ALREADY_ATTENDED");
       await tx.eventRsvp.update({
         where: { id: existing.id },
-        data: { status: "CANCELLED", waitlistSequence: null },
+        data: { status: "CANCELLED", waitlistSequence: null, reconfirmedAt: null },
       });
       await tx.formationSlot.updateMany({
         where: { userId, formation: { eventId } },
@@ -996,7 +1020,12 @@ async function joinEvent(
     await tx.eventRsvp.upsert({
       where: { eventId_userId: { eventId, userId } },
       create: { eventId, userId, status: "CONFIRMED" },
-      update: { status: "CONFIRMED", waitlistSequence: null, checkedInAt: null },
+      update: {
+        status: "CONFIRMED",
+        waitlistSequence: null,
+        checkedInAt: null,
+        reconfirmedAt: null,
+      },
     });
     return { status: "CONFIRMED" };
   }
@@ -1008,7 +1037,7 @@ async function joinEvent(
   await tx.eventRsvp.upsert({
     where: { eventId_userId: { eventId, userId } },
     create: { eventId, userId, status: "WAITLISTED", waitlistSequence },
-    update: { status: "WAITLISTED", waitlistSequence, checkedInAt: null },
+    update: { status: "WAITLISTED", waitlistSequence, checkedInAt: null, reconfirmedAt: null },
   });
   return { status: "WAITLISTED" };
 }

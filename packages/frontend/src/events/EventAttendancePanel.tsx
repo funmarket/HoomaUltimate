@@ -55,7 +55,10 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
         {players.map((player) => (
           <li key={player.userId} data-attendance-status={player.status}>
             <span>{playerName(player)}</span>
-            <span>{labels[player.status]}</span>
+            <span>
+              {labels[player.status]}
+              {player.status === "CONFIRMED" && player.reconfirmedAt ? " · Reconfirmed" : ""}
+            </span>
             {player.status !== "ATTENDED" ? (
               <button type="button" disabled={pending !== null} onClick={() => void toggle(player)}>
                 {player.status === "NO_SHOW" ? "Undo no-show" : "Mark no-show"}

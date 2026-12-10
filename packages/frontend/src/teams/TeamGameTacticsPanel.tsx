@@ -126,7 +126,7 @@ export function TeamGameTacticsPanel({ gameId }: { readonly gameId: string }) {
       <div className="error-box" role="alert">
         <p>{error}</p>
         <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-          Try again
+          Reload tactics
         </button>
       </div>
     );
