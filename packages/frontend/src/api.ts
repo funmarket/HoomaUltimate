@@ -227,7 +227,9 @@ export type TeamChallengeSummary = {
 };
 export type TeamGameSummary = {
   id: string;
-  challengeId: string;
+  kind?: "CHALLENGE" | "INTERNAL";
+  format?: string;
+  challengeId: string | null;
   status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   scheduledAt: string | null;
   endsAt?: string | null;
