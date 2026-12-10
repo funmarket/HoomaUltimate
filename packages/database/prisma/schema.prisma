@@ -401,6 +401,8 @@ model User {
   teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
   teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
   teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
+  teamGameScheduleProposed      TeamGameScheduleProposal[]     @relation("TeamGameScheduleProposer")
+  teamGameScheduleResponded     TeamGameScheduleProposal[]     @relation("TeamGameScheduleResponder")
   teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
   teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
@@ -610,6 +612,7 @@ model Place {
   events              Event[]
   teamChallengeVenues TeamChallenge[]              @relation("TeamChallengePlace")
   teamGameVenues      TeamGame[]                   @relation("TeamGamePlace")
+  teamGameScheduleVenues TeamGameScheduleProposal[]  @relation("TeamGameScheduleVenue")
   rideOfferDestinations RideOffer[]                @relation("RideOfferDestinationPlace")
   rideRequestDestinations RideRequest[]            @relation("RideRequestDestinationPlace")
   rideOfferOrigins        RideOffer[]              @relation("RideOfferOriginPlace")
@@ -918,6 +921,7 @@ model Team {
   gameParticipants     TeamGameParticipant[]          @relation("TeamGameParticipantTeam")
   gameFormations       TeamGameFormation[]            @relation("TeamGameFormationTeam")
   disciplineCards      TeamDisciplineCard[]
+  scheduleProposals    TeamGameScheduleProposal[]
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherTeam")
@@ -1094,6 +1098,7 @@ model TeamGame {
   participants TeamGameParticipant[]
   formations  TeamGameFormation[]
   checkIns    TeamGameCheckIn[]
+  scheduleProposals TeamGameScheduleProposal[]
   disciplineCards TeamDisciplineCard[]
 
   @@index([homeTeamId, scheduledAt])
