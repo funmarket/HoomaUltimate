@@ -579,7 +579,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "teams.css: .team-discovery-visibility",
     "teams.css: .team-match-card",
     "teams.css: .team-match-card__status",
-    "teams.css: .team-match-card__badge span",
     "teams.css: .team-match-card__vs",
     "teams.css: .team-discovery-actions a, .team-match-card__actions :is(a, button)",
     "watch.css: .watch-ticket__photo-panel",
