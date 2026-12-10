@@ -25,6 +25,12 @@ class FakeTeamRepository implements TeamRepository {
   listManaged(): Promise<unknown> {
     return Promise.resolve([]);
   }
+  managedRead: { teamId: string; userId: string; anyTeam: boolean } | null = null;
+  managedResult: unknown | null = { id: "private-team" };
+  getManaged(teamId: string, userId: string, anyTeam: boolean): Promise<unknown | null> {
+    this.managedRead = { teamId, userId, anyTeam };
+    return Promise.resolve(this.managedResult);
+  }
   access(): Promise<TeamAccessRecord | null> {
     return Promise.resolve(this.accessRecord);
   }
@@ -167,4 +173,27 @@ test("independent Team creation skips Community authorization", async () => {
     name: "No Association FC",
   });
   assert.deepEqual(calls, []);
+});
+
+test("management detail reads the managed Team for coaches and any Team for Platform Admin, never the public filter", async () => {
+  const repo = new FakeTeamRepository();
+  const asService = (admin: boolean) =>
+    new TeamService(
+      repo,
+      communities,
+      undefined as never,
+      {
+        isPlatformAdmin: async () => admin,
+      } as never,
+    );
+  assert.deepEqual(await asService(false).managedDetail("coach", "t1"), { id: "private-team" });
+  assert.deepEqual(repo.managedRead, { teamId: "t1", userId: "coach", anyTeam: false });
+  await asService(true).managedDetail("admin", "t1");
+  assert.deepEqual(repo.managedRead, { teamId: "t1", userId: "admin", anyTeam: true });
+  repo.managedResult = null;
+  await assert.rejects(
+    () => asService(false).managedDetail("stranger", "t1"),
+    (error: { statusCode?: number; code?: string }) =>
+      error.statusCode === 404 && error.code === "TEAM_NOT_FOUND",
+  );
 });

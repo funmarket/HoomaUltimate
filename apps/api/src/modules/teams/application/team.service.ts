@@ -33,6 +33,13 @@ export class TeamService {
     return team;
   }
 
+  async managedDetail(userId: string, teamId: string) {
+    const anyTeam = await this.platformAdmin.isPlatformAdmin(userId);
+    const team = await this.repository.getManaged(teamId, userId, anyTeam);
+    if (!team) throw new AppError(404, "TEAM_NOT_FOUND", "Team not found");
+    return team;
+  }
+
   myTeams(userId: string) {
     return this.repository.listMine(userId);
   }

@@ -230,3 +230,73 @@ test("standalone Team keeps URL media and managed uploads on the existing Team m
     await new Promise<void>((resolve) => server.once("close", resolve));
   }
 });
+
+test("a private-Community Team is readable and its image deliverable only to its managers", async () => {
+  await resetDatabase();
+  const storage = new MemoryObjectStorage();
+  const app = createApp(config, createContainer(config, { objectStorage: storage }));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+
+  try {
+    const owner = await register(base, `private_owner_${suffix}`);
+    const stranger = await register(base, `private_stranger_${suffix}`);
+    const communityResponse = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: memberHeaders(owner),
+      body: JSON.stringify({ name: `Private Houma ${suffix}`, visibility: "PRIVATE" }),
+    });
+    assert.equal(communityResponse.status, 201);
+    const community = (await communityResponse.json()) as { id: string };
+    const teamResponse = await fetch(`${base}/api/v1/teams`, {
+      method: "POST",
+      headers: memberHeaders(owner),
+      body: JSON.stringify({ communityId: community.id, name: `Private FC ${suffix}` }),
+    });
+    assert.equal(teamResponse.status, 201);
+    const team = (await teamResponse.json()) as { id: string };
+    const image = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 30, b: 30 } },
+    })
+      .png()
+      .toBuffer();
+    const upload = await fetch(`${base}/api/v1/teams/${team.id}/identity/badge/upload`, {
+      method: "POST",
+      headers: { cookie: owner, origin: config.WEB_ORIGIN, "content-type": "image/png" },
+      body: image,
+    });
+    assert.equal(upload.status, 201);
+
+    // The manager reads the Team and its image; the public routes stay closed.
+    const managed = await fetch(`${base}/api/v1/teams/${team.id}/control`, {
+      headers: memberHeaders(owner),
+    });
+    assert.equal(managed.status, 200);
+    const content = await fetch(`${base}/api/v1/teams/${team.id}/identity/badge/content`, {
+      headers: memberHeaders(owner),
+    });
+    assert.equal(content.status, 200);
+    assert.equal(content.headers.get("content-type"), "image/webp");
+    assert.ok((await content.arrayBuffer()).byteLength > 0);
+    assert.equal((await fetch(`${base}/api/public/v1/teams/${team.id}`)).status, 404);
+    assert.equal(
+      (await fetch(`${base}/api/public/v1/teams/${team.id}/identity/badge/content`)).status,
+      404,
+    );
+
+    // A signed-in stranger gets neither the managed read nor the image.
+    for (const path of ["control", "identity/badge/content"]) {
+      const denied = await fetch(`${base}/api/v1/teams/${team.id}/${path}`, {
+        headers: memberHeaders(stranger),
+      });
+      assert.equal(denied.status, 404, path);
+    }
+  } finally {
+    server.close();
+    await new Promise<void>((resolve) => server.once("close", resolve));
+  }
+});
