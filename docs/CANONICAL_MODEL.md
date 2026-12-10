@@ -946,6 +946,7 @@ Rules:
 
 - one check-in per Event/User;
 - check-in authorization and timing follow Event service policy;
+- `EventRsvp.status = NO_SHOW` is written only by the Events service when the creator or an authorized Community coach records a confirmed, not-attended player within 24 hours after the game ends (start when no end is set); the same actors may restore it to `CONFIRMED` within that window; `ATTENDED` is never overwritten and the player cannot cancel or rejoin over it; no audit row, sanction or public projection is attached;
 - no public leakage of precise private location beyond intended product behavior.
 
 ---
