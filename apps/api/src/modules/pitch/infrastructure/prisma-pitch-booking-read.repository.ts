@@ -1,5 +1,6 @@
 import type { PitchBookingHistoryQuery, PitchBookingReadItem } from "@hooma/contracts/pitch";
 import type { Prisma, PrismaClient } from "@hooma/database";
+import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import type { PitchBookingReadPageOutcome } from "../application/pitch-booking.repository.js";
 import {
   bookingReadSelect,
@@ -10,7 +11,10 @@ import {
 } from "./pitch-booking.projections.js";
 
 export class PrismaPitchBookingReadRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly playLinks: PitchPlayLinkReader,
+  ) {}
 
   async findReadableBooking(
     userId: string,
@@ -27,7 +31,8 @@ export class PrismaPitchBookingReadRepository {
     const isOwner = row.resource.pitchCapability.place.ownerships.some(
       (ownership) => ownership.userId === userId,
     );
-    return toReadItem(row, isOwner ? "OWNER" : "CUSTOMER");
+    const link = (await this.playLinks.findLinks([row.id])).get(row.id);
+    return toReadItem(row, isOwner ? "OWNER" : "CUSTOMER", link?.eventId ?? null);
   }
 
   async listForCustomer(
@@ -57,7 +62,8 @@ export class PrismaPitchBookingReadRepository {
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
     });
-    return { kind: "PAGE", page: pageResult(rows, query.limit, "CUSTOMER") };
+    const links = await this.playLinks.findLinks(rows.map((row) => row.id));
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "CUSTOMER", links) };
   }
 
   async listForPlaceOwner(
@@ -94,6 +100,7 @@ export class PrismaPitchBookingReadRepository {
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
     });
-    return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER") };
+    const links = await this.playLinks.findLinks(rows.map((row) => row.id));
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER", links) };
   }
 }

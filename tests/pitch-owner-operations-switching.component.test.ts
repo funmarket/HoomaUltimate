@@ -17,6 +17,7 @@ const field = (placeId: string, id: string, name: string) => ({
 });
 const bookingSlot = (date: string) => ({
   status: "RESERVED",
+  awaitingConfirmation: false,
   bookingId: "booking-1",
   startsAt: `${date}T12:00:00.000Z`,
   endsAt: `${date}T13:00:00.000Z`,
@@ -216,9 +217,9 @@ test("venue switching never reads a calendar with another venue's field; overlap
     holdListsFor = null;
     view.rerender(wrap("place-a"));
     await waitFor(() =>
-      assert.ok(view.getAllByRole("button", { name: /Reserved · unpaid/ }).length >= 1),
+      assert.ok(view.getAllByRole("button", { name: /Confirmed · unpaid/ }).length >= 1),
     );
-    fireEvent.click(view.getAllByRole("button", { name: /Reserved · unpaid/ })[0]!);
+    fireEvent.click(view.getAllByRole("button", { name: /Confirmed · unpaid/ })[0]!);
     await waitFor(() => assert.ok(view.getByText(/Sam/)));
     const bookingReads = () => calls.filter((call) => call.endsWith("/bookings/booking-1")).length;
     const readsBefore = bookingReads();

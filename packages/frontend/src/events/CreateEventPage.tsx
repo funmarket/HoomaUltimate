@@ -224,8 +224,9 @@ export function CreateEventPage() {
         waitlistEnabled: true,
         entryFeeMinor: 0,
         currency: "TND",
-        communityId: String(data.get("communityId")),
+        communityId: String(data.get("communityId") || "") || null,
         placeId,
+        pitchBookingId: playPrefill.pitchBookingId || null,
         type: "PLAY",
         venueName,
         address,
@@ -299,7 +300,7 @@ export function CreateEventPage() {
       <section>
         <p className="eyebrow">PLAY</p>
         <h2>Create a game</h2>
-        {!communities.length ? (
+        {!communities.length && !playPrefill.pitchBookingId ? (
           <p className="status">
             You need Founder or Coach authority in a HOOMA community to create a community game.
           </p>
@@ -309,9 +310,12 @@ export function CreateEventPage() {
               HOOMA community
               <select
                 name="communityId"
-                required
+                required={!playPrefill.pitchBookingId}
                 defaultValue={playPrefill.communityId || undefined}
               >
+                {playPrefill.pitchBookingId ? (
+                  <option value="">No community — just my reservation</option>
+                ) : null}
                 {communities.map((community) => (
                   <option value={community.id} key={community.id}>
                     {community.name}

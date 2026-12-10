@@ -38,6 +38,7 @@ async function setupCalendar(
   url: string,
   bookingResponse: () => Response,
   telegramBack?: { handlers: BackButtonHandler[]; history: string[] },
+  standing: unknown = { noShowWarning: null },
 ) {
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url });
@@ -104,6 +105,7 @@ async function setupCalendar(
         timeZone: "Africa/Tunis",
       });
     }
+    if (path.endsWith("/bookings/standing")) return Response.json(standing);
     if (path.endsWith("/bookings")) {
       bookingBodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
       return bookingResponse();
@@ -205,6 +207,9 @@ test("reserving from the venue page happens in a card and then opens the reserva
     const sheet = await view.findByRole("dialog");
     assert.equal(view.getByTestId("where").textContent, "/pitch/place-a");
     assert.match(sheet.textContent ?? "", /Venue A/);
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() =>
       assert.equal(view.getByTestId("where").textContent, "/pitch/bookings/booking-9"),
@@ -246,6 +251,9 @@ test("a sold-out time shows the server reason inside the card and stays on the v
   try {
     const { view, fireEvent, waitFor } = page;
     fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.match(view.getByRole("alert").textContent ?? "", /just taken/));
     assert.ok(view.getByRole("dialog"));
@@ -277,6 +285,52 @@ test("the shared back action closes an open reservation card before navigating a
     act(() => handlers[0]!());
     await waitFor(() => assert.equal(view.getByTestId("where").textContent, "/pitch"));
     assert.equal(page.bookingBodies.length, 0);
+  } finally {
+    page.restore();
+  }
+});
+
+test("a reservation needs a valid callback phone, which is sent normalised", async () => {
+  const page = await setupCalendar("http://localhost/pitch/place-a", () =>
+    Response.json({ id: "booking-10" }, { status: 201 }),
+  );
+  try {
+    const { view, fireEvent, waitFor } = page;
+    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    const confirm = await view.findByRole("button", { name: "Confirm free reservation" });
+    fireEvent.click(confirm);
+    assert.match(view.getByRole("alert").textContent ?? "", /phone number the venue can call/);
+    fireEvent.change(view.getByLabelText("Your phone number"), { target: { value: "12ab" } });
+    fireEvent.click(confirm);
+    assert.equal(page.bookingBodies.length, 0, "no booking request without a valid phone");
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 (123) 456" },
+    });
+    fireEvent.click(confirm);
+    await waitFor(() => assert.equal(page.bookingBodies.length, 1));
+    assert.equal(page.bookingBodies[0]?.callbackPhone, "+21620123456");
+  } finally {
+    page.restore();
+  }
+});
+
+test("an active no-show warning is shown to the customer in the reservation card", async () => {
+  const page = await setupCalendar(
+    "http://localhost/pitch/place-a",
+    () => Response.json({ id: "never" }, { status: 201 }),
+    undefined,
+    {
+      noShowWarning: {
+        reason: "PREVIOUS_NO_SHOW",
+        issuedAt: "2030-01-01T10:00:00.000Z",
+        expiresAt: "2030-01-29T10:00:00.000Z",
+      },
+    },
+  );
+  try {
+    const { view, fireEvent, waitFor } = page;
+    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    await waitFor(() => assert.ok(view.getByText("Previous No Show")));
   } finally {
     page.restore();
   }
