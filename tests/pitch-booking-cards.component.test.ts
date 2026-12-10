@@ -182,6 +182,9 @@ test("customer receives a Find players link only when the server advertises the 
     assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:00:00.000Z");
     assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
     assert.equal(url.searchParams.get("bookingId"), "booking-1");
+    const directions = view.getByRole("link", { name: /Directions to North Pitch/ });
+    assert.match(directions.getAttribute("href") ?? "", /^https:\/\/www\.openstreetmap\.org\//);
+    assert.equal(directions.getAttribute("rel"), "noopener noreferrer");
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
