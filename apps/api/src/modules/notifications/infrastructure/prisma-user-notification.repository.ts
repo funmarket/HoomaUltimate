@@ -1,3 +1,4 @@
+import { notificationTypesForView } from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   ModerationNotificationType,
@@ -35,10 +36,12 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
 function recipientNotificationWhere(
   recipientUserId: string,
   now = new Date(),
+  view?: string,
 ): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
     AND: [
+      { type: { in: notificationTypesForView(view) } },
       {
         // Group-share notices are the only notices written in the group contexts.
         OR: [
@@ -254,11 +257,11 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
   async listForRecipient(
     recipientUserId: string,
     limit: number,
-    { category, unreadOnly, before }: NotificationListOptions = {},
+    { category, unreadOnly, before, view }: NotificationListOptions = {},
   ): Promise<UserNotificationRecord[]> {
     const rows = await this.db.userNotification.findMany({
       where: {
-        ...recipientNotificationWhere(recipientUserId),
+        ...recipientNotificationWhere(recipientUserId, new Date(), view),
         ...(category ? { type: { in: categoryTypes[category] } } : {}),
         ...(unreadOnly ? { readAt: null } : {}),
         ...(before
@@ -301,13 +304,16 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     });
   }
 
-  async countUnreadForRecipient(recipientUserId: string): Promise<number> {
+  async countUnreadForRecipient(recipientUserId: string, view?: string): Promise<number> {
     return this.db.userNotification.count({
-      where: { ...recipientNotificationWhere(recipientUserId), readAt: null },
+      where: { ...recipientNotificationWhere(recipientUserId, new Date(), view), readAt: null },
     });
   }
 
-  async markAllOrdinaryRead(recipientUserId: string): Promise<{ unreadCount: number }> {
+  async markAllOrdinaryRead(
+    recipientUserId: string,
+    view?: string,
+  ): Promise<{ unreadCount: number }> {
     // PostgreSQL uses one MVCC snapshot for the update and count, including when
     // an Outbox delivery arrives with an older source timestamp.
     return this.db.$transaction(
@@ -317,7 +323,7 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
         >`SELECT transaction_timestamp() AS cutoff`;
         if (!clock) throw new Error("Notification read cutoff unavailable");
         const { cutoff } = clock;
-        const eligible = recipientNotificationWhere(recipientUserId, cutoff);
+        const eligible = recipientNotificationWhere(recipientUserId, cutoff, view);
         await tx.userNotification.updateMany({
           where: {
             ...eligible,
@@ -339,17 +345,24 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
   async markRead(
     recipientUserId: string,
     notificationId: string,
+    view?: string,
   ): Promise<UserNotificationReadOutcome> {
     // Apply the inbox visibility predicate at the write, including recovery expiry.
     // A repeated read preserves its original timestamp; inaccessible IDs share one outcome.
-    const where = { ...recipientNotificationWhere(recipientUserId), id: notificationId };
+    const where = {
+      ...recipientNotificationWhere(recipientUserId, new Date(), view),
+      id: notificationId,
+    };
     const updated = await this.db.userNotification.updateMany({
       where: { ...where, readAt: null },
       data: { readAt: new Date() },
     });
     if (updated.count > 0) return "marked_read";
     const existing = await this.db.userNotification.findFirst({
-      where: { ...recipientNotificationWhere(recipientUserId), id: notificationId },
+      where: {
+        ...recipientNotificationWhere(recipientUserId, new Date(), view),
+        id: notificationId,
+      },
       select: { id: true },
     });
     return existing ? "already_read" : "not_found";

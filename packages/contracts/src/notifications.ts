@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { moderationNotificationTypeSchema } from "./moderation-notification.js";
 
-export const notificationListQuerySchema = z.object({
+export const legacyNotificationInboxView = "1";
+export const notificationInboxViewSchema = z.string().regex(/^[1-9][0-9]{0,2}$/);
+export const notificationInboxViewQuerySchema = z.object({
+  view: notificationInboxViewSchema.optional(),
+});
+
+export const notificationListQuerySchema = notificationInboxViewQuerySchema.extend({
   category: z.enum(["whistle", "bookings", "moderation", "security"]).optional(),
   unread: z.enum(["true", "false"]).optional(),
   cursor: z.string().min(1).max(512).optional(),
@@ -9,20 +15,41 @@ export const notificationListQuerySchema = z.object({
 
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
 
-export const userNotificationTypeSchema = z.enum([
-  "DIRECT_USER_WHISTLE",
-  "RIDE_WHISTLE",
-  ...moderationNotificationTypeSchema.options,
-  "PASSWORD_RECOVERY",
-  "PITCH_BOOKING_CREATED",
-  "PITCH_BOOKING_CANCELLED",
-  "PITCH_BOOKING_PAYMENT_CONFIRMED",
-  "PITCH_BOOKING_CONFIRMED",
-  "PITCH_BOOKING_NO_SHOW",
-  "PITCH_SLOT_AVAILABLE",
-  "EVENT_CANCELLED_PITCH_BOOKING",
-  "PITCH_GAME_SHARED",
-]);
+const moderationType = moderationNotificationTypeSchema.enum;
+
+// Keep previously released views fixed. Append a view for new notification types.
+const notificationTypesByView = [
+  [
+    "DIRECT_USER_WHISTLE",
+    "RIDE_WHISTLE",
+    moderationType.MODERATION_YELLOW_CARD,
+    moderationType.MODERATION_SECOND_YELLOW_CARD,
+    moderationType.MODERATION_RED_CARD_BAN,
+    moderationType.MODERATION_TEMPORARY_BAN,
+    moderationType.MODERATION_READ_ONLY,
+    moderationType.MODERATION_ACCOUNT_DISABLED,
+    moderationType.MODERATION_SANCTION_CLEARED,
+    "PASSWORD_RECOVERY",
+    "PITCH_BOOKING_CREATED",
+    "PITCH_BOOKING_CANCELLED",
+    "PITCH_BOOKING_PAYMENT_CONFIRMED",
+    "PITCH_SLOT_AVAILABLE",
+  ],
+  [
+    "PITCH_BOOKING_CONFIRMED",
+    "PITCH_BOOKING_NO_SHOW",
+    "EVENT_CANCELLED_PITCH_BOOKING",
+    "PITCH_GAME_SHARED",
+  ],
+] as const;
+
+export const notificationInboxClientView = String(notificationTypesByView.length);
+
+export const userNotificationTypeSchema = z.enum(notificationTypesByView.flat());
+
+export function notificationTypesForView(view = legacyNotificationInboxView) {
+  return notificationTypesByView.slice(0, Number(view)).flat();
+}
 
 export const userNotificationContextSchema = z.enum([
   "COMMUNITY",
