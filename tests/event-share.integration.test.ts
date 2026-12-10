@@ -24,7 +24,12 @@ async function fixture() {
         address: "12 Secret Street",
         capacity,
         playDetails: {
-          create: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE", visibility },
+          create: {
+            pitchType: "FIVE_A_SIDE",
+            skillLevel: "MIXED",
+            format: "FIVE_V_FIVE",
+            visibility,
+          },
         },
         rsvps: { create: [{ userId: player!.id, status: "CONFIRMED" }] },
       },
