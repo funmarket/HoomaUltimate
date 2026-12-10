@@ -27,6 +27,18 @@ function toWhistleItems(whistle: MatchWhistle): WhistleListItem[] {
   }));
 }
 
+function mergeMessages(
+  loaded: MatchWhistle["messages"],
+  incoming: MatchWhistle["messages"],
+): MatchWhistle["messages"] {
+  const byId = new Map(loaded.map((message) => [message.id, message]));
+  for (const message of incoming) byId.set(message.id, message);
+  return [...byId.values()].sort(
+    (left, right) =>
+      left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+  );
+}
+
 /** Match Whistle: the temporary per-match conversation. Separate from the permanent Team Room. */
 export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -41,9 +53,25 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
 
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  // Refresh merges the newest page into what is already loaded (deduplicated by id) and keeps the
+  // older-history cursor, so loaded history and the reading position survive a refresh or send.
   const load = useCallback(async () => {
     try {
-      setState({ kind: "ready", whistle: await api.matchWhistle(gameId) });
+      const page = await api.matchWhistle(gameId);
+      setState((current) =>
+        current.kind === "ready"
+          ? {
+              kind: "ready",
+              whistle: {
+                ...page,
+                messages: mergeMessages(current.whistle.messages, page.messages),
+                nextCursor: current.whistle.nextCursor,
+              },
+            }
+          : { kind: "ready", whistle: page },
+      );
     } catch (reason) {
       if (reason instanceof HoomaApiError && reason.status === 404) setState({ kind: "hidden" });
       else if (reason instanceof HoomaApiError && reason.status === 409)
@@ -57,6 +85,31 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function loadOlder() {
+    if (state.kind !== "ready" || !state.whistle.nextCursor || loadingOlder) return;
+    setLoadingOlder(true);
+    setError("");
+    try {
+      const page = await api.matchWhistle(gameId, state.whistle.nextCursor);
+      setState((current) =>
+        current.kind === "ready"
+          ? {
+              kind: "ready",
+              whistle: {
+                ...current.whistle,
+                messages: mergeMessages(current.whistle.messages, page.messages),
+                nextCursor: page.nextCursor,
+              },
+            }
+          : current,
+      );
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to load older messages"));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,7 +139,13 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
           <p className="muted">
             For both squads and managers. Open until {friendlyDate(state.whistle.closesAt)}.
           </p>
-          <WhistleRoom items={toWhistleItems(state.whistle)} emptyText="No messages yet." />
+          <WhistleRoom
+            items={toWhistleItems(state.whistle)}
+            emptyText="No messages yet."
+            hasOlder={state.whistle.nextCursor !== null}
+            loadingOlder={loadingOlder}
+            onLoadOlder={() => void loadOlder()}
+          />
           <form className="team-match__form" onSubmit={(event) => void send(event)}>
             <label>
               Match message

@@ -7,6 +7,7 @@ import { TeamGameError } from "../application/team-game.error.js";
 import type { TeamGameMatchWhistleService } from "../application/team-game-match-whistle.service.js";
 
 // Length is enforced in the service so the limit and its message live with the Match Whistle policy.
+const readQuery = z.object({ cursor: z.string().min(1).optional() });
 const messageBody = z.object({ body: z.string() }).strict();
 
 async function mapTeamGameError<T>(operation: () => Promise<T>): Promise<T> {
@@ -29,7 +30,13 @@ export function createTeamGameMatchWhistleRouter(service: TeamGameMatchWhistleSe
     "/games/:gameId/match-whistle",
     asyncHandler(async (req, res) =>
       res.json(
-        await mapTeamGameError(() => service.read(getAuth(req).userId, String(req.params.gameId))),
+        await mapTeamGameError(() =>
+          service.read(
+            getAuth(req).userId,
+            String(req.params.gameId),
+            readQuery.parse(req.query).cursor,
+          ),
+        ),
       ),
     ),
   );

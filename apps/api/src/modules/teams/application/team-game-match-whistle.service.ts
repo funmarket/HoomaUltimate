@@ -32,15 +32,20 @@ export class TeamGameMatchWhistleService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async read(userId: string, gameId: string) {
+  async read(userId: string, gameId: string, cursor?: string) {
     const game = await this.authorize(userId, gameId);
     const { window, denial } = evaluateMatchWhistle(game, this.now());
     if (denial) throw denied(denial);
     return {
       opensAt: window!.opensAt.toISOString(),
       closesAt: window!.closesAt.toISOString(),
-      messages: (await this.whistle.listMatchMessages(gameId, window!.closesAt)).map(present),
+      ...(await this.page(gameId, window!.closesAt, cursor)),
     };
+  }
+
+  private async page(gameId: string, closesAt: Date, cursor?: string) {
+    const { items, nextCursor } = await this.whistle.listMatchMessages(gameId, closesAt, cursor);
+    return { messages: items.map(present), nextCursor };
   }
 
   async post(userId: string, gameId: string, rawBody: string) {
