@@ -11,7 +11,10 @@
 }
 
 .hooma-topbar {
-  position: relative;
+  --hooma-topbar-inset: 0px;
+  position: sticky;
+  inset-block-start: var(--hooma-topbar-inset);
+  align-self: start;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -34,6 +37,20 @@
   border-bottom: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 72%, transparent);
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-text);
+}
+
+:root[data-telegram-runtime="active"] .hooma-topbar {
+  --hooma-topbar-inset: max(
+    0px,
+    var(--hooma-safe-area-inset-top),
+    var(--hooma-content-safe-area-inset-top)
+  );
+}
+
+.foundation-shell[data-chrome-hidden="true"]
+  > .hooma-topbar:not(:has(:focus-visible, [aria-expanded="true"])) {
+  translate: 0 calc(-100% - var(--hooma-topbar-inset));
+  pointer-events: none;
 }
 
 .hooma-wordmark {
