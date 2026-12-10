@@ -1,4 +1,4 @@
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type { TeamGameListRepository } from "./team-game-list.repository.js";
 
 export interface TeamGameListAccess {
@@ -20,7 +20,7 @@ export class TeamGameListService {
 
   async list(userId: string, teamId: string) {
     if (!(await this.access.canViewTeam(userId, teamId)))
-      throw new TeamGameError(404, "TEAM_NOT_FOUND", "Team not found");
+      throw new TeamError(404, "TEAM_NOT_FOUND", "Team not found");
     return {
       games: (await this.repository.listForTeam(teamId, MAX_GAMES)).map((game) => ({
         ...game,

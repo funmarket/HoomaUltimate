@@ -4,7 +4,7 @@ import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameLifecycleService } from "../apps/api/src/modules/teams/application/team-game-lifecycle.service.js";
 import { completeFinishedTeamGames } from "../apps/worker/src/teams/team-game-completion.js";
-import { TeamGameError } from "../apps/api/src/modules/teams/application/team-game.error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 
 const db = getDatabaseClient();
 
@@ -73,7 +73,7 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
       coachOf.get(teamId) === userId || userId === bystander.id,
     requireCoach: async (userId, teamId) => {
       if (coachOf.get(teamId) !== userId)
-        throw new TeamGameError(403, "TEAM_COACH_REQUIRED", "Coach required");
+        throw new TeamError(403, "TEAM_COACH_REQUIRED", "Coach required");
     },
   });
   const code = (run: () => Promise<unknown>) =>

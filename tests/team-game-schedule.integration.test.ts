@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { matchdayCheckInOpensAt } from "@hooma/domain/matchday";
-import { TeamGameError } from "../apps/api/src/modules/teams/application/team-game.error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 import { TeamGameScheduleService } from "../apps/api/src/modules/teams/application/team-game-schedule.service.js";
 import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamGameScheduleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
@@ -49,7 +49,7 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
       canViewTeam: async (userId, teamId) => coachOf.get(teamId) === userId,
       requireManageSchedule: async (userId, teamId) => {
         if (coachOf.get(teamId) !== userId)
-          throw new TeamGameError(403, "TEAM_GAME_NOT_FOUND", "Not allowed");
+          throw new TeamError(403, "TEAM_GAME_NOT_FOUND", "Not allowed");
       },
     },
     () => now,

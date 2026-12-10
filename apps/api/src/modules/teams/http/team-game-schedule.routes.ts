@@ -3,8 +3,6 @@ import { z } from "zod";
 import { teamGameSideSchema } from "@hooma/contracts/team-games";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
-import { AppError } from "../../../http/errors/app-error.js";
-import { TeamGameError } from "../application/team-game.error.js";
 import type { TeamGameScheduleService } from "../application/team-game-schedule.service.js";
 
 const proposalBody = z
@@ -18,16 +16,6 @@ const proposalBody = z
   })
   .strict();
 
-async function mapTeamGameError<T>(operation: () => Promise<T>): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (error instanceof TeamGameError)
-      throw new AppError(error.statusCode, error.code, error.message);
-    throw error;
-  }
-}
-
 export function createTeamGameScheduleRouter(service: TeamGameScheduleService): Router {
   const router = Router();
   const gameId = (req: { params: Record<string, unknown> }) => String(req.params.gameId);
@@ -35,7 +23,7 @@ export function createTeamGameScheduleRouter(service: TeamGameScheduleService): 
   router.get(
     "/games/:gameId/schedule-proposals",
     asyncHandler(async (req, res) =>
-      res.json(await mapTeamGameError(() => service.list(getAuth(req).userId, gameId(req)))),
+      res.json(await service.list(getAuth(req).userId, gameId(req))),
     ),
   );
   router.post(
@@ -43,15 +31,13 @@ export function createTeamGameScheduleRouter(service: TeamGameScheduleService): 
     asyncHandler(async (req, res) => {
       const body = proposalBody.parse(req.body);
       res.status(201).json(
-        await mapTeamGameError(() =>
-          service.propose(getAuth(req).userId, gameId(req), body.side, {
-            startsAt: body.startsAt,
-            endsAt: body.endsAt,
-            placeId: body.placeId ?? null,
-            venueName: body.venueName ?? null,
-            address: body.address ?? null,
-          }),
-        ),
+        await service.propose(getAuth(req).userId, gameId(req), body.side, {
+          startsAt: body.startsAt,
+          endsAt: body.endsAt,
+          placeId: body.placeId ?? null,
+          venueName: body.venueName ?? null,
+          address: body.address ?? null,
+        }),
       );
     }),
   );
@@ -59,11 +45,7 @@ export function createTeamGameScheduleRouter(service: TeamGameScheduleService): 
     router.post(
       `/games/:gameId/schedule-proposals/:proposalId/${action}`,
       asyncHandler(async (req, res) =>
-        res.json(
-          await mapTeamGameError(() =>
-            service[action](getAuth(req).userId, gameId(req), proposalId(req)),
-          ),
-        ),
+        res.json(await service[action](getAuth(req).userId, gameId(req), proposalId(req))),
       ),
     );
   }
