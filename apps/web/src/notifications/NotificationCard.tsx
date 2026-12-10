@@ -5,6 +5,9 @@ import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "TEAM_OFFER_RECEIVED") return "New Team invitation";
+  if (item.type === "TEAM_OFFER_ACCEPTED") return "Team invitation accepted";
+  if (item.type === "TEAM_OFFER_DECLINED") return "Team invitation declined";
   if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
@@ -118,11 +121,13 @@ export function NotificationCard({
         ) : null}
         {item.actionHref ? (
           <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
-            {item.type === "PITCH_SLOT_AVAILABLE"
-              ? "View Pitch"
-              : item.type === "PITCH_GAME_SHARED"
-                ? "View group"
-                : "View booking"}
+            {item.type === "TEAM_OFFER_RECEIVED"
+              ? "View invitations"
+              : item.type === "PITCH_SLOT_AVAILABLE"
+                ? "View Pitch"
+                : item.type === "PITCH_GAME_SHARED"
+                  ? "View group"
+                  : "View booking"}
           </button>
         ) : null}
       </div>
