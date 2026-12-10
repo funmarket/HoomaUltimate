@@ -3,6 +3,7 @@ import { HoomaApiError } from "../api";
 import type { TeamChallengeMessageView, TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
 import { friendlyDate } from "./team-format";
+import { TeamGameMatchWhistlePanel } from "./TeamGameMatchWhistlePanel";
 import { TeamGameTacticsPanel } from "./TeamGameTacticsPanel";
 
 type GameState =
@@ -90,6 +91,7 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
         <TeamGameTacticsPanel key={game.id} gameId={game.id} scheduledAt={game.scheduledAt} />
+        <TeamGameMatchWhistlePanel key={`${game.id}-whistle`} gameId={game.id} />
         {game.challenge ? (
           <LeaderCoordination key={game.challenge.id} challengeId={game.challenge.id} />
         ) : null}

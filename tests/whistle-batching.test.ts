@@ -31,6 +31,10 @@ function repositoryStub(overrides: Partial<WhistleRepository> = {}): WhistleRepo
     async createWithDailyQuota() {
       throw new Error("not used");
     },
+    async createMatchMessage() {
+      throw new Error("not used");
+    },
+    async extendMatchMessages() {},
     async findActiveById() {
       return null;
     },
@@ -49,6 +53,9 @@ function storeStub(overrides: Partial<WhistleTransientStore> = {}): WhistleTrans
     async putBody() {},
     async getBodies() {
       return new Map();
+    },
+    async extendBodies() {
+      return [];
     },
     async deleteBody() {},
     ...overrides,

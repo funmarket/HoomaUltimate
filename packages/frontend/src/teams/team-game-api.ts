@@ -76,6 +76,16 @@ export type TeamGameScheduleInput = {
   venueName?: string | null;
 };
 
+export type MatchWhistleMessage = {
+  id: string;
+  userId: string;
+  body: string;
+  createdAt: string;
+  author: { displayName: string | null; username: string | null };
+};
+
+export type MatchWhistle = { opensAt: string; closesAt: string; messages: MatchWhistleMessage[] };
+
 export function createTeamGameApi(transport: HoomaTransport) {
   return {
     tactics: (gameId: string) =>
@@ -138,6 +148,17 @@ export function createTeamGameApi(transport: HoomaTransport) {
         transport,
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/schedule-proposals/${encodeURIComponent(proposalId)}/${action}`,
         { method: "POST" },
+      ),
+    matchWhistle: (gameId: string) =>
+      request<MatchWhistle>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/match-whistle`,
+      ),
+    postMatchWhistle: (gameId: string, body: string) =>
+      request<MatchWhistleMessage>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/match-whistle/messages`,
+        { method: "POST", body: JSON.stringify({ body }) },
       ),
   };
 }

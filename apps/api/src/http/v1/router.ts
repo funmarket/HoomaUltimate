@@ -18,6 +18,7 @@ import { createTeamGameGuestRouter } from "../../modules/teams/http/team-game-gu
 import { createTeamGameSquadRouter } from "../../modules/teams/http/team-game-squad.routes.js";
 import { createTeamDisciplineRouter } from "../../modules/teams/http/team-discipline.routes.js";
 import { createTeamGameScheduleRouter } from "../../modules/teams/http/team-game-schedule.routes.js";
+import { createTeamGameMatchWhistleRouter } from "../../modules/teams/http/team-game-match-whistle.routes.js";
 import { createTeamGameTacticsRouter } from "../../modules/teams/http/team-game-tactics.routes.js";
 import { createEventShareMemberRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
@@ -109,7 +110,24 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.athletesIdentityMediaService,
     ),
   );
+  // Match Whistle shares the account-wide Whistle read/write burst buckets with /whistles.
+  router.use(
+    "/teams/games/:gameId/match-whistle",
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "whistle-read",
+      identity: "authenticated-user",
+      methods: ["GET"],
+      limit: config.API_RATE_LIMIT_WHISTLE_READ_MAX_REQUESTS,
+    }),
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "whistle-write",
+      identity: "authenticated-user",
+      methods: ["POST"],
+      limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
+    }),
+  );
   router.use("/teams", createTeamGameTacticsRouter(container.teamGameTacticsService));
+  router.use("/teams", createTeamGameMatchWhistleRouter(container.teamGameMatchWhistleService));
   router.use("/teams", createTeamGameScheduleRouter(container.teamGameScheduleService));
   router.use("/teams", createTeamDisciplineRouter(container.teamDisciplineService));
   router.use("/teams", createTeamGameSquadRouter(container.teamGameSquadService));

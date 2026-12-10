@@ -722,6 +722,7 @@ Rules:
 - schedule negotiation is `TeamGameScheduleProposal` (one PENDING per game); an accepted proposal is the only writer of a game's agreed kickoff after creation;
 - `TeamGame.status` moves `SCHEDULING`/`CONFIRMED` → `CANCELLED` only through the Teams lifecycle service (Coach of either side, before kickoff) and `CONFIRMED` → `COMPLETED` only through the Worker once the shared matchday window has closed; neither transition deletes the game or its records;
 - guest invitations are Teams-owned `TeamGameGuestInvite` (one row per game and invited User, side-scoped, `PENDING`/`ACCEPTED`/`DECLINED`/`CANCELLED`); only the invitee's acceptance creates (or restores) the one-match `GUEST` `TeamGameParticipant`, and a guest never counts toward Challenge readiness;
+- Match Whistle has no Teams table: Global Whistle owns `WhistleMetadata` rows with context `TEAM_GAME` (contextId = `TeamGame.id`) and Redis-only bodies. Teams owns eligibility and the live window (`matchdayChatWindow`); `TEAM_GAME` is not exposed through the generic `/whistles` context routes.
 - `TeamChallengeMessage.senderTeamId` records which Team an author spoke for; historical rows stay NULL and are never inferred;
 - game child rows are deleted only with their TeamGame; ordinary Team archive does not remove match history.
 
