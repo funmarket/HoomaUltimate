@@ -4,7 +4,7 @@ import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamGameSquadRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-squad.repository.js";
 import { TeamGameSquadService } from "../apps/api/src/modules/teams/application/team-game-squad.service.js";
-import { TeamGameError } from "../apps/api/src/modules/teams/application/team-game.error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 
 const db = getDatabaseClient();
@@ -48,7 +48,7 @@ test("squad changes stay on the managed side, keep starters, and restore removed
     canViewTeam: async (userId, teamId) => coachOf.get(teamId) === userId,
     requireManageLineup: async (userId, teamId) => {
       if (coachOf.get(teamId) !== userId)
-        throw new TeamGameError(403, "TEAM_CAPABILITY_REQUIRED", "Not allowed");
+        throw new TeamError(403, "TEAM_CAPABILITY_REQUIRED", "Not allowed");
     },
   });
   const code = (run: () => Promise<unknown>) =>

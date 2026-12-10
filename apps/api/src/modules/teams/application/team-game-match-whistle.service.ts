@@ -3,7 +3,7 @@ import {
   evaluateMatchWhistle,
   type MatchWhistleDenial,
 } from "../domain/team-game-match-whistle-policy.js";
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type { TeamGameMatchWhistleRepository } from "./team-game-match-whistle.repository.js";
 
 export interface TeamGameMatchWhistleAccess {
@@ -78,19 +78,19 @@ export class TeamGameMatchWhistleService {
 
   private async authorize(userId: string, gameId: string) {
     const game = await this.repository.getGame(gameId);
-    if (!game) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!game) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const allowed =
       (await this.repository.isActiveParticipant(gameId, userId)) ||
       (await this.access.isSideManager(userId, game.homeTeamId)) ||
       (await this.access.isSideManager(userId, game.awayTeamId));
     // Everyone else, public users included, learns nothing about the match conversation.
-    if (!allowed) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!allowed) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     return game;
   }
 }
 
 function denied(denial: MatchWhistleDenial) {
-  return new TeamGameError(409, `MATCH_WHISTLE_${denial}`, DENIALS[denial]);
+  return new TeamError(409, `MATCH_WHISTLE_${denial}`, DENIALS[denial]);
 }
 
 function present(message: WhistleListItem) {

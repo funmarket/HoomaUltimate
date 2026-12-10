@@ -1,5 +1,5 @@
 import { validateProposedWindow } from "../domain/team-game-schedule-policy.js";
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type {
   ProposalDetails,
   TeamGameScheduleProposalRecord,
@@ -37,7 +37,7 @@ export class TeamGameScheduleService {
     await this.authorize(userId, teamId);
     const violation = validateProposedWindow(details, this.now());
     if (violation)
-      throw new TeamGameError(400, `TEAM_GAME_SCHEDULE_${violation}`, violationText(violation));
+      throw new TeamError(400, `TEAM_GAME_SCHEDULE_${violation}`, violationText(violation));
     const result = await this.repository.propose({ gameId, teamId, userId, details });
     return present(unwrap(result));
   }
@@ -60,8 +60,7 @@ export class TeamGameScheduleService {
   ) {
     const game = await this.requireGame(gameId);
     const proposal = await this.repository.getProposal(gameId, proposalId);
-    if (!proposal)
-      throw new TeamGameError(404, "TEAM_GAME_SCHEDULE_NOT_FOUND", "Proposal not found");
+    if (!proposal) throw new TeamError(404, "TEAM_GAME_SCHEDULE_NOT_FOUND", "Proposal not found");
     // Withdrawing belongs to the proposing Team; answering belongs to the other Team.
     const proposer = proposal.proposedByTeamId;
     const responderTeam =
@@ -73,7 +72,7 @@ export class TeamGameScheduleService {
     await this.authorize(userId, responderTeam);
     const now = this.now();
     if (decision === "ACCEPT" && proposal.startsAt <= now)
-      throw new TeamGameError(
+      throw new TeamError(
         409,
         "TEAM_GAME_SCHEDULE_STALE",
         "This proposal's kickoff has already passed",
@@ -98,7 +97,7 @@ export class TeamGameScheduleService {
   }
 }
 
-const notFound = () => new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+const notFound = () => new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
 
 function violationText(violation: string): string {
   return violation === "END_BEFORE_START"
@@ -127,7 +126,7 @@ function unwrap<T>(
     PLACE_NOT_FOUND: [404, "PLACE_NOT_FOUND", "Venue not found"],
   } as const;
   const [status, code, message] = table[result.status];
-  throw new TeamGameError(status, code, message);
+  throw new TeamError(status, code, message);
 }
 
 function present(proposal: TeamGameScheduleProposalRecord) {

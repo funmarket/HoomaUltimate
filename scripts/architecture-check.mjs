@@ -17,7 +17,6 @@ const legacyApplicationHttpImports = new Map(
     "apps/api/src/modules/places/application/place.service.ts",
     "apps/api/src/modules/platform-admin/application/platform-admin.service.ts",
     "apps/api/src/modules/play/application/play.service.ts",
-    "apps/api/src/modules/teams/application/team.service.ts",
     "apps/api/src/modules/whistle/application/whistle.service.ts",
   ].map((file) => [file, new Set(["../../../http/errors/app-error.js"])]),
 );

@@ -1,5 +1,5 @@
 import type { TeamGameSide } from "@hooma/contracts/team-games";
-import { TeamGameError } from "./team-game.error.js";
+import { TeamError } from "../domain/team-error.js";
 import type { TeamGameTacticsAccess } from "./team-game-tactics.service.js";
 import type { TeamGameSquadRepository } from "./team-game-squad.repository.js";
 
@@ -20,13 +20,13 @@ export class TeamGameSquadService {
       selectedByUserId: actorId,
     });
     if (result === "NOT_ACTIVE_PLAYER")
-      throw new TeamGameError(
+      throw new TeamError(
         409,
         "TEAM_GAME_NOT_ACTIVE_PLAYER",
         "Only active Team players can join the squad",
       );
     if (result === "ON_OTHER_SIDE")
-      throw new TeamGameError(
+      throw new TeamError(
         409,
         "TEAM_GAME_PLAYER_ON_OTHER_SIDE",
         "This player is already on the other side",
@@ -38,9 +38,9 @@ export class TeamGameSquadService {
     await this.authorize(actorId, gameId, side);
     const result = await this.repository.removePlayer({ gameId, side, userId });
     if (result === "NOT_IN_SQUAD")
-      throw new TeamGameError(404, "TEAM_GAME_NOT_IN_SQUAD", "This player is not in the squad");
+      throw new TeamError(404, "TEAM_GAME_NOT_IN_SQUAD", "This player is not in the squad");
     if (result === "IS_STARTER")
-      throw new TeamGameError(
+      throw new TeamError(
         409,
         "TEAM_GAME_PLAYER_IS_STARTER",
         "Replace this starter in the formation first",
@@ -50,13 +50,13 @@ export class TeamGameSquadService {
 
   private async authorize(actorId: string, gameId: string, side: TeamGameSide): Promise<string> {
     const game = await this.repository.getGame(gameId);
-    if (!game) throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    if (!game) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     const teamId = side === "HOME" ? game.homeTeamId : game.awayTeamId;
     if (!(await this.access.canViewTeam(actorId, teamId)))
-      throw new TeamGameError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+      throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     await this.access.requireManageLineup(actorId, teamId);
     if (game.status === "COMPLETED" || game.status === "CANCELLED")
-      throw new TeamGameError(409, "TEAM_GAME_CLOSED", "This game is closed for squad changes");
+      throw new TeamError(409, "TEAM_GAME_CLOSED", "This game is closed for squad changes");
     return teamId;
   }
 }
