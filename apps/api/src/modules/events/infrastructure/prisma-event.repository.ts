@@ -328,6 +328,28 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async create(userId: string, input: EventCreateInput) {
+    return this.db.$transaction((tx) => this.createGame(tx, userId, input));
+  }
+
+  async createWeekly(
+    userId: string,
+    input: EventCreateInput,
+    later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const first = await this.createGame(tx, userId, input);
+      for (const occurrence of later) {
+        await this.createGame(tx, userId, {
+          ...input,
+          startsAt: occurrence.startsAt.toISOString(),
+          endsAt: occurrence.endsAt?.toISOString() ?? null,
+        });
+      }
+      return first;
+    });
+  }
+
+  private async createGame(tx: Prisma.TransactionClient, userId: string, input: EventCreateInput) {
     const startsAt = new Date(input.startsAt);
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     const chatWindow = eventChatWindow(startsAt, endsAt);
@@ -335,7 +357,7 @@ export class PrismaEventRepository implements EventRepository {
       input.type === "WATCH" && input.watch?.kind === "MATCH"
         ? `${input.watch.teamOneName} vs ${input.watch.teamTwoName}`
         : input.title;
-    return this.db.$transaction(async (tx) => {
+    {
       const event = await tx.event.create({
         data: {
           communityId: input.communityId ?? null,
@@ -406,7 +428,7 @@ export class PrismaEventRepository implements EventRepository {
           : null,
       ]);
       return serializePublicEvent(created, cultural ?? undefined, cover?.imageUrl ?? null);
-    });
+    }
   }
 
   async update(eventId: string, input: EventUpdateInput) {
@@ -677,6 +699,78 @@ export class PrismaEventRepository implements EventRepository {
       select: publicEventSelect,
     });
     return rows.map((event) => serializePublicEvent(event));
+  }
+
+  async previousPlayersForInvite(input: {
+    eventId: string;
+    organiserUserId: string;
+    communityId: string | null;
+    targetUserId?: string;
+    limit: number;
+  }) {
+    const [rows, current, invited] = await Promise.all([
+      this.db.eventRsvp.findMany({
+        where: {
+          status: { in: ["CONFIRMED", "ATTENDED"] },
+          userId: input.targetUserId ? input.targetUserId : { not: input.organiserUserId },
+          event: {
+            id: { not: input.eventId },
+            type: "PLAY",
+            status: { not: "CANCELLED" },
+            createdByUserId: input.organiserUserId,
+            communityId: input.communityId,
+            startsAt: { lt: new Date() },
+          },
+        },
+        select: {
+          userId: true,
+          event: { select: { startsAt: true } },
+          user: {
+            select: {
+              presentation: { select: { displayName: true, username: true, photoUrl: true } },
+            },
+          },
+        },
+      }),
+      this.db.eventRsvp.findMany({
+        where: { eventId: input.eventId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } },
+        select: { userId: true },
+      }),
+      this.db.eventPlayerInvite.findMany({
+        where: { eventId: input.eventId },
+        select: { targetUserId: true },
+      }),
+    ]);
+    const excluded = new Set([
+      input.organiserUserId,
+      ...current.map((rsvp) => rsvp.userId),
+      ...invited.map((invite) => invite.targetUserId),
+    ]);
+    const byUser = new Map<
+      string,
+      {
+        userId: string;
+        gamesTogether: number;
+        last: number;
+        presentation: (typeof rows)[number]["user"]["presentation"];
+      }
+    >();
+    for (const row of rows) {
+      if (excluded.has(row.userId)) continue;
+      const entry = byUser.get(row.userId) ?? {
+        userId: row.userId,
+        gamesTogether: 0,
+        last: 0,
+        presentation: row.user.presentation,
+      };
+      entry.gamesTogether += 1;
+      entry.last = Math.max(entry.last, row.event.startsAt.getTime());
+      byUser.set(row.userId, entry);
+    }
+    return [...byUser.values()]
+      .sort((a, b) => b.gamesTogether - a.gamesTogether || b.last - a.last)
+      .slice(0, input.limit)
+      .map(({ userId, gamesTogether, presentation }) => ({ userId, gamesTogether, presentation }));
   }
 
   upsertPlayerInvite(eventId: string, targetUserId: string, invitedByUserId: string) {

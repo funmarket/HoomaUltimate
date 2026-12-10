@@ -74,6 +74,8 @@ import { TeamGameCheckInService } from "../modules/teams/application/team-game-c
 import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
 import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
 import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
+import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
+import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
 import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
 import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
 import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
@@ -453,6 +455,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaTeamGameSquadRepository(database),
     teamGameLineupAccess,
   );
+  const teamGameGuestService = new TeamGameGuestService(
+    new PrismaTeamGameGuestRepository(database),
+    teamGameLineupAccess,
+  );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
     new PrismaTeamIdentityMediaRepository(database),
@@ -670,6 +676,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamGameScheduleService,
     teamDisciplineService,
     teamGameSquadService,
+    teamGameGuestService,
     teamGameCheckInService,
     eventService,
     watchCulturalPosterService,

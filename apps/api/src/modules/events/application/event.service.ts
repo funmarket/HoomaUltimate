@@ -17,6 +17,7 @@ import type { CommunityCoachAuthorizer } from "../../communities/application/com
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { EventPitchBookingReader } from "./event-pitch-booking.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
+import { weeklyOccurrences } from "../domain/event-recurrence.js";
 import { EventError } from "../domain/event-error.js";
 import {
   eventCheckInOpensAt,
@@ -331,6 +332,15 @@ export class EventService {
       );
     }
     try {
+      if (input.repeatWeeks > 0) {
+        const startsAt = new Date(input.startsAt);
+        const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+        return await this.repository.createWeekly(
+          userId,
+          input,
+          weeklyOccurrences(startsAt, endsAt, input.timezone, input.repeatWeeks),
+        );
+      }
       return await this.repository.create(userId, input);
     } catch (error) {
       if (input.pitchBookingId && hasErrorCode(error, "P2002")) {
@@ -511,6 +521,49 @@ export class EventService {
         throw new EventError("EVENT_INVITE_ALREADY_JOINED", "This player is already in the event");
       throw error;
     }
+  }
+
+  /** The organiser's earlier players who can still be invited to this game (never auto-enrolled). */
+  async previousPlayersForInvite(userId: string, eventId: string) {
+    const access = await this.requireInvitableGame(userId, eventId);
+    return {
+      players: await this.repository.previousPlayersForInvite({
+        eventId,
+        organiserUserId: userId,
+        communityId: access.communityId,
+        limit: 40,
+      }),
+    };
+  }
+
+  /** Sends the canonical Event invitation to a player from the organiser's earlier games. */
+  async invitePreviousPlayer(userId: string, eventId: string, targetUserId: string) {
+    const access = await this.requireInvitableGame(userId, eventId);
+    const [eligible] = await this.repository.previousPlayersForInvite({
+      eventId,
+      organiserUserId: userId,
+      communityId: access.communityId,
+      targetUserId,
+      limit: 1,
+    });
+    if (!eligible) {
+      throw new EventError(
+        "EVENT_INVITE_NOT_ELIGIBLE",
+        "This player did not play your earlier games or is already in or invited to this one",
+      );
+    }
+    return this.invitePlayer(userId, eventId, targetUserId);
+  }
+
+  private async requireInvitableGame(userId: string, eventId: string) {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "PLAY" || access.status !== "PUBLISHED") {
+      throw new EventError(
+        "EVENT_INVITE_NOT_AVAILABLE",
+        "Only an active Play event can invite players",
+      );
+    }
+    return access;
   }
 
   incomingPlayerInvites(userId: string) {

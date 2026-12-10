@@ -48,6 +48,16 @@ export interface EventPlayerInviteRecord {
   readonly status: EventPlayerInviteState;
 }
 
+export interface PreviousPlayerForInvite {
+  readonly userId: string;
+  readonly gamesTogether: number;
+  readonly presentation: {
+    readonly displayName: string;
+    readonly username: string;
+    readonly photoUrl: string | null;
+  } | null;
+}
+
 export interface FormationRosterPlayer {
   readonly userId: string;
   readonly status: "CONFIRMED" | "ATTENDED";
@@ -91,6 +101,12 @@ export interface EventRepository {
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
   clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
+  /** Creates the game and its later weekly copies atomically; returns the first game. */
+  createWeekly(
+    userId: string,
+    input: EventCreateInput,
+    later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+  ): Promise<PublicEvent>;
   update(eventId: string, input: EventUpdateInput): Promise<PublicEvent>;
   cancel(eventId: string): Promise<unknown>;
   complete(eventId: string): Promise<PublicEvent | null>;
@@ -103,6 +119,14 @@ export interface EventRepository {
     userId: string,
   ): Promise<{ cancelled: boolean; promotedUserId: string | null }>;
   listManagedPlayEvents(userId: string): Promise<PublicEvent[]>;
+  /** Players of the organiser's earlier games in this community who are not yet in or invited to `eventId`. */
+  previousPlayersForInvite(input: {
+    eventId: string;
+    organiserUserId: string;
+    communityId: string | null;
+    targetUserId?: string;
+    limit: number;
+  }): Promise<PreviousPlayerForInvite[]>;
   upsertPlayerInvite(
     eventId: string,
     targetUserId: string,

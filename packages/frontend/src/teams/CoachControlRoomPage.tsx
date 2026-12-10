@@ -1,3 +1,4 @@
+import { TeamDisciplinePanel } from "./TeamDisciplinePanel";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { TeamCapabilityInput } from "@hooma/contracts";
@@ -172,6 +173,7 @@ export function CoachControlRoomPage() {
 
             <div className="control-room__grid">
               <RosterCard api={api.teams} team={team} onRun={runAction} />
+              <TeamDisciplinePanel teamId={team.id} players={team.players} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />
               <TeamChallengeComposer
                 api={api.teams}
