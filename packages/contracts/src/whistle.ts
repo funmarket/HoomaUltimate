@@ -24,13 +24,19 @@ export const whistleNotificationRequestedSchema = z
   );
 
 /** A recipient may resolve this action only through the authenticated notification endpoint. */
-export type WhistleNotificationAction = {
-  readonly kind: "OPEN_WHISTLE";
-  readonly expiresAt: string;
-  readonly conversation:
-    | { readonly kind: "USER_DIRECT"; readonly username: string }
-    | { readonly kind: "RIDE" | "RIDE_REQUEST_RESPONSE"; readonly contextId: string };
-};
+export const whistleNotificationActionSchema = z.object({
+  kind: z.literal("OPEN_WHISTLE"),
+  expiresAt: z.string().datetime(),
+  conversation: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("USER_DIRECT"), username: z.string().min(1) }),
+    z.object({
+      kind: z.enum(["RIDE", "RIDE_REQUEST_RESPONSE"]),
+      contextId: z.string().min(1),
+    }),
+  ]),
+});
+
+export type WhistleNotificationAction = z.infer<typeof whistleNotificationActionSchema>;
 
 export const whistleBoardQuerySchema = z.object({
   category: z
