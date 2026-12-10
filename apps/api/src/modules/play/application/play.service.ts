@@ -14,8 +14,12 @@ export class PlayService {
     private readonly events: PlayEventGateway,
   ) {}
 
-  listPublic(limit = 30) {
-    return this.repository.listPublic(Math.min(Math.max(limit, 1), 100));
+  async listPublic(limit = 30) {
+    const { items } = await this.repository.listPublic(Math.min(Math.max(limit, 1), 100));
+    const attendance = await this.events.attendanceSummaries(items.map((item) => item.userId));
+    return {
+      items: items.map(({ userId, ...item }) => ({ ...item, attendance: attendance.get(userId) })),
+    };
   }
 
   openMatches(limit = 50, cursor?: string) {

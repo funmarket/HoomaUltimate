@@ -641,6 +641,7 @@ Coach must be able to perform the real authorized Team-management lifecycle, inc
 
 The management surface is **Coach Control Room**, never Admin Dashboard.
 
+Team creation never loses a created Team: if a badge or banner upload fails after the Team is created, the Team is kept, its fields lock, and the form offers to retry only the remaining uploads (or continue without an image); it never creates a second Team, and concurrent submissions are ignored.
 Team management pages (settings, lineup, Coach Control Room) read the Team through the authenticated management read (`GET /api/v1/teams/:teamId/control`), authorized server-side for the Team's direct responsibility holders, Community Founder/Coach and Platform Admin. It does not use the public Team read, so a Team in a private Community stays manageable while remaining outside public discovery. A failed current-lineup read blocks the lineup board with a retry instead of offering an empty, writable board. A Team's badge and banner for its members (active players, managers and Platform Admin) are delivered through the authenticated `GET /api/v1/teams/:teamId/identity/:slot/content` (same authorization as the management read, same canonical Global Media object); the public image route keeps hiding private-Community Teams. Member reads (`mine`, `managed`, `control`) return that authenticated image path, while public reads keep the public path, so each image is requested once.
 
 ## 8.5 Assistant capabilities
@@ -687,6 +688,7 @@ Current foundation requirements include:
 - accepted challenge produces/associates one canonical TeamGame;
 - leader coordination appears only under its accepted-match authorization rules;
 - public Game data never leaks private leader conversation.
+- an accepted challenge's saved match opens from Teams Games and from Coach Control `Open` (`/teams/games/:gameId`, `/teams/challenges/:challengeId` resolving to it) for either authorized coaching side; opening or reloading only reads the existing TeamGame, shows both Teams, scheduling (TBA when unscheduled), venue and status, and shows leader coordination only to staff authorized for it. Match-specific lineups, readiness enforcement and unpublished opponent lineups are not part of this surface.
 
 ---
 
@@ -717,6 +719,7 @@ Play match visibility is owned by `PlayEventDetails.visibility`, not by the pare
 Play attendance (owner-approved rules, 9 December 2026): from the end of a Play game until 24 hours later, its creator and the Community coaches authorized for that Community game may record a confirmed player who did not check in as a **no-show**, and may correct a mistaken no-show within the same window. A player who checked in (`ATTENDED`) can never be classified as a no-show, waitlisted or cancelled players are not eligible, and a recorded no-show cannot be erased by the player cancelling or rejoining. A no-show is a private organizer record: no automatic sanction, no public rating or negative reputation, and it is separate from the Pitch booker no-show warning. A cancellation less than 3 hours before kickoff is the late-cancellation threshold reserved for the later reliability read model.
 
 Attendance reconfirmation (G3, owner-approved 10 December 2026): optional per Play game, set by the game's organiser (the creator, or the Community coaches already authorized to manage it) when creating or editing the game, off by default. When enabled, a confirmed player sees "Still coming?" from 24 hours before kickoff until kickoff and can **reconfirm** or **withdraw** (the existing RSVP cancellation). Not reconfirming never cancels a spot and carries no penalty or automatic restriction; the organiser sees who reconfirmed in the attendance list. A new in-app reminder notification follows the canonical Global Notifications versioned inbox and is delivered separately.
+Attendance reliability (G4b): the Play Player Card shows **Attendance N% · M games**, a read model over the recorded `ATTENDED` / `NO_SHOW` outcomes of Play games (rate = attended ÷ recorded). The rate appears only after three recorded outcomes; it is never a sanction, public rating, participation restriction or Pitch reservation penalty. The Pitch no-show Yellow Card remains a separate Pitch-owned authority; the card may later show it as its own indicator, never merged into this rate. Late cancellations are not counted.
 
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 

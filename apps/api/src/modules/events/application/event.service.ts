@@ -1,3 +1,4 @@
+import { attendanceSummary } from "./attendance-reliability.js";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   type EventCreateInput,
@@ -179,6 +180,11 @@ export class EventService {
     const event = await this.getPublicEvent(eventId);
     if (event.watchDetails?.kind !== "MATCH")
       throw new EventError("EVENT_NOT_FOUND", "Match event not found");
+  }
+
+  async attendanceSummaries(userIds: string[]) {
+    const tallies = await this.repository.attendanceTallies(userIds);
+    return new Map(userIds.map((id) => [id, attendanceSummary(tallies.get(id))]));
   }
 
   listManagedPlayEvents(userId: string) {

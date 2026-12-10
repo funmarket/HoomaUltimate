@@ -277,6 +277,27 @@ export class PrismaEventRepository implements EventRepository {
     }));
   }
 
+  async attendanceTallies(userIds: string[]) {
+    const tallies = new Map<string, { attended: number; noShow: number }>();
+    if (userIds.length === 0) return tallies;
+    const rows = await this.db.eventRsvp.groupBy({
+      by: ["userId", "status"],
+      where: {
+        userId: { in: userIds },
+        status: { in: ["ATTENDED", "NO_SHOW"] },
+        event: { type: "PLAY" },
+      },
+      _count: { _all: true },
+    });
+    for (const row of rows) {
+      const tally = tallies.get(row.userId) ?? { attended: 0, noShow: 0 };
+      if (row.status === "ATTENDED") tally.attended = row._count._all;
+      else tally.noShow = row._count._all;
+      tallies.set(row.userId, tally);
+    }
+    return tallies;
+  }
+
   async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId);
