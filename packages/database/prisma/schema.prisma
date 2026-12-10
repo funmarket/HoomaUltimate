@@ -398,6 +398,7 @@ model User {
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
   teamChallengeMessages         TeamChallengeMessage[]
   eventsCreated                 Event[]                        @relation("EventCreator")
+  eventSharesCreated            EventShare[]                   @relation("EventShareCreator")
   eventRsvps                    EventRsvp[]
   eventInvitesReceived          EventPlayerInvite[]            @relation("EventInviteTarget")
   eventInvitesSent              EventPlayerInvite[]            @relation("EventInviteSender")
@@ -1107,6 +1108,7 @@ model Event {
   watchDetails    WatchEventDetails?
   rsvps           EventRsvp[]
   playerInvites   EventPlayerInvite[]
+  shares          EventShare[]
   formations      Formation[]
   checkIns        EventCheckIn[]
   chatRoom        EventChatRoom?
@@ -1119,6 +1121,21 @@ model Event {
   @@index([communityId, type, status, startsAt])
   @@index([placeId, type, status, startsAt])
   @@index([createdByUserId])
+}
+
+/// Revocable link a Play game's sharer created; only the SHA-256 of the token is stored.
+model EventShare {
+  id              String    @id @default(cuid())
+  eventId         String
+  createdByUserId String
+  tokenHash       String    @db.VarChar(64)
+  createdAt       DateTime  @default(now())
+  revokedAt       DateTime?
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy       User      @relation("EventShareCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tokenHash], map: "EventShare_tokenHash_key")
+  @@index([eventId, revokedAt])
 }
 
 model PlayEventDetails {

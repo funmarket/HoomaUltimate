@@ -56,6 +56,11 @@ export function PlayPlayerCard({
               <i aria-hidden="true" />
               {lookingForGame ? "Looking for a game" : "Looking for a team"}
             </span>
+            <span className="play-player-card__attendance">
+              {listing.attendance.rate !== null
+                ? `Attendance ${Math.round(listing.attendance.rate * 100)}% · ${listing.attendance.recorded} games`
+                : "Not enough games recorded"}
+            </span>
             <span className="play-player-card__updated">{updatedLabel}</span>
           </div>
         </div>

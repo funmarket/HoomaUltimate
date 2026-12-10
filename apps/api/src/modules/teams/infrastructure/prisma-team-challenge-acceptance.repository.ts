@@ -1,0 +1,71 @@
+import type { Prisma, PrismaClient } from "@hooma/database";
+import { AppError } from "../../../http/errors/app-error.js";
+import { evaluateTeamReadiness } from "../domain/team-challenge-readiness.js";
+import type { TeamChallengeAcceptanceRepository } from "../application/team-challenge-acceptance.repository.js";
+import { loadTeamReadinessFacts } from "./prisma-team-challenge-readiness.repository.js";
+
+type ChallengeRow = Prisma.TeamChallengeGetPayload<object>;
+
+async function ensureGame(tx: Prisma.TransactionClient, challenge: ChallengeRow) {
+  await tx.teamGame.upsert({
+    where: { challengeId: challenge.id },
+    create: {
+      challengeId: challenge.id,
+      homeTeamId: challenge.challengerTeamId,
+      awayTeamId: challenge.challengedTeamId,
+      scheduledAt: challenge.proposedAt,
+      endsAt: challenge.proposedEndsAt,
+      placeId: challenge.placeId,
+      venueName: challenge.venueName,
+      address: challenge.address,
+      status: challenge.proposedAt && challenge.proposedEndsAt ? "CONFIRMED" : "SCHEDULING",
+    },
+    update: {},
+  });
+}
+
+async function assertBothTeamsReady(tx: Prisma.TransactionClient, challenge: ChallengeRow) {
+  for (const [teamId, side] of [
+    [challenge.challengerTeamId, "challenger"],
+    [challenge.challengedTeamId, "challenged"],
+  ] as const) {
+    const readiness = evaluateTeamReadiness(
+      challenge.format,
+      await loadTeamReadinessFacts(tx, teamId, challenge.format),
+    );
+    if (!readiness.ready)
+      throw new AppError(
+        409,
+        "TEAM_CHALLENGE_NOT_READY",
+        `The ${side} Team is no longer match-ready; the Challenge stays pending`,
+      );
+  }
+}
+
+export class PrismaTeamChallengeAcceptanceRepository implements TeamChallengeAcceptanceRepository {
+  constructor(private readonly db: PrismaClient) {}
+
+  accept(challengeId: string) {
+    return this.db.$transaction(async (tx) => {
+      const existing = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
+      if (!existing) return null;
+      if (existing.status === "ACCEPTED") {
+        await ensureGame(tx, existing);
+        return existing;
+      }
+      if (existing.status !== "PENDING") return null;
+
+      // Re-checked in the same transaction as the PENDING -> ACCEPTED transition.
+      await assertBothTeamsReady(tx, existing);
+      const transitioned = await tx.teamChallenge.updateMany({
+        where: { id: challengeId, status: "PENDING" },
+        data: { status: "ACCEPTED" },
+      });
+      const current = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
+      if (transitioned.count !== 1 && current?.status !== "ACCEPTED") return null;
+      if (!current) return null;
+      await ensureGame(tx, current);
+      return current;
+    });
+  }
+}

@@ -38,6 +38,8 @@ import { AppError } from "./app-error.js";
 
 const EVENT_STATUS: Record<EventErrorCode, number> = {
   EVENT_NOT_FOUND: 404,
+  EVENT_SHARE_FORBIDDEN: 403,
+  EVENT_SHARE_NOT_FOUND: 404,
   COMMUNITY_REQUIRED: 400,
   PLACE_REQUIRED: 400,
   PITCH_BOOKING_NOT_PLAYABLE: 409,

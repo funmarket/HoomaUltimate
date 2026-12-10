@@ -947,6 +947,7 @@ Rules:
 - one check-in per Event/User;
 - check-in authorization and timing follow Event service policy;
 - `EventRsvp.status = NO_SHOW` is written only by the Events service when the creator or an authorized Community coach records a confirmed, not-attended player within 24 hours after the game ends (start when no end is set); the same actors may restore it to `CONFIRMED` within that window; `ATTENDED` is never overwritten and the player cannot cancel or rejoin over it; no audit row, sanction or public projection is attached;
+- `EventShare` is the Events-owned, revocable share link of a Play game: `tokenHash` (SHA-256, unique; the raw token is shown once and never stored), `eventId` (cascade), `createdByUserId`, `revokedAt`. At most one active link per game; the public projection excludes roster, organiser, fee, exact address and, for an invite-only game, the game id.
 - no public leakage of precise private location beyond intended product behavior.
 
 ---

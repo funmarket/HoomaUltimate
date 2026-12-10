@@ -1,5 +1,6 @@
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
+  type FootballFormatInput,
   type TeamCapabilityInput,
   type TeamChallengeCreateInput,
   type TeamCreateInput,
@@ -11,6 +12,9 @@ import type { CommunityCoachAuthorizer } from "../../communities/application/com
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { PlatformAdminAuthorizer } from "../../platform-admin/application/platform-admin.authorizer.js";
 import { directResponsibilityHasCapability } from "../domain/team-access.js";
+import type { TeamChallengeAcceptanceRepository } from "./team-challenge-acceptance.repository.js";
+import { describeReadiness } from "../domain/team-challenge-readiness.js";
+import type { TeamChallengeReadinessService } from "./team-challenge-readiness.service.js";
 import type { TeamLifecycleRepository } from "./team-lifecycle.repository.js";
 import type { TeamAccessRecord, TeamListInput, TeamRepository } from "./team.repository.js";
 
@@ -20,6 +24,8 @@ export class TeamService {
     private readonly communityCoachAuthorizer: CommunityCoachAuthorizer,
     private readonly lifecycle: TeamLifecycleRepository,
     private readonly platformAdmin: PlatformAdminAuthorizer,
+    private readonly acceptance: TeamChallengeAcceptanceRepository,
+    private readonly readiness: TeamChallengeReadinessService,
     private readonly pitch?: ApprovedPitchReader,
   ) {}
 
@@ -255,7 +261,41 @@ export class TeamService {
       }
       await this.pitch.getApproved(input.placeId);
     }
+    const blocker = await this.readiness.firstBlocker(
+      input.challengerTeamId,
+      input.challengedTeamId,
+      input.format,
+    );
+    if (blocker?.side === "own")
+      throw new AppError(
+        409,
+        "TEAM_CHALLENGE_NOT_READY",
+        `Your Team is not match-ready: it ${describeReadiness(blocker.readiness.reasons)}`,
+      );
+    if (blocker)
+      throw new AppError(
+        409,
+        "TEAM_CHALLENGE_OPPONENT_NOT_READY",
+        "The opponent Team is not match-ready for this format",
+      );
     return this.repository.createChallenge(userId, input);
+  }
+
+  /** Manager preflight: reason codes only, never lineup drafts. The create call re-checks authoritatively. */
+  async challengeReadiness(
+    userId: string,
+    teamId: string,
+    opponentTeamId: string,
+    format: FootballFormatInput,
+  ) {
+    await this.requireCapability(userId, teamId, "CREATE_CHALLENGE");
+    if (!(await this.lifecycle.isActive(opponentTeamId)))
+      throw new AppError(404, "TEAM_NOT_FOUND", "Challenged Team not found");
+    const [own, opponent] = await Promise.all([
+      this.readiness.read(teamId, format),
+      this.readiness.read(opponentTeamId, format),
+    ]);
+    return { own, opponent: { ready: opponent.ready } };
   }
 
   incoming(userId: string, limit = 30) {
@@ -409,7 +449,7 @@ export class TeamService {
     }
     const updated =
       nextStatus === "ACCEPTED"
-        ? await this.repository.acceptChallenge(challengeId)
+        ? await this.acceptance.accept(challengeId)
         : await this.repository.declineChallenge(challengeId);
     if (!updated) {
       throw new AppError(

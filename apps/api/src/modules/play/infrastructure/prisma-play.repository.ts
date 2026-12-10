@@ -4,6 +4,7 @@ import type { PlayPlayerListingRepository } from "../application/play.repository
 
 const publicProjection = {
   id: true,
+  userId: true,
   lookingFor: true,
   updatedAt: true,
   user: {
@@ -32,6 +33,7 @@ export class PrismaPlayPlayerListingRepository implements PlayPlayerListingRepos
     return {
       items: rows.map((row) => ({
         id: row.id,
+        userId: row.userId,
         lookingFor: row.lookingFor,
         updatedAt: row.updatedAt,
         presentation: row.user.presentation,

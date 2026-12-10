@@ -74,6 +74,9 @@ import { TeamIdentityMediaService } from "../modules/teams/application/team-iden
 import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team-identity-image-processor.js";
 import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructure/prisma-team-identity-media.repository.js";
 import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
+import { TeamChallengeReadinessService } from "../modules/teams/application/team-challenge-readiness.service.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
 import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
 import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
@@ -81,6 +84,8 @@ import { PitchShareTargetService } from "../modules/pitch/application/pitch-shar
 import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
 import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
 import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
+import { EventShareService } from "../modules/events/application/event-share.service.js";
+import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
@@ -393,6 +398,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     teamLifecycleRepository,
     platformAdminService,
+    new PrismaTeamChallengeAcceptanceRepository(database),
+    new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
   );
   const pitchShareTargetService = new PitchShareTargetService(
@@ -419,6 +426,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     undefined,
     new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
+  );
+  const eventShareService = new EventShareService(
+    new PrismaEventShareRepository(database),
+    (userId, access) => eventService.canManageGame(userId, access),
   );
   const watchCulturalPosterService = new WatchCulturalPosterService(
     eventService,
@@ -568,6 +579,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const discoveryService = new DiscoveryService(discoveryRepository);
 
   return {
+    eventShareService,
     database,
     redis,
     apiRateLimiter,

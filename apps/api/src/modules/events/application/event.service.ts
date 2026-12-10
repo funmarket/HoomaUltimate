@@ -1,3 +1,4 @@
+import { attendanceSummary } from "./attendance-reliability.js";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   type EventCreateInput,
@@ -29,6 +30,8 @@ function hasErrorCode(error: unknown, code: string): boolean {
   if (!error || typeof error !== "object" || !("code" in error)) return false;
   return (error as { readonly code?: unknown }).code === code;
 }
+
+type ManageFacts = Pick<EventAccessRecord, "createdByUserId" | "type" | "communityId">;
 
 export class EventService {
   constructor(
@@ -177,6 +180,11 @@ export class EventService {
     const event = await this.getPublicEvent(eventId);
     if (event.watchDetails?.kind !== "MATCH")
       throw new EventError("EVENT_NOT_FOUND", "Match event not found");
+  }
+
+  async attendanceSummaries(userIds: string[]) {
+    const tallies = await this.repository.attendanceTallies(userIds);
+    return new Map(userIds.map((id) => [id, attendanceSummary(tallies.get(id))]));
   }
 
   listManagedPlayEvents(userId: string) {
@@ -674,7 +682,12 @@ export class EventService {
       );
   }
 
-  private async canManage(userId: string, access: EventAccessRecord): Promise<boolean> {
+  /** The one manage rule (creator, or a Play game's community coach), offered to Event sharing. */
+  canManageGame(userId: string, access: ManageFacts): Promise<boolean> {
+    return this.canManage(userId, access);
+  }
+
+  private async canManage(userId: string, access: ManageFacts): Promise<boolean> {
     if (access.createdByUserId === userId) return true;
     if (access.type !== "PLAY" || !access.communityId) return false;
     try {
