@@ -1,3 +1,5 @@
+import { TEAM_OFFER_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
+import { createTeamOfferNotificationHandler } from "./notifications/team-offer-notification.js";
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createWhistleNotificationHandler } from "./notifications/whistle-notification.js";
 import {
@@ -25,7 +27,12 @@ import {
 import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
 import {
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
+  PITCH_BOOKING_CREATED_TOPIC,
+  PITCH_BOOKING_NO_SHOW_TOPIC,
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
@@ -41,7 +48,6 @@ import { createAthletesCalendarMediaCleanupHandler } from "./athletes/athletes-c
 import { createAthletesIdentityMediaCleanupHandler } from "./athletes/athletes-identity-media-cleanup.js";
 import { createAthletesPhotoCleanupHandler } from "./athletes/athletes-photo-cleanup.js";
 import { cleanupExpiredEventChat } from "./events/event-chat-cleanup.js";
-import { cleanupExpiredTeamGameChat } from "./teams/team-game-chat-cleanup.js";
 import { createWatchCulturalPosterCleanupHandler } from "./events/watch-cultural-poster-cleanup.js";
 import { createWatchMatchLogoCleanupHandler } from "./events/watch-match-logo-cleanup.js";
 import { createGearUpProductImageCleanupHandler } from "./gear-up/gear-up-product-image-cleanup.js";
@@ -53,10 +59,17 @@ import { createRequestImageCleanupHandler } from "./requests/request-image-clean
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
 import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
-import { createPitchBookingCashExpiryNotificationHandler } from "./notifications/pitch-booking-cash-expiry-notification.js";
+import {
+  createPitchBookingCancelledNotificationHandler,
+  createPitchBookingConfirmedNotificationHandler,
+  createPitchBookingCreatedNotificationHandler,
+  createPitchBookingNoShowNotificationHandler,
+} from "./notifications/pitch-booking-lifecycle-notification.js";
+import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
-import { expireDuePitchCashBookings } from "./pitch/pitch-booking-expiry.js";
+import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
+import { createPitchBookingEventCancelHandler } from "./events/pitch-booking-event-cancel.js";
 import { createPitchSlotReleasedHandler } from "./pitch/pitch-slot-released.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
@@ -98,6 +111,7 @@ const missingObjectStorageProbe: ObjectStorageReadinessProbe = {
 const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
+outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
 outboxHandlers.set(
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   createWhistleNotificationHandler(database),
@@ -111,8 +125,28 @@ outboxHandlers.set(
   createPitchBookingPaymentNotificationHandler(database),
 );
 outboxHandlers.set(
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
-  createPitchBookingCashExpiryNotificationHandler(database),
+  PITCH_BOOKING_CREATED_TOPIC,
+  createPitchBookingCreatedNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
+  createPitchShareTargetNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  createPitchBookingConfirmedNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  createPitchBookingCancelledNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_NO_SHOW_TOPIC,
+  createPitchBookingNoShowNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+  createPitchBookingEventCancelHandler(database),
 );
 outboxHandlers.set(
   PITCH_SLOT_RELEASED_TOPIC,
@@ -227,10 +261,6 @@ async function runEventChatCleanup(): Promise<void> {
       if (result.deletedMessages > 0 || result.deletedRooms > 0) {
         console.log("Event chat cleanup completed", result);
       }
-      const matchWhistle = await cleanupExpiredTeamGameChat(database);
-      if (matchWhistle.deletedMessages > 0 || matchWhistle.deletedRooms > 0) {
-        console.log("Match Whistle cleanup completed", matchWhistle);
-      }
     } catch (error) {
       console.error("Event chat cleanup failed", error);
     } finally {
@@ -315,10 +345,12 @@ async function runPitchBookingExpiry(): Promise<void> {
   pitchBookingExpiryRunning = true;
   pitchBookingExpiryPromise = (async () => {
     try {
-      const result = await expireDuePitchCashBookings(database);
-      if (result.expiredBookings > 0) console.log("Pitch Cash booking expiry completed", result);
+      const result = await closeEndedPitchBookings(database);
+      if (result.completedBookings + result.unconfirmedClosedBookings > 0) {
+        console.log("Pitch ended-booking closure completed", result);
+      }
     } catch (error) {
-      console.error("Pitch Cash booking expiry failed", error);
+      console.error("Pitch ended-booking closure failed", error);
     } finally {
       pitchBookingExpiryRunning = false;
       pitchBookingExpiryPromise = null;
@@ -387,7 +419,7 @@ async function runWhistleCleanup(): Promise<void> {
 }
 
 console.log(
-  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch Cash booking and availability-watch expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
+  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch ended-booking closure and availability-watch expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
 );
 const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(healthPort, "0.0.0.0", () => {

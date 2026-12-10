@@ -197,6 +197,7 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       "attendance",
       "id",
       "lookingFor",
+      "pitchYellowCard",
       "presentation",
       "updatedAt",
     ]);

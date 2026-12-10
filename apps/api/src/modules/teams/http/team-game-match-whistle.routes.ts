@@ -21,6 +21,10 @@ async function mapTeamGameError<T>(operation: () => Promise<T>): Promise<T> {
 
 export function createTeamGameMatchWhistleRouter(service: TeamGameMatchWhistleService): Router {
   const router = Router();
+  router.use("/games/:gameId/match-whistle", (_request, response, next) => {
+    response.setHeader("Cache-Control", "private, no-store");
+    next();
+  });
   router.get(
     "/games/:gameId/match-whistle",
     asyncHandler(async (req, res) =>

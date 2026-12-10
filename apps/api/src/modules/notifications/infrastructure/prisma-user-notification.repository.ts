@@ -1,4 +1,7 @@
-import { notificationTypesForView } from "@hooma/contracts/notifications";
+import {
+  notificationTypesForView,
+  teamOfferNotificationTypes,
+} from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   ModerationNotificationType,
@@ -40,11 +43,26 @@ function recipientNotificationWhere(
 ): Prisma.UserNotificationWhereInput {
   return {
     recipientUserId,
-    contextType: {
-      in: ["USER_DIRECT", "RIDE", "RIDE_REQUEST_RESPONSE", "PITCH_BOOKING", "PITCH_AVAILABILITY"],
-    },
     AND: [
       { type: { in: notificationTypesForView(view) } },
+      {
+        OR: [
+          {
+            contextType: {
+              in: [
+                "USER_DIRECT",
+                "RIDE",
+                "RIDE_REQUEST_RESPONSE",
+                "PITCH_BOOKING",
+                "PITCH_AVAILABILITY",
+                "EVENT",
+              ],
+            },
+          },
+          { type: "PITCH_GAME_SHARED" },
+          { contextType: "TEAM", type: { in: [...teamOfferNotificationTypes] } },
+        ],
+      },
       {
         OR: [
           { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
@@ -77,6 +95,10 @@ const categoryTypes = {
     "PITCH_BOOKING_CREATED",
     "PITCH_BOOKING_CANCELLED",
     "PITCH_BOOKING_PAYMENT_CONFIRMED",
+    "PITCH_BOOKING_CONFIRMED",
+    "PITCH_BOOKING_NO_SHOW",
+    "EVENT_CANCELLED_PITCH_BOOKING",
+    "PITCH_GAME_SHARED",
     "PITCH_SLOT_AVAILABLE",
   ],
   moderation: [
@@ -179,7 +201,12 @@ export class PrismaUserNotificationRepository implements UserNotificationReposit
     recipientUserId: string;
     actorUserId: string;
     bookingId: string;
-    type: "PITCH_BOOKING_CREATED" | "PITCH_BOOKING_CANCELLED" | "PITCH_BOOKING_PAYMENT_CONFIRMED";
+    type:
+      | "PITCH_BOOKING_CREATED"
+      | "PITCH_BOOKING_CANCELLED"
+      | "PITCH_BOOKING_PAYMENT_CONFIRMED"
+      | "PITCH_BOOKING_CONFIRMED"
+      | "PITCH_BOOKING_NO_SHOW";
     createdAt: Date;
   }): Promise<UserNotificationRecord> {
     const notification = await this.db.userNotification.create({

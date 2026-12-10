@@ -6,6 +6,7 @@ import {
   type ProfileResponse,
 } from "@hooma/contracts/profile";
 import {
+  PitchStandingNotice,
   TeamOffersPanel,
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
@@ -186,6 +187,7 @@ export function ProfilePage() {
     <div className="hooma-lane--content">
       <section className="profile-page">
         <ProfileContent me={me} profile={profile} />
+        <PitchStandingNotice />
         <TeamOffersPanel
           onAccepted={async () => {
             await refresh();

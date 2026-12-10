@@ -48,8 +48,14 @@ function recipientHonouringDb(rows: readonly NotificationRow[]) {
     if (where.readAt === null && candidate.readAt !== null) return false;
     const contextFilter = where.contextType as { in?: readonly string[] } | undefined;
     if (contextFilter?.in && !contextFilter.in.includes(candidate.contextType)) return false;
-    const conditions = where.AND as Array<{ type?: { in?: readonly string[] } }> | undefined;
-    return !conditions?.some(({ type }) => type?.in && !type.in.includes(candidate.type));
+    const type = where.type as string | { in?: readonly string[] } | undefined;
+    if (typeof type === "string" && candidate.type !== type) return false;
+    if (typeof type === "object" && type?.in && !type.in.includes(candidate.type)) return false;
+    const all = where.AND as Array<Record<string, unknown>> | undefined;
+    if (all?.some((clause) => !matches(candidate, clause))) return false;
+    const any = where.OR as Array<Record<string, unknown>> | undefined;
+    if (any && !any.some((clause) => matches(candidate, clause))) return false;
+    return true;
   }
   return {
     userNotification: {
@@ -177,4 +183,22 @@ test("notification cursors are tied to the advertised inbox view and legacy curs
     service.listForRecipient("user-1", { cursor: newer.nextCursor }),
     /Invalid notification cursor/,
   );
+});
+
+// prettier-ignore
+test("Pitch lifecycle notice types are served only to clients that advertise view 2", async () => {
+  const rows: NotificationRow[] = [
+    row({ id: "old", type: "PITCH_BOOKING_CREATED", contextType: "PITCH_BOOKING" }),
+    row({ id: "confirmed", type: "PITCH_BOOKING_CONFIRMED", contextType: "PITCH_BOOKING" }),
+    row({ id: "shared", type: "PITCH_GAME_SHARED", contextType: "COMMUNITY" }),
+  ];
+  const repository = new PrismaUserNotificationRepository(recipientHonouringDb(rows) as never);
+
+  const legacy = await repository.listForRecipient("user-1", 50);
+  assert.deepEqual(legacy.map((entry) => entry.id), ["old"]);
+  assert.equal(await repository.countUnreadForRecipient("user-1"), 1);
+
+  const next = await repository.listForRecipient("user-1", 50, { view: "2" });
+  assert.deepEqual(next.map((entry) => entry.id).sort(), ["confirmed", "old", "shared"]);
+  assert.equal(await repository.countUnreadForRecipient("user-1", "2"), 3);
 });

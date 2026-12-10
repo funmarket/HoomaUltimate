@@ -226,6 +226,7 @@ enum WhistleContextType {
   GAMER_SQUAD
   GAMER_DIRECT
   USER_DIRECT
+  TEAM_GAME
 }
 
 enum UserNotificationContextType {
@@ -322,7 +323,14 @@ enum UserNotificationType {
   PITCH_BOOKING_CREATED
   PITCH_BOOKING_CANCELLED
   PITCH_BOOKING_PAYMENT_CONFIRMED
+  PITCH_BOOKING_CONFIRMED
+  PITCH_BOOKING_NO_SHOW
   PITCH_SLOT_AVAILABLE
+  EVENT_CANCELLED_PITCH_BOOKING
+  PITCH_GAME_SHARED
+  TEAM_OFFER_RECEIVED
+  TEAM_OFFER_ACCEPTED
+  TEAM_OFFER_DECLINED
 }
 
 enum GamerGameStatus {
@@ -393,7 +401,6 @@ model User {
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
   teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
   teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
-  teamGameChatMessages          TeamGameChatMessage[]          @relation("TeamGameChatMessageUser")
   teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
   teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
   teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
@@ -434,6 +441,10 @@ model User {
   fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
+  pitchNoShowWarnings           PitchNoShowWarning[]             @relation("PitchNoShowWarningUser")
+  pitchBookingShareTargets PitchBookingShareTarget[] @relation("PitchBookingShareTargetCreator")
+  pitchShareTargetRsvps    PitchShareTargetRsvp[]    @relation("PitchShareTargetRsvpUser")
+  pitchBookingShares            PitchBookingShare[]              @relation("PitchBookingShareCreator")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }
 
@@ -1090,7 +1101,6 @@ model TeamGame {
   participants TeamGameParticipant[]
   formations  TeamGameFormation[]
   checkIns    TeamGameCheckIn[]
-  chatRoom    TeamGameChatRoom?
   scheduleProposals TeamGameScheduleProposal[]
   disciplineCards TeamDisciplineCard[]
 
@@ -1117,6 +1127,7 @@ model Event {
   waitlistEnabled Boolean            @default(true)
   entryFeeMinor   BigInt             @default(0)
   currency        String             @default("TND")
+  pitchBookingId  String?            @unique
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   community       Community?         @relation(fields: [communityId], references: [id], onDelete: Cascade)

@@ -129,10 +129,12 @@ test("Play player listings are public while lifecycle is account-owned and membe
     assert.equal(publicA.presentation?.username, playerA.username);
     assert.equal(publicA.presentation?.displayName, "Play a");
     assert.deepEqual(publicA.attendance, { recorded: 0, attended: 0, rate: null });
+    assert.equal(publicA.pitchYellowCard, false);
     assert.deepEqual(Object.keys(publicA).sort(), [
       "attendance",
       "id",
       "lookingFor",
+      "pitchYellowCard",
       "presentation",
       "updatedAt",
     ]);

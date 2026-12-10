@@ -24,6 +24,8 @@ export type {
 } from "./overlay/anchored-popover.js";
 export { HoomaBottomNav, PRIMARY_NAV_ITEMS } from "./navigation/HoomaBottomNav.js";
 export type { HoomaBottomNavProps } from "./navigation/HoomaBottomNav.js";
+export { YellowCardIcon } from "./cards/YellowCardIcon.js";
+export type { YellowCardIconProps } from "./cards/YellowCardIcon.js";
 export { AppearanceSettings } from "./settings/AppearanceSettings.js";
 export type { AppearanceChoice } from "./settings/AppearanceSettings.js";
 export { HomeGatewayCard } from "./home/HomeGatewayCard.js";

@@ -1,3 +1,4 @@
+import type { WhistleListItem, WhistleService } from "../../whistle/application/whistle.service.js";
 import {
   MATCH_WHISTLE_MAX_LENGTH,
   evaluateMatchWhistle,
@@ -23,6 +24,7 @@ export class TeamGameMatchWhistleService {
   constructor(
     private readonly repository: TeamGameMatchWhistleRepository,
     private readonly access: TeamGameMatchWhistleAccess,
+    private readonly whistle: Pick<WhistleService, "listMatchMessages" | "createMatchMessage">,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -33,7 +35,7 @@ export class TeamGameMatchWhistleService {
     return {
       opensAt: window!.opensAt.toISOString(),
       closesAt: window!.closesAt.toISOString(),
-      messages: (await this.repository.listMessages(gameId)).map(present),
+      messages: (await this.whistle.listMatchMessages(gameId, window!.closesAt)).map(present),
     };
   }
 
@@ -48,7 +50,7 @@ export class TeamGameMatchWhistleService {
       );
     const { window, denial } = evaluateMatchWhistle(game, this.now());
     if (denial || !window) throw denied(denial ?? "NO_KICKOFF");
-    return present(await this.repository.post({ gameId, userId, body, window }));
+    return present(await this.whistle.createMatchMessage(userId, gameId, body, window.closesAt));
   }
 
   private async authorize(userId: string, gameId: string) {
@@ -68,18 +70,17 @@ function denied(denial: MatchWhistleDenial) {
   return new TeamGameError(409, `MATCH_WHISTLE_${denial}`, DENIALS[denial]);
 }
 
-function present(message: {
-  id: string;
-  userId: string;
-  body: string;
-  createdAt: Date;
-  author: { displayName: string | null; username: string | null };
-}) {
+function present(message: WhistleListItem) {
+  const author = message.author?.presentation;
   return {
     id: message.id,
-    userId: message.userId,
+    userId: message.authorUserId,
     body: message.body,
-    createdAt: message.createdAt.toISOString(),
-    author: message.author,
+    createdAt: message.createdAt,
+    expiresAt: message.expiresAt,
+    author: {
+      displayName: author?.displayName ?? null,
+      username: author?.username ?? null,
+    },
   };
 }

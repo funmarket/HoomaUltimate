@@ -243,6 +243,9 @@ export function PitchPlaceAvailability({
           placePhone={reservationFlow.placePhone}
           paymentMethod={reservationFlow.paymentMethod}
           onPaymentMethodChange={reservationFlow.setPaymentMethod}
+          callbackPhone={reservationFlow.callbackPhone}
+          onCallbackPhoneChange={reservationFlow.setCallbackPhone}
+          noShowWarning={reservationFlow.noShowWarning}
           onConfirm={(method) => void reservationFlow.confirm(method)}
           onClose={reservationFlow.close}
           confirming={

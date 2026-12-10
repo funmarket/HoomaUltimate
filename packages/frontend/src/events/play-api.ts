@@ -12,6 +12,8 @@ export type PublicPlayPlayerListing = {
   lookingFor: PlayLookingFor;
   updatedAt: string;
   attendance: { recorded: number; attended: number; rate: number | null };
+  /** An active Pitch no-show warning; a separate Pitch-owned signal, never part of the attendance rate. */
+  pitchYellowCard: boolean;
   presentation: {
     username: string;
     displayName: string;

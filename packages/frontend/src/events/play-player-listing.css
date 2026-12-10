@@ -437,6 +437,14 @@
   }
 }
 
+.play-player-card__yellow-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--app-text-primary, #f4efe4);
+  font-size: 12px;
+}
+
 .play-player-card__attendance {
   color: var(--app-text-secondary, #c8c3b8);
   font-size: 12px;

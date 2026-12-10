@@ -39,6 +39,10 @@ export type EventAttendancePlayer = {
   reconfirmedAt: string | null;
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
+export type EventAttendanceRoster = {
+  window: { opensAt: string; closesAt: string; open: boolean };
+  players: EventAttendancePlayer[];
+};
 export type MyEventRsvp = {
   rsvp: { status: EventRsvpState } | null;
   actions: EventParticipationActions;
@@ -222,7 +226,7 @@ export function createEventApi(transport: HoomaTransport) {
     revokeShare: (id: string) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, { method: "DELETE" }),
     attendance: (id: string) =>
-      request<EventAttendancePlayer[]>(
+      request<EventAttendanceRoster>(
         transport,
         `/api/v1/events/${encodeURIComponent(id)}/attendance`,
       ),

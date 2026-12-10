@@ -374,6 +374,60 @@ export class WhistleService {
     return { contextId: [userId, targetUserId].sort().join(":"), targetUserId };
   }
 
+  // Team routes authorize a live match window before calling these methods.
+  async listMatchMessages(gameId: string, closesAt: Date): Promise<WhistleListItem[]> {
+    const now = new Date();
+    if (now >= closesAt) return [];
+    const rows = await this.repository.listActive("TEAM_GAME", gameId, now, LIST_PAGE_SIZE);
+    const items = await this.readMessages(rows);
+    return new Date() < closesAt ? items.reverse() : [];
+  }
+
+  async createMatchMessage(userId: string, gameId: string, body: string, closesAt: Date) {
+    const createdAt = new Date();
+    if (createdAt >= closesAt) {
+      throw new AppError(409, "MATCH_WHISTLE_CLOSED", "Match Whistle has closed");
+    }
+    const id = randomUUID();
+    const metadata = await this.persistBody(id, body, closesAt, () =>
+      this.repository.createMatchMessage({
+        id,
+        authorUserId: userId,
+        contextType: "TEAM_GAME",
+        contextId: gameId,
+        createdAt,
+        expiresAt: closesAt,
+      }),
+    );
+    return this.presentMessage(metadata, body);
+  }
+
+  // The Teams-owned schedule hook supplies the latest committed closing time.
+  extendMatchMessages(gameId: string, closesAt: Date): Promise<void> {
+    return this.repository.extendMatchMessages(gameId, closesAt, (ids) =>
+      this.transientStore.extendBodies(ids, closesAt),
+    );
+  }
+
+  private async readMessages(rows: WhistleMetadataRecord[]): Promise<WhistleListItem[]> {
+    const bodies = await this.transientStore.getBodies(rows.map((row) => row.id));
+    return rows.flatMap((row) => {
+      const body = bodies.get(row.id);
+      return body === undefined ? [] : [this.presentMessage(row, body)];
+    });
+  }
+
+  private presentMessage(row: WhistleMetadataRecord, body: string): WhistleListItem {
+    return {
+      id: row.id,
+      authorUserId: row.authorUserId,
+      body,
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+      author: row.author,
+    };
+  }
+
   private async listAuthorized(
     userId: string,
     contextType: WhistleContextType,
@@ -391,27 +445,14 @@ export class WhistleService {
     );
     const hasMore = rows.length > LIST_PAGE_SIZE;
     const pageRows = rows.slice(0, LIST_PAGE_SIZE);
-    const [bodies, quota] = await Promise.all([
-      this.transientStore.getBodies(pageRows.map((row) => row.id)),
+    const [items, quota] = await Promise.all([
+      this.readMessages(pageRows),
       this.repository.quota(userId, now, this.deviceTimeZone()),
     ]);
 
     return {
       serverNow: now.toISOString(),
-      items: pageRows.flatMap((row) => {
-        const body = bodies.get(row.id);
-        if (body === undefined) return [];
-        return [
-          {
-            id: row.id,
-            authorUserId: row.authorUserId,
-            body,
-            createdAt: row.createdAt.toISOString(),
-            expiresAt: row.expiresAt.toISOString(),
-            author: row.author,
-          },
-        ];
-      }),
+      items,
       remainingToday: Math.max(0, DAILY_LIMIT - quota.used),
       resetsAt: quota.resetsAt.toISOString(),
       nextCursor:
@@ -438,12 +479,8 @@ export class WhistleService {
     const expiresAt = nextLocalMidnight(now, quota.timeZone);
     const id = randomUUID();
 
-    await this.transientStore.putBody(id, body, expiresAt);
-    // A transaction error can have an ambiguous commit outcome. Never compensate
-    // by deleting this body; unreferenced Redis bodies expire at their original expiry.
-    let metadata: Awaited<ReturnType<WhistleRepository["createWithDailyQuota"]>>;
-    try {
-      metadata = await this.repository.createWithDailyQuota({
+    const metadata = await this.persistBody(id, body, expiresAt, () =>
+      this.repository.createWithDailyQuota({
         id,
         authorUserId: userId,
         contextType,
@@ -462,7 +499,28 @@ export class WhistleService {
         ...(notification.publicParticipants && contextType === "RIDE"
           ? { notifyPublicParticipants: true }
           : {}),
-      });
+      }),
+    );
+    // No fallible notification or quota I/O after the database commit.
+    return {
+      whistle: this.presentMessage(metadata, body),
+      remainingToday: Math.max(0, DAILY_LIMIT - metadata.quotaUsed),
+      resetsAt: metadata.resetsAt.toISOString(),
+    };
+  }
+
+  private async persistBody<T>(
+    id: string,
+    body: string,
+    expiresAt: Date,
+    commit: () => Promise<T | null>,
+  ): Promise<T> {
+    await this.transientStore.putBody(id, body, expiresAt);
+    // A transaction error can have an ambiguous commit outcome. Never compensate
+    // by deleting this body; unreferenced Redis bodies expire at their original expiry.
+    let metadata: T | null;
+    try {
+      metadata = await commit();
     } catch (error) {
       if (!(error instanceof WhistleSendExpiredError)) throw error;
       // This typed refusal guarantees no metadata/quota/intent committed.
@@ -474,19 +532,7 @@ export class WhistleService {
       await this.transientStore.deleteBody(id).catch(() => undefined);
       throw new AppError(429, "WHISTLE_DAILY_LIMIT", "Daily Whistle limit reached");
     }
-    // No fallible notification or quota I/O after the database commit.
-    return {
-      whistle: {
-        id: metadata.id,
-        authorUserId: metadata.authorUserId,
-        body,
-        createdAt: metadata.createdAt.toISOString(),
-        expiresAt: metadata.expiresAt.toISOString(),
-        author: metadata.author,
-      },
-      remainingToday: Math.max(0, DAILY_LIMIT - metadata.quotaUsed),
-      resetsAt: metadata.resetsAt.toISOString(),
-    };
+    return metadata;
   }
 }
 

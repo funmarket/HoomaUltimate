@@ -93,6 +93,9 @@ test("a booking retry after auth return and availability reload reuses its accou
 
     let view = renderPitch();
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.ok(view.getByRole("alert")));
     assert.equal(bookingRequests.length, 1);

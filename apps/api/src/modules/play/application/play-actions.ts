@@ -37,3 +37,8 @@ export interface PlayEventGateway {
   listManagedPlayEvents(actorUserId: string): Promise<PlayManagedEventRecord[]>;
   attendanceSummaries(userIds: string[]): Promise<Map<string, PlayAttendanceSummary>>;
 }
+
+/** Pitch-owned answer for Player Cards; independent of the attendance rate. */
+export interface PlayPitchStandingGateway {
+  playersWithActiveNoShowWarning(userIds: string[]): Promise<ReadonlySet<string>>;
+}

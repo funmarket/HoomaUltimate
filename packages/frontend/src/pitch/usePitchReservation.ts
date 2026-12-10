@@ -1,6 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { PitchBookingPaymentMethod, PitchRentalQuote } from "@hooma/contracts/pitch";
+import {
+  pitchCallbackPhoneSchema,
+  type PitchBookingPaymentMethod,
+  type PitchCustomerStanding,
+  type PitchRentalQuote,
+} from "@hooma/contracts/pitch";
 import type { HoomaApi } from "../api";
 import type { PitchApi } from "./api";
 import {
@@ -58,6 +63,8 @@ export function usePitchReservation({
     readonly placeId: string;
     readonly phone: string | null;
   } | null>(null);
+  const [callbackPhone, setCallbackPhone] = useState("");
+  const [noShowWarning, setNoShowWarning] = useState<PitchCustomerStanding["noShowWarning"]>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const quoteRequestSequence = useRef(0);
@@ -131,6 +138,15 @@ export function usePitchReservation({
     const current = () =>
       requestSequence === quoteRequestSequence.current &&
       requestContext === currentSearchContext.current;
+    // A guest has no standing; a failure only hides the notice, never blocks the reservation.
+    void api
+      .getCustomerStanding()
+      .then((standing) => {
+        if (current()) setNoShowWarning(standing.noShowWarning);
+      })
+      .catch(() => {
+        if (current()) setNoShowWarning(null);
+      });
     if (target.placePhone === undefined) {
       // Only needed to offer "Call now" for payment by phone; a failure just hides that button.
       void api
@@ -157,6 +173,11 @@ export function usePitchReservation({
   async function confirm(selectedPaymentMethod?: PitchBookingPaymentMethod) {
     if (!reservation?.quote) return;
     const { target, quote } = reservation;
+    const phone = pitchCallbackPhoneSchema.safeParse(callbackPhone);
+    if (!phone.success) {
+      setError(phone.error.issues[0]?.message ?? "Enter a valid phone number");
+      return;
+    }
     const requestSequence = ++bookingRequestSequence.current;
     const isPaidReservation = quote.amountMinor > 0;
     if (isPaidReservation && !selectedPaymentMethod) return;
@@ -180,6 +201,7 @@ export function usePitchReservation({
       startsAt: target.startsAt,
       durationMinutes: target.durationMinutes,
       paymentMethod: isPaidReservation ? (selectedPaymentMethod ?? null) : null,
+      callbackPhone: phone.data,
       expectedAmountMinor: quote.amountMinor,
       expectedCurrency: quote.currency,
       userId: null,
@@ -205,6 +227,7 @@ export function usePitchReservation({
         startsAt: target.startsAt,
         durationMinutes: target.durationMinutes,
         idempotencyKey,
+        callbackPhone: phone.data,
         expectedAmountMinor: quote.amountMinor,
         expectedCurrency: quote.currency,
         ...(isPaidReservation ? { paymentMethod: selectedPaymentMethod } : {}),
@@ -240,6 +263,9 @@ export function usePitchReservation({
     pendingSlot,
     paymentMethod,
     setPaymentMethod,
+    callbackPhone,
+    setCallbackPhone,
+    noShowWarning,
     error,
     notice,
     recovery,

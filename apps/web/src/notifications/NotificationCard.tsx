@@ -5,9 +5,16 @@ import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "TEAM_OFFER_RECEIVED") return "New Team invitation";
+  if (item.type === "TEAM_OFFER_ACCEPTED") return "Team invitation accepted";
+  if (item.type === "TEAM_OFFER_DECLINED") return "Team invitation declined";
   if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
+  if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
+  if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
+  if (item.type === "PITCH_GAME_SHARED") return "Game booked";
+  if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
@@ -44,6 +51,7 @@ function notificationDetail(
   if (item.type === "PITCH_SLOT_AVAILABLE") {
     return "A time you watched may be available. Check the current venue schedule.";
   }
+  if (item.type === "PITCH_GAME_SHARED") return "A member booked a game. See it in the group.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
@@ -113,7 +121,13 @@ export function NotificationCard({
         ) : null}
         {item.actionHref ? (
           <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
-            {item.type === "PITCH_SLOT_AVAILABLE" ? "View Pitch" : "View booking"}
+            {item.type === "TEAM_OFFER_RECEIVED"
+              ? "View invitations"
+              : item.type === "PITCH_SLOT_AVAILABLE"
+                ? "View Pitch"
+                : item.type === "PITCH_GAME_SHARED"
+                  ? "View group"
+                  : "View booking"}
           </button>
         ) : null}
       </div>
