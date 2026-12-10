@@ -32,9 +32,44 @@ export function HoomaShell({
     useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   const [signOutError, setSignOutError] = useState("");
+  const [chromeHidden, setChromeHidden] = useState(false);
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
+
+  useLayoutEffect(() => {
+    const scrollPosition = () => {
+      const scroller = document.scrollingElement;
+      const maxY = scroller
+        ? Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+        : Infinity;
+      return Math.max(0, Math.min(window.scrollY, maxY));
+    };
+    let hidden = false;
+    let scrollEdge = scrollPosition();
+    setChromeHidden(false);
+
+    const onScroll = () => {
+      const nextY = scrollPosition();
+      if (nextY <= 12) {
+        scrollEdge = nextY;
+        hidden = false;
+        setChromeHidden(false);
+        return;
+      }
+
+      // Accumulate small movements from the last directional extreme.
+      scrollEdge = hidden ? Math.max(scrollEdge, nextY) : Math.min(scrollEdge, nextY);
+      if (Math.abs(nextY - scrollEdge) <= 5) return;
+
+      scrollEdge = nextY;
+      hidden = !hidden;
+      setChromeHidden(hidden);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [location.pathname]);
 
   const routeNoticeMessage = readInteractionNotice(location.state)?.message ?? "";
   useEffect(() => {
@@ -100,7 +135,10 @@ export function HoomaShell({
   });
 
   return (
-    <main className={`foundation-shell foundation-shell--${shellPresentation}`}>
+    <main
+      className={`foundation-shell foundation-shell--${shellPresentation}`}
+      data-chrome-hidden={chromeHidden || undefined}
+    >
       <HoomaAccountHeader
         user={user}
         loading={loading}
@@ -152,6 +190,7 @@ export function HoomaShell({
       ) : null}
       <section className="shell-content">{children}</section>
       <HoomaBottomNav
+        hidden={chromeHidden}
         pathname={navPathname}
         onNavigate={(href) =>
           navigateWithPageBannerPrefetch(
