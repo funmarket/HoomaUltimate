@@ -3,6 +3,8 @@ import test from "node:test";
 import { EVENT_RECONFIRMATION_REMINDER_TOPIC } from "@hooma/contracts/events";
 import { getDatabaseClient, type PrismaClient } from "@hooma/database";
 import { enqueueEventReconfirmationReminders } from "../apps/worker/src/events/event-reconfirmation-reminder.js";
+import { OutboxRepository } from "../apps/worker/src/outbox/outbox.repository.js";
+import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
 import { createEventReconfirmationReminderHandler } from "../apps/worker/src/notifications/event-reconfirmation-reminder-notification.js";
 
 const db: PrismaClient = getDatabaseClient();
@@ -116,7 +118,7 @@ test("reconfirmation reminders flow through the Outbox once, to players still ow
   }
 });
 
-test("a game rescheduled outside the 24 h window before delivery gets no reminder", async () => {
+test("a rescheduled game is reminded once it is back in the window, through the Outbox lifecycle", async () => {
   const [creator, player] = await Promise.all([
     db.user.create({ data: {} }),
     db.user.create({ data: {} }),
@@ -137,22 +139,41 @@ test("a game rescheduled outside the 24 h window before delivery gets no reminde
       },
     },
   });
+  const run = () =>
+    new OutboxRunner(
+      new OutboxRepository(db),
+      new Map([
+        [EVENT_RECONFIRMATION_REMINDER_TOPIC, createEventReconfirmationReminderHandler(db)],
+      ]),
+    ).runOnce();
+  const notices = () => db.userNotification.count({ where: { contextId: game.id } });
+  const reschedule = (hours: number) =>
+    db.event.update({
+      where: { id: game.id },
+      data: { startsAt: new Date(Date.now() + hours * HOUR) },
+    });
   try {
     await db.eventRsvp.create({
       data: { eventId: game.id, userId: player.id, status: "CONFIRMED" },
     });
     assert.equal((await enqueueEventReconfirmationReminders(db)).enqueued, 1);
-    await db.event.update({
-      where: { id: game.id },
-      data: { startsAt: new Date(Date.now() + 72 * HOUR) },
-    });
-    const handler = createEventReconfirmationReminderHandler(db);
-    for (const row of await db.outboxEvent.findMany({
-      where: { topic: EVENT_RECONFIRMATION_REMINDER_TOPIC, aggregateId: game.id },
-    })) {
-      await handler({ id: row.id, topic: row.topic, payload: row.payload } as never);
-    }
-    assert.equal(await db.userNotification.count({ where: { contextId: game.id } }), 0);
+    await reschedule(72);
+    await run();
+    assert.equal(await notices(), 0, "outside the window at delivery: no reminder");
+
+    await reschedule(10);
+    assert.equal(
+      (await enqueueEventReconfirmationReminders(db)).enqueued,
+      1,
+      "back inside the window the sweep queues a fresh event",
+    );
+    await run();
+    assert.equal(await notices(), 1);
+
+    await reschedule(8);
+    await enqueueEventReconfirmationReminders(db);
+    await run();
+    assert.equal(await notices(), 1, "a further reschedule never adds a second reminder");
   } finally {
     await db.outboxEvent.deleteMany({ where: { aggregateId: game.id } });
     await db.userNotification.deleteMany({ where: { contextId: game.id } });

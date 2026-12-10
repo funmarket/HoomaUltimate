@@ -8,8 +8,9 @@ const PAGE_SIZE = 500;
 /**
  * Finds confirmed players who are due a reconfirmation reminder (an opted-in Play game inside the
  * shared 24-hour window) and hands each one to the Notifications Outbox. The Outbox event id is a
- * hash of game and player, so reruns, overlaps and downtime enqueue each reminder at most once; the
- * notification itself is written by the registered Notifications handler.
+ * hash of game, player and kickoff, so reruns, overlaps and downtime enqueue each reminder at most
+ * once per schedule, while a rescheduled game gets a fresh event (an earlier one dropped at delivery
+ * must not block it). The notification's own dedupe key still caps a player at one reminder per game.
  */
 export async function enqueueEventReconfirmationReminders(
   database: PrismaClient,
@@ -37,7 +38,7 @@ export async function enqueueEventReconfirmationReminders(
         id: true,
         eventId: true,
         userId: true,
-        event: { select: { createdByUserId: true } },
+        event: { select: { createdByUserId: true, startsAt: true } },
       },
       orderBy: { id: "asc" },
       take: PAGE_SIZE,
@@ -51,7 +52,12 @@ export async function enqueueEventReconfirmationReminders(
         .map((rsvp) => ({
           id: createHash("sha256")
             .update(
-              JSON.stringify([EVENT_RECONFIRMATION_REMINDER_TOPIC, rsvp.eventId, rsvp.userId]),
+              JSON.stringify([
+                EVENT_RECONFIRMATION_REMINDER_TOPIC,
+                rsvp.eventId,
+                rsvp.userId,
+                rsvp.event.startsAt.toISOString(),
+              ]),
             )
             .digest("hex"),
           topic: EVENT_RECONFIRMATION_REMINDER_TOPIC,
