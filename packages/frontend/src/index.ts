@@ -36,7 +36,7 @@ export * from "./auth-login-methods";
 export * from "./context";
 export * from "./identity-scope";
 export * from "./interaction-feedback";
-export { dismissTopDismissibleLayer } from "./navigation/dismissible-layers";
+export { dismissTopDismissibleLayer, useDismissibleLayer } from "./navigation/dismissible-layers";
 export * from "./profile-api";
 export * from "./communities/HoomaPage";
 export * from "./communities/HoomaEditPage";

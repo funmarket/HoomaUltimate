@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createProfileApi,
   useHoomaFrontend,
@@ -12,9 +12,11 @@ import { useAccount } from "../account/AccountProvider";
 export function UserWhistlePanel({
   username,
   recipientName,
+  compact = false,
 }: {
   readonly username: string;
   readonly recipientName: string;
+  readonly compact?: boolean;
 }) {
   const { me, loading } = useAccount();
   const { authenticationHref } = useHoomaFrontend();
@@ -33,14 +35,28 @@ export function UserWhistlePanel({
       key={JSON.stringify([me.id, username])}
       username={username}
       recipientName={recipientName}
+      compact={compact}
     />
   );
 }
 
-function DirectWhistle({ username, recipientName }: { username: string; recipientName: string }) {
+function DirectWhistle({
+  username,
+  recipientName,
+  compact,
+}: {
+  username: string;
+  recipientName: string;
+  compact: boolean;
+}) {
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const [open, setOpen] = useState(false);
+  const conversationHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (open && compact) conversationHeading.current?.focus();
+  }, [compact, open]);
   const list = useCallback(
     (cursor?: string) => profileApi.directWhistles(username, cursor),
     [profileApi, username],
@@ -51,6 +67,18 @@ function DirectWhistle({ username, recipientName }: { username: string; recipien
   );
   const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
     useWhistleConversation({ list, send, enabled: open });
+
+  if (!open && compact) {
+    return (
+      <button
+        type="button"
+        className="hooma-outline-control hooma-outline-control--primary"
+        onClick={() => setOpen(true)}
+      >
+        Whistle
+      </button>
+    );
+  }
 
   if (!open) {
     return (
@@ -70,6 +98,11 @@ function DirectWhistle({ username, recipientName }: { username: string; recipien
 
   return (
     <div className="profile-whistle" aria-label={`Direct Whistle with ${recipientName}`}>
+      {compact ? (
+        <h3 ref={conversationHeading} tabIndex={-1}>
+          Whistle
+        </h3>
+      ) : null}
       <WhistleRoom
         items={feed.items}
         loading={loading}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { UserAvatar } from "../media/UserAvatar.js";
 import { BrandMark } from "../brand/BrandMark.js";
 import { useAnchoredPopover } from "../overlay/anchored-popover.js";
 import { AccountMenuChevronIcon, AccountMenuUserIcon } from "./account-menu-icons.js";
@@ -133,8 +134,8 @@ export function HoomaAccountHeader({
           >
             {loading ? (
               <span className="hooma-profile-trigger__loading" aria-hidden="true" />
-            ) : user?.photoUrl ? (
-              <img src={user.photoUrl} alt="" />
+            ) : user ? (
+              <UserAvatar src={user.photoUrl} displayName={user.displayName} />
             ) : (
               <AccountMenuUserIcon />
             )}
@@ -155,13 +156,11 @@ export function HoomaAccountHeader({
             className="hooma-account-menu__identity"
             onClick={() => navigate(identityAction.onSelect)}
           >
-            {user.photoUrl ? (
-              <img src={user.photoUrl} alt="" />
-            ) : (
-              <span className="hooma-account-menu__avatar-fallback">
-                {user.displayName.slice(0, 1).toUpperCase()}
-              </span>
-            )}
+            <UserAvatar
+              src={user.photoUrl}
+              displayName={user.displayName}
+              fallbackClassName="hooma-account-menu__avatar-fallback"
+            />
             <span className="hooma-account-menu__identity-copy">
               <strong>{user.displayName}</strong>
               <small>@{user.username}</small>
