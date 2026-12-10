@@ -1,5 +1,6 @@
 import {
   notificationTypesForView,
+  teamActivityNotificationTypes,
   teamGameNotificationTypes,
   teamGameReminderNotificationTypes,
   teamOfferNotificationTypes,
@@ -62,6 +63,7 @@ function recipientNotificationWhere(
             },
           },
           { type: "PITCH_GAME_SHARED" },
+          { contextType: "TEAM", type: { in: [...teamActivityNotificationTypes] } },
           { contextType: "TEAM", type: { in: [...teamOfferNotificationTypes] } },
           { contextType: "TEAM", type: { in: [...teamGameNotificationTypes] } },
           { contextType: "TEAM", type: { in: [...teamGameReminderNotificationTypes] } },

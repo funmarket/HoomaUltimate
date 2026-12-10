@@ -60,6 +60,24 @@ export const teamGameCheckInReminderSchema = z
   .object({ gameId: z.string().min(1), userId: z.string().min(1) })
   .strict();
 
+export const TEAM_ACTIVITY_NOTIFICATION_TOPIC = "team.activity.notification.requested";
+export const teamActivityNotificationTypes = [
+  "TEAM_CHALLENGE_RECEIVED",
+  "TEAM_CHALLENGE_ACCEPTED",
+  "TEAM_CHALLENGE_DECLINED",
+  "TEAM_MEMBERSHIP_REMOVED",
+] as const;
+export const teamActivityNotificationSchema = z
+  .object({
+    type: z.enum(teamActivityNotificationTypes),
+    referenceId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    recipientUserId: z.string().min(1).optional(),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type TeamActivityNotification = z.infer<typeof teamActivityNotificationSchema>;
+
 // Keep previously released views fixed. Append a view for new notification types.
 const notificationTypesByView = [
   [
@@ -89,6 +107,7 @@ const notificationTypesByView = [
   ["EVENT_CANCELLED", "EVENT_WAITLIST_PROMOTED", "EVENT_INVITATION_RECEIVED"],
   teamGameNotificationTypes,
   teamGameReminderNotificationTypes,
+  teamActivityNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -143,6 +162,10 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_GAME_CANCELLED":
     case "TEAM_GAME_CHECK_IN_OPEN":
       return [{ context: "TEAM", prefix: "/teams/games/" }];
+    case "TEAM_CHALLENGE_RECEIVED":
+    case "TEAM_CHALLENGE_ACCEPTED":
+    case "TEAM_CHALLENGE_DECLINED":
+      return [{ context: "TEAM", prefix: "/teams/challenges/" }];
     case "PITCH_GAME_SHARED":
       return [
         { context: "COMMUNITY", prefix: "/hooma/" },
@@ -163,6 +186,7 @@ export function notificationActionHref(
   context: UserNotificationContextType,
   id: string,
 ): string | null {
+  if (type === "TEAM_MEMBERSHIP_REMOVED") return context === "TEAM" ? "/teams" : null;
   if (type === "TEAM_OFFER_RECEIVED") return context === "TEAM" ? teamOfferInboxHref : null;
   const destination = notificationDestinations(type).find(
     (candidate) => candidate.context === context,
@@ -201,6 +225,11 @@ export const userNotificationItemSchema = z
         item.contextType === "TEAM" &&
         (item.actionHref === null ||
           (item.type === "TEAM_OFFER_RECEIVED" && item.actionHref === teamOfferInboxHref))
+      );
+    }
+    if (item.type === "TEAM_MEMBERSHIP_REMOVED") {
+      return (
+        item.contextType === "TEAM" && (item.actionHref === null || item.actionHref === "/teams")
       );
     }
     if (item.actionHref === null) return true;

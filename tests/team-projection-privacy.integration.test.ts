@@ -58,7 +58,10 @@ test("Challenge and Game reads never expose Team media keys or persistence field
       address: null,
       message: null,
     });
-    await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+    await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+      challenge.id,
+      challenge.createdByUserId,
+    );
     const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
     const payloads = {
       created: challenge,

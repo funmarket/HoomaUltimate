@@ -30,7 +30,10 @@ test("check-in opens 60 minutes before the confirmed kickoff, only for the squad
       format: "FIVE_V_FIVE",
     },
   });
-  await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id);
+  await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+    challenge.id,
+    challenge.createdByUserId,
+  );
   const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
   const squad = await db.teamGameParticipant.findMany({
     where: { gameId: game.id, side: "HOME" },

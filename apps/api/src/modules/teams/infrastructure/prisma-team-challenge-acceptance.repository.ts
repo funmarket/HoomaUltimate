@@ -1,3 +1,4 @@
+import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { AppError } from "../../../http/errors/app-error.js";
 import { evaluateTeamReadiness } from "../domain/team-challenge-readiness.js";
@@ -54,7 +55,7 @@ async function assertBothTeamsReady(tx: Prisma.TransactionClient, challenge: Cha
 export class PrismaTeamChallengeAcceptanceRepository implements TeamChallengeAcceptanceRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  accept(challengeId: string) {
+  accept(challengeId: string, actorUserId: string) {
     return this.db.$transaction(async (tx) => {
       const existing = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
       if (!existing) return null;
@@ -74,6 +75,12 @@ export class PrismaTeamChallengeAcceptanceRepository implements TeamChallengeAcc
       if (transitioned.count !== 1 && current?.status !== "ACCEPTED") return null;
       if (!current) return null;
       await ensureGame(tx, current);
+      if (transitioned.count === 1)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_CHALLENGE_ACCEPTED",
+          referenceId: challengeId,
+          actorUserId,
+        });
       return current;
     });
   }

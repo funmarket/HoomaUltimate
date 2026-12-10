@@ -1,6 +1,8 @@
+import { createTeamActivityNotificationHandler } from "./notifications/team-activity-notification.js";
 import {
   TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
   TEAM_GAME_NOTIFICATION_TOPIC,
+  TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   TEAM_OFFER_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
 import { createTeamGameNotificationHandler } from "./notifications/team-game-notification.js";
@@ -131,6 +133,10 @@ const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
 outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
+outboxHandlers.set(
+  TEAM_ACTIVITY_NOTIFICATION_TOPIC,
+  createTeamActivityNotificationHandler(database),
+);
 outboxHandlers.set(TEAM_GAME_NOTIFICATION_TOPIC, createTeamGameNotificationHandler(database));
 outboxHandlers.set(
   TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
