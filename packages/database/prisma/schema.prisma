@@ -400,6 +400,9 @@ model User {
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
   teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
   teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
+  teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
+  teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
+  teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
   teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
   teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
@@ -916,6 +919,7 @@ model Team {
   challengeMessagesSent TeamChallengeMessage[]        @relation("ChallengeMessageSenderTeam")
   gameParticipants     TeamGameParticipant[]          @relation("TeamGameParticipantTeam")
   gameFormations       TeamGameFormation[]            @relation("TeamGameFormationTeam")
+  disciplineCards      TeamDisciplineCard[]
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherTeam")
@@ -1092,6 +1096,7 @@ model TeamGame {
   participants TeamGameParticipant[]
   formations  TeamGameFormation[]
   checkIns    TeamGameCheckIn[]
+  disciplineCards TeamDisciplineCard[]
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])

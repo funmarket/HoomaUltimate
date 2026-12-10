@@ -1,0 +1,35 @@
+// Teams-owned disciplinary ledger. Independent of Identity moderation sanctions and Pitch warnings.
+// Cards are history: corrections void a card, they never delete it.
+
+enum TeamDisciplineCardKind {
+  YELLOW
+  RED
+}
+
+model TeamDisciplineCard {
+  id                String                 @id @default(cuid())
+  teamId            String
+  userId            String
+  kind              TeamDisciplineCardKind
+  issuedByUserId    String
+  gameId            String?
+  reason            String
+  // RED only: end of the Team Room suspension.
+  suspendedUntil    DateTime?
+  // YELLOW only: the RED this card contributed to.
+  consumedByRedId   String?
+  voidedAt          DateTime?
+  voidedByUserId    String?
+  voidReason        String?
+  createdAt         DateTime               @default(now())
+  team              Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user              User                   @relation("TeamDisciplinePlayer", fields: [userId], references: [id], onDelete: Cascade)
+  issuedBy          User                   @relation("TeamDisciplineIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+  voidedBy          User?                  @relation("TeamDisciplineVoider", fields: [voidedByUserId], references: [id], onDelete: SetNull)
+  game              TeamGame?              @relation(fields: [gameId], references: [id], onDelete: SetNull)
+  consumedByRed     TeamDisciplineCard?    @relation("TeamDisciplineRedPair", fields: [consumedByRedId], references: [id], onDelete: SetNull)
+  consumedYellows   TeamDisciplineCard[]   @relation("TeamDisciplineRedPair")
+
+  @@index([teamId, userId, createdAt])
+  @@index([teamId, userId, kind, voidedAt])
+}
