@@ -51,14 +51,16 @@ export function TeamGameCheckInCard({ gameId, confirmed }: { gameId: string; con
           <p>
             {attendance.checkedIn
               ? "You are checked in."
-              : attendance.open
-                ? "Check-in is open."
-                : attendance.opensAt
-                  ? `Check-in opens ${friendlyDate(attendance.opensAt)}.`
-                  : "Check-in is closed."}
+              : !attendance.eligible
+                ? "Only squad players check in."
+                : attendance.open
+                  ? "Check-in is open."
+                  : attendance.opensAt
+                    ? `Check-in opens ${friendlyDate(attendance.opensAt)}.`
+                    : "Check-in is closed."}
           </p>
           <p className="muted">{attendance.checkedInUserIds.length} checked in</p>
-          {attendance.open && !attendance.checkedIn ? (
+          {attendance.eligible && attendance.open && !attendance.checkedIn ? (
             <button type="button" disabled={busy} onClick={() => void checkIn()}>
               {busy ? "Checking in…" : "Check in"}
             </button>

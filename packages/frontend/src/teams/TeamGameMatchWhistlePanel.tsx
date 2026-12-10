@@ -1,10 +1,30 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { HoomaApiError } from "../api";
 import { useHoomaFrontend } from "../context";
+import type { WhistleListItem } from "../api";
+import { WhistleRoom } from "../whistle/WhistleRoom";
 import { createTeamGameApi, type MatchWhistle } from "./team-game-api";
 import { friendlyDate } from "./team-format";
 
 const MAX_LENGTH = 1200;
+
+/** The shared Whistle room renders the thread; only the Teams-owned lifecycle and limits differ. */
+function toWhistleItems(whistle: MatchWhistle): WhistleListItem[] {
+  return whistle.messages.map((message) => ({
+    id: message.id,
+    authorUserId: message.userId,
+    body: message.body,
+    createdAt: message.createdAt,
+    expiresAt: whistle.closesAt,
+    author: {
+      presentation: {
+        displayName: message.author.displayName ?? message.author.username ?? "Player",
+        username: message.author.username ?? "",
+        photoUrl: null,
+      },
+    },
+  }));
+}
 
 /** Match Whistle: the temporary per-match conversation. Separate from the permanent Team Room. */
 export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
@@ -65,15 +85,7 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
           <p className="muted">
             For both squads and managers. Open until {friendlyDate(state.whistle.closesAt)}.
           </p>
-          {!state.whistle.messages.length ? <p className="muted">No messages yet.</p> : null}
-          <ul className="team-match__thread">
-            {state.whistle.messages.map((message) => (
-              <li key={message.id}>
-                <strong>{message.author.displayName ?? message.author.username ?? "Player"}</strong>
-                <p>{message.body}</p>
-              </li>
-            ))}
-          </ul>
+          <WhistleRoom items={toWhistleItems(state.whistle)} emptyText="No messages yet." />
           <form className="team-match__form" onSubmit={(event) => void send(event)}>
             <label>
               Match message
