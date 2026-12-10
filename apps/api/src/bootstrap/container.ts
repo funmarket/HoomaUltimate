@@ -66,6 +66,8 @@ import { AthletesService } from "../modules/athletes/application/athletes.servic
 import { PrismaAthletesCalendarRepository } from "../modules/athletes/infrastructure/prisma-athletes-calendar.repository.js";
 import { PrismaAthletesPhotoRepository } from "../modules/athletes/infrastructure/prisma-athletes-photo.repository.js";
 import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/prisma-athletes.repository.js";
+import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
+import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
 import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team-identity-image-processor.js";
@@ -379,6 +381,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
   );
+  const teamGameTacticsService = new TeamGameTacticsService(
+    new PrismaTeamGameTacticsRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageLineup: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_LINEUP"),
+    },
+  );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
     new PrismaTeamIdentityMediaRepository(database),
@@ -583,6 +593,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     athletesPhotoService,
     teamService,
     teamIdentityMediaService,
+    teamGameTacticsService,
     eventService,
     watchCulturalPosterService,
     watchMatchLogoService,
