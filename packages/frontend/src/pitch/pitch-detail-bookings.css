@@ -312,23 +312,26 @@
   gap: 12px;
 }
 
+/* Sizes follow the supplied reference card (1495 px wide) as container-width units,
+   with phone floors so text stays readable and actions stay touchable. */
 .pitch-booking-card {
+  container-type: inline-size;
   display: grid;
   overflow: hidden;
   border: 1px solid var(--app-line);
-  border-radius: 24px;
+  border-radius: 4cqw;
   background: var(--app-surface);
 }
 
 .pitch-booking-card__banner {
-  min-height: 150px;
+  min-height: clamp(120px, 30.2cqw, 260px);
   display: grid;
   align-content: end;
   justify-items: start;
-  gap: 8px;
-  padding: 16px;
+  gap: 1.4cqw;
+  padding: 3cqw 4.5cqw 6cqw;
   background:
-    linear-gradient(180deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.78)),
+    linear-gradient(180deg, rgb(0 0 0 / 0.05) 30%, rgb(0 0 0 / 0.7)),
     var(--pitch-booking-banner, url("/pitch/reservation-turf.webp")) center / cover no-repeat,
     #07330d;
 }
@@ -336,14 +339,15 @@
 .pitch-booking-card__venue {
   max-width: 100%;
   margin: 0;
-  padding: 6px 14px;
+  padding: 1.4cqw 2.4cqw;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.62);
+  background: rgb(4 26 6 / 0.82);
   /* Always sits on the dark photo overlay, in every appearance. */
-  color: #a3e635;
-  font-size: 0.92rem;
+  color: #8df21b;
+  font-size: clamp(12px, 2.5cqw, 22px);
   font-weight: 800;
   letter-spacing: 0.02em;
+  line-height: 1.2;
   overflow-wrap: anywhere;
   text-transform: uppercase;
 }
@@ -352,40 +356,45 @@
   max-width: 100%;
   margin: 0;
   color: #fff;
-  font-size: clamp(1.4rem, 6vw, 1.9rem);
-  line-height: 1.15;
+  font-size: clamp(20px, 5.3cqw, 44px);
+  font-weight: 800;
+  line-height: 1.12;
   overflow-wrap: anywhere;
-  text-shadow: 0 2px 8px rgb(0 0 0 / 0.65);
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
 }
 
 .pitch-booking-card__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 0;
   margin: 0;
-  padding: 16px;
+  padding: 4cqw 4.5cqw 5.5cqw;
   list-style: none;
 }
 
 .pitch-booking-card__facts li {
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
-  gap: 10px;
+  flex: 0 1 auto;
+  gap: 2cqw;
   min-width: 0;
-  padding-inline: 0 14px;
   color: var(--app-text-strong);
-  font-weight: 650;
+  font-size: clamp(12.5px, 3.3cqw, 24px);
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.pitch-booking-card__facts li:first-child {
-  flex-basis: 100%;
-  white-space: normal;
+.pitch-booking-card__facts li + li {
+  padding-inline-start: 2.8cqw;
+  border-inline-start: 1px solid var(--app-line);
 }
 
 .pitch-booking-card__facts svg {
   flex: none;
+  width: clamp(18px, 4.3cqw, 36px);
+  height: clamp(18px, 4.3cqw, 36px);
   color: var(--app-positive);
 }
 
@@ -396,8 +405,8 @@
 .pitch-booking-card__footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 0 16px 16px;
+  gap: 3cqw;
+  padding: 0 6cqw 6.3cqw;
 }
 
 .pitch-booking-card__status,
@@ -406,21 +415,18 @@
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 12px;
-  border: 1px solid var(--app-line);
+  gap: 1.5cqw;
+  min-height: clamp(48px, 7.9cqw, 72px);
+  padding: 4px 3cqw;
   border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 800;
+  font-size: clamp(12.5px, 3.3cqw, 24px);
+  font-weight: 700;
   text-align: center;
-}
-
-.pitch-booking-card__link {
   white-space: nowrap;
 }
 
 .pitch-booking-card__status {
+  border: 2px solid var(--app-line);
   background: var(--hooma-ui-surface-raised, var(--app-surface));
   color: var(--app-text);
 }
@@ -437,34 +443,11 @@
   color: var(--app-positive);
 }
 
-.pitch-booking-card__status.status-cancelled,
-.pitch-booking-card__status.status-completed {
-  color: var(--app-text);
-}
-
 .pitch-booking-card__link {
-  border-color: var(--app-lime);
+  border: 2px solid var(--app-lime);
   color: var(--app-lime);
+  font-weight: 800;
   text-decoration: none;
-}
-
-@media (min-width: 440px) {
-  .pitch-booking-card__facts {
-    flex-wrap: nowrap;
-    gap: 0;
-  }
-
-  .pitch-booking-card__facts li,
-  .pitch-booking-card__facts li:first-child {
-    flex: 0 1 auto;
-    flex-basis: auto;
-    white-space: nowrap;
-  }
-
-  .pitch-booking-card__facts li + li {
-    padding-inline: 14px;
-    border-inline-start: 1px solid var(--app-line);
-  }
 }
 
 .pitch-booking-detail-card__venue-link {
