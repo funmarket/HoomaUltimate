@@ -41,6 +41,7 @@ const notificationTypesByView = [
     "EVENT_CANCELLED_PITCH_BOOKING",
     "PITCH_GAME_SHARED",
   ],
+  ["EVENT_RECONFIRMATION_REMINDER"],
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -85,6 +86,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "PITCH_SLOT_AVAILABLE":
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
     case "EVENT_CANCELLED_PITCH_BOOKING":
+    case "EVENT_RECONFIRMATION_REMINDER":
       return [{ context: "EVENT", prefix: "/events/" }];
     case "PITCH_GAME_SHARED":
       return [

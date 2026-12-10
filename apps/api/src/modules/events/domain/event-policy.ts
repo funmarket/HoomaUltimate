@@ -24,12 +24,8 @@ export function eventNoShowWindow(
   return { opensAt, closesAt: new Date(opensAt.getTime() + EVENT_NO_SHOW_WINDOW_MS) };
 }
 
-/** Reconfirmation (when the organiser enabled it) opens 24 hours before kickoff. */
-export const EVENT_RECONFIRM_OPENS_BEFORE_MS = 24 * 60 * 60 * 1000;
-
-export function eventReconfirmOpensAt(startsAt: Date): Date {
-  return new Date(startsAt.getTime() - EVENT_RECONFIRM_OPENS_BEFORE_MS);
-}
+// The reconfirmation window is shared with the Worker's reminder, so its one definition lives in the domain package.
+export { EVENT_RECONFIRM_OPENS_BEFORE_MS, eventReconfirmOpensAt } from "@hooma/domain/events";
 
 export function assertFreeEvent(entryFeeMinor: number | bigint): void {
   if (BigInt(entryFeeMinor) > 0n) {
