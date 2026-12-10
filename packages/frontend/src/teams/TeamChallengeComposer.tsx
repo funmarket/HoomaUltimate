@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FOOTBALL_FORMAT_PLAYER_COUNTS, type FootballFormatInput } from "@hooma/contracts";
+import { FOOTBALL_FORMATS, footballFormatLabel, type FootballFormatInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamControlDetail, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
@@ -11,8 +11,6 @@ import {
 } from "./team-challenge-api";
 
 type TeamApi = ReturnType<typeof createHoomaApi>["teams"];
-
-const FORMATS = Object.keys(FOOTBALL_FORMAT_PLAYER_COUNTS) as FootballFormatInput[];
 
 const REASON_COPY: Record<TeamReadinessReason, string> = {
   ROSTER_BELOW_MINIMUM: "Your Team needs at least five active players.",
@@ -143,9 +141,9 @@ export function TeamChallengeComposer({
             value={format}
             onChange={(event) => setFormat(event.target.value as FootballFormatInput)}
           >
-            {FORMATS.map((option) => (
+            {FOOTBALL_FORMATS.map((option) => (
               <option key={option} value={option}>
-                {FOOTBALL_FORMAT_PLAYER_COUNTS[option]} v {FOOTBALL_FORMAT_PLAYER_COUNTS[option]}
+                {footballFormatLabel(option)}
               </option>
             ))}
           </select>

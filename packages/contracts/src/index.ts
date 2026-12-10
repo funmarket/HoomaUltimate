@@ -2,7 +2,12 @@ import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
-export { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
+export {
+  FOOTBALL_FORMAT_PLAYER_COUNTS,
+  FOOTBALL_FORMATS,
+  footballFormatLabel,
+  footballFormatSchema,
+} from "./football-format.js";
 export { TEAM_POSITION_ROLES, teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
 import { teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
 export type { FootballFormatInput } from "./football-format.js";
