@@ -475,7 +475,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
-  const playService = new PlayService(playRepository, teamService, eventService);
+  const playService = new PlayService(
+    playRepository,
+    teamService,
+    eventService,
+    pitchBookingService,
+  );
   const requestRepository = new PrismaRequestRepository(database);
   const donationRepository = new PrismaDonationRepository(database);
   const requestImageRepository = new PrismaRequestImageRepository(database);

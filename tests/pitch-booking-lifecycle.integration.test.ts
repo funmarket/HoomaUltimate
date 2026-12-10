@@ -283,6 +283,20 @@ test("an owner-reported no-show shows a yellow card for 28 days, never from venu
     assert.equal((await standing(28 * day)).noShowWarning, null, "gone at exactly 28 days");
     assert.equal((await standing(60 * day)).noShowWarning, null);
 
+    // Player Card reader: same authority, answered per user for Play; expiry matches the standing read.
+    const holders = (offsetMs: number) =>
+      serviceAt(new Date(issuedAt + offsetMs).toISOString()).playersWithActiveNoShowWarning([
+        fixture.customer.id,
+        fixture.stranger.id,
+      ]);
+    assert.deepEqual([...(await holders(1))], [fixture.customer.id]);
+    assert.equal((await holders(28 * day)).size, 0, "the reader expires with the warning");
+    assert.equal(
+      (await serviceAt(reportAt).playersWithActiveNoShowWarning([])).size,
+      0,
+      "an empty request reads nothing",
+    );
+
     assert.ok(
       ownerView.allowedActions.includes("WITHDRAW_NO_SHOW"),
       "the owner is offered to withdraw an active warning",
@@ -296,6 +310,11 @@ test("an owner-reported no-show shows a yellow card for 28 days, never from venu
       "NO_SHOW_WITHDRAWN",
     );
     assert.equal((await reporter.getCustomerStanding(fixture.customer.id)).noShowWarning, null);
+    assert.equal(
+      (await reporter.playersWithActiveNoShowWarning([fixture.customer.id])).size,
+      0,
+      "a withdrawn warning leaves the Player Card",
+    );
     await assert.rejects(
       reporter.withdrawNoShow(fixture.owner.id, confirmedBooking.booking.id),
       code("PITCH_BOOKING_NO_SHOW_NOT_ALLOWED"),

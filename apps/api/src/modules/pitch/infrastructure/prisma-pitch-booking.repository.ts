@@ -125,4 +125,14 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
     });
     return latest;
   }
+
+  async activeNoShowWarningUserIds(userIds: string[], now: Date) {
+    if (!userIds.length) return new Set<string>();
+    const rows = await this.db.pitchNoShowWarning.findMany({
+      where: { userId: { in: userIds }, withdrawnAt: null, expiresAt: { gt: now } },
+      distinct: ["userId"],
+      select: { userId: true },
+    });
+    return new Set(rows.map((row) => row.userId));
+  }
 }

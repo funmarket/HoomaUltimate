@@ -22,6 +22,8 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(card, /lookingForGame \? "Invite" : "Offer a spot"/);
   assert.match(card, /Not enough games recorded/);
   assert.match(card, /listing\.attendance\.rate !== null/);
+  assert.match(card, /listing\.pitchYellowCard \? \(/, "the Pitch yellow card has its own signal");
+  assert.doesNotMatch(card, /pitchYellowCard[^\n]*attendance|attendance[^\n]*pitchYellowCard/);
   assert.doesNotMatch(card, /aria-disabled="true"/);
   assert.match(card, /disabled=\{actionDisabled\}/);
   assert.match(card, /<\/a>\s+<button[\s\S]*className=\{`play-player-card__action/);

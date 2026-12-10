@@ -217,6 +217,11 @@ export class PitchBookingService {
     };
   }
 
+  /** Narrow reader for Play's Player Card: only whether a warning is active, never its reservation. */
+  playersWithActiveNoShowWarning(userIds: string[]) {
+    return this.repository.activeNoShowWarningUserIds(userIds, this.now());
+  }
+
   private assertLifecycleDone(
     result: { readonly kind: "DONE" | "NOT_FOUND" | "NOT_ALLOWED" },
     code: string,
