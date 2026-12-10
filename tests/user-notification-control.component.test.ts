@@ -1003,3 +1003,236 @@ test("a recovery result after closing the panel cannot reappear on reopen", asyn
     dom.window.close();
   }
 });
+
+// prettier-ignore
+for (const type of ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE", "PASSWORD_RECOVERY", "MODERATION_TEMPORARY_BAN"] as const) {
+  test(`refresh reconciles retained older ${type} with its expiry policy`, async (t) => {
+    const dom = installDom();
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const expiry = now + 60_000;
+    const temporary = type !== "MODERATION_TEMPORARY_BAN";
+    const title = { DIRECT_USER_WHISTLE: "New whistle", RIDE_WHISTLE: "New ride whistle", PASSWORD_RECOVERY: "Password recovery", MODERATION_TEMPORARY_BAN: "Temporary ban" }[type];
+    const head = { id: "recent", type: "MODERATION_YELLOW_CARD", createdAt: new Date(now).toISOString(), readAt: null };
+    const older = { id: "older", type, createdAt: new Date(now - 60_000).toISOString(), readAt: null, expiresAt: new Date(expiry).toISOString() };
+    const ui = await renderAccountScopedBell(dom, { fetcher: async (input) => {
+      const url = new URL(String(input));
+      return json({ unreadCount: now < expiry || !temporary ? 2 : 1, items: url.searchParams.has("cursor") ? [older] : [head], ...(url.searchParams.has("cursor") ? {} : { nextCursor: "older-page" }) });
+    }});
+    try {
+      const { view, fireEvent, waitFor } = ui;
+      fireEvent.click(await view.findByRole("button", { name: /Notifications, 2 unread/i }));
+      fireEvent.click(await view.findByRole("button", { name: "Load more", exact: true }));
+      await waitFor(() => assert.ok(view.getByRole("button", { name: new RegExp(title, "i") })));
+      now = expiry + 1;
+      fireEvent.click(view.getByRole("button", { name: "Refresh notifications" }));
+      await waitFor(() => {
+        assert.ok(view.getByRole("button", { name: new RegExp(`Notifications, ${temporary ? 1 : 2} unread`, "i") }));
+        assert.equal(Boolean(view.queryByRole("button", { name: new RegExp(title, "i") })), !temporary);
+      });
+    } finally {
+      globalThis.fetch = ui.originalFetch;
+      ui.cleanup();
+      dom.window.close();
+    }
+  });
+}
+
+// prettier-ignore
+test("opening a direct notice shows history and reply together, retries safely and revalidates revoked access", async () => {
+  const dom = installDom();
+  dom.window.HTMLElement.prototype.scrollTo = () => {};
+  const expiresAt = new Date(Date.now() + 60_000).toISOString();
+  const message = { id: "message", authorUserId: "peer", body: "Meet at the entrance?", createdAt: new Date().toISOString(), expiresAt };
+  let read = false, historyCalls = 0, sends = 0, revoked = false;
+  let finishSend!: (response: Response) => void;
+  const sentBodies: unknown[] = [];
+  const ui = await renderAccountScopedBell(dom, { fetcher: async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/api/v1/notifications") return json({ unreadCount: read ? 0 : 1, items: [{ id: "direct-notice", type: "DIRECT_USER_WHISTLE", createdAt: message.createdAt, expiresAt, readAt: read ? message.createdAt : null }] });
+    if (url.pathname.endsWith("/whistle-action")) return json({ kind: "OPEN_WHISTLE", expiresAt, conversation: { kind: "USER_DIRECT", username: "authorized-peer" } });
+    if (url.pathname.endsWith("/read")) { read = true; return json({ ok: true }); }
+    if (url.pathname.endsWith("/whistle")) {
+      historyCalls++;
+      if (historyCalls === 1) return json({ error: { code: "TEMPORARY", message: "Connection interrupted" } }, 503);
+      if (revoked) return json({ error: { code: "FORBIDDEN", message: "Access revoked" } }, 403);
+      return json({ items: [message], remainingToday: 10, resetsAt: expiresAt, nextCursor: null });
+    }
+    if (url.pathname === "/api/v1/whistles/users/authorized-peer") {
+      sends++; sentBodies.push(JSON.parse(String(init?.body)));
+      if (sends === 1) return json({ error: { code: "TEMPORARY", message: "Send interrupted" } }, 503);
+      return new Promise<Response>(resolve => { finishSend = resolve; });
+    }
+    throw new Error(`Unexpected transport ${url.pathname}`);
+  }});
+  try {
+    const { view, fireEvent, waitFor, act } = ui;
+    fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
+    fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+    fireEvent.click(await view.findByRole("button", { name: "Retry conversation" }));
+    await waitFor(() => assert.ok(view.getByText(message.body)));
+    const input = view.getByLabelText("Reply to this conversation");
+    fireEvent.change(input, { target: { value: "Yes, see you there!" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => assert.equal(sends, 1));
+    await view.findByText("Send interrupted");
+    assert.equal((input as HTMLInputElement).value, "Yes, see you there!");
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => assert.ok(finishSend));
+    fireEvent.change(input, { target: { value: "A newer unsent draft" } });
+    await act(async () => finishSend(json({ whistle: message, remainingToday: 9, resetsAt: expiresAt })));
+    await waitFor(() => assert.equal((input as HTMLInputElement).value, "A newer unsent draft"));
+    assert.deepEqual(sentBodies, [1, 2].map(() => ({ body: "Yes, see you there!", notificationId: "direct-notice" })));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/ })));
+    revoked = true;
+    await act(async () => fireEvent(dom.window, new dom.window.Event("focus")));
+    await waitFor(() => assert.equal(view.queryByText(message.body), null));
+    assert.equal(view.queryByLabelText("Reply to this conversation"), null);
+  } finally { globalThis.fetch = ui.originalFetch; ui.cleanup(); dom.window.close(); }
+});
+
+// prettier-ignore
+for (const ending of ["close", "account", "expiry"] as const) {
+  test(`pending notification history cannot appear after ${ending}`, async () => {
+    const dom = installDom();
+    dom.window.HTMLElement.prototype.scrollTo = () => {};
+    let finishHistory!: (response: Response) => void;
+    let expire: (() => void) | undefined;
+    const nativeTimeout = dom.window.setTimeout.bind(dom.window);
+    dom.window.setTimeout = ((callback, delay, ...args) => {
+      if (Number(delay) > 59000 && Number(delay) <= 60000) { expire = callback as () => void; return 99999; }
+      return nativeTimeout(callback, delay, ...args);
+    }) as typeof dom.window.setTimeout;
+    const expiresAt = new Date(Date.now() + 60000).toISOString();
+    const ui = await renderAccountScopedBell(dom, { fetcher: async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/v1/notifications") return json({ unreadCount: 1, items: [{ id: "private-conversation", type: "DIRECT_USER_WHISTLE", createdAt: new Date().toISOString(), readAt: null, expiresAt }] });
+      if (url.pathname.endsWith("/whistle-action")) return json({ kind: "OPEN_WHISTLE", expiresAt, conversation: { kind: "USER_DIRECT", username: "authorized-peer" } });
+      if (url.pathname.endsWith("/read")) return json({ ok: true });
+      if (url.pathname.endsWith("/whistle")) return new Promise<Response>(resolve => { finishHistory = resolve; });
+      throw new Error(`Unexpected transport ${url.pathname}`);
+    }});
+    try {
+      const { view, fireEvent, waitFor, act, tree } = ui;
+      fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
+      fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+      await waitFor(() => assert.ok(finishHistory));
+      if (ending === "close") fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
+      if (ending === "account") view.rerender(tree("different-account"));
+      if (ending === "expiry") { assert.ok(expire); await act(async () => expire!()); }
+      await act(async () => finishHistory(json({ items: [{ id: "late", authorUserId: "peer", body: "private late body", createdAt: new Date().toISOString(), expiresAt }], remainingToday: 10, resetsAt: expiresAt, nextCursor: null })));
+      assert.equal(view.queryByText("private late body"), null);
+      assert.equal(view.queryByLabelText("Reply to this conversation"), null);
+    } finally { globalThis.fetch = ui.originalFetch; ui.cleanup(); dom.window.close(); }
+  });
+}
+
+// prettier-ignore
+test("hidden inbox polling stays quiet and foreground refreshes coalesce", async () => {
+  const dom = installDom();
+  let poll!: () => void;
+  dom.window.setInterval = ((callback) => { poll = callback as () => void; return 99999; }) as typeof dom.window.setInterval;
+  let requests = 0;
+  const ui = await renderAccountScopedBell(dom, { fetcher: async () => {
+    requests++;
+    return json({ unreadCount: 0, items: [] });
+  }});
+  try {
+    const { view, fireEvent, waitFor, act } = ui;
+    await view.findByRole("button", { name: /Notifications, 0 unread/ });
+    const initial = requests;
+    Object.defineProperty(dom.window.document, "visibilityState", { value: "hidden", configurable: true });
+    await act(async () => { poll(); fireEvent(dom.window, new dom.window.Event("focus")); });
+    assert.equal(requests, initial);
+    Object.defineProperty(dom.window.document, "visibilityState", { value: "visible", configurable: true });
+    await act(async () => {
+      fireEvent(dom.window.document, new dom.window.Event("visibilitychange"));
+      fireEvent(dom.window, new dom.window.Event("focus"));
+    });
+    await waitFor(() => assert.equal(requests, initial + 1));
+  } finally { globalThis.fetch = ui.originalFetch; ui.cleanup(); dom.window.close(); }
+});
+
+for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
+  test(`${contextType} notification opens and replies inline with exact authorized identity`, async () => {
+    const dom = installDom();
+    dom.window.HTMLElement.prototype.scrollTo = () => {};
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const contextId = contextType === "RIDE" ? "public-request" : "exact-selected-response";
+    const noticeId = `notice-${contextType}`;
+    const message = {
+      id: "message",
+      authorUserId: "peer",
+      body: "Meet at the entrance?",
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    };
+    let read = false;
+    let revoked = false;
+    const sent: { path: string; body: unknown }[] = [];
+    const ui = await renderAccountScopedBell(dom, {
+      fetcher: async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/api/v1/notifications")
+          return json({
+            unreadCount: read ? 0 : 1,
+            items: [
+              {
+                id: noticeId,
+                type: "RIDE_WHISTLE",
+                createdAt: message.createdAt,
+                expiresAt,
+                readAt: read ? message.createdAt : null,
+              },
+            ],
+          });
+        if (path.endsWith("/whistle-action"))
+          return json({
+            kind: "OPEN_WHISTLE",
+            expiresAt,
+            conversation: { kind: contextType, contextId },
+          });
+        if (path.endsWith("/read")) {
+          read = true;
+          return json({ ok: true });
+        }
+        if (path.endsWith("/whistle"))
+          return revoked
+            ? json({ error: { message: "Access revoked" } }, 403)
+            : json({ items: [message], remainingToday: 10, resetsAt: expiresAt, nextCursor: null });
+        if (path === `/api/v1/whistles/contexts/${contextType}/${contextId}`) {
+          sent.push({ path, body: JSON.parse(String(init?.body)) });
+          return json({ whistle: message, remainingToday: 9, resetsAt: expiresAt });
+        }
+        throw new Error(`Unexpected transport ${path}`);
+      },
+    });
+    try {
+      const { view, fireEvent, waitFor } = ui;
+      fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
+      fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+      await view.findByText(message.body);
+      const input = view.getByLabelText("Reply to this conversation");
+      fireEvent.change(input, { target: { value: "Ready at the gate" } });
+      fireEvent.submit(input.closest("form")!);
+      await waitFor(() =>
+        assert.deepEqual(sent, [
+          {
+            path: `/api/v1/whistles/contexts/${contextType}/${contextId}`,
+            body: { body: "Ready at the gate", notificationId: noticeId },
+          },
+        ]),
+      );
+      await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/ })));
+      revoked = true;
+      fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
+      fireEvent.click(view.getByRole("button", { name: "Open Whistle", exact: true }));
+      await view.findByText("This Whistle conversation is unavailable.");
+      assert.equal(view.queryByText(message.body), null);
+      assert.equal(view.queryByLabelText("Reply to this conversation"), null);
+    } finally {
+      ui.cleanup();
+      dom.window.close();
+    }
+  });
+}

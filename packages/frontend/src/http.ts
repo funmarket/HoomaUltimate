@@ -1,3 +1,5 @@
+import { detectDeviceTimezone } from "./time/device-timezone";
+
 export class HoomaApiError extends Error {
   readonly code?: string;
   readonly status: number;
@@ -23,11 +25,13 @@ export async function request<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
+  const zone = detectDeviceTimezone();
   const response = await fetch(`${transport.baseUrl}${path}`, {
     ...init,
     ...(transport.credentials ? { credentials: transport.credentials } : {}),
     headers: {
       "content-type": "application/json",
+      ...(zone.kind === "detected" ? { "X-Hooma-Time-Zone": zone.timezone } : {}),
       ...(transport.getHeaders?.() ?? {}),
       ...init?.headers,
     },
