@@ -770,6 +770,8 @@ Direct player actions from this feed preserve owning-domain authority:
 - pending Team offers and Event invitations are read back from their owning domains and mapped to Play listing IDs server-side; browser-local “sent” flags are not lifecycle authority;
 - public Play listing projections do not expose canonical target User IDs merely to support these actions.
 
+The Global User Card first opens from player names and handles in Play. It uses the listing's authorized Play match record and Pitch warning, then loads the existing public Profile projection for Passport details and visible Team memberships. The card links to the full public Profile, reuses direct Whistle and hands Invite or Offer a spot to the existing Play flows. Play counts recorded outcomes only and displays the existing attendance rate once it is available. Team check-ins and disciplinary records stay in their owning contexts.
+
 ## 9.2 Community and group recruitment cards
 
 Play also supports recruitment discovery for canonical entities that are looking for members.

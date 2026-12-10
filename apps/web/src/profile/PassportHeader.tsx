@@ -1,3 +1,4 @@
+import { UserAvatar } from "@hooma/ui";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import { resolveCanonicalUserPhotoUrl, useHoomaFrontend } from "@hooma/frontend";
 
@@ -57,11 +58,7 @@ export function PassportHeader({
   return (
     <header className="hooma-passport-card">
       <div className="hooma-passport-card__photo" aria-hidden="true">
-        {photoUrl ? (
-          <img src={photoUrl} alt="" />
-        ) : (
-          presentation.displayName.slice(0, 1).toUpperCase()
-        )}
+        <UserAvatar src={photoUrl} displayName={presentation.displayName} />
       </div>
       <div className="hooma-passport-card__copy">
         <p className="hooma-passport-card__kicker">HOOMA Passport</p>

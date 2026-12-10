@@ -1,9 +1,18 @@
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type FormEvent,
+} from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayLookingFor } from "@hooma/contracts/play";
 import { PickupMatchCard } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
 import { TeamOffersPanel } from "../teams/TeamOffersPanel";
 import { createTeamOfferApi, type RecruitingTeam } from "../teams/team-offer-api";
@@ -28,7 +37,23 @@ function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error ? reason.message : fallback;
 }
 
-export function PlayPage() {
+export type PlayPlayerOverlayProps = {
+  listing: PublicPlayPlayerListing;
+  onClose: () => void;
+  action?: { label: string; run: () => void } | undefined;
+};
+
+export function PlayPage({
+  PlayerOverlay,
+}: {
+  PlayerOverlay?: ComponentType<PlayPlayerOverlayProps>;
+}) {
+  const accountId = useIdentityScope();
+  const [openPlayer, setOpenPlayer] = useState<{
+    id: string;
+    username: string;
+    accountId: typeof accountId;
+  } | null>(null);
   const { api, transport, authenticationHref, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const teamOfferApi = useMemo(() => createTeamOfferApi(transport), [transport]);
@@ -342,6 +367,17 @@ export function PlayPage() {
     ),
   );
   const actionBusy = accountLoading || offerLoading || inviteLoading;
+  const selectedPlayer =
+    openPlayer && openPlayer.accountId === accountId && activeView === "players"
+      ? listings.find(
+          (listing) =>
+            listing.id === openPlayer.id && listing.presentation?.username === openPlayer.username,
+        )
+      : undefined;
+
+  useEffect(() => {
+    setOpenPlayer(null);
+  }, [accountId, activeView]);
 
   return (
     <section className="play-page">
@@ -721,6 +757,11 @@ export function PlayPage() {
                     key={listing.id}
                     onInvite={(candidate) => void startInvite(candidate)}
                     onHire={(candidate) => void startHire(candidate)}
+                    onOpenProfile={
+                      PlayerOverlay
+                        ? (username) => setOpenPlayer({ id: listing.id, username, accountId })
+                        : undefined
+                    }
                     actionDisabled={actionBusy}
                   />
                 ))}
@@ -736,6 +777,29 @@ export function PlayPage() {
             ) : null}
           </section>
         </div>
+      ) : null}
+
+      {PlayerOverlay && selectedPlayer ? (
+        <PlayerOverlay
+          key={selectedPlayer.id}
+          listing={selectedPlayer}
+          onClose={() => setOpenPlayer(null)}
+          action={
+            !actionBusy &&
+            me &&
+            me.id === accountId &&
+            me.presentation.username !== selectedPlayer.presentation?.username
+              ? {
+                  label: selectedPlayer.lookingFor === "GAME" ? "Invite" : "Offer a spot",
+                  run: () => {
+                    setOpenPlayer(null);
+                    if (selectedPlayer.lookingFor === "GAME") void startInvite(selectedPlayer);
+                    else void startHire(selectedPlayer);
+                  },
+                }
+              : undefined
+          }
+        />
       ) : null}
 
       {activeView === "requests" ? (
