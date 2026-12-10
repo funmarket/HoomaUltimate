@@ -222,6 +222,35 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     const own = await json(await call(playerSession, "GET", `/${home.id}/discipline`));
     assert.ok(own.cards.every((card: { userId: string }) => card.userId === target));
     assert.equal((await call(playerSession, "POST", `/games/${gid}/check-in`, {})).status, 200);
+    // Team games are visible to anyone who can view the Team, internal games included, without
+    // any private match data; others get not-found.
+    const internal = await db.teamGame.create({
+      data: {
+        kind: "INTERNAL",
+        format: "FIVE_V_FIVE",
+        homeTeamId: home.id,
+        awayTeamId: home.id,
+        status: "SCHEDULING",
+      },
+    });
+    const teamGames = await json(await call(playerSession, "GET", `/${home.id}/games`));
+    assert.deepEqual(
+      teamGames.games.map((g: { id: string }) => g.id).sort(),
+      [gid, internal.id].sort(),
+    );
+    assert.deepEqual(Object.keys(teamGames.games[0]).sort(), [
+      "awayTeam",
+      "endsAt",
+      "format",
+      "homeTeam",
+      "id",
+      "kind",
+      "scheduledAt",
+      "status",
+      "venueName",
+    ]);
+    assert.equal((await call(outsider, "GET", `/${home.id}/games`)).status, 404);
+
     // Match Whistle: per-match authorization. Squad members and either side's manager post; outsiders see 404;
     // a Team Room suspension (the Red above) never blocks it.
     assert.equal((await call(outsider, "GET", `/games/${gid}/match-whistle`)).status, 404);

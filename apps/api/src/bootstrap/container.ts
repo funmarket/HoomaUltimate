@@ -70,6 +70,8 @@ import { PrismaAthletesCalendarRepository } from "../modules/athletes/infrastruc
 import { PrismaAthletesPhotoRepository } from "../modules/athletes/infrastructure/prisma-athletes-photo.repository.js";
 import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/prisma-athletes.repository.js";
 import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
+import { TeamGameListService } from "../modules/teams/application/team-game-list.service.js";
+import { PrismaTeamGameListRepository } from "../modules/teams/infrastructure/prisma-team-game-list.repository.js";
 import { TeamGameCheckInService } from "../modules/teams/application/team-game-check-in.service.js";
 import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
 import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
@@ -419,6 +421,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
   );
+  const teamGameListService = new TeamGameListService(new PrismaTeamGameListRepository(database), {
+    canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+  });
   const teamGameCheckInService = new TeamGameCheckInService(
     new PrismaTeamGameCheckInRepository(database),
     teamService,
@@ -711,6 +716,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamGameGuestService,
     teamGameLifecycleService,
     teamGameCheckInService,
+    teamGameListService,
     eventService,
     watchCulturalPosterService,
     watchMatchLogoService,
