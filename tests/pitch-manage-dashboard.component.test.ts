@@ -67,6 +67,11 @@ async function withDashboard(
     approved?: boolean;
     place?: Record<string, unknown>;
     bookings?: unknown[];
+    bookingPages?: (cursor: string | null) => {
+      status?: number;
+      items: unknown[];
+      next: string | null;
+    };
     fields?: unknown[];
     search?: string;
   },
@@ -95,8 +100,15 @@ async function withDashboard(
       return jsonResponse(
         options.fields ?? [field("f1"), field("f2"), field("f3", "2030-01-01T00:00:00.000Z")],
       );
-    if (path.endsWith("/bookings"))
+    if (path.endsWith("/bookings")) {
+      if (options.bookingPages) {
+        const page = options.bookingPages(new URL(String(input)).searchParams.get("cursor"));
+        return page.status
+          ? jsonResponse({ error: { code: "BOOM", message: "boom" } }, page.status)
+          : jsonResponse({ items: page.items, nextCursor: page.next });
+      }
       return jsonResponse({ items: options.bookings ?? [], nextCursor: null });
+    }
     if (path.endsWith("/schedule")) return jsonResponse([]);
     return jsonResponse({ error: { code: "NOT_MOCKED", message: path } }, 404);
   }) as typeof fetch;
@@ -104,12 +116,13 @@ async function withDashboard(
   const testing = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   try {
     const view = testing.render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
     await run({ testing, view });
@@ -237,5 +250,123 @@ test("a venue without an approved Pitch keeps onboarding and photo management re
     await testing.waitFor(() => assert.ok(view.getByText("Not public")));
     assert.equal(view.queryByRole("button", { name: /^Calendar/ }), null);
     assert.ok(view.getByRole("button", { name: /^Pitch gallery/ }));
+  });
+});
+
+test("Needs action follows every reservation page and never presents a partial page as complete", async () => {
+  await withDashboard(
+    {
+      bookingPages: (cursor) =>
+        cursor === null
+          ? { items: [waiting("b1")], next: "c1" }
+          : { items: [waiting("b2")], next: null },
+    },
+    async ({ testing, view }) => {
+      await testing.waitFor(() =>
+        assert.ok(view.getAllByText("2 awaiting confirmation").length >= 1),
+      );
+    },
+  );
+  // Endless history: the bounded read reports a lower bound, not a total.
+  await withDashboard(
+    {
+      bookingPages: (cursor) => {
+        const n = Number(cursor ?? 0);
+        return { items: [waiting(`b${n}`)], next: String(n + 1) };
+      },
+    },
+    async ({ testing, view }) => {
+      await testing.waitFor(() =>
+        assert.ok(view.getAllByText("10+ awaiting confirmation").length >= 1),
+      );
+    },
+  );
+  // A later page failing is an error, not a smaller count.
+  await withDashboard(
+    {
+      bookingPages: (cursor) =>
+        cursor === null
+          ? { items: [waiting("b1")], next: "c1" }
+          : { status: 500, items: [], next: null },
+    },
+    async ({ testing, view }) => {
+      await testing.waitFor(() => assert.ok(view.getByText(/Unable to load|boom/i)));
+      assert.equal(view.queryByText("1 awaiting confirmation"), null);
+    },
+  );
+});
+
+test("the booking queue clears its error on a later read and never shows another venue's data", async () => {
+  const env = installPitchDom();
+  const React = await env.installReact();
+  const testing = await import("@testing-library/react");
+  const { usePitchBookingQueue } =
+    await import("../packages/frontend/src/pitch/usePitchBookingQueue.ts");
+  try {
+    let fail = true;
+    const api = {
+      listPlaceBookings: async (placeId: string) => {
+        if (fail) throw new Error("down");
+        return { items: [{ ...waiting(`b-${placeId}`) }], nextCursor: null };
+      },
+    } as never;
+    const hook = testing.renderHook(
+      (props: { placeId: string; epoch: number }) =>
+        usePitchBookingQueue(
+          api,
+          props.placeId,
+          true,
+          props.epoch,
+          (_reason, fallback) => fallback,
+        ),
+      { initialProps: { placeId: "place-1", epoch: 0 } },
+    );
+    await testing.waitFor(() =>
+      assert.equal(hook.result.current.error, "Unable to load Pitch bookings"),
+    );
+    fail = false;
+    hook.rerender({ placeId: "place-1", epoch: 1 });
+    await testing.waitFor(() => assert.equal(hook.result.current.pending.length, 1));
+    assert.equal(hook.result.current.error, "");
+    assert.equal(hook.result.current.complete, true);
+    // Venue change: nothing from place-1 is exposed while place-2 is unread.
+    fail = true;
+    hook.rerender({ placeId: "place-2", epoch: 1 });
+    assert.equal(hook.result.current.loaded, false);
+    assert.equal(hook.result.current.pending.length, 0);
+    await testing.waitFor(() =>
+      assert.equal(hook.result.current.error, "Unable to load Pitch bookings"),
+    );
+    assert.equal(hook.result.current.loaded, false);
+    void React;
+  } finally {
+    testing.cleanup();
+    env.restore();
+  }
+});
+
+test("opening and leaving a section keeps one dashboard entry in history", async () => {
+  await withDashboard({}, async ({ testing, view }) => {
+    await testing.waitFor(() => assert.ok(view.getByText("2 rentable fields")));
+    const idx = () => (window.history.state as { idx?: number } | null)?.idx;
+    assert.equal(idx(), 0);
+    testing.fireEvent.click(view.getAllByRole("button", { name: /^Pricing/ })[0]!);
+    await testing.waitFor(() =>
+      assert.equal(window.location.search.includes("section=pricing"), true),
+    );
+    assert.equal(idx(), 1);
+    // Switching section replaces the entry; it does not stack another.
+    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
+    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    assert.equal(idx(), 0);
+    assert.equal(window.location.search.includes("section"), false);
+  });
+  // A deep link has no dashboard entry behind it: returning replaces, never pushes.
+  await withDashboard({ search: "&section=hours" }, async ({ testing, view }) => {
+    await testing.waitFor(() => assert.ok(view.getAllByText(/Manage hours/).length));
+    const before = window.history.length;
+    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
+    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    assert.equal(window.history.length, before);
   });
 });

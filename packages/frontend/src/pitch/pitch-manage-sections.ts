@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 export const PITCH_MANAGE_SECTIONS = [
   "reservations",
@@ -23,27 +24,42 @@ export function pitchManageHref(placeId: string, section?: PitchManageSection): 
   return `/pitch/manage?${query}${section ? `&section=${section}` : ""}`;
 }
 
+/** Marks a section entry the dashboard pushed, so returning is a real history step back. */
+interface SectionState {
+  readonly pitchManageFromDashboard?: true;
+}
+
 /**
- * The open management section lives in the URL (`?section=`), so the browser and Telegram back
- * controls return to the dashboard and a section can be opened directly. History is pushed
- * in place: the already-loaded venue state is kept and nothing reloads.
+ * The open management section lives in the URL (`?section=`) and is owned by the HOOMA router, so
+ * the browser and Telegram back controls (`navigate(-1)`) both return to the dashboard and a
+ * section can be opened directly. The history is always [dashboard, section]: opening from the
+ * dashboard pushes one entry, switching section replaces it, and returning pops that entry when
+ * the dashboard pushed it (a deep link has nothing to pop, so the dashboard replaces it). Opening
+ * and returning therefore never stack repeated dashboard/section entries.
  */
 export function usePitchManageSection(placeId: string) {
-  const [section, setSection] = useState<PitchManageSection | null>(() =>
-    parsePitchManageSection(window.location.search),
-  );
+  const navigate = useNavigate();
+  const location = useLocation();
+  const section = parsePitchManageSection(location.search);
+  const pushedByDashboard =
+    (location.state as SectionState | null)?.pitchManageFromDashboard === true;
   useEffect(() => {
-    const sync = () => setSection(parsePitchManageSection(window.location.search));
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
+    document.documentElement.scrollTop = 0;
+  }, [section]);
   const open = useCallback(
     (next: PitchManageSection | null) => {
-      window.history.pushState(null, "", pitchManageHref(placeId, next ?? undefined));
-      setSection(next);
-      document.documentElement.scrollTop = 0;
+      if (next) {
+        navigate(pitchManageHref(placeId, next), {
+          replace: section !== null,
+          state: { pitchManageFromDashboard: true } satisfies SectionState,
+        });
+      } else if (pushedByDashboard) {
+        navigate(-1);
+      } else {
+        navigate(pitchManageHref(placeId), { replace: true });
+      }
     },
-    [placeId],
+    [navigate, placeId, pushedByDashboard, section],
   );
   return { section, open };
 }

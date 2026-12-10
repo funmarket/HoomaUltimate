@@ -159,12 +159,13 @@ test("All fields reads only the selected date, at most three fields at once, and
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   try {
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
     await waitFor(() => assert.ok(view.getByLabelText("Calendar field")));

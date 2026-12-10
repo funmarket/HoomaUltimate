@@ -108,6 +108,8 @@ export function PitchManageDashboard({ management, activeFieldCount, queue, onOp
   const cover = place.images[0]?.imageUrl ?? place.imageUrl;
   const where = [place.houma, place.city].filter(Boolean).join(", ") || place.address;
   const waiting = queue.pending.length;
+  // A count from an incomplete read is a lower bound and is shown as one.
+  const waitingLabel = `${waiting}${queue.complete ? "" : "+"}`;
 
   return (
     <>
@@ -163,16 +165,18 @@ export function PitchManageDashboard({ management, activeFieldCount, queue, onOp
                 : !queue.loaded
                   ? "Loading reservations…"
                   : waiting
-                    ? `${waiting} awaiting confirmation`
-                    : "Nothing is waiting for confirmation"}
+                    ? `${waitingLabel} awaiting confirmation`
+                    : queue.complete
+                      ? "Nothing is waiting for confirmation"
+                      : "None waiting in the latest 500 reservations"}
             </span>
           </span>
           {waiting ? (
             <span
               className="pitch-booking-management__badge"
-              aria-label={`${waiting} awaiting confirmation`}
+              aria-label={`${waitingLabel} awaiting confirmation`}
             >
-              {waiting}
+              {waitingLabel}
             </span>
           ) : queue.loaded && !queue.error ? (
             <CheckCircleIcon size={18} className="pitch-manage-needs__done" />

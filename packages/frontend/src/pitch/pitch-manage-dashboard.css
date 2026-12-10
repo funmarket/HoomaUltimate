@@ -1,8 +1,11 @@
 /* Manage Pitch dashboard: compact overview, Needs action, six management tiles, venue rows. */
 .pitch-manage-page {
+  display: grid;
   width: min(100%, 860px);
   justify-self: center;
+  align-content: start;
   gap: 12px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 .pitch-manage-back {
@@ -124,7 +127,6 @@
 .pitch-manage-row {
   display: flex;
   width: 100%;
-  min-height: 56px;
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
@@ -133,6 +135,10 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+}
+
+.pitch-manage-row {
+  min-height: 56px;
 }
 
 .pitch-manage-needs {

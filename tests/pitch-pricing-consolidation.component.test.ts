@@ -177,11 +177,12 @@ const manageRoute = (path: string) => {
 test("Manage Pitch has no venue-wide hourly rate editor; per-field pricing is the only price editor", async () => {
   await withDom(manageRoute, async ({ React, testing, Provider, calls }) => {
     const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+    const { BrowserRouter } = await import("react-router-dom");
     const view = testing.render(
       React.createElement(
         Provider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
     await testing.waitFor(() => assert.ok(view.getByRole("heading", { name: "Pricing" })));
