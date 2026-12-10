@@ -35,6 +35,12 @@ const notificationTypesByView = [
     "PITCH_BOOKING_PAYMENT_CONFIRMED",
     "PITCH_SLOT_AVAILABLE",
   ],
+  [
+    "PITCH_BOOKING_CONFIRMED",
+    "PITCH_BOOKING_NO_SHOW",
+    "EVENT_CANCELLED_PITCH_BOOKING",
+    "PITCH_GAME_SHARED",
+  ],
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -63,16 +69,31 @@ export const userNotificationContextSchema = z.enum([
 export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
 export type UserNotificationContextType = z.infer<typeof userNotificationContextSchema>;
 
-function notificationDestination(type: UserNotificationType) {
+type NotificationDestination = {
+  readonly context: UserNotificationContextType;
+  readonly prefix: string;
+};
+
+function notificationDestinations(type: UserNotificationType): readonly NotificationDestination[] {
   switch (type) {
     case "PITCH_BOOKING_CREATED":
     case "PITCH_BOOKING_CANCELLED":
     case "PITCH_BOOKING_PAYMENT_CONFIRMED":
-      return { context: "PITCH_BOOKING", prefix: "/pitch/bookings/" } as const;
+    case "PITCH_BOOKING_CONFIRMED":
+    case "PITCH_BOOKING_NO_SHOW":
+      return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
     case "PITCH_SLOT_AVAILABLE":
-      return { context: "PITCH_AVAILABILITY", prefix: "/pitch/" } as const;
+      return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
+    case "EVENT_CANCELLED_PITCH_BOOKING":
+      return [{ context: "EVENT", prefix: "/events/" }];
+    case "PITCH_GAME_SHARED":
+      return [
+        { context: "COMMUNITY", prefix: "/hooma/" },
+        { context: "TEAM", prefix: "/teams/" },
+        { context: "ATHLETES", prefix: "/athletes/" },
+      ];
     default:
-      return null;
+      return [];
   }
 }
 
@@ -85,8 +106,10 @@ export function notificationActionHref(
   context: UserNotificationContextType,
   id: string,
 ): string | null {
-  const destination = notificationDestination(type);
-  if (!destination || destination.context !== context || !isDestinationId(id)) return null;
+  const destination = notificationDestinations(type).find(
+    (candidate) => candidate.context === context,
+  );
+  if (!destination || !isDestinationId(id)) return null;
   return destination.prefix + id;
 }
 
@@ -115,9 +138,12 @@ export const userNotificationItemSchema = z
     )
       return false;
     if (item.actionHref === null) return true;
-    const destination = notificationDestination(item.type);
-    if (!destination || !item.actionHref.startsWith(destination.prefix)) return false;
-    if (item.contextType !== undefined && item.contextType !== destination.context) return false;
+    const destination = notificationDestinations(item.type).find(
+      (candidate) =>
+        item.actionHref!.startsWith(candidate.prefix) &&
+        (item.contextType === undefined || item.contextType === candidate.context),
+    );
+    if (!destination) return false;
     const id = item.actionHref.slice(destination.prefix.length);
     return isDestinationId(id) && (item.contextId === undefined || item.contextId === id);
   }, "Invalid notification destination or private context");

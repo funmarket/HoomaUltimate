@@ -289,6 +289,7 @@ export const eventCreateSchema = z
   .object({
     communityId: z.string().min(1).optional().nullable(),
     placeId: z.string().min(1).optional().nullable(),
+    pitchBookingId: z.string().min(1).optional().nullable(),
     type: eventTypeSchema.default("PLAY"),
     title: z.string().trim().min(2).max(220),
     description: z.string().trim().max(1200).optional().nullable(),

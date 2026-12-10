@@ -8,3 +8,5 @@ export * from "./pitch/setup.js";
 export * from "./pitch/calendar.js";
 export * from "./pitch/watches.js";
 export * from "./pitch/events.js";
+export * from "./pitch/shares.js";
+export * from "./pitch/share-targets.js";

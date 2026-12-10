@@ -1,6 +1,5 @@
 import { PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC } from "@hooma/contracts/pitch";
 import { lockPitchResourceRow, type PrismaClient } from "@hooma/database";
-import { isPitchCashBookingExpired } from "@hooma/domain/pitch";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
 import type { PitchPaymentConfirmationOutcome } from "../application/pitch-booking.repository.js";
@@ -69,17 +68,6 @@ export class PrismaPitchBookingReceiptRepository {
         booking.paymentMethod === null
       ) {
         return { kind: "NOT_CONFIRMABLE" };
-      }
-      if (
-        isPitchCashBookingExpired(
-          booking.paymentMethod,
-          booking.paymentStatus,
-          booking.status,
-          booking.startsAt,
-          now,
-        )
-      ) {
-        return { kind: "CASH_DEADLINE_PASSED" };
       }
 
       const update = await tx.pitchBooking.updateMany({

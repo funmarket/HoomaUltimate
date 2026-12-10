@@ -76,6 +76,8 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pitchBookingService,
       container.pitchCalendarService,
       container.pitchAvailabilityWatchService,
+      container.pitchBookingShareService,
+      container.pitchShareTargetService,
     ),
   );
   router.use("/pitch", createPitchDirectionsMemberRouter(container.pitchDirectionsService));

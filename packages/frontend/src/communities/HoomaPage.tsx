@@ -1,3 +1,4 @@
+import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { MeResponse } from "@hooma/contracts";
 import { useEffect, useState, type FormEvent } from "react";
@@ -724,6 +725,10 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
         <div className="hooma-lane--content">
           <div className="error-box">{error}</div>
         </div>
+      ) : null}
+
+      {membership ? (
+        <PitchGroupBookingCards targetType="COMMUNITY" targetId={community.id} />
       ) : null}
 
       {membership ? (

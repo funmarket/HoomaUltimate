@@ -428,3 +428,38 @@ test("non-Founder cannot create and cross-community ids cannot escape scope", as
     expectCode("ATHLETES_CALENDAR_ENTRY_NOT_FOUND"),
   );
 });
+
+test("a Calendar entry made from a booked pitch keeps its time and place but can be retitled", async () => {
+  const state = harness();
+  const service = new AthletesCalendarService(
+    authorizer(["founder"]),
+    state.repository,
+    state.unitOfWork,
+    null,
+    null,
+    {} as never,
+    undefined,
+    { isReservationEntry: async () => true },
+  );
+  const created = await service.create("founder", "ath-1", {
+    title: "Pitch night",
+    description: null,
+    location: "Pitch",
+    startsAt: START.toISOString(),
+    endsAt: END.toISOString(),
+    timezone: "UTC",
+  });
+  for (const change of [
+    { startsAt: new Date(START.getTime() + 3_600_000).toISOString() },
+    { endsAt: new Date(END.getTime() + 3_600_000).toISOString() },
+    { timezone: "Africa/Tunis" },
+    { location: "Elsewhere" },
+  ]) {
+    await assert.rejects(
+      () => service.update("founder", "ath-1", created.id, change),
+      expectCode("ATHLETES_CALENDAR_ENTRY_RESERVATION_LOCKED"),
+    );
+  }
+  const retitled = await service.update("founder", "ath-1", created.id, { title: "Pitch night 2" });
+  assert.equal(retitled.title, "Pitch night 2");
+});

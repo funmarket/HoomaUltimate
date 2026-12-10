@@ -15,6 +15,7 @@ import { calculateDrivingRoute } from "../../routing/application/calculate-drivi
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { CommunityCoachAuthorizer } from "../../communities/application/community-coach.authorizer.js";
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
+import type { EventPitchBookingReader } from "./event-pitch-booking.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
 import { EventError } from "../domain/event-error.js";
 import {
@@ -43,6 +44,7 @@ export class EventService {
     private readonly places: EventPlaceAccess,
     private readonly pitch?: ApprovedPitchReader,
     private readonly drivingRoutes?: RoutingProvider,
+    private readonly pitchBookings?: EventPitchBookingReader,
   ) {}
 
   listPublic(input: Omit<EventPublicListInput, "from"> & { from?: Date }) {
@@ -290,15 +292,26 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
-      if (!input.communityId) throw new EventError("COMMUNITY_REQUIRED", "Community is required");
-      await this.communities.requireCoach(input.communityId, userId);
+      if (input.communityId) {
+        await this.communities.requireCoach(input.communityId, userId);
+      } else if (!input.pitchBookingId) {
+        // A game without a community exists only on the organiser's own confirmed reservation.
+        throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+      }
       if (input.placeId) {
         if (!this.pitch) {
           throw new EventError("PLACE_REQUIRED", "Pitch validation is unavailable for this game");
         }
         await this.pitch.getApproved(input.placeId);
       }
+      if (input.pitchBookingId) await this.requirePlayableBooking(userId, input);
     } else {
+      if (input.pitchBookingId) {
+        throw new EventError(
+          "PITCH_BOOKING_MISMATCH",
+          "Only a Play game can be opened from a pitch reservation",
+        );
+      }
       if (!input.placeId) throw new EventError("PLACE_REQUIRED", "Approved Place is required");
       await this.places.getPublic(input.placeId);
       if (
@@ -317,7 +330,40 @@ export class EventService {
         "Paid RSVP will be enabled by the Payments slice",
       );
     }
-    return this.repository.create(userId, input);
+    try {
+      return await this.repository.create(userId, input);
+    } catch (error) {
+      if (input.pitchBookingId && hasErrorCode(error, "P2002")) {
+        throw new EventError(
+          "PITCH_BOOKING_ALREADY_OPEN",
+          "This reservation already has a game open for players",
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async requirePlayableBooking(userId: string, input: EventCreateInput): Promise<void> {
+    const booking = this.pitchBookings
+      ? await this.pitchBookings.getPlayableBooking(input.pitchBookingId as string, userId)
+      : null;
+    if (!booking) {
+      throw new EventError(
+        "PITCH_BOOKING_NOT_PLAYABLE",
+        "Only your own confirmed, upcoming reservation can be opened for players",
+      );
+    }
+    const endsAt = input.endsAt ? new Date(input.endsAt).getTime() : null;
+    if (
+      input.placeId !== booking.placeId ||
+      new Date(input.startsAt).getTime() !== booking.startsAt.getTime() ||
+      (endsAt !== null && endsAt !== booking.endsAt.getTime())
+    ) {
+      throw new EventError(
+        "PITCH_BOOKING_MISMATCH",
+        "The game must use the reserved pitch and time",
+      );
+    }
   }
 
   async update(userId: string, eventId: string, input: EventUpdateInput) {

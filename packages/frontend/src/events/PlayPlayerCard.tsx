@@ -1,3 +1,4 @@
+import { YellowCardIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { PublicPlayPlayerListing } from "./play-api";
@@ -61,6 +62,12 @@ export function PlayPlayerCard({
                 ? `Attendance ${Math.round(listing.attendance.rate * 100)}% · ${listing.attendance.recorded} games`
                 : "Not enough games recorded"}
             </span>
+            {listing.pitchYellowCard ? (
+              <span className="play-player-card__yellow-card">
+                <YellowCardIcon size={18} />
+                Yellow card · Previous no-show
+              </span>
+            ) : null}
             <span className="play-player-card__updated">{updatedLabel}</span>
           </div>
         </div>
