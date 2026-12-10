@@ -91,6 +91,12 @@ export interface EventRepository {
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
   clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
+  /** Creates the game and its later weekly copies atomically; returns the first game. */
+  createWeekly(
+    userId: string,
+    input: EventCreateInput,
+    later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+  ): Promise<PublicEvent>;
   update(eventId: string, input: EventUpdateInput): Promise<PublicEvent>;
   cancel(eventId: string): Promise<unknown>;
   complete(eventId: string): Promise<PublicEvent | null>;

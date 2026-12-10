@@ -17,6 +17,7 @@ import type { CommunityCoachAuthorizer } from "../../communities/application/com
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { EventPitchBookingReader } from "./event-pitch-booking.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
+import { weeklyOccurrences } from "../domain/event-recurrence.js";
 import { EventError } from "../domain/event-error.js";
 import {
   eventCheckInOpensAt,
@@ -331,6 +332,15 @@ export class EventService {
       );
     }
     try {
+      if (input.repeatWeeks > 0) {
+        const startsAt = new Date(input.startsAt);
+        const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+        return await this.repository.createWeekly(
+          userId,
+          input,
+          weeklyOccurrences(startsAt, endsAt, input.timezone, input.repeatWeeks),
+        );
+      }
       return await this.repository.create(userId, input);
     } catch (error) {
       if (input.pitchBookingId && hasErrorCode(error, "P2002")) {
