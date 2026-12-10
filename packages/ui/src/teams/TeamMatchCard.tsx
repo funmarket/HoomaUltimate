@@ -32,28 +32,32 @@ export interface TeamMatchCardProps {
 }
 
 function Side({ team }: { readonly team: TeamMatchCardSide }) {
+  // Game cards (gamesPlayed given) keep every row present on both sides so the rows line up.
+  const detailed = team.gamesPlayed !== undefined;
   return (
     <div className="team-match-card__side">
       <TeamBadge name={team.name} src={team.badgeUrl} className="team-match-card__badge" />
       <strong>{team.name}</strong>
-      {team.community ? (
-        <span className="team-match-card__community">{team.community.name}</span>
-      ) : null}
-      {team.gamesPlayed !== undefined ? (
-        <span className="team-match-card__stat">GM: {team.gamesPlayed}</span>
-      ) : null}
-      {team.coach ? (
-        <span className="team-match-card__coach">
-          <UserAvatar
-            src={team.coach.photoUrl}
-            displayName={team.coach.displayName}
-            fallbackClassName="team-match-card__coach-initials"
-          />
-          <span>
-            <small>Coach</small>
-            <b>{team.coach.displayName}</b>
+      {detailed ? (
+        <>
+          <span className="team-match-card__community">{team.community?.name ?? "—"}</span>
+          <span className="team-match-card__stat">GM: {team.gamesPlayed}</span>
+          <span className="team-match-card__coach">
+            {team.coach ? (
+              <>
+                <UserAvatar
+                  src={team.coach.photoUrl}
+                  displayName={team.coach.displayName}
+                  fallbackClassName="team-match-card__coach-initials"
+                />
+                <span>
+                  <small>Coach</small>
+                  <b>{team.coach.displayName}</b>
+                </span>
+              </>
+            ) : null}
           </span>
-        </span>
+        </>
       ) : null}
     </div>
   );

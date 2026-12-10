@@ -77,7 +77,10 @@ test("Match card shows each side's games played, Coach and Community only when g
   assert.match(html, /src="https:\/\/media\.test\/sam\.webp"/);
   assert.match(html, /<span aria-hidden="true"[^>]*>AC<\/span>/);
   assert.match(html, /Fun Market FC/);
-  assert.equal((html.match(/team-match-card__community/g) ?? []).length, 1);
+  // Both sides keep a Community row; the side without one shows a dash so rows stay aligned.
+  assert.equal((html.match(/team-match-card__community/g) ?? []).length, 2);
+  assert.match(html, /team-match-card__community">—</);
+  assert.equal((html.match(/team-match-card__coach"/g) ?? []).length, 2);
   const plain = renderToStaticMarkup(
     React.createElement(TeamMatchCard, { ...sides, statusLabel: "Pending", dateLabel: "Dec 9" }),
   );
