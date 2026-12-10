@@ -118,8 +118,6 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
     data: { scheduledAt: new Date(Date.now() - 10 * HOUR) },
   });
   await completeFinishedTeamGames(db);
-  const status = async (id: string) =>
-    (await db.teamGame.findUniqueOrThrow({ where: { id } })).status;
   assert.equal(await status(finished.id), "COMPLETED");
   assert.equal(await status(stillOpen.id), "CONFIRMED");
   assert.equal(await status(started.id), "CONFIRMED");
