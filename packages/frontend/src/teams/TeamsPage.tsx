@@ -42,7 +42,7 @@ export function TeamsPage() {
   const [notice, setNotice] = useState("");
 
   const managedIds = useMemo(() => new Set(managedTeams.map((team) => team.id)), [managedTeams]);
-  const managedImages = useManagedTeamImages(myTeams, managedIds);
+  const managedImages = useManagedTeamImages(myTeams);
   const challenges = useMemo(() => {
     const byId = new Map<string, TeamChallengeSummary>();
     for (const challenge of [...incoming, ...outgoing]) byId.set(challenge.id, challenge);

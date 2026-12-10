@@ -191,16 +191,18 @@ function withTeamIdentityUrls<
     bannerUrl: string | null;
     bannerMediaId: string | null;
   },
->(row: T) {
+>(row: T, audience: "public" | "member" = "public") {
   const { badgeMediaId, bannerMediaId, ...publicRow } = row;
+  // Members read their own Team image through the authenticated route, so a private-Community
+  // Team's image resolves with one request; public reads keep the public route.
+  const base =
+    audience === "member"
+      ? `/api/v1/teams/${encodeURIComponent(row.id)}`
+      : `/api/public/v1/teams/${encodeURIComponent(row.id)}`;
   return {
     ...publicRow,
-    badgeUrl: badgeMediaId
-      ? `/api/public/v1/teams/${encodeURIComponent(row.id)}/identity/badge/content`
-      : row.badgeUrl,
-    bannerUrl: bannerMediaId
-      ? `/api/public/v1/teams/${encodeURIComponent(row.id)}/identity/banner/content`
-      : row.bannerUrl,
+    badgeUrl: badgeMediaId ? `${base}/identity/badge/content` : row.badgeUrl,
+    bannerUrl: bannerMediaId ? `${base}/identity/banner/content` : row.bannerUrl,
   };
 }
 export class PrismaTeamRepository implements TeamRepository {
@@ -230,7 +232,7 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
     });
     return {
-      items: rows.slice(0, input.limit).map(withTeamIdentityUrls),
+      items: rows.slice(0, input.limit).map((row) => withTeamIdentityUrls(row)),
       nextCursor: rows.length > input.limit ? (rows[input.limit - 1]?.id ?? null) : null,
     };
   }
@@ -253,7 +255,27 @@ export class PrismaTeamRepository implements TeamRepository {
       },
       select: teamDetailSelect,
     });
-    return row ? withTeamIdentityUrls(row) : null;
+    return row ? withTeamIdentityUrls(row, "member") : null;
+  }
+
+  /** Active players and managers (any responsibility holder, Community Founder/Coach) of the Team. */
+  async isMember(teamId: string, userId: string, anyTeam: boolean) {
+    const row = await this.db.team.findFirst({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        ...(anyTeam
+          ? {}
+          : {
+              OR: [
+                ...this.managedTeamFilters(userId),
+                { players: { some: { userId, leftAt: null, active: true } } },
+              ],
+            }),
+      },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async listMine(userId: string) {
@@ -265,7 +287,7 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     });
-    return rows.map(withTeamIdentityUrls);
+    return rows.map((row) => withTeamIdentityUrls(row, "member"));
   }
 
   async listManaged(userId: string) {
@@ -285,7 +307,7 @@ export class PrismaTeamRepository implements TeamRepository {
       },
       orderBy: { name: "asc" },
     });
-    return rows.map(withTeamIdentityUrls);
+    return rows.map((row) => withTeamIdentityUrls(row, "member"));
   }
 
   async access(teamId: string, userId: string): Promise<TeamAccessRecord | null> {
