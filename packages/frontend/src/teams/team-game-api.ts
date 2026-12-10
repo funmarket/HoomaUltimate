@@ -84,7 +84,12 @@ export type MatchWhistleMessage = {
   author: { displayName: string | null; username: string | null };
 };
 
-export type MatchWhistle = { opensAt: string; closesAt: string; messages: MatchWhistleMessage[] };
+export type MatchWhistle = {
+  opensAt: string;
+  closesAt: string;
+  messages: MatchWhistleMessage[];
+  nextCursor: string | null;
+};
 
 export function createTeamGameApi(transport: HoomaTransport) {
   return {
@@ -149,10 +154,12 @@ export function createTeamGameApi(transport: HoomaTransport) {
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/schedule-proposals/${encodeURIComponent(proposalId)}/${action}`,
         { method: "POST" },
       ),
-    matchWhistle: (gameId: string) =>
+    matchWhistle: (gameId: string, cursor?: string) =>
       request<MatchWhistle>(
         transport,
-        `/api/v1/teams/games/${encodeURIComponent(gameId)}/match-whistle`,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/match-whistle${
+          cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
+        }`,
       ),
     postMatchWhistle: (gameId: string, body: string) =>
       request<MatchWhistleMessage>(

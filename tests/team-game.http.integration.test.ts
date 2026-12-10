@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
@@ -316,6 +317,43 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     assert.equal(await container.redis.command(["GET", `whistle:body:${missing.id}`]), null);
     const cached = await call(homeCoach, "GET", `/games/${gid}/match-whistle`);
     assert.equal(cached.headers.get("cache-control"), "private, no-store");
+
+    // "Load older": history beyond one page stays reachable through the canonical Whistle cursor.
+    const older = Array.from({ length: 103 }, (_, index) => ({
+      id: randomUUID(),
+      authorUserId: target,
+      contextType: "TEAM_GAME" as const,
+      contextId: gid,
+      createdAt: new Date(Date.now() - (200 - index) * 1000),
+      expiresAt: newExpiry,
+    }));
+    await db.whistleMetadata.delete({ where: { id: missing.id } });
+    await db.whistleMetadata.createMany({ data: older });
+    for (const row of older) {
+      await container.redis.command([
+        "SET",
+        `whistle:body:${row.id}`,
+        `older ${row.id}`,
+        "PXAT",
+        String(newExpiry.getTime()),
+      ]);
+    }
+    const pageOne = await json(await call(homeCoach, "GET", `/games/${gid}/match-whistle`));
+    assert.equal(pageOne.messages.length, 100);
+    assert.ok(pageOne.nextCursor);
+    const pageTwo = await json(
+      await call(
+        homeCoach,
+        "GET",
+        `/games/${gid}/match-whistle?cursor=${encodeURIComponent(pageOne.nextCursor)}`,
+      ),
+    );
+    assert.equal(pageTwo.messages.length, 4);
+    assert.equal(pageTwo.nextCursor, null);
+    const seen = new Set(
+      [...pageOne.messages, ...pageTwo.messages].map((m: { id: string }) => m.id),
+    );
+    assert.equal(seen.size, 104);
 
     // Cancellation revokes access at once and a late retention call never extends a cancelled game.
     await db.teamGame.update({
