@@ -93,7 +93,7 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
     return this.db.$transaction(async (tx) => {
       const card = await tx.teamDisciplineCard.findFirst({
         where: { id: cardId, teamId },
-        select: { userId: true },
+        select: { userId: true, consumedByRedId: true },
       });
       if (!card) return { status: "NOT_FOUND" } as const;
       await tx.$queryRaw`
@@ -108,6 +108,16 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
         data: { voidedAt: now, voidedByUserId, voidReason: reason },
         select: cardSelect,
       });
+      // A Red whose Yellow is corrected away no longer stands: lift it (and its suspension) too.
+      if (card.consumedByRedId)
+        await tx.teamDisciplineCard.updateMany({
+          where: { id: card.consumedByRedId, voidedAt: null },
+          data: {
+            voidedAt: now,
+            voidedByUserId,
+            voidReason: "A Yellow Card behind this Red was voided",
+          },
+        });
       return { status: "VOIDED", card: updated } as const;
     });
   }
