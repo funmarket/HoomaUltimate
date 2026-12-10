@@ -79,6 +79,9 @@ test("an obsolete successful booking response cannot overwrite a newer URL searc
       ),
     );
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(bookingRequestCount, 1));
 

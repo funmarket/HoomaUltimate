@@ -162,7 +162,7 @@ export function PitchManagePage() {
                 <PitchBookingManagement
                   placeId={management.place.id}
                   refreshEpoch={operations.bookingsEpoch}
-                  onPaymentConfirmed={operations.paymentConfirmed}
+                  onChanged={operations.paymentConfirmed}
                 />
                 <PitchOwnerCalendar
                   placeId={management.place.id}

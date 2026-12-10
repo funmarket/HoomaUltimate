@@ -367,6 +367,16 @@ export class TeamService {
     return game;
   }
 
+  /** Narrow membership answer for other domains (for example Pitch group sharing). */
+  isActiveMember(teamId: string, userId: string): Promise<boolean> {
+    return this.repository.isActiveMember(teamId, userId);
+  }
+
+  /** Narrow answer for other domains (for example pinning Pitch games on the Team page). */
+  canManageTeamEvents(teamId: string, userId: string): Promise<boolean> {
+    return this.hasCapability(userId, teamId, "MANAGE_TEAM_EVENTS");
+  }
+
   async requireCapability(
     userId: string,
     teamId: string,

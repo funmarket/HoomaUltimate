@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { HoomaApiError } from "../http";
 import { useEventApi } from "./useEventApi";
-import type { EventAttendancePlayer } from "./api";
+import type { EventAttendancePlayer, EventAttendanceRoster } from "./api";
 
 const labels: Record<EventAttendancePlayer["status"], string> = {
   CONFIRMED: "Confirmed",
@@ -13,16 +13,34 @@ function playerName(player: EventAttendancePlayer) {
   return player.presentation?.displayName || player.presentation?.username || "HOOMA player";
 }
 
+function isRoster(value: unknown): value is EventAttendanceRoster {
+  const roster = value as Partial<EventAttendanceRoster> | null;
+  return (
+    typeof roster === "object" &&
+    roster !== null &&
+    Array.isArray(roster.players) &&
+    typeof roster.window === "object" &&
+    roster.window !== null &&
+    typeof roster.window.open === "boolean"
+  );
+}
+
 /** Organiser attendance: mark a confirmed player as a no-show, or undo it, within the Events-owned window. */
 export function EventAttendancePanel({ eventId }: { readonly eventId: string }) {
   const eventApi = useEventApi();
-  const [players, setPlayers] = useState<EventAttendancePlayer[] | null>(null);
+  const [players, setPlayers] = useState<EventAttendanceRoster | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setPlayers(await eventApi.attendance(eventId));
+      const response: unknown = await eventApi.attendance(eventId);
+      if (!isRoster(response)) {
+        setError("Attendance could not be loaded");
+        return;
+      }
+      setError("");
+      setPlayers(response);
     } catch (reason) {
       if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) return;
       setError(reason instanceof Error ? reason.message : "Unable to load attendance");
@@ -46,20 +64,23 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
     }
   }
 
-  if (!players || players.length === 0) return null;
+  if (!players) return error ? <p className="error">{error}</p> : null;
+  if (players.players.length === 0) return null;
+  const windowOpen = players.window.open;
   return (
     <div className="play-attendance" aria-labelledby="play-attendance-title">
       <h3 id="play-attendance-title">Attendance</h3>
       <p>Mark players who did not show up, from the end of the game for 24 hours.</p>
+      {windowOpen ? null : <p>Attendance marking is not open right now.</p>}
       <ul>
-        {players.map((player) => (
+        {players.players.map((player) => (
           <li key={player.userId} data-attendance-status={player.status}>
             <span>{playerName(player)}</span>
             <span>
               {labels[player.status]}
               {player.status === "CONFIRMED" && player.reconfirmedAt ? " · Reconfirmed" : ""}
             </span>
-            {player.status !== "ATTENDED" ? (
+            {windowOpen && player.status !== "ATTENDED" ? (
               <button type="button" disabled={pending !== null} onClick={() => void toggle(player)}>
                 {player.status === "NO_SHOW" ? "Undo no-show" : "Mark no-show"}
               </button>

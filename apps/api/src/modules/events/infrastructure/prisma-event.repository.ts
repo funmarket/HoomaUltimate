@@ -340,6 +340,7 @@ export class PrismaEventRepository implements EventRepository {
         data: {
           communityId: input.communityId ?? null,
           placeId: input.placeId ?? null,
+          pitchBookingId: input.pitchBookingId ?? null,
           createdByUserId: userId,
           type: input.type,
           title,
@@ -584,7 +585,11 @@ export class PrismaEventRepository implements EventRepository {
         select: { status: true },
       });
       if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_CANCELLABLE");
-      await tx.event.update({ where: { id: eventId }, data: { status: "CANCELLED" } });
+      // Cancelling frees the reservation so the customer can open a new game on it.
+      await tx.event.update({
+        where: { id: eventId },
+        data: { status: "CANCELLED", pitchBookingId: null },
+      });
       await tx.eventPlayerInvite.updateMany({
         where: { eventId, status: "PENDING" },
         data: { status: "CANCELLED", respondedAt: now },
