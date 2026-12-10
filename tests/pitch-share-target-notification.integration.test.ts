@@ -1,11 +1,34 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 import { getDatabaseClient, type PrismaClient } from "@hooma/database";
 import { PITCH_SHARE_TARGET_NOTIFY_TOPIC } from "@hooma/contracts/pitch";
 import { PrismaPitchShareTargetRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
 import { createPitchShareTargetNotificationHandler } from "../apps/worker/src/notifications/pitch-share-target-notification.js";
 
 const db: PrismaClient = getDatabaseClient();
+
+// Every fixture registers its rows here so the shared integration database is left clean for later files.
+const created: {
+  users: string[];
+  placeIds: string[];
+  communityIds: string[];
+  resourceIds: string[];
+}[] = [];
+
+after(async () => {
+  for (const f of created) {
+    await db.userNotification.deleteMany({ where: { contextId: { in: f.communityIds } } });
+    await db.pitchBookingShareTarget.deleteMany({
+      where: { booking: { resourceId: { in: f.resourceIds } } },
+    });
+    await db.pitchBooking.deleteMany({ where: { resourceId: { in: f.resourceIds } } });
+    await db.pitchResource.deleteMany({ where: { id: { in: f.resourceIds } } });
+    await db.place.deleteMany({ where: { id: { in: f.placeIds } } });
+    await db.community.deleteMany({ where: { id: { in: f.communityIds } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: f.users } } });
+    await db.user.deleteMany({ where: { id: { in: f.users } } });
+  }
+});
 
 async function fixture(memberCount: number) {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -97,6 +120,12 @@ async function fixture(memberCount: number) {
       }
     }
   }
+  created.push({
+    users: [booker.id, owner.id, left.id, ...members.map((m) => m.id)],
+    placeIds: [place.id],
+    communityIds: [community.id],
+    resourceIds: [resource.id],
+  });
   return { booker, members, left, community, booking, repository, runOutbox };
 }
 
