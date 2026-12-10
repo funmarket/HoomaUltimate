@@ -48,6 +48,7 @@ import { PrismaEventPitchLinkReader } from "../modules/events/infrastructure/pri
 import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
 import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
+import { createOsrmGatewayClient } from "../modules/routing/infrastructure/osrm/osrm-gateway-client.js";
 import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
 import { PitchBookingShareService } from "../modules/pitch/application/pitch-booking-share.service.js";
 import { PrismaPitchBookingShareRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-share.repository.js";
@@ -318,9 +319,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
-  // No driving provider is configured until routing infrastructure is approved, so routing metrics
-  // stay honestly unavailable (the same stance as Events directions).
-  const pitchDirectionsService = new PitchDirectionsService(approvedPitchReader);
+  // The local authenticated GM52 gateway is opt-in for development/test only. Hosted routing
+  // remains disabled until a separate private-network activation is approved.
+  const pitchDirectionsService = new PitchDirectionsService(
+    approvedPitchReader,
+    config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
+      ? createOsrmGatewayClient(config.HOOMA_OSRM_GATEWAY_URL, config.HOOMA_OSRM_TOKEN)
+      : undefined,
+  );
   // Events owns the Event.pitchBookingId link; Pitch reads it only through this narrow port.
   const pitchPlayLinks = new PrismaEventPitchLinkReader(database);
   const pitchBookingService = new PitchBookingService(
