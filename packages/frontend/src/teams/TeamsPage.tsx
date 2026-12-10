@@ -9,6 +9,11 @@ import { friendlyDate } from "./team-format";
 
 type TeamsTab = "discover" | "mine" | "requests" | "games";
 
+function fixtureStatusLabel(status: string): string {
+  if (status === "SCHEDULING") return "Time to agree";
+  return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
 function report(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Teams error";
 }
@@ -353,13 +358,9 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">MY TEAMS</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Your Teams</h2>
-                  <p className="muted">Teams where you are an active player.</p>
-                </div>
+            <section className="teams-flat" aria-label="Your Teams">
+              <div className="teams-flat__head">
+                <h2>Your Teams</h2>
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
               {memberLoading ? <p className="muted">Loading your Teams…</p> : null}
@@ -391,15 +392,9 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">COACH CONTROL ROOM</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Team requests</h2>
-                  <p className="muted">
-                    Incoming and outgoing challenge requests for Teams you are authorized to manage.
-                  </p>
-                </div>
+            <section className="teams-flat" aria-label="Team requests">
+              <div className="teams-flat__head">
+                <h2>Team requests</h2>
                 <a
                   className="hooma-outline-control hooma-action"
                   data-light-action="management"
@@ -490,22 +485,15 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">MATCHDAY</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Accepted games</h2>
-                  <p className="muted">
-                    Accepted challenges become Team games without inventing missing schedule
-                    details.
-                  </p>
-                </div>
+            <section className="teams-flat" aria-label="Team games">
+              <div className="teams-flat__head">
+                <h2>Games</h2>
                 <a
                   className="hooma-outline-control hooma-action"
                   data-light-action="management"
                   href="/teams/control"
                 >
-                  Open Control Room
+                  Control Room
                 </a>
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
@@ -517,29 +505,31 @@ export function TeamsPage() {
                 {games.map((game) => {
                   const location = game.place?.name || game.venueName || game.address;
                   return (
-                    <article className="team-game-card" key={game.id}>
-                      <div>
-                        <span className="eyebrow">{game.status}</span>
-                        <h3>
-                          {game.homeTeam.name} <em>vs</em> {game.awayTeam.name}
-                        </h3>
-                        <p>{friendlyDate(game.scheduledAt)}</p>
-                        {location ? <p className="team-game-location">{location}</p> : null}
-                        {game.place ? (
-                          <a className="team-game-pitch-link" href={`/pitch/${game.place.id}`}>
-                            View Pitch
-                          </a>
-                        ) : null}
+                    <article className="team-fixture" key={game.id}>
+                      <div className="team-fixture__top">
+                        <span
+                          className={`team-fixture__status team-fixture__status--${game.status.toLowerCase()}`}
+                        >
+                          {fixtureStatusLabel(game.status)}
+                        </span>
+                        <time>{friendlyDate(game.scheduledAt)}</time>
                       </div>
-                      <div className="team-game-actions">
-                        <strong>{game.status === "SCHEDULING" ? "TBA" : "MATCH"}</strong>
+                      <h3 className="team-fixture__teams">
                         <a
-                          className="hooma-outline-control hooma-action"
+                          className="team-fixture__link"
                           href={`/teams/games/${encodeURIComponent(game.id)}`}
                         >
-                          Open match
+                          <span>{game.homeTeam.name}</span>
+                          <em>vs</em>
+                          <span>{game.awayTeam.name}</span>
                         </a>
-                      </div>
+                      </h3>
+                      {location ? <p className="team-game-location">{location}</p> : null}
+                      {game.place ? (
+                        <a className="team-game-pitch-link" href={`/pitch/${game.place.id}`}>
+                          View Pitch
+                        </a>
+                      ) : null}
                     </article>
                   );
                 })}

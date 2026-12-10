@@ -315,7 +315,9 @@ test("Teams member surfaces use the selected palette without changing the groupe
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
-  assert.equal((page.match(/className="panel teams-member-surface"/g) ?? []).length, 3);
+  // Member tabs are flat lists on the page (no bordered panel around the cards).
+  assert.equal((page.match(/className="teams-flat"/g) ?? []).length, 3);
+  assert.doesNotMatch(page, /className="panel teams-member-surface"/);
   assert.match(page, /className="member-gate teams-member-surface"/);
   assert.match(
     css,
@@ -325,4 +327,5 @@ test("Teams member surfaces use the selected palette without changing the groupe
     css,
     /\.challenge-card,\s*\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/,
   );
+  assert.match(css, /\.team-fixture\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
 });

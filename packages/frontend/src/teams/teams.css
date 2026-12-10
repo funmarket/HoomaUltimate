@@ -733,3 +733,110 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Flat member lists: content sits on the page, not inside another bordered panel. */
+.teams-flat {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.teams-flat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.teams-flat__head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.teams-flat__head .hooma-action {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* Fixture card: status and time, then the two sides; the whole card opens the match. */
+.team-fixture {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--teams-line);
+  border-radius: 16px;
+  background: var(--hooma-palette-raised);
+  color: var(--teams-text);
+}
+.team-fixture__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--teams-muted);
+  font-size: 13px;
+}
+.team-fixture__status {
+  padding: 3px 10px;
+  border: 1px solid var(--teams-line);
+  border-radius: 999px;
+  color: var(--teams-text);
+  font-size: 12px;
+  font-weight: 850;
+}
+.team-fixture__status--confirmed {
+  border-color: var(--teams-accent);
+  color: var(--teams-accent);
+}
+.team-fixture__status--scheduling {
+  border-color: var(--teams-gold);
+  color: var(--teams-gold);
+}
+.team-fixture__teams {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.team-fixture__link {
+  display: grid;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* Stretched link: the whole card is one 48px+ touch target. */
+.team-fixture__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.team-fixture__link:focus-visible {
+  outline: none;
+}
+.team-fixture__link:focus-visible::after {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+.team-fixture__link em {
+  color: var(--teams-gold);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.team-fixture .team-game-location {
+  margin: 0;
+  color: var(--teams-muted);
+  font-size: 13px;
+}
+.team-fixture .team-game-pitch-link {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
