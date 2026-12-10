@@ -641,6 +641,7 @@ Coach must be able to perform the real authorized Team-management lifecycle, inc
 
 The management surface is **Coach Control Room**, never Admin Dashboard.
 
+Team creation never loses a created Team: if a badge or banner upload fails after the Team is created, the Team is kept, its fields lock, and the form offers to retry only the remaining uploads (or continue without an image); it never creates a second Team, and concurrent submissions are ignored.
 Team management pages (settings, lineup, Coach Control Room) read the Team through the authenticated management read (`GET /api/v1/teams/:teamId/control`), authorized server-side for the Team's direct responsibility holders, Community Founder/Coach and Platform Admin. It does not use the public Team read, so a Team in a private Community stays manageable while remaining outside public discovery. A failed current-lineup read blocks the lineup board with a retry instead of offering an empty, writable board. A Team's badge and banner for its members (active players, managers and Platform Admin) are delivered through the authenticated `GET /api/v1/teams/:teamId/identity/:slot/content` (same authorization as the management read, same canonical Global Media object); the public image route keeps hiding private-Community Teams. Member reads (`mine`, `managed`, `control`) return that authenticated image path, while public reads keep the public path, so each image is requested once.
 
 ## 8.5 Assistant capabilities
