@@ -40,9 +40,7 @@ export function HoomaShell({
   useLayoutEffect(() => {
     const scrollPosition = () => {
       const scroller = document.scrollingElement;
-      const maxY = scroller
-        ? Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-        : Infinity;
+      const maxY = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : Infinity;
       return Math.max(0, Math.min(window.scrollY, maxY));
     };
     let hidden = false;

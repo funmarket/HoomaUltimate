@@ -99,7 +99,6 @@ export function HoomaBottomNav({
   ariaLabel = "Primary",
   hidden = false,
 }: HoomaBottomNavProps) {
-
   return (
     <nav
       className={`hooma-bottom-nav${hidden ? " hooma-bottom-nav--hidden" : ""}`}
