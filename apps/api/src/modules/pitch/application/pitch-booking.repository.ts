@@ -93,4 +93,6 @@ export interface PitchBookingRepository {
     userId: string,
     now: Date,
   ): Promise<{ readonly issuedAt: Date; readonly expiresAt: Date } | null>;
+  /** Users, among `userIds`, who currently hold an active (unexpired, not withdrawn) warning. */
+  activeNoShowWarningUserIds(userIds: string[], now: Date): Promise<ReadonlySet<string>>;
 }
