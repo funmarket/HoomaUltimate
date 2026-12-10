@@ -40,12 +40,14 @@ test("Pitch review outcomes reach the applicant once through Global Notification
     db.user.create({ data: {} }),
     db.user.create({ data: {} }),
   ]);
+  const userIds = [suggester.id, owner.id, admin.id];
   const moderation = new PitchModerationService(
     new PrismaPitchRepository(db, new PrismaAuditWriter(db)),
     allowAdmin,
   );
-  const place = (name: string, status: "PENDING" | "APPROVED", suggestedByUserId: string) =>
-    db.place.create({
+  const placeIds: string[] = [];
+  const place = async (name: string, status: "PENDING" | "APPROVED", suggestedByUserId: string) => {
+    const created = await db.place.create({
       data: {
         slug: `pitch-outcome-${name}-${suffix}`,
         name: `Outcome ${name} ${suffix}`,
@@ -56,119 +58,138 @@ test("Pitch review outcomes reach the applicant once through Global Notification
         suggestedByUserId,
       },
     });
+    placeIds.push(created.id);
+    return created;
+  };
 
-  // Initial suggestion approved -> suggester, public Pitch link.
-  const approvedPlace = await place("approved", "PENDING", suggester.id);
-  const capability = await db.placeCapability.create({
-    data: {
-      placeId: approvedPlace.id,
-      kind: "PITCH",
-      status: "PENDING",
-      summary: "Suggested pitch.",
-      hourlyRateMinor: 50_000,
-      currency: "TND",
-    },
-  });
-  await moderation.review(admin.id, "INITIAL_SUGGESTION", capability.id, {
-    decision: "APPROVE",
-    note: "Looks right",
-  });
-  await deliver(approvedPlace.id);
-  const approved = await db.userNotification.findMany({
-    where: { recipientUserId: suggester.id },
-  });
-  assert.equal(
-    approved.length,
-    1,
-    "replaying the Outbox event must not duplicate the notification",
-  );
-  assert.equal(approved[0]!.type, "PITCH_APPLICATION_APPROVED");
-  assert.equal(approved[0]!.contextType, "PITCH_APPLICATION");
-  assert.equal(
-    notificationActionHref(approved[0]!.type, approved[0]!.contextType, approved[0]!.contextId),
-    `/pitch/${approvedPlace.id}`,
-  );
-  assert.equal(
-    JSON.stringify(approved[0]).includes("Looks right"),
-    false,
-    "review note is not carried",
-  );
+  try {
+    // Initial suggestion approved -> suggester, public Pitch link.
+    const approvedPlace = await place("approved", "PENDING", suggester.id);
+    const capability = await db.placeCapability.create({
+      data: {
+        placeId: approvedPlace.id,
+        kind: "PITCH",
+        status: "PENDING",
+        summary: "Suggested pitch.",
+        hourlyRateMinor: 50_000,
+        currency: "TND",
+      },
+    });
+    await moderation.review(admin.id, "INITIAL_SUGGESTION", capability.id, {
+      decision: "APPROVE",
+      note: "Looks right",
+    });
+    await deliver(approvedPlace.id);
+    const approved = await db.userNotification.findMany({
+      where: { recipientUserId: suggester.id },
+    });
+    assert.equal(
+      approved.length,
+      1,
+      "replaying the Outbox event must not duplicate the notification",
+    );
+    assert.equal(approved[0]!.type, "PITCH_APPLICATION_APPROVED");
+    assert.equal(approved[0]!.contextType, "PITCH_APPLICATION");
+    assert.equal(
+      notificationActionHref(approved[0]!.type, approved[0]!.contextType, approved[0]!.contextId),
+      `/pitch/${approvedPlace.id}`,
+    );
+    assert.equal(
+      JSON.stringify(approved[0]).includes("Looks right"),
+      false,
+      "review note is not carried",
+    );
 
-  // Owner revision rejected -> applicant, Manage Pitch link.
-  const revisionPlace = await place("revision", "APPROVED", owner.id);
-  const application = await db.placeCapabilityApplication.create({
-    data: {
-      placeId: revisionPlace.id,
-      applicantUserId: owner.id,
-      kind: "PITCH",
-      summary: "Updated.",
-      hourlyRateMinor: 60_000,
-      currency: "TND",
-    },
-  });
-  await moderation.review(admin.id, "OWNER_REVISION", application.id, {
-    decision: "REJECT",
-    note: "Price unclear",
-  });
-  await deliver(revisionPlace.id);
-  const rejectedUpdate = await db.userNotification.findMany({
-    where: { recipientUserId: owner.id },
-  });
-  assert.equal(rejectedUpdate.length, 1);
-  assert.equal(rejectedUpdate[0]!.type, "PITCH_UPDATE_REJECTED");
-  assert.equal(
-    notificationActionHref(
-      rejectedUpdate[0]!.type,
-      rejectedUpdate[0]!.contextType,
-      rejectedUpdate[0]!.contextId,
-    ),
-    `/pitch/manage?placeId=${revisionPlace.id}`,
-  );
+    // Owner revision rejected -> applicant, Manage Pitch link.
+    const revisionPlace = await place("revision", "APPROVED", owner.id);
+    const application = await db.placeCapabilityApplication.create({
+      data: {
+        placeId: revisionPlace.id,
+        applicantUserId: owner.id,
+        kind: "PITCH",
+        summary: "Updated.",
+        hourlyRateMinor: 60_000,
+        currency: "TND",
+      },
+    });
+    await moderation.review(admin.id, "OWNER_REVISION", application.id, {
+      decision: "REJECT",
+      note: "Price unclear",
+    });
+    await deliver(revisionPlace.id);
+    const rejectedUpdate = await db.userNotification.findMany({
+      where: { recipientUserId: owner.id },
+    });
+    assert.equal(rejectedUpdate.length, 1);
+    assert.equal(rejectedUpdate[0]!.type, "PITCH_UPDATE_REJECTED");
+    assert.equal(
+      notificationActionHref(
+        rejectedUpdate[0]!.type,
+        rejectedUpdate[0]!.contextType,
+        rejectedUpdate[0]!.contextId,
+      ),
+      `/pitch/manage?placeId=${revisionPlace.id}`,
+    );
 
-  // Initial suggestion rejected -> suggester, no link (not an owner), distinct type.
-  const rejectedPlace = await place("rejected", "PENDING", suggester.id);
-  const rejectedCapability = await db.placeCapability.create({
-    data: {
-      placeId: rejectedPlace.id,
-      kind: "PITCH",
-      status: "PENDING",
-      summary: "Suggested.",
-      hourlyRateMinor: 40_000,
-      currency: "TND",
-    },
-  });
-  await moderation.review(admin.id, "INITIAL_SUGGESTION", rejectedCapability.id, {
-    decision: "REJECT",
-  });
-  await deliver(rejectedPlace.id);
-  const rejected = await db.userNotification.findFirst({
-    where: { recipientUserId: suggester.id, type: "PITCH_APPLICATION_REJECTED" },
-  });
-  assert.ok(rejected);
-  assert.equal(
-    notificationActionHref(rejected.type, rejected.contextType, rejected.contextId),
-    null,
-  );
+    // Initial suggestion rejected -> suggester, no link (not an owner), distinct type.
+    const rejectedPlace = await place("rejected", "PENDING", suggester.id);
+    const rejectedCapability = await db.placeCapability.create({
+      data: {
+        placeId: rejectedPlace.id,
+        kind: "PITCH",
+        status: "PENDING",
+        summary: "Suggested.",
+        hourlyRateMinor: 40_000,
+        currency: "TND",
+      },
+    });
+    await moderation.review(admin.id, "INITIAL_SUGGESTION", rejectedCapability.id, {
+      decision: "REJECT",
+    });
+    await deliver(rejectedPlace.id);
+    const rejected = await db.userNotification.findFirst({
+      where: { recipientUserId: suggester.id, type: "PITCH_APPLICATION_REJECTED" },
+    });
+    assert.ok(rejected);
+    assert.equal(
+      notificationActionHref(rejected.type, rejected.contextType, rejected.contextId),
+      null,
+    );
 
-  // A reviewer who is also the applicant is not notified of their own decision.
-  const ownPlace = await place("own", "PENDING", admin.id);
-  const ownCapability = await db.placeCapability.create({
-    data: {
-      placeId: ownPlace.id,
-      kind: "PITCH",
-      status: "PENDING",
-      summary: "Own.",
-      hourlyRateMinor: 40_000,
-      currency: "TND",
-    },
-  });
-  await moderation.review(admin.id, "INITIAL_SUGGESTION", ownCapability.id, {
-    decision: "APPROVE",
-  });
-  assert.equal(
-    await db.outboxEvent.count({
-      where: { topic: PITCH_APPLICATION_REVIEWED_TOPIC, aggregateId: ownPlace.id },
-    }),
-    0,
-  );
+    // A reviewer who is also the applicant is not notified of their own decision.
+    const ownPlace = await place("own", "PENDING", admin.id);
+    const ownCapability = await db.placeCapability.create({
+      data: {
+        placeId: ownPlace.id,
+        kind: "PITCH",
+        status: "PENDING",
+        summary: "Own.",
+        hourlyRateMinor: 40_000,
+        currency: "TND",
+      },
+    });
+    await moderation.review(admin.id, "INITIAL_SUGGESTION", ownCapability.id, {
+      decision: "APPROVE",
+    });
+    assert.equal(
+      await db.outboxEvent.count({
+        where: { topic: PITCH_APPLICATION_REVIEWED_TOPIC, aggregateId: ownPlace.id },
+      }),
+      0,
+    );
+  } finally {
+    const eventIds = (
+      await db.outboxEvent.findMany({
+        where: { topic: PITCH_APPLICATION_REVIEWED_TOPIC, aggregateId: { in: placeIds } },
+        select: { id: true },
+      })
+    ).map((event) => event.id);
+    await db.userNotification.deleteMany({ where: { recipientUserId: { in: userIds } } });
+    await db.outboxEvent.deleteMany({ where: { id: { in: eventIds } } });
+    await db.auditLog.deleteMany({ where: { actorUserId: admin.id } });
+    await db.placeCapabilityApplication.deleteMany({ where: { placeId: { in: placeIds } } });
+    await db.placeCapability.deleteMany({ where: { placeId: { in: placeIds } } });
+    await db.place.deleteMany({ where: { id: { in: placeIds } } });
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+  }
 });
