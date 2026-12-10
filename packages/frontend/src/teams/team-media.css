@@ -30,13 +30,6 @@
   object-fit: contain;
 }
 
-.team-discovery-banner {
-  grid-column: 1 / -1;
-  min-height: 112px;
-  border: 1px solid rgba(232, 221, 196, 0.12);
-  border-radius: 14px;
-}
-
 .team-profile-hero {
   position: relative;
   isolation: isolate;
@@ -52,10 +45,4 @@
 .team-profile-hero > :not(.team-profile-hero-media) {
   position: relative;
   z-index: 1;
-}
-
-@media (max-width: 560px) {
-  .team-discovery-banner {
-    min-height: 90px;
-  }
 }
