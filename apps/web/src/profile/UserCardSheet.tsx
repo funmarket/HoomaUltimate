@@ -90,13 +90,14 @@ export function UserCardSheet({
       }}
     >
       <div className="user-card-sheet__content">
-        <header className="user-card-sheet__header">
+        <div className="user-card-sheet__rail" aria-hidden="true">
+          <span>HOOMA · PLAYER PROFILE</span>
+          <b>///</b>
+          <i />
+        </div>
+        <div className="user-card-sheet__portrait">
           <div className="user-card-sheet__avatar" aria-hidden="true">
             <UserAvatar src={photo} displayName={identity.displayName} />
-          </div>
-          <div>
-            <h2 id={titleId}>{identity.displayName}</h2>
-            <p className="user-card-sheet__handle">@{username}</p>
           </div>
           <button
             type="button"
@@ -106,6 +107,21 @@ export function UserCardSheet({
           >
             ×
           </button>
+          {profile?.player ? (
+            <span
+              className="user-card-sheet__rating"
+              aria-label={`Overall rating ${profile.player.overallRating}`}
+            >
+              <small>OVR</small>
+              <strong>{profile.player.overallRating}</strong>
+            </span>
+          ) : null}
+        </div>
+
+        <header className="user-card-sheet__identity">
+          <p className="user-card-sheet__eyebrow">HOOMA ID</p>
+          <h2 id={titleId}>{identity.displayName}</h2>
+          <p className="user-card-sheet__handle">@{username}</p>
         </header>
 
         {profile ? <PassportBadges identities={profile.identities} /> : null}
@@ -147,6 +163,14 @@ export function UserCardSheet({
         ) : null}
 
         {children}
+
+        <div className="user-card-sheet__signal" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
 
         <div className="user-card-sheet__actions">
           <UserWhistlePanel username={username} recipientName={identity.displayName} compact />
