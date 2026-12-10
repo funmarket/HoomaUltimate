@@ -226,6 +226,7 @@ enum WhistleContextType {
   GAMER_SQUAD
   GAMER_DIRECT
   USER_DIRECT
+  TEAM_GAME
 }
 
 enum UserNotificationContextType {
