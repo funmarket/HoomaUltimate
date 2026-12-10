@@ -42,7 +42,8 @@ async function register(base: string, username: string) {
 }
 
 test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline obey Team authorization", async () => {
-  const app = createApp(config, createContainer(config));
+  const container = createContainer(config);
+  const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -220,6 +221,120 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
     const own = await json(await call(playerSession, "GET", `/${home.id}/discipline`));
     assert.ok(own.cards.every((card: { userId: string }) => card.userId === target));
     assert.equal((await call(playerSession, "POST", `/games/${gid}/check-in`, {})).status, 200);
+    // Match Whistle: per-match authorization. Squad members and either side's manager post; outsiders see 404;
+    // a Team Room suspension (the Red above) never blocks it.
+    assert.equal((await call(outsider, "GET", `/games/${gid}/match-whistle`)).status, 404);
+    assert.equal(
+      (await call(outsider, "POST", `/games/${gid}/match-whistle/messages`, { body: "hi" })).status,
+      404,
+    );
+    assert.equal(
+      (await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, { body: "   " }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, {
+          body: "x".repeat(1201),
+        })
+      ).status,
+      400,
+    );
+    const quotaBefore = await db.whistleQuota.findUnique({ where: { userId: target } });
+    const posted = await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, {
+      body: "On my way",
+    });
+    assert.equal(posted.status, 201);
+    assert.equal(
+      (
+        await call(awayCoach, "POST", `/games/${gid}/match-whistle/messages`, {
+          body: "See you there",
+        })
+      ).status,
+      201,
+    );
+    const whistle = await json(await call(homeCoach, "GET", `/games/${gid}/match-whistle`));
+    assert.deepEqual(
+      whistle.messages.map((m: { body: string }) => m.body),
+      ["On my way", "See you there"],
+    );
+    const postedMessage = await json(posted);
+    const metadata = await db.whistleMetadata.findUniqueOrThrow({
+      where: { id: postedMessage.id },
+    });
+    assert.equal(metadata.contextType, "TEAM_GAME");
+    assert.equal(metadata.contextId, gid);
+    assert.equal(metadata.expiresAt.toISOString(), whistle.closesAt);
+    assert.equal(postedMessage.expiresAt, whistle.closesAt);
+    assert.equal("body" in metadata, false);
+    assert.equal(
+      await container.redis.command(["GET", `whistle:body:${postedMessage.id}`]),
+      "On my way",
+    );
+    assert.deepEqual(await db.whistleQuota.findUnique({ where: { userId: target } }), quotaBefore);
+    assert.ok(whistle.closesAt > whistle.opensAt);
+    const publicContext = await fetch(`${base}/api/v1/whistles/contexts/TEAM_GAME/${gid}`, {
+      headers: { origin: config.WEB_ORIGIN, cookie: outsider.cookie },
+    });
+    assert.equal(publicContext.status, 400);
+    const boardActivity = await fetch(
+      `${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${metadata.id}`,
+      {
+        headers: { origin: config.WEB_ORIGIN, cookie: homeCoach.cookie },
+      },
+    );
+    assert.equal(boardActivity.status, 404);
+
+    await db.teamGame.update({
+      where: { id: gid },
+      data: {
+        scheduledAt: new Date(Date.now() + HOUR),
+        endsAt: new Date(Date.now() + 3 * HOUR),
+      },
+    });
+    const rescheduled = await json(await call(homeCoach, "GET", `/games/${gid}/match-whistle`));
+    assert.ok(rescheduled.closesAt > whistle.closesAt);
+    const missing = whistle.messages.find(({ id }: { id: string }) => id !== postedMessage.id);
+    assert.ok(missing);
+    await container.redis.command(["DEL", `whistle:body:${missing.id}`]);
+    const newExpiry = new Date(rescheduled.closesAt);
+    await container.teamGameMatchWhistleService.retainAfterScheduleChange(gid);
+    await container.teamGameMatchWhistleService.retainAfterScheduleChange(gid);
+    const retained = await json(await call(homeCoach, "GET", `/games/${gid}/match-whistle`));
+    assert.deepEqual(
+      retained.messages.map(({ id, expiresAt }: { id: string; expiresAt: string }) => [
+        id,
+        expiresAt,
+      ]),
+      [[postedMessage.id, rescheduled.closesAt]],
+    );
+    assert.equal(
+      await container.redis.command(["PEXPIRETIME", `whistle:body:${postedMessage.id}`]),
+      newExpiry.getTime(),
+    );
+    assert.equal(await container.redis.command(["GET", `whistle:body:${missing.id}`]), null);
+    const cached = await call(homeCoach, "GET", `/games/${gid}/match-whistle`);
+    assert.equal(cached.headers.get("cache-control"), "private, no-store");
+
+    // Cancellation revokes access at once and a late retention call never extends a cancelled game.
+    await db.teamGame.update({
+      where: { id: gid },
+      data: { scheduledAt: new Date(Date.now() + 10 * HOUR), endsAt: null },
+    });
+    await db.teamGame.update({ where: { id: gid }, data: { status: "CANCELLED" } });
+    await container.teamGameMatchWhistleService.retainAfterScheduleChange(gid);
+    assert.equal(
+      await container.redis.command(["PEXPIRETIME", `whistle:body:${postedMessage.id}`]),
+      newExpiry.getTime(),
+    );
+    assert.equal((await call(homeCoach, "GET", `/games/${gid}/match-whistle`)).status, 409);
+    assert.equal(
+      (await call(playerSession, "POST", `/games/${gid}/match-whistle/messages`, { body: "late" }))
+        .status,
+      409,
+    );
+
     const voided = await call(homeCoach, "POST", `/${home.id}/discipline/${y2.red.id}/void`, {
       reason: "error",
     });
