@@ -5,6 +5,7 @@ import { HoomaApiError } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
+import { EventAttendancePanel } from "./EventAttendancePanel";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
 
@@ -522,6 +523,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 </div>
               ) : null}
             </div>
+            {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
           </section>
         ) : null}
       </div>
