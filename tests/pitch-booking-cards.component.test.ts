@@ -42,6 +42,7 @@ function booking(
       phone: "+216 20 000 000",
       websiteUrl: null,
       email: null,
+      imageUrl: null,
     },
     allowedActions: viewerRole === "OWNER" ? ["MARK_PAID"] : additionalActions,
   } as const;
@@ -132,8 +133,10 @@ test("My Bookings opens private booking detail without customer self-confirmatio
       ),
     );
     await waitFor(() => assert.ok(view.getByText("North field")));
-    // The card leads with the venue, then the field, the time and a full-width action.
-    assert.ok(view.getByRole("heading", { name: "North Pitch" }));
+    // The card is a venue banner (venue pill + field title), a facts row and a status/action footer.
+    assert.ok(view.getByText("North Pitch"));
+    assert.ok(view.getByRole("heading", { name: "North field" }));
+    assert.ok(view.getByText("60 minutes"));
     assert.ok(view.getByText("Confirmed · unpaid").className.includes("status-unpaid"));
     const detailLink = view.getByRole("link", { name: /view booking details/i });
     assert.ok(detailLink.className.includes("pitch-booking-card__link"));

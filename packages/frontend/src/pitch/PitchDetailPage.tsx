@@ -158,7 +158,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   // The full description lives in the About card; the hero shows only the short summary.
   const heroDescription =
     currentItem.summary ?? (place.description ? null : "Rent this football pitch through HOOMA.");
-  const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
 
   return (
     <section className="pitch-detail-page">
@@ -226,37 +225,43 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             </div>
             <strong>{place.description || currentItem.summary || "—"}</strong>
           </article>
-          <article className="pitch-info-card--wide">
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Address</span>
+          <article className="pitch-info-card--wide pitch-contact-card">
+            <div className="pitch-contact-card__address">
+              <div className="pitch-contact-card__label">
+                <PinIcon size={30} />
+                <span>Address</span>
+              </div>
+              <strong dir="auto">{place.address}</strong>
+              {!place.houma && place.city ? (
+                <span className="place-info-card__secondary">{place.city}</span>
+              ) : null}
             </div>
-            <strong dir="auto">{place.address}</strong>
-            {place.city ? <span className="place-info-card__secondary">{place.city}</span> : null}
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Houma</span>
+            <div className="pitch-contact-card__houma">
+              {place.houma ? (
+                <span className="pitch-contact-card__houma-label">HOOMA :</span>
+              ) : null}
+              <a
+                className="pitch-contact-card__pill pitch-contact-card__pill--map"
+                href={openStreetMapHref(place)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <PinIcon size={26} />
+                <span>{place.houma || "View on map"}</span>
+              </a>
             </div>
-            <strong>{place.houma || "—"}</strong>
-            <a
-              className="place-info-card__action"
-              href={openStreetMapHref(place)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              View on map
-            </a>
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PhoneIcon />
-              <span>Contact</span>
-            </div>
-            {hasContact ? (
-              <div className="place-info-values">
-                {place.phone ? <a href={`tel:${place.phone}`}>{place.phone}</a> : null}
+            {place.phone ? (
+              <a
+                className="pitch-contact-card__pill pitch-contact-card__pill--phone"
+                href={`tel:${place.phone}`}
+                aria-label={`Call ${place.phone}`}
+              >
+                <PhoneIcon size={30} />
+                <span>{place.phone}</span>
+              </a>
+            ) : null}
+            {place.email || place.websiteUrl ? (
+              <div className="pitch-contact-card__more">
                 {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
                 {place.websiteUrl ? (
                   <a href={place.websiteUrl} target="_blank" rel="noreferrer">
@@ -264,13 +269,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                   </a>
                 ) : null}
               </div>
-            ) : (
-              <strong>—</strong>
-            )}
-            {place.phone ? (
-              <a className="place-info-card__action" href={`tel:${place.phone}`}>
-                <PhoneIcon size={16} /> Call
-              </a>
             ) : null}
           </article>
         </div>

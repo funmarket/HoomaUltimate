@@ -121,6 +121,7 @@ const pitchBookingReadCommonSchema = z
         phone: z.string().nullable(),
         websiteUrl: z.string().nullable(),
         email: z.string().nullable(),
+        imageUrl: z.string().nullable(),
       })
       .strict(),
     allowedActions: z.array(pitchBookingActionSchema).max(6),

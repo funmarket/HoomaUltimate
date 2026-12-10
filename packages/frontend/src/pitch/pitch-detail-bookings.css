@@ -137,40 +137,135 @@
 }
 
 .pitch-info-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
 .pitch-info-grid article {
   min-height: 0;
   gap: 8px;
-  padding: 14px;
-  border-radius: 16px;
+  padding: 16px;
+  border-radius: 20px;
   background: var(--app-surface);
 }
 
-.pitch-info-grid .pitch-info-card--wide {
-  grid-column: 1 / -1;
-  padding: 16px;
-}
-
 .pitch-info-grid strong {
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
-.pitch-info-grid .place-info-card__action {
-  min-height: 44px;
-}
-
-.pitch-info-grid .place-info-values a {
-  min-height: 24px;
-}
-
-.pitch-info-grid .pitch-info-card--wide strong {
   font-size: 1rem;
   line-height: 1.55;
   white-space: pre-line;
+}
+
+.pitch-info-grid .pitch-contact-card {
+  gap: 0;
+  padding: 20px;
+  border-radius: 24px;
+}
+
+.pitch-contact-card__address {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.pitch-contact-card__label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--app-lime);
+  font-size: clamp(1.3rem, 5.5vw, 1.7rem);
+  font-weight: 900;
+}
+
+.pitch-contact-card__label svg {
+  flex: none;
+  color: var(--app-danger, #ff6b61);
+}
+
+.pitch-info-grid .pitch-contact-card__address strong {
+  color: var(--app-text-strong);
+  font-size: clamp(1.15rem, 5vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.pitch-contact-card__houma {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 18px;
+  border-block: 1px solid var(--app-line);
+}
+
+.pitch-contact-card__houma:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.pitch-contact-card__houma-label {
+  flex: none;
+  color: var(--app-lime);
+  font-size: clamp(1.1rem, 4.6vw, 1.4rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.pitch-contact-card__pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 18px;
+  border: 2px solid var(--app-gold);
+  border-radius: 999px;
+  color: var(--app-text-strong);
+  font-size: clamp(1.05rem, 4.6vw, 1.3rem);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.pitch-contact-card__pill--map {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.pitch-contact-card__pill--map span {
+  overflow-wrap: anywhere;
+}
+
+.pitch-contact-card__pill--phone {
+  min-height: 64px;
+  margin-top: 18px;
+  border-color: var(--app-lime);
+  font-size: clamp(1.3rem, 6vw, 1.7rem);
+  letter-spacing: 0.02em;
+}
+
+.pitch-contact-card__pill--phone svg {
+  flex: none;
+  padding-inline-end: 14px;
+  border-inline-end: 1px solid var(--app-line);
+  box-sizing: content-box;
+  color: var(--app-lime);
+}
+
+.pitch-contact-card__pill--phone span {
+  flex: 1;
+  text-align: center;
+}
+
+.pitch-contact-card__more {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.pitch-contact-card__more a {
+  min-height: 32px;
+  color: var(--app-text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .pitch-detail-actions {
@@ -213,93 +308,116 @@
 }
 
 .pitch-booking-card {
-  --pitch-booking-accent: var(--app-line);
   display: grid;
-  gap: 14px;
-  padding: 16px 16px 16px 20px;
+  overflow: hidden;
   border: 1px solid var(--app-line);
-  border-inline-start: 5px solid var(--pitch-booking-accent);
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--app-surface);
 }
 
-.pitch-booking-card--pending,
-.pitch-booking-card--unpaid {
-  --pitch-booking-accent: var(--app-warning, #ff913d);
+.pitch-booking-card__banner {
+  min-height: 150px;
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.78)),
+    var(--pitch-booking-banner, url("/pitch/reservation-turf.webp")) center / cover no-repeat,
+    #07330d;
 }
 
-.pitch-booking-card--paid,
-.pitch-booking-card--free {
-  --pitch-booking-accent: var(--app-positive);
+.pitch-booking-card__venue {
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.62);
+  /* Always sits on the dark photo overlay, in every appearance. */
+  color: #a3e635;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
 }
 
-.pitch-booking-card--cancelled,
-.pitch-booking-card--completed {
-  --pitch-booking-accent: var(--app-text-secondary);
+.pitch-booking-card__banner h2 {
+  max-width: 100%;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.4rem, 6vw, 1.9rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.65);
 }
 
-.pitch-booking-card__top {
+.pitch-booking-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 0;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+}
+
+.pitch-booking-card__facts li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 0 14px;
+  color: var(--app-text-strong);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.pitch-booking-card__facts li:first-child {
+  flex-basis: 100%;
+  white-space: normal;
+}
+
+.pitch-booking-card__facts svg {
+  flex: none;
+  color: var(--app-positive);
+}
+
+.pitch-booking-card__facts li:last-child svg {
+  color: var(--app-gold);
+}
+
+.pitch-booking-card__footer {
+  display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 10px;
+  padding: 0 16px 16px;
 }
 
-.pitch-booking-card__price {
-  color: var(--app-text-strong);
-  font-size: 1.05rem;
-}
-
-.pitch-booking-card__content {
-  display: grid;
-  gap: 4px;
-}
-
-.pitch-booking-card__content h2,
-.pitch-booking-card__content p {
-  margin: 0;
-}
-
-.pitch-booking-card__content h2 {
-  overflow-wrap: anywhere;
-  color: var(--app-text-strong);
-  font-size: 1.2rem;
-  line-height: 1.25;
-}
-
-.pitch-booking-card__field {
-  color: var(--app-lime);
+.pitch-booking-card__status,
+.pitch-booking-card__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  font-size: 0.9rem;
   font-weight: 800;
+  text-align: center;
 }
 
-.pitch-booking-card__when {
-  margin-top: 4px;
-  color: var(--app-text);
-  font-size: 1.05rem;
-  font-weight: 700;
+.pitch-booking-card__link {
+  white-space: nowrap;
 }
 
 .pitch-booking-card__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--pitch-booking-accent, var(--app-line));
-  border-radius: 999px;
+  background: var(--hooma-ui-surface-raised, var(--app-surface));
   color: var(--app-text);
-  font-size: 0.88rem;
-  font-weight: 800;
-}
-
-.pitch-booking-card__status::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 .pitch-booking-card__status.status-pending,
@@ -316,19 +434,32 @@
 
 .pitch-booking-card__status.status-cancelled,
 .pitch-booking-card__status.status-completed {
-  color: var(--app-text-secondary);
+  color: var(--app-text);
 }
 
 .pitch-booking-card__link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  border: 1px solid var(--app-lime);
-  border-radius: 14px;
+  border-color: var(--app-lime);
   color: var(--app-lime);
-  font-weight: 800;
   text-decoration: none;
+}
+
+@media (min-width: 440px) {
+  .pitch-booking-card__facts {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .pitch-booking-card__facts li,
+  .pitch-booking-card__facts li:first-child {
+    flex: 0 1 auto;
+    flex-basis: auto;
+    white-space: nowrap;
+  }
+
+  .pitch-booking-card__facts li + li {
+    padding-inline: 14px;
+    border-inline-start: 1px solid var(--app-line);
+  }
 }
 
 .pitch-booking-detail-card__venue-link {

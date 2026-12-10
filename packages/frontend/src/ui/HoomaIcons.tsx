@@ -50,6 +50,35 @@ export function CalendarPlusIcon(props: IconProps) {
   );
 }
 
+export function ClockIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M12 7.5V12l3 2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CoinsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <ellipse cx="10" cy="7.5" rx="5.5" ry="2.5" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M4.5 7.5v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4M4.5 11.5v4c0 1.4 2.5 2.5 5.5 2.5M19.5 11.2c0 1-1.4 1.8-3.3 2.2M19.5 13.5v3c0 1.4-2.5 2.5-5.5 2.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </SvgIcon>
+  );
+}
+
 export function PinIcon(props: IconProps) {
   return (
     <SvgIcon {...props}>

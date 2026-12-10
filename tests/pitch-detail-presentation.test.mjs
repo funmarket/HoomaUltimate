@@ -24,10 +24,10 @@ test("Pitch detail follows the shared Place detail composition", () => {
   assert.match(detail, /<PlaceGallery place=\{place\} \/>/);
   assert.match(detail, /className="place-info-grid pitch-info-grid"/);
   assert.match(detail, />Address</);
-  assert.match(detail, />Houma</);
-  assert.match(detail, />Contact</);
+  assert.match(detail, /HOOMA :/);
   assert.match(detail, />About</);
   assert.match(detail, /View on map/);
+  assert.match(detail, /href=\{`tel:\$\{place\.phone\}`\}/);
   // The public price comes only from field pricing, never the legacy venue-wide rate.
   assert.match(
     detail,
@@ -38,15 +38,14 @@ test("Pitch detail follows the shared Place detail composition", () => {
   assert.doesNotMatch(detail, /pitch-detail-card/);
 });
 
-test("Pitch detail puts the gallery first, then full-width About and Address above the Houma/Contact row", () => {
+test("Pitch detail puts the gallery first, then full-width About, then one Address/HOOMA/phone card", () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   const at = (text) => detail.indexOf(text);
 
   assert.ok(at("<PlaceGallery") < at('className="place-info-grid pitch-info-grid"'));
   assert.ok(at("<span>About</span>") < at("<span>Address</span>"));
-  assert.ok(at("<span>Address</span>") < at("<span>Houma</span>"));
-  assert.ok(at("<span>Houma</span>") < at("<span>Contact</span>"));
-  assert.equal(detail.match(/className="pitch-info-card--wide"/g)?.length, 2);
+  assert.ok(at("<span>Address</span>") < at("HOOMA :"));
+  assert.ok(at("HOOMA :") < at("pitch-contact-card__pill--phone"));
   assert.match(detail, /<strong dir="auto">\{place\.address\}<\/strong>/);
 });
 

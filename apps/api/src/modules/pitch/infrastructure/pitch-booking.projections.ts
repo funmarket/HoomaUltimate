@@ -84,6 +84,7 @@ export const bookingReadSelect = Prisma.validator<Prisma.PitchBookingSelect>()({
               phone: true,
               websiteUrl: true,
               email: true,
+              imageUrl: true,
               ownerships: { where: { revokedAt: null }, select: { userId: true } },
             },
           },
@@ -169,6 +170,7 @@ export function toReadItem(
       phone: place.phone,
       websiteUrl: place.websiteUrl,
       email: place.email,
+      imageUrl: place.imageUrl,
     },
     allowedActions,
   };
