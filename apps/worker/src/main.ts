@@ -112,7 +112,7 @@ const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
 const REQUEST_EXPIRY_INTERVAL_MS = 60_000;
 const RIDE_EXPIRY_INTERVAL_MS = 60_000;
-const PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS = 60_000;
+const PITCH_BOOKING_CLOSURE_INTERVAL_MS = 60_000;
 const WHISTLE_CLEANUP_INTERVAL_MS = 60_000;
 
 class WorkerDatabaseReadinessProbe {
@@ -282,7 +282,7 @@ let gamerMatchesRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
 let rideExpiryRunning = false;
-let pitchBookingExpiryRunning = false;
+let pitchBookingClosureRunning = false;
 let pitchAvailabilityWatchExpiryRunning = false;
 let eventReconfirmationReminderRunning = false;
 let whistleCleanupRunning = false;
@@ -292,7 +292,7 @@ let gamerMatchesPromise: Promise<void> | null = null;
 let outboxPromise: Promise<void> | null = null;
 let requestExpiryPromise: Promise<void> | null = null;
 let rideExpiryPromise: Promise<void> | null = null;
-let pitchBookingExpiryPromise: Promise<void> | null = null;
+let pitchBookingClosurePromise: Promise<void> | null = null;
 let pitchAvailabilityWatchExpiryPromise: Promise<void> | null = null;
 let eventReconfirmationReminderPromise: Promise<void> | null = null;
 let whistleCleanupPromise: Promise<void> | null = null;
@@ -385,10 +385,10 @@ async function runRideExpiry(): Promise<void> {
   await rideExpiryPromise;
 }
 
-async function runPitchBookingExpiry(): Promise<void> {
-  if (pitchBookingExpiryRunning || shuttingDown) return;
-  pitchBookingExpiryRunning = true;
-  pitchBookingExpiryPromise = (async () => {
+async function runPitchBookingClosure(): Promise<void> {
+  if (pitchBookingClosureRunning || shuttingDown) return;
+  pitchBookingClosureRunning = true;
+  pitchBookingClosurePromise = (async () => {
     try {
       const result = await closeEndedPitchBookings(database);
       if (result.completedBookings + result.unconfirmedClosedBookings > 0) {
@@ -397,11 +397,11 @@ async function runPitchBookingExpiry(): Promise<void> {
     } catch (error) {
       console.error("Pitch ended-booking closure failed", error);
     } finally {
-      pitchBookingExpiryRunning = false;
-      pitchBookingExpiryPromise = null;
+      pitchBookingClosureRunning = false;
+      pitchBookingClosurePromise = null;
     }
   })();
-  await pitchBookingExpiryPromise;
+  await pitchBookingClosurePromise;
 }
 
 async function runPitchAvailabilityWatchExpiry(): Promise<void> {
@@ -510,7 +510,7 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 void runEventChatCleanup();
 void runRequestExpiry();
 void runRideExpiry();
-void runPitchBookingExpiry();
+void runPitchBookingClosure();
 void runPitchAvailabilityWatchExpiry();
 void runEventReconfirmationReminders();
 void runTeamGameCompletion();
@@ -523,9 +523,9 @@ void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const rideExpiryTimer = setInterval(() => void runRideExpiry(), RIDE_EXPIRY_INTERVAL_MS);
-const pitchBookingExpiryTimer = setInterval(
-  () => void runPitchBookingExpiry(),
-  PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS,
+const pitchBookingClosureTimer = setInterval(
+  () => void runPitchBookingClosure(),
+  PITCH_BOOKING_CLOSURE_INTERVAL_MS,
 );
 const pitchAvailabilityWatchExpiryTimer = setInterval(
   () => void runPitchAvailabilityWatchExpiry(),
@@ -565,7 +565,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
   clearInterval(rideExpiryTimer);
-  clearInterval(pitchBookingExpiryTimer);
+  clearInterval(pitchBookingClosureTimer);
   clearInterval(pitchAvailabilityWatchExpiryTimer);
   clearInterval(eventReconfirmationReminderTimer);
   clearInterval(teamGameCompletionTimer);
@@ -580,7 +580,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       cleanupPromise,
       requestExpiryPromise,
       rideExpiryPromise,
-      pitchBookingExpiryPromise,
+      pitchBookingClosurePromise,
       pitchAvailabilityWatchExpiryPromise,
       eventReconfirmationReminderPromise,
       whistleCleanupPromise,
