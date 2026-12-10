@@ -722,6 +722,8 @@ Attendance reliability (G4b): the Play Player Card shows **Attendance N% · M ga
 
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
+Play again (G6): a game's organiser sees **Play again next week** on a game that has already started. It opens the normal create-game form prefilled with the same community, place, format, pitch type, skill level, capacity, visibility and title, one week later; nothing is published until the organiser reviews and submits it.
+
 ## 9.1 Players looking to play
 
 `/play` includes a public **Players** feed for people looking for football opportunities.
