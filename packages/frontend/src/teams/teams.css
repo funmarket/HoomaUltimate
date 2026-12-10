@@ -206,16 +206,6 @@
   border-color: var(--hooma-palette-focus);
   box-shadow: none;
 }
-.team-create-panel {
-  grid-template-columns:
-    minmax(170px, 1.2fr) minmax(155px, 1fr) minmax(160px, 1fr) minmax(130px, 0.8fr)
-    auto;
-}
-.team-create-panel h2 {
-  font-family: Georgia, serif;
-  font-size: 25px;
-  margin: 0.15em 0 0;
-}
 .team-discovery-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -633,12 +623,6 @@
   .teams-filter-bar.is-open .teams-filter-fields {
     display: grid;
   }
-  .team-create-panel {
-    grid-template-columns: 1fr 1fr;
-  }
-  .team-create-panel > div {
-    grid-column: 1/-1;
-  }
   .team-game-card {
     align-items: flex-start;
     flex-direction: column;
@@ -660,12 +644,10 @@
   .teams-tab {
     font-size: 12px;
   }
-  .teams-filter-fields,
-  .team-create-panel {
+  .teams-filter-fields {
     grid-template-columns: 1fr;
   }
-  .teams-filter-bar .field:first-child,
-  .team-create-panel > div {
+  .teams-filter-bar .field:first-child {
     grid-column: auto;
   }
   .teams-section-heading {
@@ -692,17 +674,6 @@
 /* Member tabs keep their existing layouts and media. Only their UI surfaces use the palette. */
 .teams-page .teams-member-surface:is(.panel, .member-gate) {
   box-shadow: none;
-}
-.team-game-actions {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-.team-game-actions .hooma-action {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 .team-match__facts {
   display: grid;

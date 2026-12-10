@@ -173,7 +173,7 @@ const teamSummarySelect = {
 } satisfies Prisma.TeamSelect;
 
 /** Privacy-safe Team identity for Challenge/Game reads: no media keys, ids or persistence fields. */
-export const challengeTeamSelect = {
+const challengeTeamSelect = {
   id: true,
   slug: true,
   name: true,
