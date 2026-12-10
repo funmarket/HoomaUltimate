@@ -63,11 +63,82 @@ test("tactics panel edits only the managed side and saves through the game forma
     await import("../packages/frontend/src/teams/TeamGameTacticsPanel.js");
 
   const puts: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const posts: string[] = [];
+  let checkedIn = false;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.pathname === "/api/v1/teams/games/g1/check-ins")
+      return json({
+        opensAt: "2026-06-01T12:00:00.000Z",
+        open: true,
+        checkedIn,
+        checkedInUserIds: checkedIn ? ["u-h1"] : [],
+      });
+    if (url.pathname === "/api/v1/teams/games/g1/check-in" && init?.method === "POST") {
+      posts.push(`${url.pathname} ${String(init.body)}`);
+      checkedIn = true;
+      return json({ checkedIn: true, checkedInAt: "2026-06-01T17:00:00.000Z" });
+    }
+    if (url.pathname === "/api/v1/teams/games/g1/schedule-proposals")
+      return json({
+        proposals: [
+          {
+            id: "p1",
+            gameId: "g1",
+            proposedByTeamId: "t-a",
+            startsAt: "2026-06-02T18:00:00.000Z",
+            endsAt: "2026-06-02T19:00:00.000Z",
+            venueName: null,
+            address: null,
+            status: "PENDING",
+            createdAt: "2026-06-01T10:00:00.000Z",
+          },
+        ],
+      });
+    if (url.pathname === "/api/v1/teams/games/g1/schedule-proposals/p1/accept") {
+      posts.push(url.pathname);
+      return json({ id: "p1", status: "ACCEPTED" });
+    }
+    if (url.pathname === "/api/v1/teams/games/g1/match-whistle") {
+      if (init?.method === "POST") return json({});
+      return json({
+        opensAt: "2026-06-01T12:00:00.000Z",
+        closesAt: "2026-06-02T01:00:00.000Z",
+        messages: [],
+      });
+    }
+    if (url.pathname === "/api/v1/teams/games/g1/match-whistle/messages") {
+      posts.push(`${url.pathname} ${String(init?.body)}`);
+      return json({ id: "m1" }, 201);
+    }
+    if (url.pathname === "/api/v1/teams/t-h/control")
+      return json({
+        players: [
+          {
+            id: "x",
+            userId: "u-new",
+            joinedAt: "",
+            user: { presentation: { displayName: "Newcomer", username: "n" } },
+          },
+        ],
+      });
+    if (
+      url.pathname === "/api/v1/teams/games/g1/sides/HOME/participants" &&
+      init?.method === "POST"
+    ) {
+      posts.push(`${url.pathname} ${String(init.body)}`);
+      return json({});
+    }
     if (url.pathname.endsWith("/tactics"))
       return json({
-        game: { id: "g1", kind: "CHALLENGE", format: "FIVE_V_FIVE", status: "CONFIRMED" },
+        game: {
+          id: "g1",
+          kind: "CHALLENGE",
+          format: "FIVE_V_FIVE",
+          status: "CONFIRMED",
+          homeTeamId: "t-h",
+          awayTeamId: "t-a",
+        },
         editable: { HOME: true, AWAY: false },
         sides: { HOME: side("h"), AWAY: side("a") },
       });
@@ -99,5 +170,26 @@ test("tactics panel edits only the managed side and saves through the game forma
   assert.equal(puts[0]?.path, "/api/v1/teams/games/g1/sides/HOME/formation");
   assert.equal(puts[0]?.body.published, false);
   assert.deepEqual(puts[0]?.body.bench, ["h6"]);
+
+  // Matchday sections reuse the same panel: check-in, schedule answer, Match Whistle, squad add.
+  rtl.fireEvent.click(await view.findByText("Check in"));
+  await view.findByText("You are checked in.");
+  rtl.fireEvent.click(await view.findByText("Accept kickoff"));
+  rtl.fireEvent.change(view.getByLabelText("Match message"), { target: { value: "On my way" } });
+  rtl.fireEvent.click(view.getByText("Send to Match Whistle"));
+  const addSelect = (await rtl.waitFor(() => {
+    const el = home.querySelector("select");
+    assert.ok(el);
+    assert.ok(el.querySelector("option[value=u-new]"));
+    return el;
+  })) as HTMLSelectElement;
+  rtl.fireEvent.change(addSelect, { target: { value: "u-new" } });
+  rtl.fireEvent.click(view.getByText("Add to squad"));
+  await rtl.waitFor(() => {
+    assert.ok(posts.includes("/api/v1/teams/games/g1/check-in {}"));
+    assert.ok(posts.includes("/api/v1/teams/games/g1/schedule-proposals/p1/accept"));
+    assert.ok(posts.includes('/api/v1/teams/games/g1/match-whistle/messages {"body":"On my way"}'));
+    assert.ok(posts.includes('/api/v1/teams/games/g1/sides/HOME/participants {"userId":"u-new"}'));
+  });
   rtl.cleanup();
 });
