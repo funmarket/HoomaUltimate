@@ -11,6 +11,7 @@ export type {
 export type { ModerationNotificationType } from "@hooma/contracts/moderation-notification";
 
 export type NotificationListOptions = {
+  readonly view?: NotificationListQuery["view"];
   readonly category?: NotificationListQuery["category"];
   readonly unreadOnly?: boolean;
   readonly before?: { readonly createdAt: Date; readonly id: string };
@@ -69,7 +70,11 @@ export interface UserNotificationRepository {
     limit: number,
     options?: NotificationListOptions,
   ): Promise<UserNotificationRecord[]>;
-  markAllOrdinaryRead(recipientUserId: string): Promise<{ unreadCount: number }>;
-  countUnreadForRecipient(recipientUserId: string): Promise<number>;
-  markRead(recipientUserId: string, notificationId: string): Promise<UserNotificationReadOutcome>;
+  markAllOrdinaryRead(recipientUserId: string, view?: string): Promise<{ unreadCount: number }>;
+  countUnreadForRecipient(recipientUserId: string, view?: string): Promise<number>;
+  markRead(
+    recipientUserId: string,
+    notificationId: string,
+    view?: string,
+  ): Promise<UserNotificationReadOutcome>;
 }

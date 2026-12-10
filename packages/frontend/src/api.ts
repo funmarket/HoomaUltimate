@@ -1,4 +1,6 @@
 import {
+  legacyNotificationInboxView,
+  notificationInboxClientView,
   notificationReadAllSchema,
   notificationReadSchema,
   userNotificationPageSchema,
@@ -36,7 +38,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { HoomaApiError, request, requestBinary, type HoomaTransport } from "./http";
+import { HoomaApiError, request, requestBinary, requestBlob, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -235,6 +237,17 @@ export type TeamGameSummary = {
   place: TeamGamePlace | null;
   homeTeam: { id: string; name: string };
   awayTeam: { id: string; name: string };
+};
+export type TeamGameDetail = TeamGameSummary & {
+  challenge: { id: string; status: TeamChallengeSummary["status"]; message: string | null } | null;
+};
+export type TeamChallengeMessageView = {
+  id: string;
+  challengeId: string;
+  authorUserId: string;
+  body: string;
+  createdAt: string;
+  author?: { presentation: { displayName: string; username: string } | null };
 };
 export type TeamListFilters = {
   search?: string;
@@ -538,9 +551,15 @@ export function createHoomaApi(transport: HoomaTransport) {
       ),
   };
 
+  const notificationView = new URLSearchParams();
+  if (notificationInboxClientView !== legacyNotificationInboxView) {
+    notificationView.set("view", notificationInboxClientView);
+  }
+  const notificationWriteQuery = notificationView.size ? `?${notificationView}` : "";
+
   const notifications = {
-    async list(query: NotificationListQuery = {}) {
-      const search = new URLSearchParams();
+    async list(query: Omit<NotificationListQuery, "view"> = {}) {
+      const search = new URLSearchParams(notificationView);
       if (query.category) search.set("category", query.category);
       if (query.unread) search.set("unread", query.unread);
       if (query.cursor) search.set("cursor", query.cursor);
@@ -553,7 +572,11 @@ export function createHoomaApi(transport: HoomaTransport) {
     markAllRead: async () =>
       parseNotificationResponse(
         notificationReadAllSchema,
-        await request<unknown>(transport, "/api/v1/notifications/read-all", { method: "POST" }),
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/read-all${notificationWriteQuery}`,
+          { method: "POST" },
+        ),
       ),
     listWhistleConversation: (notificationId: string, cursor?: string) =>
       request<WhistleList>(
@@ -574,7 +597,7 @@ export function createHoomaApi(transport: HoomaTransport) {
         notificationReadSchema,
         await request<unknown>(
           transport,
-          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read${notificationWriteQuery}`,
           { method: "POST" },
         ),
       ),
@@ -584,6 +607,11 @@ export function createHoomaApi(transport: HoomaTransport) {
   const pageBanners = createPageBannerApi(transport);
 
   const teams = {
+    identityContent: (id: string, slot: "badge" | "banner") =>
+      requestBlob(
+        transport,
+        "/api/v1/teams/" + encodeURIComponent(id) + "/identity/" + slot + "/content",
+      ),
     uploadIdentity: (id: string, slot: "badge" | "banner", file: File) =>
       requestBinary<{ mediaId: string }>(
         transport,
@@ -598,6 +626,8 @@ export function createHoomaApi(transport: HoomaTransport) {
     managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
     publicDetail: (teamId: string) =>
       request<TeamControlDetail>(transport, `/api/public/v1/teams/${encodeURIComponent(teamId)}`),
+    controlDetail: (teamId: string) =>
+      request<TeamControlDetail>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/control`),
     create: (input: TeamCreateInput) =>
       request<{ id: string }>(transport, "/api/v1/teams", {
         method: "POST",
@@ -662,6 +692,24 @@ export function createHoomaApi(transport: HoomaTransport) {
     outgoingChallenges: () =>
       request<TeamChallengeSummary[]>(transport, "/api/v1/teams/challenges/outgoing"),
     games: () => request<TeamGameSummary[]>(transport, "/api/v1/teams/games"),
+    game: (id: string) =>
+      request<TeamGameDetail>(transport, `/api/v1/teams/games/${encodeURIComponent(id)}`),
+    challenge: (id: string) =>
+      request<TeamChallengeSummary>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}`,
+      ),
+    challengeMessages: (id: string) =>
+      request<TeamChallengeMessageView[]>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
+      ),
+    sendChallengeMessage: (id: string, body: string) =>
+      request<TeamChallengeMessageView>(
+        transport,
+        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      ),
     acceptChallenge: (id: string) =>
       request(transport, `/api/v1/teams/challenges/${encodeURIComponent(id)}/accept`, {
         method: "POST",

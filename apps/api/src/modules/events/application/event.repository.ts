@@ -63,6 +63,11 @@ export interface AttendancePlayer {
   readonly presentation: FormationRosterPlayer["presentation"];
 }
 
+export interface AttendanceTally {
+  readonly attended: number;
+  readonly noShow: number;
+}
+
 export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIGIBLE";
 export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
 
@@ -75,6 +80,7 @@ export interface EventRepository {
   getRsvp(eventId: string, userId: string): Promise<{ status: EventRsvpState } | null>;
   formationRoster(eventId: string): Promise<FormationRosterPlayer[]>;
   attendanceRoster(eventId: string): Promise<AttendancePlayer[]>;
+  attendanceTallies(userIds: string[]): Promise<Map<string, AttendanceTally>>;
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
   clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;

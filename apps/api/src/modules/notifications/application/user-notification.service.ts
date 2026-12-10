@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  legacyNotificationInboxView,
   notificationActionHref,
+  notificationInboxViewSchema,
   type NotificationListQuery,
   type UserNotificationItem,
   type UserNotificationPage,
@@ -56,20 +58,25 @@ function serialize(record: UserNotificationRecord): UserNotificationItem {
   };
 }
 
-const cursorSchema = z.tuple([z.string().datetime(), z.string().min(1).max(128)]);
+const cursorSchema = z.tuple([
+  z.string().datetime(),
+  z.string().min(1).max(128),
+  notificationInboxViewSchema.optional(),
+]);
 
-function decodeCursor(cursor: string) {
+function decodeCursor(cursor: string, view: string) {
   try {
-    const [date, id] = cursorSchema.parse(
+    const [date, id, cursorView = legacyNotificationInboxView] = cursorSchema.parse(
       JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")),
     );
-    return { createdAt: new Date(date), id };
+    if (view === cursorView) return { createdAt: new Date(date), id };
   } catch {
-    throw new UserNotificationError(
-      "USER_NOTIFICATION_INVALID_CURSOR",
-      "Invalid notification cursor",
-    );
+    // Invalid encoding and cursors from another view share the invalid-cursor response.
   }
+  throw new UserNotificationError(
+    "USER_NOTIFICATION_INVALID_CURSOR",
+    "Invalid notification cursor",
+  );
 }
 
 export class UserNotificationService {
@@ -138,26 +145,34 @@ export class UserNotificationService {
     query: NotificationListQuery = {},
   ): Promise<UserNotificationPage> {
     const limit = 50;
-    const before = query.cursor ? decodeCursor(query.cursor) : undefined;
+    const view = query.view ?? legacyNotificationInboxView;
+    const before = query.cursor ? decodeCursor(query.cursor, view) : undefined;
     const [rows, unreadCount] = await Promise.all([
       this.repository.listForRecipient(recipientUserId, limit + 1, {
+        view,
         category: query.category,
         unreadOnly: query.unread === "true",
         ...(before ? { before } : {}),
       }),
-      this.repository.countUnreadForRecipient(recipientUserId),
+      this.repository.countUnreadForRecipient(recipientUserId, view),
     ]);
     const items = rows.slice(0, limit);
     const last = items.at(-1);
     const nextCursor =
       rows.length > limit && last
-        ? Buffer.from(JSON.stringify([last.createdAt.toISOString(), last.id])).toString("base64url")
+        ? Buffer.from(
+            JSON.stringify([
+              last.createdAt.toISOString(),
+              last.id,
+              ...(view === legacyNotificationInboxView ? [] : [view]),
+            ]),
+          ).toString("base64url")
         : undefined;
     return { unreadCount, items: items.map(serialize), ...(nextCursor ? { nextCursor } : {}) };
   }
 
-  markAllRead(recipientUserId: string) {
-    return this.repository.markAllOrdinaryRead(recipientUserId);
+  markAllRead(recipientUserId: string, view?: string) {
+    return this.repository.markAllOrdinaryRead(recipientUserId, view);
   }
 
   async requireWhistleNotice(recipientUserId: string, notificationId: string) {
@@ -180,8 +195,8 @@ export class UserNotificationService {
     throw new UserNotificationError("USER_NOTIFICATION_NOT_FOUND", "Notification not found");
   }
 
-  async markRead(recipientUserId: string, notificationId: string) {
-    const outcome = await this.repository.markRead(recipientUserId, notificationId);
+  async markRead(recipientUserId: string, notificationId: string, view?: string) {
+    const outcome = await this.repository.markRead(recipientUserId, notificationId, view);
     if (outcome === "not_found") {
       throw new UserNotificationError("USER_NOTIFICATION_NOT_FOUND", "Notification not found");
     }

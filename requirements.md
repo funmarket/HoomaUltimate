@@ -641,6 +641,9 @@ Coach must be able to perform the real authorized Team-management lifecycle, inc
 
 The management surface is **Coach Control Room**, never Admin Dashboard.
 
+Team creation never loses a created Team: if a badge or banner upload fails after the Team is created, the Team is kept, its fields lock, and the form offers to retry only the remaining uploads (or continue without an image); it never creates a second Team, and concurrent submissions are ignored.
+Team management pages (settings, lineup, Coach Control Room) read the Team through the authenticated management read (`GET /api/v1/teams/:teamId/control`), authorized server-side for the Team's direct responsibility holders, Community Founder/Coach and Platform Admin. It does not use the public Team read, so a Team in a private Community stays manageable while remaining outside public discovery. A failed current-lineup read blocks the lineup board with a retry instead of offering an empty, writable board. A Team's badge and banner for its members (active players, managers and Platform Admin) are delivered through the authenticated `GET /api/v1/teams/:teamId/identity/:slot/content` (same authorization as the management read, same canonical Global Media object); the public image route keeps hiding private-Community Teams. Member reads (`mine`, `managed`, `control`) return that authenticated image path, while public reads keep the public path, so each image is requested once.
+
 ## 8.5 Assistant capabilities
 
 Assistant authority is explicit and granular.
@@ -685,6 +688,7 @@ Current foundation requirements include:
 - accepted challenge produces/associates one canonical TeamGame;
 - leader coordination appears only under its accepted-match authorization rules;
 - public Game data never leaks private leader conversation.
+- an accepted challenge's saved match opens from Teams Games and from Coach Control `Open` (`/teams/games/:gameId`, `/teams/challenges/:challengeId` resolving to it) for either authorized coaching side; opening or reloading only reads the existing TeamGame, shows both Teams, scheduling (TBA when unscheduled), venue and status, and shows leader coordination only to staff authorized for it. Match-specific lineups, readiness enforcement and unpublished opponent lineups are not part of this surface.
 
 ---
 
@@ -715,6 +719,8 @@ Play match visibility is owned by `PlayEventDetails.visibility`, not by the pare
 Play game sharing (G2): an organiser (creator or Community coach) may share an upcoming Play game, and a confirmed participant may share an **open** game, through a revocable link that opens a public read-only card (title, time in the game's timezone, venue name and city, format, level, spots left, and Join for an open upcoming game). The card never shows the roster, organiser, fee or exact address; an **invite-only** game can be shared only by its organiser and its card omits the game id and any Join action, so the link never grants access. Only a hash of the link token is stored, one link is active per game, creating a new link revokes the previous one, and the sharer can stop sharing at any time; unknown and revoked links look identical.
 
 Play attendance (owner-approved rules, 9 December 2026): from the end of a Play game until 24 hours later, its creator and the Community coaches authorized for that Community game may record a confirmed player who did not check in as a **no-show**, and may correct a mistaken no-show within the same window. A player who checked in (`ATTENDED`) can never be classified as a no-show, waitlisted or cancelled players are not eligible, and a recorded no-show cannot be erased by the player cancelling or rejoining. A no-show is a private organizer record: no automatic sanction, no public rating or negative reputation, and it is separate from the Pitch booker no-show warning. A cancellation less than 3 hours before kickoff is the late-cancellation threshold reserved for the later reliability read model.
+
+Attendance reliability (G4b): the Play Player Card shows **Attendance N% · M games**, a read model over the recorded `ATTENDED` / `NO_SHOW` outcomes of Play games (rate = attended ÷ recorded). The rate appears only after three recorded outcomes; it is never a sanction, public rating, participation restriction or Pitch reservation penalty. The Pitch no-show Yellow Card remains a separate Pitch-owned authority; the card may later show it as its own indicator, never merged into this rate. Late cancellations are not counted.
 
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
@@ -1333,6 +1339,11 @@ Redis and PostgreSQL are not a distributed transaction. Redis body storage prece
 N02 keeps the shared bell scoped to the canonical signed-in User identity through the existing shell key; the `UserNotificationControl` interface stays unchanged. Opening the bell refreshes immediately through the existing coalesced list load. The existing poll, visible-tab refresh and manual refresh cannot overlap for one control instance. The server unread total remains authoritative: a successful mark-read is reflected locally at most once and then refreshed from the server; a list response started before that mutation is discarded and reloaded. Failed actions and refreshes preserve the last known state and expose retry. Repeated mark-read and password-recovery actions cannot issue duplicate requests while pending or after success. Account switches remount the control, and stale list, mark-read and recovery completions are ignored; a stale mark-read cannot trigger navigation. Every successful recovery-code read invalidates older list responses, even when the notice was already read and no local unread decrement applies. Account generation is rechecked immediately before navigation after mark-read. N02 does not alter recovery-code lifetime or presentation. N03 keeps at most one returned plaintext recovery code in ephemeral bell state. Closing the bell, hiding the document, page hide, leaving Telegram runtime, account change or unmount clears the presentation; the server-returned expiry removes plaintext even while the bell stays open. A response from a previous presentation cannot restore the secret. Clearing a displayed code preserves successful-action deduplication and does not automatically issue a replacement; the user is directed to start a new recovery request if needed. Identity retains all challenge issuance, validity and single-use reset authority. Recovery failures use generic, non-secret UI copy.
 
 The shared Web/Telegram inbox resolves its recipient from authenticated canonical User identity.
+Clients may advertise the inbox contract version they support. The list, unread total and read
+operations use that same view. Requests without a version use the original view, and an older
+server returns only the types it knows when a newer client connects. A pagination cursor is valid
+only in the view that issued it. Producer releases that add inbox types must preserve older views.
+
 Inbox list and read responses are private and must not be cached. Marking a notice read applies
 the same recipient, supported-context and password-recovery expiry rules as listing it. Foreign,
 unknown, unsupported-context and expired recovery notices return the same not-found result.

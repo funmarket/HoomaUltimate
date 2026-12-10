@@ -1,4 +1,7 @@
-import { notificationListQuerySchema } from "@hooma/contracts/notifications";
+import {
+  notificationInboxViewQuerySchema,
+  notificationListQuerySchema,
+} from "@hooma/contracts/notifications";
 import { Router } from "express";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -57,14 +60,20 @@ export function createUserNotificationRouter(
   router.post(
     "/read-all",
     asyncHandler(async (request, response) => {
-      response.json(await service.markAllRead(getAuth(request).userId));
+      const { view } = notificationInboxViewQuerySchema.parse(request.query);
+      response.json(await service.markAllRead(getAuth(request).userId, view));
     }),
   );
   router.post(
     "/:notificationId/read",
     asyncHandler(async (request, response) => {
+      const { view } = notificationInboxViewQuerySchema.parse(request.query);
       response.json(
-        await service.markRead(getAuth(request).userId, String(request.params.notificationId)),
+        await service.markRead(
+          getAuth(request).userId,
+          String(request.params.notificationId),
+          view,
+        ),
       );
     }),
   );
