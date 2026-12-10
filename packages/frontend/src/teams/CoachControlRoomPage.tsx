@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { TeamCapabilityInput, TeamChallengeCreateInput } from "@hooma/contracts";
+import type { TeamCapabilityInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
-import { GameLocationPicker } from "../game-location/GameLocationPicker";
 import { createPitchApi } from "../pitch/api";
+import { TeamChallengeComposer } from "./TeamChallengeComposer";
 
 const CAPABILITIES: readonly TeamCapabilityInput[] = [
   "EDIT_TEAM",
@@ -173,7 +173,7 @@ export function CoachControlRoomPage() {
             <div className="control-room__grid">
               <RosterCard api={api.teams} team={team} onRun={runAction} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />
-              <CreateChallengeCard
+              <TeamChallengeComposer
                 api={api.teams}
                 team={team}
                 managedTeams={teams}
@@ -334,122 +334,6 @@ function AssistantCard({ api, team, onRun }: CardProps) {
   );
 }
 
-function CreateChallengeCard({
-  api,
-  team,
-  managedTeams,
-  opponents,
-  initialOpponentTeamId,
-  pitches,
-  onRun,
-}: CardProps & {
-  managedTeams: ManagedTeam[];
-  opponents: Array<{ id: string; name: string }>;
-  initialOpponentTeamId: string;
-  pitches: PublicPitch[];
-}) {
-  const eligibleOpponents = useMemo(
-    () => opponents.filter((candidate) => candidate.id !== team.id),
-    [opponents, team.id],
-  );
-  const [opponentTeamId, setOpponentTeamId] = useState("");
-
-  useEffect(() => {
-    setOpponentTeamId((current) => {
-      if (
-        initialOpponentTeamId &&
-        eligibleOpponents.some((candidate) => candidate.id === initialOpponentTeamId)
-      ) {
-        return initialOpponentTeamId;
-      }
-      if (current && eligibleOpponents.some((candidate) => candidate.id === current))
-        return current;
-      return "";
-    });
-  }, [eligibleOpponents, initialOpponentTeamId]);
-
-  return (
-    <section className="panel">
-      <h3>Create Challenge</h3>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const data = new FormData(form);
-          const proposedAt = localDateTimeToIso(data.get("proposedAt"));
-          const proposedEndsAt = localDateTimeToIso(data.get("proposedEndsAt"));
-          const placeId = String(data.get("placeId") || "").trim() || null;
-          const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
-          const address = placeId ? null : String(data.get("address") || "").trim() || null;
-          void onRun(
-            async () => {
-              await api.createChallenge({
-                challengerTeamId: team.id,
-                challengedTeamId: String(data.get("challengedTeamId")),
-                format: String(data.get("format")) as TeamChallengeCreateInput["format"],
-                message: String(data.get("message")) || null,
-                proposedAt,
-                proposedEndsAt,
-                placeId,
-                venueName,
-                address,
-              });
-              form.reset();
-            },
-            "Challenge sent.",
-            false,
-          );
-        }}
-      >
-        <label>
-          Opponent Team
-          <select
-            name="challengedTeamId"
-            required
-            value={opponentTeamId}
-            onChange={(event) => setOpponentTeamId(event.target.value)}
-          >
-            <option value="">Choose a Team</option>
-            {eligibleOpponents.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Format
-          <select name="format" defaultValue="FIVE_V_FIVE">
-            <option value="FIVE_V_FIVE">5 v 5</option>
-            <option value="SEVEN_V_SEVEN">7 v 7</option>
-            <option value="ELEVEN_V_ELEVEN">11 v 11</option>
-          </select>
-        </label>
-        <label>
-          Kickoff (optional)
-          <input name="proposedAt" type="datetime-local" />
-        </label>
-        <label>
-          End time (required with kickoff)
-          <input name="proposedEndsAt" type="datetime-local" />
-        </label>
-        <small>Leave both times empty to send an unscheduled challenge.</small>
-        <GameLocationPicker pitches={pitches} />
-        <label>
-          Message
-          <textarea name="message" rows={3} />
-        </label>
-        <button type="submit" data-light-action="challenge">
-          Send challenge
-        </button>
-      </form>
-      {managedTeams.length > 1 ? (
-        <small>Managed Teams cannot challenge themselves; the server enforces that rule.</small>
-      ) : null}
-    </section>
-  );
-}
-
 function ChallengeBoard({
   api,
   incoming,
@@ -561,11 +445,6 @@ function ChallengeRow({
       </div>
     </article>
   );
-}
-
-function localDateTimeToIso(value: FormDataEntryValue | null): string | null {
-  const text = String(value ?? "").trim();
-  return text ? new Date(text).toISOString() : null;
 }
 
 function humanize(value: string) {

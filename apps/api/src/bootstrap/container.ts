@@ -71,6 +71,9 @@ import { TeamIdentityMediaService } from "../modules/teams/application/team-iden
 import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team-identity-image-processor.js";
 import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructure/prisma-team-identity-media.repository.js";
 import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
+import { TeamChallengeReadinessService } from "../modules/teams/application/team-challenge-readiness.service.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
@@ -370,6 +373,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     teamLifecycleRepository,
     platformAdminService,
+    new PrismaTeamChallengeAcceptanceRepository(database),
+    new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
   );
   const teamIdentityMediaService = new TeamIdentityMediaService(

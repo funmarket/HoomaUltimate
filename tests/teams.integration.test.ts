@@ -5,6 +5,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Teams integration tests");
@@ -361,6 +362,19 @@ test("Team lifecycle includes resumable lineup drafts, publish privacy, and scop
       }),
     });
     assert.equal(selfChallenge.status, 400);
+
+    const unreadyChallenge = await fetch(`${base}/api/v1/teams/challenges`, {
+      method: "POST",
+      headers: memberHeaders(founder.cookie),
+      body: JSON.stringify({
+        challengerTeamId: teamOne.id,
+        challengedTeamId: teamTwo.id,
+        format: "FIVE_V_FIVE",
+        message: "Friday?",
+      }),
+    });
+    assert.equal(unreadyChallenge.status, 409, "an unready challenger Team cannot create a Challenge");
+    await makeTeamMatchReady(db, teamOne.id, founder.userId);
 
     const challengeResponse = await fetch(`${base}/api/v1/teams/challenges`, {
       method: "POST",

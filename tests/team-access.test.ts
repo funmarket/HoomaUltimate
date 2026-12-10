@@ -71,9 +71,6 @@ class FakeTeamRepository implements TeamRepository {
   listOutgoing(): Promise<unknown> {
     return Promise.resolve([]);
   }
-  acceptChallenge(): Promise<unknown> {
-    return Promise.resolve({});
-  }
   declineChallenge(): Promise<unknown> {
     return Promise.resolve({});
   }

@@ -687,7 +687,8 @@ Current foundation requirements include:
 - accepted challenge produces/associates one canonical TeamGame;
 - leader coordination appears only under its accepted-match authorization rules;
 - public Game data never leaks private leader conversation.
-- an accepted challenge's saved match opens from Teams Games and from Coach Control `Open` (`/teams/games/:gameId`, `/teams/challenges/:challengeId` resolving to it) for either authorized coaching side; opening or reloading only reads the existing TeamGame, shows both Teams, scheduling (TBA when unscheduled), venue and status, and shows leader coordination only to staff authorized for it. Match-specific lineups, readiness enforcement and unpublished opponent lineups are not part of this surface.
+- an accepted challenge's saved match opens from Teams Games and from Coach Control `Open` (`/teams/games/:gameId`, `/teams/challenges/:challengeId` resolving to it) for either authorized coaching side; opening or reloading only reads the existing TeamGame, shows both Teams, scheduling (TBA when unscheduled), venue and status, and shows leader coordination only to staff authorized for it. Match-specific lineups and unpublished opponent lineups are not part of this surface.
+- Challenge readiness: a Team is match-ready for a format when it has at least five active players and its latest published active lineup for exactly that format fills every starter slot with distinct, currently active players of that Team (guests never count). Both Teams must be ready to create a Challenge and are re-checked in the same transaction as acceptance; if either is no longer ready the Challenge stays pending and no TeamGame is created. Discovery is never filtered by readiness. The composer offers all 5v5–11v11 formats and shows the creator's own readiness reasons but only a ready/not-ready flag for the opponent. A kickoff alone is a valid schedule; an end time requires a kickoff.
 
 ---
 

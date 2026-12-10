@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -10,6 +12,7 @@ if (!databaseUrl) {
 
 const db = getDatabaseClient();
 const repository = new PrismaTeamRepository(db);
+const acceptance = new PrismaTeamChallengeAcceptanceRepository(db);
 
 async function createFixture(label: string) {
   const user = await db.user.create({ data: {} });
@@ -43,6 +46,8 @@ async function createFixture(label: string) {
       createdByUserId: user.id,
     },
   });
+  await makeTeamMatchReady(db, challenger.id, user.id);
+  await makeTeamMatchReady(db, challenged.id, user.id);
   const challenge = await db.teamChallenge.create({
     data: {
       challengerTeamId: challenger.id,
@@ -70,7 +75,7 @@ test("concurrent Team challenge accept and decline cannot produce a declined cha
   const fixture = await createFixture("accept-decline");
   try {
     await Promise.allSettled([
-      repository.acceptChallenge(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id),
       repository.declineChallenge(fixture.challenge.id),
     ]);
 
@@ -93,8 +98,8 @@ test("concurrent Team challenge accepts are idempotent and create exactly one Te
   const fixture = await createFixture("double-accept");
   try {
     const [first, second] = await Promise.all([
-      repository.acceptChallenge(fixture.challenge.id),
-      repository.acceptChallenge(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id),
     ]);
 
     assert.equal(first?.status, "ACCEPTED");
@@ -119,7 +124,7 @@ test("concurrent Team challenge accept and cancel leave one coherent terminal st
   const fixture = await createFixture("accept-cancel");
   try {
     await Promise.allSettled([
-      repository.acceptChallenge(fixture.challenge.id),
+      acceptance.accept(fixture.challenge.id),
       repository.cancelChallenge(fixture.challenge.id),
     ]);
 
@@ -133,6 +138,25 @@ test("concurrent Team challenge accept and cancel leave one coherent terminal st
 
     assert.ok(challenge.status === "ACCEPTED" || challenge.status === "CANCELLED");
     assert.equal(gameCount, challenge.status === "ACCEPTED" ? 1 : 0);
+  } finally {
+    await cleanupFixture(fixture);
+  }
+});
+
+test("accepting while a Team is no longer match-ready leaves the Challenge pending with no game", async () => {
+  const fixture = await createFixture("unready-accept");
+  try {
+    await db.teamLineup.deleteMany({ where: { teamId: fixture.challenged.id } });
+    await assert.rejects(
+      () => acceptance.accept(fixture.challenge.id),
+      (error: { code?: string }) => error.code === "TEAM_CHALLENGE_NOT_READY",
+    );
+    const challenge = await db.teamChallenge.findUniqueOrThrow({
+      where: { id: fixture.challenge.id },
+      select: { status: true },
+    });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(await db.teamGame.count({ where: { challengeId: fixture.challenge.id } }), 0);
   } finally {
     await cleanupFixture(fixture);
   }

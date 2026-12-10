@@ -55,7 +55,6 @@ export interface TeamRepository {
   getChallengeForUser(challengeId: string, userId: string): Promise<unknown | null>;
   listIncoming(userId: string, limit: number): Promise<unknown>;
   listOutgoing(userId: string, limit: number): Promise<unknown>;
-  acceptChallenge(challengeId: string): Promise<unknown>;
   declineChallenge(challengeId: string): Promise<unknown>;
   cancelChallenge(challengeId: string): Promise<unknown>;
   listMessages(challengeId: string): Promise<unknown>;
