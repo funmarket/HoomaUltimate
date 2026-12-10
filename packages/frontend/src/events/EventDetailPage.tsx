@@ -115,12 +115,6 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   useEffect(() => {
     void reloadEvent();
     void reloadParticipation();
-    void eventApi
-      .manage(eventId)
-      .then(() => setCanManage(true))
-      .catch((reason) => {
-        if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
-      });
   }, [eventApi, eventId, playApi, protectedError]);
 
   async function reloadEvent() {
@@ -151,10 +145,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
       const result = await eventApi.myRsvp(eventId);
       setRsvp(activeRsvp(result.rsvp?.status));
       setActions(result.actions);
+      setCanManage(result.actions.canManage);
     } catch (reason) {
       if (reason instanceof HoomaApiError && reason.status === 401) {
         setRsvp(null);
         setActions(null);
+        setCanManage(false);
       } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
     } finally {
       setParticipationLoading(false);

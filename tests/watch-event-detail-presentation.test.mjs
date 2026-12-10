@@ -42,8 +42,9 @@ test("Watch venue photo stays fully visible and centered", () => {
 test("Creator-only Event edit authority remains capability-driven", () => {
   const page = source("packages/frontend/src/events/EventDetailPage.tsx");
 
-  assert.match(page, /eventApi\s*\.manage\(eventId\)/);
-  assert.match(page, /setCanManage\(true\)/);
+  // Authority is computed server-side by the RSVP read; the page issues no separate /manage probe.
+  assert.doesNotMatch(page, /eventApi\s*\.manage\(/);
+  assert.match(page, /setCanManage\(result\.actions\.canManage\)/);
   assert.match(page, /\{canManage \? \(/);
   assert.match(page, /href=\{`\/events\/\$\{event\.id\}\/edit`\}/);
   assert.match(page, />\s*Edit event\s*<\/a>/);
