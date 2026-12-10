@@ -139,6 +139,10 @@
     "./moderation-notification": {
       "types": "./src/moderation-notification.ts",
       "default": "./dist/moderation-notification.js"
+    },
+    "./team-games": {
+      "types": "./src/team-games.ts",
+      "default": "./dist/team-games.js"
     }
   }
 }

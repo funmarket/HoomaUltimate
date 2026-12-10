@@ -2,12 +2,17 @@ import type { Prisma, PrismaClient } from "@hooma/database";
 import { AppError } from "../../../http/errors/app-error.js";
 import { evaluateTeamReadiness } from "../domain/team-challenge-readiness.js";
 import type { TeamChallengeAcceptanceRepository } from "../application/team-challenge-acceptance.repository.js";
+import { snapshotGameSquads } from "./prisma-team-game-snapshot.js";
 import { loadTeamReadinessFacts } from "./prisma-team-challenge-readiness.repository.js";
 
 type ChallengeRow = Prisma.TeamChallengeGetPayload<object>;
 
 async function ensureGame(tx: Prisma.TransactionClient, challenge: ChallengeRow) {
-  await tx.teamGame.upsert({
+  const existed = await tx.teamGame.findUnique({
+    where: { challengeId: challenge.id },
+    select: { id: true },
+  });
+  const game = await tx.teamGame.upsert({
     where: { challengeId: challenge.id },
     create: {
       kind: "CHALLENGE",
@@ -24,6 +29,8 @@ async function ensureGame(tx: Prisma.TransactionClient, challenge: ChallengeRow)
     },
     update: {},
   });
+  // Historical games are never back-filled; only a newly created game is seeded.
+  if (!existed) await snapshotGameSquads(tx, game);
 }
 
 async function assertBothTeamsReady(tx: Prisma.TransactionClient, challenge: ChallengeRow) {
