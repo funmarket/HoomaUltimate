@@ -137,6 +137,14 @@ async function resolveNewMedia(
   return media;
 }
 
+/**
+ * Answered by the Pitch owner at bootstrap: is this entry the Calendar copy of a booked pitch?
+ * Such an entry keeps the reservation's time and place.
+ */
+export interface AthletesReservationEntries {
+  isReservationEntry(entryId: string): Promise<boolean>;
+}
+
 export class AthletesCalendarService {
   constructor(
     private readonly authorization: AthletesContentAuthorizer,
@@ -146,6 +154,7 @@ export class AthletesCalendarService {
     private readonly mediaStorageScope: MediaStorageScope | null,
     private readonly processor: AthletesCalendarMediaProcessor,
     private readonly drivingRoutes?: RoutingProvider,
+    private readonly reservationEntries?: AthletesReservationEntries,
   ) {}
 
   async list(
@@ -419,6 +428,18 @@ export class AthletesCalendarService {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_CANCELLED",
           "Cancelled Athletes Calendar entries cannot be edited",
+        );
+      }
+      const movesReservation =
+        input.startsAt !== undefined ||
+        input.endsAt !== undefined ||
+        input.timezone !== undefined ||
+        input.location !== undefined ||
+        input.meetingPoint !== undefined;
+      if (movesReservation && (await this.reservationEntries?.isReservationEntry(entryId))) {
+        throw new AthletesError(
+          "ATHLETES_CALENDAR_ENTRY_RESERVATION_LOCKED",
+          "This entry follows a booked pitch; its time and place cannot be changed",
         );
       }
       const startsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;

@@ -547,7 +547,8 @@
 }
 
 .pitch-owner-calendar__slot--reserved .status-unpaid,
-.pitch-owner-calendar__slot .status-unpaid {
+.pitch-owner-calendar__slot .status-unpaid,
+.pitch-owner-calendar__slot .status-pending {
   color: var(--app-warning, #ff913d);
 }
 
@@ -566,7 +567,9 @@
   background: color-mix(in srgb, var(--app-text-secondary, #c8c3b8) 8%, var(--app-surface));
 }
 
-.pitch-owner-calendar__slot--reserved-unpaid {
+.pitch-owner-calendar__slot--reserved-unpaid,
+.pitch-owner-calendar__slot--reserved-pending,
+.pitch-owner-calendar__slot--confirmed_free-pending {
   border-color: color-mix(in srgb, var(--app-warning, #ff913d) 55%, transparent);
   background: color-mix(in srgb, var(--app-warning, #ff913d) 8%, var(--app-surface));
 }

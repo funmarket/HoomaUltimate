@@ -133,6 +133,7 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
         slots: [
           {
             status: "RESERVED",
+            awaitingConfirmation: false,
             bookingId: "booking-1",
             startsAt,
             endsAt,

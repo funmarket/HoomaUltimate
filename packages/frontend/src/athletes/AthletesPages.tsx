@@ -1,3 +1,4 @@
+import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
 import { sports, sportLabel } from "./sports";
@@ -277,6 +278,7 @@ function AthletesDetailContent({
   const [username, setUsername] = useState("");
   const [editing, setEditing] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [calendarVersion, setCalendarVersion] = useState(0);
   const founder = detail?.viewerRole === "FOUNDER";
   const canManage = founder || detail?.viewerRole === "MODERATOR";
   const membership = useAthletesMembershipPages(id, Boolean(detail?.viewerRole), canManage);
@@ -485,8 +487,13 @@ function AthletesDetailContent({
       ) : null}
       {detail.viewerRole ? (
         <>
+          <PitchGroupBookingCards
+            targetType="ATHLETES"
+            targetId={id}
+            onPromoted={() => setCalendarVersion((value) => value + 1)}
+          />
           <div className="hooma-lane--content">
-            <AthletesCalendar athletesCommunityId={id} founder={founder} />
+            <AthletesCalendar key={calendarVersion} athletesCommunityId={id} founder={founder} />
           </div>
           <div className="hooma-lane--content">
             <AthletesPhotoBoard

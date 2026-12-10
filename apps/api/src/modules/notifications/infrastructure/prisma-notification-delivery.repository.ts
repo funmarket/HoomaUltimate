@@ -7,8 +7,12 @@ import {
   moderationNotificationRequestedSchema,
 } from "@hooma/contracts/moderation-notification";
 import {
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  PITCH_BOOKING_CREATED_TOPIC,
+  PITCH_BOOKING_NO_SHOW_TOPIC,
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
@@ -20,8 +24,12 @@ const replayTopics = [
 ];
 const observedTopics = [
   ...replayTopics,
+  PITCH_BOOKING_CREATED_TOPIC,
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  PITCH_BOOKING_NO_SHOW_TOPIC,
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 ];
 const eventMetadata = { id: true, topic: true, attempts: true, createdAt: true } as const;
