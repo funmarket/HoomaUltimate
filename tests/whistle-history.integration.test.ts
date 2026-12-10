@@ -5,7 +5,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
-import { nextUtcMidnight } from "../apps/api/src/modules/whistle/application/whistle.service.js";
+import { nextLocalMidnight } from "@hooma/domain/time";
 
 const databaseUrl = process.env.DATABASE_URL;
 const redisUrl = process.env.REDIS_URL;
@@ -138,7 +138,7 @@ test("Whistle history pages older active rows without extending the UTC-day boun
     }
 
     const now = new Date();
-    const expiresAt = nextUtcMidnight(now);
+    const expiresAt = nextLocalMidnight(now, "UTC");
     const ttlMs = expiresAt.getTime() - now.getTime();
     const rows = Array.from({ length: 105 }, (_, index) => {
       const id = `history-${suffix}-${String(index).padStart(3, "0")}`;

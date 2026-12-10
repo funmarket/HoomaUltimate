@@ -16,7 +16,7 @@ import type { CommunityCoachAuthorizer } from "../../communities/application/com
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
 import { EventError } from "../domain/event-error.js";
-import { eventCheckInOpensAt } from "../domain/event-policy.js";
+import { eventCheckInOpensAt, eventNoShowWindow } from "../domain/event-policy.js";
 import type {
   EventAccessRecord,
   EventOpenPlayListInput,
@@ -571,6 +571,61 @@ export class EventService {
     if (!message)
       throw new EventError("EVENT_CHAT_FORBIDDEN", "Active RSVP and open chat window required");
     return message;
+  }
+
+  /** Organiser view of who came: the roster with attendance state and the no-show reporting window. */
+  async attendance(userId: string, eventId: string) {
+    const access = await this.requireNoShowManage(userId, eventId);
+    const window = eventNoShowWindow(access.startsAt, access.endsAt);
+    const now = new Date();
+    return {
+      window: {
+        opensAt: window.opensAt.toISOString(),
+        closesAt: window.closesAt.toISOString(),
+        open: now >= window.opensAt && now <= window.closesAt,
+      },
+      players: await this.repository.attendanceRoster(eventId),
+    };
+  }
+
+  /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */
+  async markNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNoShowWindowOpen(access);
+    const outcome = await this.repository.markNoShow(eventId, targetUserId);
+    if (outcome === "ATTENDED")
+      throw new EventError("RSVP_ALREADY_ATTENDED", "An attended player cannot be a no-show");
+    if (outcome === "NOT_ELIGIBLE")
+      throw new EventError(
+        "EVENT_NO_SHOW_NOT_ELIGIBLE",
+        "Only a confirmed player can be recorded as a no-show",
+      );
+  }
+
+  /** Corrects a mistaken no-show within the same reporting window. */
+  async clearNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNoShowWindowOpen(access);
+    const outcome = await this.repository.clearNoShow(eventId, targetUserId);
+    if (outcome === "NOT_MARKED")
+      throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "This player is not marked as a no-show");
+  }
+
+  private async requireNoShowManage(userId: string, eventId: string) {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "PLAY" || access.status === "CANCELLED")
+      throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "Attendance applies to played Play games");
+    return access;
+  }
+
+  private requireNoShowWindowOpen(access: EventAccessRecord): void {
+    const window = eventNoShowWindow(access.startsAt, access.endsAt);
+    const now = new Date();
+    if (now < window.opensAt || now > window.closesAt)
+      throw new EventError(
+        "EVENT_NO_SHOW_WINDOW_CLOSED",
+        "No-shows can be recorded from the end of the game until 24 hours later",
+      );
   }
 
   private async canManage(userId: string, access: EventAccessRecord): Promise<boolean> {

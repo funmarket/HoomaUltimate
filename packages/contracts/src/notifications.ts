@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { moderationNotificationTypeSchema } from "./moderation-notification.js";
+
+export const notificationListQuerySchema = z.object({
+  category: z.enum(["whistle", "bookings", "moderation", "security"]).optional(),
+  unread: z.enum(["true", "false"]).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+
+export const userNotificationTypeSchema = z.enum([
+  "DIRECT_USER_WHISTLE",
+  "RIDE_WHISTLE",
+  ...moderationNotificationTypeSchema.options,
+  "PASSWORD_RECOVERY",
+  "PITCH_BOOKING_CREATED",
+  "PITCH_BOOKING_CANCELLED",
+  "PITCH_BOOKING_PAYMENT_CONFIRMED",
+  "PITCH_SLOT_AVAILABLE",
+]);
+
+export const userNotificationContextSchema = z.enum([
+  "COMMUNITY",
+  "EVENT",
+  "ATHLETES",
+  "TEAM",
+  "RIDE",
+  "RIDE_REQUEST_RESPONSE",
+  "ULTRAS",
+  "GAMER_SQUAD",
+  "GAMER_DIRECT",
+  "USER_DIRECT",
+  "PITCH_BOOKING",
+  "PITCH_AVAILABILITY",
+]);
+
+export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
+export type UserNotificationContextType = z.infer<typeof userNotificationContextSchema>;
+
+function notificationDestination(type: UserNotificationType) {
+  switch (type) {
+    case "PITCH_BOOKING_CREATED":
+    case "PITCH_BOOKING_CANCELLED":
+    case "PITCH_BOOKING_PAYMENT_CONFIRMED":
+      return { context: "PITCH_BOOKING", prefix: "/pitch/bookings/" } as const;
+    case "PITCH_SLOT_AVAILABLE":
+      return { context: "PITCH_AVAILABILITY", prefix: "/pitch/" } as const;
+    default:
+      return null;
+  }
+}
+
+function isDestinationId(id: string) {
+  return id.length > 0 && !/[^A-Za-z0-9_-]/.test(id);
+}
+
+export function notificationActionHref(
+  type: UserNotificationType,
+  context: UserNotificationContextType,
+  id: string,
+): string | null {
+  const destination = notificationDestination(type);
+  if (!destination || destination.context !== context || !isDestinationId(id)) return null;
+  return destination.prefix + id;
+}
+
+const idSchema = z.string().min(1);
+const dateSchema = z.string().datetime();
+
+export const userNotificationItemSchema = z
+  .object({
+    id: idSchema,
+    type: userNotificationTypeSchema,
+    recipientUserId: idSchema.optional(),
+    actorUserId: idSchema.nullable().default(null),
+    contextType: userNotificationContextSchema.optional(),
+    contextId: idSchema.optional(),
+    sanctionId: idSchema.nullable().optional(),
+    actionHref: z.string().nullable().default(null),
+    strikeNumber: z.number().int().positive().nullable().default(null),
+    expiresAt: dateSchema.nullable().default(null),
+    createdAt: dateSchema,
+    readAt: dateSchema.nullable(),
+  })
+  .refine((item) => {
+    if (
+      (item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE") &&
+      item.contextId !== undefined
+    )
+      return false;
+    if (item.actionHref === null) return true;
+    const destination = notificationDestination(item.type);
+    if (!destination || !item.actionHref.startsWith(destination.prefix)) return false;
+    if (item.contextType !== undefined && item.contextType !== destination.context) return false;
+    const id = item.actionHref.slice(destination.prefix.length);
+    return isDestinationId(id) && (item.contextId === undefined || item.contextId === id);
+  }, "Invalid notification destination or private context");
+
+const unreadCountSchema = z.number().int().nonnegative();
+
+export const userNotificationPageSchema = z.object({
+  unreadCount: unreadCountSchema,
+  items: z.array(userNotificationItemSchema),
+  nextCursor: z.string().min(1).max(512).optional(),
+});
+
+export const notificationReadSchema = z.object({ ok: z.literal(true) });
+export const notificationReadAllSchema = z.object({ unreadCount: unreadCountSchema });
+
+export type UserNotificationItem = Readonly<z.infer<typeof userNotificationItemSchema>>;
+export type UserNotificationPage = Readonly<
+  Omit<z.infer<typeof userNotificationPageSchema>, "items"> & {
+    items: readonly UserNotificationItem[];
+  }
+>;

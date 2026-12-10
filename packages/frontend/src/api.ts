@@ -1,3 +1,11 @@
+import {
+  notificationReadAllSchema,
+  notificationReadSchema,
+  userNotificationPageSchema,
+  type NotificationListQuery,
+} from "@hooma/contracts/notifications";
+import { whistleNotificationActionSchema } from "@hooma/contracts/whistle";
+import type { WhistleBoardPage, WhistleBoardQuery } from "@hooma/contracts/whistle";
 import { createAthletesApi } from "./athletes/api";
 import { createPageBannerApi } from "./page-banner/api";
 import type { AthletesPublicDetail, AthletesPublicSummary } from "@hooma/contracts/athletes";
@@ -28,7 +36,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { request, requestBinary, requestBlob, type HoomaTransport } from "./http";
+import { HoomaApiError, request, requestBinary, requestBlob, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -109,6 +117,7 @@ export type WhistleListItem = {
   };
 };
 export type WhistleList = {
+  serverNow?: string;
   items: WhistleListItem[];
   remainingToday: number;
   resetsAt: string;
@@ -239,34 +248,18 @@ export type PlatformAdminOverview = {
   activePlatformAdmins: number;
   auditEntries: number;
 };
-export type UserNotificationItem = {
-  readonly id: string;
-  readonly type:
-    | "DIRECT_USER_WHISTLE"
-    | "RIDE_WHISTLE"
-    | "MODERATION_YELLOW_CARD"
-    | "MODERATION_SECOND_YELLOW_CARD"
-    | "MODERATION_RED_CARD_BAN"
-    | "MODERATION_TEMPORARY_BAN"
-    | "MODERATION_READ_ONLY"
-    | "MODERATION_ACCOUNT_DISABLED"
-    | "MODERATION_SANCTION_CLEARED"
-    | "PASSWORD_RECOVERY"
-    | "PITCH_BOOKING_CREATED"
-    | "PITCH_BOOKING_CANCELLED"
-    | "PITCH_BOOKING_PAYMENT_CONFIRMED"
-    | "PITCH_SLOT_AVAILABLE";
-  readonly actionHref: string | null;
-  readonly actorUserId: string | null;
-  readonly strikeNumber: number | null;
-  readonly expiresAt: string | null;
-  readonly createdAt: string;
-  readonly readAt: string | null;
-};
-export type UserNotificationPage = {
-  readonly unreadCount: number;
-  readonly items: readonly UserNotificationItem[];
-};
+export type { UserNotificationItem, UserNotificationPage } from "@hooma/contracts/notifications";
+
+function parseNotificationResponse<T>(
+  schema: { safeParse(body: unknown): { success: true; data: T } | { success: false } },
+  body: unknown,
+): T {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    throw new HoomaApiError("Invalid notification response. Please try again.", 502);
+  }
+  return parsed.data;
+}
 
 function publicListPath(filters: TeamListFilters = {}): string {
   const params = new URLSearchParams();
@@ -430,6 +423,31 @@ export function createHoomaApi(transport: HoomaTransport) {
       ),
   };
   const whistles = {
+    board(query: WhistleBoardQuery, signal?: AbortSignal) {
+      const params = new URLSearchParams();
+      if (query.category) params.set("category", query.category);
+      if (query.cursor) params.set("cursor", query.cursor);
+      if (query.search) params.set("search", query.search);
+      return request<WhistleBoardPage>(
+        transport,
+        `/api/v1/whistles/board?${params}`,
+        signal ? { signal } : undefined,
+      );
+    },
+    boardConversation(activityId: string, cursor?: string) {
+      const params = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      return request<WhistleList>(
+        transport,
+        `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}${params}`,
+      );
+    },
+    sendBoardWhistle(activityId: string, body: string) {
+      return request<{ whistle: WhistleListItem; remainingToday: number; resetsAt: string }>(
+        transport,
+        `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}`,
+        { method: "POST", body: JSON.stringify({ body }) },
+      );
+    },
     community: (communityId: string, cursor?: string) =>
       request<WhistleList>(
         transport,
@@ -473,14 +491,14 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
-    sendToRide: (rideRequestId: string, body: string) =>
+    sendToRide: (rideRequestId: string, body: string, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/contexts/RIDE/${encodeURIComponent(rideRequestId)}`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, notificationId }),
       }),
     rideParticipation: (participationId: string, cursor?: string) =>
       request<WhistleList>(
@@ -498,7 +516,7 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
-    sendToRideRequestResponse: (responseId: string, body: string) =>
+    sendToRideRequestResponse: (responseId: string, body: string, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
@@ -506,7 +524,7 @@ export function createHoomaApi(transport: HoomaTransport) {
       }>(
         transport,
         `/api/v1/whistles/contexts/RIDE_REQUEST_RESPONSE/${encodeURIComponent(responseId)}`,
-        { method: "POST", body: JSON.stringify({ body }) },
+        { method: "POST", body: JSON.stringify({ body, notificationId }) },
       ),
     sendToRideParticipation: (participationId: string, body: string) =>
       request<{
@@ -521,12 +539,44 @@ export function createHoomaApi(transport: HoomaTransport) {
   };
 
   const notifications = {
-    list: () => request<UserNotificationPage>(transport, "/api/v1/notifications"),
-    markRead: (notificationId: string) =>
-      request<{ ok: true }>(
+    async list(query: NotificationListQuery = {}) {
+      const search = new URLSearchParams();
+      if (query.category) search.set("category", query.category);
+      if (query.unread) search.set("unread", query.unread);
+      if (query.cursor) search.set("cursor", query.cursor);
+      const suffix = search.size ? `?${search}` : "";
+      return parseNotificationResponse(
+        userNotificationPageSchema,
+        await request<unknown>(transport, `/api/v1/notifications${suffix}`),
+      );
+    },
+    markAllRead: async () =>
+      parseNotificationResponse(
+        notificationReadAllSchema,
+        await request<unknown>(transport, "/api/v1/notifications/read-all", { method: "POST" }),
+      ),
+    listWhistleConversation: (notificationId: string, cursor?: string) =>
+      request<WhistleList>(
         transport,
-        `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
-        { method: "POST" },
+        `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      ),
+    resolveWhistleAction: async (notificationId: string, signal?: AbortSignal) =>
+      parseNotificationResponse(
+        whistleNotificationActionSchema,
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle-action`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    markRead: async (notificationId: string) =>
+      parseNotificationResponse(
+        notificationReadSchema,
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+          { method: "POST" },
+        ),
       ),
   };
 

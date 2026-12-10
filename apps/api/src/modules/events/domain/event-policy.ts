@@ -12,6 +12,17 @@ export function eventChatWindow(
   };
 }
 
+/** Organisers may record a no-show for 24 hours after the game ends (start when no end is set). */
+export const EVENT_NO_SHOW_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function eventNoShowWindow(
+  startsAt: Date,
+  endsAt: Date | null,
+): { opensAt: Date; closesAt: Date } {
+  const opensAt = endsAt ?? startsAt;
+  return { opensAt, closesAt: new Date(opensAt.getTime() + EVENT_NO_SHOW_WINDOW_MS) };
+}
+
 export function eventCheckInOpensAt(startsAt: Date): Date {
   return new Date(startsAt.getTime() - EVENT_CHECK_IN_OPEN_BEFORE_MS);
 }
