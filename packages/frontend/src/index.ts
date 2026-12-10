@@ -59,6 +59,7 @@ export * from "./events/PlayPage";
 export * from "./events/CreateEventPage";
 export * from "./events/EditEventPage";
 export * from "./events/EventDetailPage";
+export * from "./events/EventSharedGamePage";
 export * from "./events/FormationBuilderPage";
 export * from "./events/EventChatPage";
 export * from "./events/CheckInPage";
