@@ -1,3 +1,5 @@
+import { teamCapabilityTeamFilters } from "@hooma/database";
+import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import { publicTeamWhere } from "./public-team-visibility.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { TEAM_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/teams";
@@ -428,13 +430,21 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async removePlayer(teamId: string, targetUserId: string): Promise<number> {
-    return (
-      await this.db.teamPlayer.updateMany({
+  async removePlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      const result = await tx.teamPlayer.updateMany({
         where: { teamId, userId: targetUserId, leftAt: null },
         data: { leftAt: new Date(), active: false },
-      })
-    ).count;
+      });
+      if (result.count)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_MEMBERSHIP_REMOVED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
+      return result.count;
+    });
   }
 
   async assignAssistant(
@@ -554,24 +564,32 @@ export class PrismaTeamRepository implements TeamRepository {
   }
 
   createChallenge(userId: string, input: TeamChallengeCreateInput) {
-    return this.db.teamChallenge.create({
-      data: {
-        challengerTeamId: input.challengerTeamId,
-        challengedTeamId: input.challengedTeamId,
-        format: input.format,
-        proposedAt: input.proposedAt ? new Date(input.proposedAt) : null,
-        proposedEndsAt: input.proposedEndsAt ? new Date(input.proposedEndsAt) : null,
-        placeId: input.placeId ?? null,
-        venueName: input.placeId ? null : (input.venueName ?? null),
-        address: input.placeId ? null : (input.address ?? null),
-        createdByUserId: userId,
-        ...(input.message !== undefined ? { message: input.message } : {}),
-      },
-      include: {
-        challengerTeam: { select: challengeTeamSelect },
-        challengedTeam: { select: challengeTeamSelect },
-        place: { select: gamePlaceSelect },
-      },
+    return this.db.$transaction(async (tx) => {
+      const challenge = await tx.teamChallenge.create({
+        data: {
+          challengerTeamId: input.challengerTeamId,
+          challengedTeamId: input.challengedTeamId,
+          format: input.format,
+          proposedAt: input.proposedAt ? new Date(input.proposedAt) : null,
+          proposedEndsAt: input.proposedEndsAt ? new Date(input.proposedEndsAt) : null,
+          placeId: input.placeId ?? null,
+          venueName: input.placeId ? null : (input.venueName ?? null),
+          address: input.placeId ? null : (input.address ?? null),
+          createdByUserId: userId,
+          ...(input.message !== undefined ? { message: input.message } : {}),
+        },
+        include: {
+          challengerTeam: { select: challengeTeamSelect },
+          challengedTeam: { select: challengeTeamSelect },
+          place: { select: gamePlaceSelect },
+        },
+      });
+      await enqueueTeamActivityNotice(tx, {
+        type: "TEAM_CHALLENGE_RECEIVED",
+        referenceId: challenge.id,
+        actorUserId: userId,
+      });
+      return challenge;
     });
   }
 
@@ -632,16 +650,21 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async declineChallenge(challengeId: string) {
-    const transitioned = await this.db.teamChallenge.updateMany({
-      where: { id: challengeId, status: "PENDING" },
-      data: { status: "DECLINED" },
+  async declineChallenge(challengeId: string, actorUserId: string) {
+    return this.db.$transaction(async (tx) => {
+      const transitioned = await tx.teamChallenge.updateMany({
+        where: { id: challengeId, status: "PENDING" },
+        data: { status: "DECLINED" },
+      });
+      const current = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
+      if (transitioned.count === 1)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_CHALLENGE_DECLINED",
+          referenceId: challengeId,
+          actorUserId,
+        });
+      return current?.status === "DECLINED" ? current : null;
     });
-    if (transitioned.count === 1) {
-      return this.db.teamChallenge.findUnique({ where: { id: challengeId } });
-    }
-    const current = await this.db.teamChallenge.findUnique({ where: { id: challengeId } });
-    return current?.status === "DECLINED" ? current : null;
   }
 
   async cancelChallenge(challengeId: string) {
@@ -722,20 +745,7 @@ export class PrismaTeamRepository implements TeamRepository {
     userId: string,
     capability: TeamCapabilityInput,
   ): Prisma.TeamWhereInput[] {
-    return [
-      { responsibilities: { some: { userId, role: "COACH", revokedAt: null } } },
-      {
-        AND: [
-          { responsibilities: { some: { userId, role: "ASSISTANT", revokedAt: null } } },
-          { capabilityGrants: { some: { userId, capability, revokedAt: null } } },
-        ],
-      },
-      {
-        community: {
-          memberships: { some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } } },
-        },
-      },
-    ];
+    return teamCapabilityTeamFilters(userId, capability);
   }
 
   private challengeViewFilters(userId: string): Prisma.TeamChallengeWhereInput[] {

@@ -1355,6 +1355,10 @@ For `USER_DIRECT`:
 
 ## 21.6 Notifications
 
+Product Owner decision (10 December 2026): all existing notification types are essential and remain enabled. Inbox category filters organize displayed notices. Optional-delivery preferences, notification-disable switches and preference tables are not authorized at this stage.
+
+Teams challenge creation notifies current challenged-Team holders of RESPOND_TO_CHALLENGE; acceptance and decline notify current challenger-Team holders of CREATE_CHALLENGE. Teams membership removal notifies only the removed player. Authors never receive their own notices. Metadata-only intent commits with the real business transition in the canonical Outbox, delivery revalidates eligibility in bounded pages without audience truncation, and retries preserve read state. Challenge links use the existing authorized challenge route; a removal notice links to Teams home without granting access to the former Team. These additive types are exposed from inbox view 8 while released views remain fixed.
+
 The shared Web/Telegram inbox uses one typed list, read and action response contract. The client
 validates responses before applying unread state or opening an allowlisted destination.
 Whistle notices omit the conversation identifier from the

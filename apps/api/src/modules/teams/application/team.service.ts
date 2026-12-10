@@ -177,7 +177,7 @@ export class TeamService {
         "Transfer Coach responsibility before removing this player",
       );
     }
-    await this.repository.removePlayer(teamId, targetUserId);
+    await this.repository.removePlayer(teamId, targetUserId, userId);
     return { ok: true };
   }
 
@@ -454,8 +454,8 @@ export class TeamService {
     }
     const updated =
       nextStatus === "ACCEPTED"
-        ? await this.acceptance.accept(challengeId)
-        : await this.repository.declineChallenge(challengeId);
+        ? await this.acceptance.accept(challengeId, userId)
+        : await this.repository.declineChallenge(challengeId, userId);
     if (!updated) {
       throw new AppError(
         409,

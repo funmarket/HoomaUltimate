@@ -41,7 +41,7 @@ export interface TeamRepository {
   create(userId: string, input: TeamCreateInput): Promise<unknown>;
   update(teamId: string, input: TeamUpdateInput): Promise<unknown>;
   addPlayer(teamId: string, targetUserId: string): Promise<unknown>;
-  removePlayer(teamId: string, targetUserId: string): Promise<number>;
+  removePlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<number>;
   assignAssistant(
     teamId: string,
     targetUserId: string,
@@ -57,7 +57,7 @@ export interface TeamRepository {
   getChallengeForUser(challengeId: string, userId: string): Promise<unknown | null>;
   listIncoming(userId: string, limit: number): Promise<unknown>;
   listOutgoing(userId: string, limit: number): Promise<unknown>;
-  declineChallenge(challengeId: string): Promise<unknown>;
+  declineChallenge(challengeId: string, actorUserId: string): Promise<unknown>;
   cancelChallenge(challengeId: string): Promise<unknown>;
   listMessages(challengeId: string): Promise<unknown>;
   createMessage(challengeId: string, userId: string, body: string): Promise<unknown>;

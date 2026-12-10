@@ -102,7 +102,7 @@ test("confirmed TeamGame keeps canonical timing and optional location through it
       message: "Canonical timing and Pitch regression",
     });
 
-    await acceptance.accept(challenge.id);
+    await acceptance.accept(challenge.id, challenge.createdByUserId);
 
     const game = await db.teamGame.findUniqueOrThrow({ where: { challengeId: challenge.id } });
     assert.equal(game.status, "CONFIRMED");
@@ -131,7 +131,7 @@ test("confirmed TeamGame keeps canonical timing and optional location through it
       address: "7 Local Street",
       message: "Manual game location regression",
     });
-    await acceptance.accept(manualChallenge.id);
+    await acceptance.accept(manualChallenge.id, manualChallenge.createdByUserId);
     const manualGame = await db.teamGame.findUniqueOrThrow({
       where: { challengeId: manualChallenge.id },
     });
