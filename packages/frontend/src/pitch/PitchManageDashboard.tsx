@@ -178,7 +178,7 @@ export function PitchManageDashboard({ management, activeFieldCount, queue, onOp
             >
               {waitingLabel}
             </span>
-          ) : queue.loaded && !queue.error ? (
+          ) : queue.loaded && queue.complete && !queue.error ? (
             <CheckCircleIcon size={18} className="pitch-manage-needs__done" />
           ) : null}
         </button>

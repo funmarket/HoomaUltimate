@@ -26,7 +26,7 @@ export function pitchManageHref(placeId: string, section?: PitchManageSection): 
 
 /** Marks a section entry the dashboard pushed, so returning is a real history step back. */
 interface SectionState {
-  readonly pitchManageFromDashboard?: true;
+  readonly pitchManageFromDashboard?: boolean;
 }
 
 /**
@@ -51,7 +51,11 @@ export function usePitchManageSection(placeId: string) {
       if (next) {
         navigate(pitchManageHref(placeId, next), {
           replace: section !== null,
-          state: { pitchManageFromDashboard: true } satisfies SectionState,
+          // Switching keeps the entry's origin: only a section the dashboard opened has a
+          // dashboard entry behind it.
+          state: {
+            pitchManageFromDashboard: section === null || pushedByDashboard,
+          } satisfies SectionState,
         });
       } else if (pushedByDashboard) {
         navigate(-1);

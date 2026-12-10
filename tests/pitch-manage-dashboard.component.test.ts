@@ -370,3 +370,38 @@ test("opening and leaving a section keeps one dashboard entry in history", async
     assert.equal(window.history.length, before);
   });
 });
+
+test("an incomplete read shows no completion check and a deep-linked section stays unmarked after switching", async () => {
+  await withDashboard(
+    { bookingPages: (cursor) => ({ items: [], next: String(Number(cursor ?? 0) + 1) }) },
+    async ({ testing, view }) => {
+      await testing.waitFor(() =>
+        assert.ok(view.getByText("None waiting in the latest 500 reservations")),
+      );
+      assert.equal(view.container.querySelector(".pitch-manage-needs__done"), null);
+    },
+  );
+  await withDashboard({}, async ({ testing, view }) => {
+    await testing.waitFor(() =>
+      assert.ok(view.container.querySelector(".pitch-manage-needs__done")),
+    );
+  });
+  await withDashboard({ search: "&section=setup" }, async ({ testing, view }) => {
+    await testing.waitFor(() => assert.ok(view.getAllByText(/Setup checklist/).length));
+    const row = () => view.container.querySelector<HTMLElement>('a[href$="section=pricing"]');
+    await testing.waitFor(() => assert.ok(row()));
+    testing.fireEvent.click(row()!);
+    await testing.waitFor(() =>
+      assert.equal(window.location.search.includes("section=pricing"), true),
+    );
+    assert.equal(
+      (window.history.state as { usr?: { pitchManageFromDashboard?: boolean } }).usr
+        ?.pitchManageFromDashboard,
+      false,
+    );
+    const before = window.history.length;
+    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
+    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    assert.equal(window.history.length, before);
+  });
+});

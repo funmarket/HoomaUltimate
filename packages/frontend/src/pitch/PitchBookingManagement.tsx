@@ -89,7 +89,11 @@ export function PitchBookingManagement({
               {items.pending.map(renderItem)}
             </>
           ) : (
-            <p className="muted">Nothing is waiting for confirmation.</p>
+            <p className="muted">
+              {complete
+                ? "Nothing is waiting for confirmation."
+                : "None waiting in the latest 500 reservations."}
+            </p>
           )}
           {items.rest.length ? <h4>All reservations</h4> : null}
           {items.rest.map(renderItem)}
