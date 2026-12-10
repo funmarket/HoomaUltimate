@@ -228,7 +228,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <article className="pitch-info-card--wide pitch-contact-card">
             <div className="pitch-contact-card__address">
               <div className="pitch-contact-card__label">
-                <PinIcon size={30} />
+                <PinIcon size={28} />
                 <span>Address</span>
               </div>
               <strong dir="auto">{place.address}</strong>
@@ -246,7 +246,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                <PinIcon size={26} />
+                <PinIcon size={24} />
                 <span>{place.houma || "View on map"}</span>
               </a>
             </div>
@@ -256,7 +256,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                 href={`tel:${place.phone}`}
                 aria-label={`Call ${place.phone}`}
               >
-                <PhoneIcon size={30} />
+                <PhoneIcon size={26} />
                 <span>{place.phone}</span>
               </a>
             ) : null}

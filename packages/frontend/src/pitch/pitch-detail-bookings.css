@@ -157,23 +157,24 @@
 
 .pitch-info-grid .pitch-contact-card {
   gap: 0;
-  padding: 20px;
+  padding: 18px 20px 20px;
   border-radius: 24px;
 }
 
 .pitch-contact-card__address {
   display: grid;
-  gap: 12px;
-  padding-bottom: 18px;
+  gap: 8px;
+  padding-bottom: 14px;
 }
 
 .pitch-contact-card__label {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   color: var(--app-lime);
-  font-size: clamp(1.3rem, 5.5vw, 1.7rem);
-  font-weight: 900;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .pitch-contact-card__label svg {
@@ -183,17 +184,17 @@
 
 .pitch-info-grid .pitch-contact-card__address strong {
   color: var(--app-text-strong);
-  font-size: clamp(1.15rem, 5vw, 1.4rem);
-  font-weight: 700;
-  line-height: 1.6;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.5;
   white-space: normal;
 }
 
 .pitch-contact-card__houma {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-block: 18px;
+  gap: 12px;
+  padding-block: 14px;
   border-block: 1px solid var(--app-line);
 }
 
@@ -205,23 +206,22 @@
 .pitch-contact-card__houma-label {
   flex: none;
   color: var(--app-lime);
-  font-size: clamp(1.1rem, 4.6vw, 1.4rem);
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  font-size: 1.05rem;
+  font-weight: 800;
 }
 
 .pitch-contact-card__pill {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  min-height: 56px;
-  padding: 8px 18px;
-  border: 2px solid var(--app-gold);
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--app-gold);
   border-radius: 999px;
   color: var(--app-text-strong);
-  font-size: clamp(1.05rem, 4.6vw, 1.3rem);
-  font-weight: 800;
+  font-size: 1.05rem;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -230,21 +230,26 @@
   justify-content: center;
 }
 
+.pitch-contact-card__pill--map svg {
+  flex: none;
+}
+
 .pitch-contact-card__pill--map span {
   overflow-wrap: anywhere;
 }
 
 .pitch-contact-card__pill--phone {
-  min-height: 64px;
-  margin-top: 18px;
-  border-color: var(--app-lime);
-  font-size: clamp(1.3rem, 6vw, 1.7rem);
-  letter-spacing: 0.02em;
+  min-height: 52px;
+  margin-top: 14px;
+  padding-inline: 16px;
+  border: 2px solid var(--app-lime);
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 
 .pitch-contact-card__pill--phone svg {
   flex: none;
-  padding-inline-end: 14px;
+  padding-inline-end: 12px;
   border-inline-end: 1px solid var(--app-line);
   box-sizing: content-box;
   color: var(--app-lime);
