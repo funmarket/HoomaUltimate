@@ -1,9 +1,11 @@
-import type { NotificationListQuery } from "@hooma/contracts/notifications";
-import type {
-  WhistleBoardPage,
-  WhistleBoardQuery,
-  WhistleNotificationAction,
-} from "@hooma/contracts/whistle";
+import {
+  notificationReadAllSchema,
+  notificationReadSchema,
+  userNotificationPageSchema,
+  type NotificationListQuery,
+} from "@hooma/contracts/notifications";
+import { whistleNotificationActionSchema } from "@hooma/contracts/whistle";
+import type { WhistleBoardPage, WhistleBoardQuery } from "@hooma/contracts/whistle";
 import { createAthletesApi } from "./athletes/api";
 import { createPageBannerApi } from "./page-banner/api";
 import type { AthletesPublicDetail, AthletesPublicSummary } from "@hooma/contracts/athletes";
@@ -34,7 +36,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { request, requestBinary, type HoomaTransport } from "./http";
+import { HoomaApiError, request, requestBinary, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -246,39 +248,18 @@ export type PlatformAdminOverview = {
   activePlatformAdmins: number;
   auditEntries: number;
 };
-export type UserNotificationItem = {
-  readonly id: string;
-  readonly type:
-    | "DIRECT_USER_WHISTLE"
-    | "RIDE_WHISTLE"
-    | "MODERATION_YELLOW_CARD"
-    | "MODERATION_SECOND_YELLOW_CARD"
-    | "MODERATION_RED_CARD_BAN"
-    | "MODERATION_TEMPORARY_BAN"
-    | "MODERATION_READ_ONLY"
-    | "MODERATION_ACCOUNT_DISABLED"
-    | "MODERATION_SANCTION_CLEARED"
-    | "PASSWORD_RECOVERY"
-    | "PITCH_BOOKING_CREATED"
-    | "PITCH_BOOKING_CANCELLED"
-    | "PITCH_BOOKING_PAYMENT_CONFIRMED"
-    | "PITCH_BOOKING_CONFIRMED"
-    | "PITCH_BOOKING_NO_SHOW"
-    | "PITCH_SLOT_AVAILABLE"
-    | "EVENT_CANCELLED_PITCH_BOOKING"
-    | "PITCH_GAME_SHARED";
-  readonly actionHref: string | null;
-  readonly actorUserId: string | null;
-  readonly strikeNumber: number | null;
-  readonly expiresAt: string | null;
-  readonly createdAt: string;
-  readonly readAt: string | null;
-};
-export type UserNotificationPage = {
-  readonly unreadCount: number;
-  readonly items: readonly UserNotificationItem[];
-  readonly nextCursor?: string;
-};
+export type { UserNotificationItem, UserNotificationPage } from "@hooma/contracts/notifications";
+
+function parseNotificationResponse<T>(
+  schema: { safeParse(body: unknown): { success: true; data: T } | { success: false } },
+  body: unknown,
+): T {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    throw new HoomaApiError("Invalid notification response. Please try again.", 502);
+  }
+  return parsed.data;
+}
 
 function publicListPath(filters: TeamListFilters = {}): string {
   const params = new URLSearchParams();
@@ -558,34 +539,44 @@ export function createHoomaApi(transport: HoomaTransport) {
   };
 
   const notifications = {
-    list(query: NotificationListQuery = {}) {
+    async list(query: NotificationListQuery = {}) {
       const search = new URLSearchParams();
       if (query.category) search.set("category", query.category);
       if (query.unread) search.set("unread", query.unread);
       if (query.cursor) search.set("cursor", query.cursor);
       const suffix = search.size ? `?${search}` : "";
-      return request<UserNotificationPage>(transport, `/api/v1/notifications${suffix}`);
+      return parseNotificationResponse(
+        userNotificationPageSchema,
+        await request<unknown>(transport, `/api/v1/notifications${suffix}`),
+      );
     },
-    markAllRead: () =>
-      request<{ unreadCount: number }>(transport, "/api/v1/notifications/read-all", {
-        method: "POST",
-      }),
+    markAllRead: async () =>
+      parseNotificationResponse(
+        notificationReadAllSchema,
+        await request<unknown>(transport, "/api/v1/notifications/read-all", { method: "POST" }),
+      ),
     listWhistleConversation: (notificationId: string, cursor?: string) =>
       request<WhistleList>(
         transport,
         `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
       ),
-    resolveWhistleAction: (notificationId: string, signal?: AbortSignal) =>
-      request<WhistleNotificationAction>(
-        transport,
-        `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle-action`,
-        signal ? { signal } : undefined,
+    resolveWhistleAction: async (notificationId: string, signal?: AbortSignal) =>
+      parseNotificationResponse(
+        whistleNotificationActionSchema,
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/whistle-action`,
+          signal ? { signal } : undefined,
+        ),
       ),
-    markRead: (notificationId: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
-        { method: "POST" },
+    markRead: async (notificationId: string) =>
+      parseNotificationResponse(
+        notificationReadSchema,
+        await request<unknown>(
+          transport,
+          `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+          { method: "POST" },
+        ),
       ),
   };
 
