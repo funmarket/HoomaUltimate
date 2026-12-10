@@ -45,6 +45,12 @@ test("Creator-only Event edit authority remains capability-driven", () => {
   // Authority is computed server-side by the RSVP read; the page issues no separate /manage probe.
   assert.doesNotMatch(page, /eventApi\s*\.manage\(/);
   assert.match(page, /setCanManage\(result\.actions\.canManage\)/);
+  // Fail closed: reset on event change and on any failed or superseded participation read.
+  assert.match(page, /setCanManage\(false\);\s*setActions\(null\);\s*void reloadEvent\(\)/);
+  assert.match(
+    page,
+    /catch \(reason\) \{\s*if \(request !== participationRequest\.current\) return;\s*\/\/[^\n]*\n\s*setCanManage\(false\)/,
+  );
   assert.match(page, /\{canManage \? \(/);
   assert.match(page, /href=\{`\/events\/\$\{event\.id\}\/edit`\}/);
   assert.match(page, />\s*Edit event\s*<\/a>/);
