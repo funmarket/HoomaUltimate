@@ -290,7 +290,10 @@
   content: "";
   position: fixed;
   inset-block: 0;
-  inset-inline: max(0px, calc((100% - var(--hooma-shell-max-width)) / 2));
+  inset-inline: 0;
+  width: 100%;
+  max-width: inherit;
+  margin-inline: auto;
   z-index: -1;
   pointer-events: none;
   background-image: url("./play-matchday-pitch.webp");

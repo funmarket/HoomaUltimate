@@ -346,6 +346,20 @@ unverified: Chromium startup was denied by the execution environment socket poli
 - The existing Worker delivers moderation intents through the canonical Outbox retry/deduplication path and existing `(recipientUserId,type,sanctionId)` uniqueness. Replay preserves notification read state. Free-form sanction/clear reasons are excluded from payloads.
 - Exact-head CI, independent review, merge approval and post-merge deployment verification remain release gates. This milestone does not change sanction policy, audience, Maps, Drive, Pitch mechanics, or future approved Notifications/Whistle UX milestones.
 
+## Global Notifications N06 — shared inbox response and action contract
+
+- Shared response schemas preserve existing inbox fields and pagination, validate read acknowledgements
+  and reject malformed actions before they can affect navigation or unread state.
+- Pitch destination rules are shared across the API and client. Whistle conversation identity remains
+  available only through the authorized action endpoint.
+
+## Global Notifications N10 — Outbox delivery diagnostics
+
+- Platform Admin can inspect due-queue wait, scheduled retries and terminal failures for existing
+  notification topics, including Pitch. Diagnostics use bounded metadata reads without exposing
+  Outbox payloads or raw errors. Whistle and moderation keep their existing audited replay,
+  and Pitch diagnostics are read-only.
+
 ## Drive PR-A — Active Ride continuity
 
 - After a driver is accepted, the owner and the selected driver now have a direct path back to the Ride: an "Active Rides" section first in My Rides, a compact participant-only "Your Ride" row at the top of Community HOOMA NOW (with an "Open Ride" link to the existing Ride detail, which already renders the private coordination card and Whistle), an "Open Ride" link on the accepted response in the owner panel, and "ACTIVE RIDE" instead of raw `MATCHED` on My Requests.

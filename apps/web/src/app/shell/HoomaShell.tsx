@@ -38,15 +38,24 @@ export function HoomaShell({
   useEffect(() => runtime.connect(), [runtime]);
 
   useEffect(() => {
-    let previousY = window.scrollY;
+    let hidden = false;
+    let scrollEdge = window.scrollY;
     const onScroll = () => {
       const nextY = window.scrollY;
-      const delta = nextY - previousY;
+      if (nextY <= 12) {
+        scrollEdge = nextY;
+        hidden = false;
+        setChromeHidden(false);
+        return;
+      }
 
-      if (nextY <= 12 || delta < -5) setChromeHidden(false);
-      else if (delta > 5) setChromeHidden(true);
+      // Track the furthest scroll point so slow gestures still cross the threshold.
+      scrollEdge = hidden ? Math.max(scrollEdge, nextY) : Math.min(scrollEdge, nextY);
+      if (Math.abs(nextY - scrollEdge) <= 5) return;
 
-      previousY = nextY;
+      scrollEdge = nextY;
+      hidden = !hidden;
+      setChromeHidden(hidden);
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });

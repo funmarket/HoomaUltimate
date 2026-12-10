@@ -32,8 +32,7 @@ body {
 .foundation-shell {
   width: 100%;
   min-height: 100vh;
-  --hooma-shell-max-width: 960px;
-  max-width: var(--hooma-shell-max-width);
+  max-width: 960px;
   margin: 0 auto;
   padding: 0 0 48px;
   display: grid;
