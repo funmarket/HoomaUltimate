@@ -38,6 +38,7 @@ import {
 import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
 import {
+  PITCH_APPLICATION_REVIEWED_TOPIC,
   PITCH_BOOKING_CANCELLED_TOPIC,
   PITCH_BOOKING_CONFIRMED_TOPIC,
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,
@@ -69,6 +70,7 @@ import { OutboxRepository } from "./outbox/outbox.repository.js";
 import { createRequestImageCleanupHandler } from "./requests/request-image-cleanup.js";
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
+import { createPitchApplicationOutcomeNotificationHandler } from "./notifications/pitch-application-outcome-notification.js";
 import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
 import {
   createPitchBookingCancelledNotificationHandler,
@@ -174,6 +176,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   PITCH_SHARE_TARGET_NOTIFY_TOPIC,
   createPitchShareTargetNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_APPLICATION_REVIEWED_TOPIC,
+  createPitchApplicationOutcomeNotificationHandler(database),
 );
 outboxHandlers.set(
   PITCH_BOOKING_CONFIRMED_TOPIC,

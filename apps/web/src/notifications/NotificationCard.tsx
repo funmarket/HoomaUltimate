@@ -16,6 +16,9 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
   if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
   if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
+  if (item.type === "PITCH_APPLICATION_APPROVED") return "Pitch approved";
+  if (item.type === "PITCH_APPLICATION_REJECTED") return "Pitch not approved";
+  if (item.type === "PITCH_UPDATE_REJECTED") return "Pitch update not approved";
   if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
   if (item.type === "PITCH_GAME_SHARED") return "Game booked";
   if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
@@ -69,6 +72,14 @@ function notificationDetail(
     return "A time you watched may be available. Check the current venue schedule.";
   }
   if (item.type === "PITCH_GAME_SHARED") return "A member booked a game. See it in the group.";
+  if (item.type === "PITCH_APPLICATION_APPROVED")
+    return "Your Pitch is approved and visible to players.";
+  if (item.type === "PITCH_APPLICATION_REJECTED") {
+    return "Your Pitch suggestion was not approved. It stays out of the public directory.";
+  }
+  if (item.type === "PITCH_UPDATE_REJECTED") {
+    return "Your Pitch update was not approved. Open Manage Pitch to read the reviewer's note.";
+  }
   if (item.type === "EVENT_RECONFIRMATION_REMINDER") {
     return "Your game starts within 24 hours. Confirm you are still coming, or withdraw.";
   }
@@ -162,20 +173,24 @@ export function NotificationCard({
                   ? "View invitations"
                   : item.type === "PITCH_SLOT_AVAILABLE"
                     ? "View Pitch"
-                    : item.type === "PITCH_GAME_SHARED"
-                      ? "View group"
-                      : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
-                          item.type === "EVENT_CANCELLED" ||
-                          item.type === "EVENT_WAITLIST_PROMOTED" ||
-                          item.type === "EVENT_INVITATION_RECEIVED"
-                        ? "View game"
-                        : item.type === "TEAM_GAME_GUEST_INVITED" ||
-                            item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                            item.type === "TEAM_GAME_CANCELLED"
-                          ? "View match"
-                          : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                            ? "Check in"
-                            : "View booking"}
+                    : item.type === "PITCH_APPLICATION_APPROVED"
+                      ? "View Pitch"
+                      : item.type === "PITCH_UPDATE_REJECTED"
+                        ? "Manage Pitch"
+                        : item.type === "PITCH_GAME_SHARED"
+                          ? "View group"
+                          : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
+                              item.type === "EVENT_CANCELLED" ||
+                              item.type === "EVENT_WAITLIST_PROMOTED" ||
+                              item.type === "EVENT_INVITATION_RECEIVED"
+                            ? "View game"
+                            : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                                item.type === "TEAM_GAME_CANCELLED"
+                              ? "View match"
+                              : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                                ? "Check in"
+                                : "View booking"}
           </button>
         ) : null}
       </div>

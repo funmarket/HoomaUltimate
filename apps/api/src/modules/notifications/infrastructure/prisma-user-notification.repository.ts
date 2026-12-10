@@ -30,6 +30,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "USER_DIRECT",
     "PITCH_BOOKING",
     "PITCH_AVAILABILITY",
+    "PITCH_APPLICATION",
   ];
   if (allowed.includes(value)) return value as UserNotificationContextType;
   throw new Error(`Unsupported notification context type: ${value}`);
@@ -58,6 +59,7 @@ function recipientNotificationWhere(
                 "RIDE_REQUEST_RESPONSE",
                 "PITCH_BOOKING",
                 "PITCH_AVAILABILITY",
+                "PITCH_APPLICATION",
                 "EVENT",
               ],
             },
@@ -106,6 +108,9 @@ const categoryTypes = {
     "EVENT_CANCELLED_PITCH_BOOKING",
     "PITCH_GAME_SHARED",
     "PITCH_SLOT_AVAILABLE",
+    "PITCH_APPLICATION_APPROVED",
+    "PITCH_APPLICATION_REJECTED",
+    "PITCH_UPDATE_REJECTED",
   ],
   moderation: [
     "MODERATION_YELLOW_CARD",

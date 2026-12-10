@@ -108,6 +108,7 @@ const notificationTypesByView = [
   teamGameNotificationTypes,
   teamGameReminderNotificationTypes,
   teamActivityNotificationTypes,
+  ["PITCH_APPLICATION_APPROVED", "PITCH_APPLICATION_REJECTED", "PITCH_UPDATE_REJECTED"],
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -131,6 +132,7 @@ export const userNotificationContextSchema = z.enum([
   "USER_DIRECT",
   "PITCH_BOOKING",
   "PITCH_AVAILABILITY",
+  "PITCH_APPLICATION",
 ]);
 
 export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
@@ -151,6 +153,13 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
       return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
     case "PITCH_SLOT_AVAILABLE":
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
+    case "PITCH_APPLICATION_APPROVED":
+      return [{ context: "PITCH_APPLICATION", prefix: "/pitch/" }];
+    case "PITCH_UPDATE_REJECTED":
+      return [{ context: "PITCH_APPLICATION", prefix: "/pitch/manage?placeId=" }];
+    case "PITCH_APPLICATION_REJECTED":
+      // The suggester is not a verified owner, so there is no management page to open.
+      return [];
     case "EVENT_CANCELLED_PITCH_BOOKING":
     case "EVENT_RECONFIRMATION_REMINDER":
     case "EVENT_CANCELLED":

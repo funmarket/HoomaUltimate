@@ -58,6 +58,20 @@ export const pitchBookingReleasedForPlayEventSchema = z
 
 export const PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC = "pitch.booking.released-for-play";
 
+export const PITCH_APPLICATION_REVIEWED_TOPIC = "pitch.application.reviewed";
+
+/** The outcome of one Platform Admin Pitch review; the review note is deliberately not carried. */
+export const pitchApplicationReviewedEventSchema = z
+  .object({
+    recipientUserId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    placeId: z.string().min(1),
+    target: z.enum(["INITIAL_SUGGESTION", "OWNER_REVISION"]),
+    decision: z.enum(["APPROVED", "REJECTED"]),
+    reviewedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const PITCH_BOOKING_CREATED_TOPIC = "pitch.booking.created";
 
 export const PITCH_BOOKING_CONFIRMED_TOPIC = "pitch.booking.confirmed";
