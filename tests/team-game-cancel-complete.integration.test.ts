@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
-import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameLifecycleService } from "../apps/api/src/modules/teams/application/team-game-lifecycle.service.js";
 import { completeFinishedTeamGames } from "../apps/worker/src/teams/team-game-completion.js";
 import { TeamGameError } from "../apps/api/src/modules/teams/application/team-game.error.js";
-import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 
 const db = getDatabaseClient();
 
@@ -100,11 +98,24 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
   );
   assert.equal(await code(() => service.cancel(homeCoach.id, unstarted.id)), "TEAM_GAME_CLOSED");
 
+  const status = async (id: string) =>
+    (await db.teamGame.findUniqueOrThrow({ where: { id } })).status;
   // Completion follows the shared matchday window: kickoff (or end) plus the close delay.
   const finished = await makeGame({ scheduledAt: new Date(Date.now() - 10 * HOUR) });
   const stillOpen = await makeGame({
     scheduledAt: new Date(Date.now() - 10 * HOUR),
     endsAt: new Date(Date.now() - 2 * HOUR),
+  });
+  // A reschedule accepted between the Worker's read and write must keep the game open.
+  await db.teamGame.update({
+    where: { id: finished.id },
+    data: { scheduledAt: new Date(Date.now() + 5 * HOUR) },
+  });
+  await completeFinishedTeamGames(db);
+  assert.equal(await status(finished.id), "CONFIRMED");
+  await db.teamGame.update({
+    where: { id: finished.id },
+    data: { scheduledAt: new Date(Date.now() - 10 * HOUR) },
   });
   await completeFinishedTeamGames(db);
   const status = async (id: string) =>

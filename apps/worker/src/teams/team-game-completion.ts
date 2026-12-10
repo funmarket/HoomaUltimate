@@ -5,8 +5,8 @@ const PAGE_SIZE = 500;
 
 /**
  * Completes confirmed Team games whose canonical matchday has closed (the shared matchday window
- * that ends after the game's end, or after kickoff when no end was agreed). The status guard keeps
- * a game that was cancelled or already completed untouched, so reruns and overlaps are harmless.
+ * that ends after the game's end, or after kickoff when no end was agreed). The write is guarded by status and by the
+ * schedule it read, so a cancelled, completed or rescheduled game is untouched and reruns are harmless.
  */
 export async function completeFinishedTeamGames(
   database: PrismaClient,
@@ -29,15 +29,18 @@ export async function completeFinishedTeamGames(
     });
     if (!page.length) break;
     cursor = page[page.length - 1]!.id;
-    const due = page
-      .filter(
-        (game) =>
-          game.scheduledAt && matchdayChatWindow(game.scheduledAt, game.endsAt).closesAt <= now,
-      )
-      .map((game) => game.id);
-    if (due.length) {
+    for (const game of page) {
+      if (!game.scheduledAt) continue;
+      if (matchdayChatWindow(game.scheduledAt, game.endsAt).closesAt > now) continue;
+      // The write repeats the schedule it was decided from, so a reschedule accepted after the
+      // read (which rewrites scheduledAt/endsAt) matches nothing and the game stays open.
       const result = await database.teamGame.updateMany({
-        where: { id: { in: due }, status: "CONFIRMED" },
+        where: {
+          id: game.id,
+          status: "CONFIRMED",
+          scheduledAt: game.scheduledAt,
+          endsAt: game.endsAt,
+        },
         data: { status: "COMPLETED" },
       });
       completed += result.count;
