@@ -193,6 +193,65 @@ test("search results remain confirmable after map initialization fails and map e
   }
 });
 
+test("an empty raster batch disables map selection but preserves GPS, description and retry", async () => {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(done) {
+        done({ coords: { latitude: 36, longitude: 10, accuracy: 12 }, timestamp: Date.now() });
+      },
+    },
+  });
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 35, longitude: 9 },
+      initialLabel: "Saved point",
+      searchLocations: async () => [],
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+
+  try {
+    const failed = maps.at(-1);
+    const sourceId = "openstreetmap";
+    await act(async () => {
+      failed.handlers.sourcedata({ sourceId, sourceDataType: "content" });
+      failed.handlers.sourcedataloading({ sourceId, tile: {} });
+      failed.handlers.idle();
+    });
+    assert.equal(failed.removed, true);
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
+    assert.equal(view.getByLabelText("Location description").value, "Saved point");
+
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.equal(view.getByLabelText("Location description").value, ""));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "GPS point" },
+    });
+    assert.equal(view.getByText("Confirm location").disabled, false);
+
+    fireEvent.click(view.getByText("Retry map"));
+    const recovered = maps.at(-1);
+    assert.notEqual(recovered, failed);
+    assert.deepEqual(markers.at(-1).position, { lng: 10, lat: 36 });
+    await act(async () => {
+      recovered.handlers.sourcedataloading({ sourceId, tile: {} });
+      recovered.handlers.error({ tile: {} });
+      recovered.handlers.sourcedata({ sourceId, tile: {} });
+      recovered.handlers.idle();
+    });
+    assert.equal(view.queryByRole("alert"), null);
+    assert.equal(view.getByText("Select map center").disabled, false);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 36, longitude: 10, label: "GPS point" }]);
+  } finally {
+    cleanup();
+  }
+});
+
 test("private moved points require a fresh explicit description and enforce its length", async () => {
   const committed = [];
   const view = render(

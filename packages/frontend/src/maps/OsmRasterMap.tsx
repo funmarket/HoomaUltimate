@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Map as MapLibreMap, Marker, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
+import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
 
 function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometry"]>) {
@@ -58,8 +59,6 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     mapInstance.current = map;
     map.keyboard.disableRotation();
     map.touchZoomRotate.disableRotation();
-    let failedTileCount = 0;
-    let loadedRasterTile = false;
 
     function failMap() {
       if (mapInstance.current !== map) return;
@@ -73,21 +72,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       setMapError(true);
     }
 
-    map.on("error", (event) => {
-      if ("tile" in event) {
-        failedTileCount += 1;
-        return;
-      }
-      failMap();
-    });
-    map.on("sourcedata", (event) => {
-      if (event.sourceId === "openstreetmap" && event.sourceDataType === "content") {
-        loadedRasterTile = true;
-      }
-    });
-    map.on("idle", () => {
-      if (failedTileCount > 0 && !loadedRasterTile) failMap();
-    });
+    observeOsmMapFailure(map, failMap);
 
     const markerElement = document.createElement("button");
     markerElement.type = "button";

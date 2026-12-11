@@ -31,7 +31,9 @@ import {
   lockCanonicalPlaceIdentity,
   suggestCanonicalPlace,
 } from "../boundary/canonical-place.persistence.js";
+import { AppError } from "../../../http/errors/app-error.js";
 import { lockActiveVerifiedPlaceOwner } from "../boundary/pitch-owner-authority.persistence.js";
+import type { PlaceReservationGuard } from "../boundary/place-reservation-guard.js";
 import {
   lockApprovedPlaceOwnershipLifecycle,
   lockPitchListingEditor,
@@ -51,10 +53,19 @@ function menuCreate(input: PlaceSuggestionInput["menuItems"]) {
   }));
 }
 
+function activeReservationsError(action: string): AppError {
+  return new AppError(
+    409,
+    "PLACE_ACTIVE_RESERVATIONS",
+    `Cannot ${action} while reservations have not ended. Cancel or complete them first.`,
+  );
+}
+
 export class PrismaPlaceRepository implements PlaceRepository {
   constructor(
     private readonly db: PrismaClient,
     private readonly auditWriter: AuditWriter,
+    private readonly reservations: PlaceReservationGuard,
   ) {}
 
   async listPublic(): Promise<readonly PublicPlaceSummary[]> {
@@ -257,6 +268,15 @@ export class PrismaPlaceRepository implements PlaceRepository {
       if (input.onlyIfUnset && (before.countryCode !== null || before.timezone !== null)) {
         return before;
       }
+      // Only an actual time-zone change is guarded: an existing reservation keeps its instant, but
+      // its venue-local meaning (opening hours, calendar day) would silently shift.
+      if (
+        before.timezone !== null &&
+        before.timezone !== input.timezone &&
+        (await this.reservations.lockAndHasUnendedReservations(tx, placeId))
+      ) {
+        throw activeReservationsError("change the venue time zone");
+      }
       const after = await tx.place.update({
         where: { id: placeId },
         data: { countryCode: input.countryCode, timezone: input.timezone },
@@ -280,7 +300,15 @@ export class PrismaPlaceRepository implements PlaceRepository {
   }
 
   async archive(placeId: string): Promise<void> {
-    await this.db.place.update({ where: { id: placeId }, data: { archivedAt: new Date() } });
+    await this.db.$transaction(async (tx) => {
+      // Place first, then its fields (the owner-mutation lock order), so archive serializes with
+      // booking creation and owner operations without deadlocking.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Place" WHERE "id" = ${placeId} FOR UPDATE`);
+      if (await this.reservations.lockAndHasUnendedReservations(tx, placeId)) {
+        throw activeReservationsError("archive the venue");
+      }
+      await tx.place.update({ where: { id: placeId }, data: { archivedAt: new Date() } });
+    });
   }
 
   async hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean> {

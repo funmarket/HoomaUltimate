@@ -17,11 +17,11 @@ test("Places-owned OSM map renders after Watch events and before management", ()
   assert.doesNotMatch(page, /google\.com\/maps/);
 });
 
-test("Pitch uses the shared on-demand directions below Contact venue and before claim workflow", () => {
+test("Pitch uses the shared on-demand directions below the contact card and before claim workflow", () => {
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   assert.match(page, /<PitchVenueDirections placeId=\{place\.id\} \/>/);
   assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
-  assert.ok(page.indexOf("Contact venue") < page.indexOf("<PitchVenueDirections"));
+  assert.ok(page.indexOf('className="pitch-contact-card"') < page.indexOf("<PitchVenueDirections"));
   assert.ok(
     page.indexOf("<PitchVenueDirections") <
       page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
@@ -57,8 +57,9 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(style, /setWorkerUrl\(workerUrl\)/);
   assert.doesNotMatch(renderer, /setWorkerUrl/);
   assert.match(renderer, /scrollZoom:\s*false/);
-  assert.match(renderer, /if \("tile" in event\)/);
-  assert.match(renderer, /failedTileCount > 0 && !loadedRasterTile/);
+  const picker = source("packages/frontend/src/maps/OsmLocationPicker.tsx");
+  assert.match(renderer, /observeOsmMapFailure\(map, failMap\)/);
+  assert.match(picker, /observeOsmMapFailure\(activeMap,/);
   assert.match(renderer, /keyboard\.disableRotation\(\)/);
   assert.match(renderer, /touchZoomRotate\.disableRotation\(\)/);
   assert.match(renderer, /map\.remove\(\)/);
