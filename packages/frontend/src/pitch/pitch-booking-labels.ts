@@ -37,13 +37,48 @@ export function pitchBookingPrice(booking: PitchBookingReadItem): string {
     : `${formatPitchHourlyRate(booking.quotedPriceMinor, booking.quotedCurrency)} ${booking.quotedCurrency}`;
 }
 
-/** A venue-time start, used wherever a reservation is listed. */
+/**
+ * Reservation instants are shown in the viewer's device time zone (the runtime default). The
+ * stored booking is the exact instant and the venue zone stays authoritative for opening hours and
+ * slot selection, so this is presentation only.
+ */
 export function pitchBookingWhen(booking: PitchBookingReadItem): string {
   return new Date(booking.startsAt).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: booking.place.timeZone ?? "UTC",
   });
+}
+
+export interface PitchReservationTimeLabel {
+  /** Date and time range in the device zone, with the zone name. */
+  readonly device: string;
+  /** The same range in the venue zone, only when it differs from what the device shows. */
+  readonly venue: string | null;
+}
+
+function pitchRange(startsAt: Date, endsAt: Date, timeZone?: string): string {
+  const zone = timeZone ? { timeZone } : {};
+  const date = startsAt.toLocaleDateString(undefined, { ...zone, dateStyle: "full" });
+  const start = startsAt.toLocaleTimeString(undefined, { ...zone, timeStyle: "short" });
+  const end = endsAt.toLocaleTimeString(undefined, {
+    ...zone,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+  return `${date}, ${start}–${end}`;
+}
+
+export function pitchReservationTimeLabel(
+  startsAtIso: string,
+  endsAtIso: string,
+  venueTimeZone: string | null,
+): PitchReservationTimeLabel {
+  const startsAt = new Date(startsAtIso);
+  const endsAt = new Date(endsAtIso);
+  const device = pitchRange(startsAt, endsAt);
+  const venue = venueTimeZone ? pitchRange(startsAt, endsAt, venueTimeZone) : null;
+  return { device, venue: venue && venue !== device ? venue : null };
 }
 
 export function pitchTelHref(phone: string): string {

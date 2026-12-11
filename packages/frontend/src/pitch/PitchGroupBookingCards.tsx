@@ -1,3 +1,4 @@
+import { pitchReservationTimeLabel } from "./pitch-booking-labels";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -16,10 +17,8 @@ const STATE_LABEL: Record<PitchGroupBookingCard["state"], string> = {
 };
 
 function when(card: PitchGroupBookingCard): string {
-  const options = { timeZone: card.timeZone ?? "UTC" } as const;
-  const start = new Date(card.startsAt);
-  const end = new Date(card.endsAt);
-  return `${start.toLocaleDateString(undefined, { ...options, dateStyle: "full" })}, ${start.toLocaleTimeString(undefined, { ...options, timeStyle: "short" })}–${end.toLocaleTimeString(undefined, { ...options, timeStyle: "short" })}`;
+  const label = pitchReservationTimeLabel(card.startsAt, card.endsAt, card.timeZone);
+  return label.venue ? `${label.device} (venue: ${label.venue})` : label.device;
 }
 
 /**
