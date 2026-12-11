@@ -8,8 +8,8 @@
   --uc-violet: #b251ff;
   --uc-amber: #ffbf00;
   position: fixed;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  height: fit-content;
   box-sizing: border-box;
   width: min(calc(100% - 16px), 26rem);
   max-width: 100%;
@@ -21,7 +21,7 @@
         max(16px, var(--hooma-safe-area-inset-bottom), var(--hooma-content-safe-area-inset-bottom))
     )
   );
-  margin: 0;
+  margin: auto;
   padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
