@@ -41,6 +41,7 @@ export { TeamMatchCard } from "./teams/TeamMatchCard.js";
 export type { TeamMatchCardProps, TeamMatchCardSide } from "./teams/TeamMatchCard.js";
 export { TeamManagementHeader } from "./teams/TeamManagementHeader.js";
 export type { TeamManagementHeaderProps } from "./teams/TeamManagementHeader.js";
+export { TeamPeopleIcon, TeamPinIcon } from "./teams/TeamCardIcons.js";
 export { TeamBadge, TeamBanner } from "./teams/TeamMedia.js";
 export type { TeamBadgeProps, TeamBannerProps } from "./teams/TeamMedia.js";
 export { PickupMatchCard } from "./play/PickupMatchCard.js";
