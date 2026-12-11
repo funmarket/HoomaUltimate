@@ -127,7 +127,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone);
     // Gateway names are BOSS's product names and stay as written.
     assert.ok(view.getByText("Teams"));
-    assert.ok(view.getByText("دوّر على ملعب"));
+    assert.ok(view.getByText("لوّج على ملعب"));
 
     // A reload: the explicit choice outranks the browser's French hint.
     assert.equal(ui.resolveInitialInterfaceLanguage(), "ar");
@@ -136,4 +136,68 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     await ui.changeInterfaceLanguage("en", { explicit: false });
     dom.window.close();
   }
+});
+
+// prettier-ignore
+test("account save: the final pick wins even when an earlier save finishes last, and text never waits", async () => {
+  const dom = installDom(["en-US"]);
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const { render, waitFor, cleanup } = await import("@testing-library/react");
+  const ui = await import("@hooma/ui");
+  const { chooseInterfaceLanguage } = await import("../packages/frontend/src/interface-language.ts");
+
+  let account = null;
+  const sent = [];
+  const held = [];
+  const bannerLocales = [];
+  const api = {
+    pageBanners: { setLocale: (locale) => bannerLocales.push(locale) },
+    identity: {
+      updateInterfaceLanguage: (input) => {
+        sent.push(input.language);
+        return new Promise((resolve) => held.push(() => { account = input.language; resolve(input); }));
+      },
+    },
+  };
+  try {
+    const view = render(React.createElement(ui.HomeGateway, {}));
+    const french = chooseInterfaceLanguage(api, "fr", { signedIn: true });
+    await waitFor(() => assert.ok(view.getByText("Accès rapide")));
+    const italian = chooseInterfaceLanguage(api, "it", { signedIn: true });
+    const arabic = chooseInterfaceLanguage(api, "ar", { signedIn: true });
+    // French is still saving: Arabic text and the Arabic banner are already on screen.
+    await waitFor(() => assert.ok(view.getByText("وصول سريع")));
+    assert.deepEqual(bannerLocales, ["fr", "it", "ar"]);
+    assert.deepEqual(sent, ["fr"], "one save at a time");
+    assert.equal(await italian, "superseded", "a pick replaced while waiting is never sent");
+
+    held.shift()();
+    assert.equal(await french, "superseded");
+    await waitFor(() => assert.deepEqual(sent, ["fr", "ar"]));
+    held.shift()();
+    assert.equal(await arabic, "saved");
+    assert.equal(account, "ar", "a fresh session reads the final choice");
+  } finally {
+    cleanup();
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    dom.window.close();
+  }
+});
+
+test("account save: an earlier failure never blocks a newer save; only the newest failure is reported", async () => {
+  const { createAccountLanguageSave } =
+    await import("../packages/frontend/src/interface-language.ts");
+  const outcomes = { fr: "reject", ar: "resolve", de: "reject" };
+  const sent = [];
+  const save = createAccountLanguageSave(async (language) => {
+    sent.push(language);
+    if (outcomes[language] === "reject") throw new Error("offline");
+  });
+  const french = save("fr");
+  const arabic = save("ar");
+  assert.equal(await french, "superseded");
+  assert.equal(await arabic, "saved");
+  assert.equal(await save("de"), "failed");
+  assert.deepEqual(sent, ["fr", "ar", "de"]);
 });
