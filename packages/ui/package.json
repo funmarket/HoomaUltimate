@@ -11,8 +11,7 @@
   },
   "dependencies": {
     "i18next": "27.2.12",
-    "react": "19.1.1",
-    "react-i18next": "18.0.3"
+    "react": "19.1.1"
   },
   "devDependencies": {
     "@types/react": "19.1.12",

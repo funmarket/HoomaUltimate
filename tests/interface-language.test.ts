@@ -80,3 +80,18 @@ for (const namespace of ["common", "home"]) {
     }
   });
 }
+
+test("English from the light runtime is exactly what the engine renders, so the two never drift", async () => {
+  const runtime = await import("../packages/ui/src/i18n/instance.ts");
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  assert.equal(runtime.currentInterfaceLanguage(), "en");
+  for (const namespace of ["common", "home"] as const) {
+    for (const key of (await catalog("en", namespace)).keys()) {
+      assert.equal(runtime.translate(namespace, key), engine.translate(namespace, key), key);
+    }
+  }
+  assert.equal(
+    runtime.translate("home", "gateways.missing", { defaultValue: "Fallback" }),
+    "Fallback",
+  );
+});

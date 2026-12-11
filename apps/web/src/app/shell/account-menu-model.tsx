@@ -10,12 +10,12 @@ import {
   AccountMenuSettingsIcon,
   AccountMenuShieldIcon,
   AccountMenuWhistleIcon,
-  hoomaI18n,
+  translate,
   type HoomaAccountMenuSection,
 } from "@hooma/ui";
 
 /** Menu copy is translated; destination names (Coach Control Room, …) stay as BOSS named them. */
-const label = (key: string): string => hoomaI18n.t(key, { ns: "common" });
+const label = (key: string): string => translate("common", key);
 
 export interface AccountMenuModelInput {
   readonly hasManagedTeams: boolean;
