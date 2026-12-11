@@ -117,6 +117,9 @@ export function RidePlannedRoute({
           presentation="lite"
         />
       ) : null}
+      {planned?.basis.kind === "IMMEDIATE" ? (
+        <p className="muted">Estimated from your saved start point, not your live position.</p>
+      ) : null}
       {message ? <p role="alert">{message}</p> : null}
     </div>
   );
