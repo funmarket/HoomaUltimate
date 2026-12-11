@@ -1,6 +1,10 @@
 import type {
   PublicRideOffer,
   PublicRideMapLocation,
+  RideDriverProfileMine,
+  RideDriverProfileResponse,
+  RideDriverPublicProfile,
+  RideDriverVehicleInput,
   PublicRideOfferList,
   PublicRideRequest,
   PublicRideRequestList,
@@ -134,6 +138,30 @@ export function createRideApi(transport: HoomaTransport) {
         publicRidePath(`/offers/${encodeURIComponent(offerId)}/map-location`),
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
+    getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
+    getPublicDriverProfile: (username: string) =>
+      request<RideDriverPublicProfile>(
+        transport,
+        publicRidePath(`/driver-profile/${encodeURIComponent(username)}`),
+      ),
+    saveDriverProfile: (input: RideDriverVehicleInput) =>
+      request<RideDriverProfileResponse>(transport, ridePath("/driver-profile"), {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    deleteDriverProfile: () =>
+      request<Record<string, never>>(transport, ridePath("/driver-profile"), { method: "DELETE" }),
+    uploadDriverProfilePhoto: (file: File) =>
+      request<RideDriverProfileResponse>(transport, ridePath("/driver-profile/photo"), {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      }),
+    deleteDriverProfilePhoto: () =>
+      request<Record<string, never>>(transport, ridePath("/driver-profile/photo"), {
+        method: "DELETE",
+      }),
+    getDriverProfilePhoto: () => requestBlob(transport, ridePath("/driver-profile/photo")),
     manageOffer: (offerId: string) =>
       request<RideOfferForOwner>(
         transport,
@@ -252,6 +280,12 @@ export function createRideApi(transport: HoomaTransport) {
           headers: { "content-type": file.type || "application/octet-stream" },
           body: file,
         },
+      ),
+    copyDefaultVehiclePhotoToOffer: (offerId: string) =>
+      request<{ copied: true }>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/photo/from-default-vehicle`),
+        { method: "POST" },
       ),
     deleteOfferVehiclePhoto: (offerId: string) =>
       request<Record<string, never>>(

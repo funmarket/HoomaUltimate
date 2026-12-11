@@ -6,11 +6,13 @@ import {
   PitchStandingNotice,
   TeamOffersPanel,
   createProfileApi,
+  createRideApi,
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { ProfileEditor } from "./ProfileEditor";
+import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
 
 export function ProfilePage() {
   const { authenticationHref } = useHoomaFrontend();
@@ -54,6 +56,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   const { transport } = useHoomaFrontend();
   const { refresh } = useAccount();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
+  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const location = useLocation();
   const navigate = useNavigate();
   const editing = new URLSearchParams(location.search).get("edit") === "1";
@@ -132,17 +135,20 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
       <section className="profile-page">
         {editing ? (
           profile ? (
-            <ProfileEditor
-              profile={profile}
-              profileApi={profileApi}
-              onCommit={async (updated) => {
-                setAvatarSyncNeeded(false);
-                setProfile(updated);
-                await refresh();
-              }}
-              onCancel={closeEditor}
-              onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
-            />
+            <>
+              <ProfileEditor
+                profile={profile}
+                profileApi={profileApi}
+                onCommit={async (updated) => {
+                  setAvatarSyncNeeded(false);
+                  setProfile(updated);
+                  await refresh();
+                }}
+                onCancel={closeEditor}
+                onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
+              />
+              <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
+            </>
           ) : (
             <>
               <h1>Edit Profile</h1>

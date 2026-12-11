@@ -137,6 +137,7 @@ import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastru
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
 import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import {
   PrismaRideOfferRepository,
@@ -145,6 +146,8 @@ import {
 import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
+import { PrismaRideDriverProfileRepository } from "../modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+import { PrismaPublicDriverVehicleVisibilityReader } from "../modules/identity/infrastructure/prisma-public-driver-vehicle-visibility.reader.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
@@ -602,6 +605,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideRequestRepository = new PrismaRideRequestRepository(database);
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
+  const publicDriverVehicleVisibilityReader = new PrismaPublicDriverVehicleVisibilityReader(
+    database,
+  );
   const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
   const locationProvider = new OpenStreetMapLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
@@ -622,6 +628,22 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     locationProvider,
     rideReferenceReader,
+  );
+  const rideDriverProfileService = new RideDriverProfileService(
+    new PrismaRideDriverProfileRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+    {
+      forPublicUsername: (username) => publicDriverVehicleVisibilityReader.forUsername(username),
+    },
+    {
+      copy: async (driverUserId, offerId, photo) => {
+        await rideService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+          contentType: photo.contentType,
+          body: photo.body,
+        });
+      },
+    },
   );
   const rideRequestResponseService = new RideRequestResponseService(
     new PrismaRideRequestResponseRepository(database),
@@ -758,6 +780,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideDriverProfileService,
     rideRequestResponseService,
     rideCommunityInteractionService,
     userNotificationService,
