@@ -31,6 +31,12 @@ export const drivingDirectionsInputSchema = z
 
 const locationText = z.string().trim().min(1).max(300);
 
+/** BCP 47-style language tag as it appears in OSM `name:<tag>` keys (for example `es`, `pt-BR`, `zh-Hans`). */
+export const locationLanguageTagSchema = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/);
+
+/** Upper bound on language variants kept per place; the geocoder may return many more. */
+export const maxLocationNameLanguages = 12;
+
 export const geocodedLocationSchema = locationReverseInputSchema.extend({
   label: z.string().trim().min(1),
   external: z
@@ -42,12 +48,12 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
         .optional(),
       category: locationText.optional(),
       type: locationText.optional(),
-      names: z.object({
-        local: locationText.optional(),
-        ar: locationText.optional(),
-        fr: locationText.optional(),
-        en: locationText.optional(),
-      }),
+      /** `local` is the place's own name; every other key is a language tag (open set, not a fixed list). */
+      names: z
+        .record(z.union([z.literal("local"), locationLanguageTagSchema]), locationText)
+        .refine((names) => Object.keys(names).length <= maxLocationNameLanguages + 1, {
+          message: "Too many name languages",
+        }),
       address: z.object({
         road: locationText.optional(),
         locality: locationText.optional(),

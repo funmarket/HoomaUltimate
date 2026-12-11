@@ -1,7 +1,12 @@
-import { geocodedLocationSchema } from "@hooma/contracts/geolocation";
+import {
+  geocodedLocationSchema,
+  locationLanguageTagSchema,
+  maxLocationNameLanguages,
+} from "@hooma/contracts/geolocation";
 import { createHash } from "node:crypto";
 import { LocationProviderError } from "../application/location-provider-error.js";
 import type {
+  LocationLookupOptions,
   LocationProvider,
   LocationCoordinates,
   LocationResult,
@@ -55,16 +60,21 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     this.fetcher = options.fetcher ?? fetch;
   }
 
-  async searchLocations(query: string): Promise<readonly LocationResult[]> {
+  async searchLocations(
+    query: string,
+    options?: LocationLookupOptions,
+  ): Promise<readonly LocationResult[]> {
     const normalizedQuery = query.trim().replace(/\s+/g, " ");
     if (!normalizedQuery) return [];
-    return this.cached("search", normalizedQuery, async () => {
+    const languages = preferredLanguages(options?.languages);
+    return this.cached("search", `${languages.join(",")}|${normalizedQuery}`, async () => {
       const url = new URL("search", this.baseUrl);
       url.searchParams.set("q", normalizedQuery);
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
       url.searchParams.set("limit", "5");
+      if (languages.length) url.searchParams.set("accept-language", languages.join(","));
       const payload = await readLocationResponse(
         this.fetcher,
         url,
@@ -78,14 +88,15 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           category: "invalid_response",
           status: 200,
         });
-      return payload.slice(0, 5).map((entry) => this.parseResult(entry, "search"));
+      return payload.slice(0, 5).map((entry) => this.parseResult(entry, "search", languages));
     });
   }
 
   async reverseLocation(
     coordinates: LocationCoordinates,
-    options?: { readonly bypassCache: true },
+    options?: LocationLookupOptions & { readonly bypassCache?: true },
   ): Promise<LocationResult | null> {
+    const languages = preferredLanguages(options?.languages);
     const lookup = async () => {
       const url = new URL("reverse", this.baseUrl);
       url.searchParams.set("lat", String(coordinates.latitude));
@@ -93,6 +104,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
+      if (languages.length) url.searchParams.set("accept-language", languages.join(","));
       const payload = await readLocationResponse(
         this.fetcher,
         url,
@@ -106,10 +118,10 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           category: "invalid_response",
           status: 200,
         });
-      const result = this.parseResult(payload, "reverse");
+      const result = this.parseResult(payload, "reverse", languages);
       return [result];
     };
-    const key = `${coordinates.latitude.toFixed(6)},${coordinates.longitude.toFixed(6)}`;
+    const key = `${languages.join(",")}|${coordinates.latitude.toFixed(6)},${coordinates.longitude.toFixed(6)}`;
     const [result] = options?.bypassCache
       ? await this.reserveRequestSlot("reverse").then(lookup)
       : await this.cached("reverse", key, lookup);
@@ -120,7 +132,11 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     return { accept: "application/json", "user-agent": this.options.userAgent };
   }
 
-  private parseResult(value: unknown, operation: "search" | "reverse"): LocationResult {
+  private parseResult(
+    value: unknown,
+    operation: "search" | "reverse",
+    languages: readonly string[],
+  ): LocationResult {
     const result = record(value);
     const latitude =
       typeof result.lat === "string" && result.lat.trim() ? Number(result.lat) : result.lat;
@@ -159,12 +175,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
         reference,
         category: text(result.category),
         type: text(result.type),
-        names: {
-          local: text(names.name),
-          ar: text(names["name:ar"]),
-          fr: text(names["name:fr"]),
-          en: text(names["name:en"]),
-        },
+        names: openNames(names, languages),
         address: {
           road: text(address.road),
           locality: text(address.city) ?? text(address.town) ?? text(address.village),
@@ -181,7 +192,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     input: string,
     load: () => Promise<readonly LocationResult[]>,
   ): Promise<readonly LocationResult[]> {
-    const key = `hooma:ride:openstreetmap:geocoder-cache:v2:${createHash("sha256")
+    const key = `hooma:ride:openstreetmap:geocoder-cache:v3:${createHash("sha256")
       .update(`${this.baseUrl.href}:${operation}:${input.toLocaleLowerCase()}`)
       .digest("hex")}`;
     const cached = await this.readCache(key);
@@ -230,4 +241,42 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       });
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
   }
+}
+
+/** Valid, de-duplicated tags (most preferred first), bounded so a header cannot fragment the cache. */
+function preferredLanguages(languages: readonly string[] | undefined): readonly string[] {
+  const seen = new Set<string>();
+  for (const value of languages ?? []) {
+    if (locationLanguageTagSchema.safeParse(value).success) seen.add(value);
+    if (seen.size === 3) break;
+  }
+  return [...seen];
+}
+
+/**
+ * The place's own name plus every `name:<language>` variant the geocoder returned, as an open set:
+ * requested languages first, then alphabetical, bounded. Keys that are not language tags
+ * (`name:left`, `name:etymology`, ...) never match the tag shape and are dropped.
+ */
+function openNames(
+  namedetails: Record<string, unknown>,
+  preferred: readonly string[],
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  const local = text(namedetails.name);
+  if (local) result.local = local;
+  const variants: [string, string][] = [];
+  for (const [key, value] of Object.entries(namedetails)) {
+    if (!key.startsWith("name:")) continue;
+    const tag = key.slice(5);
+    const name = text(value);
+    if (name && locationLanguageTagSchema.safeParse(tag).success) variants.push([tag, name]);
+  }
+  const rank = (tag: string) => {
+    const index = preferred.indexOf(tag);
+    return index === -1 ? preferred.length : index;
+  };
+  variants.sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+  for (const [tag, name] of variants.slice(0, maxLocationNameLanguages)) result[tag] = name;
+  return result;
 }

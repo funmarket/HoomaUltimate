@@ -7,6 +7,7 @@ import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { LocationProviderError } from "../application/location-provider-error.js";
 import type { LocationProvider } from "../application/location-provider.js";
+import { acceptedLanguages } from "./accept-language.js";
 
 export function createLocationMemberRouter(provider: LocationProvider): Router {
   const router = Router();
@@ -16,7 +17,11 @@ export function createLocationMemberRouter(provider: LocationProvider): Router {
       response.set("cache-control", "private, no-store");
       const { query } = locationSearchInputSchema.parse(request.body);
       try {
-        response.json(await provider.searchLocations(query));
+        response.json(
+          await provider.searchLocations(query, {
+            languages: acceptedLanguages(request.header("accept-language")),
+          }),
+        );
       } catch (error) {
         if (error instanceof LocationProviderError) {
           console.warn("Location provider failure", error.diagnostic);
@@ -35,7 +40,12 @@ export function createLocationMemberRouter(provider: LocationProvider): Router {
       response.set("cache-control", "private, no-store");
       const coordinates = locationReverseInputSchema.parse(request.body);
       try {
-        response.json(await provider.reverseLocation(coordinates, { bypassCache: true }));
+        response.json(
+          await provider.reverseLocation(coordinates, {
+            bypassCache: true,
+            languages: acceptedLanguages(request.header("accept-language")),
+          }),
+        );
       } catch (error) {
         if (error instanceof LocationProviderError) {
           console.warn("Location provider failure", error.diagnostic);
