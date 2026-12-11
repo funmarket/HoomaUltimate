@@ -9,7 +9,7 @@ import type { RoutingProvider } from "../../routing/application/routing-provider
 
 /** The narrow Ride reads this service needs; `RideService` provides them. */
 export type RidePlannedRouteReader = {
-  /** The driver's own Offer; throws RIDE_OFFER_NOT_FOUND for anyone else. */
+  /** The driver's own Offer; throws RIDE_OFFER_MANAGE_FORBIDDEN for anyone else, passengers included. */
   getMyOffer(
     driverUserId: string,
     rideOfferId: string,

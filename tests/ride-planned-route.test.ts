@@ -35,7 +35,8 @@ function reader(state: {
 }): RidePlannedRouteReader {
   return {
     getMyOffer: async (driver) => {
-      if (driver !== "owner") throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+      if (driver !== "owner")
+        throw new RideError("RIDE_OFFER_MANAGE_FORBIDDEN", "Ride offer owner access required");
       return state.offer;
     },
     getPublicOfferMapLocation: async () => state.destination,
@@ -66,7 +67,7 @@ test("only the owner has a route, from their saved origin to the public destinat
     },
   ]);
   await assert.rejects(s.getPlannedRoute("passenger", "o1", signal()), {
-    code: "RIDE_OFFER_NOT_FOUND",
+    code: "RIDE_OFFER_MANAGE_FORBIDDEN",
   });
 });
 
