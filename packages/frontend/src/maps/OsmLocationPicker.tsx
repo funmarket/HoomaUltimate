@@ -28,6 +28,7 @@ export function OsmLocationPicker({
   searchLocations,
   searchErrorMessage,
   lookupAddress,
+  automaticAddressByDefault = false,
   onConfirm,
   onCancel,
 }: {
@@ -45,6 +46,8 @@ export function OsmLocationPicker({
     point: MapPoint,
     signal: AbortSignal,
   ) => Promise<LocationSearchResult | null>;
+  /** Only meaningful with `lookupAddress`: describe every selected point automatically until the user turns it off. */
+  readonly automaticAddressByDefault?: boolean;
   readonly searchErrorMessage?: (reason: unknown) => string;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
@@ -62,6 +65,8 @@ export function OsmLocationPicker({
   const confirmedVersion = useRef<number | null>(null);
   const selectedFromDevice = useRef(false);
   const labelEditedSinceSelection = useRef(false);
+  // True while the description is one this picker's address lookup produced, so a later lookup may replace it.
+  const labelFromLookup = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(
     initial && isGeographicCoordinates(initial) ? initial : null,
   );
@@ -73,7 +78,9 @@ export function OsmLocationPicker({
   const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
   const [pending, setPending] = useState<"search" | "gps" | "address" | null>(null);
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
-  const [automaticAddress, setAutomaticAddress] = useState(false);
+  const [automaticAddress, setAutomaticAddress] = useState(
+    automaticAddressByDefault && !!lookupAddress,
+  );
   const [mapReady, setMapReady] = useState(false);
   // The device-location session is created in an effect; the GPS action is offered only once it exists.
   const [deviceReady, setDeviceReady] = useState(false);
@@ -110,20 +117,26 @@ export function OsmLocationPicker({
     setError("");
     const moved = !point || point.latitude !== normalized.latitude || point.longitude !== longitude;
     const preserveEditedLabel = labelEditedSinceSelection.current && (!point || pending === "gps");
+    // A description the user typed, saved or chose from a search result is kept on a pin move when the caller
+    // asks for it; automatic lookup only replaces descriptions it produced itself or an empty one.
+    const keepNamedLabel = preserveLabelOnMove && !!label.trim() && !labelFromLookup.current;
+    const resolveAutomatically = automaticAddress && !keepNamedLabel;
     if (candidateLabel !== undefined) {
+      labelFromLookup.current = false;
       setLabel(candidateLabel.trim());
     } else if (
       moved &&
       !preserveEditedLabel &&
-      (automaticAddress || (point && !preserveLabelOnMove))
+      (resolveAutomatically || (point && !preserveLabelOnMove))
     ) {
+      labelFromLookup.current = false;
       // A description of a saved/search-selected private point cannot silently
       // become the description of a different point unless the user entered a
       // new description while an asynchronous selection was pending.
       setLabel("");
     }
     labelEditedSinceSelection.current = false;
-    if (candidateLabel === undefined && automaticAddress && moved && !preserveEditedLabel) {
+    if (candidateLabel === undefined && resolveAutomatically && moved && !preserveEditedLabel) {
       void findAddress(normalized);
     }
   }
@@ -317,6 +330,7 @@ export function OsmLocationPicker({
       if (match && typeof match.label === "string" && match.label.trim()) {
         setLabel(match.label.trim().slice(0, labelMaxLength));
         labelEditedSinceSelection.current = false;
+        labelFromLookup.current = true;
       } else setError("No address found for this point. You can enter a description.");
     } catch (reason) {
       if (activeRef.current && version === selectionVersion.current) {
@@ -459,6 +473,7 @@ export function OsmLocationPicker({
             }
             confirmedVersion.current = null;
             labelEditedSinceSelection.current = true;
+            labelFromLookup.current = false;
             setLabel(event.target.value);
           }}
         />
