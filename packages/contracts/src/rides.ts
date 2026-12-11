@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { locationSearchInputSchema } from "./geolocation.js";
+import { locationSearchInputSchema, type DrivingRoute } from "./geolocation.js";
+import type { GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
 
 const idSchema = z.string().trim().min(1);
@@ -622,3 +623,22 @@ export type RideParticipationForPassengerList = z.infer<
   typeof rideParticipationForPassengerListSchema
 >;
 export type RideMine = z.infer<typeof rideMineSchema>;
+
+/**
+ * The instant a calculated route's arrival time is based on. SCHEDULED: the Ride's own future
+ * departure (UTC ISO), so a later calculation never resets it to now. IMMEDIATE: no scheduled departure
+ * applies (the Ride has no recorded actual start), so the viewer-visible basis is the calculation time.
+ */
+export type RideDepartureBasis =
+  { readonly kind: "SCHEDULED"; readonly departureAt: string } | { readonly kind: "IMMEDIATE" };
+
+/** The Offer owner's planned journey: provider geometry, distance and duration plus the ETA basis. */
+export type RidePlannedRouteResult =
+  | {
+      readonly ok: true;
+      readonly route: DrivingRoute;
+      readonly departureBasis: RideDepartureBasis;
+      /** The Offer's public destination as read in the same snapshot the route was calculated for. */
+      readonly destination: { readonly label: string } & GeographicCoordinates;
+    }
+  | { readonly ok: false; readonly reason: "UNAVAILABLE" | "NO_ROUTE" };

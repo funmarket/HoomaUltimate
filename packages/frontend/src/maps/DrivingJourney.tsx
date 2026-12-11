@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { DeferredOsmRasterMap } from "./DeferredOsmRasterMap";
+import { formatArrival } from "../time/arrival-time";
 
 export function DrivingJourney({
   route,
@@ -41,7 +42,7 @@ export function DrivingJourney({
                 ? "Estimated arrival if leaving at calculation time"
                 : "Estimated arrival from the selected departure"}
             </dt>
-            <dd>{arrival.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</dd>
+            <dd>{formatArrival(arrival)}</dd>
           </div>
         ) : null}
       </dl>
