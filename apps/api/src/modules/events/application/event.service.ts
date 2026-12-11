@@ -254,6 +254,8 @@ export class EventService {
       rsvp,
       actions: {
         isCreator,
+        // The same authority as `getManaged`, so the page needs no separate /manage probe.
+        canManage: await this.canManage(userId, access),
         reconfirmation: {
           enabled: access.playReconfirmation,
           opensAt: reconfirmOpensAt.toISOString(),

@@ -437,6 +437,12 @@ test("EventService checks persisted Cultural subtype on partial updates", async 
   assert.equal(updateCalled, false);
 });
 
+const notCoach = {
+  requireCoach: async () => {
+    throw new EventError("COMMUNITY_COACH_REQUIRED", "Coach required");
+  },
+} as CommunityCoachAuthorizer;
+
 test("EventService returns only the authenticated user's RSVP state", async () => {
   const repository = repositoryStub(() => {});
   repository.access = async () => playAccess();
@@ -446,11 +452,12 @@ test("EventService returns only the authenticated user's RSVP state", async () =
     assert.equal(userId, "user-1");
     return { status: "WAITLISTED" };
   };
-  const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+  const service = new EventService(repository, notCoach, approvedPlaces());
   assert.deepEqual(await service.getMyRsvp("user-1", "event-1"), {
     rsvp: { status: "WAITLISTED" },
     actions: {
       isCreator: false,
+      canManage: false,
       canJoin: false,
       canCancelRsvp: true,
       canCheckIn: false,
@@ -465,6 +472,16 @@ test("EventService returns only the authenticated user's RSVP state", async () =
       },
     },
   });
+});
+
+test("EventService reports canManage for a community coach on a PLAY event", async () => {
+  const repository = repositoryStub(() => {});
+  repository.access = async () => playAccess();
+  repository.canAccessPlay = async () => true;
+  repository.getRsvp = async () => null;
+  const coach = { requireCoach: async () => {} } as CommunityCoachAuthorizer;
+  const service = new EventService(repository, coach, approvedPlaces());
+  assert.equal((await service.getMyRsvp("coach-1", "event-1")).actions.canManage, true);
 });
 
 test("EventService hides a private PLAY event from an unauthorized viewer and joiner", async () => {
@@ -674,7 +691,7 @@ test("EventService offers reconfirmation only inside the 24-hour window and once
       status: "CONFIRMED",
       reconfirmedAt: options.reconfirmedAt ?? null,
     });
-    const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+    const service = new EventService(repository, notCoach, approvedPlaces());
     return (await service.getMyRsvp("user-1", "event-1")).actions.reconfirmation.canReconfirm;
   };
 

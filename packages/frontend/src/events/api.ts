@@ -20,6 +20,7 @@ export type PublicWatchQuery = {
 export type EventRsvpState = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "ATTENDED" | "NO_SHOW";
 export type EventParticipationActions = {
   isCreator: boolean;
+  canManage: boolean;
   canJoin: boolean;
   canCancelRsvp: boolean;
   canCheckIn: boolean;
