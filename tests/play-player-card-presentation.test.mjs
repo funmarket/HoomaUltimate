@@ -87,6 +87,13 @@ test("Play recruitment cards reuse stadium artwork and keep facts separate from 
   assert.match(card, /<\/button>\s+<div className="play-player-card__facts">/);
   assert.match(css, /\.play-player-card__facts\s*\{[^}]*grid-area:\s*facts[^}]*flex-wrap:\s*wrap/s);
   assert.match(css, /\.play-player-card__action\s*\{[^}]*grid-area:\s*action/s);
+  assert.match(css, /--play-card-amber:\s*#ffbf00/i);
+  assert.match(css, /\.play-player-card__action--offer\s*\{[^}]*var\(--play-card-amber\)/s);
+  assert.doesNotMatch(
+    css,
+    /\.play-player-card\s*\{[^}]*(?:^|[^-])height:/s,
+    "the card grows with its content",
+  );
   assert.match(css, /grid-template-areas:\s*"identity identity"\s*"facts action"/);
   assert.match(css, /\.play-player-card\s*\{[^}]*color:\s*var\(--hooma-on-artwork\)/s);
   assert.doesNotMatch(

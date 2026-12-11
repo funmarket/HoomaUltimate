@@ -140,6 +140,7 @@
   /* Fixed stadium artwork: the card keeps artwork ink and accents in every theme. */
   --play-card-green: #b8ff2a;
   --play-card-gold: #e8c36a;
+  --play-card-amber: #ffbf00;
   --play-card-blue: #7cc8ff;
   position: relative;
   display: grid;
@@ -318,7 +319,7 @@ button.play-player-card__profile-link {
   grid-area: action;
   align-self: end;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 16px;
   border-radius: 999px;
   background: rgba(4, 6, 4, 0.6);
   color: var(--hooma-on-artwork);
@@ -334,7 +335,23 @@ button.play-player-card__profile-link {
 }
 
 .play-player-card__action--offer {
-  border: 1.5px solid var(--play-card-gold);
+  border: 1.5px solid var(--play-card-amber);
+}
+
+/* Narrowest phones: the footer text keeps the full width and the action takes its own row, so the
+   card grows with its content instead of squeezing it. */
+@media (max-width: 360px) {
+  .play-player-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "identity"
+      "facts"
+      "action";
+  }
+
+  .play-player-card__action {
+    justify-self: end;
+  }
 }
 
 .play-player-card__action:disabled {
