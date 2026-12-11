@@ -43,6 +43,7 @@ jobs:
           BANNER_PLAYWRIGHT_MODULE: ${{ runner.temp }}/banner-browser/node_modules/playwright/index.mjs
           BANNER_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BANNER_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BANNER_PERFORMANCE_PR: ${{ contains(github.event.pull_request.labels.*.name, 'banner-performance') }}
         run: node candidate/scripts/page-banner-browser-check.mjs baseline/apps/web/dist candidate/apps/web/dist banner-browser-evidence
       - uses: actions/upload-artifact@v4
         if: always()
