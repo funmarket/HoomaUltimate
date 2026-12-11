@@ -25,6 +25,7 @@ import type {
   RideRequestUpdateInput,
   RidePrivateLocation,
   RideLocationSearchResult,
+  RidePlannedRouteResult,
 } from "@hooma/contracts/rides";
 import type {
   RideMineResponseList,
@@ -174,6 +175,13 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
         { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
+    /** The Offer owner's own planned route (saved origin to public destination); owner only. */
+    plannedRoute: (rideOfferId: string, signal: AbortSignal) =>
+      request<RidePlannedRouteResult>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(rideOfferId)}/planned-route`),
+        { method: "POST", signal },
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
     getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
