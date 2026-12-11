@@ -7,7 +7,7 @@ import {
   toGeoJsonPosition,
   type GeographicCoordinates,
 } from "@hooma/contracts/geolocation/coordinates";
-import { createBrowserDeviceLocation } from "./device/browser-device-location";
+import { createDeviceLocation } from "./device/create-device-location";
 import {
   createDeviceLocationSession,
   type DeviceLocationSession,
@@ -134,7 +134,7 @@ export function OsmLocationPicker({
 
   useEffect(() => {
     activeRef.current = true;
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     deviceLocation.current = session;
     setDeviceReady(true);
     const stopObserving = session.subscribePermission(() => {

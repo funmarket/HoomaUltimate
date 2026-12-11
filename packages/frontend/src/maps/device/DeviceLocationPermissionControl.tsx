@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { createBrowserDeviceLocation } from "./browser-device-location";
+import { createDeviceLocation } from "./create-device-location";
 import { createDeviceLocationSession, type DeviceLocationSession } from "./device-location-session";
 import type { DeviceLocationFailure } from "./device-location";
 import { useDeviceLocationPermission } from "./useDeviceLocationPermission";
@@ -14,7 +14,7 @@ export function DeviceLocationPermissionControl() {
   const [failure, setFailure] = useState<DeviceLocationFailure | null>(null);
 
   function session() {
-    device.current ??= createDeviceLocationSession(createBrowserDeviceLocation());
+    device.current ??= createDeviceLocationSession(createDeviceLocation());
     return device.current;
   }
 

@@ -1,4 +1,4 @@
-import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import { createDeviceLocation } from "../maps/device/create-device-location";
 import {
   createDeviceLocationSession,
   type DeviceLocationSession,
@@ -274,7 +274,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     setPickMeUpCandidate(null);
     setPickMeUpStatus("locating");
     // Acquire lazily on the explicit action; reuse the original Global GPS authority.
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     const controller = new AbortController();
     const acquisition = { session, controller, stopPermission: () => {} };
     pickMeUpDevice.current = acquisition;
