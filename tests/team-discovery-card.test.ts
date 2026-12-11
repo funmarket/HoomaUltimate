@@ -43,3 +43,14 @@ test("Discover card falls back to the shared artwork, hides empty places and the
   assert.doesNotMatch(html, /data-light-action="challenge"/);
   assert.match(html, /data-light-action="view"/);
 });
+
+test("Discover card shows a photo-only member stack with the remaining count", () => {
+  const html = render({
+    playerCount: 8,
+    memberPreview: [{ photoUrl: "https://media.test/a.webp" }, { photoUrl: null }],
+  });
+  assert.match(html, /team-discovery-stack/);
+  assert.equal((html.match(/<img[^>]*media\.test\/a\.webp/g) ?? []).length, 1);
+  assert.match(html, /<b>\+6<\/b>/);
+  assert.doesNotMatch(render({ playerCount: 2 }), /team-discovery-stack/);
+});

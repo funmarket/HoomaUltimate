@@ -585,6 +585,7 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "coach-control-room.css: .team-manage-header .team-manage-header__content select",
     "coach-control-room.css: .team-manage-header__profile",
     "teams.css: .team-discovery-visibility",
+    "teams.css: .team-discovery-stack b",
     "teams.css: .team-match-card",
     "teams.css: .team-match-card__status",
     "teams.css: .team-match-card__vs",
