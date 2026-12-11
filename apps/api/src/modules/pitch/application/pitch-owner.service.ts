@@ -66,7 +66,12 @@ export class PitchOwnerService {
     ) {
       throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
     }
-    const result = await this.repository.updateListingSummary(userId, placeId, input);
+    const result = await this.repository.updateListingSummary(
+      userId,
+      placeId,
+      input,
+      "LISTING_EDITOR",
+    );
     if (result.kind === "EDITOR_REQUIRED") {
       throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
     }
@@ -131,9 +136,15 @@ export class PitchOwnerService {
         "VERIFIED_PLACE_OWNER_REQUIRED",
         "Verified Place ownership is required before updating an approved Pitch",
       );
-    if (!(await this.places.isVerifiedOwner(placeId, userId))) throw ownerRequired();
 
-    const result = await this.repository.updateListingSummary(userId, placeId, input);
+    // Verified ownership is enforced by the repository's owner lock in the write transaction
+    // (no check-then-write race with ownership revocation).
+    const result = await this.repository.updateListingSummary(
+      userId,
+      placeId,
+      input,
+      "VERIFIED_OWNER",
+    );
     if (result.kind === "EDITOR_REQUIRED") throw ownerRequired();
     if (result.kind === "APPROVED_PITCH_REQUIRED") {
       throw new AppError(

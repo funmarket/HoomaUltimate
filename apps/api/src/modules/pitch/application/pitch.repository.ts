@@ -32,6 +32,9 @@ export interface PendingPitchReview {
   readonly place: PublicPlaceSummary;
 }
 
+/** Which Places-owned lock authorizes the write, inside the same transaction. */
+export type PitchListingSummaryAuthority = "LISTING_EDITOR" | "VERIFIED_OWNER";
+
 export type PitchListingSummaryUpdateOutcome =
   | {
       readonly kind: "UPDATED";
@@ -70,6 +73,7 @@ export interface PitchRepository {
     userId: string,
     placeId: string,
     input: PitchListingSummaryUpdateInput,
+    authority: PitchListingSummaryAuthority,
   ): Promise<PitchListingSummaryUpdateOutcome>;
   pending(): Promise<readonly PendingPitchReview[]>;
   pendingInitialPlaceIds(): Promise<readonly string[]>;

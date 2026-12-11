@@ -23,6 +23,7 @@ import { enqueuePitchApplicationOutcome } from "./pitch-application-outcome.outb
 import type {
   PendingPitchReview,
   PitchModerationDecision,
+  PitchListingSummaryAuthority,
   PitchListingSummaryUpdateOutcome,
   PitchRepository,
   PitchRevisionSubmissionOutcome,
@@ -298,9 +299,14 @@ export class PrismaPitchRepository implements PitchRepository {
     userId: string,
     placeId: string,
     input: PitchListingSummaryUpdateInput,
+    authority: PitchListingSummaryAuthority,
   ): Promise<PitchListingSummaryUpdateOutcome> {
     return this.db.$transaction(async (tx): Promise<PitchListingSummaryUpdateOutcome> => {
-      if (!(await lockPitchListingEditor(tx, placeId, userId))) {
+      const authorized =
+        authority === "VERIFIED_OWNER"
+          ? await lockActiveVerifiedPlaceOwner(tx, placeId, userId)
+          : await lockPitchListingEditor(tx, placeId, userId);
+      if (!authorized) {
         return { kind: "EDITOR_REQUIRED" };
       }
       const current = await tx.placeCapability.findFirst({
