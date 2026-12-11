@@ -147,7 +147,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
     setError("");
     try {
       await api.communities.archive(community.id);
-      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/hooma", {
+      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/hooma", {
         replace: true,
       });
     } catch (reason) {
@@ -170,7 +170,11 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
       <div className="page hooma-create-page hooma-edit-page">
         <a
           className="team-management-back"
-          href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : `/hooma/${communityId}`}
+          href={
+            me?.platformRoles.includes("PLATFORM_ADMIN")
+              ? "/admin/communities"
+              : `/hooma/${communityId}`
+          }
         >
           ← {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "HOOMA HQ"}
         </a>
@@ -273,7 +277,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
                   className="button secondary"
                   href={
                     me?.platformRoles.includes("PLATFORM_ADMIN")
-                      ? "/admin"
+                      ? "/admin/communities"
                       : `/hooma/${community.id}`
                   }
                 >

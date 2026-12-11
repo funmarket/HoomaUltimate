@@ -129,6 +129,7 @@ test("admin user controls use controlled reason UI and refresh sanction status",
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
   const originalFetch = globalThis.fetch;
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
 
@@ -177,7 +178,18 @@ test("admin user controls use controlled reason UI and refresh sanction status",
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(AdminApp),
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/admin/people"] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: "/admin/*",
+              element: React.createElement(AdminApp),
+            }),
+          ),
+        ),
       ),
     );
 
@@ -215,6 +227,7 @@ test("admin user selection ignores stale detail reads and never carries typed re
   const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
   const originalFetch = globalThis.fetch;
   const second: AdminUserSearchItem = {
     ...adminUser,
@@ -272,7 +285,18 @@ test("admin user selection ignores stale detail reads and never carries typed re
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(AdminApp),
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/admin/people"] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: "/admin/*",
+              element: React.createElement(AdminApp),
+            }),
+          ),
+        ),
       ),
     );
     await waitFor(() => assert.ok(view.getByText("User security administration")));

@@ -210,14 +210,12 @@ test("current router presentation graph owns normal and alternate top-level stat
   assert.ok(!owners.has("bleed"), "No shipped top-level BLEED region has been established");
 });
 
-test("a lane wrapper preserves sticky navigation travel and fluid root width", () => {
+test("the Control Room keeps one content lane and a fluid root width", () => {
   const css = readFileSync("apps/web/src/admin/admin.css", "utf8");
   const shell = readFileSync("apps/web/src/admin/ControlRoomShell.tsx", "utf8");
-  assert.match(shell, /className="hooma-lane--nav admin-navigation-lane"/);
-  assert.match(
-    css,
-    /\.admin-navigation-lane\s*\{[^}]*position:\s*sticky;[^}]*top:\s*8px;[^}]*z-index:\s*4;/,
-  );
+  // Tools open as routed workspaces; there is no second, sticky in-page navigation bar.
+  assert.match(shell, /className="hooma-lane--content admin-control-room-lane"/);
+  assert.doesNotMatch(shell, /hooma-lane--nav/);
   assert.doesNotMatch(css, /width:\s*calc\(100vw - 64px\)/);
 });
 

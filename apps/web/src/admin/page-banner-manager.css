@@ -5,7 +5,6 @@
   border-color: color-mix(in srgb, var(--app-accent) 38%, var(--admin-border-soft));
 }
 
-.page-banner-placement-list,
 .page-banner-slide-list,
 .page-banner-editor,
 .page-banner-delete-form {
@@ -140,6 +139,72 @@
 .page-banner-error {
   color: #fecaca;
   background: rgb(127 29 29 / 0.35);
+}
+
+.page-banner-placement-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+}
+
+.page-banner-placement-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name chevron"
+    "state chevron"
+    "count chevron";
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 92px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--admin-border-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--admin-panel-strong) 90%, #020617 10%);
+  color: var(--app-text);
+  text-decoration: none;
+}
+
+.page-banner-placement-card strong {
+  grid-area: name;
+  overflow-wrap: anywhere;
+}
+
+.page-banner-placement-card small {
+  grid-area: count;
+  color: var(--hooma-palette-muted);
+}
+
+.page-banner-state {
+  grid-area: state;
+  justify-self: start;
+  padding: 1px 9px;
+  border: 1px solid var(--admin-border-soft);
+  border-radius: 999px;
+  color: var(--hooma-palette-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.page-banner-state-on {
+  border-color: transparent;
+  border-color: color-mix(in srgb, var(--app-positive) 60%, transparent);
+  color: var(--app-positive);
+}
+
+.page-banner-card-chevron {
+  grid-area: chevron;
+  transform: rotate(180deg);
+  color: var(--hooma-palette-muted);
+}
+
+.page-banner-manager > .page-banner-placement {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.page-banner-slide-actions > button {
+  min-height: 44px;
 }
 
 @media (max-width: 620px) {

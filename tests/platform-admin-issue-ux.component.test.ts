@@ -69,27 +69,33 @@ async function renderOverview(options: {
   });
   const { render } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
-  const { ControlRoomOverview } = await import("../apps/web/src/admin/ControlRoomOverview");
+  const { AdminActionInbox } = await import("../apps/web/src/admin/AdminActionInbox");
 
   globalThis.fetch = options.requestHandler;
 
-  return render(
+  // The Control Room owns the issue list; this harness plays that role so a resolve updates the
+  // same list the launcher count reads.
+  function Harness({ canManageIssues }: { readonly canManageIssues: boolean }) {
+    const [issues, setIssues] = React.useState<readonly (typeof issue)[]>([issue]);
+    return React.createElement(AdminActionInbox, {
+      issues,
+      loadState: "ready",
+      canManageIssues,
+      onIssuesChange: setIssues,
+    });
+  }
+
+  const tree = (canManageIssues: boolean) =>
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(ControlRoomOverview, {
-        overview: null,
-        overviewState: null,
-        attentionItems: options.canManageIssues
-          ? [{ label: "Admin issues", count: 1, href: "#admin-action-inbox", state: "ready" }]
-          : [],
-        adminIssues: [issue],
-        adminIssuesState: "ready",
-        recentAudit: [],
-        auditState: null,
-      }),
-    ),
-  );
+      React.createElement(Harness, { canManageIssues }),
+    );
+  const view = render(tree(options.canManageIssues));
+  return {
+    ...view,
+    rerenderWith: (canManageIssues: boolean) => view.rerender(tree(canManageIssues)),
+  };
 }
 
 test("Admin Issue UX requires a note and resolves through controlled confirmation", async () => {
@@ -142,7 +148,7 @@ test("Admin Issue UX requires a note and resolves through controlled confirmatio
       body: null,
     });
     assert.ok(view.getByText("No operational admin issues require attention."));
-    assert.ok(view.getByText("0"));
+    assert.ok(view.getByText("0 open"));
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();
@@ -191,24 +197,8 @@ test("Admin Issue UX dismisses with controlled error feedback and hides actions 
       body: { note: "No action needed" },
     });
 
-    view.rerender(
-      (await import("react")).createElement(
-        (await import("@hooma/frontend")).HoomaFrontendProvider,
-        { transport: { baseUrl: "http://api.test" } },
-        (await import("react")).createElement(
-          (await import("../apps/web/src/admin/ControlRoomOverview")).ControlRoomOverview,
-          {
-            overview: null,
-            overviewState: null,
-            attentionItems: [],
-            adminIssues: [issue],
-            adminIssuesState: "ready",
-            recentAudit: [],
-            auditState: null,
-          },
-        ),
-      ),
-    );
+    view.rerenderWith(false);
+    assert.ok(view.getByText(/Read-only/));
 
     assert.equal(view.queryByRole("button", { name: "Resolve" }), null);
     assert.equal(view.queryByRole("button", { name: "Dismiss" }), null);

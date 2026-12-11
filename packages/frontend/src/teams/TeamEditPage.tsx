@@ -107,7 +107,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     setError("");
     try {
       await api.teams.archive(team.id);
-      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams", {
+      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/teams", {
         replace: true,
       });
     } catch (reason) {
@@ -128,7 +128,9 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
       <section className="control-room team-edit-page">
         <a
           className="team-management-back"
-          href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams/control"}
+          href={
+            me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/teams/control"
+          }
         >
           ← {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "Coach Control Room"}
         </a>
@@ -202,7 +204,11 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
               <div className="team-edit-form__actions">
                 <a
                   className="coach-secondary-action"
-                  href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams/control"}
+                  href={
+                    me?.platformRoles.includes("PLATFORM_ADMIN")
+                      ? "/admin/communities"
+                      : "/teams/control"
+                  }
                 >
                   Cancel
                 </a>
