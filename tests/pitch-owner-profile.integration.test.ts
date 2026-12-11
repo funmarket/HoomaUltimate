@@ -38,7 +38,16 @@ test("Pitch profile uses canonical verified ownership, private defaults, indepen
           suggestedByUserId: user.id,
           moderationStatus: "APPROVED",
           archivedAt: i === 26 ? new Date() : null,
-          capabilities: { create: { kind: "PITCH", status: i === 27 ? "PENDING" : "APPROVED" } },
+          capabilities: {
+            create: {
+              kind: "PITCH",
+              status: i === 27 ? "PENDING" : "APPROVED",
+              summary: "Profile venue fixture",
+              hourlyRateMinor: 0,
+              currency: "TND",
+              ...(i === 27 ? {} : { reviewedByUserId: user.id }),
+            },
+          },
           ownerships: {
             create: { userId: i === 28 ? outsider.id : user.id, verifiedByUserId: user.id },
           },
