@@ -658,6 +658,27 @@ test("RideService reverse lookups bypass the provider cache so private pickup co
   assert.deepEqual(calls, [{ latitude: 36.8, longitude: 10.2, bypassCache: true }]);
 });
 
+test("RideService forwards the viewer's display languages to the location provider", async () => {
+  const seen: Array<readonly string[] | undefined> = [];
+  const provider: LocationProvider = {
+    async searchLocations(_query, options) {
+      seen.push(options?.languages);
+      return [];
+    },
+    async reverseLocation(_coordinates, options) {
+      seen.push(options?.languages);
+      return null;
+    },
+  };
+  const fixture = createServiceFixture(provider);
+  await fixture.service.searchRideLocations("Tunis", ["ar", "fr"]);
+  await fixture.service.reverseRideLocation(36.8, 10.2, ["ar", "fr"]);
+  assert.deepEqual(seen, [
+    ["ar", "fr"],
+    ["ar", "fr"],
+  ]);
+});
+
 test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
   const fixture = createServiceFixture();
   fixture.mapLocations.missing = true;
