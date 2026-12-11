@@ -1,3 +1,4 @@
+import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useState } from "react";
 import {
   createProfileApi,
@@ -142,6 +143,8 @@ function PublicProfile({ username }: { username: string }) {
             </div>
           </section>
         ) : null}
+
+        <PitchOwnerProfileSection key={normalizedUsername} username={normalizedUsername} />
 
         <section className="panel public-profile-contact">
           <h2>Whistle</h2>

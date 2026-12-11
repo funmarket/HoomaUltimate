@@ -1,3 +1,4 @@
+import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -148,6 +149,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
               />
               <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
+              <PitchOwnerProfileSection />
             </>
           ) : (
             <>

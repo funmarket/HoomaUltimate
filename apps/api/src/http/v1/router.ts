@@ -1,3 +1,4 @@
+import { createPitchOwnerProfileMemberRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { createNotificationDeliveryRouter } from "../../modules/notifications/http/notification-delivery.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
@@ -68,6 +69,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pageBannerService,
     ),
   );
+  router.use("/pitch", createPitchOwnerProfileMemberRouter(container.pitchOwnerProfileService));
   router.use(
     "/places",
     createPlacesMemberRouter(container.placeService, container.placeMediaService),

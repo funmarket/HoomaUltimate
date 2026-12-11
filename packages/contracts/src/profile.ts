@@ -20,8 +20,21 @@ export const profileVisibilitySchema = z
   .object({
     showDriverStatusOnPublicProfile: z.boolean().default(false),
     showDriverVehicleOnPublicProfile: z.boolean().default(false),
+    showPitchOwnershipOnPublicProfile: z.boolean().default(false),
   })
   .strict();
+export const profileVisibilityUpdateSchema = z
+  .object({
+    showDriverStatusOnPublicProfile: z.boolean().optional(),
+    showDriverVehicleOnPublicProfile: z.boolean().optional(),
+    showPitchOwnershipOnPublicProfile: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (input) => Object.keys(input).length > 0,
+    "At least one visibility preference is required",
+  );
+export type ProfileVisibilityUpdate = z.infer<typeof profileVisibilityUpdateSchema>;
 export type ProfileVisibility = z.infer<typeof profileVisibilitySchema>;
 
 export const playerProfileInputSchema = z.object({

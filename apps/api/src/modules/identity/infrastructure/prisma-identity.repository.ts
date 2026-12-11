@@ -346,6 +346,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
       select: {
         showDriverStatusOnPublicProfile: true,
         showDriverVehicleOnPublicProfile: true,
+        showPitchOwnershipOnPublicProfile: true,
       },
     });
   }
@@ -353,13 +354,24 @@ export class PrismaIdentityRepository implements IdentityRepository {
   async updateProfileVisibility(
     userId: string,
     input: {
-      showDriverStatusOnPublicProfile: boolean;
-      showDriverVehicleOnPublicProfile: boolean;
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
     },
   ): Promise<boolean> {
     const updated = await this.db.userPresentation.updateMany({
       where: { userId },
-      data: input,
+      data: {
+        ...(input.showDriverStatusOnPublicProfile === undefined
+          ? {}
+          : { showDriverStatusOnPublicProfile: input.showDriverStatusOnPublicProfile }),
+        ...(input.showDriverVehicleOnPublicProfile === undefined
+          ? {}
+          : { showDriverVehicleOnPublicProfile: input.showDriverVehicleOnPublicProfile }),
+        ...(input.showPitchOwnershipOnPublicProfile === undefined
+          ? {}
+          : { showPitchOwnershipOnPublicProfile: input.showPitchOwnershipOnPublicProfile }),
+      },
     });
     return updated.count === 1;
   }

@@ -24,6 +24,7 @@ import type {
 } from "@hooma/contracts/auth-linking";
 import {
   profileVisibilitySchema,
+  profileVisibilityUpdateSchema,
   profileResponseSchema,
   type ProfileIdentity,
   type ProfileResponse,
@@ -357,7 +358,7 @@ export class IdentityService {
   }
 
   async updateProfileVisibility(userId: string, input: unknown) {
-    const visibility = profileVisibilitySchema.parse(input);
+    const visibility = profileVisibilityUpdateSchema.parse(input);
     if (!(await this.repository.updateProfileVisibility(userId, visibility))) {
       throw new AppError(404, "USER_NOT_FOUND", "Profile not found");
     }
