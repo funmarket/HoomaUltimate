@@ -97,6 +97,7 @@ export * from "./watch/WatchPage";
 export * from "./athletes/AthletesPages";
 export * from "./page-banner/PageBanner";
 export * from "./page-banner/api";
+export * from "./page-banner/locale";
 export * from "./athletes/AthletesCalendar";
 export * from "./athletes/AthletesPhotoBoard";
 export * from "./whistle/history";
