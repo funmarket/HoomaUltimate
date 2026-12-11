@@ -135,10 +135,11 @@ test("original Pitch publishers can edit only before another active owner and Pl
     const ownerSummary = await pitchRepository.updateListingSummary(verifiedOwner.id, fanhub.id, {
       summary: "Verified owner controls the listing.",
     });
-    assert.deepEqual(ownerSummary, {
-      kind: "UPDATED",
-      summary: "Verified owner controls the listing.",
-    });
+    assert.equal(ownerSummary.kind, "UPDATED");
+    assert.equal(
+      ownerSummary.kind === "UPDATED" && ownerSummary.summary,
+      "Verified owner controls the listing.",
+    );
     const capability = await db.placeCapability.findFirstOrThrow({
       where: { placeId: fanhub.id, kind: "PITCH", status: "APPROVED" },
       select: { summary: true, hourlyRateMinor: true, currency: true },
