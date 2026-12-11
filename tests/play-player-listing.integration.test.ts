@@ -46,7 +46,11 @@ async function register(base: string, label: string) {
   return { cookie, userId: credential.userId, username: loginUsername };
 }
 
-function authenticated(cookie: string, method: "PUT" | "DELETE", body?: unknown) {
+function authenticated(
+  cookie: string,
+  method: "GET" | "PUT" | "PATCH" | "POST" | "DELETE",
+  body?: unknown,
+) {
   return {
     method,
     headers: {
@@ -134,6 +138,8 @@ test("Play player listings are public while lifecycle is account-owned and membe
       "attendance",
       "id",
       "lookingFor",
+      "lookingForGame",
+      "lookingForTeam",
       "pitchYellowCard",
       "presentation",
       "updatedAt",
@@ -163,7 +169,13 @@ test("Play player listings are public while lifecycle is account-owned and membe
       authenticated(playerA.cookie, "DELETE"),
     );
     assert.equal(removeA.status, 200);
-    assert.equal(await db.playPlayerListing.count({ where: { userId: playerA.userId } }), 0);
+    // Withdrawing keeps the one row (and its intentions) and only removes it from discovery.
+    assert.equal(await db.playPlayerListing.count({ where: { userId: playerA.userId } }), 1);
+    assert.equal(
+      (await db.playPlayerListing.findUniqueOrThrow({ where: { userId: playerA.userId } }))
+        .isPublished,
+      false,
+    );
     assert.equal(await db.playPlayerListing.count({ where: { userId: playerB.userId } }), 1);
     assert.ok(await db.playPlayerListing.findUnique({ where: { id: listingB.id } }));
 
@@ -177,6 +189,121 @@ test("Play player listings are public while lifecycle is account-owned and membe
     assert.equal(
       finalBody.items.some((item) => item.id === listingB.id),
       true,
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await cleanup();
+  }
+});
+
+test("Play player availability publishes and sets each intention independently", async () => {
+  await cleanup();
+  const { server, base } = await startApp();
+  const patch = (cookie: string, body: unknown) =>
+    fetch(`${base}/api/v1/play/player-listing`, authenticated(cookie, "PATCH", body));
+  const publicIds = async () => {
+    const response = await fetch(`${base}/api/public/v1/play/player-listings`);
+    const body = (await response.json()) as {
+      items: Array<{ id: string; lookingForGame: boolean; lookingForTeam: boolean }>;
+    };
+    return body.items;
+  };
+
+  try {
+    const player = await register(base, "avail");
+    const other = await register(base, "availother");
+
+    assert.equal((await patch("", { isPublished: true })).status, 401);
+    assert.equal((await patch(player.cookie, {})).status, 400);
+    assert.equal((await patch(player.cookie, { lookingFor: "GAME" })).status, 400);
+
+    // Publish declares no intention.
+    const published = (await (await patch(player.cookie, { isPublished: true })).json()) as {
+      id: string;
+      isPublished: boolean;
+      lookingForGame: boolean;
+      lookingForTeam: boolean;
+    };
+    assert.deepEqual(
+      [published.isPublished, published.lookingForGame, published.lookingForTeam],
+      [true, false, false],
+    );
+    assert.equal(
+      (await publicIds()).find((item) => item.id === published.id)?.lookingForGame,
+      false,
+    );
+
+    // Both intentions can be active; changing one never touches the other.
+    await patch(player.cookie, { lookingForGame: true });
+    const both = (await (await patch(player.cookie, { lookingForTeam: true })).json()) as {
+      lookingForGame: boolean;
+      lookingForTeam: boolean;
+    };
+    assert.deepEqual([both.lookingForGame, both.lookingForTeam], [true, true]);
+    // Idempotent: repeating the desired state changes nothing.
+    await patch(player.cookie, { lookingForTeam: true });
+    const afterGameOff = (await (await patch(player.cookie, { lookingForGame: false })).json()) as {
+      lookingForGame: boolean;
+      lookingForTeam: boolean;
+    };
+    assert.deepEqual([afterGameOff.lookingForGame, afterGameOff.lookingForTeam], [false, true]);
+    assert.equal(await db.playPlayerListing.count({ where: { userId: player.userId } }), 1);
+
+    // Concurrent per-field requests never overwrite each other.
+    await Promise.all([
+      patch(player.cookie, { lookingForGame: true }),
+      patch(player.cookie, { lookingForTeam: false }),
+    ]);
+    const settled = await db.playPlayerListing.findUniqueOrThrow({
+      where: { userId: player.userId },
+    });
+    assert.deepEqual([settled.lookingForGame, settled.lookingForTeam], [true, false]);
+
+    // Both off does not withdraw the card; withdrawing keeps the intentions.
+    await patch(player.cookie, { lookingForGame: false });
+    assert.ok((await publicIds()).some((item) => item.id === published.id));
+    await patch(player.cookie, { lookingForGame: true });
+    await patch(player.cookie, { isPublished: false });
+    assert.equal(
+      (await publicIds()).some((item) => item.id === published.id),
+      false,
+    );
+    const mine = (await (
+      await fetch(`${base}/api/v1/play/player-listing`, authenticated(player.cookie, "GET"))
+    ).json()) as { isPublished: boolean; lookingForGame: boolean };
+    assert.deepEqual([mine.isPublished, mine.lookingForGame], [false, true]);
+
+    // Intention-dependent actions are blocked while withdrawn, restored when republished.
+    const invite = () =>
+      fetch(
+        `${base}/api/v1/play/player-listings/${published.id}/event-invite`,
+        authenticated(other.cookie, "POST", { eventId: "missing" }),
+      );
+    assert.equal((await invite()).status, 404);
+    assert.equal(
+      ((await (await invite()).json()) as { error?: { code?: string } }).error?.code,
+      "PLAY_GAME_TARGET_NOT_AVAILABLE",
+    );
+
+    // One user can never change another user's listing: the route has no target id.
+    await patch(other.cookie, { isPublished: true, lookingForTeam: true });
+    const untouched = await db.playPlayerListing.findUniqueOrThrow({
+      where: { userId: player.userId },
+    });
+    assert.deepEqual([untouched.isPublished, untouched.lookingForGame], [false, true]);
+
+    // Older cached clients: the exclusive PUT publishes and activates exactly one intention.
+    const legacy = (await (
+      await fetch(
+        `${base}/api/v1/play/player-listing`,
+        authenticated(player.cookie, "PUT", { lookingFor: "TEAM" }),
+      )
+    ).json()) as { isPublished: boolean; lookingForGame: boolean; lookingForTeam: boolean };
+    assert.deepEqual(
+      [legacy.isPublished, legacy.lookingForGame, legacy.lookingForTeam],
+      [true, false, true],
     );
   } finally {
     await new Promise<void>((resolve, reject) =>

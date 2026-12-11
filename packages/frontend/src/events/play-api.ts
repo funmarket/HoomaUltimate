@@ -1,15 +1,15 @@
 import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 import type {
   PlayEventInviteInput,
-  PlayLookingFor,
-  PlayPlayerListingInput,
+  PlayPlayerAvailabilityInput,
   PlayTeamOfferInput,
 } from "@hooma/contracts/play";
 import { request, type HoomaTransport } from "../http";
 
 export type PublicPlayPlayerListing = {
   id: string;
-  lookingFor: PlayLookingFor;
+  lookingForGame: boolean;
+  lookingForTeam: boolean;
   updatedAt: string;
   attendance: { recorded: number; attended: number; rate: number | null };
   /** An active Pitch no-show warning; a separate Pitch-owned signal, never part of the attendance rate. */
@@ -24,7 +24,9 @@ export type PublicPlayPlayerListing = {
 
 export type MyPlayPlayerListing = {
   id: string;
-  lookingFor: PlayLookingFor;
+  isPublished: boolean;
+  lookingForGame: boolean;
+  lookingForTeam: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -64,14 +66,11 @@ export function createPlayApi(transport: HoomaTransport) {
       request<PublicEvent>(transport, `/api/v1/play/matches/${encodeURIComponent(eventId)}`),
     myPlayerListing: () =>
       request<MyPlayPlayerListing | null>(transport, "/api/v1/play/player-listing"),
-    savePlayerListing: (input: PlayPlayerListingInput) =>
+    /** Sets only the given fields: publication and each intention are independent. */
+    setPlayerAvailability: (input: PlayPlayerAvailabilityInput) =>
       request<MyPlayPlayerListing>(transport, "/api/v1/play/player-listing", {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify(input),
-      }),
-    removePlayerListing: () =>
-      request<{ removed: boolean }>(transport, "/api/v1/play/player-listing", {
-        method: "DELETE",
       }),
     actionState: () => request<PlayActionState>(transport, "/api/v1/play/player-actions"),
     managedEvents: () => request<ManagedPlayEvent[]>(transport, "/api/v1/play/managed-events"),

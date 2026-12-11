@@ -13,8 +13,8 @@
   white-space: nowrap;
 }
 
-/* The availability card is the same fixed stadium artwork as the player cards below it. */
 .play-player-editor {
+  /* The availability card is the same fixed stadium artwork as the player cards below it. */
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -53,18 +53,6 @@
   opacity: 0.86;
 }
 
-.play-player-editor--team .play-looking-badge {
-  border-color: color-mix(in srgb, var(--play-card-amber) 60%, transparent);
-  color: var(--play-card-amber);
-}
-
-.play-looking-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.play-player-editor__choice,
 .play-player-editor__action {
   min-height: 48px;
   min-width: 0;
@@ -82,18 +70,13 @@
   cursor: pointer;
 }
 
-.play-player-editor__choice[aria-pressed="true"][data-looking="GAME"] {
-  border-color: var(--play-card-green);
-  background: color-mix(in srgb, var(--play-card-green) 20%, rgba(4, 6, 4, 0.7));
-}
-
-.play-player-editor__choice[aria-pressed="true"][data-looking="TEAM"] {
-  border-color: var(--play-card-amber);
-  background: color-mix(in srgb, var(--play-card-amber) 20%, rgba(4, 6, 4, 0.7));
-}
-
 .play-player-editor__action {
   border-color: var(--play-card-green);
+}
+
+.play-player-editor__action--danger {
+  border-color: #ff8a8a;
+  color: #ffb3b3;
 }
 
 .play-player-editor__action:disabled {
@@ -101,16 +84,9 @@
   cursor: not-allowed;
 }
 
-.play-player-editor__choice:focus-visible,
 .play-player-editor__action:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
-}
-
-.play-player-editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .play-action {
@@ -141,7 +117,6 @@
 }
 
 .play-action--commit,
-.play-player-editor-actions .button:not(.secondary),
 .play-mine .team-offer-request__actions .button:not(.secondary) {
   border: 1px solid var(--hooma-palette-accent);
   background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
@@ -154,8 +129,7 @@
   color: var(--hooma-palette-text);
 }
 
-.play-action--secondary,
-.play-player-editor-actions .button.secondary {
+.play-action--secondary {
   border: 1.5px solid var(--hooma-palette-outline);
   background: transparent;
   color: var(--hooma-palette-text);
@@ -313,6 +287,9 @@ button.play-player-card__profile-link {
 .play-player-card__meta {
   min-width: 0;
   max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 2px;
 }
 
@@ -332,9 +309,14 @@ button.play-player-card__profile-link {
   text-shadow: none;
 }
 
-.play-player-card--team .play-looking-badge {
+.play-looking-badge--team {
   border-color: color-mix(in srgb, var(--play-card-amber) 60%, transparent);
   color: var(--play-card-amber);
+}
+
+.play-looking-badge--neutral {
+  border-color: rgba(247, 247, 247, 0.32);
+  color: var(--hooma-on-artwork);
 }
 
 .play-looking-badge i {
@@ -369,9 +351,14 @@ button.play-player-card__profile-link {
   flex-basis: 100%;
 }
 
-.play-player-card__action {
+.play-player-card__actions {
   grid-area: action;
   align-self: end;
+  display: grid;
+  gap: 6px;
+}
+
+.play-player-card__action {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
@@ -392,20 +379,78 @@ button.play-player-card__profile-link {
   border: 1.5px solid var(--play-card-amber);
 }
 
-.play-player-card__own-actions {
-  grid-area: action;
-  align-self: end;
-  display: flex;
+/* The owner's card swaps the action cell for two independent availability rows below the facts. */
+.play-player-card--own {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "identity"
+    "facts"
+    "intents";
+}
+
+.play-player-card__intents {
+  grid-area: intents;
+  display: grid;
   gap: 8px;
 }
 
-.play-player-card__action--update {
-  border: 1.5px solid var(--play-card-green);
+.play-intent {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border: 1.5px solid var(--play-intent-accent);
+  border-radius: 16px;
+  background: rgba(4, 6, 4, 0.6);
 }
 
-.play-player-card__action--remove {
-  border: 1.5px solid #ff8a8a;
-  color: #ffb3b3;
+.play-intent--game {
+  --play-intent-accent: var(--play-card-green);
+}
+
+.play-intent--team {
+  --play-intent-accent: var(--play-card-amber);
+}
+
+.play-intent[data-active="true"] {
+  background: color-mix(in srgb, var(--play-intent-accent) 18%, rgba(4, 6, 4, 0.7));
+}
+
+.play-intent__label {
+  min-width: 0;
+  color: var(--play-intent-accent);
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.play-intent__button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--play-intent-accent);
+  border-radius: 50%;
+  background: rgba(4, 6, 4, 0.6);
+  color: var(--hooma-on-artwork);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.play-intent__button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.play-intent__button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 /* Narrowest phones: the footer text keeps the full width and the action takes its own row, so the
@@ -419,8 +464,14 @@ button.play-player-card__profile-link {
       "action";
   }
 
-  .play-player-card__action,
-  .play-player-card__own-actions {
+  .play-player-card--own {
+    grid-template-areas:
+      "identity"
+      "facts"
+      "intents";
+  }
+
+  .play-player-card__actions {
     justify-self: end;
   }
 }

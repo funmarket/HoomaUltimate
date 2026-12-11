@@ -760,14 +760,15 @@ Play again (G6): a game's organiser sees **Play again next week** on a game that
 Requirements:
 
 - an authenticated canonical HOOMA User may publish a player-looking post even if they belong to no Team, HOOMA Community, ULTRAS group or Gamer squad;
-- a player-looking post can state that the user is looking for a `GAME` or a `TEAM`;
+- publication and intention are independent: the user publishes or withdraws the player card, and separately turns **Find a Game** and **Find a Team** on or off, so both may be active at once; turning one off never changes the other, and turning both off does not withdraw the card (a published card with neither active is neutral and offers no intention-dependent actions);
 - the post belongs to the canonical User and Play discovery domain, not to a fabricated Team, Community or Event;
 - public presentation uses only privacy-safe canonical User presentation data plus the deliberately published listing content;
-- creating, editing or removing the listing is authenticated and owner-authorized;
+- publishing, withdrawing and changing an intention are authenticated, owner-authorized, set per field and idempotent; the top "Your availability" container only publishes or removes the card, and the two intentions are changed with the + and − controls on the owner's own card (no Update or Remove buttons);
 - absence of Team/Community membership must never block this Play discovery action.
 
 Direct player actions from this feed preserve owning-domain authority:
 
+- Invite is offered only for a published card whose `GAME` intention is active and Offer a spot only when its `TEAM` intention is active (both when both are active, neither when neither); the owner never sees either on their own card, and the server rejects self-actions;
 - for a `TEAM` listing, Play resolves the current listing owner and hands the canonical target User to Teams; the selected Team must be one the actor can manage for roster actions, and Teams alone authorizes and persists the canonical `TeamPlayerOffer`;
 - for a `GAME` listing, Play resolves the current listing owner and hands the canonical target User to Events; the selected Event must be a `PUBLISHED` `PLAY` Event the actor can manage under the existing Event organizer policy;
 - sending a Game invitation never creates or changes an RSVP; Events owns the durable `EventPlayerInvite`;

@@ -1623,14 +1623,19 @@ model GamerChallenge {
 }
 
 model PlayPlayerListing {
-  id         String         @id @default(cuid())
-  userId     String         @unique
-  lookingFor PlayLookingFor
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  /// Retired exclusive value (adapter-only for older clients); no longer read or written. Dropped with the adapter.
+  lookingFor      PlayLookingFor?
+  /// Publication is independent of intention: only published cards appear in public discovery.
+  isPublished     Boolean        @default(true)
+  lookingForGame  Boolean        @default(false)
+  lookingForTeam  Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([lookingFor, updatedAt])
+  @@index([isPublished, updatedAt])
 }
 
 model UserNotification {

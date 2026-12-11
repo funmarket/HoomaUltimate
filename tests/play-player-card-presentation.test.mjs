@@ -18,8 +18,9 @@ test("Play player cards route to the canonical profile and use real React-owned 
     card,
     /profileHref = `\/profile\/\$\{encodeURIComponent\(presentation\.username\)\}`/,
   );
-  assert.match(card, /lookingForGame \? onInvite\?\.\(listing\) : onHire\?\.\(listing\)/);
-  assert.match(card, /lookingForGame \? "Invite" : "Offer a spot"/);
+  assert.match(card, /onClick=\{\(\) => onInvite\?\.\(listing\)\}/);
+  assert.match(card, /onClick=\{\(\) => onHire\?\.\(listing\)\}/);
+  assert.match(card, /Offer a spot/);
   assert.match(card, /Not enough games recorded/);
   assert.match(card, /listing\.attendance\.rate !== null/);
   assert.match(card, /listing\.pitchYellowCard \? \(/, "the Pitch yellow card has its own signal");
@@ -28,10 +29,7 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(card, /aria-haspopup="dialog"/);
   assert.match(card, /onOpenProfile\(presentation\.username\)/);
   assert.match(card, /disabled=\{actionDisabled\}/);
-  assert.match(
-    card,
-    /<\/a>\s+\)\}\s+\{ownership \? \([\s\S]*className=\{`play-player-card__action/,
-  );
+  assert.match(card, /<\/a>\s+\)\}\s+\{!ownership && \(lookingForGame \|\| lookingForTeam\) \? \(/);
   assert.doesNotMatch(
     css,
     /\.play-player-card__profile-link\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/s,
@@ -75,12 +73,14 @@ test("Play controls, player cards, and formation chrome use the same palette in 
     /\.play-player-editor\s*\{[^}]*url\("\/teams\/lineup-stadium\.webp"\)[^}]*color:\s*var\(--hooma-on-artwork\)/s,
     "the availability card shares the Players card artwork",
   );
-  assert.match(
-    listing,
-    /\.play-player-editor__choice\[aria-pressed="true"\]\[data-looking="TEAM"\]\s*\{[^}]*var\(--play-card-amber\)/s,
-  );
+  assert.match(listing, /\.play-intent--team\s*\{[^}]*var\(--play-card-amber\)/s);
+  assert.match(listing, /\.play-intent__button\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s);
   assert.match(listing, /\.play-player-editor__action\s*\{[^}]*min-height:\s*48px/s);
-  assert.doesNotMatch(listing, /\.play-looking-options button/, "old pill rules are gone");
+  assert.doesNotMatch(
+    listing,
+    /play-player-editor__choice|play-looking-options/,
+    "old rules are gone",
+  );
   assert.match(
     listing,
     /\.play-team-offer textarea\s*\{[^}]*background:\s*var\(--hooma-field-fill\);[^}]*color:\s*var\(--hooma-field-ink\)/s,
@@ -94,19 +94,13 @@ test("Play recruitment cards reuse stadium artwork and keep facts separate from 
     read("packages/frontend/src/events/play-player-listing.css"),
   ]);
   assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
-  assert.match(card, /\)\}\s+<div className="play-player-card__facts">/);
-  assert.match(
-    card,
-    /ownership \? \([\s\S]*Update[\s\S]*Remove/,
-    "own card swaps Invite/Offer for Update/Remove",
-  );
-  assert.match(css, /\.play-player-card__own-actions\s*\{[^}]*grid-area:\s*action/s);
+  assert.match(card, /\) : null\}\s+<div className="play-player-card__facts">/);
+  assert.match(card, /Find a Game/, "own card carries the two independent availability rows");
+  assert.doesNotMatch(card, /Update|Remove/, "no Update/Remove buttons on the card");
+  assert.match(css, /\.play-player-card__intents\s*\{[^}]*grid-area:\s*intents/s);
   assert.match(css, /\.play-player-card__facts\s*\{[^}]*grid-area:\s*facts[^}]*flex-wrap:\s*wrap/s);
-  assert.match(css, /\.play-player-card__action\s*\{[^}]*grid-area:\s*action/s);
-  assert.match(
-    css,
-    /\.play-player-card--team \.play-looking-badge\s*\{[^}]*var\(--play-card-amber\)/s,
-  );
+  assert.match(css, /\.play-player-card__actions\s*\{[^}]*grid-area:\s*action/s);
+  assert.match(css, /\.play-looking-badge--team\s*\{[^}]*var\(--play-card-amber\)/s);
   assert.match(css, /--play-card-amber:\s*#ffbf00/i);
   assert.match(css, /\.play-player-card__action--offer\s*\{[^}]*var\(--play-card-amber\)/s);
   assert.doesNotMatch(

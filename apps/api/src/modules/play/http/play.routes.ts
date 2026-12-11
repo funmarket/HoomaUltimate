@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   playEventInviteInputSchema,
+  playPlayerAvailabilityInputSchema,
   playPlayerListingInputSchema,
   playTeamOfferInputSchema,
 } from "@hooma/contracts/play";
@@ -47,11 +48,23 @@ export function createPlayMemberRouter(service: PlayService): Router {
       response.json(await service.getMine(getAuth(request).userId));
     }),
   );
+  router.patch(
+    "/player-listing",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.setMyAvailability(
+          getAuth(request).userId,
+          playPlayerAvailabilityInputSchema.parse(request.body),
+        ),
+      );
+    }),
+  );
+  // Adapter for older cached clients (exclusive value); retired with `lookingFor`.
   router.put(
     "/player-listing",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.saveMine(
+        await service.saveMyLegacyChoice(
           getAuth(request).userId,
           playPlayerListingInputSchema.parse(request.body),
         ),
