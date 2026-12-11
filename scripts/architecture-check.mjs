@@ -142,6 +142,19 @@ for (const file of await walk(root)) {
   }
   if (!isSource) continue;
 
+  // One GPS authority: raw device-position APIs (browser or Telegram) live only in the shared adapters.
+  if (
+    (rel.startsWith("apps/") || rel.startsWith("packages/")) &&
+    !rel.startsWith("packages/frontend/src/maps/device/")
+  ) {
+    forbid(
+      file,
+      source,
+      /\b(?:navigator\s*\.\s*geolocation|getCurrentPosition|watchPosition|LocationManager)\b/,
+      "Acquire device position only through the shared device-location session (maps/device adapters)",
+    );
+  }
+
   if (
     (rel.startsWith("apps/api/src/") || rel.startsWith("scripts/")) &&
     !auditOwnerPaths.has(rel)
