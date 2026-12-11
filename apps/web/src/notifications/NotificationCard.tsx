@@ -33,6 +33,10 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "TEAM_GAME_SCHEDULE_CONFIRMED") return "Match time confirmed";
   if (item.type === "TEAM_GAME_SCHEDULE_DECLINED") return "Match time declined";
   if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "Selected for a match";
+  if (item.type === "TEAM_GAME_FORMATION_STARTER") return "You are starting";
+  if (item.type === "TEAM_YELLOW_CARD_ISSUED") return "Team yellow card";
+  if (item.type === "TEAM_RED_CARD_ISSUED") return "Team red card";
+  if (item.type === "TEAM_CARD_VOIDED") return "Team card voided";
   if (item.type === "TEAM_GAME_SQUAD_REMOVED") return "Removed from a match squad";
   if (item.type === "TEAM_PLAYER_ADDED") return "Added to a Team";
   if (item.type === "TEAM_ASSISTANT_ASSIGNED") return "Made Assistant";
@@ -111,6 +115,13 @@ function notificationDetail(
   if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "You are in the squad for this match.";
   if (item.type === "TEAM_GAME_SQUAD_REMOVED")
     return "You are no longer in the squad for this match.";
+  if (item.type === "TEAM_GAME_FORMATION_STARTER")
+    return "You are named in the starting lineup for this match.";
+  if (item.type === "TEAM_YELLOW_CARD_ISSUED")
+    return "A Team Coach gave you a yellow card. Open the Team to see it.";
+  if (item.type === "TEAM_RED_CARD_ISSUED")
+    return "A Team red card was issued to you. You cannot use the Team Room until it ends.";
+  if (item.type === "TEAM_CARD_VOIDED") return "A Team card on your record was voided.";
   if (item.type === "TEAM_PLAYER_ADDED") return "You were added to this Team's roster.";
   if (item.type === "TEAM_ASSISTANT_ASSIGNED")
     return "The Coach made you an Assistant. Open the Team to see your responsibilities.";
@@ -216,14 +227,18 @@ export function NotificationCard({
                                 item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
                                 item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
                                 item.type === "TEAM_GAME_SQUAD_SELECTED" ||
-                                item.type === "TEAM_GAME_SQUAD_REMOVED"
+                                item.type === "TEAM_GAME_SQUAD_REMOVED" ||
+                                item.type === "TEAM_GAME_FORMATION_STARTER"
                               ? "View match"
                               : item.type === "TEAM_PLAYER_ADDED" ||
                                   item.type === "TEAM_ASSISTANT_ASSIGNED" ||
                                   item.type === "TEAM_ASSISTANT_REVOKED" ||
                                   item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
                                   item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
-                                  item.type === "TEAM_JOIN_REQUEST_DECLINED"
+                                  item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
+                                  item.type === "TEAM_YELLOW_CARD_ISSUED" ||
+                                  item.type === "TEAM_RED_CARD_ISSUED" ||
+                                  item.type === "TEAM_CARD_VOIDED"
                                 ? "View Team"
                                 : item.type === "TEAM_GAME_CHECK_IN_OPEN"
                                   ? "Check in"

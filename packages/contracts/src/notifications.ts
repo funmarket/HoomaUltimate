@@ -47,10 +47,16 @@ export const teamGameOutcomeNotificationTypes = [
   "TEAM_GAME_SQUAD_SELECTED",
   "TEAM_GAME_SQUAD_REMOVED",
 ] as const;
+/** Added in inbox view 13. The one player newly named a starter in a published lineup. */
+export const teamGameLineupNotificationTypes = ["TEAM_GAME_FORMATION_STARTER"] as const;
 /** One row per trigger; the Worker resolves recipients and re-checks the state at delivery time. */
 export const teamGameNotificationSchema = z
   .object({
-    type: z.enum([...teamGameNotificationTypes, ...teamGameOutcomeNotificationTypes]),
+    type: z.enum([
+      ...teamGameNotificationTypes,
+      ...teamGameOutcomeNotificationTypes,
+      ...teamGameLineupNotificationTypes,
+    ]),
     gameId: z.string().min(1),
     /** Guest invite id or schedule proposal id; absent for a cancellation. */
     referenceId: z.string().min(1).optional(),
@@ -92,12 +98,22 @@ export const teamJoinRequestNotificationTypes = [
   "TEAM_JOIN_REQUEST_ACCEPTED",
   "TEAM_JOIN_REQUEST_DECLINED",
 ] as const;
+/**
+ * Added in inbox view 13. Team discipline cards are Team-scoped; the notice goes to the carded
+ * player only, names the Team as referenceId and never carries the card's reason.
+ */
+export const teamDisciplineNotificationTypes = [
+  "TEAM_YELLOW_CARD_ISSUED",
+  "TEAM_RED_CARD_ISSUED",
+  "TEAM_CARD_VOIDED",
+] as const;
 export const teamActivityNotificationSchema = z
   .object({
     type: z.enum([
       ...teamActivityNotificationTypes,
       ...teamRosterNotificationTypes,
       ...teamJoinRequestNotificationTypes,
+      ...teamDisciplineNotificationTypes,
     ]),
     referenceId: z.string().min(1),
     actorUserId: z.string().min(1),
@@ -140,6 +156,23 @@ const notificationTypesByView = [
   ["PITCH_APPLICATION_APPROVED", "PITCH_APPLICATION_REJECTED", "PITCH_UPDATE_REJECTED"],
   [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
   teamJoinRequestNotificationTypes,
+  [...teamDisciplineNotificationTypes, ...teamGameLineupNotificationTypes],
+] as const;
+
+/**
+ * Every notification type delivered in the TEAM context: the one list the inbox reads, so a new
+ * Team notice cannot be written yet stay invisible to its recipient.
+ */
+export const teamContextNotificationTypes = [
+  ...teamOfferNotificationTypes,
+  ...teamGameNotificationTypes,
+  ...teamGameOutcomeNotificationTypes,
+  ...teamGameLineupNotificationTypes,
+  ...teamGameReminderNotificationTypes,
+  ...teamActivityNotificationTypes,
+  ...teamRosterNotificationTypes,
+  ...teamJoinRequestNotificationTypes,
+  ...teamDisciplineNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -205,6 +238,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_GAME_SQUAD_SELECTED":
     case "TEAM_GAME_SQUAD_REMOVED":
     case "TEAM_GAME_CHECK_IN_OPEN":
+    case "TEAM_GAME_FORMATION_STARTER":
       return [{ context: "TEAM", prefix: "/teams/games/" }];
     case "TEAM_CHALLENGE_RECEIVED":
     case "TEAM_CHALLENGE_ACCEPTED":
@@ -216,6 +250,9 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_JOIN_REQUEST_RECEIVED":
     case "TEAM_JOIN_REQUEST_ACCEPTED":
     case "TEAM_JOIN_REQUEST_DECLINED":
+    case "TEAM_YELLOW_CARD_ISSUED":
+    case "TEAM_RED_CARD_ISSUED":
+    case "TEAM_CARD_VOIDED":
       return [{ context: "TEAM", prefix: "/teams/" }];
     case "PITCH_GAME_SHARED":
       return [

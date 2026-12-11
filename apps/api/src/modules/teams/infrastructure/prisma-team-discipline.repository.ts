@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
+import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import {
   teamRoomSuspensionEndsAt,
   yellowCompletesRed,
@@ -52,6 +53,14 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
         data: { teamId, userId, kind: "YELLOW", issuedByUserId, gameId, reason, createdAt: now },
         select: cardSelect,
       });
+      const notify = (type: "TEAM_YELLOW_CARD_ISSUED" | "TEAM_RED_CARD_ISSUED") =>
+        enqueueTeamActivityNotice(tx, {
+          type,
+          referenceId: teamId,
+          recipientUserId: userId,
+          actorUserId: issuedByUserId,
+        });
+      await notify("TEAM_YELLOW_CARD_ISSUED");
       if (!yellowCompletesRed(open.length)) return { status: "ISSUED", yellow, red: null } as const;
       const red = await tx.teamDisciplineCard.create({
         data: {
@@ -74,6 +83,7 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
         where: { id: { in: consumed } },
         data: { consumedByRedId: red.id },
       });
+      await notify("TEAM_RED_CARD_ISSUED");
       return {
         status: "ISSUED",
         yellow: { ...yellow, consumedByRedId: red.id },
@@ -108,9 +118,17 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
         data: { voidedAt: now, voidedByUserId, voidReason: reason },
         select: cardSelect,
       });
+      const voidedNotice = () =>
+        enqueueTeamActivityNotice(tx, {
+          type: "TEAM_CARD_VOIDED",
+          referenceId: teamId,
+          recipientUserId: card.userId,
+          actorUserId: voidedByUserId,
+        });
+      await voidedNotice();
       // A Red whose Yellow is corrected away no longer stands: lift it (and its suspension) too.
-      if (card.consumedByRedId)
-        await tx.teamDisciplineCard.updateMany({
+      if (card.consumedByRedId) {
+        const lifted = await tx.teamDisciplineCard.updateMany({
           where: { id: card.consumedByRedId, voidedAt: null },
           data: {
             voidedAt: now,
@@ -118,6 +136,8 @@ export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository 
             voidReason: "A Yellow Card behind this Red was voided",
           },
         });
+        if (lifted.count > 0) await voidedNotice();
+      }
       return { status: "VOIDED", card: updated } as const;
     });
   }
