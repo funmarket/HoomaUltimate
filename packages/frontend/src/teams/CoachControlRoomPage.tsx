@@ -8,6 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "../pitch/api";
 import { TeamManagementHeader } from "@hooma/ui";
 import { TeamChallengeComposer } from "./TeamChallengeComposer";
+import { TeamJoinRequestsPanel } from "./TeamJoinRequestsPanel";
 
 const CAPABILITIES: readonly TeamCapabilityInput[] = [
   "EDIT_TEAM",
@@ -174,6 +175,7 @@ export function CoachControlRoomPage() {
             </div>
 
             <div className="control-room__grid">
+              <TeamJoinRequestsPanel teamId={team.id} onAccepted={reloadSelectedTeam} />
               <RosterCard api={api.teams} team={team} onRun={runAction} />
               <TeamDisciplinePanel teamId={team.id} players={team.players} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />

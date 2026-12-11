@@ -49,6 +49,7 @@ export * from "./teams/TeamLineupPage";
 export * from "./teams/TeamGamePage";
 export * from "./teams/TeamChallengePage";
 export * from "./teams/team-offer-api";
+export * from "./teams/team-join-request-api";
 export * from "./teams/TeamOffersPanel";
 export { DrivingJourney } from "./maps/DrivingJourney";
 export * from "./game-location/GameLocationPicker";

@@ -63,6 +63,44 @@ export function createTeamActivityNotificationHandler(database: PrismaClient): O
       if (holds) await save(userId);
       return;
     }
+    if (
+      notice.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
+      notice.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
+      notice.type === "TEAM_JOIN_REQUEST_DECLINED"
+    ) {
+      const teamId = notice.referenceId;
+      if (notice.type !== "TEAM_JOIN_REQUEST_RECEIVED") {
+        if (!notice.recipientUserId) throw new Error("Missing join requester");
+        const decided = await database.teamJoinRequest.findUnique({
+          where: { teamId_requesterUserId: { teamId, requesterUserId: notice.recipientUserId } },
+          select: { status: true },
+        });
+        const expected = notice.type === "TEAM_JOIN_REQUEST_ACCEPTED" ? "ACCEPTED" : "DECLINED";
+        if (decided?.status === expected) await save(notice.recipientUserId);
+        return;
+      }
+      // The requester is the actor; tell the roster managers only while the request is pending.
+      const pending = await database.teamJoinRequest.findUnique({
+        where: { teamId_requesterUserId: { teamId, requesterUserId: notice.actorUserId } },
+        select: { status: true, team: { select: { communityId: true, status: true } } },
+      });
+      if (pending?.status !== "PENDING" || pending.team.status !== "ACTIVE") return;
+      let cursor: string | undefined;
+      while (true) {
+        const managers = await database.user.findMany({
+          where: {
+            ...teamCapabilityUserWhere(teamId, pending.team.communityId, "MANAGE_ROSTER"),
+            id: { not: notice.actorUserId, ...(cursor ? { gt: cursor } : {}) },
+          },
+          select: { id: true },
+          orderBy: { id: "asc" },
+          take: 200,
+        });
+        for (const manager of managers) await save(manager.id);
+        if (managers.length < 200) return;
+        cursor = managers.at(-1)!.id;
+      }
+    }
     const expectedStatus =
       notice.type === "TEAM_CHALLENGE_RECEIVED"
         ? "PENDING"

@@ -382,3 +382,15 @@
 .control-room .panel:not(.control-room__priority-card) button[data-light-action="danger"] {
   border-color: var(--hooma-palette-danger);
 }
+
+.control-room .control-list__identity {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.control-room .control-list__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}

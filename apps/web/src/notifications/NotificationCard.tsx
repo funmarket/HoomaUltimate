@@ -37,6 +37,9 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "TEAM_PLAYER_ADDED") return "Added to a Team";
   if (item.type === "TEAM_ASSISTANT_ASSIGNED") return "Made Assistant";
   if (item.type === "TEAM_ASSISTANT_REVOKED") return "Assistant role ended";
+  if (item.type === "TEAM_JOIN_REQUEST_RECEIVED") return "Join request";
+  if (item.type === "TEAM_JOIN_REQUEST_ACCEPTED") return "Join request accepted";
+  if (item.type === "TEAM_JOIN_REQUEST_DECLINED") return "Join request declined";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
@@ -112,6 +115,11 @@ function notificationDetail(
   if (item.type === "TEAM_ASSISTANT_ASSIGNED")
     return "The Coach made you an Assistant. Open the Team to see your responsibilities.";
   if (item.type === "TEAM_ASSISTANT_REVOKED") return "Your Assistant role on this Team has ended.";
+  if (item.type === "TEAM_JOIN_REQUEST_RECEIVED")
+    return "A player asked to join your Team. Open the Coach Control Room to answer.";
+  if (item.type === "TEAM_JOIN_REQUEST_ACCEPTED")
+    return "A Team accepted your request. You are on its roster.";
+  if (item.type === "TEAM_JOIN_REQUEST_DECLINED") return "A Team declined your request to join.";
   if (item.type === "TEAM_GAME_CHECK_IN_OPEN")
     return "Your match starts within the hour. Check in to confirm you are there.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
@@ -212,7 +220,10 @@ export function NotificationCard({
                               ? "View match"
                               : item.type === "TEAM_PLAYER_ADDED" ||
                                   item.type === "TEAM_ASSISTANT_ASSIGNED" ||
-                                  item.type === "TEAM_ASSISTANT_REVOKED"
+                                  item.type === "TEAM_ASSISTANT_REVOKED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_DECLINED"
                                 ? "View Team"
                                 : item.type === "TEAM_GAME_CHECK_IN_OPEN"
                                   ? "Check in"

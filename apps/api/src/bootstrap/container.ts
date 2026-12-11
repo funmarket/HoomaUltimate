@@ -83,6 +83,8 @@ import { TeamGameLifecycleService } from "../modules/teams/application/team-game
 import { PrismaTeamGameLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
 import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
+import { TeamJoinRequestService } from "../modules/teams/application/team-join-request.service.js";
+import { PrismaTeamJoinRequestRepository } from "../modules/teams/infrastructure/prisma-team-join-request.repository.js";
 import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
 import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
 import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
@@ -475,6 +477,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaTeamGameGuestRepository(database),
     teamGameLineupAccess,
   );
+  const teamJoinRequestService = new TeamJoinRequestService(
+    new PrismaTeamJoinRequestRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageRoster: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_ROSTER"),
+    },
+  );
   const teamGameLifecycleService = new TeamGameLifecycleService(
     new PrismaTeamGameLifecycleRepository(database),
     {
@@ -729,6 +739,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamDisciplineService,
     teamGameSquadService,
     teamGameGuestService,
+    teamJoinRequestService,
     teamGameLifecycleService,
     teamGameCheckInService,
     teamGameListService,

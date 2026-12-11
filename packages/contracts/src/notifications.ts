@@ -82,9 +82,23 @@ export const teamRosterNotificationTypes = [
   "TEAM_ASSISTANT_ASSIGNED",
   "TEAM_ASSISTANT_REVOKED",
 ] as const;
+/**
+ * Added in inbox view 11. A request notice carries the Team as referenceId: the requester is the
+ * actor of RECEIVED (the Worker finds the pending request by that pair) and the recipient of the
+ * outcome notices.
+ */
+export const teamJoinRequestNotificationTypes = [
+  "TEAM_JOIN_REQUEST_RECEIVED",
+  "TEAM_JOIN_REQUEST_ACCEPTED",
+  "TEAM_JOIN_REQUEST_DECLINED",
+] as const;
 export const teamActivityNotificationSchema = z
   .object({
-    type: z.enum([...teamActivityNotificationTypes, ...teamRosterNotificationTypes]),
+    type: z.enum([
+      ...teamActivityNotificationTypes,
+      ...teamRosterNotificationTypes,
+      ...teamJoinRequestNotificationTypes,
+    ]),
     referenceId: z.string().min(1),
     actorUserId: z.string().min(1),
     recipientUserId: z.string().min(1).optional(),
@@ -125,6 +139,7 @@ const notificationTypesByView = [
   teamActivityNotificationTypes,
   ["PITCH_APPLICATION_APPROVED", "PITCH_APPLICATION_REJECTED", "PITCH_UPDATE_REJECTED"],
   [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
+  teamJoinRequestNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -198,6 +213,9 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_PLAYER_ADDED":
     case "TEAM_ASSISTANT_ASSIGNED":
     case "TEAM_ASSISTANT_REVOKED":
+    case "TEAM_JOIN_REQUEST_RECEIVED":
+    case "TEAM_JOIN_REQUEST_ACCEPTED":
+    case "TEAM_JOIN_REQUEST_DECLINED":
       return [{ context: "TEAM", prefix: "/teams/" }];
     case "PITCH_GAME_SHARED":
       return [
