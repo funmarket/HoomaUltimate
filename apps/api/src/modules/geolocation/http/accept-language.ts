@@ -5,10 +5,16 @@ import { locationLanguageTagSchema } from "@hooma/contracts/geolocation";
  * wording only: nothing is stored, and nothing about the user is sent beyond what the browser already sends
  * HOOMA. Invalid tags are ignored; the provider bounds the list.
  */
+const maxHeaderLength = 256;
+const maxHeaderEntries = 12;
+
 export function acceptedLanguages(header: string | undefined): readonly string[] {
   if (!header) return [];
+  // Bound the work a hostile header can cause before any parsing.
   return header
+    .slice(0, maxHeaderLength)
     .split(",")
+    .slice(0, maxHeaderEntries)
     .map((part, index) => {
       const [tag = "", ...parameters] = part.trim().split(";");
       const quality = parameters
