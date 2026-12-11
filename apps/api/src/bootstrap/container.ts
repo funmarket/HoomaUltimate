@@ -31,6 +31,7 @@ import { PrismaPageBannerRepository } from "../modules/page-banner/infrastructur
 import { PlaceMediaService } from "../modules/places/application/place-media.service.js";
 import { PlaceService } from "../modules/places/application/place.service.js";
 import { HttpExternalPlaceImageResolver } from "../modules/places/infrastructure/http-external-place-image-resolver.js";
+import { pitchPlaceReservationGuard } from "../modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-place.repository.js";
 import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
 import { ApprovedPitchReader } from "../modules/pitch/application/approved-pitch.reader.js";
@@ -283,7 +284,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
 
-  const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database));
+  const placeRepository = new PrismaPlaceRepository(
+    database,
+    new PrismaAuditWriter(database),
+    pitchPlaceReservationGuard,
+  );
   const placeImageResolver = new HttpExternalPlaceImageResolver();
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
