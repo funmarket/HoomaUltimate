@@ -111,3 +111,50 @@ test("a share revoked, a Request closed or a pickup changed during the route rel
     { ok: false, reason: "NO_ROUTE" },
   );
 });
+
+test("HTTP: an unauthorized caller gets the uniform 404 body, no-store; an authorized driver gets the route", async () => {
+  const [{ default: express }, { createRidePickupDirectionsRouter }, { errorHandler }] =
+    await Promise.all([
+      import("express"),
+      import("../apps/api/src/modules/rides/http/ride-pickup-directions.routes.js"),
+      import("../apps/api/src/http/errors/error-handler.js"),
+    ]);
+  const service = new RidePickupDirectionsService(shares({ current: pickup }), provider());
+  const app = express();
+  app.use(express.json());
+  app.use((request, _response, next) => {
+    (request as unknown as { auth: unknown }).auth = {
+      userId: request.header("x-test-user") ?? "selected",
+    };
+    next();
+  });
+  app.use(createRidePickupDirectionsRouter(service));
+  app.use(errorHandler);
+  const server = app.listen(0);
+  try {
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}/requests/r1/shared-pickup/directions`;
+    const post = (user: string) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": user },
+        body: JSON.stringify({ origin }),
+      });
+
+    const denied = await post("owner-or-other");
+    assert.equal(denied.status, 404);
+    assert.equal(denied.headers.get("cache-control"), "private, no-store");
+    assert.equal(
+      ((await denied.json()) as { error?: { code?: string } }).error?.code,
+      "RIDE_REQUEST_RESPONSE_NOT_FOUND",
+    );
+    const deniedVenue = await fetch(url, { headers: { "x-test-user": "owner-or-other" } });
+    assert.equal(deniedVenue.status, 404);
+
+    const allowed = await post("selected");
+    assert.equal(allowed.headers.get("cache-control"), "private, no-store");
+    assert.equal(((await allowed.json()) as { ok: boolean }).ok, true);
+  } finally {
+    server.close();
+  }
+});
