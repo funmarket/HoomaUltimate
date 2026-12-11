@@ -120,14 +120,16 @@ export function OsmLocationPicker({
     // A description the user typed, saved or chose from a search result is kept on a pin move when the caller
     // asks for it; automatic lookup only replaces descriptions it produced itself or an empty one.
     const keepNamedLabel = preserveLabelOnMove && !!label.trim() && !labelFromLookup.current;
-    const resolveAutomatically = automaticAddress && !keepNamedLabel;
+    // A device-acquired position is the user's private location until they choose to use it, so it is never
+    // sent to the geocoder automatically; the explicit address action remains available for it.
+    const resolveAutomatically = automaticAddress && !keepNamedLabel && !deviceFix;
     if (candidateLabel !== undefined) {
       labelFromLookup.current = false;
       setLabel(candidateLabel.trim());
     } else if (
       moved &&
       !preserveEditedLabel &&
-      (resolveAutomatically || (point && !preserveLabelOnMove))
+      (resolveAutomatically || labelFromLookup.current || (point && !preserveLabelOnMove))
     ) {
       labelFromLookup.current = false;
       // A description of a saved/search-selected private point cannot silently
