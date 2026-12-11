@@ -385,12 +385,37 @@
 
 .control-room .control-list__identity {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
+}
+
+.control-room .control-list__identity > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .control-room .control-list__actions {
   display: flex;
   flex: none;
   gap: 8px;
+}
+
+/* A request row keeps the whole name readable on phones: actions wrap under it. */
+.control-room .control-list > .control-list__row--stacked {
+  flex-wrap: wrap;
+}
+
+.control-room .control-list__row--stacked > .control-list__identity {
+  flex: 1 1 100%;
+}
+
+.control-room .control-list__row--stacked > .control-list__actions {
+  margin-left: auto;
+}
+
+.control-room .panel .control-list__actions button[data-light-action="positive"] {
+  border-color: var(--coach-action);
 }

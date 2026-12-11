@@ -50,7 +50,7 @@ export function TeamJoinRequestsPanel({
       {items && !items.length ? <p className="muted">No pending requests.</p> : null}
       <div className="control-list">
         {(items ?? []).map((item) => (
-          <div key={item.id}>
+          <div key={item.id} className="control-list__row--stacked">
             <span className="control-list__identity">
               <span>
                 {item.requester.displayName ?? "Player"}
@@ -61,6 +61,7 @@ export function TeamJoinRequestsPanel({
             <span className="control-list__actions">
               <button
                 type="button"
+                data-light-action="positive"
                 disabled={busyId === item.id}
                 onClick={() => void decide(item, true)}
               >
