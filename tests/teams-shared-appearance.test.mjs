@@ -22,7 +22,7 @@ test("Teams and Coach controls use one palette without theme-specific selectors"
   );
   assert.match(
     style("teams"),
-    /\.team-discovery-actions a\.primary,\s*\.team-match-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
+    /\.team-discovery-actions a\.primary,\s*\.team-match-card__actions \.primary,\s*\.team-offer-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
   );
 });
 

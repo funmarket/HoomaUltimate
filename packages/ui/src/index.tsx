@@ -39,6 +39,8 @@ export { TeamDiscoveryCard } from "./teams/TeamDiscoveryCard.js";
 export type { TeamDiscoveryCardProps } from "./teams/TeamDiscoveryCard.js";
 export { TeamMatchCard } from "./teams/TeamMatchCard.js";
 export type { TeamMatchCardProps, TeamMatchCardSide } from "./teams/TeamMatchCard.js";
+export { TeamOfferCard } from "./teams/TeamOfferCard.js";
+export type { TeamOfferCardProps } from "./teams/TeamOfferCard.js";
 export { TeamManagementHeader } from "./teams/TeamManagementHeader.js";
 export type { TeamManagementHeaderProps } from "./teams/TeamManagementHeader.js";
 export { TeamPeopleIcon, TeamPinIcon } from "./teams/TeamCardIcons.js";
