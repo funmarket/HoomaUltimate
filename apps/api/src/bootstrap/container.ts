@@ -140,6 +140,7 @@ import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastru
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
 import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
 import { RideDirectionsService } from "../modules/rides/application/ride-directions.service.js";
+import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
@@ -654,8 +655,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       },
     },
   );
+  const rideRequestResponseRepository = new PrismaRideRequestResponseRepository(database);
+  const ridePickupDirectionsService = new RidePickupDirectionsService(
+    rideRequestResponseRepository,
+    drivingRoutingProvider,
+  );
   const rideRequestResponseService = new RideRequestResponseService(
-    new PrismaRideRequestResponseRepository(database),
+    rideRequestResponseRepository,
     rideRequestRepository,
     userPresentationReader,
   );
@@ -747,6 +753,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchSearchService,
     pitchDirectionsService,
     rideDirectionsService,
+    ridePickupDirectionsService,
     pitchBookingService,
     pitchBookingShareService,
     pitchShareTargetService,
