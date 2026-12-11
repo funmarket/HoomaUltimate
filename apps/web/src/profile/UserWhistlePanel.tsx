@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   createProfileApi,
   useHoomaFrontend,
@@ -57,11 +57,6 @@ function DirectWhistle({
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const [open, setOpen] = useState(false);
-  const conversationHeading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (open && compact) conversationHeading.current?.focus();
-  }, [compact, open]);
   const list = useCallback(
     (cursor?: string) => profileApi.directWhistles(username, cursor),
     [profileApi, username],
@@ -96,9 +91,7 @@ function DirectWhistle({
     >
       {compact ? (
         <div className="profile-whistle__heading">
-          <h3 ref={conversationHeading} tabIndex={-1}>
-            Whistle {recipientName}
-          </h3>
+          <h3>Whistle {recipientName}</h3>
           <button type="button" aria-label="Close Whistle" onClick={() => setOpen(false)}>
             ×
           </button>
