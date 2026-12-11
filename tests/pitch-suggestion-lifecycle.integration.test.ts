@@ -23,6 +23,8 @@ const allowAdmin: PlatformAdminAccessPort = {
   },
   async requireCapability() {},
 };
+// A verified owner edits the listing as an owner, never as a platform admin.
+const ownerPort: PlatformAdminAccessPort = { ...allowAdmin, isPlatformAdmin: async () => false };
 
 test("an approved community Pitch allows its verified owner to update it without changing provenance or review history", async () => {
   const suffix = Date.now().toString(36);
@@ -43,7 +45,7 @@ test("an approved community Pitch allows its verified owner to update it without
   const pitchRepository = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
   const pitchReader = new ApprovedPitchReader(pitchRepository);
   const pitchSuggestions = new PitchSuggestionService(pitchRepository);
-  const pitchOwner = new PitchOwnerService(pitchRepository, placeService, allowAdmin);
+  const pitchOwner = new PitchOwnerService(pitchRepository, placeService, ownerPort);
   const pitchModeration = new PitchModerationService(pitchRepository, allowAdmin);
 
   let placeId: string | null = null;
