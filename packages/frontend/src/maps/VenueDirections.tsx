@@ -8,7 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { DeferredOsmRasterMap } from "./DeferredOsmRasterMap";
 import { DrivingJourney } from "./DrivingJourney";
-import { createBrowserDeviceLocation } from "./device/browser-device-location";
+import { createDeviceLocation } from "./device/create-device-location";
 import { createDeviceLocationSession } from "./device/device-location-session";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 
@@ -128,7 +128,7 @@ function VenueDirectionsPanel({
     if (!venue?.routingAvailable || request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    const device = createDeviceLocationSession(createBrowserDeviceLocation());
+    const device = createDeviceLocationSession(createDeviceLocation());
     setPending(true);
     setError("");
     setRoute(null);

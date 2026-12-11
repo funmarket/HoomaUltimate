@@ -1,0 +1,135 @@
+import type {
+  DeviceLocationAdapter,
+  DeviceLocationAdapterFailure,
+  LocationPermissionState,
+} from "./device-location.js";
+
+/** Telegram Mini Apps LocationManager (Bot API 8.0). Only the members this adapter uses. */
+export type TelegramLocationData = {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly horizontal_accuracy?: number | null;
+};
+
+export type TelegramLocationManager = {
+  readonly isInited: boolean;
+  readonly isLocationAvailable: boolean;
+  readonly isAccessRequested: boolean;
+  readonly isAccessGranted: boolean;
+  init(callback?: () => void): void;
+  getLocation(callback: (location: TelegramLocationData | null) => void): void;
+};
+
+export type TelegramLocationHost = {
+  readonly initData?: string;
+  readonly LocationManager?: TelegramLocationManager;
+  onEvent?(eventType: "locationManagerUpdated", handler: () => void): void;
+  offEvent?(eventType: "locationManagerUpdated", handler: () => void): void;
+};
+
+/**
+ * Telegram reports horizontal accuracy as an optional radius of at most 1500 m. An absent value is
+ * therefore reported as that documented upper bound, never as a better accuracy than is known.
+ */
+const telegramAccuracyCeilingMeters = 1500;
+
+/** The Telegram host, only when HOOMA runs inside Telegram and the client has LocationManager. */
+type TelegramSource = { readonly Telegram?: { readonly WebApp?: TelegramLocationHost } };
+
+export function readTelegramLocationHost(
+  source: TelegramSource | undefined = typeof window === "undefined"
+    ? undefined
+    : (window as unknown as TelegramSource),
+): TelegramLocationHost | null {
+  const webApp = source?.Telegram?.WebApp;
+  // The browser also loads telegram-web-app.js; only a Telegram launch carries initData.
+  return webApp?.initData && webApp.LocationManager ? webApp : null;
+}
+
+function permissionOf(manager: TelegramLocationManager): LocationPermissionState {
+  if (!manager.isLocationAvailable) return "UNAVAILABLE";
+  if (!manager.isAccessRequested) return "PROMPT";
+  return manager.isAccessGranted ? "GRANTED" : "DENIED";
+}
+
+export function createTelegramDeviceLocation(host: TelegramLocationHost): DeviceLocationAdapter {
+  const manager = host.LocationManager;
+  return {
+    acquire(options, onPosition, onFailure) {
+      if (!manager) {
+        onFailure("UNSUPPORTED");
+        return;
+      }
+      let settled = false;
+      const settle = (action: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        action();
+      };
+      const fail = (reason: DeviceLocationAdapterFailure) => settle(() => onFailure(reason));
+      // LocationManager has no timeout of its own; honour the caller's.
+      const timer = setTimeout(() => fail("TIMEOUT"), options.timeout);
+      const request = () => {
+        if (!manager.isLocationAvailable) {
+          fail("UNAVAILABLE");
+          return;
+        }
+        try {
+          manager.getLocation((location) => {
+            if (!location) {
+              // Null means no fix: refusal when access was requested and not granted, otherwise unavailable.
+              fail(
+                manager.isAccessRequested && !manager.isAccessGranted
+                  ? "PERMISSION_DENIED"
+                  : "UNAVAILABLE",
+              );
+              return;
+            }
+            settle(() =>
+              onPosition({
+                coords: {
+                  latitude: location.latitude,
+                  longitude: location.longitude,
+                  accuracy: location.horizontal_accuracy ?? telegramAccuracyCeilingMeters,
+                },
+                timestamp: Date.now(),
+              }),
+            );
+          });
+        } catch {
+          fail("UNAVAILABLE");
+        }
+      };
+      try {
+        if (manager.isInited) request();
+        else manager.init(request);
+      } catch {
+        fail("UNAVAILABLE");
+      }
+    },
+
+    observePermission(listener) {
+      let active = true;
+      const emit = () => {
+        if (active && manager) listener(permissionOf(manager));
+      };
+      if (!manager) {
+        listener("UNAVAILABLE");
+        return () => {};
+      }
+      host.onEvent?.("locationManagerUpdated", emit);
+      // Initialization reads availability and permission; it does not start location acquisition.
+      try {
+        if (manager.isInited) emit();
+        else manager.init(emit);
+      } catch {
+        listener("UNAVAILABLE");
+      }
+      return () => {
+        active = false;
+        host.offEvent?.("locationManagerUpdated", emit);
+      };
+    },
+  };
+}

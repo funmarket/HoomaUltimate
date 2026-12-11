@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
-import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import { createDeviceLocation } from "../maps/device/create-device-location";
 import {
   createDeviceLocationSession,
   type DeviceLocationSession,
@@ -113,7 +113,7 @@ export function PitchPage() {
     locationAbort.current?.abort();
     deviceSession.current?.dispose();
     const controller = new AbortController();
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     locationAbort.current = controller;
     deviceSession.current = session;
     setNearbyPending(true);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
-import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import { createDeviceLocation } from "../maps/device/create-device-location";
 import { createDeviceLocationSession } from "../maps/device/device-location-session";
 import type { EventParticipationActions } from "./api";
 import { useEventApi } from "./useEventApi";
@@ -45,7 +45,7 @@ export function CheckInPage({ eventId }: { readonly eventId: string }) {
     const controller = new AbortController();
     const { signal } = controller;
     submission.current = controller;
-    const device = createDeviceLocationSession(createBrowserDeviceLocation());
+    const device = createDeviceLocationSession(createDeviceLocation());
     setPending(true);
     setError("");
     setMessage("");

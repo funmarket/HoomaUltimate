@@ -11,7 +11,7 @@ import type { PublicEvent } from "../events/api";
 import { useEventApi } from "../events/useEventApi";
 import { createPitchApi } from "../pitch/api";
 import { WatchSectionNavigation } from "../watch/WatchSectionNavigation";
-import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import { createDeviceLocation } from "../maps/device/create-device-location";
 import { createDeviceLocationSession } from "../maps/device/device-location-session";
 import { matchesPlaceQuery, nearbyPlaces } from "./place-discovery";
 import { createPlacesApi } from "./api";
@@ -107,7 +107,7 @@ export function PlacesPage() {
     locationRequest.current?.abort();
     const request = new AbortController();
     locationRequest.current = request;
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     setLocationError("");
     setLocationPending(true);
     try {
