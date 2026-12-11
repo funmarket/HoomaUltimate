@@ -1685,10 +1685,8 @@ model OutboxEvent {
 }
 
 model PageBannerPlacement {
-  id              String            @id
-  enabled         Boolean           @default(false)
-  /// Explicit per-placement switch from the current (unlocalized) slides to published language sets.
-  languageBanners Boolean           @default(false)
+  id        String           @id
+  enabled   Boolean          @default(false)
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   slides    PageBannerSlide[]

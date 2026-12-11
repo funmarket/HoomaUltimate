@@ -87,7 +87,6 @@ export const pageBannerLocaleSchema = z.enum(PAGE_BANNER_LOCALES);
 export const pageBannerSetPublishSchema = z
   .object({ locale: pageBannerLocaleSchema, published: z.boolean() })
   .strict();
-export const pageBannerLanguageModeSchema = z.object({ languageBanners: z.boolean() }).strict();
 
 export const pageBannerPlacementToggleSchema = z.object({ enabled: z.boolean() }).strict();
 export const pageBannerSlideDeleteSchema = z

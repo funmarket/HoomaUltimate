@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { pageBannerHttpFixture } from "./helpers/page-banner-http.ts";
 
 // Real HTTP, auth, service, repository and PostgreSQL; only object bytes are in memory.
-test("localized PageBanner artwork stays private until its set is published and the placement is switched", async () => {
+test("localized PageBanner artwork stays private until published; reads fall back to English, then today's artwork", async () => {
   const f = await pageBannerHttpFixture();
   const admin = `${f.origin}/api/v1/admin/banners/HOME_TOP`;
   async function uploadLocalized(locale: string, color: string) {
@@ -84,49 +84,47 @@ test("localized PageBanner artwork stays private until its set is published and 
     assert.equal(off.enabled, false);
     await f.enabled(true);
 
-    // Publishing Italian alone changes nothing public while the placement serves current artwork,
-    // and language banners cannot be switched on without a published English set.
+    // Publishing Italian is the only step: Italian visitors see it at once. Everyone else
+    // keeps today's artwork, which stands in as English until English is published.
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "it", published: true }, f.nonAdminHeaders))
+        .status,
+      403,
+    );
     assert.equal(
       (await send("/sets/publish", "POST", { locale: "it", published: true })).status,
       200,
     );
-    assert.deepEqual(await publicRead("it"), before);
-    const noEnglish = await send("/language-banners", "PATCH", { languageBanners: true });
-    assert.equal(noEnglish.status, 409);
-    assert.equal((await noEnglish.json()).error.code, "PAGE_BANNER_ENGLISH_REQUIRED");
-    assert.equal(
-      (await send("/language-banners", "PATCH", { languageBanners: true }, f.nonAdminHeaders))
-        .status,
-      403,
-    );
-
-    const english = await uploadLocalized("en", "#30307a");
-    assert.equal(
-      (await send("/sets/publish", "POST", { locale: "en", published: true })).status,
-      200,
-    );
-    assert.equal((await send("/language-banners", "PATCH", { languageBanners: true })).status, 200);
-
-    // One set per request: requested language, else published English, never current artwork.
     const it = await publicRead("it");
     assert.equal(it.locale, "it");
     assert.deepEqual(
       it.slides.map((s) => s.id),
       [italian.id],
     );
-    const de = await publicRead("de");
-    assert.equal(de.locale, "en");
-    assert.deepEqual(
-      de.slides.map((s) => s.id),
-      [english.id],
-    );
-    assert.equal((await publicRead("fr")).locale, "en", "unpublished French falls back to English");
-    assert.equal((await publicRead()).locale, "en", "older clients without ?locale get English");
-    assert.equal((await publicRead("xx")).locale, "en");
+    for (const locale of [undefined, "en", "de", "fr", "xx"])
+      assert.deepEqual(await publicRead(locale), before, `${locale} keeps today's artwork`);
     assert.equal((await fetch(artwork(italian.mediaId))).status, 200);
-    assert.equal((await fetch(artwork(current.mediaId))).status, 404);
+    assert.equal((await fetch(artwork(current.mediaId))).status, 200);
 
-    // Live language artwork cannot be replaced in place, and English cannot be withdrawn.
+    // A published English set replaces today's artwork as the fallback for every other language
+    // and for older clients without ?locale. A draft never leaks into a fallback.
+    const english = await uploadLocalized("en", "#30307a");
+    assert.deepEqual(await publicRead("de"), before, "a private English draft changes nothing");
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "en", published: true })).status,
+      200,
+    );
+    for (const locale of [undefined, "en", "de", "fr", "xx"]) {
+      const read = await publicRead(locale);
+      assert.equal(read.locale, "en", `${locale} falls back to published English`);
+      assert.deepEqual(
+        read.slides.map((s) => s.id),
+        [english.id],
+      );
+    }
+    assert.equal((await publicRead("it")).locale, "it");
+
+    // Live language artwork cannot be replaced in place.
     const replace = await fetch(`${admin}/slides/${italian.id}/upload?isDecorative=true`, {
       method: "POST",
       headers: { ...f.headers, "content-type": "image/png" },
@@ -137,14 +135,17 @@ test("localized PageBanner artwork stays private until its set is published and 
       ),
     });
     assert.equal(replace.status, 409);
+
+    // Unpublishing Italian sends Italian visitors to English; unpublishing English restores
+    // today's untouched artwork for everyone.
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "it", published: false })).status,
+      200,
+    );
+    assert.equal((await publicRead("it")).locale, "en");
+    assert.equal((await fetch(artwork(italian.mediaId))).status, 404);
     assert.equal(
       (await send("/sets/publish", "POST", { locale: "en", published: false })).status,
-      409,
-    );
-
-    // Switching back restores the untouched current artwork.
-    assert.equal(
-      (await send("/language-banners", "PATCH", { languageBanners: false })).status,
       200,
     );
     assert.deepEqual(await publicRead("it"), before);
@@ -155,6 +156,15 @@ test("localized PageBanner artwork stays private until its set is published and 
       }),
       currentRows,
     );
+
+    // A placement that is Off serves nothing in any language.
+    await send("/sets/publish", "POST", { locale: "it", published: true });
+    await f.enabled(false);
+    for (const locale of ["it", "en", undefined]) {
+      const read = await publicRead(locale);
+      assert.equal(read.enabled, false);
+      assert.deepEqual(read.slides, []);
+    }
   } finally {
     await f.close();
   }

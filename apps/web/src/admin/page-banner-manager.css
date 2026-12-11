@@ -222,7 +222,6 @@
   }
 }
 
-.page-banner-language-mode,
 .page-banner-set-status {
   display: flex;
   align-items: center;
@@ -234,13 +233,6 @@
   border-radius: 14px;
 }
 
-.page-banner-language-mode > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.page-banner-language-mode small,
 .page-banner-set-status small {
   color: var(--app-muted);
 }

@@ -41,10 +41,6 @@ const refusals: Readonly<Record<PageBannerRepositoryRefusal, readonly [string, n
     409,
   ],
   PAGE_BANNER_SET_EMPTY: ["This language set has no slides to publish", 409],
-  PAGE_BANNER_ENGLISH_REQUIRED: [
-    "Language banners need a published English set on this placement",
-    409,
-  ],
 };
 
 /** Maps a repository refusal to its PageBanner domain error; other errors pass through. */
@@ -56,7 +52,11 @@ function refused(error: unknown): unknown {
   return error;
 }
 
-/** The one set a public read serves; null placementLocale means the current (unlocalized) artwork. */
+/**
+ * The one set a public read serves, never mixed: the published set for the requested language,
+ * else the published English set, else today's (unlocalized) artwork, else no banner.
+ * A returned locale of null means today's artwork.
+ */
 export function selectPublicPageBannerSet(
   placement: PageBannerPlacementRecord,
   requestedLocale: PageBannerLocale,
@@ -66,8 +66,7 @@ export function selectPublicPageBannerSet(
     placement.slides.filter(
       (slide) => slide.enabled && (slide.locale ?? null) === locale && slide.variants.length,
     );
-  if (!placement.languageBanners) return { locale: null, slides: live(null) };
-  for (const locale of [requestedLocale, PAGE_BANNER_FALLBACK_LOCALE] as const) {
+  for (const locale of [requestedLocale, PAGE_BANNER_FALLBACK_LOCALE, null] as const) {
     const slides = live(locale);
     if (slides.length) return { locale, slides };
   }
@@ -265,20 +264,6 @@ export class PageBannerService {
     return placement;
   }
 
-  /** The explicit switch between current artwork and published language sets for one placement. */
-  async setLanguageBanners(userId: string, rawPlacementId: string, languageBanners: boolean) {
-    await this.platformAdmin.requirePlatformAdmin(userId);
-    const placementId = this.parsePlacement(rawPlacementId);
-    const placement = await this.repository
-      .setLanguageBanners(userId, placementId, languageBanners)
-      .catch((error: unknown) => {
-        throw refused(error);
-      });
-    if (!placement)
-      throw new PageBannerError("PAGE_BANNER_NOT_FOUND", "PageBanner placement not found", 404);
-    return placement;
-  }
-
   /** Admin-only preview bytes for any stored slide of the placement, private or published. */
   async adminPreviewArtwork(
     userId: string,
@@ -310,8 +295,7 @@ export class PageBannerService {
   async publicArtwork(rawPlacementId: string, mediaId: string, filename: string) {
     const placement = await this.requirePlacement(rawPlacementId);
     // Only artwork a public read can currently serve: never a private (unpublished) slide.
-    const servable = (slide: PageBannerSlideRecord) =>
-      slide.enabled && (placement.languageBanners === true) === (slide.locale != null);
+    const servable = (slide: PageBannerSlideRecord) => slide.enabled;
     const slide = placement.enabled
       ? placement.slides.find((item) => servable(item) && item.mediaId === mediaId)
       : undefined;

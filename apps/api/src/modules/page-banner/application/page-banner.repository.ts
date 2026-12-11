@@ -32,7 +32,6 @@ export interface PageBannerSlideRecord {
 export interface PageBannerPlacementRecord {
   readonly id: PageBannerPlacementId;
   readonly enabled: boolean;
-  readonly languageBanners: boolean;
   readonly slides: readonly PageBannerSlideRecord[];
 }
 
@@ -92,11 +91,6 @@ export interface PageBannerRepository {
     locale: PageBannerLocale,
     published: boolean,
   ): Promise<PageBannerPlacementRecord | null>;
-  setLanguageBanners(
-    actorUserId: string,
-    placementId: PageBannerPlacementId,
-    languageBanners: boolean,
-  ): Promise<PageBannerPlacementRecord | null>;
 }
 
 /** Domain refusals raised inside repository transactions and mapped by the service. */
@@ -105,8 +99,7 @@ export type PageBannerRepositoryRefusal =
   | "PAGE_BANNER_UPLOAD_EXPIRED"
   | "PAGE_BANNER_ORDER_INVALID"
   | "PAGE_BANNER_SET_PUBLISHED"
-  | "PAGE_BANNER_SET_EMPTY"
-  | "PAGE_BANNER_ENGLISH_REQUIRED";
+  | "PAGE_BANNER_SET_EMPTY";
 
 export interface PageBannerCleanupEvent {
   readonly id: string;

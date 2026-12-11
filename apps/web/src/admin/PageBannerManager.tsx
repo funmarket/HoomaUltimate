@@ -225,34 +225,11 @@ export function PageBannerManager({
       setPlacements((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setMessage(
         published
-          ? `${localeLabels[locale]} set unpublished. It is a private draft again.`
-          : `${localeLabels[locale]} set published.${updated.languageBanners ? "" : " Visitors see it once Language banners is on."}`,
+          ? `${localeLabels[locale]} unpublished. It is a private draft again.`
+          : `${localeLabels[locale]} published.`,
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to change the language set");
-    } finally {
-      setSavingPlacement(null);
-    }
-  }
-
-  async function toggleLanguageBanners(placement: PageBannerAdminPlacement) {
-    if (savingPlacement) return;
-    setSavingPlacement(placement.id);
-    setError("");
-    setMessage("");
-    try {
-      const updated = await adminApi.pageBanners.setLanguageBanners(
-        placement.id,
-        !placement.languageBanners,
-      );
-      setPlacements((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      setMessage(
-        updated.languageBanners
-          ? "Language banners on: visitors see their published language set, then English."
-          : "Language banners off: visitors see the current artwork.",
-      );
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to change Language banners");
     } finally {
       setSavingPlacement(null);
     }
@@ -402,6 +379,7 @@ export function PageBannerManager({
     const slides = slidesInSet(placement, artworkSet);
     const setPublished = artworkSet !== null && slides.some((slide) => slide.enabled);
     const englishPublished = slidesInSet(placement, "en").some((slide) => slide.enabled);
+    const hasCurrent = slidesInSet(placement, null).some((slide) => slide.enabled);
     return (
       <article className="page-banner-placement">
         <div className="page-banner-placement-heading">
@@ -419,33 +397,6 @@ export function PageBannerManager({
             onClick={() => void togglePlacement(placement)}
           >
             {placement.enabled ? "On" : "Off"}
-          </button>
-        </div>
-        <div className="page-banner-language-mode">
-          <div>
-            <strong>Language banners</strong>
-            <small>
-              {placement.languageBanners
-                ? "Visitors see their published language set, then published English, then no banner."
-                : "Visitors see the current artwork. Language sets stay unseen until this is on."}
-            </small>
-          </div>
-          <button
-            className={placement.languageBanners ? "admin-primary-action" : "admin-ghost-action"}
-            type="button"
-            aria-pressed={placement.languageBanners}
-            aria-label={`Language banners ${placement.languageBanners ? "on" : "off"}`}
-            disabled={
-              savingPlacement === placement.id || (!placement.languageBanners && !englishPublished)
-            }
-            title={
-              !placement.languageBanners && !englishPublished
-                ? "Publish the English set first: it is the fallback for every language."
-                : undefined
-            }
-            onClick={() => void toggleLanguageBanners(placement)}
-          >
-            {placement.languageBanners ? "On" : "Off"}
           </button>
         </div>
         <div className="page-banner-set-picker">
@@ -477,10 +428,16 @@ export function PageBannerManager({
             </span>
             <small>
               {setPublished
-                ? placement.languageBanners
-                  ? `${setLabel(artworkSet)} visitors see this set.`
-                  : "Published, but visitors see it only once Language banners is on."
-                : "Only Admins can preview a private draft. The public keeps seeing today's banner."}
+                ? artworkSet === "en"
+                  ? "Shown to English visitors and to every language without its own published set."
+                  : `Shown to ${setLabel(artworkSet)} visitors.`
+                : `Only Admins can preview a private draft. ${setLabel(artworkSet)} visitors see ${
+                    artworkSet !== "en" && englishPublished
+                      ? "published English"
+                      : hasCurrent
+                        ? "Current artwork"
+                        : "no banner"
+                  } until you publish.`}
             </small>
             {slides.length ? (
               <button
@@ -493,7 +450,12 @@ export function PageBannerManager({
                   ? `Unpublish ${setLabel(artworkSet)}`
                   : `Publish ${setLabel(artworkSet)}`}
               </button>
-            ) : null}
+            ) : (
+              <small className="muted">
+                Today&apos;s artwork. Visitors see it until their language, or English, is
+                published.
+              </small>
+            )}
           </div>
         ) : null}
         {preview && slides.some((slide) => slide.id === preview.slideId) ? (
@@ -769,10 +731,7 @@ export function PageBannerManager({
                 >
                   {placement.enabled ? "On" : "Off"}
                 </span>
-                <small>
-                  {slideCountLabel(placement)}
-                  {placement.languageBanners ? " · Language banners" : ""}
-                </small>
+                <small>{slideCountLabel(placement)}</small>
                 <AdminIcon name="back" className="admin-icon page-banner-card-chevron" />
               </Link>
             </li>

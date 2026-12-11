@@ -1,6 +1,5 @@
 import {
   PAGE_BANNER_CLEANUP_TOPIC,
-  PAGE_BANNER_FALLBACK_LOCALE,
   PAGE_BANNER_MAX_SLIDES,
   PAGE_BANNER_RECONCILE_TOPIC,
   type PageBannerLocale,
@@ -19,7 +18,6 @@ import type {
 const placementSelect = Prisma.validator<Prisma.PageBannerPlacementSelect>()({
   id: true,
   enabled: true,
-  languageBanners: true,
   slides: {
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     include: { variants: { orderBy: { variant: "asc" } } },
@@ -32,7 +30,6 @@ function record(
   return {
     id: row.id as PageBannerPlacementId,
     enabled: row.enabled,
-    languageBanners: row.languageBanners,
     slides: row.slides.map(slideRecord),
   };
 }
@@ -368,8 +365,6 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
         include: { variants: true },
       });
       if (!slide) return false;
-      if (slide.locale === PAGE_BANNER_FALLBACK_LOCALE && slide.enabled)
-        await requireEnglishRemainsPublished(tx, placementId, slideId);
       await tx.pageBannerSlide.delete({ where: { id: slideId } });
       await createCleanup(
         tx,
@@ -419,8 +414,6 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
       if (!placement) return null;
       const slides = await tx.pageBannerSlide.count({ where: { placementId, locale } });
       if (!slides) throw new Error("PAGE_BANNER_SET_EMPTY");
-      if (!published && locale === PAGE_BANNER_FALLBACK_LOCALE)
-        await requireEnglishRemainsPublished(tx, placementId, null);
       await tx.pageBannerSlide.updateMany({
         where: { placementId, locale },
         data: { enabled: published },
@@ -442,75 +435,6 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
       return record(row);
     });
   }
-
-  async setLanguageBanners(
-    actorUserId: string,
-    placementId: PageBannerPlacementId,
-    languageBanners: boolean,
-  ): Promise<PageBannerPlacementRecord | null> {
-    return this.db.$transaction(async (tx) => {
-      await lockPlacement(tx, placementId);
-      const placement = await tx.pageBannerPlacement.findUnique({
-        where: { id: placementId },
-        select: { id: true },
-      });
-      if (!placement) return null;
-      if (languageBanners) {
-        const english = await tx.pageBannerSlide.count({
-          where: { placementId, locale: PAGE_BANNER_FALLBACK_LOCALE, enabled: true },
-        });
-        if (!english) throw new Error("PAGE_BANNER_ENGLISH_REQUIRED");
-      }
-      await tx.pageBannerPlacement.update({
-        where: { id: placementId },
-        data: { languageBanners },
-      });
-      await this.auditWriter.writeInTransaction(
-        {
-          actorUserId,
-          action: languageBanners
-            ? "PAGE_BANNER_LANGUAGE_BANNERS_ENABLED"
-            : "PAGE_BANNER_LANGUAGE_BANNERS_DISABLED",
-          entityType: "PageBannerPlacement",
-          entityId: placementId,
-          metadata: { placementId, languageBanners },
-        },
-        tx,
-      );
-      const row = await tx.pageBannerPlacement.findUniqueOrThrow({
-        where: { id: placementId },
-        select: placementSelect,
-      });
-      return record(row);
-    });
-  }
-}
-
-/**
- * A placement that serves language banners always keeps a published English fallback set, so
- * removing or unpublishing the last live English slide there is refused.
- */
-async function requireEnglishRemainsPublished(
-  tx: Prisma.TransactionClient,
-  placementId: string,
-  removingSlideId: string | null,
-): Promise<void> {
-  const placement = await tx.pageBannerPlacement.findUniqueOrThrow({
-    where: { id: placementId },
-    select: { languageBanners: true },
-  });
-  if (!placement.languageBanners) return;
-  const remaining = removingSlideId
-    ? await tx.pageBannerSlide.count({
-        where: {
-          placementId,
-          locale: PAGE_BANNER_FALLBACK_LOCALE,
-          enabled: true,
-          id: { not: removingSlideId },
-        },
-      })
-    : 0;
-  if (!remaining) throw new Error("PAGE_BANNER_ENGLISH_REQUIRED");
 }
 
 async function lockPlacement(tx: Prisma.TransactionClient, placementId: string): Promise<void> {

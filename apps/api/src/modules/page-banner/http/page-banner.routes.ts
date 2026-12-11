@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
-  pageBannerLanguageModeSchema,
   pageBannerPlacementToggleSchema,
   pageBannerReorderSchema,
   pageBannerSetPublishSchema,
@@ -135,18 +134,6 @@ export function createPageBannerAdminRouter(service: PageBannerService): Router 
         ),
       );
     }),
-  );
-  router.patch(
-    "/banners/:placementId/language-banners",
-    asyncHandler(async (request, response) =>
-      response.json(
-        await service.setLanguageBanners(
-          getAuth(request).userId,
-          String(request.params.placementId),
-          pageBannerLanguageModeSchema.parse(request.body).languageBanners,
-        ),
-      ),
-    ),
   );
   // Private preview bytes stream through the authenticated Admin API; no storage URL is exposed.
   router.get(

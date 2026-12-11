@@ -52,7 +52,6 @@ export interface PageBannerAdminSlide {
 export interface PageBannerAdminPlacement {
   readonly id: PageBannerPlacementId;
   readonly enabled: boolean;
-  readonly languageBanners: boolean;
   readonly slides: readonly PageBannerAdminSlide[];
 }
 
@@ -269,15 +268,6 @@ export function createPlatformAdminApi(
             transport,
             `/api/v1/admin/banners/${encodeURIComponent(placementId)}/sets/publish`,
             { method: "POST", body: JSON.stringify({ locale, published }) },
-          ),
-        ),
-      setLanguageBanners: (placementId: PageBannerPlacementId, languageBanners: boolean) =>
-        mutatePageBanner(
-          placementId,
-          request<PageBannerAdminPlacement>(
-            transport,
-            `/api/v1/admin/banners/${encodeURIComponent(placementId)}/language-banners`,
-            { method: "PATCH", body: JSON.stringify({ languageBanners }) },
           ),
         ),
       /** Private preview: authenticated bytes, never a shareable or public URL. */

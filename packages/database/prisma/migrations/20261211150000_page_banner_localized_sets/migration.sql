@@ -1,7 +1,6 @@
 -- Localized PageBanner sets. Additive only: no existing slide or placement value is rewritten.
--- Existing slides keep locale NULL (current artwork) and every placement starts with
--- languageBanners = false, so public reads stay exactly as before until an Admin switches.
-ALTER TABLE "PageBannerPlacement" ADD COLUMN "languageBanners" BOOLEAN NOT NULL DEFAULT false;
+-- Existing slides keep locale NULL (today's artwork), so public reads stay exactly as before
+-- until an Admin publishes a language set.
 ALTER TABLE "PageBannerSlide" ADD COLUMN "locale" TEXT;
 
 -- One slide order per current-artwork set and per language set. NULL locales are distinct in an

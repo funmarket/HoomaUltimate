@@ -294,7 +294,6 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
   let listed = {
     id: "PLAY_TOP" as const,
     enabled: true,
-    languageBanners: false,
     slides: [current] as (typeof current | typeof italian)[],
   };
   const calls: unknown[] = [];
