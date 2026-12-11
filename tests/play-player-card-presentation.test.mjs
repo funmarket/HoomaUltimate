@@ -28,7 +28,10 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(card, /aria-haspopup="dialog"/);
   assert.match(card, /onOpenProfile\(presentation\.username\)/);
   assert.match(card, /disabled=\{actionDisabled\}/);
-  assert.match(card, /<\/a>\s+\)\}\s+<button[\s\S]*className=\{`play-player-card__action/);
+  assert.match(
+    card,
+    /<\/a>\s+\)\}\s+\{ownership \? \([\s\S]*className=\{`play-player-card__action/,
+  );
   assert.doesNotMatch(
     css,
     /\.play-player-card__profile-link\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/s,
@@ -69,8 +72,15 @@ test("Play controls, player cards, and formation chrome use the same palette in 
   );
   assert.match(
     listing,
-    /\.play-looking-options button\[aria-pressed="true"\]\s*\{[^}]*var\(--hooma-palette-accent\)[^}]*color:\s*var\(--hooma-palette-text\)/s,
+    /\.play-player-editor\s*\{[^}]*url\("\/teams\/lineup-stadium\.webp"\)[^}]*color:\s*var\(--hooma-on-artwork\)/s,
+    "the availability card shares the Players card artwork",
   );
+  assert.match(
+    listing,
+    /\.play-player-editor__choice\[aria-pressed="true"\]\[data-looking="TEAM"\]\s*\{[^}]*var\(--play-card-amber\)/s,
+  );
+  assert.match(listing, /\.play-player-editor__action\s*\{[^}]*min-height:\s*48px/s);
+  assert.doesNotMatch(listing, /\.play-looking-options button/, "old pill rules are gone");
   assert.match(
     listing,
     /\.play-team-offer textarea\s*\{[^}]*background:\s*var\(--hooma-field-fill\);[^}]*color:\s*var\(--hooma-field-ink\)/s,
@@ -84,7 +94,13 @@ test("Play recruitment cards reuse stadium artwork and keep facts separate from 
     read("packages/frontend/src/events/play-player-listing.css"),
   ]);
   assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
-  assert.match(card, /<\/button>\s+<div className="play-player-card__facts">/);
+  assert.match(card, /\)\}\s+<div className="play-player-card__facts">/);
+  assert.match(
+    card,
+    /ownership \? \([\s\S]*Update[\s\S]*Remove/,
+    "own card swaps Invite/Offer for Update/Remove",
+  );
+  assert.match(css, /\.play-player-card__own-actions\s*\{[^}]*grid-area:\s*action/s);
   assert.match(css, /\.play-player-card__facts\s*\{[^}]*grid-area:\s*facts[^}]*flex-wrap:\s*wrap/s);
   assert.match(css, /\.play-player-card__action\s*\{[^}]*grid-area:\s*action/s);
   assert.match(
