@@ -73,19 +73,7 @@ function DirectWhistle({
   const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
     useWhistleConversation({ list, send, enabled: open });
 
-  if (!open && compact) {
-    return (
-      <button
-        type="button"
-        className={triggerClassName ?? "hooma-outline-control hooma-outline-control--primary"}
-        onClick={() => setOpen(true)}
-      >
-        Whistle
-      </button>
-    );
-  }
-
-  if (!open) {
+  if (!open && !compact) {
     return (
       <div className="profile-whistle">
         <span className="muted">
@@ -101,12 +89,20 @@ function DirectWhistle({
     );
   }
 
-  return (
-    <div className="profile-whistle" aria-label={`Direct Whistle with ${recipientName}`}>
+  const conversation = (
+    <div
+      className={compact ? "profile-whistle profile-whistle--sheet" : "profile-whistle"}
+      aria-label={`Direct Whistle with ${recipientName}`}
+    >
       {compact ? (
-        <h3 ref={conversationHeading} tabIndex={-1}>
-          Whistle
-        </h3>
+        <div className="profile-whistle__heading">
+          <h3 ref={conversationHeading} tabIndex={-1}>
+            Whistle {recipientName}
+          </h3>
+          <button type="button" aria-label="Close Whistle" onClick={() => setOpen(false)}>
+            ×
+          </button>
+        </div>
       ) : null}
       <WhistleRoom
         items={feed.items}
@@ -126,9 +122,25 @@ function DirectWhistle({
         sending={sending}
         remaining={feed.remainingToday}
         variant="direct"
+        compact={compact}
       />
 
       {error ? <p role="alert">{error}</p> : null}
     </div>
+  );
+
+  if (!compact) return conversation;
+  return (
+    <>
+      <button
+        type="button"
+        className={triggerClassName ?? "hooma-outline-control hooma-outline-control--primary"}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        Whistle
+      </button>
+      {open ? conversation : null}
+    </>
   );
 }

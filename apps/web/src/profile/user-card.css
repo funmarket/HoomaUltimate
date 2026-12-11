@@ -1,0 +1,451 @@
+/* HOOMA User Card: a dark artwork surface that keeps its own ink in every appearance. It is
+   independent of the Gamers card; nothing here reads Gamers classes, scope or tokens. */
+.user-card {
+  --uc-text: #f2f5ef;
+  --uc-muted: #aab4ad;
+  --uc-lime: #b7e63d;
+  --uc-cyan: #31d7ff;
+  --uc-violet: #b251ff;
+  --uc-amber: #ffbf00;
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(calc(100% - 16px), 26rem);
+  max-width: 100%;
+  max-height: min(
+    840px,
+    calc(
+      min(100dvh, var(--hooma-viewport-height, 100dvh)) -
+        max(16px, var(--hooma-safe-area-inset-top), var(--hooma-content-safe-area-inset-top)) -
+        max(16px, var(--hooma-safe-area-inset-bottom), var(--hooma-content-safe-area-inset-bottom))
+    )
+  );
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 0;
+  background: transparent;
+  color: var(--uc-text);
+}
+
+.user-card::-webkit-scrollbar {
+  display: none;
+}
+
+.user-card::backdrop {
+  background: color-mix(in srgb, var(--hooma-ui-bg) 76%, transparent);
+}
+
+.user-card__panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 3px 10px 12px;
+  border: 1px solid rgba(49, 215, 255, 0.48);
+  border-radius: 8px 22px 8px 22px;
+  background: #030605;
+  box-shadow:
+    0 0 0 1px rgba(178, 81, 255, 0.22),
+    0 0 24px rgba(49, 215, 255, 0.08),
+    0 24px 56px rgba(0, 0, 0, 0.38);
+}
+
+.user-card__panel::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1px solid rgba(183, 230, 61, 0.24);
+  border-radius: 5px 17px 5px 17px;
+  background: #050807;
+  pointer-events: none;
+}
+
+.user-card__rail {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 4px;
+  border-bottom: 1px solid rgba(49, 215, 255, 0.34);
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.13em;
+}
+
+.user-card__rail span::before {
+  content: "// ";
+  color: var(--uc-lime);
+}
+
+.user-card__rail i {
+  height: 1px;
+  background: var(--uc-cyan);
+  box-shadow: 0 0 8px rgba(49, 215, 255, 0.4);
+}
+
+.user-card__portrait {
+  position: relative;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid rgba(178, 81, 255, 0.7);
+  border-radius: 5px 18px 5px 18px;
+  background: #060908;
+  box-shadow: inset 0 0 18px rgba(49, 215, 255, 0.08);
+}
+
+.user-card__avatar {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  max-height: 42dvh;
+  overflow: hidden;
+  border-radius: 2px 14px 2px 14px;
+  background: #030605;
+  color: var(--uc-lime);
+  font-size: 72px;
+  font-weight: 950;
+}
+
+.user-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-card__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(247, 247, 247, 0.4);
+  border-radius: 12px;
+  background: rgba(3, 6, 5, 0.7);
+  color: var(--uc-text);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-card__rating {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: grid;
+  justify-items: center;
+  padding: 4px 10px;
+  border: 1px solid rgba(183, 230, 61, 0.52);
+  border-radius: 2px 8px 2px 8px;
+  background: rgba(7, 18, 8, 0.94);
+  color: var(--uc-lime);
+}
+
+.user-card__rating small {
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+}
+
+.user-card__rating strong {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.user-card__body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.user-card__name {
+  margin: 0;
+  font-family: inherit;
+  color: var(--uc-text);
+  font-size: clamp(24px, 8vw, 32px);
+  font-weight: 950;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.user-card__username {
+  margin: 0;
+  color: var(--uc-cyan);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.user-card .passport-badges span {
+  border-color: rgba(247, 247, 247, 0.4);
+  color: var(--uc-text);
+}
+
+.user-card__bio {
+  margin: 0;
+  color: var(--uc-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.user-card__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  border-block: 1px dashed rgba(49, 215, 255, 0.25);
+}
+
+.user-card__stats > div {
+  min-width: 0;
+}
+
+.user-card__stats dt {
+  color: var(--uc-lime);
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.user-card__stats dd {
+  margin: 3px 0 0;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+
+.user-card__teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-card__team {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 12px 0 6px;
+  border: 1px solid rgba(178, 81, 255, 0.5);
+  border-radius: 999px;
+  color: var(--uc-text);
+  font-size: 13px;
+  font-weight: 850;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.user-card__crest {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #060908;
+  color: var(--uc-lime);
+  font-weight: 950;
+}
+
+.user-card__crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-card__note {
+  margin: 0;
+  color: var(--uc-muted);
+  font-size: 12px;
+}
+
+.user-card__record {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 4px 0;
+  border-top: 1px solid rgba(49, 215, 255, 0.3);
+}
+
+.user-card__record h3 {
+  margin: 0;
+  color: var(--uc-text);
+  font-size: 12px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.user-card__record .user-card__stats {
+  padding: 4px 0;
+  border: 0;
+}
+
+.user-card__warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px;
+  color: var(--uc-text);
+  font-size: 13px;
+}
+
+.user-card__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.user-card__actions > .profile-whistle--sheet {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(49, 215, 255, 0.32);
+  border-radius: 3px 12px 3px 12px;
+  background: #050807;
+  color: var(--uc-text);
+}
+
+.user-card__actions .profile-whistle__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(49, 215, 255, 0.22);
+}
+
+.user-card__actions .profile-whistle__heading h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--uc-text);
+  font-size: 14px;
+}
+
+.user-card__actions .profile-whistle__heading button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(178, 81, 255, 0.34);
+  border-radius: 8px;
+  background: #09070c;
+  color: var(--uc-violet);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-card__actions .whistle-composer--compact {
+  display: grid;
+  gap: 6px;
+}
+
+.user-card__actions .whistle-composer--compact label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.user-card__actions .whistle-composer--compact input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(49, 215, 255, 0.32);
+  border-radius: 3px 10px 3px 10px;
+  background: #09100f;
+  color: var(--uc-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.user-card__actions .whistle-composer--compact small {
+  color: var(--uc-text);
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.user-card__actions .whistle-room {
+  height: clamp(150px, 30dvh, 240px);
+}
+
+.user-card__whistle,
+.user-card__primary {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 3px 12px 3px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.user-card__whistle {
+  border: 1px solid rgba(49, 215, 255, 0.56);
+  background: #060908;
+  color: var(--uc-cyan);
+}
+
+.user-card__primary {
+  border: 1px solid var(--uc-lime);
+  background: #060908;
+  color: var(--uc-text);
+}
+
+.user-card__whistle:focus-visible,
+.user-card__primary:focus-visible,
+.user-card__close:focus-visible,
+.user-card__team:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.user-card__profile-link {
+  margin: 0;
+  text-align: right;
+}
+
+.user-card__profile-link a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--uc-cyan);
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
