@@ -24,6 +24,24 @@
   position: relative;
 }
 
+.team-media-badge {
+  /* One crest tile for every Team surface: the same size, shape and fit as a Community logo. */
+  width: 72px;
+  height: 72px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(242, 234, 215, 0.55);
+  border-radius: 18px;
+  background: rgba(7, 8, 8, 0.86);
+  color: var(--hooma-on-artwork);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font:
+    900 22px Georgia,
+    serif;
+}
+
 .team-media-badge img {
   width: 100%;
   height: 100%;
