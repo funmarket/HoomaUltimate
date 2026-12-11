@@ -1710,7 +1710,18 @@ In Banner Admin the Admin chooses a placement, then a language, then uploads. Ea
 
 There is no separate language switch. A public read returns one set, never mixed: the visitor's published language set, else the published English set, else Current artwork (which stands in as English until English is published), else no banner. Requests without a language (existing clients) and unknown languages read as English. The placement On/Off stays the master switch: an Off placement shows nothing in any language.
 
-The frontend caches metadata, in-flight reads and artwork preparation per placement and language. It sends only the visitor's language and warms only that language; a late response for a language the visitor has left is never painted. **Interim:** until the interface translation milestone adds the saved avatar-menu Language choice, the visitor language is the Telegram user's `language_code`, then the browser's languages, matched to the seven, else English.
+The frontend caches metadata, in-flight reads and artwork preparation per placement and language. It sends only the visitor's language and warms only that language; a late response for a language the visitor has left is never painted. The visitor language is the interface language (§34.2): the explicit choice when there is one, else the Telegram user's `language_code`, then the browser's languages, matched to the seven, else English.
+
+### 34.2 Interface language
+
+**Product Owner decision, 2026-12-11:** HOOMA's interface supports the same seven languages (`en`, `ar`, `fr`, `it`, `es`, `pt-BR`, `de`) through one shared localization module used by Web and Telegram. A signed-in person opens the avatar menu, chooses **Language** (the second row, directly below HOOMA Passport) and picks a language by its own name. The screen text and that page's published banner switch together, and the choice survives reload and navigation.
+
+- Authority order: the account's saved choice (Identity, signed-in Web and Telegram alike), else this device's explicit choice, else Telegram `language_code`, then browser languages, else English. An explicit choice always outranks detection; people who never chose keep following detection.
+- Language is presentation only. It never changes the device time zone, location, nearby suggestions, event or booking times, or the words other people posted.
+- HOOMA-owned text comes from prewritten catalogs, one lazily loaded chunk per language and screen namespace; English is bundled as the fallback for any missing line. No machine translation and no translation API.
+- Voice: natural local phrasing, football language and casual slang where it fits; warnings, payments, errors and confirmations stay plain. BOSS's feature, function and section names (HOOMA, HOOMA NOW, HOOMA Passport, Teams, Pitch, Places, Ride, Requests, Coach Control Room, My Whistle Board, Platform Control Room and the bottom-menu labels) stay exactly as written unless BOSS approves a localized name.
+- Arabic text reads right to left, including mixed Arabic and Latin lines, without mirroring the layout: the document keeps a left-to-right layout, the top and bottom menus keep their layout, order, alignment and behaviour, and banners and artwork are never flipped.
+- Coverage is explicit. Translated today: Home (hero, Quick actions, HOOMA NOW feed chrome) and the avatar menu. Every other screen still shows English, and the Language picker says so; coverage is never presented as app-wide until it is.
 
 ## 35. Approved current recovery targets
 

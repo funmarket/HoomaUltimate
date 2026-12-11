@@ -11,6 +11,10 @@ import {
 } from "@hooma/auth";
 import type { ApiConfig } from "@hooma/config";
 import type {
+  InterfaceLanguageResponse,
+  InterfaceLanguageUpdateInput,
+} from "@hooma/contracts/interface-language";
+import type {
   LoginInput,
   MeResponse,
   ProfilePresentationUpdateInput,
@@ -334,6 +338,7 @@ export class IdentityService {
       id: user.id,
       presentation: user.presentation,
       transports: [...transports],
+      interfaceLanguage: user.interfaceLanguage,
       platformRoles: [...user.platformRoles],
       managerCapabilities: [...user.managerCapabilities],
       moderation: user.moderation,
@@ -345,6 +350,17 @@ export class IdentityService {
         capabilities: [...team.capabilities],
       })),
     };
+  }
+
+  /** Language is presentation only: it never touches location, time zones or anyone's posts. */
+  async updateInterfaceLanguage(
+    userId: string,
+    input: InterfaceLanguageUpdateInput,
+  ): Promise<InterfaceLanguageResponse> {
+    if (!(await this.repository.setInterfaceLanguage(userId, input.language))) {
+      throw new AppError(404, "USER_NOT_FOUND", "User not found");
+    }
+    return { language: input.language };
   }
 
   async moderationStatus(userId: string) {

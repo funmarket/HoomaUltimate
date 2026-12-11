@@ -16,6 +16,7 @@ import "./styles.css";
 import "./theme.css";
 import "@hooma/ui/palettes.css";
 import "@hooma/ui/controls.css";
+import "@hooma/ui/text-direction.css";
 import "./hooma-membership.css";
 import "./entity-lifecycle.css";
 import "./account/account.css";

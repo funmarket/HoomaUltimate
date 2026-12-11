@@ -1,4 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import {
+  currentInterfaceLanguage,
+  startInterfaceLanguage,
+  subscribeInterfaceLanguage,
+} from "@hooma/ui";
 import { createHoomaApi, HoomaApiError, request, type HoomaApi, type HoomaTransport } from "./api";
 
 type FrontendContextValue = {
@@ -21,6 +26,13 @@ export function HoomaFrontendProvider({
   const api = useMemo(() => createHoomaApi(transport), [transport]);
   useEffect(() => {
     void api.pageBanners.prepareSession();
+  }, [api]);
+  // The page banner follows the interface language: one choice drives both.
+  useEffect(() => {
+    const follow = () => api.pageBanners.setLocale(currentInterfaceLanguage());
+    const unsubscribe = subscribeInterfaceLanguage(follow);
+    void startInterfaceLanguage().then(follow, follow);
+    return unsubscribe;
   }, [api]);
   const value = useMemo<FrontendContextValue>(
     () => ({

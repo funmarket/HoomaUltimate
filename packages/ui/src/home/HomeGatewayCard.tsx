@@ -1,12 +1,20 @@
 import type { MouseEvent } from "react";
 import type { HomeGatewayItem } from "./home-gateways.js";
+import { useHoomaTranslation } from "../i18n/instance.js";
 
 export interface HomeGatewayCardProps {
   readonly item: HomeGatewayItem;
   readonly onNavigate?: (href: string) => void;
 }
 
+/** The feature name (label) is a product name and stays as written; the subtitle is translated. */
+function useGatewaySubtitle(item: HomeGatewayItem): string {
+  const { t } = useHoomaTranslation("home");
+  return t(`gateways.${item.id}`, { defaultValue: item.subtitle });
+}
+
 function GatewayContent({ item }: HomeGatewayCardProps) {
+  const subtitle = useGatewaySubtitle(item);
   return (
     <>
       <img
@@ -19,19 +27,20 @@ function GatewayContent({ item }: HomeGatewayCardProps) {
         decoding="async"
       />
       <span className="home-gateway-card__title">{item.label}</span>
-      <span className="home-gateway-card__subtitle">{item.subtitle}</span>
+      <span className="home-gateway-card__subtitle">{subtitle}</span>
     </>
   );
 }
 
 export function HomeGatewayCard({ item, onNavigate }: HomeGatewayCardProps) {
+  const subtitle = useGatewaySubtitle(item);
   if (item.availability === "coming-soon" || !item.href) {
     return (
       <button
         className="home-gateway-card home-gateway-card--disabled"
         type="button"
         disabled
-        aria-label={`${item.label}: ${item.subtitle}`}
+        aria-label={`${item.label}: ${subtitle}`}
         data-gateway={item.id}
       >
         <GatewayContent item={item} />

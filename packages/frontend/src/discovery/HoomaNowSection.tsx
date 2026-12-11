@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DiscoveryNowItem } from "@hooma/contracts/discovery";
 import type { RideRequestCommunityFeedItem } from "@hooma/contracts/rides";
 import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
-import { HoomaNowFeed, type HoomaNowFeedItem } from "@hooma/ui";
+import { HoomaNowFeed, useHoomaTranslation, type HoomaNowFeedItem } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";
@@ -22,8 +22,8 @@ import { minorUnitsToAmountLabel } from "../rides/ride-money";
 import { RideWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { createDiscoveryApi } from "./api";
 
-function messageFrom(reason: unknown): string {
-  return reason instanceof Error ? reason.message : "Unable to load live activity";
+function messageFrom(reason: unknown, fallback: string): string {
+  return reason instanceof Error ? reason.message : fallback;
 }
 
 function isAccessDenied(reason: unknown): boolean {
@@ -240,6 +240,10 @@ function rideToHoomaNowItem(
 
 export function HoomaNowSection() {
   const { api, transport } = useHoomaFrontend();
+  const { t } = useHoomaTranslation("home");
+  // Read through a ref: a language switch re-labels the error without restarting the live feed.
+  const loadFailed = useRef(t("now.loadFailed"));
+  loadFailed.current = t("now.loadFailed");
   const discoveryApi = useMemo(() => createDiscoveryApi(transport), [transport]);
   const [items, setItems] = useState<DiscoveryNowItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,7 +279,7 @@ export function HoomaNowSection() {
         refreshSeconds.current = response.refreshAfterSeconds;
         setError("");
       } catch (reason) {
-        setError(messageFrom(reason));
+        setError(messageFrom(reason, loadFailed.current));
       } finally {
         if (showLoading) setLoading(false);
       }
@@ -315,37 +319,35 @@ export function HoomaNowSection() {
     <section className="hooma-now" aria-labelledby="hooma-now-title">
       <header className="hooma-now__header">
         <div>
-          <p className="hooma-now__eyebrow">LIVE AROUND YOU</p>
+          <p className="hooma-now__eyebrow">{t("now.eyebrow")}</p>
           <h2 id="hooma-now-title" className="hooma-now__title">
             HOOMA NOW
           </h2>
           <p className="hooma-now__intro">
-            {focusCommunityId
-              ? "Your HOOMA first, then what’s happening across HOOMA right now."
-              : "What’s happening across HOOMA right now."}
+            {focusCommunityId ? t("now.introFocused") : t("now.intro")}
           </p>
         </div>
-        <span className="hooma-now__live" aria-label="Live activity feed">
-          <span aria-hidden="true" /> LIVE
+        <span className="hooma-now__live" aria-label={t("now.liveLabel")}>
+          <span aria-hidden="true" /> {t("now.live")}
         </span>
       </header>
 
-      {loading ? <p className="hooma-now__state">Finding what’s happening now…</p> : null}
+      {loading ? <p className="hooma-now__state">{t("now.loading")}</p> : null}
       {!loading && error && items.length === 0 ? (
         <div className="hooma-now__state hooma-now__state--error" role="status">
           <p>{error}</p>
           <button type="button" onClick={() => void load(true)}>
-            Try again
+            {t("now.retry")}
           </button>
         </div>
       ) : null}
       {!loading && !error && items.length === 0 ? (
-        <p className="hooma-now__state">Nothing urgent is happening right now. Check back soon.</p>
+        <p className="hooma-now__state">{t("now.empty")}</p>
       ) : null}
       {items.length > 0 ? <HoomaNowFeed items={items} /> : null}
       {error && items.length > 0 ? (
         <p className="hooma-now__refresh-warning" role="status">
-          Live refresh paused. Showing the latest activity we have.
+          {t("now.refreshPaused")}
         </p>
       ) : null}
     </section>

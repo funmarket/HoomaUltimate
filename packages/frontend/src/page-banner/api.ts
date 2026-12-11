@@ -12,7 +12,7 @@ import {
   selectArtworkVariant,
   isArtworkFresh,
 } from "./artwork";
-import { detectPageBannerLocale } from "./locale";
+import { initialPageBannerLocale } from "./locale";
 
 export interface PageBannerPublicVariant {
   readonly variant: string;
@@ -71,7 +71,7 @@ function hasUsableArtwork(data: PageBannerPublicResponse, now: number): boolean 
 export function createPageBannerApi(
   transport: HoomaTransport,
   artworkOptions: Parameters<typeof createArtworkPreparation>[0] = {},
-  initialLocale: PageBannerLocale = detectPageBannerLocale(),
+  initialLocale: PageBannerLocale = initialPageBannerLocale(),
 ) {
   const cache = new Map<ReadKey, CachedRead>();
   const artworkReads = new Map<ReadKey, PageBannerPublicResponse>();

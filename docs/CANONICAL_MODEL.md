@@ -39,9 +39,12 @@ User
   id
   createdAt
   updatedAt
+  interfaceLanguage?   en | ar | fr | it | es | pt-BR | de; null until the person chooses
 ```
 
 Authentication identities attach to User; they do not replace User.
+
+`User.interfaceLanguage` is the account's explicit interface-language choice, owned by Identity, returned with the current-account read and written only by the account holder (`PUT /api/v1/me/interface-language`). It is presentation only: it never feeds location, time zones, discovery, scheduling or other users' content. `TelegramIdentity.languageCode` stays a host hint and is never copied into it.
 
 ## UserPresentation
 

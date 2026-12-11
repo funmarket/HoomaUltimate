@@ -1,6 +1,7 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
+import { interfaceLanguageSchema } from "./interface-language.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
 export {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
@@ -68,6 +69,8 @@ export const meResponseSchema = z.object({
     bio: z.string().nullable(),
   }),
   transports: z.array(z.enum(["web", "telegram"])),
+  /** The account's explicit interface-language choice; null until the person picks one. */
+  interfaceLanguage: interfaceLanguageSchema.nullable().optional().default(null),
   platformRoles: z.array(z.literal("PLATFORM_ADMIN")),
   managerCapabilities: z.array(platformManagerCapabilitySchema).optional().default([]),
   communities: z.array(

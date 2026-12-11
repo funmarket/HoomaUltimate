@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { HomeGatewayGrid } from "./home/HomeGatewayGrid.js";
+import { useHoomaTranslation } from "./i18n/instance.js";
 
 export { HoomaAccountHeader } from "./account/HoomaAccountHeader.js";
 export type {
   HoomaAccountHeaderProps,
   HoomaAccountIdentityAction,
+  HoomaAccountLanguageControl,
   HoomaAccountMenuItem,
   HoomaAccountMenuSection,
   HoomaAccountUser,
 } from "./account/HoomaAccountHeader.js";
 export {
   AccountMenuChevronIcon,
+  AccountMenuLanguageIcon,
   AccountMenuSettingsIcon,
   AccountMenuShieldIcon,
   AccountMenuUserIcon,
@@ -85,13 +88,14 @@ export interface HomeGatewayProps {
   readonly onNavigate?: (href: string) => void;
 }
 export function HomeGateway({ onNavigate }: HomeGatewayProps) {
+  const { t } = useHoomaTranslation("home");
   return (
     <>
       <style>{HOME_GATEWAY_TYPOGRAPHY}</style>
       <section>
         <div className="hooma-lane--content">
-          <p className="eyebrow">YOUR FOOTBALL NEIGHBORHOOD</p>
-          <h2 className="home-gateway-title">Find your people. Find the game.</h2>
+          <p className="eyebrow">{t("hero.eyebrow")}</p>
+          <h2 className="home-gateway-title">{t("hero.title")}</h2>
         </div>
         <div className="hooma-lane--nav">
           <HomeGatewayGrid {...(onNavigate ? { onNavigate } : {})} />
@@ -100,3 +104,4 @@ export function HomeGateway({ onNavigate }: HomeGatewayProps) {
     </>
   );
 }
+export * from "./i18n/index.js";

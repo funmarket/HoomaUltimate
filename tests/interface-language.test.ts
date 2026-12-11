@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { INTERFACE_LANGUAGES as CONTRACT_LANGUAGES } from "../packages/contracts/src/interface-language.ts";
+import { PAGE_BANNER_LOCALES } from "../packages/contracts/src/page-banner.ts";
+import {
+  INTERFACE_LANGUAGES,
+  INTERFACE_LANGUAGE_DETAILS,
+  detectInterfaceLanguage,
+  matchInterfaceLanguage,
+} from "../packages/ui/src/i18n/languages.ts";
+import { UNTRANSLATED_NAMES } from "../packages/ui/src/i18n/coverage.ts";
+
+type Catalog = { readonly [key: string]: string | Catalog };
+
+function flatten(catalog: Catalog, prefix = ""): Map<string, string> {
+  const lines = new Map<string, string>();
+  for (const [key, value] of Object.entries(catalog)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (typeof value === "string") lines.set(path, value);
+    else for (const [inner, text] of flatten(value, path)) lines.set(inner, text);
+  }
+  return lines;
+}
+
+async function catalog(language: string, namespace: string): Promise<Map<string, string>> {
+  const module = (await import(`../packages/ui/src/i18n/catalogs/${language}/${namespace}.ts`)) as {
+    default: Catalog;
+  };
+  return flatten(module.default);
+}
+
+test("one language list: the UI module, the account contract and PageBanner agree", () => {
+  assert.deepEqual([...INTERFACE_LANGUAGES], [...CONTRACT_LANGUAGES]);
+  assert.deepEqual([...INTERFACE_LANGUAGES], [...PAGE_BANNER_LOCALES]);
+  assert.deepEqual(
+    INTERFACE_LANGUAGE_DETAILS.map((language) => language.id),
+    [...INTERFACE_LANGUAGES],
+  );
+  assert.deepEqual(
+    INTERFACE_LANGUAGE_DETAILS.filter((language) => language.textDirection === "rtl").map(
+      (language) => language.id,
+    ),
+    ["ar"],
+  );
+});
+
+test("hints match Telegram first, then the browser, else English", () => {
+  assert.equal(matchInterfaceLanguage(["pt-PT"]), "pt-BR");
+  assert.equal(matchInterfaceLanguage(["nl", "de-CH"]), "de");
+  assert.equal(matchInterfaceLanguage(["ja"]), "en");
+  assert.equal(
+    detectInterfaceLanguage({
+      Telegram: { WebApp: { initDataUnsafe: { user: { language_code: "ar" } } } },
+      navigator: { languages: ["fr-FR"] },
+    }),
+    "ar",
+  );
+});
+
+for (const namespace of ["common", "home"]) {
+  test(`every language carries every ${namespace} line, non-empty, with BOSS's names untouched`, async () => {
+    const english = await catalog("en", namespace);
+    for (const language of INTERFACE_LANGUAGES) {
+      const lines = await catalog(language, namespace);
+      assert.deepEqual([...lines.keys()].sort(), [...english.keys()].sort(), language);
+      for (const [key, source] of english) {
+        const text = lines.get(key)!;
+        assert.ok(text.trim(), `${language} ${namespace}:${key} is empty`);
+        for (const name of UNTRANSLATED_NAMES) {
+          // Longer names are listed first, so "HOOMA NOW" is checked before "HOOMA".
+          const count = (value: string) => value.split(name).length - 1;
+          if (count(source) > 0) {
+            assert.ok(
+              count(text) >= count(source),
+              `${language} ${namespace}:${key} must keep "${name}" as written`,
+            );
+          }
+        }
+      }
+    }
+  });
+}
+
+test("English from the light runtime is exactly what the engine renders, so the two never drift", async () => {
+  const runtime = await import("../packages/ui/src/i18n/instance.ts");
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  assert.equal(runtime.currentInterfaceLanguage(), "en");
+  for (const namespace of ["common", "home"] as const) {
+    for (const key of (await catalog("en", namespace)).keys()) {
+      assert.equal(runtime.translate(namespace, key), engine.translate(namespace, key), key);
+    }
+  }
+  assert.equal(
+    runtime.translate("home", "gateways.missing", { defaultValue: "Fallback" }),
+    "Fallback",
+  );
+});
+
+test("Arabic paragraph direction follows the requested language, not the engine's last attempt", async () => {
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  await engine.activate("ar");
+  await engine.activate("de"); // the engine's own language is now German
+  const line = { defaultValue: "HOOMA مرحبا" };
+  assert.ok(engine.translate("common", "arabic.direction.probe", line, "ar").startsWith("‏"));
+  assert.equal(engine.translate("common", "arabic.direction.probe", line, "de"), line.defaultValue);
+});

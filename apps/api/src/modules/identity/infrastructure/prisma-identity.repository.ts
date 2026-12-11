@@ -2,6 +2,10 @@ import type { TelegramIdentityInput } from "@hooma/auth";
 import type { UserModerationStatus } from "@hooma/contracts";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { replaceProfilePhoto } from "./prisma-avatar.repository.js";
+import {
+  interfaceLanguageSchema,
+  type InterfaceLanguage,
+} from "@hooma/contracts/interface-language";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import type {
   IdentityRepository,
@@ -381,6 +385,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
       where: { id: userId },
       select: {
         id: true,
+        interfaceLanguage: true,
         presentation: {
           select: { username: true, displayName: true, photoUrl: true, bio: true },
         },
@@ -480,9 +485,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
       }
     }
 
+    const interfaceLanguage = interfaceLanguageSchema.safeParse(user.interfaceLanguage);
     return {
       id: user.id,
       presentation: user.presentation,
+      interfaceLanguage: interfaceLanguage.success ? interfaceLanguage.data : null,
       platformRoles: user.platformRoles.map(() => "PLATFORM_ADMIN" as const),
       managerCapabilities: user.appManagerGrants.map((grant) => grant.capability),
       moderation: moderationStatusFromRows(user.sanctionsReceived ?? [], new Date()),
@@ -496,6 +503,14 @@ export class PrismaIdentityRepository implements IdentityRepository {
       })),
       teams: [...teamMap.values()],
     };
+  }
+
+  async setInterfaceLanguage(userId: string, language: InterfaceLanguage): Promise<boolean> {
+    const result = await this.db.user.updateMany({
+      where: { id: userId },
+      data: { interfaceLanguage: language },
+    });
+    return result.count === 1;
   }
 
   async findModerationStatus(userId: string): Promise<UserModerationStatus> {

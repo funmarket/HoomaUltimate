@@ -5,6 +5,7 @@ import type {
   ProfileUpdateInput,
 } from "@hooma/contracts/profile";
 import type { UserModerationStatus } from "@hooma/contracts";
+import type { InterfaceLanguage } from "@hooma/contracts/interface-language";
 import type { PlatformManagerCapability } from "@hooma/contracts/platform-admin";
 
 export interface WebCredentialRecord {
@@ -87,6 +88,7 @@ export interface MeRecord {
     readonly photoUrl: string | null;
     readonly bio: string | null;
   };
+  readonly interfaceLanguage: InterfaceLanguage | null;
   readonly platformRoles: readonly "PLATFORM_ADMIN"[];
   readonly managerCapabilities: readonly PlatformManagerCapability[];
   readonly moderation: UserModerationStatus;
@@ -178,5 +180,7 @@ export interface IdentityRepository {
     },
   ): Promise<boolean>;
   findMe(userId: string): Promise<MeRecord | null>;
+  /** Saves the explicit interface-language choice. False when the User does not exist. */
+  setInterfaceLanguage(userId: string, language: InterfaceLanguage): Promise<boolean>;
   findModerationStatus(userId: string): Promise<UserModerationStatus>;
 }
