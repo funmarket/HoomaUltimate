@@ -697,6 +697,83 @@ test("opt-in labels map taps and drag ends without letting a stale lookup replac
   }
 });
 
+test("automatic-by-default describes a tapped point at once and a failed lookup keeps the selected point", async () => {
+  const committed = [];
+  let attempt = 0;
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      automaticAddressByDefault: true,
+      searchLocations: async () => [],
+      lookupAddress: async (point) => {
+        if (++attempt === 1) return { ...point, label: "Rue du Lac" };
+        throw new Error("geocoder down");
+      },
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    assert.equal(
+      view.getByRole("checkbox", { name: "Look up addresses automatically as I move the point" })
+        .checked,
+      true,
+    );
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Location description").value, "Rue du Lac"),
+    );
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 11, lat: 37 } }));
+    await waitFor(() => assert.ok(view.getByRole("alert")));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Gate 2" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+    assert.deepEqual(committed, [{ latitude: 37, longitude: 11, label: "Gate 2" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a device-acquired position is never geocoded automatically and drops an address that described another point", async () => {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(success) {
+        success({ coords: { latitude: 50, longitude: 20, accuracy: 10 }, timestamp: Date.now() });
+      },
+    },
+  });
+  const lookups = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      automaticAddressByDefault: true,
+      preserveLabelOnMove: true,
+      searchLocations: async () => [],
+      lookupAddress: async (point) => {
+        lookups.push(point);
+        return { ...point, label: "Rue du Lac" };
+      },
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Location description").value, "Rue du Lac"),
+    );
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.equal(view.getByLabelText("Location description").value, ""));
+    assert.equal(lookups.length, 1, "only the tapped point was sent to the geocoder");
+    fireEvent.click(view.getByRole("button", { name: "Look up address for selected point" }));
+    await waitFor(() => assert.equal(lookups.length, 2));
+  } finally {
+    cleanup();
+  }
+});
+
 test("GPS-first discards an unconfirmed device point after permission loss", async () => {
   const permission = new window.EventTarget();
   permission.state = "granted";

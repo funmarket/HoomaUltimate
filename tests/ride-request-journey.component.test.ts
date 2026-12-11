@@ -1033,6 +1033,25 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
   });
 });
 
+test("only the public destination picker describes selected points; the Stadium pickup picker never offers address lookup", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
+    clickButton(view, "Off The Game");
+    clickButton(view, "Stadium");
+    const lookup = "Look up address for selected point";
+    const automatic = "Look up addresses automatically as I move the point";
+
+    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+    await view.findByLabelText("Address or place");
+    assert.equal(view.queryByRole("button", { name: lookup }), null, "private pickup: no lookup");
+    assert.equal(view.queryByLabelText(automatic), null);
+    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+
+    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[1] as HTMLElement);
+    await view.findByRole("button", { name: lookup });
+    assert.equal((view.getByLabelText(automatic) as HTMLInputElement).checked, true);
+  });
+});
+
 test("a rapid repeated submit sends one create request", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
     await fillDestination(view);

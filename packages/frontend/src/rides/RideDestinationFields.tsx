@@ -5,6 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { placeLabel, RideApprovedPlaceSelect, useApprovedPlaces } from "./RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
+import { reverseLocation } from "../maps/location-api";
 import { createRideApi } from "./api";
 import { emptyDestination, type DestinationFormState } from "./ride-view-model";
 
@@ -207,6 +208,7 @@ function PitchOrStadiumDestination({
       {destination.type === "CUSTOM" ? (
         <AddressField
           label="Stadium name or location"
+          publicDestination
           text={destination.customDestinationLabel}
           location={destination.customDestinationLocation}
           onTextChange={(value) =>
@@ -282,6 +284,7 @@ function OrdinaryDestination({
     <>
       <AddressField
         label={label}
+        publicDestination
         text={text}
         location={destination.type === "PLACE" ? null : destination.customDestinationLocation}
         onTextChange={(value) =>
@@ -330,6 +333,7 @@ export function AddressField({
   places,
   onSelectPlace,
   showMap = true,
+  publicDestination = false,
   prefillSearch = true,
   preserveLabelOnMove = true,
 }: {
@@ -341,6 +345,11 @@ export function AddressField({
   readonly places?: readonly PublicPlaceSummary[];
   readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
   readonly showMap?: boolean;
+  /**
+   * An explicitly public map destination (every Ride destination point is public). Only then are selected
+   * points described through the shared geocoder; private pickups never set it and are never sent.
+   */
+  readonly publicDestination?: boolean;
   /** Public destinations keep their text as the search and their label on a pin move; a private point passes false for both. */
   readonly prefillSearch?: boolean;
   readonly preserveLabelOnMove?: boolean;
@@ -441,6 +450,13 @@ export function AddressField({
             initialLabel={text}
             prefillSearch={prefillSearch}
             searchLocations={rideApi.searchLocations}
+            {...(publicDestination
+              ? {
+                  lookupAddress: (point: ConfirmedMapPoint, signal: AbortSignal) =>
+                    reverseLocation(transport, point, signal),
+                  automaticAddressByDefault: true,
+                }
+              : {})}
             preserveLabelOnMove={preserveLabelOnMove}
             labelMaxLength={160}
             searchErrorMessage={(reason) =>
