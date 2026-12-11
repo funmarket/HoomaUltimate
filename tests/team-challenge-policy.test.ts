@@ -80,7 +80,9 @@ class ChallengePolicyRepository implements TeamRepository {
     this.messageReads += 1;
     return Promise.resolve([]);
   }
-  createMessage(): Promise<unknown> {
+  lastSenderTeamId: string | null = null;
+  createMessage(_challengeId: string, _userId: string, senderTeamId: string): Promise<unknown> {
+    this.lastSenderTeamId = senderTeamId;
     this.messageWrites += 1;
     return Promise.resolve({ id: "message-1" });
   }
@@ -135,6 +137,7 @@ test("Assistant with RESPOND_TO_CHALLENGE can read and write accepted coordinati
   await service.createMessage("assistant-1", accepted.id, "Kickoff at 20:00");
   assert.equal(repo.messageReads, 1);
   assert.equal(repo.messageWrites, 1);
+  assert.equal(repo.lastSenderTeamId, "team-a");
 });
 
 test("challenge coordination remains closed before acceptance even for authorized Coach", async () => {

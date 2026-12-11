@@ -353,8 +353,8 @@ export class TeamService {
   }
 
   async createMessage(userId: string, challengeId: string, body: string) {
-    await this.requireChallengeCoordination(userId, challengeId);
-    return this.repository.createMessage(challengeId, userId, body);
+    const senderTeamId = await this.requireChallengeCoordination(userId, challengeId);
+    return this.repository.createMessage(challengeId, userId, senderTeamId, body);
   }
 
   games(userId: string, limit = 30) {
@@ -426,12 +426,19 @@ export class TeamService {
     return Boolean(access && this.accessHasCapability(access, capability));
   }
 
-  private async requireChallengeCoordination(userId: string, challengeId: string): Promise<void> {
+  /** Returns the Team the user speaks for (challenger side first when they manage both). */
+  private async requireChallengeCoordination(userId: string, challengeId: string): Promise<string> {
     const challenge = await this.requireChallenge(challengeId);
-    const authorized =
-      (await this.hasCapability(userId, challenge.challengerTeamId, "RESPOND_TO_CHALLENGE")) ||
-      (await this.hasCapability(userId, challenge.challengedTeamId, "RESPOND_TO_CHALLENGE"));
-    if (!authorized) throw new TeamError(404, "TEAM_CHALLENGE_NOT_FOUND", "Challenge not found");
+    const senderTeamId = (await this.hasCapability(
+      userId,
+      challenge.challengerTeamId,
+      "RESPOND_TO_CHALLENGE",
+    ))
+      ? challenge.challengerTeamId
+      : (await this.hasCapability(userId, challenge.challengedTeamId, "RESPOND_TO_CHALLENGE"))
+        ? challenge.challengedTeamId
+        : null;
+    if (!senderTeamId) throw new TeamError(404, "TEAM_CHALLENGE_NOT_FOUND", "Challenge not found");
     if (challenge.status !== "ACCEPTED") {
       throw new TeamError(
         409,
@@ -439,6 +446,7 @@ export class TeamService {
         "Challenge coordination opens only after acceptance",
       );
     }
+    return senderTeamId;
   }
 
   private async transitionChallenge(

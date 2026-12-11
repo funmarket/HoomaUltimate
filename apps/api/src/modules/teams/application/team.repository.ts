@@ -60,7 +60,12 @@ export interface TeamRepository {
   declineChallenge(challengeId: string, actorUserId: string): Promise<unknown>;
   cancelChallenge(challengeId: string): Promise<unknown>;
   listMessages(challengeId: string): Promise<unknown>;
-  createMessage(challengeId: string, userId: string, body: string): Promise<unknown>;
+  createMessage(
+    challengeId: string,
+    userId: string,
+    senderTeamId: string,
+    body: string,
+  ): Promise<unknown>;
   listGames(userId: string, limit: number): Promise<unknown>;
   getGame(gameId: string, userId: string): Promise<unknown | null>;
 }
