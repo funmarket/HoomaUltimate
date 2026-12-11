@@ -5,6 +5,7 @@ import type { PlatformAdminAccessPort } from "../apps/api/src/application/platfo
 import { AppError } from "../apps/api/src/http/errors/app-error.js";
 import { PlaceService } from "../apps/api/src/modules/places/application/place.service.js";
 import { PrismaPlaceRepository } from "../apps/api/src/modules/places/infrastructure/prisma-place.repository.js";
+import { pitchPlaceReservationGuard } from "../apps/api/src/modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 
 const db = getDatabaseClient();
@@ -34,7 +35,7 @@ test("Place venue country and timezone stay null until a verified owner supplies
     async requireCapability() {},
   };
   const service = new PlaceService(
-    new PrismaPlaceRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPlaceRepository(db, new PrismaAuditWriter(db), pitchPlaceReservationGuard),
     platformAdmin,
     { resolve: async (value) => value },
   );
@@ -128,7 +129,7 @@ test("automatic venue initialization is atomic and never overwrites a country or
     async requireCapability() {},
   };
   const service = new PlaceService(
-    new PrismaPlaceRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPlaceRepository(db, new PrismaAuditWriter(db), pitchPlaceReservationGuard),
     platformAdmin,
     { resolve: async (value) => value },
   );
