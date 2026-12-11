@@ -57,6 +57,8 @@ test("only the owner has a route, from their saved origin to the public destinat
   );
   const result = await s.getPlannedRoute("owner", "o1", signal());
   assert.equal(result.ok, true);
+  // The destination the route was calculated for travels with it: one consistent snapshot.
+  assert.deepEqual(result.ok && result.destination, destination);
   assert.deepEqual(sent, [
     {
       profile: "DRIVING",
@@ -119,6 +121,28 @@ test("ended Offers, a missing origin or destination and a missing provider give 
     ).getPlannedRoute("owner", "o1", signal()),
     unavailable,
   );
+});
+
+test("a change that keeps the same IMMEDIATE basis still invalidates the route", async () => {
+  const overdue = (): Offer => ({ ...open(), departureAt: "2026-12-11T09:00:00.000Z" });
+  for (const change of [
+    (state: { offer: Offer }) => (state.offer = { ...state.offer, status: "FULL" }),
+    (state: { offer: Offer }) =>
+      (state.offer = { ...state.offer, departureAt: "2026-12-11T08:00:00.000Z" }),
+  ]) {
+    const state = { offer: overdue(), destination };
+    const s = service(
+      state,
+      provider(async () => {
+        change(state);
+        return { ok: true, payload };
+      }),
+    );
+    assert.deepEqual(await s.getPlannedRoute("owner", "o1", signal()), {
+      ok: false,
+      reason: "UNAVAILABLE",
+    });
+  }
 });
 
 test("provider failures stay typed and a journey changed during the route is discarded", async () => {

@@ -22,8 +22,10 @@ export type RidePlannedRouteReader = {
 };
 
 type Journey = {
+  readonly status: string;
+  readonly departureAt: string;
   readonly origin: GeographicCoordinates;
-  readonly destination: GeographicCoordinates;
+  readonly destination: { readonly label: string } & GeographicCoordinates;
   readonly basis: RideDepartureBasis;
 };
 
@@ -52,11 +54,17 @@ export class RidePlannedRouteService {
     const scheduled =
       offer.status !== "DEPARTED" && Number.isFinite(departureMs) && departureMs > this.now();
     return {
+      status: offer.status,
+      departureAt: offer.departureAt,
       origin: {
         latitude: offer.originLocation.latitude,
         longitude: offer.originLocation.longitude,
       },
-      destination: { latitude: destination.latitude, longitude: destination.longitude },
+      destination: {
+        label: destination.label,
+        latitude: destination.latitude,
+        longitude: destination.longitude,
+      },
       basis: scheduled
         ? { kind: "SCHEDULED", departureAt: new Date(departureMs).toISOString() }
         : { kind: "IMMEDIATE" },
@@ -73,7 +81,13 @@ export class RidePlannedRouteService {
 
     const result = await calculateDrivingRoute(
       this.drivingRoutes,
-      { profile: "DRIVING", points: [journey.origin, journey.destination] },
+      {
+        profile: "DRIVING",
+        points: [
+          journey.origin,
+          { latitude: journey.destination.latitude, longitude: journey.destination.longitude },
+        ],
+      },
       { signal, timeoutMs: 5_000 },
     );
     if (!result.ok) {
@@ -88,10 +102,18 @@ export class RidePlannedRouteService {
       current.origin.longitude !== journey.origin.longitude ||
       current.destination.latitude !== journey.destination.latitude ||
       current.destination.longitude !== journey.destination.longitude ||
+      current.status !== journey.status ||
+      current.departureAt !== journey.departureAt ||
+      current.destination.label !== journey.destination.label ||
       JSON.stringify(current.basis) !== JSON.stringify(journey.basis)
     ) {
       return { ok: false, reason: "UNAVAILABLE" };
     }
-    return { ok: true, route: result.route, departureBasis: journey.basis };
+    return {
+      ok: true,
+      route: result.route,
+      departureBasis: journey.basis,
+      destination: journey.destination,
+    };
   }
 }

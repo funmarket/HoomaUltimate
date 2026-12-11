@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DirectionsVenue, DrivingRoute } from "@hooma/contracts/geolocation";
+import type { DrivingRoute } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { RideDepartureBasis } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { DrivingJourney } from "../maps/DrivingJourney";
@@ -8,8 +9,11 @@ import { createRideApi } from "./api";
 type Planned = {
   readonly route: DrivingRoute;
   readonly basis: RideDepartureBasis;
-  readonly venue: DirectionsVenue;
+  readonly destination: { readonly label: string } & GeographicCoordinates;
 };
+
+/** A calculated route is a snapshot: it is dropped after this long, like the shared journey's. */
+const PLANNED_ROUTE_TTL_MS = 5 * 60_000;
 
 /**
  * The Offer owner's own planned route, saved origin to the public destination, through the shared
@@ -17,7 +21,17 @@ type Planned = {
  * scheduled departure when it is still ahead, never on the moment of calculation; otherwise the
  * journey says it is estimated from now. Nothing is shown when no provider or route is available.
  */
-export function RidePlannedRoute({ offerId }: { readonly offerId: string }) {
+export function RidePlannedRoute({
+  offerId,
+  journeyKey,
+}: {
+  readonly offerId: string;
+  /**
+   * Changes whenever the Offer's journey inputs (status, departure, origin, destination) change in the
+   * page's own state, so an obsolete route is dropped without polling or a second state authority.
+   */
+  readonly journeyKey: string;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [planned, setPlanned] = useState<Planned | null>(null);
@@ -25,13 +39,24 @@ export function RidePlannedRoute({ offerId }: { readonly offerId: string }) {
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
 
+  // Any change to the journey the route was calculated for ends it: obsolete geometry, distance and
+  // ETA are removed and an in-flight calculation is cancelled.
   useEffect(
     () => () => {
       request.current?.abort();
       request.current = null;
+      setPlanned(null);
+      setPending(false);
+      setMessage("");
     },
-    [offerId],
+    [offerId, journeyKey],
   );
+
+  useEffect(() => {
+    if (!planned) return;
+    const timeout = window.setTimeout(() => setPlanned(null), PLANNED_ROUTE_TTL_MS);
+    return () => window.clearTimeout(timeout);
+  }, [planned]);
 
   async function calculate() {
     if (request.current) return;
@@ -51,13 +76,11 @@ export function RidePlannedRoute({ offerId }: { readonly offerId: string }) {
         );
         return;
       }
-      const venue = await api.directionsVenue({ kind: "offer", id: offerId }, controller.signal);
-      if (controller.signal.aborted) return;
-      if (!venue) {
-        setMessage("A planned route is currently unavailable.");
-        return;
-      }
-      setPlanned({ route: result.route, basis: result.departureBasis, venue });
+      setPlanned({
+        route: result.route,
+        basis: result.departureBasis,
+        destination: result.destination,
+      });
     } catch (reason) {
       if (!controller.signal.aborted) {
         setMessage(protectedError(reason, "A planned route is currently unavailable."));
@@ -83,8 +106,11 @@ export function RidePlannedRoute({ offerId }: { readonly offerId: string }) {
       {planned ? (
         <DrivingJourney
           route={planned.route}
-          destination={planned.venue.coordinates}
-          label={planned.venue.label}
+          destination={{
+            latitude: planned.destination.latitude,
+            longitude: planned.destination.longitude,
+          }}
+          label={planned.destination.label}
           {...(planned.basis.kind === "SCHEDULED"
             ? { departureAt: Date.parse(planned.basis.departureAt) }
             : {})}

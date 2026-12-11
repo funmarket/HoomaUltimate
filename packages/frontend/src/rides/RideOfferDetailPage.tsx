@@ -581,7 +581,16 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               <h2>Manage this Ride</h2>
             </div>
             {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
-              <RidePlannedRoute offerId={offer.id} />
+              <RidePlannedRoute
+                offerId={offer.id}
+                journeyKey={JSON.stringify([
+                  offer.status,
+                  offer.departureAt,
+                  offer.destination,
+                  ownerOffer.originLocation ?? null,
+                  ownerOffer.customDestinationLocation ?? null,
+                ])}
+              />
             ) : null}
             {["OPEN", "FULL"].includes(offer.status) &&
             Date.parse(offer.departureAt) > Date.now() ? (

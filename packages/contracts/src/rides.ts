@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { locationSearchInputSchema, type DrivingRoute } from "./geolocation.js";
+import type { GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
 
 const idSchema = z.string().trim().min(1);
@@ -633,5 +634,11 @@ export type RideDepartureBasis =
 
 /** The Offer owner's planned journey: provider geometry, distance and duration plus the ETA basis. */
 export type RidePlannedRouteResult =
-  | { readonly ok: true; readonly route: DrivingRoute; readonly departureBasis: RideDepartureBasis }
+  | {
+      readonly ok: true;
+      readonly route: DrivingRoute;
+      readonly departureBasis: RideDepartureBasis;
+      /** The Offer's public destination as read in the same snapshot the route was calculated for. */
+      readonly destination: { readonly label: string } & GeographicCoordinates;
+    }
   | { readonly ok: false; readonly reason: "UNAVAILABLE" | "NO_ROUTE" };
