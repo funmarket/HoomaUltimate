@@ -16,6 +16,7 @@ import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RideMeetingPointDirections } from "./RideMeetingPointDirections";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
@@ -751,6 +752,11 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                         <p className="muted">Visible only to the driver and accepted passenger.</p>
                       </figcaption>
                     </figure>
+                    {driverMeetingPoint.latitude != null &&
+                    driverMeetingPoint.longitude != null &&
+                    meetingParticipationId ? (
+                      <RideMeetingPointDirections participationId={meetingParticipationId} />
+                    ) : null}
                   </>
                 ) : null}
               </form>
@@ -844,6 +850,11 @@ function PassengerParticipationPanel({
                 sharedLabel="Private meeting point"
                 notSharedText="The driver has not shared the exact meeting point yet."
               />
+            }
+            route={
+              meetingPoint?.latitude != null && meetingPoint.longitude != null ? (
+                <RideMeetingPointDirections participationId={myParticipation.id} />
+              ) : undefined
             }
             whistle={<RideParticipationWhistleBoard participationId={myParticipation.id} />}
           />

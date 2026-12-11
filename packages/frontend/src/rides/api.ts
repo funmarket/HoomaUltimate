@@ -175,6 +175,23 @@ export function createRideApi(transport: HoomaTransport) {
         ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
         { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
+    /** The viewer's own participation meeting point as a venue; refused once access ends. */
+    meetingPointDirectionsVenue: (participationId: string, signal: AbortSignal) =>
+      request<DirectionsVenue>(
+        transport,
+        ridePath(`/participations/${encodeURIComponent(participationId)}/meeting-point/directions`),
+        { signal },
+      ),
+    meetingPointDrivingDirections: (
+      participationId: string,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        ridePath(`/participations/${encodeURIComponent(participationId)}/meeting-point/directions`),
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
     getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
     getPublicDriverProfile: (username: string) =>
