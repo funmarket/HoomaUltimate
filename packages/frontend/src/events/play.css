@@ -921,6 +921,10 @@ button.play-event-primary-action:focus-visible,
   display: grid;
   gap: 10px;
   margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
 }
 .play-attendance h3 {
   margin: 0;
@@ -981,18 +985,23 @@ button.play-event-primary-action:focus-visible,
   gap: 8px;
   margin-top: 14px;
 }
-.play-share button {
+.play-share button,
+.play-again-link {
+  flex: 1 1 160px;
   min-height: 48px;
   padding: 0 16px;
   border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
-  background: transparent;
+  background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
   font-weight: 800;
 }
 .play-share p {
   flex-basis: 100%;
   margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
   color: var(--hooma-palette-muted);
   font-size: 13px;
 }
