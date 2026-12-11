@@ -216,3 +216,44 @@ test("explicit point lookup uses the common throttle and bypasses the shared res
   assert.equal(redis.commands.length, 1);
   assert.equal(redis.commands[0]?.[0], "EVAL");
 });
+
+test("place names are an open language set, ordered by the requested languages, and carry accept-language", async () => {
+  const redis = new FakeRedis();
+  const urls: string[] = [];
+  const provider = new OpenStreetMapLocationProvider({
+    baseUrl: "https://nominatim.openstreetmap.org",
+    userAgent: "HOOMA Ride (https://hooma.example.test)",
+    redis,
+    fetcher: async (input) => {
+      urls.push(String(input));
+      return jsonResponse([
+        {
+          display_name: "Lisboa, Portugal",
+          lat: "38.72",
+          lon: "-9.14",
+          namedetails: {
+            name: "Lisboa",
+            "name:es": "Lisboa",
+            "name:pt-BR": "Lisboa",
+            "name:zh-Hans": "里斯本",
+            "name:fr": "Lisbonne",
+            "name:left": "ignored",
+            "name:etymology": "ignored",
+            "name:wikidata": "ignored",
+          },
+        },
+      ]);
+    },
+  });
+
+  const [place] = await provider.searchLocations("Lisboa", { languages: ["pt-BR", "es", "xx!"] });
+  assert.deepEqual(Object.keys(place!.external!.names), ["local", "pt-BR", "es", "fr", "zh-Hans"]);
+  assert.equal(place!.external!.names["zh-Hans"], "里斯本");
+  assert.equal(new URL(urls[0]!).searchParams.get("accept-language"), "pt-BR,es");
+
+  // A different language preference is a different cache entry; none sends no locale at all.
+  await provider.searchLocations("Lisboa", { languages: ["fr"] });
+  await provider.searchLocations("Lisboa");
+  assert.equal(urls.length, 3);
+  assert.equal(new URL(urls[2]!).searchParams.has("accept-language"), false);
+});
