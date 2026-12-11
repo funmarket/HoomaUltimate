@@ -3,6 +3,7 @@ import {
   pitchBookingCancelSchema,
   pitchBookingCreateSchema,
   pitchBookingHistoryQuerySchema,
+  pitchPlaceBookingQuerySchema,
 } from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -97,6 +98,19 @@ export function registerPitchBookingsRoutes(
     ),
   );
   router.get(
+    "/places/:placeId/bookings/awaiting-count",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.countAwaitingPlaceBookings(
+            getAuth(request).userId,
+            String(request.params.placeId),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.get(
     "/places/:placeId/bookings",
     asyncHandler(async (request, response) =>
       response.json(
@@ -104,7 +118,7 @@ export function registerPitchBookingsRoutes(
           bookings.listPlaceBookings(
             getAuth(request).userId,
             String(request.params.placeId),
-            pitchBookingHistoryQuerySchema.parse(request.query as Record<string, unknown>),
+            pitchPlaceBookingQuerySchema.parse(request.query as Record<string, unknown>),
           ),
         ),
       ),

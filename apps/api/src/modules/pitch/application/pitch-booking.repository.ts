@@ -1,6 +1,7 @@
 import type {
   PitchBookingCreateInput,
   PitchBookingHistoryQuery,
+  PitchPlaceBookingQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
   PitchBookingSummary,
@@ -73,8 +74,10 @@ export interface PitchBookingRepository {
   listForPlaceOwner(
     userId: string,
     placeId: string,
-    query: PitchBookingHistoryQuery,
+    query: PitchPlaceBookingQuery,
   ): Promise<PitchBookingReadPageOutcome>;
+  /** The number of reservations awaiting the owner's confirmation, or null without owner access. */
+  countAwaitingForPlaceOwner(userId: string, placeId: string): Promise<number | null>;
   confirmPaymentReceipt(
     ownerUserId: string,
     bookingId: string,

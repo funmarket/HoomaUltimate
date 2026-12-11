@@ -1,5 +1,7 @@
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
-import type { PitchBookingQueue } from "./usePitchBookingQueue";
+import { useHoomaFrontend } from "../context";
+import type { PitchApi } from "./api";
+import { usePitchReservationLists } from "./usePitchReservationLists";
 import { PitchPaymentReceiptAction } from "./PitchPaymentReceiptAction";
 import { PitchBookingActions } from "./PitchBookingActions";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
@@ -10,14 +12,31 @@ import {
 } from "./pitch-booking-labels";
 
 export function PitchBookingManagement({
-  queue,
+  api,
+  placeId,
+  refreshEpoch,
   onChanged,
 }: {
-  readonly queue: PitchBookingQueue;
+  readonly api: PitchApi;
+  readonly placeId: string;
+  readonly refreshEpoch: number;
   readonly onChanged: () => void;
 }) {
-  const { loaded, complete, error, pending, rest } = queue;
-  const items = { pending, rest };
+  const { protectedError } = useHoomaFrontend();
+  const lists = usePitchReservationLists(api, placeId, true, refreshEpoch, protectedError);
+  const { loaded, error } = lists;
+  const items = { pending: lists.awaiting, rest: lists.other };
+  const more = (view: "awaiting" | "other", hasMore: boolean) =>
+    hasMore ? (
+      <button
+        type="button"
+        className="pitch-action"
+        disabled={lists.loadingMore !== null}
+        onClick={() => void lists.loadMore(view)}
+      >
+        {lists.loadingMore === view ? "Loading…" : "Show more"}
+      </button>
+    ) : null;
 
   const renderItem = (booking: PitchBookingReadItem) => (
     <article className="pitch-booking-management__item" key={booking.id}>
@@ -62,10 +81,10 @@ export function PitchBookingManagement({
         {items.pending.length ? (
           <span
             className="pitch-booking-management__badge"
-            aria-label={`${items.pending.length}${complete ? "" : "+"} awaiting confirmation`}
+            aria-label={`${items.pending.length}${lists.awaitingHasMore ? "+" : ""} awaiting confirmation`}
           >
             {items.pending.length}
-            {complete ? "" : "+"}
+            {lists.awaitingHasMore ? "+" : ""}
           </span>
         ) : null}
       </h3>
@@ -87,19 +106,14 @@ export function PitchBookingManagement({
                 you cancel them.
               </p>
               {items.pending.map(renderItem)}
+              {more("awaiting", lists.awaitingHasMore)}
             </>
           ) : (
-            <p className="muted">
-              {complete
-                ? "Nothing is waiting for confirmation."
-                : "None waiting in the latest 500 reservations."}
-            </p>
+            <p className="muted">Nothing is waiting for confirmation.</p>
           )}
           {items.rest.length ? <h4>All reservations</h4> : null}
           {items.rest.map(renderItem)}
-          {complete ? null : (
-            <p className="muted">Showing the latest 500 reservations. Older ones are not listed.</p>
-          )}
+          {more("other", lists.otherHasMore)}
         </>
       )}
     </section>

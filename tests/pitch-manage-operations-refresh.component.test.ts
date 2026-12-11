@@ -119,6 +119,7 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     if (path.endsWith("/blocks") && method === "POST") return json({ id: "block-1" }, 201);
     if (path.endsWith("/payment-confirmation")) return json({ kind: "CONFIRMED" });
     if (path.endsWith("/bookings/booking-1")) return json(bookingItem(startsAt, endsAt));
+    if (path.endsWith("/bookings/awaiting-count")) return json({ awaitingCount: 0 });
     if (path.endsWith("/bookings"))
       return json({ items: [bookingItem(startsAt, endsAt)], nextCursor: null });
     if (path.includes("/calendar/day"))
@@ -194,14 +195,15 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
       1,
       "the dashboard, Setup Checklist, fields and Calendar share one field read",
     );
-    assert.equal(count("/place-1/bookings"), 1, "the dashboard and Reservations share one read");
+    assert.equal(count("/place-1/bookings/awaiting-count"), 1, "the dashboard reads one count");
+    assert.equal(count("/place-1/bookings"), 0, "the dashboard never loads reservation history");
 
     // Opening the Calendar adds only the calendar reads.
     openSection(/^Calendar/);
     await waitFor(() => assert.ok(days() >= 1));
     await settle();
     assert.equal(count("/place-1/resources"), 1);
-    assert.equal(count("/place-1/bookings"), 1);
+    assert.equal(count("/place-1/bookings"), 0);
 
     // A phone block changes the calendar only.
     let before = snapshot();
@@ -220,6 +222,9 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     // Payment confirmation changes bookings and the calendar, never the field list.
     await backToDashboard();
     openSection(/^Reservations/);
+    await waitFor(() =>
+      assert.ok(view.getAllByRole("button", { name: "Confirm payment received" }).length),
+    );
     before = snapshot();
     fireEvent.click(view.getAllByRole("button", { name: "Confirm payment received" })[0]!);
     await waitFor(() => assert.ok(count("/place-1/bookings") > before.bookings));
