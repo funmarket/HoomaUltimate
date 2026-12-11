@@ -20,6 +20,7 @@ import "./hooma-membership.css";
 import "./entity-lifecycle.css";
 import "./account/account.css";
 import "./profile/profile.css";
+import "./profile/user-card.css";
 import "./telegram/runtime.css";
 
 createRoot(document.getElementById("root")!).render(

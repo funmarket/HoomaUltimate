@@ -37,6 +37,10 @@ export function WhistleComposer({
   const input = (
     <input
       id={labelId}
+      type="text"
+      inputMode="text"
+      enterKeyHint="send"
+      autoComplete="off"
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
