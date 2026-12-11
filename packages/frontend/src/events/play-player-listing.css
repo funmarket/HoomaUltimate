@@ -256,7 +256,7 @@ button.play-player-card__profile-link {
 }
 
 .play-player-card__action {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--hooma-palette-surface);
@@ -436,13 +436,20 @@ button.play-player-card__profile-link {
   gap: 8px;
 }
 
+/* Phones: the action stays beside the identity while it fits and wraps below it, end-aligned, when
+   the identity would be squeezed under its badge width. */
 @media (max-width: 520px) {
   .play-player-card {
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .play-player-card__profile-link {
+    flex: 1 1 13.5rem;
   }
 
   .play-player-card__action {
-    align-self: center;
+    margin-inline-start: auto;
   }
 }
 
