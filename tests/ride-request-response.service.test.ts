@@ -90,7 +90,12 @@ test("the selected driver's state is live only while the Request is MATCHED, wha
       respondedAt: at,
       meetingPointShared: true,
     });
-    responses.getSharedPickup = async () => ({ label: "Pickup", latitude: 1, longitude: 2 });
+    responses.getSharedPickup = async () => ({
+      label: "Pickup",
+      latitude: 1,
+      longitude: 2,
+      sharedAt: new Date(1000),
+    });
     return fixture.service.getMyResponseState("driver-1", "request-1");
   };
   const past = new Date(Date.now() - 60_000);

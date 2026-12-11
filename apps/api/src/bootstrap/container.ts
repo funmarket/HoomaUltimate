@@ -139,6 +139,10 @@ import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-t
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
 import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
+import { RideDirectionsService } from "../modules/rides/application/ride-directions.service.js";
+import { RideMeetingPointDirectionsService } from "../modules/rides/application/ride-meeting-point-directions.service.js";
+import { RidePlannedRouteService } from "../modules/rides/application/ride-planned-route.service.js";
+import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
@@ -636,6 +640,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideReferenceReader,
   );
+  const rideDirectionsService = new RideDirectionsService(rideService, drivingRoutingProvider);
+  const rideMeetingPointDirectionsService = new RideMeetingPointDirectionsService(
+    rideService,
+    drivingRoutingProvider,
+  );
+  const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
   const rideDriverProfileService = new RideDriverProfileService(
     new PrismaRideDriverProfileRepository(database),
     storage,
@@ -652,8 +662,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       },
     },
   );
+  const rideRequestResponseRepository = new PrismaRideRequestResponseRepository(database);
+  const ridePickupDirectionsService = new RidePickupDirectionsService(
+    rideRequestResponseRepository,
+    drivingRoutingProvider,
+  );
   const rideRequestResponseService = new RideRequestResponseService(
-    new PrismaRideRequestResponseRepository(database),
+    rideRequestResponseRepository,
     rideRequestRepository,
     userPresentationReader,
   );
@@ -744,6 +759,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchRateService,
     pitchSearchService,
     pitchDirectionsService,
+    rideDirectionsService,
+    ridePickupDirectionsService,
+    rideMeetingPointDirectionsService,
+    ridePlannedRouteService,
     pitchBookingService,
     pitchBookingShareService,
     pitchShareTargetService,

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import sharp from "sharp";
 
 const [baseDir, headDir, outputDir] = process.argv.slice(2);
@@ -307,6 +308,80 @@ function assertActiveFirst(row) {
   );
 }
 
+// Timing policy (ENG-037). A timing gate cannot see changes smaller than its own noise (one animation
+// frame is ~16.7 ms; paired differences scatter by ~15 ms), so it only guards against regressions larger
+// than that noise. Gradual growth is held by the deterministic gzip budget below, which has no noise.
+const PAIRS = 7;
+const WARMUP_PAIRS = 1;
+const FLOOR_MS = 25;
+const TOLERANCE_RATIO = 0.02;
+// All gzip figures are bytes at level 9 over the entry script plus its modulepreloads.
+const MAX_INITIAL_JS_GROWTH_BYTES = 5 * 1024;
+// 348,292 B on foundation 5aaa76bf. Raise only by a deliberate owner-approved commit.
+const INITIAL_JS_CEILING_BYTES = 360_000;
+const bannerPerformancePr = process.env.BANNER_PERFORMANCE_PR === "true";
+
+async function initialJsGzipBytes(directory) {
+  const html = await readFile(resolve(directory, "index.html"), "utf8");
+  const paths = new Set(
+    [
+      ...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g),
+      ...html.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="([^"]+)"/g),
+    ].map((match) => match[1]),
+  );
+  assert(paths.size > 0, "No entry script found in index.html");
+  let total = 0;
+  for (const path of paths) {
+    assert(path.startsWith("/"), `Initial script is not same-origin: ${path}`);
+    total += gzipSync(await readFile(resolve(directory, `.${path}`)), { level: 9 }).length;
+  }
+  return total;
+}
+
+function median(values) {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+}
+async function coldReady(server) {
+  const { page, context } = await newPage();
+  try {
+    await page.goto(server.origin, { waitUntil: "domcontentloaded" });
+    return await ready(page, "HOME_TOP");
+  } finally {
+    await context.close();
+  }
+}
+// Alternating A/B order and one discarded warm-up pair keep browser warm-up and order out of the result.
+async function pairedCold(arms, scenario) {
+  const constrained = scenario === "shared-artwork-bandwidth";
+  for (const arm of Object.values(arms)) {
+    // The candidate-only checks above replace and disable HOME_TOP; pair both arms from the same fixture.
+    arm.state.enabled = true;
+    arm.state.version = 0;
+    arm.state.constrained = constrained;
+  }
+  const pairs = [];
+  for (let pair = -WARMUP_PAIRS; pair < PAIRS; pair += 1) {
+    const order = pair % 2 === 0 ? ["baseline", "candidate"] : ["candidate", "baseline"];
+    const row = { pair };
+    for (const label of order) row[`${label}Ms`] = await coldReady(arms[label]);
+    if (pair >= 0) pairs.push(row);
+  }
+  for (const arm of Object.values(arms)) arm.state.constrained = false;
+  const baselineMedianMs = median(pairs.map((row) => row.baselineMs));
+  const candidateMedianMs = median(pairs.map((row) => row.candidateMs));
+  const pairedDeltasMs = pairs.map((row) => row.candidateMs - row.baselineMs);
+  return {
+    scenario,
+    pairs,
+    baselineMedianMs,
+    candidateMedianMs,
+    pairedDeltasMs,
+    medianPairedDeltaMs: median(pairedDeltasMs),
+    toleranceMs: Math.max(TOLERANCE_RATIO * baselineMedianMs, FLOOR_MS),
+  };
+}
+
+const arms = {};
 try {
   for (const [label, dir] of [
     ["baseline", baseDir],
@@ -314,6 +389,7 @@ try {
   ]) {
     const server = await serve(dir);
     servers.push(server);
+    arms[label] = server;
     for (let iteration = 1; iteration <= 3; iteration += 1) {
       const { page, context } = await newPage();
       const row = { label, iteration, scenario: "unconstrained" };
@@ -431,33 +507,46 @@ try {
       "Missing API fixtures or unexpected writes",
     );
   }
-  const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-  report.coldComparison = Object.fromEntries(
-    ["unconstrained", "shared-artwork-bandwidth"].map((scenario) => {
-      const baseline = median(
-        report.runs
-          .filter((row) => row.label === "baseline" && row.scenario === scenario)
-          .map((row) => row.coldReadyMs),
+  report.coldComparison = {};
+  for (const scenario of ["unconstrained", "shared-artwork-bandwidth"]) {
+    report.coldComparison[scenario] = await pairedCold(arms, scenario);
+  }
+  const baselineJs = await initialJsGzipBytes(baseDir);
+  const candidateJs = await initialJsGzipBytes(headDir);
+  report.initialJsGzip = {
+    baselineBytes: baselineJs,
+    candidateBytes: candidateJs,
+    growthBytes: candidateJs - baselineJs,
+    maxGrowthBytes: MAX_INITIAL_JS_GROWTH_BYTES,
+    ceilingBytes: INITIAL_JS_CEILING_BYTES,
+  };
+  report.policy = {
+    bannerPerformancePr,
+    rule: bannerPerformancePr
+      ? "banner-performance PR: shared-bandwidth median paired delta must improve by more than the tolerance; unconstrained must not regress beyond it"
+      : "median paired delta <= max(2% of baseline median, 25 ms) in both scenarios",
+  };
+  for (const [scenario, result] of Object.entries(report.coldComparison)) {
+    const { medianPairedDeltaMs: delta, toleranceMs: tolerance } = result;
+    if (bannerPerformancePr && scenario === "shared-artwork-bandwidth") {
+      assert(
+        delta <= -tolerance,
+        `Banner-performance PR did not improve cold entry by more than ${tolerance.toFixed(1)} ms in ${scenario} (median paired delta ${delta.toFixed(1)} ms)`,
       );
-      const candidate = median(
-        report.runs
-          .filter((row) => row.label === "candidate" && row.scenario === scenario)
-          .map((row) => row.coldReadyMs),
+    } else {
+      assert(
+        delta <= tolerance,
+        `Cold entry regressed in ${scenario}: median paired delta ${delta.toFixed(1)} ms exceeds ${tolerance.toFixed(1)} ms`,
       );
-      return [
-        scenario,
-        {
-          baselineMedianMs: baseline,
-          candidateMedianMs: candidate,
-          changePercent: (100 * (candidate - baseline)) / baseline,
-        },
-      ];
-    }),
+    }
+  }
+  assert(
+    report.initialJsGzip.growthBytes <= MAX_INITIAL_JS_GROWTH_BYTES,
+    `Initial JavaScript grew by ${report.initialJsGzip.growthBytes} B gzip (limit ${MAX_INITIAL_JS_GROWTH_BYTES})`,
   );
   assert(
-    report.coldComparison["shared-artwork-bandwidth"].candidateMedianMs <
-      report.coldComparison["shared-artwork-bandwidth"].baselineMedianMs,
-    "Shared-bandwidth lab did not demonstrate a cold-entry improvement",
+    candidateJs <= INITIAL_JS_CEILING_BYTES,
+    `Initial JavaScript is ${candidateJs} B gzip (ceiling ${INITIAL_JS_CEILING_BYTES})`,
   );
   report.status = "PASS — controlled browser lab only";
 } catch (error) {

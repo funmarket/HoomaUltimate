@@ -12,9 +12,9 @@ function PlayUserCard({ listing, onClose, action }: PlayPlayerOverlayProps) {
 
   return (
     <UserCardSheet presentation={listing.presentation} onClose={onClose} action={action}>
-      <section className="user-card-sheet__record" aria-label="Play match record">
+      <section className="user-card__record" aria-label="Play match record">
         <h3>Play match record</h3>
-        <dl className="user-card-sheet__stats">
+        <dl className="user-card__stats">
           <div>
             <dt>Attended</dt>
             <dd>{attended}</dd>
@@ -28,12 +28,12 @@ function PlayUserCard({ listing, onClose, action }: PlayPlayerOverlayProps) {
             <dd>{rate === null ? "Too few results" : `${Math.round(rate * 100)}%`}</dd>
           </div>
         </dl>
-        <p className="muted">
+        <p className="user-card__note">
           {recorded} recorded {recorded === 1 ? "outcome" : "outcomes"}
         </p>
       </section>
       {listing.pitchYellowCard ? (
-        <p className="play-player-card__yellow-card">
+        <p className="user-card__warning">
           <YellowCardIcon size={18} /> Previous no-show · Pitch warning
         </p>
       ) : null}

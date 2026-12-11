@@ -1,3 +1,7 @@
+import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
+import { createRidePlannedRouteRouter } from "../../modules/rides/http/ride-planned-route.routes.js";
+import { createRidePickupDirectionsRouter } from "../../modules/rides/http/ride-pickup-directions.routes.js";
+import { createRideDirectionsMemberRouter } from "../../modules/rides/http/ride-directions.routes.js";
 import { createPitchOwnerProfileMemberRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { createNotificationDeliveryRouter } from "../../modules/notifications/http/notification-delivery.routes.js";
 import { Router } from "express";
@@ -173,6 +177,13 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use("/rides", createRideMemberRouter(container.rideService));
+  router.use("/rides", createRideDirectionsMemberRouter(container.rideDirectionsService));
+  router.use("/rides", createRidePickupDirectionsRouter(container.ridePickupDirectionsService));
+  router.use(
+    "/rides",
+    createRideMeetingPointDirectionsRouter(container.rideMeetingPointDirectionsService),
+  );
+  router.use("/rides", createRidePlannedRouteRouter(container.ridePlannedRouteService));
   router.use("/rides", createRideDriverProfileMemberRouter(container.rideDriverProfileService));
   router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
   router.use(

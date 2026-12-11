@@ -469,12 +469,6 @@ test("Play and HOOMA controls use the palette in all themes", async () => {
   );
   assert.match(controls, /\.hooma-outline-control \{[^}]*background:\s*transparent/);
   assert.match(controls, /\.hooma-outline-control\[aria-selected="true"\]/);
-  assertLightRole(
-    listings,
-    ".play-looking-options button",
-    "background",
-    "var(--hooma-palette-raised)",
-  );
   assertLightRole(play, ".pickup-match-card-meta__going", "color", "var(--hooma-palette-muted)");
   assertLightRole(play, ".play-event-card__ball", "color", "var(--app-gold)");
   const community = await featureCss("communities/hooma-page-semantic.css");
@@ -538,7 +532,26 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "formation-builder-pitch.css: .formation-slot__position",
     "formation-builder-pitch.css: .formation-slot__name",
     "formation-builder-pitch.css: .formation-bench-player__portrait",
-    "play-player-listing.css: .play-player-card__portrait, .play-sheet__avatar",
+    "play-player-listing.css: .play-player-card",
+    "play-player-listing.css: .play-player-card__portrait",
+    "play-player-listing.css: .play-looking-badge",
+    "play-player-listing.css: .play-player-card__action",
+    "play-player-listing.css: .play-player-editor__choice, .play-player-editor__action",
+    'play-player-listing.css: .play-player-editor__choice[aria-pressed="true"][data-looking="GAME"]',
+    'play-player-listing.css: .play-player-editor__choice[aria-pressed="true"][data-looking="TEAM"]',
+    "play-player-listing.css: .play-player-card__action:not(:disabled):hover",
+    "user-card.css: .user-card__panel",
+    "user-card.css: .user-card__panel::before",
+    "user-card.css: .user-card__portrait",
+    "user-card.css: .user-card__avatar",
+    "user-card.css: .user-card__close",
+    "user-card.css: .user-card__rating",
+    "user-card.css: .user-card__crest",
+    "user-card.css: .user-card__whistle",
+    "user-card.css: .user-card__primary",
+    "user-card.css: .user-card__actions > .profile-whistle--sheet",
+    "user-card.css: .user-card__actions .profile-whistle__heading button",
+    "user-card.css: .user-card__actions .whistle-composer--compact input",
     "play.css: .pickup-match-card-pro__pitch-mark",
     "play.css: .formation-pitch",
     "play.css: .formation-slot__marker",

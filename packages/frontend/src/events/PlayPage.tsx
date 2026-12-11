@@ -58,6 +58,7 @@ export function PlayPage({
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const teamOfferApi = useMemo(() => createTeamOfferApi(transport), [transport]);
   const offerFormRef = useRef<HTMLFormElement>(null);
+  const editorRef = useRef<HTMLFormElement>(null);
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -228,6 +229,11 @@ export function PlayPage({
     }
   }
 
+  function editMyListing() {
+    editorRef.current?.scrollIntoView({ block: "center" });
+    editorRef.current?.focus({ preventScroll: true });
+  }
+
   async function removeListing() {
     setSaving(true);
     setMemberError("");
@@ -367,9 +373,25 @@ export function PlayPage({
     ),
   );
   const actionBusy = accountLoading || offerLoading || inviteLoading;
+  // The public list is capped to the newest listings, so an older own listing could fall outside it.
+  // Update/Remove live on the owner's own card, so it is always shown for the signed-in owner.
+  const visibleListings: PublicPlayPlayerListing[] =
+    me && myListing && !listings.some((listing) => listing.id === myListing.id)
+      ? [
+          {
+            id: myListing.id,
+            lookingFor: myListing.lookingFor,
+            updatedAt: myListing.updatedAt,
+            attendance: { recorded: 0, attended: 0, rate: null },
+            pitchYellowCard: false,
+            presentation: me.presentation,
+          },
+          ...listings,
+        ]
+      : listings;
   const selectedPlayer =
     openPlayer && openPlayer.accountId === accountId && activeView === "players"
-      ? listings.find(
+      ? visibleListings.find(
           (listing) =>
             listing.id === openPlayer.id && listing.presentation?.username === openPlayer.username,
         )
@@ -530,49 +552,49 @@ export function PlayPage({
               </a>
             ) : null}
             {!accountLoading && me ? (
-              <form className="play-player-editor panel" onSubmit={saveListing}>
-                <div>
+              <form
+                ref={editorRef}
+                tabIndex={-1}
+                className={`play-player-editor${myListing?.lookingFor === "TEAM" ? " play-player-editor--team" : ""}`}
+                onSubmit={saveListing}
+              >
+                <div className="play-player-editor__heading">
                   <strong>{myListing ? "Your availability" : "Want to play?"}</strong>
+                  {myListing ? (
+                    <span className="play-looking-badge">
+                      <i aria-hidden="true" /> Live · Looking for{" "}
+                      {myListing.lookingFor === "GAME" ? "a game" : "a team"}
+                    </span>
+                  ) : null}
                   <span>
                     Publish only when you want other HOOMA users to see that you are looking.
                   </span>
                 </div>
                 <div className="play-looking-options" role="group" aria-label="Looking for">
                   <button
+                    className="play-player-editor__choice"
+                    data-looking="GAME"
                     type="button"
                     aria-pressed={lookingFor === "GAME"}
                     onClick={() => setLookingFor("GAME")}
                   >
-                    A game
+                    Find a Game
                   </button>
                   <button
+                    className="play-player-editor__choice"
+                    data-looking="TEAM"
                     type="button"
                     aria-pressed={lookingFor === "TEAM"}
                     onClick={() => setLookingFor("TEAM")}
                   >
-                    A team
+                    Find a Team
                   </button>
                 </div>
-                <div className="play-player-editor-actions">
-                  <button
-                    className="play-action play-action--commit"
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving ? "Saving…" : myListing ? "Update" : "Publish"}
+                {!myListing || myListing.lookingFor !== lookingFor ? (
+                  <button className="play-player-editor__action" type="submit" disabled={saving}>
+                    {saving ? "Saving…" : myListing ? "Save change" : "Publish"}
                   </button>
-                  {myListing ? (
-                    <button
-                      className="play-action play-action--danger"
-                      type="button"
-                      disabled={saving}
-                      data-light-action="danger"
-                      onClick={() => void removeListing()}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </div>
+                ) : null}
               </form>
             ) : null}
             {offerListing ? (
@@ -737,9 +759,9 @@ export function PlayPage({
             {!playersLoading && playersError ? (
               <div className="play-state panel error">{playersError}</div>
             ) : null}
-            {!playersLoading && !playersError && listings.length ? (
+            {!playersLoading && !playersError && visibleListings.length ? (
               <div className="play-player-list">
-                {listings.map((listing) => (
+                {visibleListings.map((listing) => (
                   <PlayPlayerCard
                     listing={listing}
                     key={listing.id}
@@ -751,11 +773,20 @@ export function PlayPage({
                         : undefined
                     }
                     actionDisabled={actionBusy}
+                    ownership={
+                      myListing?.id === listing.id
+                        ? {
+                            busy: saving,
+                            onUpdate: editMyListing,
+                            onRemove: () => void removeListing(),
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </div>
             ) : null}
-            {!playersLoading && !playersError && !listings.length ? (
+            {!playersLoading && !playersError && !visibleListings.length ? (
               <div className="play-player-empty panel">
                 <strong>No players are looking right now.</strong>
                 <span>

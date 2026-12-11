@@ -432,6 +432,75 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "CANCELLED");
     assert.equal(await canUse(request.id, fixture.driver.id), false);
     assert.equal(await canUse(request.id, fixture.passengers[0]!.id), false);
+    for (const viewerUserId of [fixture.driver.id, fixture.passengers[0]!.id]) {
+      assert.equal(
+        await offerRepository.getForAuthorizedViewer({
+          participationId: request.id,
+          viewerUserId,
+        }),
+        null,
+      );
+    }
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("A meeting point is not readable once its participation is cancelled or its Offer is completed", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 2 });
+  const read = (participationId: string, viewerUserId: string) =>
+    offerRepository.getForAuthorizedViewer({ participationId, viewerUserId });
+
+  try {
+    const seats: string[] = [];
+    for (const passenger of fixture.passengers) {
+      const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
+        seatCount: 1,
+      });
+      assert.ok(requested);
+      assert.equal(
+        (
+          await offerRepository.updateParticipationStatus({
+            rideOfferId: fixture.offer.id,
+            participationId: requested.id,
+            actorUserId: fixture.driver.id,
+            status: "ACCEPTED",
+          })
+        )?.status,
+        "ACCEPTED",
+      );
+      assert.ok(
+        await offerRepository.upsertForParticipation({
+          rideOfferId: fixture.offer.id,
+          participationId: requested.id,
+          driverUserId: fixture.driver.id,
+          meetingPoint: { label: "Gate 3", latitude: 36.8065, longitude: 10.1815 },
+        }),
+      );
+      seats.push(requested.id);
+    }
+    const [first, second] = seats as [string, string];
+    assert.ok(await read(first, fixture.passengers[0]!.id));
+    assert.ok(await read(second, fixture.passengers[1]!.id));
+
+    // Cancelling one seat closes only that participation's point, for both parties.
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: first,
+      actorUserId: fixture.passengers[0]!.id,
+      status: "CANCELLED",
+    });
+    assert.equal(await read(first, fixture.driver.id), null);
+    assert.equal(await read(first, fixture.passengers[0]!.id), null);
+    assert.ok(await read(second, fixture.driver.id));
+    assert.equal(await read(second, fixture.passengers[0]!.id), null);
+
+    // Completing the Offer closes the rest.
+    await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "DEPARTED");
+    assert.ok(await read(second, fixture.driver.id));
+    await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "COMPLETED");
+    assert.equal(await read(second, fixture.driver.id), null);
+    assert.equal(await read(second, fixture.passengers[1]!.id), null);
   } finally {
     await cleanupRideFixture(fixture);
   }

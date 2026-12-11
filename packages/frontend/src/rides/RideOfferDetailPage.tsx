@@ -1,3 +1,4 @@
+import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideOffer,
@@ -15,6 +16,8 @@ import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RideMeetingPointDirections } from "./RideMeetingPointDirections";
+import { RidePlannedRoute } from "./RidePlannedRoute";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
@@ -563,6 +566,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 Approximate destination only. Exact meeting points stay private.
               </p>
             </figcaption>
+            <RideVenueDirections target={{ kind: "offer", id: offer.id }} />
           </figure>
         ) : (
           <p className="ride-state panel">{closedOfferNotice(offer.status)}</p>
@@ -577,6 +581,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               <p className="eyebrow">DRIVER CONTROLS</p>
               <h2>Manage this Ride</h2>
             </div>
+            {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
+              <RidePlannedRoute
+                offerId={offer.id}
+                journeyKey={JSON.stringify([
+                  offer.status,
+                  offer.departureAt,
+                  offer.destination,
+                  ownerOffer.originLocation ?? null,
+                  ownerOffer.customDestinationLocation ?? null,
+                ])}
+              />
+            ) : null}
             {["OPEN", "FULL"].includes(offer.status) &&
             Date.parse(offer.departureAt) > Date.now() ? (
               <RideVehiclePhotoPanel
@@ -749,6 +765,14 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                         <p className="muted">Visible only to the driver and accepted passenger.</p>
                       </figcaption>
                     </figure>
+                    {driverMeetingPoint.latitude != null &&
+                    driverMeetingPoint.longitude != null &&
+                    meetingParticipationId ? (
+                      <RideMeetingPointDirections
+                        participationId={meetingParticipationId}
+                        revision={driverMeetingPoint.updatedAt}
+                      />
+                    ) : null}
                   </>
                 ) : null}
               </form>
@@ -842,6 +866,14 @@ function PassengerParticipationPanel({
                 sharedLabel="Private meeting point"
                 notSharedText="The driver has not shared the exact meeting point yet."
               />
+            }
+            route={
+              meetingPoint?.latitude != null && meetingPoint.longitude != null ? (
+                <RideMeetingPointDirections
+                  participationId={myParticipation.id}
+                  revision={meetingPoint.updatedAt}
+                />
+              ) : undefined
             }
             whistle={<RideParticipationWhistleBoard participationId={myParticipation.id} />}
           />
