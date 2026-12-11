@@ -68,8 +68,8 @@ export function UserCardSheet({
   return (
     <dialog
       ref={dialogRef}
-      className="user-card-sheet"
-      aria-label={`${identity.displayName} player card`}
+      className="user-card"
+      aria-label={`${identity.displayName} User Card`}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -78,130 +78,112 @@ export function UserCardSheet({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="gamers-page user-card-sheet__scope">
-        <article className="gamer-challenger-card user-card-sheet__card">
-          <div className="gamer-card-hud-rail" aria-hidden="true">
-            <span>PLAYER PROFILE</span>
-            <b>///</b>
-            <i />
+      <article className="user-card__panel">
+        <div className="user-card__rail" aria-hidden="true">
+          <span>HOOMA USER CARD</span>
+          <i />
+        </div>
+
+        <div className="user-card__portrait">
+          <div className="user-card__avatar" aria-hidden="true">
+            <UserAvatar src={photo} displayName={identity.displayName} />
           </div>
-          <div className="gamer-card-profile-content">
-            <div className="gamer-card-portrait-panel">
-              <div className="gamer-avatar" aria-hidden="true">
-                <UserAvatar src={photo} displayName={identity.displayName} />
-              </div>
-              <button
-                type="button"
-                className="user-card-sheet__close"
-                aria-label="Close User Card"
-                onClick={onClose}
-              >
-                ×
-              </button>
-              {profile?.player ? (
-                <span
-                  className="user-card-sheet__rating"
-                  aria-label={`Overall rating ${profile.player.overallRating}`}
-                >
-                  <small>OVR</small>
-                  <strong>{profile.player.overallRating}</strong>
-                </span>
-              ) : null}
-            </div>
+          <button
+            type="button"
+            className="user-card__close"
+            aria-label="Close User Card"
+            onClick={onClose}
+          >
+            ×
+          </button>
+          {profile?.player ? (
+            <span
+              className="user-card__rating"
+              aria-label={`Overall rating ${profile.player.overallRating}`}
+            >
+              <small>OVR</small>
+              <strong>{profile.player.overallRating}</strong>
+            </span>
+          ) : null}
+        </div>
 
-            <div className="gamer-challenger-copy">
-              <div className="gamer-challenger-heading">
-                <span className="gamer-card-game-label">HOOMA PLAYER</span>
-                <small>GLOBAL PROFILE</small>
+        <div className="user-card__body">
+          <h2 className="user-card__name">{identity.displayName}</h2>
+          <p className="user-card__username">@{identity.username}</p>
+          {profile ? <PassportBadges identities={profile.identities} /> : null}
+          {identity.bio ? <p className="user-card__bio">{identity.bio}</p> : null}
+          {profile?.player ? (
+            <dl className="user-card__stats">
+              <div>
+                <dt>Rating</dt>
+                <dd>{profile.player.overallRating}</dd>
               </div>
-              <div className="gamer-card-handle-block">
-                <span>PLAYER NAME</span>
-                <p className="gamer-handle">{identity.displayName}</p>
+              <div>
+                <dt>Positions</dt>
+                <dd>{profile.player.preferredPositions.join(" · ") || "—"}</dd>
               </div>
-              <div className="gamer-card-identity-block">
-                <span>HOOMA ID</span>
-                <h3>{identity.displayName}</h3>
-                <p className="muted">@{identity.username}</p>
+              <div>
+                <dt>Skill level</dt>
+                <dd>{formatPassportLabel(profile.player.skillLevel)}</dd>
               </div>
-
-              {profile ? <PassportBadges identities={profile.identities} /> : null}
-              {profile?.player ? (
-                <dl className="user-card-sheet__stats">
-                  <div>
-                    <dt>Rating</dt>
-                    <dd>{profile.player.overallRating}</dd>
-                  </div>
-                  <div>
-                    <dt>Positions</dt>
-                    <dd>{profile.player.preferredPositions.join(" · ") || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Skill level</dt>
-                    <dd>{formatPassportLabel(profile.player.skillLevel)}</dd>
-                  </div>
-                </dl>
-              ) : null}
-              {profile?.teams.length ? (
-                <ul className="user-card-sheet__teams" aria-label="Public Team memberships">
-                  {profile.teams.map((team) => (
-                    <li key={team.id}>
-                      <Link
-                        className="user-card-sheet__team-link"
-                        to={`/teams/${encodeURIComponent(team.id)}`}
-                        onClick={onClose}
-                      >
-                        {team.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {failed ? (
-                <p className="muted" role="status">
-                  Additional profile details are unavailable.
-                </p>
-              ) : null}
-
-              <div className="gamer-card-signal" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
-            </div>
-          </div>
-
-          {children}
-
-          <div className="gamer-card-actions">
-            <UserWhistlePanel
-              username={username}
-              recipientName={identity.displayName}
-              compact
-              triggerClassName="gamer-whistle-button"
-            />
-            {action ? (
-              <button type="button" className="button gamer-challenge-button" onClick={action.run}>
-                {action.label}
-                <span aria-hidden="true">&gt;&gt;&gt;</span>
-              </button>
-            ) : (
-              <Link className="button gamer-challenge-button" to={profileHref} onClick={onClose}>
-                View Full Profile
-                <span aria-hidden="true">&gt;&gt;&gt;</span>
-              </Link>
-            )}
-          </div>
-          {action ? (
-            <p className="user-card-sheet__profile-link">
-              <Link to={profileHref} onClick={onClose}>
-                View Full Profile
-              </Link>
+            </dl>
+          ) : null}
+          {profile?.teams.length ? (
+            <ul className="user-card__teams" aria-label="Public Team memberships">
+              {profile.teams.map((team) => (
+                <li key={team.id}>
+                  <Link
+                    className="user-card__team"
+                    to={`/teams/${encodeURIComponent(team.id)}`}
+                    onClick={onClose}
+                  >
+                    <span className="user-card__crest" aria-hidden="true">
+                      {team.badgeUrl ? (
+                        <img src={team.badgeUrl} alt="" loading="lazy" />
+                      ) : (
+                        team.name.slice(0, 1).toUpperCase()
+                      )}
+                    </span>
+                    {team.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {failed ? (
+            <p className="user-card__note" role="status">
+              Additional profile details are unavailable.
             </p>
           ) : null}
-        </article>
-      </div>
+        </div>
+
+        {children}
+
+        <div className="user-card__actions">
+          <UserWhistlePanel
+            username={username}
+            recipientName={identity.displayName}
+            compact
+            triggerClassName="user-card__whistle"
+          />
+          {action ? (
+            <button type="button" className="user-card__primary" onClick={action.run}>
+              {action.label}
+            </button>
+          ) : (
+            <Link className="user-card__primary" to={profileHref} onClick={onClose}>
+              View Full Profile
+            </Link>
+          )}
+        </div>
+        {action ? (
+          <p className="user-card__profile-link">
+            <Link to={profileHref} onClick={onClose}>
+              View Full Profile
+            </Link>
+          </p>
+        ) : null}
+      </article>
     </dialog>
   );
 }
