@@ -45,18 +45,6 @@ export function PlayPlayerCard({
             <i aria-hidden="true" />
             {lookingForGame ? "Looking for a game" : "Looking for a team"}
           </span>
-          <span className="play-player-card__attendance">
-            {listing.attendance.rate !== null
-              ? `Attendance ${Math.round(listing.attendance.rate * 100)}% · ${listing.attendance.recorded} games`
-              : "Not enough games recorded"}
-          </span>
-          {listing.pitchYellowCard ? (
-            <span className="play-player-card__yellow-card">
-              <YellowCardIcon size={18} />
-              Yellow card · Previous no-show
-            </span>
-          ) : null}
-          <span className="play-player-card__updated">{updatedLabel}</span>
         </span>
       </span>
     </>
@@ -98,6 +86,21 @@ export function PlayPlayerCard({
       >
         {lookingForGame ? "Invite" : "Offer a spot"}
       </button>
+
+      <div className="play-player-card__facts">
+        <span className="play-player-card__attendance">
+          {listing.attendance.rate !== null
+            ? `Attendance ${Math.round(listing.attendance.rate * 100)}% · ${listing.attendance.recorded} games`
+            : "Not enough games recorded"}
+        </span>
+        {listing.pitchYellowCard ? (
+          <span className="play-player-card__yellow-card">
+            <YellowCardIcon size={18} />
+            Yellow card · Previous no-show
+          </span>
+        ) : null}
+        <span className="play-player-card__updated">{updatedLabel}</span>
+      </div>
     </article>
   );
 }
