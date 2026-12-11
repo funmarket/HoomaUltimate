@@ -1037,6 +1037,12 @@
 }
 
 @media (max-width: 430px) {
+  /* Same phone tab typography as the Play view tabs. */
+  .athletes-view-tab {
+    padding-inline: 2px;
+    font-size: 0.82rem;
+  }
+
   .athletes-requests__heading {
     flex-direction: column;
   }
