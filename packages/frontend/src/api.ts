@@ -261,6 +261,8 @@ export type TeamChallengeMessageView = {
   body: string;
   createdAt: string;
   author?: { presentation: { displayName: string; username: string } | null };
+  /** The Team that sent the message; null for messages from before Team senders. */
+  senderTeam?: { id: string; name: string } | null;
 };
 export type TeamListFilters = {
   search?: string;
