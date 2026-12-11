@@ -104,6 +104,24 @@ export function createIdentityMemberRouter(
     }),
   );
 
+  router.get(
+    "/me/profile/visibility",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.profileVisibility(getAuth(request).userId));
+    }),
+  );
+
+  router.patch(
+    "/me/profile/visibility",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.updateProfileVisibility(getAuth(request).userId, request.body));
+    }),
+  );
+
   router.post(
     "/me/profile/identities/gamer",
     asyncHandler(async (request, response) => {

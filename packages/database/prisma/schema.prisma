@@ -380,6 +380,7 @@ enum ProfileIdentity {
   PLAYER
   FAN
   GAMER
+  ATHLETE
 }
 
 enum UserSanctionType {
@@ -450,6 +451,7 @@ model User {
   eventCheckIns                 EventCheckIn[]
   eventChatMessages             EventChatMessage[]
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
+  rideDriverProfile             RideDriverProfile?
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
@@ -488,6 +490,8 @@ model UserPresentation {
   avatarContentType String?
   avatarSizeBytes Int?
   bio         String?
+  showDriverStatusOnPublicProfile Boolean @default(false)
+  showDriverVehicleOnPublicProfile Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1361,6 +1365,7 @@ model RideOffer {
   vehicleMake            String?
   vehicleModel           String?
   vehicleColor           String?
+  vehicleYear            Int?
   note                   String?
   status                 RideOfferStatus         @default(OPEN)
   createdAt              DateTime                @default(now())
@@ -1381,6 +1386,22 @@ model RideOffer {
   @@index([destinationPlaceId, status, departureAt])
   @@index([originPlaceId])
   @@index([originEventId])
+}
+
+/// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.
+model RideDriverProfile {
+  userId           String   @id
+  vehicleMake      String   @db.VarChar(80)
+  vehicleModel     String   @db.VarChar(80)
+  vehicleYear      Int?
+  vehicleColor     String?  @db.VarChar(40)
+  photoMediaId     String?  @unique
+  photoObjectKey   String?  @unique
+  photoContentType String?
+  photoSizeBytes   Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model RideOfferVehiclePhoto {

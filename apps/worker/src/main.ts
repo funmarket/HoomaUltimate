@@ -35,7 +35,10 @@ import {
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
-import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
+import {
+  RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+  RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
+} from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
 import {
   PITCH_APPLICATION_REVIEWED_TOPIC,
@@ -98,6 +101,7 @@ import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
 import { createRideVehiclePhotoCleanupHandler } from "./rides/ride-vehicle-photo-cleanup.js";
+import { createRideDriverProfilePhotoCleanupHandler } from "./rides/ride-driver-profile-photo-cleanup.js";
 import { expireDueRides } from "./rides/ride-expiry.js";
 import { cleanupExpiredWhistles } from "./whistle/whistle-cleanup.js";
 import {
@@ -223,6 +227,10 @@ if (storage) {
   outboxHandlers.set(
     RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
     createRideVehiclePhotoCleanupHandler(database, storage),
+  );
+  outboxHandlers.set(
+    RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+    createRideDriverProfilePhotoCleanupHandler(database, storage, mediaStorageScope),
   );
   outboxHandlers.set(
     PLACE_IMAGE_RECONCILE_TOPIC,

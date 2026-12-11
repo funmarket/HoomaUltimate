@@ -7,7 +7,7 @@ import {
   usernameSchema,
 } from "./index.js";
 
-export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER"] as const;
+export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER", "ATHLETE"] as const;
 export const PROFILE_AVATAR_RECONCILE_TOPIC = "profile.avatar.reconcile";
 export const profileAvatarCleanupPayloadSchema = z.object({
   userId: z.string().min(1),
@@ -15,6 +15,14 @@ export const profileAvatarCleanupPayloadSchema = z.object({
   objectKey: z.string().min(1),
 });
 export const profileIdentitySchema = z.enum(PROFILE_IDENTITIES);
+
+export const profileVisibilitySchema = z
+  .object({
+    showDriverStatusOnPublicProfile: z.boolean().default(false),
+    showDriverVehicleOnPublicProfile: z.boolean().default(false),
+  })
+  .strict();
+export type ProfileVisibility = z.infer<typeof profileVisibilitySchema>;
 
 export const playerProfileInputSchema = z.object({
   skillLevel: skillLevelSchema,

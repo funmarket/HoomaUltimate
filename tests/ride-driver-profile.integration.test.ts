@@ -1,0 +1,329 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import sharp from "sharp";
+import { randomUUID } from "node:crypto";
+import express, { type Request } from "express";
+import {
+  RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+  RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
+} from "@hooma/contracts/rides";
+import { loadApiConfig } from "@hooma/config";
+import { getDatabaseClient } from "@hooma/database";
+import { buildMediaObjectKey } from "@hooma/media-processing";
+import type { ObjectStorage, StoredObject, StoredObjectDescriptor } from "@hooma/storage";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { PrismaRideDriverProfileRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+import { createRideDriverProfilePhotoCleanupHandler } from "../apps/worker/src/rides/ride-driver-profile-photo-cleanup.js";
+import {
+  createRideDriverProfileMemberRouter,
+  createRideDriverProfilePublicRouter,
+} from "../apps/api/src/modules/rides/http/ride-driver-profile.routes.js";
+import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride driver-profile tests");
+
+const db = getDatabaseClient();
+const config = loadApiConfig({
+  ...process.env,
+  NODE_ENV: "test",
+  DATABASE_URL: databaseUrl,
+  WEB_ORIGIN: "http://localhost:5173",
+  TELEGRAM_ORIGIN: "http://localhost:5174",
+  TELEGRAM_BOT_TOKEN: "integration-test-token",
+  MEDIA_STORAGE_SCOPE: "development",
+});
+
+class MemoryStorage implements ObjectStorage {
+  readonly objects = new Map<string, StoredObject>();
+  readonly removed: string[] = [];
+
+  async put(key: string, body: Uint8Array, contentType: string): Promise<StoredObjectDescriptor> {
+    const value = { key, body: new Uint8Array(body), contentType, sizeBytes: body.byteLength };
+    this.objects.set(key, value);
+    return { key, contentType, sizeBytes: body.byteLength };
+  }
+
+  async get(key: string): Promise<StoredObject> {
+    const value = this.objects.get(key);
+    if (!value) throw new Error("missing media");
+    return value;
+  }
+
+  async remove(key: string): Promise<void> {
+    this.removed.push(key);
+    this.objects.delete(key);
+  }
+}
+
+test("Ride default vehicle integrity, concurrent saves, private photo access and cleanup are Ride-owned", async () => {
+  const repository = new PrismaRideDriverProfileRepository(db);
+  const storage = new MemoryStorage();
+  const container = createContainer(config, { objectStorage: storage });
+  const service = container.rideDriverProfileService;
+  const user = await db.user.create({ data: {} });
+  const username = `ride-driver-${randomUUID().slice(0, 12)}`;
+  await db.userPresentation.create({
+    data: { userId: user.id, username, displayName: "Ride Driver", photoUrl: null },
+  });
+  const topicEvents: string[] = [];
+  let requesterId: string | null = null;
+  let offerId: string | null = null;
+
+  try {
+    const saved = await Promise.all([
+      repository.saveVehicle({
+        userId: user.id,
+        vehicleMake: "Dacia",
+        vehicleModel: "Sandero",
+        vehicleYear: 2023,
+        vehicleColor: "White",
+      }),
+      repository.saveVehicle({
+        userId: user.id,
+        vehicleMake: "Toyota",
+        vehicleModel: "Yaris",
+        vehicleYear: null,
+        vehicleColor: null,
+      }),
+    ]);
+    assert.equal(saved.length, 2);
+    const current = await repository.get(user.id);
+    assert.ok(current);
+    assert.ok(["Dacia", "Toyota"].includes(current.vehicleMake));
+    assert.ok(current.createdAt instanceof Date);
+    assert.ok(current.updatedAt instanceof Date);
+    assert.equal(await repository.hasQualifyingDriverActivity(user.id), false);
+
+    const requester = await db.user.create({ data: {} });
+    requesterId = requester.id;
+    const request = await db.rideRequest.create({
+      data: {
+        requesterUserId: requester.id,
+        customDestinationLabel: "Airport",
+        pickupAreaLabel: "Tunis",
+        desiredDepartureAt: new Date(Date.now() + 60_000),
+        passengerCount: 1,
+        expiresAt: new Date(Date.now() + 120_000),
+        status: "CANCELLED",
+      },
+    });
+    await db.rideRequestDriverResponse.create({
+      data: {
+        rideRequestId: request.id,
+        driverUserId: user.id,
+        status: "ACCEPTED",
+        respondedAt: new Date(),
+      },
+    });
+    assert.equal(await repository.hasQualifyingDriverActivity(user.id), true);
+
+    for (const [contentType, sizeBytes] of [
+      [null, 123],
+      ["image/webp", null],
+      [null, null],
+    ] as const) {
+      const invalidOwner = await db.user.create({ data: {} });
+      const mediaId = randomUUID();
+      const objectKey = `development/media/v1/ride-vehicle/${invalidOwner.id}/${mediaId}/master.webp`;
+      try {
+        await assert.rejects(
+          () => db.$executeRaw`
+            INSERT INTO "RideDriverProfile" (
+              "userId", "vehicleMake", "vehicleModel", "photoMediaId", "photoObjectKey",
+              "photoContentType", "photoSizeBytes", "createdAt", "updatedAt"
+            ) VALUES (
+              ${invalidOwner.id}, 'Dacia', 'Sandero', ${mediaId}, ${objectKey},
+              ${contentType}, ${sizeBytes}, NOW(), NOW()
+            )`,
+          /RideDriverProfile_photo_metadata_check|check constraint/i,
+          `photo metadata (${String(contentType)}, ${String(sizeBytes)}) must fail its CHECK constraint`,
+        );
+      } finally {
+        await db.user.delete({ where: { id: invalidOwner.id } });
+      }
+    }
+
+    const png = new Uint8Array(
+      await sharp({ create: { width: 24, height: 16, channels: 3, background: "#184a70" } })
+        .png()
+        .toBuffer(),
+    );
+    const firstPhoto = await service.uploadPhoto(user.id, {
+      contentType: "image/png",
+      body: png,
+    });
+    assert.ok(firstPhoto.photoMediaId);
+    const firstKey = buildMediaObjectKey({
+      scope: "development",
+      namespace: "RIDE_VEHICLE",
+      ownerId: user.id,
+      mediaId: firstPhoto.photoMediaId,
+      variant: "master",
+    });
+    assert.deepEqual(await service.privatePhoto(user.id).then((value) => value.key), firstKey);
+    await assert.rejects(service.publicPhoto(username), /not found/);
+
+    const offer = await container.rideService.createOffer(user.id, {
+      context: "GENERAL",
+      destination: { type: "CUSTOM", customDestinationLabel: "Airport" },
+      originAreaLabel: "Tunis",
+      departureAt: new Date(Date.now() + 3_600_000).toISOString(),
+      totalSeats: 1,
+      vehicleMake: "Offer snapshot make",
+      vehicleModel: "Offer snapshot model",
+      vehicleYear: null,
+      vehicleColor: null,
+      note: null,
+      waypoints: [],
+    });
+    offerId = offer.id;
+    await service.copyPhotoToOffer(user.id, offer.id);
+    const offerPhoto = await db.rideOfferVehiclePhoto.findUniqueOrThrow({
+      where: { rideOfferId: offer.id },
+    });
+    assert.notEqual(offerPhoto.objectKey, firstKey);
+    assert.ok(storage.objects.has(offerPhoto.objectKey));
+    assert.equal(
+      (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+      offerPhoto.objectKey,
+      "the existing Ride Offer photo reader resolves the copied snapshot",
+    );
+
+    const app = express();
+    app.use((request: Request, _response, next) => {
+      (request as AuthenticatedRequest).auth = { userId: user.id } as AuthenticatedRequest["auth"];
+      next();
+    });
+    app.use("/api/v1/rides", createRideDriverProfileMemberRouter(service));
+    app.use("/api/public/v1/rides", createRideDriverProfilePublicRouter(service));
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const base = `http://127.0.0.1:${address.port}`;
+    try {
+      const privateRead = await fetch(`${base}/api/v1/rides/driver-profile/photo`);
+      assert.equal(privateRead.status, 200);
+      assert.match(privateRead.headers.get("cache-control") ?? "", /private, no-store/);
+      const privateBody = new Uint8Array(await privateRead.arrayBuffer());
+      assert.equal(
+        privateBody.byteLength,
+        firstPhoto.photoMediaId ? storage.objects.get(firstKey)?.sizeBytes : 0,
+      );
+      const hiddenPublicRead = await fetch(
+        `${base}/api/public/v1/rides/driver-profile/${username}/photo`,
+      );
+      assert.notEqual(hiddenPublicRead.status, 200);
+      await db.userPresentation.update({
+        where: { userId: user.id },
+        data: {
+          showDriverStatusOnPublicProfile: true,
+          showDriverVehicleOnPublicProfile: true,
+        },
+      });
+      const visiblePublicRead = await fetch(
+        `${base}/api/public/v1/rides/driver-profile/${username}/photo`,
+      );
+      assert.equal(visiblePublicRead.status, 200);
+      assert.match(visiblePublicRead.headers.get("cache-control") ?? "", /private, no-store/);
+      await visiblePublicRead.arrayBuffer();
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+
+    assert.equal((await service.publicPhoto(username)).key, firstKey);
+    const secondPhoto = await service.uploadPhoto(user.id, {
+      contentType: "image/png",
+      body: png,
+    });
+    assert.ok(secondPhoto.photoMediaId);
+    const secondKey = buildMediaObjectKey({
+      scope: "development",
+      namespace: "RIDE_VEHICLE",
+      ownerId: user.id,
+      mediaId: secondPhoto.photoMediaId,
+      variant: "master",
+    });
+    assert.notEqual(firstKey, secondKey);
+    const publicProfile = await service.publicProfile(username);
+    assert.equal(publicProfile.driverStatus, "DRIVER");
+    assert.equal(
+      publicProfile.vehicle?.photoUrl,
+      `/api/public/v1/rides/driver-profile/${username}/photo`,
+    );
+    assert.equal(
+      publicProfile.vehicle && "photoMediaId" in publicProfile.vehicle,
+      false,
+      "public vehicle projection omits internal media identifiers",
+    );
+
+    const events = await db.outboxEvent.findMany({
+      where: {
+        topic: RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+        aggregateId: user.id,
+        availableAt: { lte: new Date() },
+      },
+    });
+    const cleanup = createRideDriverProfilePhotoCleanupHandler(db, storage, "development");
+    for (const event of events) {
+      if (event.payload && typeof event.payload === "object" && "objectKey" in event.payload) {
+        const key = String((event.payload as { objectKey: unknown }).objectKey);
+        if (key === firstKey) {
+          await cleanup(event);
+          topicEvents.push(key);
+        }
+      }
+    }
+    assert.deepEqual(topicEvents, [firstKey]);
+    assert.ok(storage.removed.includes(firstKey));
+    assert.ok(storage.objects.has(secondKey));
+    assert.ok(storage.objects.has(offerPhoto.objectKey));
+
+    await service.deletePhoto(user.id);
+    const deleteEvents = await db.outboxEvent.findMany({
+      where: {
+        topic: RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+        aggregateId: user.id,
+        availableAt: { lte: new Date() },
+      },
+    });
+    const secondPhotoCleanup = deleteEvents.find(
+      (event) =>
+        event.payload &&
+        typeof event.payload === "object" &&
+        "objectKey" in event.payload &&
+        event.payload.objectKey === secondKey,
+    );
+    assert.ok(secondPhotoCleanup, "default-photo deletion schedules its own cleanup intent");
+    await cleanup(secondPhotoCleanup);
+    assert.ok(storage.removed.includes(secondKey));
+    assert.ok(storage.objects.has(offerPhoto.objectKey));
+    assert.equal(
+      (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+      offerPhoto.objectKey,
+      "replacing and deleting the default photo leave the Offer-owned snapshot readable",
+    );
+  } finally {
+    await db.outboxEvent.deleteMany({
+      where: {
+        topic: RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+        aggregateId: user.id,
+      },
+    });
+    if (offerId) {
+      await db.outboxEvent.deleteMany({
+        where: {
+          topic: RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
+          aggregateId: offerId,
+        },
+      });
+      await db.rideOffer.delete({ where: { id: offerId } });
+    }
+    await db.user.delete({ where: { id: user.id } });
+    if (requesterId) await db.user.delete({ where: { id: requesterId } });
+    await db.$disconnect();
+  }
+});

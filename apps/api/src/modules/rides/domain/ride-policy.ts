@@ -195,6 +195,7 @@ export function toPublicRideOffer(input: RidePublicOfferProjectionInput): Public
     vehicleMake: input.vehicleMake,
     vehicleModel: input.vehicleModel,
     vehicleColor: input.vehicleColor,
+    vehicleYear: input.vehicleYear,
     note: input.note,
     hasVehiclePhoto: input.hasVehiclePhoto,
     waypoints: input.waypoints,

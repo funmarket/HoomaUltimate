@@ -172,6 +172,7 @@ function validPublicOffer() {
     vehicleMake: "Peugeot",
     vehicleModel: "208",
     vehicleColor: "Black",
+    vehicleYear: null,
     note: null,
     hasVehiclePhoto: false,
     waypoints: [],

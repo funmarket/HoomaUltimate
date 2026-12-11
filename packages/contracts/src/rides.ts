@@ -40,6 +40,63 @@ export const rideLocationReverseInputSchema = z
   .strict();
 
 export const RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC = "ride.vehicle-photo.delete-object";
+export const RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC = "ride.driver-profile-photo.reconcile";
+export const rideDriverProfilePhotoCleanupPayloadSchema = z
+  .object({
+    userId: idSchema,
+    mediaId: z.string().uuid(),
+    objectKey: z.string().trim().min(1),
+  })
+  .strict();
+
+const vehicleYearSchema = z
+  .number()
+  .int()
+  .min(1886)
+  .max(new Date().getUTCFullYear() + 1)
+  .nullable()
+  .optional();
+
+export const rideDriverVehicleInputSchema = z
+  .object({
+    make: z.string().trim().min(1).max(80),
+    model: z.string().trim().min(1).max(80),
+    year: vehicleYearSchema,
+    color: z.string().trim().min(1).max(40).nullable().optional(),
+  })
+  .strict();
+
+export const rideDriverProfileResponseSchema = z.object({
+  make: z.string().min(1).max(80),
+  model: z.string().min(1).max(80),
+  year: z.number().int().min(1886).max(2200).nullable(),
+  color: z.string().max(40).nullable(),
+  photoMediaId: z.string().uuid().nullable(),
+  photoUrl: z.string().startsWith("/").nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export const rideDriverProfileMineSchema = z.object({
+  profile: rideDriverProfileResponseSchema.nullable(),
+  driverStatus: z.boolean(),
+});
+export const rideDriverPublicProfileSchema = z.object({
+  driverStatus: z.literal("DRIVER").nullable(),
+  vehicle: z
+    .object({
+      make: z.string().min(1).max(80),
+      model: z.string().min(1).max(80),
+      year: z.number().int().min(1886).max(2200).nullable(),
+      color: z.string().max(40).nullable(),
+      photoUrl: z.string().startsWith("/").nullable(),
+    })
+    .nullable(),
+});
+
+export type RideDriverVehicleInput = z.infer<typeof rideDriverVehicleInputSchema>;
+export type RideDriverProfileResponse = z.infer<typeof rideDriverProfileResponseSchema>;
+export type RideDriverProfileMine = z.infer<typeof rideDriverProfileMineSchema>;
+export type RideDriverPublicProfile = z.infer<typeof rideDriverPublicProfileSchema>;
 
 export const rideVehiclePhotoCleanupPayloadSchema = z.union([
   z
@@ -201,6 +258,7 @@ export const rideOfferCreateSchema = z.object({
   vehicleMake: vehicleFieldSchema,
   vehicleModel: vehicleFieldSchema,
   vehicleColor: vehicleFieldSchema,
+  vehicleYear: vehicleYearSchema,
   note: noteSchema,
   waypoints: z.array(rideWaypointInputSchema).max(20).optional().default([]),
 });
@@ -341,6 +399,7 @@ export const publicRideOfferSchema = z.object({
   vehicleMake: z.string().nullable(),
   vehicleModel: z.string().nullable(),
   vehicleColor: z.string().nullable(),
+  vehicleYear: z.number().int().min(1886).max(2200).nullable(),
   note: z.string().nullable(),
   hasVehiclePhoto: z.boolean(),
   waypoints: z.array(rideWaypointSchema),

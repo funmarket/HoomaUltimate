@@ -6,6 +6,7 @@ const identityLabels: Record<ProfileIdentity, string> = {
   PLAYER: "Player",
   FAN: "Fan",
   GAMER: "Gamer",
+  ATHLETE: "Athlete",
 };
 
 export function PassportBadges({ identities }: { identities: readonly ProfileIdentity[] }) {
