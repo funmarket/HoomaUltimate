@@ -206,7 +206,7 @@ test("Roster and Assistant changes notify only the affected person, only while t
   await repo.assignAssistant(team.id, assistant!.id, ["MANAGE_LINEUP"], coach!.id);
   await deliver();
   assert.equal(await noticesFor(player!.id, "TEAM_PLAYER_ADDED"), 1);
-  assert.equal(await noticesFor(assistant!.id, "TEAM_PLAYER_ADDED"), 1);
+  assert.equal(await noticesFor(assistant!.id, "TEAM_PLAYER_ADDED"), 0); // the Assistant notice covers it
   assert.equal(await noticesFor(assistant!.id, "TEAM_ASSISTANT_ASSIGNED"), 1);
   assert.equal(await noticesFor(coach!.id, "TEAM_PLAYER_ADDED"), 0);
 
