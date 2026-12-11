@@ -120,6 +120,10 @@
       "types": "./src/team-offers.ts",
       "default": "./dist/team-offers.js"
     },
+    "./team-join-requests": {
+      "types": "./src/team-join-requests.ts",
+      "default": "./dist/team-join-requests.js"
+    },
     "./help-taxonomy": {
       "types": "./src/help-taxonomy.ts",
       "default": "./dist/help-taxonomy.js"

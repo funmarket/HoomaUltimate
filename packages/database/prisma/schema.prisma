@@ -351,6 +351,9 @@ enum UserNotificationType {
   TEAM_PLAYER_ADDED
   TEAM_ASSISTANT_ASSIGNED
   TEAM_ASSISTANT_REVOKED
+  TEAM_JOIN_REQUEST_RECEIVED
+  TEAM_JOIN_REQUEST_ACCEPTED
+  TEAM_JOIN_REQUEST_DECLINED
   PITCH_APPLICATION_APPROVED
   PITCH_APPLICATION_REJECTED
   PITCH_UPDATE_REJECTED
@@ -431,6 +434,8 @@ model User {
   teamGameScheduleResponded     TeamGameScheduleProposal[]     @relation("TeamGameScheduleResponder")
   teamGameGuestInvitesReceived  TeamGameGuestInvite[]          @relation("TeamGameGuestInvitee")
   teamGameGuestInvitesSent      TeamGameGuestInvite[]          @relation("TeamGameGuestInviter")
+  teamJoinRequests              TeamJoinRequest[]              @relation("TeamJoinRequester")
+  teamJoinResponses             TeamJoinRequest[]              @relation("TeamJoinResponder")
   teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
   teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
@@ -939,6 +944,7 @@ model Team {
   createdBy            User                           @relation("TeamCreator", fields: [createdByUserId], references: [id])
   players              TeamPlayer[]
   playerOffers         TeamPlayerOffer[]
+  joinRequests         TeamJoinRequest[]
   responsibilities     TeamResponsibilityAssignment[]
   capabilityGrants     TeamCapabilityGrant[]
   lineups              TeamLineup[]
