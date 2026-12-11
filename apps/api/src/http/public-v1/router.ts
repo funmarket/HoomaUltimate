@@ -1,3 +1,4 @@
+import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -23,6 +24,7 @@ import { createPlayPublicRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
 import { createRidePublicRouter } from "../../modules/rides/http/ride.routes.js";
+import { createRideDriverProfilePublicRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
 import { createTeamPublicRouter } from "../../modules/teams/http/team.routes.js";
 import { createGearUpPublicRouter } from "../../modules/gear-up/http/gear-up.routes.js";
 import { createPageBannerPublicRouter } from "../../modules/page-banner/http/page-banner.routes.js";
@@ -125,7 +127,9 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     createFundraisingPublicRouter(container.fundraisingService, container.fundraisingMediaService),
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
+  router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
   router.use("/rides", createRidePublicRouter(container.rideService));
+  router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));
   router.use(
     "/discovery",
     createApiRateLimitMiddleware(container.apiRateLimiter, {

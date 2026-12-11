@@ -1,4 +1,6 @@
 import type {
+  ProfileVisibility,
+  ProfileVisibilityUpdate,
   ProfileIdentity,
   ProfileResponse,
   ProfileUpdateInput,
@@ -31,6 +33,12 @@ export type CanonicalPublicProfile = {
 export function createProfileApi(transport: HoomaTransport) {
   return {
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
+    visibility: () => request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility"),
+    updateVisibility: (input: ProfileVisibilityUpdate) =>
+      request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
     updateMine: (input: ProfileUpdateInput) =>
       request<ProfileResponse>(transport, "/api/v1/me/profile", {
         method: "PATCH",

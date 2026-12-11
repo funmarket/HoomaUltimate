@@ -1,7 +1,16 @@
+import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useState } from "react";
-import { createProfileApi, useHoomaFrontend, type CanonicalPublicProfile } from "@hooma/frontend";
+import {
+  createProfileApi,
+  createRideApi,
+  resolveApiPathUrl,
+  useHoomaFrontend,
+  type CanonicalPublicProfile,
+} from "@hooma/frontend";
+import type { RideDriverPublicProfile } from "@hooma/contracts/rides";
 import { PassportHeader } from "./PassportHeader";
 import { UserWhistlePanel } from "./UserWhistlePanel";
+import "./ride-driver-profile.css";
 
 export function PublicProfilePage({ username }: { username: string }) {
   return <PublicProfile key={username} username={username} />;
@@ -10,7 +19,9 @@ export function PublicProfilePage({ username }: { username: string }) {
 function PublicProfile({ username }: { username: string }) {
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
+  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const [profile, setProfile] = useState<CanonicalPublicProfile | null>(null);
+  const [rideProfile, setRideProfile] = useState<RideDriverPublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const normalizedUsername = useMemo(() => username.trim().toLowerCase(), [username]);
@@ -37,6 +48,21 @@ function PublicProfile({ username }: { username: string }) {
       active = false;
     };
   }, [normalizedUsername, profileApi]);
+
+  useEffect(() => {
+    let active = true;
+    void rideApi.getPublicDriverProfile(normalizedUsername).then(
+      (value) => {
+        if (active) setRideProfile(value);
+      },
+      () => {
+        if (active) setRideProfile(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [normalizedUsername, rideApi]);
 
   if (loading)
     return (
@@ -69,6 +95,39 @@ function PublicProfile({ username }: { username: string }) {
 
         {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
 
+        {rideProfile && (rideProfile.driverStatus || rideProfile.vehicle) ? (
+          <section className="panel public-profile-ride" aria-label="Ride profile">
+            <h2>Drive With HOOMA</h2>
+            {rideProfile.driverStatus ? (
+              <p>
+                Ride Driver <span className="muted">· based on past Ride activity</span>
+              </p>
+            ) : null}
+            {rideProfile.vehicle ? (
+              <div className="public-profile-ride__vehicle">
+                {rideProfile.vehicle.photoUrl ? (
+                  <img
+                    src={
+                      resolveApiPathUrl(rideProfile.vehicle.photoUrl, transport.baseUrl) ??
+                      undefined
+                    }
+                    alt="Vehicle"
+                    loading="lazy"
+                  />
+                ) : null}
+                <p>
+                  <strong>
+                    {[rideProfile.vehicle.year, rideProfile.vehicle.make, rideProfile.vehicle.model]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </strong>
+                  {rideProfile.vehicle.color ? <span> · {rideProfile.vehicle.color}</span> : null}
+                </p>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         {profile.teams.length ? (
           <section className="panel public-profile-teams">
             <h2>Team memberships</h2>
@@ -84,6 +143,8 @@ function PublicProfile({ username }: { username: string }) {
             </div>
           </section>
         ) : null}
+
+        <PitchOwnerProfileSection key={normalizedUsername} username={normalizedUsername} />
 
         <section className="panel public-profile-contact">
           <h2>Whistle</h2>

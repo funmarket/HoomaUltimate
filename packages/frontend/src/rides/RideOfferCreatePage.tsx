@@ -83,7 +83,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleYear, setVehicleYear] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
+  const [copyDefaultVehiclePhoto, setCopyDefaultVehiclePhoto] = useState(false);
+  const [defaultVehicleAvailable, setDefaultVehicleAvailable] = useState(false);
+  const [loadingDefaultVehicle, setLoadingDefaultVehicle] = useState(false);
   const [note, setNote] = useState("");
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
   const vehiclePhotoInput = useRef<HTMLInputElement>(null);
@@ -125,6 +129,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         setCompensation(compensationFormStateFromTerms(offer.compensationTerms));
         setVehicleMake(offer.vehicleMake ?? "");
         setVehicleModel(offer.vehicleModel ?? "");
+        setVehicleYear(offer.vehicleYear === null ? "" : String(offer.vehicleYear));
         setVehicleColor(offer.vehicleColor ?? "");
         setNote(offer.note ?? "");
       })
@@ -138,6 +143,29 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
       active = false;
     };
   }, [api, offerId, protectedError]);
+
+  async function useDefaultVehicle() {
+    setLoadingDefaultVehicle(true);
+    setError("");
+    try {
+      const saved = await api.getDriverProfile();
+      if (!saved.profile) {
+        setDefaultVehicleAvailable(false);
+        setError("Save a default vehicle in Profile before reusing it here.");
+        return;
+      }
+      setDefaultVehicleAvailable(true);
+      setVehicleMake(saved.profile.make);
+      setVehicleModel(saved.profile.model);
+      setVehicleYear(saved.profile.year === null ? "" : String(saved.profile.year));
+      setVehicleColor(saved.profile.color ?? "");
+      setCopyDefaultVehiclePhoto(Boolean(saved.profile.photoMediaId));
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to load your default vehicle"));
+    } finally {
+      setLoadingDefaultVehicle(false);
+    }
+  }
 
   const readOnly = Boolean(
     existingOffer &&
@@ -162,6 +190,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         compensationTerms: buildRideOfferCompensationTerms(compensation),
         vehicleMake: vehicleMake.trim() || null,
         vehicleModel: vehicleModel.trim() || null,
+        vehicleYear: vehicleYear ? Number(vehicleYear) : null,
         vehicleColor: vehicleColor.trim() || null,
         note: note.trim() || null,
         waypoints:
@@ -180,17 +209,19 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
           )
         : await api.createOffer({ ...sharedInput, originLocation });
-      if (!offerId && vehiclePhotoFile) setInitialPhotoUpload(true);
+      const shouldCopyPhoto = copyDefaultVehiclePhoto && !vehiclePhotoFile;
+      if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) setInitialPhotoUpload(true);
       setExistingOffer(saved);
       setSavedOffer(saved);
-      if (!offerId && vehiclePhotoFile) {
+      if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) {
         try {
-          await api.replaceOfferVehiclePhoto(saved.id, vehiclePhotoFile);
+          if (shouldCopyPhoto) await api.copyDefaultVehiclePhotoToOffer(saved.id);
+          else if (vehiclePhotoFile) await api.replaceOfferVehiclePhoto(saved.id, vehiclePhotoFile);
           setSavedOffer({ ...saved, hasVehiclePhoto: true });
           setVehiclePhotoFile(null);
         } catch (photoReason) {
           setError(
-            `${protectedError(photoReason, "Vehicle photo upload failed")} The Ride offer was created; retry the photo below.`,
+            `${protectedError(photoReason, "Vehicle photo save failed")} The Ride offer was saved; retry the photo below.`,
           );
         } finally {
           setInitialPhotoUpload(false);
@@ -378,6 +409,24 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             />
             <section className="ride-form-section">
               <p className="eyebrow">VEHICLE</p>
+              <button
+                className="ride-button"
+                type="button"
+                disabled={saving || loadingDefaultVehicle}
+                onClick={() => void useDefaultVehicle()}
+              >
+                {loadingDefaultVehicle ? "Loading saved vehicle…" : "Use my saved vehicle"}
+              </button>
+              {defaultVehicleAvailable ? (
+                <label className="ride-field">
+                  <input
+                    type="checkbox"
+                    checked={copyDefaultVehiclePhoto}
+                    onChange={(event) => setCopyDefaultVehiclePhoto(event.target.checked)}
+                  />
+                  Copy the saved vehicle photo into this offer
+                </label>
+              ) : null}
               <div className="ride-form__grid">
                 <label className="ride-field">
                   <span>Vehicle make</span>
@@ -391,6 +440,17 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   <input
                     value={vehicleModel}
                     onChange={(event) => setVehicleModel(event.target.value)}
+                  />
+                </label>
+                <label className="ride-field">
+                  <span>Vehicle year</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1886"
+                    max={new Date().getFullYear() + 1}
+                    value={vehicleYear}
+                    onChange={(event) => setVehicleYear(event.target.value)}
                   />
                 </label>
                 <label className="ride-field">
@@ -409,7 +469,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     capture="environment"
-                    onChange={(event) => setVehiclePhotoFile(event.target.files?.[0] ?? null)}
+                    onChange={(event) => {
+                      setCopyDefaultVehiclePhoto(false);
+                      setVehiclePhotoFile(event.target.files?.[0] ?? null);
+                    }}
                   />
                   {vehiclePhotoFile ? <span>{vehiclePhotoFile.name} selected</span> : null}
                   {vehiclePhotoPreview ? (

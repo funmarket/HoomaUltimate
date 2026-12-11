@@ -52,7 +52,7 @@ async function updateProfile(
   base: string,
   cookie: string,
   input: {
-    identities: Array<"PLAYER" | "FAN" | "GAMER">;
+    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE">;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
 ) {
@@ -113,6 +113,20 @@ test("public Passport projects canonical identities and only exposes Player deta
     const fanGamer = await publicProfile(base);
     assert.deepEqual(fanGamer.identities, ["FAN", "GAMER"]);
     assert.equal(fanGamer.player, null);
+
+    await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
+    const declaredAthlete = await publicProfile(base);
+    assert.deepEqual(declaredAthlete.identities, ["ATHLETE"]);
+    assert.equal(declaredAthlete.player, null);
+    const athleteUser = await db.user.findFirstOrThrow({
+      where: { presentation: { username: "passport-owner" } },
+      select: { id: true },
+    });
+    assert.equal(
+      await db.athletesMembership.count({ where: { userId: athleteUser.id } }),
+      0,
+      "declared Athlete identity does not require an Athletes membership",
+    );
 
     await updateProfile(base, cookie, {
       identities: ["PLAYER", "FAN", "GAMER"],

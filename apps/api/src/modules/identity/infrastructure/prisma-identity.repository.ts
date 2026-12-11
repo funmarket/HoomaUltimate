@@ -340,6 +340,42 @@ export class PrismaIdentityRepository implements IdentityRepository {
     });
   }
 
+  async getProfileVisibility(userId: string) {
+    return this.db.userPresentation.findUnique({
+      where: { userId },
+      select: {
+        showDriverStatusOnPublicProfile: true,
+        showDriverVehicleOnPublicProfile: true,
+        showPitchOwnershipOnPublicProfile: true,
+      },
+    });
+  }
+
+  async updateProfileVisibility(
+    userId: string,
+    input: {
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
+    },
+  ): Promise<boolean> {
+    const updated = await this.db.userPresentation.updateMany({
+      where: { userId },
+      data: {
+        ...(input.showDriverStatusOnPublicProfile === undefined
+          ? {}
+          : { showDriverStatusOnPublicProfile: input.showDriverStatusOnPublicProfile }),
+        ...(input.showDriverVehicleOnPublicProfile === undefined
+          ? {}
+          : { showDriverVehicleOnPublicProfile: input.showDriverVehicleOnPublicProfile }),
+        ...(input.showPitchOwnershipOnPublicProfile === undefined
+          ? {}
+          : { showPitchOwnershipOnPublicProfile: input.showPitchOwnershipOnPublicProfile }),
+      },
+    });
+    return updated.count === 1;
+  }
+
   async findMe(userId: string): Promise<MeRecord | null> {
     const user = await this.db.user.findUnique({
       where: { id: userId },

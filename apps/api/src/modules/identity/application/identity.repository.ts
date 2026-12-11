@@ -164,6 +164,19 @@ export interface IdentityRepository {
       bio: string | null;
     },
   ): Promise<void>;
+  getProfileVisibility(userId: string): Promise<{
+    showDriverStatusOnPublicProfile: boolean;
+    showDriverVehicleOnPublicProfile: boolean;
+    showPitchOwnershipOnPublicProfile: boolean;
+  } | null>;
+  updateProfileVisibility(
+    userId: string,
+    input: {
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
+    },
+  ): Promise<boolean>;
   findMe(userId: string): Promise<MeRecord | null>;
   findModerationStatus(userId: string): Promise<UserModerationStatus>;
 }

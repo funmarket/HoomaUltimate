@@ -1,0 +1,281 @@
+import { randomUUID } from "node:crypto";
+import {
+  buildMediaObjectKey,
+  MediaProcessingError,
+  PHOTO_STANDARD,
+  processMedia,
+  writeMediaVariants,
+  MediaVariantWriteError,
+  type MediaInputContentType,
+  type MediaStorageScope,
+} from "@hooma/media-processing";
+import type { ObjectStorage, StoredObject } from "@hooma/storage";
+import type {
+  RideDriverProfileAccessReader,
+  RideDriverProfileRecord,
+  RideDriverProfileRepository,
+} from "./ride-driver-profile.repository.js";
+import { RideError } from "../domain/ride-error.js";
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export interface RideOfferPhotoSnapshotWriter {
+  copy(driverUserId: string, offerId: string, photo: StoredObject): Promise<void>;
+}
+
+export class RideDriverProfileService {
+  constructor(
+    private readonly repository: RideDriverProfileRepository,
+    private readonly storage: ObjectStorage | null,
+    private readonly scope: MediaStorageScope | null,
+    private readonly access: RideDriverProfileAccessReader,
+    private readonly offerPhotoSnapshotWriter: RideOfferPhotoSnapshotWriter,
+  ) {}
+
+  async getMine(userId: string) {
+    const [profile, driverStatus] = await Promise.all([
+      this.repository.get(userId),
+      this.repository.hasQualifyingDriverActivity(userId),
+    ]);
+    return {
+      profile: profile ? serializeProfile(profile, `/api/v1/rides/driver-profile/photo`) : null,
+      driverStatus,
+    };
+  }
+
+  async saveMine(
+    userId: string,
+    input: {
+      readonly make: string;
+      readonly model: string;
+      readonly year?: number | null;
+      readonly color?: string | null;
+    },
+  ) {
+    const currentYear = new Date().getUTCFullYear();
+    if (input.year != null && input.year > currentYear + 1) {
+      throw new RideError("RIDE_DRIVER_PROFILE_INVALID", "Vehicle year is out of range");
+    }
+    const profile = await this.repository.saveVehicle({
+      userId,
+      vehicleMake: input.make.trim(),
+      vehicleModel: input.model.trim(),
+      vehicleYear: input.year ?? null,
+      vehicleColor: input.color?.trim() || null,
+    });
+    return serializeProfile(profile, "/api/v1/rides/driver-profile/photo");
+  }
+
+  async uploadPhoto(
+    userId: string,
+    input: { readonly contentType: string; readonly body: Uint8Array },
+  ) {
+    if (!(await this.repository.get(userId))) {
+      throw new RideError(
+        "RIDE_DRIVER_PROFILE_NOT_FOUND",
+        "Save vehicle details before adding a photo",
+      );
+    }
+    const contentType = input.contentType.trim().toLowerCase().split(";")[0] ?? "";
+    if (!PHOTO_TYPES.has(contentType)) {
+      throw new RideError(
+        "RIDE_DRIVER_PROFILE_PHOTO_TYPE_INVALID",
+        "Choose a JPEG, PNG, or WebP photo",
+      );
+    }
+    if (!input.body.byteLength || input.body.byteLength > MAX_PHOTO_BYTES) {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_TOO_LARGE", "Photo must be 5 MiB or smaller");
+    }
+    if (!this.storage || !this.scope) {
+      throw new RideError(
+        "RIDE_DRIVER_PROFILE_PHOTO_STORAGE_UNAVAILABLE",
+        "Photo storage is unavailable",
+      );
+    }
+
+    let processed;
+    try {
+      processed = await processMedia({
+        body: input.body,
+        contentType: contentType as MediaInputContentType,
+        profile: PHOTO_STANDARD,
+        requestedVariants: ["master"],
+        maxInputBytes: MAX_PHOTO_BYTES,
+      });
+    } catch (error) {
+      if (error instanceof MediaProcessingError) {
+        throw new RideError(
+          "RIDE_DRIVER_PROFILE_PHOTO_TYPE_INVALID",
+          "Choose a valid JPEG, PNG, or WebP photo",
+        );
+      }
+      throw error;
+    }
+    const variant = processed.variants[0];
+    if (
+      processed.variants.length !== 1 ||
+      variant?.variant !== "master" ||
+      variant.contentType !== "image/webp"
+    ) {
+      throw new RideError(
+        "RIDE_DRIVER_PROFILE_PHOTO_UPLOAD_FAILED",
+        "Photo could not be processed",
+      );
+    }
+
+    const mediaId = randomUUID();
+    const identity = {
+      scope: this.scope,
+      namespace: "RIDE_VEHICLE" as const,
+      ownerId: userId,
+      mediaId,
+    };
+    const objectKey = buildMediaObjectKey({ ...identity, variant: "master" });
+    await this.repository.preparePhotoUpload(userId, mediaId, objectKey);
+    let uploadedKey: string | null = null;
+    try {
+      const written = await writeMediaVariants({ storage: this.storage, identity, processed });
+      const stored = written.descriptors[0];
+      if (
+        written.descriptors.length !== 1 ||
+        !stored ||
+        stored.objectKey !== objectKey ||
+        stored.contentType !== "image/webp"
+      ) {
+        throw new Error("Unexpected Ride driver profile media descriptor");
+      }
+      uploadedKey = stored.objectKey;
+      const current = await this.repository.adoptPhotoUpload({
+        userId,
+        mediaId,
+        objectKey,
+        sizeBytes: stored.sizeBytes,
+      });
+      if (!current)
+        throw new RideError("RIDE_DRIVER_PROFILE_NOT_FOUND", "Vehicle profile was removed");
+      uploadedKey = null;
+      return serializeProfile(current, "/api/v1/rides/driver-profile/photo");
+    } catch (error) {
+      if (uploadedKey) {
+        try {
+          await this.storage.remove(uploadedKey);
+        } catch {
+          // The durable pre-write reconciliation intent remains pending.
+        }
+      }
+      if (error instanceof RideError) throw error;
+      if (error instanceof MediaVariantWriteError) {
+        throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_UPLOAD_FAILED", "Photo upload failed");
+      }
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_UPLOAD_FAILED", "Photo could not be saved");
+    }
+  }
+
+  async deletePhoto(userId: string): Promise<void> {
+    if (!(await this.repository.deletePhoto(userId))) {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    }
+  }
+
+  async deleteMine(userId: string): Promise<void> {
+    if (!(await this.repository.deleteVehicle(userId))) {
+      throw new RideError("RIDE_DRIVER_PROFILE_NOT_FOUND", "Vehicle profile not found");
+    }
+  }
+
+  async privatePhoto(userId: string): Promise<StoredObject> {
+    const profile = await this.repository.get(userId);
+    if (!profile?.photo)
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    return this.readStoredPhoto(profile);
+  }
+
+  async publicPhoto(username: string): Promise<StoredObject> {
+    const access = await this.access.forPublicUsername(username);
+    if (!access?.showVehicle)
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    const profile = await this.repository.get(access.userId);
+    if (!profile?.photo)
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    return this.readStoredPhoto(profile);
+  }
+
+  async publicProfile(username: string) {
+    const access = await this.access.forPublicUsername(username);
+    if (!access) return { driverStatus: null, vehicle: null } as const;
+    const [hasActivity, profile] = await Promise.all([
+      access.showStatus ? this.repository.hasQualifyingDriverActivity(access.userId) : false,
+      access.showVehicle ? this.repository.get(access.userId) : null,
+    ]);
+    return {
+      driverStatus: hasActivity ? ("DRIVER" as const) : null,
+      vehicle: profile
+        ? {
+            make: profile.vehicleMake,
+            model: profile.vehicleModel,
+            year: profile.vehicleYear,
+            color: profile.vehicleColor,
+            photoUrl: profile.photo
+              ? `/api/public/v1/rides/driver-profile/${encodeURIComponent(username)}/photo`
+              : null,
+          }
+        : null,
+    };
+  }
+
+  async copyPhotoToOffer(userId: string, offerId: string): Promise<{ copied: true }> {
+    const profile = await this.repository.get(userId);
+    if (!profile?.photo) {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Default vehicle photo not found");
+    }
+    const photo = await this.readStoredPhoto(profile);
+    await this.offerPhotoSnapshotWriter.copy(userId, offerId, photo);
+    return { copied: true };
+  }
+
+  private async readStoredPhoto(profile: RideDriverProfileRecord): Promise<StoredObject> {
+    if (!this.storage || !this.scope || !profile.photo) {
+      throw new RideError(
+        "RIDE_DRIVER_PROFILE_PHOTO_STORAGE_UNAVAILABLE",
+        "Photo storage is unavailable",
+      );
+    }
+    const expectedKey = buildMediaObjectKey({
+      scope: this.scope,
+      namespace: "RIDE_VEHICLE",
+      ownerId: profile.userId,
+      mediaId: profile.photo.mediaId,
+      variant: "master",
+    });
+    if (profile.photo.objectKey !== expectedKey) {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    }
+    try {
+      const stored = await this.storage.get(expectedKey);
+      if (
+        stored.key !== expectedKey ||
+        stored.contentType !== "image/webp" ||
+        stored.sizeBytes !== profile.photo.sizeBytes ||
+        stored.body.byteLength !== profile.photo.sizeBytes
+      )
+        throw new Error("Stored Ride vehicle media descriptor differs");
+      return stored;
+    } catch {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_UNAVAILABLE", "Vehicle photo is unavailable");
+    }
+  }
+}
+
+function serializeProfile(profile: RideDriverProfileRecord, photoPath: string) {
+  return {
+    make: profile.vehicleMake,
+    model: profile.vehicleModel,
+    year: profile.vehicleYear,
+    color: profile.vehicleColor,
+    photoMediaId: profile.photo?.mediaId ?? null,
+    photoUrl: profile.photo ? photoPath : null,
+    createdAt: profile.createdAt.toISOString(),
+    updatedAt: profile.updatedAt.toISOString(),
+  };
+}
