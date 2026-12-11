@@ -58,13 +58,27 @@ test("a Telegram fix flows through the shared session with its reported accuracy
   session.dispose();
 });
 
-test("missing Telegram accuracy is reported as the documented 1500 m ceiling, never as precise", async () => {
-  const { value } = manager({ fix: { latitude: 1, longitude: 2 } });
+test("a fix without reported accuracy is never given an invented accuracy", async () => {
+  const { value } = manager({ fix: { latitude: 1, longitude: 2, horizontal_accuracy: null } });
   const session = createDeviceLocationSession(
     createTelegramDeviceLocation({ LocationManager: value }),
   );
-  const result = await session.acquire({ ...request, maximumAccuracyMeters: 100 });
-  assert.deepEqual(result, { ok: false, reason: "LOW_ACCURACY" });
+  assert.deepEqual(await session.acquire(request), { ok: false, reason: "UNAVAILABLE" });
+  session.dispose();
+});
+
+test("an initialization callback that arrives after the timeout does not start acquisition", async () => {
+  let late: (() => void) | undefined;
+  const { value, calls } = manager();
+  value.init = (callback) => {
+    late = callback;
+  };
+  const session = createDeviceLocationSession(
+    createTelegramDeviceLocation({ LocationManager: value }),
+  );
+  assert.deepEqual(await session.acquire(request), { ok: false, reason: "TIMEOUT" });
+  late?.();
+  assert.equal(calls.getLocation, 0);
   session.dispose();
 });
 

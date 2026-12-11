@@ -27,12 +27,6 @@ export type TelegramLocationHost = {
   offEvent?(eventType: "locationManagerUpdated", handler: () => void): void;
 };
 
-/**
- * Telegram reports horizontal accuracy as an optional radius of at most 1500 m. An absent value is
- * therefore reported as that documented upper bound, never as a better accuracy than is known.
- */
-const telegramAccuracyCeilingMeters = 1500;
-
 /** The Telegram host, only when HOOMA runs inside Telegram and the client has LocationManager. */
 type TelegramSource = { readonly Telegram?: { readonly WebApp?: TelegramLocationHost } };
 
@@ -71,6 +65,8 @@ export function createTelegramDeviceLocation(host: TelegramLocationHost): Device
       // LocationManager has no timeout of its own; honour the caller's.
       const timer = setTimeout(() => fail("TIMEOUT"), options.timeout);
       const request = () => {
+        // A late init callback must not start acquisition after the caller's timeout or a failure.
+        if (settled) return;
         if (!manager.isLocationAvailable) {
           fail("UNAVAILABLE");
           return;
@@ -86,12 +82,19 @@ export function createTelegramDeviceLocation(host: TelegramLocationHost): Device
               );
               return;
             }
+            // Accuracy is never invented: a fix without a reported accuracy cannot satisfy the
+            // strict GPS requirements, so it is treated as unavailable.
+            const accuracy = location.horizontal_accuracy;
+            if (typeof accuracy !== "number") {
+              fail("UNAVAILABLE");
+              return;
+            }
             settle(() =>
               onPosition({
                 coords: {
                   latitude: location.latitude,
                   longitude: location.longitude,
-                  accuracy: location.horizontal_accuracy ?? telegramAccuracyCeilingMeters,
+                  accuracy,
                 },
                 timestamp: Date.now(),
               }),
