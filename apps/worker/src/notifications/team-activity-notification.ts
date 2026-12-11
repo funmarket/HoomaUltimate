@@ -68,16 +68,21 @@ export function createTeamActivityNotificationHandler(database: PrismaClient): O
       notice.type === "TEAM_RED_CARD_ISSUED" ||
       notice.type === "TEAM_CARD_VOIDED"
     ) {
-      if (!notice.recipientUserId) throw new Error("Missing carded player");
-      // Cards are never deleted: the card the notice is about exists, and a void notice needs one voided.
+      if (!notice.recipientUserId || !notice.cardId) return;
+      // The exact card this notice is about: a Yellow stays a historical fact, a Red is announced
+      // only while it still stands, and a void notice needs that card voided.
       const card = await database.teamDisciplineCard.findFirst({
         where: {
+          id: notice.cardId,
           teamId: notice.referenceId,
           userId: notice.recipientUserId,
           createdAt: { lte: occurredAt },
           ...(notice.type === "TEAM_CARD_VOIDED"
             ? { voidedAt: { not: null } }
-            : { kind: notice.type === "TEAM_RED_CARD_ISSUED" ? "RED" : "YELLOW" }),
+            : {
+                kind: notice.type === "TEAM_RED_CARD_ISSUED" ? "RED" : "YELLOW",
+                ...(notice.type === "TEAM_RED_CARD_ISSUED" ? { voidedAt: null } : {}),
+              }),
         },
         select: { id: true },
       });

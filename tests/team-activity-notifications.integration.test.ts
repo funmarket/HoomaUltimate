@@ -287,3 +287,63 @@ test("Card notices reach only the carded player, never carry the reason, and a l
   assert.equal(await count(coach!.id, "TEAM_CARD_VOIDED"), 0);
   assert.ok(first);
 });
+
+test("A delayed Red notice is silent once that Red was lifted, and each notice is checked against its own card", async () => {
+  const [coach, player] = await Promise.all(
+    Array.from({ length: 2 }, () => db.user.create({ data: {} })),
+  );
+  const team = await db.team.create({
+    data: { name: "Lifted", slug: `lifted-${coach!.id}`, createdByUserId: coach!.id },
+  });
+  await db.teamPlayer.create({ data: { teamId: team.id, userId: player!.id, positions: [] } });
+  const repo = new PrismaTeamDisciplineRepository(db);
+  const handler = createTeamActivityNotificationHandler(db);
+  const issue = () =>
+    repo.issueYellow({
+      teamId: team.id,
+      userId: player!.id,
+      issuedByUserId: coach!.id,
+      gameId: null,
+      reason: "x",
+      now: new Date(),
+    });
+  await issue();
+  await issue(); // second Yellow: automatic Red
+  const yellow = await db.teamDisciplineCard.findFirstOrThrow({
+    where: { teamId: team.id, kind: "YELLOW" },
+    orderBy: { createdAt: "asc" },
+  });
+  await repo.voidCard({
+    teamId: team.id,
+    cardId: yellow.id,
+    voidedByUserId: coach!.id,
+    reason: "mistake",
+    now: new Date(),
+  });
+  // Nothing was delivered yet: the Red no longer stands, so only it stays silent.
+  const events = await db.outboxEvent.findMany({
+    where: { topic: TEAM_ACTIVITY_NOTIFICATION_TOPIC, aggregateId: team.id },
+    orderBy: { createdAt: "asc" },
+  });
+  for (const event of events)
+    await handler({ id: event.id, topic: event.topic, payload: event.payload });
+  const count = (type: string) =>
+    db.userNotification.count({
+      where: { recipientUserId: player!.id, type: type as "TEAM_CARD_VOIDED", contextId: team.id },
+    });
+  assert.equal(await count("TEAM_YELLOW_CARD_ISSUED"), 2);
+  assert.equal(await count("TEAM_RED_CARD_ISSUED"), 0);
+  assert.equal(await count("TEAM_CARD_VOIDED"), 2);
+
+  // A notice pointing at another card of the same kind is not validated by this one.
+  const other = events.find(
+    (event) => (event.payload as { type: string }).type === "TEAM_CARD_VOIDED",
+  )!;
+  await db.userNotification.deleteMany({ where: { contextId: team.id } });
+  await handler({
+    id: `${other.id}-x`,
+    topic: other.topic,
+    payload: { ...(other.payload as object), cardId: "missing-card" },
+  });
+  assert.equal(await count("TEAM_CARD_VOIDED"), 0);
+});

@@ -118,6 +118,8 @@ export const teamActivityNotificationSchema = z
     referenceId: z.string().min(1),
     actorUserId: z.string().min(1),
     recipientUserId: z.string().min(1).optional(),
+    // The exact discipline card a card notice is about.
+    cardId: z.string().min(1).optional(),
     occurredAt: z.string().datetime(),
   })
   .strict();
