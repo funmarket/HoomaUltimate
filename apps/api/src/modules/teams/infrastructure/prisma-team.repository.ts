@@ -170,7 +170,25 @@ const teamSummarySelect = {
   bannerMediaId: true,
   communityId: true,
   _count: { select: { players: { where: { leftAt: null, active: true } } } },
+  // Photos only, no names: the first active players, in the order they joined.
+  players: {
+    where: { leftAt: null, active: true },
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+    take: 5,
+    select: { user: { select: { presentation: { select: { photoUrl: true } } } } },
+  },
 } satisfies Prisma.TeamSelect;
+
+/** Replaces the previewed players with the photo-only `memberPreview` the cards show. */
+function withMemberPreview<
+  T extends { players: { user: { presentation: { photoUrl: string | null } | null } }[] },
+>(row: T) {
+  const { players, ...rest } = row;
+  return {
+    ...rest,
+    memberPreview: players.map((p) => ({ photoUrl: p.user.presentation?.photoUrl ?? null })),
+  };
+}
 
 /** Privacy-safe Team identity for Challenge/Game reads: no media keys, ids or persistence fields. */
 const challengeTeamSelect = {
@@ -291,7 +309,7 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
     });
     return {
-      items: rows.slice(0, input.limit).map((row) => withTeamIdentityUrls(row)),
+      items: rows.slice(0, input.limit).map((row) => withTeamIdentityUrls(withMemberPreview(row))),
       nextCursor: rows.length > input.limit ? (rows[input.limit - 1]?.id ?? null) : null,
     };
   }
@@ -346,7 +364,7 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     });
-    return rows.map((row) => withTeamIdentityUrls(row, "member"));
+    return rows.map((row) => withTeamIdentityUrls(withMemberPreview(row), "member"));
   }
 
   async listManaged(userId: string) {

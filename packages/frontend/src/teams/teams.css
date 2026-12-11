@@ -319,6 +319,33 @@
 .team-discovery-meta b {
   font-size: 16px;
 }
+.team-discovery-stack {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 8px;
+}
+.team-discovery-stack img,
+.team-discovery-stack i,
+.team-discovery-stack b {
+  width: 28px;
+  height: 28px;
+  margin-left: -8px;
+  border: 2px solid rgba(7, 8, 8, 0.86);
+  border-radius: 999px;
+  object-fit: cover;
+  background: rgba(242, 234, 215, 0.28);
+  color: inherit;
+}
+.team-discovery-stack b {
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  width: auto;
+  min-width: 28px;
+  background: rgba(7, 8, 8, 0.86);
+  font-size: 12px;
+}
 .team-discovery-actions {
   position: relative;
   display: grid;

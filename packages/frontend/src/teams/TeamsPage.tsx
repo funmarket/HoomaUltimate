@@ -342,6 +342,7 @@ export function TeamsPage() {
                     houma={team.houma}
                     motto={team.motto}
                     playerCount={team._count.players}
+                    memberPreview={team.memberPreview}
                     challengeHref={
                       me && managedTeams.some((managed) => managed.id !== team.id)
                         ? `/teams/control?challengedTeamId=${encodeURIComponent(team.id)}`
@@ -392,6 +393,7 @@ export function TeamsPage() {
                       houma={team.houma}
                       motto={team.motto}
                       playerCount={team._count.players}
+                      memberPreview={team.memberPreview}
                     />
                   ))}
                 </div>

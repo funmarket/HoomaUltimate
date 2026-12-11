@@ -136,6 +136,8 @@ export type PublicTeamSummary = {
   bannerUrl: string | null;
   communityId: string | null;
   _count: { players: number };
+  /** Photos of the first active players, never names. */
+  memberPreview: { photoUrl: string | null }[];
 };
 export type PublicTeamList = {
   items: PublicTeamSummary[];
