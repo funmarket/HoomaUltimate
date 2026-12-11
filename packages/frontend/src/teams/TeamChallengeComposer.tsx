@@ -87,6 +87,7 @@ export function TeamChallengeComposer({
 
   return (
     <section className="panel">
+      <p className="eyebrow">MATCHDAY</p>
       <h3>Create Challenge</h3>
       <form
         onSubmit={(event) => {

@@ -244,6 +244,7 @@ function LineupControlCard({ team }: { team: TeamControlDetail }) {
 function RosterCard({ api, team, onRun }: CardProps) {
   return (
     <section className="panel">
+      <p className="eyebrow">SQUAD</p>
       <h3>Roster</h3>
       <div className="control-list">
         {team.players.map((player) => (
@@ -284,6 +285,7 @@ function RosterCard({ api, team, onRun }: CardProps) {
 function AssistantCard({ api, team, onRun }: CardProps) {
   return (
     <section className="panel">
+      <p className="eyebrow">STAFF</p>
       <h3>Assistant</h3>
       <div className="control-list">
         {team.responsibilities
@@ -351,6 +353,7 @@ function ChallengeBoard({
 }) {
   return (
     <section className="panel challenge-board">
+      <p className="eyebrow">REQUESTS</p>
       <h3>Challenges</h3>
       <div className="challenge-columns">
         <div>

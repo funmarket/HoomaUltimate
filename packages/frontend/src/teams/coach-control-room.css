@@ -305,3 +305,80 @@
 .control-room__grid > .team-matchday {
   margin: 0;
 }
+
+/* Module cards share one head (eyebrow, title), compact app-sized controls and list rows. */
+.control-room .panel:not(.control-room__priority-card) {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.control-room .panel:not(.control-room__priority-card) > h3,
+.control-room .panel:not(.control-room__priority-card) > .eyebrow {
+  margin: 0;
+}
+
+.control-room .panel:not(.control-room__priority-card) > h3 {
+  font-size: 18px;
+}
+
+.control-room .panel:not(.control-room__priority-card) button {
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--coach-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--coach-cream);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.control-room .panel:not(.control-room__priority-card) form > button {
+  justify-self: start;
+}
+
+.control-room .panel:not(.control-room__priority-card) button[type="submit"],
+.control-room .panel:not(.control-room__priority-card) button[data-light-action="positive"] {
+  border-color: var(--coach-action);
+}
+
+.control-room .panel:not(.control-room__priority-card) input,
+.control-room .panel:not(.control-room__priority-card) select {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+.control-room .panel:not(.control-room__priority-card) .control-list {
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.control-room .panel:not(.control-room__priority-card) .control-list > div {
+  min-height: 48px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--coach-line);
+  border-radius: 12px;
+  background: var(--coach-panel-raised);
+}
+
+.control-room .panel:not(.control-room__priority-card) .control-list > div > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--coach-cream);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-room .panel:not(.control-room__priority-card) .control-list button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-color: var(--hooma-palette-danger);
+  font-size: 13px;
+}
+
+.control-room .panel:not(.control-room__priority-card) button[data-light-action="danger"] {
+  border-color: var(--hooma-palette-danger);
+}
