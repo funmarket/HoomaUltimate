@@ -279,8 +279,8 @@ button.play-player-card__profile-link {
 }
 
 .play-player-card--team .play-looking-badge {
-  border-color: color-mix(in srgb, var(--play-card-gold) 60%, transparent);
-  color: var(--play-card-gold);
+  border-color: color-mix(in srgb, var(--play-card-amber) 60%, transparent);
+  color: var(--play-card-amber);
 }
 
 .play-looking-badge i {
