@@ -28,3 +28,11 @@ test("the HOOMA User Card is independent of the Gamers card and fits phones with
   assert.match(play, /listing\.pitchYellowCard/);
   assert.match(play, /recorded - attended/);
 });
+
+test("the opened Whistle conversation spans the whole actions row and can be closed", () => {
+  const panel = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8");
+  const css = readFileSync("apps/web/src/profile/user-card.css", "utf8");
+  assert.match(css, /\.profile-whistle--sheet\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
+  assert.match(panel, /aria-label="Close Whistle"/);
+  assert.match(panel, /aria-expanded=\{open\}/);
+});

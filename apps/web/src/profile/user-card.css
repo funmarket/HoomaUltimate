@@ -316,6 +316,85 @@
   gap: 8px;
 }
 
+.user-card__actions > .profile-whistle--sheet {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(49, 215, 255, 0.32);
+  border-radius: 3px 12px 3px 12px;
+  background: #050807;
+  color: var(--uc-text);
+}
+
+.user-card__actions .profile-whistle__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(49, 215, 255, 0.22);
+}
+
+.user-card__actions .profile-whistle__heading h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--uc-text);
+  font-size: 14px;
+}
+
+.user-card__actions .profile-whistle__heading button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(178, 81, 255, 0.34);
+  border-radius: 8px;
+  background: #09070c;
+  color: var(--uc-violet);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-card__actions .whistle-composer--compact {
+  display: grid;
+  gap: 6px;
+}
+
+.user-card__actions .whistle-composer--compact label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.user-card__actions .whistle-composer--compact input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(49, 215, 255, 0.32);
+  border-radius: 3px 10px 3px 10px;
+  background: #09100f;
+  color: var(--uc-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.user-card__actions .whistle-composer--compact small {
+  color: var(--uc-text);
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.user-card__actions .whistle-room {
+  height: clamp(150px, 30dvh, 240px);
+}
+
 .user-card__whistle,
 .user-card__primary {
   min-height: 48px;
