@@ -1,6 +1,7 @@
 import type {
   PitchBookingCreateInput,
   PitchBookingHistoryQuery,
+  PitchPlaceBookingQuery,
   PitchBookingReadItem,
 } from "@hooma/contracts/pitch";
 import type { PrismaClient } from "@hooma/database";
@@ -79,9 +80,13 @@ export class PrismaPitchBookingRepository implements PitchBookingRepository {
   async listForPlaceOwner(
     userId: string,
     placeId: string,
-    query: PitchBookingHistoryQuery,
+    query: PitchPlaceBookingQuery,
   ): Promise<PitchBookingReadPageOutcome> {
     return this.reads.listForPlaceOwner(userId, placeId, query);
+  }
+
+  async countAwaitingForPlaceOwner(userId: string, placeId: string): Promise<number | null> {
+    return this.reads.countAwaitingForPlaceOwner(userId, placeId);
   }
 
   async confirmPaymentReceipt(

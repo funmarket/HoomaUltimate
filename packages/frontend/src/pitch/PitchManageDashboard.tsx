@@ -14,13 +14,13 @@ import {
   WalletIcon,
 } from "../ui/HoomaIcons";
 import type { PitchManageSection } from "./pitch-manage-sections";
-import type { PitchBookingQueue } from "./usePitchBookingQueue";
+import type { PitchAwaitingCount } from "./usePitchAwaitingCount";
 
 type Props = {
   readonly management: PitchManagementState;
   /** Active rentable fields; null while the shared field list is loading. */
   readonly activeFieldCount: number | null;
-  readonly queue: PitchBookingQueue;
+  readonly awaiting: PitchAwaitingCount;
   readonly onOpen: (section: PitchManageSection) => void;
 };
 
@@ -102,14 +102,12 @@ function Row({
  * The Manage Pitch dashboard: a compact organization of the existing management sections. It owns
  * no data and no mutation; every entry opens the existing component that does.
  */
-export function PitchManageDashboard({ management, activeFieldCount, queue, onOpen }: Props) {
+export function PitchManageDashboard({ management, activeFieldCount, awaiting, onOpen }: Props) {
   const { place, verifiedOwnership } = management;
   const approved = Boolean(management.approvedPitch);
   const cover = place.images[0]?.imageUrl ?? place.imageUrl;
   const where = [place.houma, place.city].filter(Boolean).join(", ") || place.address;
-  const waiting = queue.pending.length;
-  // A count from an incomplete read is a lower bound and is shown as one.
-  const waitingLabel = `${waiting}${queue.complete ? "" : "+"}`;
+  const waiting = awaiting.count;
 
   return (
     <>
@@ -160,25 +158,23 @@ export function PitchManageDashboard({ management, activeFieldCount, queue, onOp
           <span className="pitch-manage-row__text">
             <strong>Needs action</strong>
             <span role="status">
-              {queue.error
-                ? queue.error
-                : !queue.loaded
+              {awaiting.error
+                ? awaiting.error
+                : !awaiting.loaded
                   ? "Loading reservations…"
                   : waiting
-                    ? `${waitingLabel} awaiting confirmation`
-                    : queue.complete
-                      ? "Nothing is waiting for confirmation"
-                      : "None waiting in the latest 500 reservations"}
+                    ? `${waiting} awaiting confirmation`
+                    : "Nothing is waiting for confirmation"}
             </span>
           </span>
           {waiting ? (
             <span
               className="pitch-booking-management__badge"
-              aria-label={`${waitingLabel} awaiting confirmation`}
+              aria-label={`${waiting} awaiting confirmation`}
             >
-              {waitingLabel}
+              {waiting}
             </span>
-          ) : queue.loaded && queue.complete && !queue.error ? (
+          ) : awaiting.loaded && !awaiting.error ? (
             <CheckCircleIcon size={18} className="pitch-manage-needs__done" />
           ) : null}
         </button>

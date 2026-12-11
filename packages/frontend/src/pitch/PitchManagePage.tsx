@@ -18,7 +18,7 @@ import {
   type PitchManageSection,
 } from "./pitch-manage-sections";
 import { ChevronRightIcon } from "../ui/HoomaIcons";
-import { usePitchBookingQueue } from "./usePitchBookingQueue";
+import { usePitchAwaitingCount } from "./usePitchAwaitingCount";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
@@ -46,7 +46,7 @@ export function PitchManagePage() {
     protectedError,
   );
 
-  const queue = usePitchBookingQueue(
+  const awaiting = usePitchAwaitingCount(
     api,
     placeId ?? "",
     Boolean(
@@ -140,7 +140,7 @@ export function PitchManagePage() {
                 <PitchManageDashboard
                   management={management}
                   activeFieldCount={activeFieldCount}
-                  queue={queue}
+                  awaiting={awaiting}
                   onOpen={openSection}
                 />
 
@@ -219,7 +219,12 @@ export function PitchManagePage() {
               />
             ) : null}
             {visibleSection === "reservations" ? (
-              <PitchBookingManagement queue={queue} onChanged={operations.paymentConfirmed} />
+              <PitchBookingManagement
+                api={api}
+                placeId={management.place.id}
+                refreshEpoch={operations.bookingsEpoch}
+                onChanged={operations.paymentConfirmed}
+              />
             ) : null}
             {visibleSection === "calendar" ? (
               <PitchOwnerCalendar

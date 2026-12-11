@@ -1,6 +1,8 @@
 import type {
   PitchApplicationInput,
+  PitchAwaitingSummary,
   PitchBookingHistoryQuery,
+  PitchPlaceBookingQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
   PitchBookingSummary,
@@ -51,8 +53,9 @@ import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordin
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
 
-function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string {
+function bookingHistorySearch(query: Partial<PitchPlaceBookingQuery>): string {
   const params = new URLSearchParams();
+  if (query.view) params.set("view", query.view);
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   const suffix = params.toString();
@@ -242,7 +245,12 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/bookings/mine${bookingHistorySearch(query)}`,
       ),
-    listPlaceBookings: (placeId: string, query: Partial<PitchBookingHistoryQuery> = {}) =>
+    countAwaitingBookings: (placeId: string) =>
+      request<PitchAwaitingSummary>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings/awaiting-count`,
+      ),
+    listPlaceBookings: (placeId: string, query: Partial<PitchPlaceBookingQuery> = {}) =>
       request<PitchBookingReadPage>(
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings${bookingHistorySearch(query)}`,

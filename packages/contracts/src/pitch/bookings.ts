@@ -70,6 +70,19 @@ export const pitchBookingHistoryQuerySchema = z
   })
   .strict();
 
+/**
+ * The owner's reservation read for one Place. `awaiting` is the actionable queue (ACTIVE and not
+ * yet confirmed, oldest first); `other` is everything else (newest start first). Without a view
+ * the full history is returned as before.
+ */
+export const pitchPlaceBookingQuerySchema = pitchBookingHistoryQuerySchema
+  .extend({ view: z.enum(["awaiting", "other"]).optional() })
+  .strict();
+
+export const pitchAwaitingSummarySchema = z
+  .object({ awaitingCount: z.number().int().nonnegative() })
+  .strict();
+
 export const pitchBookingActionSchema = z.enum([
   "CONFIRM_BOOKING",
   "CANCEL_BOOKING",
@@ -183,6 +196,10 @@ export type PitchBookingPaymentMethod = z.infer<typeof pitchBookingPaymentMethod
 export type PitchBookingPaymentStatus = z.infer<typeof pitchBookingPaymentStatusSchema>;
 
 export type PitchBookingSummary = z.infer<typeof pitchBookingSummarySchema>;
+
+export type PitchPlaceBookingQuery = z.infer<typeof pitchPlaceBookingQuerySchema>;
+
+export type PitchAwaitingSummary = z.infer<typeof pitchAwaitingSummarySchema>;
 
 export type PitchBookingHistoryQuery = z.infer<typeof pitchBookingHistoryQuerySchema>;
 

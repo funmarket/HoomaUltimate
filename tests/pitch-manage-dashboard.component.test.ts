@@ -61,6 +61,8 @@ const waiting = (id: string) => ({
   allowedActions: ["CONFIRM_BOOKING", "CANCEL_BOOKING"],
 });
 
+const listReads: string[] = [];
+
 async function withDashboard(
   options: {
     verifiedOwnership?: boolean;
@@ -80,6 +82,7 @@ async function withDashboard(
     view: ReturnType<typeof TestingLibrary.render>;
   }) => Promise<void>,
 ) {
+  listReads.length = 0;
   const env = installPitchDom(
     `http://localhost/pitch/manage?placeId=place-1${options.search ?? ""}`,
   );
@@ -100,14 +103,32 @@ async function withDashboard(
       return jsonResponse(
         options.fields ?? [field("f1"), field("f2"), field("f3", "2030-01-01T00:00:00.000Z")],
       );
+    if (path.endsWith("/bookings/awaiting-count")) {
+      listReads.push("count");
+      return options.countFails
+        ? jsonResponse({ error: { code: "BOOM", message: "boom" } }, 500)
+        : jsonResponse({
+            awaitingCount:
+              options.awaitingCount ??
+              (options.bookings ?? []).filter(
+                (b) => (b as { confirmedAt: unknown }).confirmedAt === null,
+              ).length,
+          });
+    }
     if (path.endsWith("/bookings")) {
-      if (options.bookingPages) {
-        const page = options.bookingPages(new URL(String(input)).searchParams.get("cursor"));
-        return page.status
-          ? jsonResponse({ error: { code: "BOOM", message: "boom" } }, page.status)
-          : jsonResponse({ items: page.items, nextCursor: page.next });
-      }
-      return jsonResponse({ items: options.bookings ?? [], nextCursor: null });
+      const url = new URL(String(input));
+      const view = url.searchParams.get("view");
+      listReads.push(`list:${view}`);
+      const all = (options.bookings ?? []) as { id: string; confirmedAt: unknown }[];
+      const mine = all.filter((b) => (view === "awaiting") === (b.confirmedAt === null));
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      const cursor = url.searchParams.get("cursor");
+      const start = cursor ? mine.findIndex((b) => b.id === cursor) + 1 : 0;
+      const items = mine.slice(start, start + limit);
+      return jsonResponse({
+        items,
+        nextCursor: start + limit < mine.length ? items.at(-1)!.id : null,
+      });
     }
     if (path.endsWith("/schedule")) return jsonResponse([]);
     return jsonResponse({ error: { code: "NOT_MOCKED", message: path } }, 404);
@@ -253,72 +274,56 @@ test("a venue without an approved Pitch keeps onboarding and photo management re
   });
 });
 
-test("Needs action follows every reservation page and never presents a partial page as complete", async () => {
-  await withDashboard(
-    {
-      bookingPages: (cursor) =>
-        cursor === null
-          ? { items: [waiting("b1")], next: "c1" }
-          : { items: [waiting("b2")], next: null },
-    },
-    async ({ testing, view }) => {
-      await testing.waitFor(() =>
-        assert.ok(view.getAllByText("2 awaiting confirmation").length >= 1),
-      );
-    },
-  );
-  // Endless history: the bounded read reports a lower bound, not a total.
-  await withDashboard(
-    {
-      bookingPages: (cursor) => {
-        const n = Number(cursor ?? 0);
-        return { items: [waiting(`b${n}`)], next: String(n + 1) };
-      },
-    },
-    async ({ testing, view }) => {
-      await testing.waitFor(() =>
-        assert.ok(view.getAllByText("10+ awaiting confirmation").length >= 1),
-      );
-    },
-  );
-  // A later page failing is an error, not a smaller count.
-  await withDashboard(
-    {
-      bookingPages: (cursor) =>
-        cursor === null
-          ? { items: [waiting("b1")], next: "c1" }
-          : { status: 500, items: [], next: null },
-    },
-    async ({ testing, view }) => {
-      await testing.waitFor(() => assert.ok(view.getByText(/Unable to load|boom/i)));
-      assert.equal(view.queryByText("1 awaiting confirmation"), null);
-    },
-  );
+test("the dashboard shows the exact awaiting count without loading reservation history", async () => {
+  await withDashboard({ awaitingCount: 75 }, async ({ testing, view }) => {
+    await testing.waitFor(() =>
+      assert.ok(view.getAllByText("75 awaiting confirmation").length >= 1),
+    );
+    assert.deepEqual(listReads, ["count"]);
+  });
+  // A failed read is an error, never a zero or a completion check.
+  await withDashboard({ countFails: true }, async ({ testing, view }) => {
+    await testing.waitFor(() => assert.ok(view.getByText(/Unable to load|boom/i)));
+    assert.equal(view.container.querySelector(".pitch-manage-needs__done"), null);
+  });
 });
 
-test("the booking queue clears its error on a later read and never shows another venue's data", async () => {
+test("the Reservations section pages the awaiting queue and the other reservations", async () => {
+  const many = Array.from({ length: 25 }, (_, i) => waiting(`w${String(i).padStart(2, "0")}`));
+  const done = { ...waiting("c1"), confirmedAt: "2030-06-02T00:00:00.000Z" };
+  await withDashboard({ bookings: [...many, done] }, async ({ testing, view }) => {
+    await testing.waitFor(() =>
+      assert.ok(view.getAllByText("25 awaiting confirmation").length >= 1),
+    );
+    testing.fireEvent.click(view.getByRole("button", { name: /Needs action/ }));
+    await testing.waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 21),
+    );
+    testing.fireEvent.click(view.getAllByRole("button", { name: "Show more" })[0]!);
+    await testing.waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 26),
+    );
+    assert.ok(view.getByText("All reservations"));
+  });
+});
+
+test("the awaiting count clears its error on a later read and never shows another venue's count", async () => {
   const env = installPitchDom();
-  const React = await env.installReact();
+  await env.installReact();
   const testing = await import("@testing-library/react");
-  const { usePitchBookingQueue } =
-    await import("../packages/frontend/src/pitch/usePitchBookingQueue.ts");
+  const { usePitchAwaitingCount } =
+    await import("../packages/frontend/src/pitch/usePitchAwaitingCount.ts");
   try {
     let fail = true;
     const api = {
-      listPlaceBookings: async (placeId: string) => {
+      countAwaitingBookings: async (placeId: string) => {
         if (fail) throw new Error("down");
-        return { items: [{ ...waiting(`b-${placeId}`) }], nextCursor: null };
+        return { awaitingCount: placeId === "place-1" ? 3 : 7 };
       },
     } as never;
     const hook = testing.renderHook(
       (props: { placeId: string; epoch: number }) =>
-        usePitchBookingQueue(
-          api,
-          props.placeId,
-          true,
-          props.epoch,
-          (_reason, fallback) => fallback,
-        ),
+        usePitchAwaitingCount(api, props.placeId, true, props.epoch, (_r, fallback) => fallback),
       { initialProps: { placeId: "place-1", epoch: 0 } },
     );
     await testing.waitFor(() =>
@@ -326,19 +331,12 @@ test("the booking queue clears its error on a later read and never shows another
     );
     fail = false;
     hook.rerender({ placeId: "place-1", epoch: 1 });
-    await testing.waitFor(() => assert.equal(hook.result.current.pending.length, 1));
+    await testing.waitFor(() => assert.equal(hook.result.current.count, 3));
     assert.equal(hook.result.current.error, "");
-    assert.equal(hook.result.current.complete, true);
-    // Venue change: nothing from place-1 is exposed while place-2 is unread.
     fail = true;
     hook.rerender({ placeId: "place-2", epoch: 1 });
     assert.equal(hook.result.current.loaded, false);
-    assert.equal(hook.result.current.pending.length, 0);
-    await testing.waitFor(() =>
-      assert.equal(hook.result.current.error, "Unable to load Pitch bookings"),
-    );
-    assert.equal(hook.result.current.loaded, false);
-    void React;
+    assert.equal(hook.result.current.count, 0);
   } finally {
     testing.cleanup();
     env.restore();
@@ -371,16 +369,7 @@ test("opening and leaving a section keeps one dashboard entry in history", async
   });
 });
 
-test("an incomplete read shows no completion check and a deep-linked section stays unmarked after switching", async () => {
-  await withDashboard(
-    { bookingPages: (cursor) => ({ items: [], next: String(Number(cursor ?? 0) + 1) }) },
-    async ({ testing, view }) => {
-      await testing.waitFor(() =>
-        assert.ok(view.getByText("None waiting in the latest 500 reservations")),
-      );
-      assert.equal(view.container.querySelector(".pitch-manage-needs__done"), null);
-    },
-  );
+test("the completion check shows for a clean zero and a deep-linked section stays unmarked after switching", async () => {
   await withDashboard({}, async ({ testing, view }) => {
     await testing.waitFor(() =>
       assert.ok(view.container.querySelector(".pitch-manage-needs__done")),
