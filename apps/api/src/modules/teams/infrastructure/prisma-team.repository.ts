@@ -777,14 +777,17 @@ export class PrismaTeamRepository implements TeamRepository {
   listMessages(challengeId: string) {
     return this.db.teamChallengeMessage.findMany({
       where: { challengeId },
-      include: { author: { select: { presentation: true } } },
+      include: {
+        author: { select: { presentation: true } },
+        senderTeam: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: "asc" },
     });
   }
 
-  createMessage(challengeId: string, userId: string, body: string) {
+  createMessage(challengeId: string, userId: string, senderTeamId: string, body: string) {
     return this.db.teamChallengeMessage.create({
-      data: { challengeId, authorUserId: userId, body },
+      data: { challengeId, authorUserId: userId, senderTeamId, body },
     });
   }
 

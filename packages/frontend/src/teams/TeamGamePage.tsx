@@ -214,7 +214,9 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
           <ul className="team-match__thread">
             {state.messages.map((message) => (
               <li key={message.id}>
-                <strong>{message.author?.presentation?.displayName ?? "Coach"}</strong>
+                <strong>
+                  {message.senderTeam?.name ?? message.author?.presentation?.displayName ?? "Coach"}
+                </strong>
                 <p>{message.body}</p>
               </li>
             ))}
