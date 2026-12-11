@@ -28,14 +28,25 @@ export function PitchBookingManagement({
   const items = { pending: lists.awaiting, rest: lists.other };
   const more = (view: "awaiting" | "other", hasMore: boolean) =>
     hasMore ? (
-      <button
-        type="button"
-        className="pitch-action"
-        disabled={lists.loadingMore !== null}
-        onClick={() => void lists.loadMore(view)}
-      >
-        {lists.loadingMore === view ? "Loading…" : "Show more"}
-      </button>
+      <>
+        {lists.moreError?.view === view ? (
+          <p className="error" role="alert">
+            {lists.moreError.message}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className="pitch-action"
+          disabled={lists.loadingMore !== null}
+          onClick={() => void lists.loadMore(view)}
+        >
+          {lists.loadingMore === view
+            ? "Loading…"
+            : lists.moreError?.view === view
+              ? "Try again"
+              : "Show more"}
+        </button>
+      </>
     ) : null;
 
   const renderItem = (booking: PitchBookingReadItem) => (

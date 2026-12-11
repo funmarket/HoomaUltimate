@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import type { PitchApi } from "./api.js";
 
@@ -34,16 +34,27 @@ export function usePitchReservationLists(
     readonly message: string;
   } | null>(null);
   const [more, setMore] = useState<View | null>(null);
+  const [moreFailed, setMoreFailed] = useState<{
+    readonly placeId: string;
+    readonly view: View;
+    readonly message: string;
+  } | null>(null);
+  // Bumped whenever the refresh effect re-runs or unmounts (refresh, venue change). Every request
+  // remembers the value it started under, so a response or failure from before the change is
+  // dropped whatever its cursor was.
+  const generation = useRef(0);
 
   useEffect(() => {
     if (!enabled) return;
-    let active = true;
+    const started = generation.current;
+    setMore(null);
+    setMoreFailed(null);
     void Promise.all([
       api.listPlaceBookings(placeId, { view: "awaiting", limit: PAGE }),
       api.listPlaceBookings(placeId, { view: "other", limit: PAGE }),
     ])
       .then(([awaiting, other]) => {
-        if (!active) return;
+        if (generation.current !== started) return;
         setLoaded({
           placeId,
           awaiting: { items: awaiting.items, next: awaiting.nextCursor },
@@ -52,11 +63,11 @@ export function usePitchReservationLists(
         setFailed(null);
       })
       .catch((reason: unknown) => {
-        if (active)
+        if (generation.current === started)
           setFailed({ placeId, message: protectedError(reason, "Unable to load Pitch bookings") });
       });
     return () => {
-      active = false;
+      generation.current += 1;
     };
   }, [api, enabled, placeId, protectedError, refreshEpoch]);
 
@@ -65,13 +76,16 @@ export function usePitchReservationLists(
     async (view: View) => {
       const base = current?.[view];
       if (!current || !base?.next || more) return;
+      const started = generation.current;
       setMore(view);
+      setMoreFailed(null);
       try {
         const page = await api.listPlaceBookings(placeId, {
           view,
           limit: PAGE,
           cursor: base.next,
         });
+        if (generation.current !== started) return;
         setLoaded((previous) =>
           previous && previous.placeId === placeId && previous[view].next === base.next
             ? {
@@ -81,9 +95,15 @@ export function usePitchReservationLists(
             : previous,
         );
       } catch (reason) {
-        setFailed({ placeId, message: protectedError(reason, "Unable to load Pitch bookings") });
+        // The loaded reservations stay; only this page failed and can be retried.
+        if (generation.current === started)
+          setMoreFailed({
+            placeId,
+            view,
+            message: protectedError(reason, "Unable to load more reservations"),
+          });
       } finally {
-        setMore(null);
+        if (generation.current === started) setMore(null);
       }
     },
     [api, current, more, placeId, protectedError],
@@ -97,6 +117,7 @@ export function usePitchReservationLists(
     awaitingHasMore: Boolean(current?.awaiting.next),
     otherHasMore: Boolean(current?.other.next),
     loadingMore: more,
+    moreError: moreFailed?.placeId === placeId ? moreFailed : null,
     loadMore,
   };
 }
