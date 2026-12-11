@@ -110,6 +110,10 @@
   justify-self: start;
 }
 
+.profile-page > .panel > h3 {
+  margin: 0 0 12px;
+}
+
 .passport-badges span {
   display: inline-flex;
   align-items: center;
@@ -413,7 +417,7 @@
   font-size: var(--type-body);
 }
 
-.profile-edit-form :is(input, select, textarea):not([type="checkbox"]) {
+.profile-edit-form :is(input, select, textarea):not([type="checkbox"], [type="file"]) {
   width: 100%;
   min-width: 0;
   min-height: 44px;

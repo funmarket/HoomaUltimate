@@ -254,8 +254,12 @@ export function ProfileContent({
                   </span>
                 </a>
                 {community.role === "FOUNDER" ? (
-                  <a className="profile-manage-link" href={`/hooma/${community.id}/edit`}>
-                    Edit / Delete
+                  <a
+                    className="hooma-outline-control"
+                    href={`/hooma/${community.id}/edit`}
+                    aria-label={`Manage ${community.name}`}
+                  >
+                    Manage
                   </a>
                 ) : null}
               </div>
