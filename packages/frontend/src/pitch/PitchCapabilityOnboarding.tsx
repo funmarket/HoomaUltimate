@@ -1,11 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
-import type { PitchManagementState, PitchRentalCurrency } from "@hooma/contracts/pitch";
-import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
+import type { PitchManagementState } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { pitchRateFromMinor, pitchRateToMinor } from "./pricing";
-
-const RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
 export function PitchCapabilityOnboarding({
   management,
@@ -22,26 +18,17 @@ export function PitchCapabilityOnboarding({
   const approved = management.approvedPitch;
   const pending = management.pendingApplication;
   const canSubmit = management.verifiedOwnership && !pending && !submitting;
-  const defaultCurrency = approved?.currency ?? "TND";
-  const defaultHourlyRate = approved
-    ? String(pitchRateFromMinor(approved.hourlyRateMinor, approved.currency))
-    : "";
 
   async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
     const data = new FormData(event.currentTarget);
-    const hourlyRate = Number(data.get("hourlyRate") ?? 0);
-    const rawCurrency = String(data.get("currency") ?? defaultCurrency);
-    const currency = RENTAL_CURRENCIES.find((value) => value === rawCurrency) ?? defaultCurrency;
     setError("");
     setMessage("");
     setSubmitting(true);
     try {
       await api.submitRevision(management.place.id, {
         summary: String(data.get("summary") ?? ""),
-        hourlyRateMinor: pitchRateToMinor(hourlyRate, currency),
-        currency,
       });
       setMessage(
         "Pitch rental details submitted for App review. Current public details remain unchanged until approval.",
@@ -76,33 +63,6 @@ export function PitchCapabilityOnboarding({
       {pending ? (
         <p className="muted">Editing is disabled while the current update is pending App review.</p>
       ) : null}
-
-      <div className="place-business-rate-row">
-        <label className="place-business-field">
-          <span>Hourly rental price</span>
-          <input
-            name="hourlyRate"
-            type="number"
-            min="0"
-            step="0.001"
-            inputMode="decimal"
-            placeholder="120.000"
-            defaultValue={defaultHourlyRate}
-            disabled={!canSubmit}
-            required
-          />
-        </label>
-        <label className="place-business-field">
-          <span>Currency</span>
-          <select name="currency" defaultValue={defaultCurrency} disabled={!canSubmit} required>
-            {RENTAL_CURRENCIES.map((currency) => (
-              <option key={currency} value={currency}>
-                {currency}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
 
       <label className="place-business-field">
         <span>Pitch offering</span>

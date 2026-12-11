@@ -720,6 +720,8 @@ legacy `PATCH /pitch/:placeId/manage` compatibility route is unchanged and unuse
 a venue-wide rate let owners change a price customers were never charged. Removing the column and
 the approval requirement is a separate migration that needs its own approval.
 
+**Follow-up (Phase B, stage 1):** applications and Add Pitch no longer submit or require the venue-wide rate; the database rule requiring it (`*_pitch_pricing_required`) is dropped; the legacy `PATCH /pitch/:placeId/manage` compatibility route is retained as a temporary adapter (Product Owner/NOUR decision): it accepts and ignores the retired rate/currency keys from older clients, keeps its verified-owner-only gate and its error codes (`VERIFIED_PLACE_OWNER_REQUIRED`, `APPROVED_PITCH_REQUIRED`, `PITCH_REVIEW_PENDING`), and delegates the write to the single listing-summary mutation. It is retired together with the column drop after a zero-call soak. The columns stay unwritten as history until a separately authorized migration drops them.
+
 ## ADR-074 — Venue time zone is detected from the device, never silently overwritten
 
 **Decision:** Time zone is internal infrastructure, not a frontend feature: detection, storage,

@@ -1,15 +1,11 @@
 import { useMemo, useState } from "react";
 import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
-import type { PitchRentalCurrency, PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
-import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
+import type { PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
-import { pitchRateToMinor } from "./pricing";
 import { detectedVenueLocation } from "../places/venue-timezone";
-
-const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
 
 function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceSubmissionOrigin) {
   const placeId = result.place.id;
@@ -76,65 +72,11 @@ function submittedPitchResult(origin: PlaceSubmissionOrigin) {
   );
 }
 
-function pitchPricingSection(
-  value: string,
-  currency: PitchRentalCurrency,
-  setValue: (value: string) => void,
-  setCurrency: (currency: PitchRentalCurrency) => void,
-) {
-  return (
-    <section className="hooma-form__section">
-      <div className="hooma-form__section-heading">
-        <span>04</span>
-        <div>
-          <h2>Rental price</h2>
-          <p>
-            The hourly price reviewed with this application. After approval, each field has its own
-            price in Manage Pitch, and customers see those field prices.
-          </p>
-        </div>
-      </div>
-      <div className="hooma-form__grid">
-        <label className="hooma-field">
-          <span>Hourly rental price *</span>
-          <input
-            name="pitchHourlyRate"
-            type="number"
-            min="0"
-            step="0.001"
-            inputMode="decimal"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            required
-          />
-        </label>
-        <label className="hooma-field">
-          <span>Currency *</span>
-          <select
-            name="pitchCurrency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as PitchRentalCurrency)}
-            required
-          >
-            {PITCH_RENTAL_CURRENCIES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-    </section>
-  );
-}
-
 export function PitchAddPage() {
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>("OWNER");
-  const [hourlyRate, setHourlyRate] = useState("");
-  const [currency, setCurrency] = useState<PitchRentalCurrency>("TND");
   const [submissionResult, setSubmissionResult] = useState<PitchPlaceSuggestionResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -149,7 +91,6 @@ export function PitchAddPage() {
     try {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
-        pitch: { hourlyRateMinor: pitchRateToMinor(Number(hourlyRate), currency), currency },
         ...(venueZone ? { venueLocation: venueZone } : {}),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
@@ -222,7 +163,6 @@ export function PitchAddPage() {
           showMenu={false}
           maxImages={submissionOrigin === "OWNER" ? 3 : 4}
           allowUploads={submissionOrigin === "OWNER"}
-          extraSection={pitchPricingSection(hourlyRate, currency, setHourlyRate, setCurrency)}
           onSubmit={submit}
         />
         {error ? <p className="error">{error}</p> : null}

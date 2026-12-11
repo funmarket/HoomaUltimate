@@ -1276,8 +1276,8 @@ Rules:
 - atomic one-for-one replacement creates a new immutable `PlaceImage.id` at the previous image's sort position inside the canonical Place lock and commits the old managed-object cleanup intent with that transition; upload replacement consumes an unexpired unclaimed prepared intent inside the transaction and rejects a stale target without retiring the old image;
   - managed gallery deletion atomically creates the cleanup event; external URLs do not create physical cleanup;
 - the Places Worker handler accepts only the exact historical key or configured-scope typed `master.webp` key for the same Place/image identity, refuses mismatches, and skips objects still referenced by persisted key, canonical gallery identity or delivery URL; existing Outbox leases, backoff and FAILED records retain retry/recovery semantics;
-- `PlaceCapability(kind=PITCH)` owns the current approved Pitch summary, hourly rate, and currency;
-- a Pitch suggestion creates pending Place + pending PITCH capability with submitted hourly rate/currency together;
+- `PlaceCapability(kind=PITCH)` owns the current approved Pitch summary; prices belong only to field pricing (`PitchResource.baseRateMinor` + `PitchRateRule`). The capability/application `hourlyRateMinor`/`currency` columns are retained, unwritten legacy history pending a separately authorized drop;
+- a Pitch suggestion creates pending Place + pending PITCH capability (no price is submitted);
 - approval of a community suggestion does not grant Place ownership to the suggester;
 - first-time capability onboarding on an existing Place requires verified Place ownership and App Admin review through `PlaceCapabilityApplication(kind=PITCH)`;
 - once a Pitch capability is approved on an active Place, only an active verified Place owner may directly update the Pitch-owned summary/hourly price/currency; the operation is transactionally authorized and audited, and App Admin profile access stays read-only;

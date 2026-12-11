@@ -25,10 +25,6 @@ function pitchInput(suffix: string, submissionOrigin: "OWNER" | "FANHUB") {
       menuItems: [],
       submissionOrigin,
     },
-    pitch: {
-      hourlyRateMinor: 45_000,
-      currency: "TND" as const,
-    },
   };
 }
 
@@ -87,8 +83,8 @@ test("FANHUB Pitch submission preserves provenance without ownership", async () 
     });
     assert.deepEqual(capability, {
       status: "PENDING",
-      hourlyRateMinor: 45_000,
-      currency: "TND",
+      hourlyRateMinor: null,
+      currency: null,
     });
   } finally {
     await cleanup(placeId ? [placeId] : [], [suggester.id]);
@@ -129,8 +125,8 @@ test("OWNER Pitch submission creates pending claim without verified ownership", 
     });
     assert.deepEqual(capability, {
       status: "PENDING",
-      hourlyRateMinor: 45_000,
-      currency: "TND",
+      hourlyRateMinor: null,
+      currency: null,
     });
   } finally {
     await cleanup(placeId ? [placeId] : [], [owner.id]);

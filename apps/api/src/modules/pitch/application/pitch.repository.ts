@@ -1,11 +1,9 @@
 import type {
   PitchApplicationInput,
   PitchManagementState,
-  PitchOperationalProfileUpdateInput,
   PitchListingSummaryUpdateInput,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
-  PitchRentalCurrency,
   PublicPitch,
 } from "@hooma/contracts/pitch";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
@@ -23,8 +21,6 @@ export interface PendingPitchReview {
   readonly status: "PENDING" | "APPROVED" | "REJECTED";
   readonly placeStatus?: "PENDING" | "APPROVED" | "REJECTED";
   readonly summary: string | null;
-  readonly hourlyRateMinor: number | null;
-  readonly currency: PitchRentalCurrency | null;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
@@ -36,17 +32,16 @@ export interface PendingPitchReview {
   readonly place: PublicPlaceSummary;
 }
 
-export type PitchProfileUpdateOutcome =
-  | {
-      readonly kind: "UPDATED";
-      readonly profile: NonNullable<PitchManagementState["approvedPitch"]>;
-    }
-  | { readonly kind: "OWNER_REQUIRED" }
-  | { readonly kind: "APPROVED_PITCH_REQUIRED" }
-  | { readonly kind: "REVIEW_PENDING" };
+/** Which Places-owned lock authorizes the write, inside the same transaction. */
+export type PitchListingSummaryAuthority = "LISTING_EDITOR" | "VERIFIED_OWNER";
 
 export type PitchListingSummaryUpdateOutcome =
-  | { readonly kind: "UPDATED"; readonly summary: string }
+  | {
+      readonly kind: "UPDATED";
+      readonly id: string;
+      readonly summary: string;
+      readonly approvedAt: string | null;
+    }
   | { readonly kind: "EDITOR_REQUIRED" }
   | { readonly kind: "APPROVED_PITCH_REQUIRED" }
   | { readonly kind: "REVIEW_PENDING" };
@@ -74,15 +69,11 @@ export interface PitchRepository {
     placeId: string,
     input: PitchApplicationInput,
   ): Promise<PitchRevisionSubmissionOutcome>;
-  updateApprovedProfile(
-    userId: string,
-    placeId: string,
-    input: PitchOperationalProfileUpdateInput,
-  ): Promise<PitchProfileUpdateOutcome>;
   updateListingSummary(
     userId: string,
     placeId: string,
     input: PitchListingSummaryUpdateInput,
+    authority: PitchListingSummaryAuthority,
   ): Promise<PitchListingSummaryUpdateOutcome>;
   pending(): Promise<readonly PendingPitchReview[]>;
   pendingInitialPlaceIds(): Promise<readonly string[]>;
