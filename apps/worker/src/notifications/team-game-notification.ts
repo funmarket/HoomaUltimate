@@ -65,6 +65,18 @@ async function resolveRecipients(
       ? [payload.recipientUserId]
       : [];
   }
+  if (payload.type === "TEAM_GAME_FORMATION_STARTER") {
+    // Only while the match stands and the player is still a squad starter of a published lineup.
+    if (game.status !== "CONFIRMED" || !payload.recipientUserId) return [];
+    const starting = await database.teamGameFormationSlot.findFirst({
+      where: {
+        participant: { gameId: payload.gameId, userId: payload.recipientUserId, removedAt: null },
+        formation: { gameId: payload.gameId, published: true, isCurrent: true },
+      },
+      select: { id: true },
+    });
+    return starting ? [payload.recipientUserId] : [];
+  }
   if (game.status === "CANCELLED" || game.status === "COMPLETED" || !payload.referenceId) return [];
   if (payload.type === "TEAM_GAME_GUEST_INVITED") {
     const invite = await database.teamGameGuestInvite.findUnique({

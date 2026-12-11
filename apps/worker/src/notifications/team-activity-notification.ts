@@ -64,6 +64,32 @@ export function createTeamActivityNotificationHandler(database: PrismaClient): O
       return;
     }
     if (
+      notice.type === "TEAM_YELLOW_CARD_ISSUED" ||
+      notice.type === "TEAM_RED_CARD_ISSUED" ||
+      notice.type === "TEAM_CARD_VOIDED"
+    ) {
+      if (!notice.recipientUserId || !notice.cardId) return;
+      // The exact card this notice is about: a Yellow stays a historical fact, a Red is announced
+      // only while it still stands, and a void notice needs that card voided.
+      const card = await database.teamDisciplineCard.findFirst({
+        where: {
+          id: notice.cardId,
+          teamId: notice.referenceId,
+          userId: notice.recipientUserId,
+          createdAt: { lte: occurredAt },
+          ...(notice.type === "TEAM_CARD_VOIDED"
+            ? { voidedAt: { not: null } }
+            : {
+                kind: notice.type === "TEAM_RED_CARD_ISSUED" ? "RED" : "YELLOW",
+                ...(notice.type === "TEAM_RED_CARD_ISSUED" ? { voidedAt: null } : {}),
+              }),
+        },
+        select: { id: true },
+      });
+      if (card) await save(notice.recipientUserId);
+      return;
+    }
+    if (
       notice.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
       notice.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
       notice.type === "TEAM_JOIN_REQUEST_DECLINED"

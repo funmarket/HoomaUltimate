@@ -4,6 +4,7 @@ import { TEAM_GAME_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameGuestRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-guest.repository.js";
 import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
+import { PrismaTeamGameTacticsRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { PrismaTeamGameSquadRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-squad.repository.js";
 import { PrismaTeamGameScheduleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
 import { createTeamGameNotificationHandler } from "../apps/worker/src/notifications/team-game-notification.js";
@@ -323,4 +324,100 @@ test("Schedule outcome and squad changes notify exactly the affected people", as
     }),
     outbox + 1,
   );
+});
+
+test("Publishing a lineup tells only newly named starters, and delivery re-checks the lineup", async () => {
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const [coach, awayCoach, keep, added] = await Promise.all(
+    Array.from({ length: 4 }, () => db.user.create({ data: {} })),
+  );
+  const [home, away] = await Promise.all(
+    [coach!, awayCoach!].map((owner, index) =>
+      db.team.create({
+        data: {
+          slug: `st-${index}-${suffix}`,
+          name: `Starter ${index}`,
+          createdByUserId: owner.id,
+        },
+      }),
+    ),
+  );
+  const challenge = await db.teamChallenge.create({
+    data: {
+      challengerTeamId: home!.id,
+      challengedTeamId: away!.id,
+      createdByUserId: coach!.id,
+      format: "FIVE_V_FIVE",
+      status: "ACCEPTED",
+    },
+  });
+  const game = await db.teamGame.create({
+    data: {
+      challengeId: challenge.id,
+      format: "FIVE_V_FIVE",
+      homeTeamId: home!.id,
+      awayTeamId: away!.id,
+      status: "CONFIRMED",
+      scheduledAt: new Date(Date.now() + 24 * HOUR),
+    },
+  });
+  const [keepRow, addedRow] = await Promise.all(
+    [keep!, added!].map((user) =>
+      db.teamGameParticipant.create({
+        data: {
+          gameId: game.id,
+          teamId: home!.id,
+          side: "HOME",
+          userId: user.id,
+          source: "GUEST",
+          selectedByUserId: coach!.id,
+        },
+      }),
+    ),
+  );
+  const repo = new PrismaTeamGameTacticsRepository(db);
+  const save = (participantIds: string[], published: boolean) =>
+    repo.saveFormation({
+      gameId: game.id,
+      teamId: home!.id,
+      side: "HOME",
+      userId: coach!.id,
+      formation: {
+        name: "Main",
+        formation: "2-2",
+        matchFormat: "FIVE_V_FIVE",
+        published,
+        slots: participantIds.map((participantId, index) => ({
+          participantId,
+          position: "MID",
+          x: 10 + index,
+          y: 10,
+        })),
+        bench: [],
+      },
+    } as never);
+  const handler = createTeamGameNotificationHandler(db);
+  const deliver = async () => {
+    const events = await db.outboxEvent.findMany({
+      where: { topic: TEAM_GAME_NOTIFICATION_TOPIC, aggregateId: game.id },
+      orderBy: { createdAt: "asc" },
+    });
+    for (const event of events)
+      await handler({ id: event.id, topic: event.topic, payload: event.payload });
+  };
+  const count = (userId: string) =>
+    db.userNotification.count({
+      where: { recipientUserId: userId, type: "TEAM_GAME_FORMATION_STARTER", contextId: game.id },
+    });
+
+  await save([keepRow.id], false); // a draft tells nobody
+  await save([keepRow.id], true);
+  await deliver();
+  assert.equal(await count(keep!.id), 1);
+  await save([keepRow.id, addedRow.id], true); // only the newly named starter hears
+  await deliver();
+  await deliver();
+  assert.equal(await count(keep!.id), 1);
+  assert.equal(await count(added!.id), 1);
+  assert.equal(await count(coach!.id), 0);
 });

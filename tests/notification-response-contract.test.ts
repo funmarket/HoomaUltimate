@@ -62,3 +62,14 @@ test("private Whistle identity is accepted only in the supported action response
     false,
   );
 });
+
+test("every Team notification type is visible in the inbox through one Team-context list", async () => {
+  const { teamContextNotificationTypes, userNotificationTypeSchema } =
+    await import("@hooma/contracts/notifications");
+  const teamTypes = userNotificationTypeSchema.options.filter((type) => type.startsWith("TEAM_"));
+  assert.ok(teamTypes.length > 0);
+  assert.deepEqual(
+    teamTypes.filter((type) => !teamContextNotificationTypes.includes(type)),
+    [],
+  );
+});
