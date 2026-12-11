@@ -1,4 +1,5 @@
 import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
+import { createRidePlannedRouteRouter } from "../../modules/rides/http/ride-planned-route.routes.js";
 import { createRidePickupDirectionsRouter } from "../../modules/rides/http/ride-pickup-directions.routes.js";
 import { createRideDirectionsMemberRouter } from "../../modules/rides/http/ride-directions.routes.js";
 import { createPitchOwnerProfileMemberRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
@@ -182,6 +183,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/rides",
     createRideMeetingPointDirectionsRouter(container.rideMeetingPointDirectionsService),
   );
+  router.use("/rides", createRidePlannedRouteRouter(container.ridePlannedRouteService));
   router.use("/rides", createRideDriverProfileMemberRouter(container.rideDriverProfileService));
   router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
   router.use(

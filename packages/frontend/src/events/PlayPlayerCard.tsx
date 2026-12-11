@@ -29,6 +29,8 @@ type PlayPlayerCardProps = {
   onHire?: (listing: PublicPlayPlayerListing) => void;
   onOpenProfile?: ((username: string) => void) | undefined;
   actionDisabled?: boolean;
+  /** Set only on the signed-in user's own listing: replaces Invite / Offer with Update and Remove. */
+  ownership?: { busy: boolean; onUpdate: () => void; onRemove: () => void } | undefined;
 };
 
 export function PlayPlayerCard({
@@ -37,6 +39,7 @@ export function PlayPlayerCard({
   onHire,
   onOpenProfile,
   actionDisabled = false,
+  ownership,
 }: PlayPlayerCardProps) {
   const { transport } = useHoomaFrontend();
   const presentation = listing.presentation;
@@ -98,14 +101,34 @@ export function PlayPlayerCard({
         </a>
       )}
 
-      <button
-        className={`play-player-card__action play-player-card__action--${lookingForGame ? "invite" : "offer"}`}
-        type="button"
-        disabled={actionDisabled}
-        onClick={() => (lookingForGame ? onInvite?.(listing) : onHire?.(listing))}
-      >
-        {lookingForGame ? "Invite" : "Offer a spot"}
-      </button>
+      {ownership ? (
+        <div className="play-player-card__own-actions">
+          <button
+            className="play-player-card__action play-player-card__action--update"
+            type="button"
+            onClick={ownership.onUpdate}
+          >
+            Update
+          </button>
+          <button
+            className="play-player-card__action play-player-card__action--remove"
+            type="button"
+            disabled={ownership.busy}
+            onClick={ownership.onRemove}
+          >
+            Remove
+          </button>
+        </div>
+      ) : (
+        <button
+          className={`play-player-card__action play-player-card__action--${lookingForGame ? "invite" : "offer"}`}
+          type="button"
+          disabled={actionDisabled}
+          onClick={() => (lookingForGame ? onInvite?.(listing) : onHire?.(listing))}
+        >
+          {lookingForGame ? "Invite" : "Offer a spot"}
+        </button>
+      )}
 
       <div className="play-player-card__facts">
         <span className="play-player-card__attendance">
