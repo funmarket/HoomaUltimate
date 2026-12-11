@@ -6,6 +6,10 @@ import type {
   PlatformAdminApi,
 } from "@hooma/frontend";
 import type { PageBannerPlacementId } from "@hooma/contracts/page-banner";
+import { Link } from "react-router-dom";
+import { AdminIcon } from "./AdminIcons";
+import { CONTROL_ROOM_LINK_STATE } from "./ControlRoomShell";
+import { controlRoomPath } from "./controlRoomTools";
 import "./page-banner-manager.css";
 
 const placementLabels: Readonly<Record<string, string>> = {
@@ -77,7 +81,26 @@ function slideSummary(slide: PageBannerAdminSlide): string {
   return `${mode} · ${click} · ${slide.enabled ? "On" : "Off"}`;
 }
 
-export function PageBannerManager({ adminApi }: { readonly adminApi: PlatformAdminApi }) {
+export function pageBannerPlacementLabel(placementId: string): string {
+  return placementLabels[placementId] ?? placementId;
+}
+
+function slideCountLabel(placement: PageBannerAdminPlacement): string {
+  const count = placement.slides.length;
+  return `${count}/3 slide${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * Banner Admin. Without a placement it lists compact placement cards; with one it shows only
+ * that placement's existing controls. Both modes share one load and the same PageBanner API.
+ */
+export function PageBannerManager({
+  adminApi,
+  placementId = null,
+}: {
+  readonly adminApi: PlatformAdminApi;
+  readonly placementId?: string | null;
+}) {
   const [placements, setPlacements] = useState<readonly PageBannerAdminPlacement[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -102,6 +125,16 @@ export function PageBannerManager({ adminApi }: { readonly adminApi: PlatformAdm
   useEffect(() => {
     void load();
   }, [adminApi]);
+
+  // Opening another placement (or returning to the list) starts from a clean slate: an open
+  // editor, a pending deletion or feedback never follows the admin to a different page's banner.
+  useEffect(() => {
+    setEditor(null);
+    setDeletingSlide(null);
+    setDeleteReason("");
+    setMessage("");
+    setError("");
+  }, [placementId]);
 
   async function togglePlacement(placement: PageBannerAdminPlacement) {
     if (savingPlacement) return;
@@ -239,257 +272,280 @@ export function PageBannerManager({ adminApi }: { readonly adminApi: PlatformAdm
     }
   }
 
+  function renderPlacement(placement: PageBannerAdminPlacement) {
+    return (
+      <article className="page-banner-placement">
+        <div className="page-banner-placement-heading">
+          <div>
+            <p className="muted">
+              Top of the {pageBannerPlacementLabel(placement.id)} page · {placement.slides.length}/3
+              stored slides
+            </p>
+          </div>
+          <button
+            className={placement.enabled ? "admin-primary-action" : "admin-ghost-action"}
+            type="button"
+            aria-pressed={placement.enabled}
+            disabled={savingPlacement === placement.id}
+            onClick={() => void togglePlacement(placement)}
+          >
+            {placement.enabled ? "On" : "Off"}
+          </button>
+        </div>
+        <div className="page-banner-slide-list">
+          {placement.slides.length ? (
+            placement.slides.map((slide, index) => (
+              <div className="page-banner-slide" key={slide.id}>
+                <div>
+                  <strong>Slide {index + 1}</strong>
+                  <span>{slideSummary(slide)}</span>
+                  {slide.destinationUrl ? (
+                    <small>
+                      {slide.destinationKind}: {slide.destinationUrl}
+                    </small>
+                  ) : null}
+                </div>
+                <div className="page-banner-slide-actions">
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => void reorder(placement, index, -1)}
+                    disabled={index === 0 || savingPlacement === placement.id}
+                    aria-label={`Move slide ${index + 1} up`}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => void reorder(placement, index, 1)}
+                    disabled={
+                      index === placement.slides.length - 1 || savingPlacement === placement.id
+                    }
+                    aria-label={`Move slide ${index + 1} down`}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => editSlide(slide)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => void toggleSlide(slide)}
+                    disabled={savingPlacement === placement.id}
+                  >
+                    {slide.enabled ? "Disable" : "Enable"}
+                  </button>
+                  <button
+                    className="admin-danger-action"
+                    type="button"
+                    onClick={() => {
+                      setDeletingSlide(slide);
+                      setDeleteReason("");
+                    }}
+                    disabled={savingPlacement === placement.id}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="admin-empty-state">
+              No stored slides. Add the first banner when artwork is ready.
+            </p>
+          )}
+        </div>
+        {deletingSlide?.placementId === placement.id ? (
+          <form className="page-banner-delete-form" onSubmit={(event) => void deleteSlide(event)}>
+            <label>
+              Moderation reason
+              <textarea
+                value={deleteReason}
+                maxLength={1000}
+                required
+                onChange={(event) => setDeleteReason(event.target.value)}
+                aria-describedby="page-banner-delete-reason-help"
+              />
+            </label>
+            <small id="page-banner-delete-reason-help">
+              Required for the audit record. Maximum 1,000 characters.
+            </small>
+            <div className="page-banner-slide-actions">
+              <button
+                className="admin-ghost-action"
+                type="button"
+                onClick={() => {
+                  setDeletingSlide(null);
+                  setDeleteReason("");
+                }}
+                disabled={savingPlacement === placement.id}
+              >
+                Cancel
+              </button>
+              <button
+                className="admin-danger-action"
+                type="submit"
+                disabled={savingPlacement === placement.id || !deleteReason.trim()}
+              >
+                Confirm deletion
+              </button>
+            </div>
+          </form>
+        ) : null}
+        {placement.slides.length < 3 ? (
+          <button
+            className="admin-primary-action"
+            type="button"
+            onClick={() => setEditor(newEditor(placement.id))}
+          >
+            Add slide
+          </button>
+        ) : null}
+        {editor?.placementId === placement.id ? (
+          <form className="page-banner-editor" onSubmit={(event) => void submitEditor(event)}>
+            <div className="page-banner-editor-heading">
+              <h4>{editor.slideId ? "Edit PageBanner slide" : "Add PageBanner slide"}</h4>
+              <button className="admin-ghost-action" type="button" onClick={() => setEditor(null)}>
+                Cancel
+              </button>
+            </div>
+            <label>
+              Artwork
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) =>
+                  setEditor({ ...editor, file: event.target.files?.[0] ?? null })
+                }
+              />
+            </label>
+            <label className="page-banner-check">
+              <input
+                type="checkbox"
+                checked={editor.enabled}
+                onChange={(event) => setEditor({ ...editor, enabled: event.target.checked })}
+              />{" "}
+              Slide enabled
+            </label>
+            <label className="page-banner-check">
+              <input
+                type="checkbox"
+                checked={editor.isDecorative}
+                onChange={(event) =>
+                  setEditor({
+                    ...editor,
+                    isDecorative: event.target.checked,
+                    altText: event.target.checked ? "" : editor.altText,
+                  })
+                }
+              />{" "}
+              Decorative artwork
+            </label>
+            <label>
+              Alt text{!editor.isDecorative ? " (required)" : " (optional)"}
+              <input
+                value={editor.altText}
+                disabled={editor.isDecorative}
+                onChange={(event) => setEditor({ ...editor, altText: event.target.value })}
+              />
+            </label>
+            <label>
+              Destination URL (leave blank for non-clickable)
+              <input
+                value={editor.destinationUrl}
+                placeholder="/places/... or https://example.com/..."
+                onChange={(event) => setEditor({ ...editor, destinationUrl: event.target.value })}
+              />
+            </label>
+            <label>
+              Destination type
+              <select
+                value={editor.destinationKind}
+                onChange={(event) =>
+                  setEditor({
+                    ...editor,
+                    destinationKind: event.target.value as EditorState["destinationKind"],
+                  })
+                }
+              >
+                <option value="INTERNAL">Internal HOOMA</option>
+                <option value="EXTERNAL">External HTTP(S)</option>
+              </select>
+            </label>
+            <button
+              className="admin-primary-action"
+              type="submit"
+              disabled={savingPlacement === placement.id}
+            >
+              {editor.slideId ? (editor.file ? "Replace artwork" : "Save slide") : "Add slide"}
+            </button>
+          </form>
+        ) : null}
+      </article>
+    );
+  }
+
+  const selectedPlacement = placementId
+    ? (placements.find((placement) => placement.id === placementId) ?? null)
+    : null;
+
   return (
     <section className="admin-panel page-banner-manager" id="page-banners">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">MEDIA CONTROL</p>
-          <h2>PageBanner placements</h2>
-        </div>
-        <span>{placements.length || "—"}</span>
-      </div>
-      <p className="muted">
-        Manage optional top-of-page banners. Turning a placement off preserves its stored slides.
-      </p>
-      {message ? <p className="page-banner-feedback page-banner-success">{message}</p> : null}
-      {error ? <p className="page-banner-feedback page-banner-error">{error}</p> : null}
+      {placementId ? null : (
+        <p className="muted">
+          Choose a page to manage its top banner. Turning a placement off keeps its stored slides.
+        </p>
+      )}
+      {message ? (
+        <p className="page-banner-feedback page-banner-success" role="status">
+          {message}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="page-banner-feedback page-banner-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loadState === "loading" ? <p className="muted">Loading PageBanner placements…</p> : null}
       {loadState === "error" ? (
         <button className="admin-ghost-action" type="button" onClick={() => void load()}>
+          <AdminIcon name="retry" />
           Retry
         </button>
       ) : null}
-      {loadState === "ready" ? (
-        <div className="page-banner-placement-list">
+      {loadState === "ready" && !placementId ? (
+        <ul className="page-banner-placement-cards" aria-label="PageBanner placements">
           {placements.map((placement) => (
-            <article className="page-banner-placement" key={placement.id}>
-              <div className="page-banner-placement-heading">
-                <div>
-                  <p className="eyebrow">{placement.id}</p>
-                  <h3>{placementLabels[placement.id] ?? placement.id} top banner</h3>
-                  <p className="muted">{placement.slides.length}/3 stored slides</p>
-                </div>
-                <button
-                  className={placement.enabled ? "admin-primary-action" : "admin-ghost-action"}
-                  type="button"
-                  disabled={savingPlacement === placement.id}
-                  onClick={() => void togglePlacement(placement)}
+            <li key={placement.id}>
+              <Link
+                className="page-banner-placement-card"
+                to={controlRoomPath(`banners/${placement.id}`)}
+                state={CONTROL_ROOM_LINK_STATE}
+              >
+                <strong>{pageBannerPlacementLabel(placement.id)}</strong>
+                <span
+                  className={`page-banner-state ${placement.enabled ? "page-banner-state-on" : ""}`}
                 >
                   {placement.enabled ? "On" : "Off"}
-                </button>
-              </div>
-              <div className="page-banner-slide-list">
-                {placement.slides.length ? (
-                  placement.slides.map((slide, index) => (
-                    <div className="page-banner-slide" key={slide.id}>
-                      <div>
-                        <strong>Slide {index + 1}</strong>
-                        <span>{slideSummary(slide)}</span>
-                        {slide.destinationUrl ? (
-                          <small>
-                            {slide.destinationKind}: {slide.destinationUrl}
-                          </small>
-                        ) : null}
-                      </div>
-                      <div className="page-banner-slide-actions">
-                        <button
-                          className="admin-ghost-action"
-                          type="button"
-                          onClick={() => void reorder(placement, index, -1)}
-                          disabled={index === 0 || savingPlacement === placement.id}
-                          aria-label={`Move slide ${index + 1} up`}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          className="admin-ghost-action"
-                          type="button"
-                          onClick={() => void reorder(placement, index, 1)}
-                          disabled={
-                            index === placement.slides.length - 1 ||
-                            savingPlacement === placement.id
-                          }
-                          aria-label={`Move slide ${index + 1} down`}
-                        >
-                          ↓
-                        </button>
-                        <button
-                          className="admin-ghost-action"
-                          type="button"
-                          onClick={() => editSlide(slide)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="admin-ghost-action"
-                          type="button"
-                          onClick={() => void toggleSlide(slide)}
-                          disabled={savingPlacement === placement.id}
-                        >
-                          {slide.enabled ? "Disable" : "Enable"}
-                        </button>
-                        <button
-                          className="admin-danger-action"
-                          type="button"
-                          onClick={() => {
-                            setDeletingSlide(slide);
-                            setDeleteReason("");
-                          }}
-                          disabled={savingPlacement === placement.id}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="admin-empty-state">
-                    No stored slides. Add the first banner when artwork is ready.
-                  </p>
-                )}
-              </div>
-              {deletingSlide?.placementId === placement.id ? (
-                <form
-                  className="page-banner-delete-form"
-                  onSubmit={(event) => void deleteSlide(event)}
-                >
-                  <label>
-                    Moderation reason
-                    <textarea
-                      value={deleteReason}
-                      maxLength={1000}
-                      required
-                      onChange={(event) => setDeleteReason(event.target.value)}
-                      aria-describedby="page-banner-delete-reason-help"
-                    />
-                  </label>
-                  <small id="page-banner-delete-reason-help">
-                    Required for the audit record. Maximum 1,000 characters.
-                  </small>
-                  <div className="page-banner-slide-actions">
-                    <button
-                      className="admin-ghost-action"
-                      type="button"
-                      onClick={() => {
-                        setDeletingSlide(null);
-                        setDeleteReason("");
-                      }}
-                      disabled={savingPlacement === placement.id}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      className="admin-danger-action"
-                      type="submit"
-                      disabled={savingPlacement === placement.id || !deleteReason.trim()}
-                    >
-                      Confirm deletion
-                    </button>
-                  </div>
-                </form>
-              ) : null}
-              {placement.slides.length < 3 ? (
-                <button
-                  className="admin-primary-action"
-                  type="button"
-                  onClick={() => setEditor(newEditor(placement.id))}
-                >
-                  Add slide
-                </button>
-              ) : null}
-              {editor?.placementId === placement.id ? (
-                <form className="page-banner-editor" onSubmit={(event) => void submitEditor(event)}>
-                  <div className="page-banner-editor-heading">
-                    <h4>{editor.slideId ? "Edit PageBanner slide" : "Add PageBanner slide"}</h4>
-                    <button
-                      className="admin-ghost-action"
-                      type="button"
-                      onClick={() => setEditor(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                  <label>
-                    Artwork
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(event) =>
-                        setEditor({ ...editor, file: event.target.files?.[0] ?? null })
-                      }
-                    />
-                  </label>
-                  <label className="page-banner-check">
-                    <input
-                      type="checkbox"
-                      checked={editor.enabled}
-                      onChange={(event) => setEditor({ ...editor, enabled: event.target.checked })}
-                    />{" "}
-                    Slide enabled
-                  </label>
-                  <label className="page-banner-check">
-                    <input
-                      type="checkbox"
-                      checked={editor.isDecorative}
-                      onChange={(event) =>
-                        setEditor({
-                          ...editor,
-                          isDecorative: event.target.checked,
-                          altText: event.target.checked ? "" : editor.altText,
-                        })
-                      }
-                    />{" "}
-                    Decorative artwork
-                  </label>
-                  <label>
-                    Alt text{!editor.isDecorative ? " (required)" : " (optional)"}
-                    <input
-                      value={editor.altText}
-                      disabled={editor.isDecorative}
-                      onChange={(event) => setEditor({ ...editor, altText: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Destination URL (leave blank for non-clickable)
-                    <input
-                      value={editor.destinationUrl}
-                      placeholder="/places/... or https://example.com/..."
-                      onChange={(event) =>
-                        setEditor({ ...editor, destinationUrl: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Destination type
-                    <select
-                      value={editor.destinationKind}
-                      onChange={(event) =>
-                        setEditor({
-                          ...editor,
-                          destinationKind: event.target.value as EditorState["destinationKind"],
-                        })
-                      }
-                    >
-                      <option value="INTERNAL">Internal HOOMA</option>
-                      <option value="EXTERNAL">External HTTP(S)</option>
-                    </select>
-                  </label>
-                  <button
-                    className="admin-primary-action"
-                    type="submit"
-                    disabled={savingPlacement === placement.id}
-                  >
-                    {editor.slideId
-                      ? editor.file
-                        ? "Replace artwork"
-                        : "Save slide"
-                      : "Add slide"}
-                  </button>
-                </form>
-              ) : null}
-            </article>
+                </span>
+                <small>{slideCountLabel(placement)}</small>
+                <AdminIcon name="back" className="admin-icon page-banner-card-chevron" />
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
+      ) : null}
+      {loadState === "ready" && placementId && selectedPlacement
+        ? renderPlacement(selectedPlacement)
+        : null}
+      {loadState === "ready" && placementId && !selectedPlacement ? (
+        <p className="admin-empty-state">This PageBanner placement does not exist.</p>
       ) : null}
     </section>
   );

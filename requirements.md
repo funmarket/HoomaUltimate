@@ -1011,6 +1011,8 @@ API namespace:
 /api/v1/admin/*
 ```
 
+The Control Room opens on a phone-first launcher: a short Needs attention list that links to the exact queue, then one card per tool the current authority can use. Each card opens a focused workspace route under `/admin/*` with a Back action, showing only that tool's existing controls. Page Banners opens a placement list and then one placement's slide controls. An unavailable count is shown as unavailable, never as zero.
+
 Approved Admin responsibilities include as the owning domains are implemented:
 
 - Place suggestion moderation;

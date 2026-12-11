@@ -48,7 +48,10 @@ test("Platform Control Room keeps visible module states independent", async () =
   const { ReviewQueues } = await import("../apps/web/src/admin/ReviewQueues");
   const { AccessManagers } = await import("../apps/web/src/admin/AccessManagers");
   const { ManagedEntities } = await import("../apps/web/src/admin/ManagedEntities");
-  const { ControlRoomOverview } = await import("../apps/web/src/admin/ControlRoomOverview");
+  const { PlatformSnapshot } = await import("../apps/web/src/admin/AuditArchive");
+  const { ControlRoomHome } = await import("../apps/web/src/admin/ControlRoomHome");
+  const { controlRoomToolsFor } = await import("../apps/web/src/admin/controlRoomTools");
+  const { MemoryRouter } = await import("react-router-dom");
 
   const placeReview = {
     id: "place-review-1",
@@ -77,8 +80,7 @@ test("Platform Control Room keeps visible module states independent", async () =
           "place-ownership": "error",
           pitch: "loading",
         },
-        showPlaceQueues: true,
-        showPitchQueue: true,
+        visibleQueues: ["places", "place-ownership", "pitch"],
         pendingDecision: null,
         onDecision: () => undefined,
       }),
@@ -139,29 +141,61 @@ test("Platform Control Room keeps visible module states independent", async () =
     assert.ok(entityView.getByText("No active Teams."));
     entityView.unmount();
 
-    const overviewView = render(
-      React.createElement(ControlRoomOverview, {
-        overview: null,
-        overviewState: "loading",
-        attentionItems: [],
-        recentAudit: [],
-        auditState: "error",
-      }),
+    const snapshotView = render(
+      React.createElement(PlatformSnapshot, { overview: null, loadState: "loading" }),
     );
+    assert.ok(snapshotView.getByText("Loading platform totals…"));
+    snapshotView.rerender(
+      React.createElement(PlatformSnapshot, { overview: null, loadState: "error" }),
+    );
+    assert.ok(snapshotView.getByText("Platform totals are unavailable."));
+    snapshotView.unmount();
 
-    assert.ok(overviewView.getByText("Loading platform totals…"));
-    assert.ok(overviewView.getByText("Recent activity is unavailable."));
-    overviewView.rerender(
-      React.createElement(ControlRoomOverview, {
-        overview: null,
-        overviewState: "error",
-        attentionItems: [],
-        recentAudit: [],
-        auditState: "loading",
-      }),
+    // An unavailable or still-loading count never reads as a real zero on the launcher.
+    const home = (states: {
+      places: "loading" | "ready" | "error";
+      pitch: "loading" | "ready" | "error";
+    }) =>
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(ControlRoomHome, {
+          roleLabel: "PLATFORM ADMIN",
+          authority: "Owner authority",
+          tools: controlRoomToolsFor({ isPlatformOwner: true, managerCapabilities: [] }),
+          attentionItems: [
+            {
+              label: "Place reviews",
+              count: 0,
+              state: states.places,
+              path: "reviews/places",
+              toolId: "reviews",
+            },
+            {
+              label: "Pitch reviews",
+              count: 2,
+              state: states.pitch,
+              path: "reviews/pitch",
+              toolId: "reviews",
+            },
+          ],
+        }),
+      );
+    const homeView = render(home({ places: "error", pitch: "loading" }));
+    const unavailable = homeView.getByRole("link", { name: /Place reviews/ });
+    assert.equal(unavailable.getAttribute("href"), "/admin/reviews/places");
+    assert.match(unavailable.textContent ?? "", /Unavailable/);
+    assert.doesNotMatch(unavailable.textContent ?? "", /0/);
+    assert.match(
+      homeView.getByRole("link", { name: /^Reviews/ }).textContent ?? "",
+      /Count unavailable/,
     );
-    assert.ok(overviewView.getByText("Platform totals are unavailable."));
-    assert.ok(overviewView.getByText("Loading recent activity…"));
+    homeView.rerender(home({ places: "ready", pitch: "ready" }));
+    const pitch = homeView.getByRole("link", { name: /Pitch reviews/ });
+    assert.equal(pitch.getAttribute("href"), "/admin/reviews/pitch");
+    assert.match(pitch.textContent ?? "", /2/);
+    assert.equal(homeView.queryByRole("link", { name: /Place reviews/ }), null);
+    assert.match(homeView.getByRole("link", { name: /^Reviews/ }).textContent ?? "", /2 waiting/);
   } finally {
     cleanup();
     dom.window.close();
@@ -204,6 +238,7 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
 
   const originalFetch = globalThis.fetch;
   const requestCounts = new Map<string, number>();
@@ -291,12 +326,35 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
-        React.createElement(AdminApp),
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/admin"] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: "/admin/*",
+              element: React.createElement(AdminApp),
+            }),
+          ),
+        ),
       ),
     );
 
+    // The launcher shows only what helps decide where to tap: the queue counts are read, while
+    // totals, audit, App Managers and Communities/Teams wait for their workspace.
+    await waitFor(() =>
+      assert.match(view.getByRole("link", { name: /Place reviews/ }).textContent ?? "", /2/),
+    );
+    assert.equal(view.queryByText("Ready Place"), null);
+    assert.equal(requestCounts.get("GET /api/v1/admin/overview"), undefined);
+    assert.equal(requestCounts.get("GET /api/v1/admin/audit?limit=100"), undefined);
+    assert.equal(requestCounts.get("GET /api/v1/admin/managers"), undefined);
+    assert.equal(requestCounts.get("GET /api/public/v1/communities"), undefined);
+
+    fireEvent.click(view.getByRole("link", { name: /^Access/ }));
     await waitFor(() => assert.ok(view.getByText("No App Managers have delegated permissions.")));
-    await waitFor(() => assert.ok(view.getByText("Ready Place")));
+    assert.equal(requestCounts.get("GET /api/v1/admin/managers"), 1);
 
     const initialGetCounts = new Map([...requestCounts].filter(([key]) => key.startsWith("GET ")));
 
@@ -315,17 +373,21 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
     await waitFor(() => assert.ok(view.getByText("App Manager permissions saved.")));
     await waitFor(() => assert.equal(requestCounts.get("GET /api/v1/admin/managers"), 2));
     for (const [key, count] of initialGetCounts) {
-      if (
-        key !== "GET /api/v1/admin/managers" &&
-        key !== "GET /api/v1/admin/overview" &&
-        !key.startsWith("GET /api/v1/admin/audit") &&
-        !key.startsWith("GET /api/v1/admin/issues")
-      ) {
+      if (key !== "GET /api/v1/admin/managers" && !key.startsWith("GET /api/v1/admin/issues")) {
         assert.equal(requestCounts.get(key), count, key);
       }
     }
-    assert.equal(requestCounts.get("GET /api/v1/admin/overview"), 2);
-    assert.equal(requestCounts.get("GET /api/v1/admin/audit?limit=100"), 2);
+    // Audit was never opened, so a write does not fetch it in the background.
+    assert.equal(requestCounts.get("GET /api/v1/admin/overview"), undefined);
+    assert.equal(requestCounts.get("GET /api/v1/admin/audit?limit=100"), undefined);
+
+    // Back returns to the launcher (and clears that tool's feedback); Reviews opens a queue.
+    fireEvent.click(view.getByRole("button", { name: "Control Room" }));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "Platform Control Room" })));
+    assert.equal(view.queryByText("App Manager permissions saved."), null);
+    fireEvent.click(view.getByRole("link", { name: /^Reviews/ }));
+    await waitFor(() => assert.ok(view.getByText("Ready Place")));
+    assert.ok(view.getByRole("link", { name: /Places/, current: "page" }));
 
     const beforeDecision = new Map(requestCounts);
     const [approveButton, secondApproveButton] = view.getAllByRole("button", { name: "Approve" });
@@ -348,15 +410,12 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
       if (
         key.startsWith("GET ") &&
         key !== "GET /api/v1/admin/queues/places" &&
-        key !== "GET /api/v1/admin/overview" &&
-        !key.startsWith("GET /api/v1/admin/audit") &&
         !key.startsWith("GET /api/v1/admin/issues")
       ) {
         assert.equal(requestCounts.get(key), count, key);
       }
     }
-    assert.equal(requestCounts.get("GET /api/v1/admin/overview"), 3);
-    assert.equal(requestCounts.get("GET /api/v1/admin/audit?limit=100"), 3);
+    assert.equal(requestCounts.get("GET /api/v1/admin/overview"), undefined);
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();
@@ -483,6 +542,11 @@ test("App Manager capabilities project only their authorized Control Room module
   });
   Object.defineProperty(globalThis, "Element", { value: dom.window.Element, configurable: true });
   Object.defineProperty(globalThis, "Node", { value: dom.window.Node, configurable: true });
+  Object.defineProperty(globalThis, "Event", { value: dom.window.Event, configurable: true });
+  Object.defineProperty(globalThis, "FormData", {
+    value: dom.window.FormData,
+    configurable: true,
+  });
 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", {
@@ -493,6 +557,7 @@ test("App Manager capabilities project only their authorized Control Room module
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
 
   const originalFetch = globalThis.fetch;
   let capability:
@@ -559,56 +624,94 @@ test("App Manager capabilities project only their authorized Control Room module
     return new Response(null, { status: 500 });
   };
 
-  function controlRoom() {
+  function controlRoom(path = "/admin") {
     return React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(AdminApp),
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: [path] },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, { path: "/admin/*", element: React.createElement(AdminApp) }),
+        ),
+      ),
     );
   }
+  const toolNames = (view: ReturnType<typeof render>) =>
+    view
+      .getAllByRole("link")
+      .filter((link) => link.classList.contains("admin-tool-card"))
+      .map((link) => link.querySelector("strong")?.textContent);
 
   try {
     const pitchView = render(controlRoom());
-    await waitFor(() => assert.ok(pitchView.getByText("Pitch business applications")));
-    assert.ok(pitchView.getByText("Pitch Review"));
-    assert.equal(pitchView.queryByText("Place submissions"), null);
-    assert.equal(pitchView.queryByText("Access & Managers"), null);
-    assert.equal(pitchView.queryByText("EA FC Match Evidence"), null);
-    assert.equal(pitchView.queryByText("Audit Archive"), null);
+    await waitFor(() => assert.ok(pitchView.getByText("Pitch Review")));
+    await waitFor(() =>
+      assert.match(pitchView.getByRole("link", { name: /^Reviews/ }).textContent ?? "", /Clear/),
+    );
+    assert.deepEqual(toolNames(pitchView), ["Reviews"]);
     assert.deepEqual(requested.sort(), ["/api/v1/admin/access", "/api/v1/admin/queues/pitch"]);
+    fireEvent.click(pitchView.getByRole("link", { name: /^Reviews/ }));
+    await waitFor(() => assert.ok(pitchView.getByText("Pitch business applications")));
+    assert.equal(pitchView.queryByText("Place submissions"), null);
+    // A single authorized queue needs no queue switcher.
+    assert.equal(pitchView.queryByRole("navigation", { name: "Review queues" }), null);
+    cleanup();
+
+    // A destination outside this manager's authority falls back to the launcher.
+    requested = [];
+    const deniedView = render(controlRoom("/admin/banners/PLAY_TOP"));
+    await waitFor(() =>
+      assert.ok(deniedView.getByRole("heading", { name: "Platform Control Room" })),
+    );
+    assert.equal(deniedView.queryByText("PageBanner placements"), null);
+    assert.equal(requested.includes("/api/v1/admin/page-banners"), false);
     cleanup();
 
     capability = "VIEW_AUDIT";
     requested = [];
     const auditView = render(controlRoom());
-    await waitFor(() => assert.ok(auditView.getAllByText("Audit Archive").length));
-    assert.equal(auditView.queryByText("Pitch business applications"), null);
-    assert.equal(auditView.queryByText("Place submissions"), null);
-    assert.equal(auditView.queryByText("Access & Managers"), null);
+    await waitFor(() => assert.ok(auditView.getByRole("link", { name: /^Audit/ })));
+    assert.deepEqual(toolNames(auditView), ["Action inbox", "Audit"]);
+    await waitFor(() =>
+      assert.deepEqual(requested.sort(), ["/api/v1/admin/access", "/api/v1/admin/issues"]),
+    );
+    fireEvent.click(auditView.getByRole("link", { name: /^Audit/ }));
+    await waitFor(() => assert.ok(auditView.getByText("Audit Archive")));
+    await waitFor(() => assert.ok(auditView.getByText("Users")));
     assert.deepEqual(requested.sort(), [
       "/api/v1/admin/access",
       "/api/v1/admin/audit",
       "/api/v1/admin/issues",
       "/api/v1/admin/overview",
     ]);
+    fireEvent.click(auditView.getByRole("button", { name: "Control Room" }));
+    fireEvent.click(await auditView.findByRole("link", { name: /^Action inbox/ }));
+    await waitFor(() => assert.ok(auditView.getByText("Admin Action Inbox")));
+    assert.ok(auditView.getByText(/Read-only/));
     cleanup();
 
     capability = "MANAGE_ADMIN_ISSUES";
     requested = [];
-    const issuesView = render(controlRoom());
+    const issuesView = render(controlRoom("/admin#admin-action-inbox"));
+    // A saved section anchor from the old single-sheet Control Room opens the same workspace.
     await waitFor(() => assert.ok(issuesView.getByText("Admin Action Inbox")));
+    assert.equal(issuesView.queryByText(/Read-only/), null);
     assert.equal(issuesView.queryByText("Audit Archive"), null);
-    assert.equal(issuesView.queryByText("Pitch business applications"), null);
     assert.deepEqual(requested.sort(), ["/api/v1/admin/access", "/api/v1/admin/issues"]);
     cleanup();
 
     capability = "MANAGE_USERS";
     requested = [];
     const usersView = render(controlRoom());
+    await waitFor(() => assert.ok(usersView.getByRole("link", { name: /^People/ })));
+    assert.deepEqual(toolNames(usersView), ["People"]);
+    // No queue is delegated, so the launcher has no Needs attention area.
+    assert.equal(usersView.queryByRole("heading", { name: "Needs attention" }), null);
+    fireEvent.click(usersView.getByRole("link", { name: /^People/ }));
     await waitFor(() => assert.ok(usersView.getByText("User security administration")));
-    assert.equal(usersView.queryByText("Audit Archive"), null);
-    assert.equal(usersView.queryByText("Pitch business applications"), null);
-    assert.equal(usersView.queryByText("Admin Action Inbox"), null);
     // MANAGE_USERS authorizes search; it must not auto-load the newest accounts on open.
     assert.ok(usersView.getByText("Search for a HOOMA user to review account security."));
     assert.deepEqual(requested.sort(), ["/api/v1/admin/access"]);
@@ -630,6 +733,20 @@ test("App Manager capabilities project only their authorized Control Room module
       usersView.queryByText("Search for a HOOMA user to review account security."),
       null,
     );
+
+    // Leaving People and coming back keeps the search and its results in place.
+    fireEvent.click(usersView.getByRole("button", { name: "Control Room" }));
+    fireEvent.click(await usersView.findByRole("link", { name: /^People/ }));
+    await waitFor(() => assert.ok(usersView.getByText("Alice User")));
+    assert.equal(
+      (
+        usersView.getByPlaceholderText(
+          "Search username, email, Telegram ID, or user id",
+        ) as HTMLInputElement
+      ).value,
+      "alice",
+    );
+    assert.deepEqual(requested.sort(), ["/api/v1/admin/access", "/api/v1/admin/users"]);
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();
@@ -958,144 +1075,119 @@ test("Platform Control Room renders operational admin issues separately from aud
     configurable: true,
   });
   const { cleanup, render } = await import("@testing-library/react");
-  const { ControlRoomOverview } = await import("../apps/web/src/admin/ControlRoomOverview");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { AdminActionInbox } = await import("../apps/web/src/admin/AdminActionInbox");
+  const { AuditArchive, PlatformSnapshot } = await import("../apps/web/src/admin/AuditArchive");
 
   try {
-    const view = render(
-      React.createElement(ControlRoomOverview, {
-        overview: { users: 4, activePlatformAdmins: 1, activeAppManagers: 1, auditEntries: 7 },
-        overviewState: "ready",
-        attentionItems: [],
-        adminIssues: [
-          {
-            id: "issue-outbox-failed",
-            title: "Outbox delivery failed",
-            summary: "A Telegram delivery outbox event failed after retries.",
-            severity: "WARNING",
-            source: "OUTBOX",
-            occurrenceCount: 3,
-            entityType: "OutboxEvent",
-            entityId: "outbox-1",
-            createdAt: "2026-09-16T00:00:00.000Z",
-            updatedAt: "2026-09-16T01:00:00.000Z",
-          },
-        ],
-        adminIssuesState: "ready",
-        recentAudit: [
-          {
-            id: "audit-1",
-            actorUserId: "admin-1",
-            action: "APP_MANAGER_CAPABILITIES_SET",
-            entityType: "User",
-            entityId: "manager-1",
-            createdAt: "2026-09-16T02:00:00.000Z",
-          },
-        ],
-        auditState: "ready",
-      }),
+    const inboxView = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        React.createElement(AdminActionInbox, {
+          issues: [
+            {
+              id: "issue-outbox-failed",
+              title: "Outbox delivery failed",
+              summary: "A Telegram delivery outbox event failed after retries.",
+              severity: "WARNING",
+              source: "OUTBOX",
+              occurrenceCount: 3,
+              entityType: "OutboxEvent",
+              entityId: "outbox-1",
+              createdAt: "2026-09-16T00:00:00.000Z",
+              updatedAt: "2026-09-16T01:00:00.000Z",
+            },
+          ],
+          loadState: "ready",
+          canManageIssues: true,
+          onIssuesChange: () => undefined,
+        }),
+      ),
     );
+    assert.ok(inboxView.getByText("Admin Action Inbox"));
+    assert.ok(inboxView.getByText("Outbox delivery failed"));
+    assert.ok(inboxView.getByText(/3 occurrences/));
+    // Operational issues are not audit evidence: the inbox never renders the audit archive.
+    assert.equal(inboxView.queryByText("Audit Archive"), null);
+    inboxView.unmount();
 
-    assert.ok(view.getByText("Admin Action Inbox"));
-    assert.ok(view.getByText("Outbox delivery failed"));
-    assert.ok(view.getByText(/3 occurrences/));
-    assert.ok(view.getByText("Latest audit evidence"));
-    assert.ok(view.getByText("APP_MANAGER_CAPABILITIES_SET"));
+    const auditView = render(
+      React.createElement(
+        "div",
+        null,
+        React.createElement(PlatformSnapshot, {
+          overview: { users: 4, activePlatformAdmins: 1, activeAppManagers: 1, auditEntries: 7 },
+          loadState: "ready",
+        }),
+        React.createElement(AuditArchive, {
+          entries: [
+            {
+              id: "audit-1",
+              actorUserId: "admin-1",
+              action: "APP_MANAGER_CAPABILITIES_SET",
+              entityType: "User",
+              entityId: "manager-1",
+              createdAt: "2026-09-16T02:00:00.000Z",
+            },
+          ],
+          loadState: "ready",
+          filters: { actor: "", action: "", entityType: "", from: "", to: "" },
+          onFilterChange: () => undefined,
+        }),
+      ),
+    );
+    assert.ok(auditView.getByText("Current platform totals"));
+    assert.ok(auditView.getByText("APP_MANAGER_CAPABILITIES_SET"));
+    assert.equal(auditView.queryByText("Admin Action Inbox"), null);
   } finally {
     cleanup();
     dom.window.close();
   }
 });
 
-test("Platform Control Room navigation renders completed IA with gated active sections", async () => {
-  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/",
-  });
+test("Control Room tools derive from one model gated by the current authority", async () => {
+  const { controlRoomToolsFor, reviewQueuesFor, LEGACY_SECTION_PATHS } =
+    await import("../apps/web/src/admin/controlRoomTools");
+  const ids = (isPlatformOwner: boolean, managerCapabilities: readonly string[]) =>
+    controlRoomToolsFor({
+      isPlatformOwner,
+      managerCapabilities: managerCapabilities as never,
+    }).map((tool) => tool.id);
 
-  Object.defineProperty(globalThis, "window", { value: dom.window, configurable: true });
-  Object.defineProperty(globalThis, "document", { value: dom.window.document, configurable: true });
-  Object.defineProperty(globalThis, "navigator", {
-    value: dom.window.navigator,
-    configurable: true,
-  });
-  Object.defineProperty(globalThis, "HTMLElement", {
-    value: dom.window.HTMLElement,
-    configurable: true,
-  });
-  Object.defineProperty(globalThis, "Element", { value: dom.window.Element, configurable: true });
-  Object.defineProperty(globalThis, "Node", { value: dom.window.Node, configurable: true });
+  assert.deepEqual(ids(true, []), [
+    "inbox",
+    "reviews",
+    "people",
+    "disputes",
+    "communities",
+    "banners",
+    "access",
+    "audit",
+  ]);
+  assert.deepEqual(ids(false, ["MANAGE_USERS"]), ["people"]);
+  assert.deepEqual(ids(false, ["REVIEW_PITCH_APPLICATIONS"]), ["reviews"]);
+  assert.deepEqual(ids(false, ["VIEW_AUDIT"]), ["inbox", "audit"]);
+  assert.deepEqual(ids(false, ["MANAGE_ADMIN_ISSUES"]), ["inbox"]);
+  assert.deepEqual(ids(false, []), []);
+  assert.deepEqual(reviewQueuesFor({ isPlatformOwner: true, managerCapabilities: [] }), [
+    "places",
+    "place-ownership",
+    "pitch",
+  ]);
+  assert.deepEqual(
+    reviewQueuesFor({ isPlatformOwner: false, managerCapabilities: ["REVIEW_PITCH_APPLICATIONS"] }),
+    ["pitch"],
+  );
 
-  const React = await import("react");
-  Object.defineProperty(globalThis, "React", {
-    value: React,
-    writable: true,
-    configurable: true,
-  });
-  const { cleanup, render } = await import("@testing-library/react");
-  const { ControlRoomShell } = await import("../apps/web/src/admin/ControlRoomShell");
-
-  try {
-    const ownerView = render(
-      React.createElement(
-        ControlRoomShell,
-        {
-          isPlatformOwner: true,
-          managerCapabilities: [],
-          canReviewPitch: true,
-          canViewAudit: true,
-          canManageAdminIssues: true,
-          canManageUsers: true,
-          message: "",
-          error: "",
-        },
-        React.createElement("div"),
-      ),
-    );
-
-    for (const group of [
-      "Overview",
-      "Action Inbox",
-      "People",
-      "Moderation",
-      "Communities",
-      "Teams",
-      "Players",
-      "Rides",
-      "Operations",
-      "Access",
-      "Audit Archive",
-    ]) {
-      assert.ok(ownerView.getAllByText(group).length, group);
-    }
-    assert.equal(
-      ownerView.getByRole("link", { name: "User Controls" }).getAttribute("href"),
-      "#user-security",
-    );
-    assert.equal(ownerView.getByText("Coming soon").getAttribute("aria-disabled"), "true");
-    ownerView.unmount();
-
-    const userManagerView = render(
-      React.createElement(
-        ControlRoomShell,
-        {
-          isPlatformOwner: false,
-          managerCapabilities: ["MANAGE_USERS"],
-          canReviewPitch: false,
-          canViewAudit: false,
-          canManageAdminIssues: false,
-          canManageUsers: true,
-          message: "",
-          error: "",
-        },
-        React.createElement("div"),
-      ),
-    );
-
-    assert.ok(userManagerView.getByRole("link", { name: "User Controls" }));
-    assert.equal(userManagerView.queryByRole("link", { name: "Admin Issues" }), null);
-    assert.equal(userManagerView.queryByRole("link", { name: "Audit Archive" }), null);
-    assert.equal(userManagerView.queryByRole("link", { name: "Access & Managers" }), null);
-  } finally {
-    cleanup();
-    dom.window.close();
+  // Every legacy section anchor resolves to an existing tool path.
+  const ownerPaths = new Set(
+    controlRoomToolsFor({ isPlatformOwner: true, managerCapabilities: [] }).map(
+      (tool) => tool.path,
+    ),
+  );
+  for (const [anchor, path] of Object.entries(LEGACY_SECTION_PATHS)) {
+    const tool = path.split("/")[0]!;
+    assert.ok(path === "" || ownerPaths.has(tool), anchor);
   }
 });

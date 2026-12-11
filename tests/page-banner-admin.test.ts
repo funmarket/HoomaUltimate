@@ -46,6 +46,7 @@ test("PageBanner Admin renders the canonical placement and preserves empty state
   });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { PageBannerManager } = await import("../apps/web/src/admin/PageBannerManager");
+  const { MemoryRouter } = await import("react-router-dom");
   const calls: string[] = [];
   const adminApi = {
     pageBanners: {
@@ -60,8 +61,14 @@ test("PageBanner Admin renders the canonical placement and preserves empty state
   } as never;
 
   try {
-    const view = render(React.createElement(PageBannerManager, { adminApi }));
-    await waitFor(() => assert.ok(view.getByText("Home top banner")));
+    const view = render(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(PageBannerManager, { adminApi, placementId: "HOME_TOP" }),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByText(/Top of the Home page/)));
     assert.ok(view.getByText("No stored slides. Add the first banner when artwork is ready."));
     assert.ok(view.getByRole("button", { name: "Off" }));
     fireEvent.click(view.getByRole("button", { name: "Add slide" }));
@@ -86,6 +93,7 @@ test("adding first enabled slide publishes an Off placement", async () => {
   });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { PageBannerManager } = await import("../apps/web/src/admin/PageBannerManager");
+  const { MemoryRouter } = await import("react-router-dom");
   const calls: string[] = [];
   const enabledPlacement = {
     ...placement,
@@ -125,8 +133,14 @@ test("adding first enabled slide publishes an Off placement", async () => {
   } as never;
 
   try {
-    const view = render(React.createElement(PageBannerManager, { adminApi }));
-    await waitFor(() => assert.ok(view.getByText("Home top banner")));
+    const view = render(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(PageBannerManager, { adminApi, placementId: "HOME_TOP" }),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByText(/Top of the Home page/)));
     fireEvent.click(view.getByRole("button", { name: "Add slide" }));
     const file = new dom.window.File(["banner"], "banner.webp", { type: "image/webp" });
     fireEvent.change(view.getByLabelText("Artwork"), { target: { files: [file] } });
@@ -149,6 +163,7 @@ test("PageBanner deletion requires an Admin reason and submits it with the exist
   Object.defineProperty(globalThis, "React", { value: React, configurable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { PageBannerManager } = await import("../apps/web/src/admin/PageBannerManager");
+  const { MemoryRouter } = await import("react-router-dom");
   const slide = {
     id: "slide-1",
     placementId: "HOME_TOP" as const,
@@ -177,7 +192,13 @@ test("PageBanner deletion requires an Admin reason and submits it with the exist
   } as never;
 
   try {
-    const view = render(React.createElement(PageBannerManager, { adminApi }));
+    const view = render(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(PageBannerManager, { adminApi, placementId: "HOME_TOP" }),
+      ),
+    );
     const deleteButton = await view.findByRole("button", { name: "Delete" });
     fireEvent.click(deleteButton);
     const reason = await view.findByLabelText("Moderation reason");
@@ -191,6 +212,46 @@ test("PageBanner deletion requires an Admin reason and submits it with the exist
       slideId: "slide-1",
       input: { reason: "Policy violation" },
     });
+  } finally {
+    cleanup();
+    dom.window.close();
+  }
+});
+
+test("Banner Admin lists compact placement cards that open one placement's existing controls", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+  const { cleanup, render } = await import("@testing-library/react");
+  const { PageBannerManager } = await import("../apps/web/src/admin/PageBannerManager");
+  const { MemoryRouter } = await import("react-router-dom");
+  const slide = {
+    id: "slide-1",
+    placementId: "PLAY_TOP" as const,
+    mediaId: "media-1",
+    sortOrder: 0,
+    enabled: true,
+    isDecorative: true,
+    altText: null,
+    destinationKind: null,
+    destinationUrl: null,
+    variants: [],
+  };
+  const placements = [placement, { id: "PLAY_TOP" as const, enabled: true, slides: [slide] }];
+  const adminApi = { pageBanners: { list: async () => placements } } as never;
+
+  try {
+    const view = render(
+      React.createElement(MemoryRouter, null, React.createElement(PageBannerManager, { adminApi })),
+    );
+    const play = await view.findByRole("link", { name: /Play/ });
+    assert.equal(play.getAttribute("href"), "/admin/banners/PLAY_TOP");
+    assert.match(play.textContent ?? "", /On/);
+    assert.match(play.textContent ?? "", /1\/3 slide\b/);
+    assert.match(view.getByRole("link", { name: /Home/ }).textContent ?? "", /Off.*0\/3 slides/);
+    // The launcher list never shows per-slide controls: those live on the placement screen.
+    assert.equal(view.queryByRole("button", { name: "Add slide" }), null);
+    assert.equal(view.queryByRole("button", { name: "Delete" }), null);
   } finally {
     cleanup();
     dom.window.close();
