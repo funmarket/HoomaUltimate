@@ -8,9 +8,9 @@ import {
 } from "../apps/api/src/modules/rides/application/ride-pickup-directions.service.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
-type Pickup = { label: string; latitude: number; longitude: number } | null;
+type Pickup = { label: string; latitude: number; longitude: number; sharedAt: Date } | null;
 
-const pickup = { label: "Gare", latitude: 36.8, longitude: 10.18 };
+const pickup = { label: "Gare", latitude: 36.8, longitude: 10.18, sharedAt: new Date(1000) };
 const origin = { latitude: 37, longitude: 10 };
 const payload = {
   distanceMeters: 1200,
@@ -98,6 +98,18 @@ test("a share revoked, a Request closed or a pickup changed during the route rel
       shares(moved),
       provider(async () => {
         moved.current = { ...pickup, latitude: 36.9 };
+        return { ok: true, payload };
+      }),
+    ).getDrivingDirections("selected", "r1", origin, signal()),
+    { ok: false, reason: "UNAVAILABLE" },
+  );
+  // Revoked then shared again with identical coordinates: a new grant instant, so the route is discarded.
+  const renewed = { current: pickup as Pickup };
+  assert.deepEqual(
+    await new RidePickupDirectionsService(
+      shares(renewed),
+      provider(async () => {
+        renewed.current = { ...pickup, sharedAt: new Date(2000) };
         return { ok: true, payload };
       }),
     ).getDrivingDirections("selected", "r1", origin, signal()),
