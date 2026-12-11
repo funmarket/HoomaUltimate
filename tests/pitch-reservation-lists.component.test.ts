@@ -159,3 +159,30 @@ test("a page requested for one venue is dropped when the venue changes", async (
     h.env.restore();
   }
 });
+
+test("pagination cannot start against the old list while a refresh is still in progress", async () => {
+  const h = await harness();
+  try {
+    await h.answerRefresh(
+      0,
+      { items: [item("a1")], nextCursor: "c1" },
+      { items: [], nextCursor: null },
+    );
+    await h.testing.waitFor(() => assert.equal(h.hook.result.current.loaded, true));
+    h.hook.rerender({ placeId: "p1", epoch: 1 });
+    await h.testing.waitFor(() => assert.equal(h.calls.length, 4));
+    await h.hook.result.current.loadMore("awaiting");
+    assert.equal(h.calls.length, 4, "no page is requested while the refresh is pending");
+    await h.answerRefresh(
+      2,
+      { items: [item("a1")], nextCursor: "c1" },
+      { items: [], nextCursor: null },
+    );
+    await h.testing.waitFor(() => assert.equal(h.hook.result.current.awaitingHasMore, true));
+    void h.hook.result.current.loadMore("awaiting");
+    await h.testing.waitFor(() => assert.equal(h.calls.length, 5));
+  } finally {
+    h.testing.cleanup();
+    h.env.restore();
+  }
+});

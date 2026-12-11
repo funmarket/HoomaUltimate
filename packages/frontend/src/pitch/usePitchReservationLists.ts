@@ -43,10 +43,14 @@ export function usePitchReservationLists(
   // remembers the value it started under, so a response or failure from before the change is
   // dropped whatever its cursor was.
   const generation = useRef(0);
+  // True from the moment a refresh starts until it settles: the list on screen is then obsolete,
+  // so no page may be requested against it.
+  const refreshing = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
     const started = generation.current;
+    refreshing.current = true;
     setMore(null);
     setMoreFailed(null);
     void Promise.all([
@@ -65,6 +69,9 @@ export function usePitchReservationLists(
       .catch((reason: unknown) => {
         if (generation.current === started)
           setFailed({ placeId, message: protectedError(reason, "Unable to load Pitch bookings") });
+      })
+      .finally(() => {
+        if (generation.current === started) refreshing.current = false;
       });
     return () => {
       generation.current += 1;
@@ -75,7 +82,7 @@ export function usePitchReservationLists(
   const loadMore = useCallback(
     async (view: View) => {
       const base = current?.[view];
-      if (!current || !base?.next || more) return;
+      if (!current || !base?.next || more || refreshing.current) return;
       const started = generation.current;
       setMore(view);
       setMoreFailed(null);
