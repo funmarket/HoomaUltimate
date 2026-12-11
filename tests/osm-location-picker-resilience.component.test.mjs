@@ -252,6 +252,37 @@ test("an empty raster batch disables map selection but preserves GPS, descriptio
   }
 });
 
+test("a style or source error disables map selection but preserves the saved point, then Retry recovers", async () => {
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 35, longitude: 9 },
+      initialLabel: "Saved point",
+      searchLocations: async () => [],
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+
+  try {
+    const failed = maps.at(-1);
+    // An error that is not a tile request is a style/source/WebGL failure.
+    await act(async () => failed.handlers.error(new Error("style failed")));
+    assert.equal(failed.removed, true);
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
+    assert.equal(view.getByLabelText("Location description").value, "Saved point");
+    assert.equal(view.getByText("Confirm location").disabled, false);
+
+    fireEvent.click(view.getByText("Retry map"));
+    assert.notEqual(maps.at(-1), failed);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 35, longitude: 9, label: "Saved point" }]);
+  } finally {
+    cleanup();
+  }
+});
+
 test("private moved points require a fresh explicit description and enforce its length", async () => {
   const committed = [];
   const view = render(
