@@ -55,6 +55,7 @@ export function TeamDisciplinePanel({
 
   return (
     <section className="panel team-matchday" aria-label="Team cards">
+      <p className="eyebrow">DISCIPLINE</p>
       <h3>Team cards</h3>
       <p className="muted">
         Two Yellow Cards in this Team bring a Red Card and a three-day Team Room suspension.
