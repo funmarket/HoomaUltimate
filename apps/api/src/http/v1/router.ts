@@ -15,6 +15,7 @@ import { createTeamMemberRouter } from "../../modules/teams/http/team.routes.js"
 import { createTeamGameListRouter } from "../../modules/teams/http/team-game-list.routes.js";
 import { createTeamGameCheckInRouter } from "../../modules/teams/http/team-game-check-in.routes.js";
 import { createTeamGameLifecycleRouter } from "../../modules/teams/http/team-game-lifecycle.routes.js";
+import { createTeamJoinRequestRouter } from "../../modules/teams/http/team-join-request.routes.js";
 import { createTeamGameGuestRouter } from "../../modules/teams/http/team-game-guest.routes.js";
 import { createTeamGameSquadRouter } from "../../modules/teams/http/team-game-squad.routes.js";
 import { createTeamDisciplineRouter } from "../../modules/teams/http/team-discipline.routes.js";
@@ -133,6 +134,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   router.use("/teams", createTeamDisciplineRouter(container.teamDisciplineService));
   router.use("/teams", createTeamGameSquadRouter(container.teamGameSquadService));
   router.use("/teams", createTeamGameGuestRouter(container.teamGameGuestService));
+  router.use("/teams", createTeamJoinRequestRouter(container.teamJoinRequestService));
   router.use("/teams", createTeamGameLifecycleRouter(container.teamGameLifecycleService));
   router.use("/teams", createTeamGameCheckInRouter(container.teamGameCheckInService));
   router.use("/teams", createTeamGameListRouter(container.teamGameListService));

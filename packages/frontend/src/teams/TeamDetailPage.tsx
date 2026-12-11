@@ -6,6 +6,7 @@ import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import type { ManagedTeam, TeamControlDetail } from "../api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
+import { TeamJoinRequestButton } from "./TeamJoinRequestButton";
 
 function report(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Team error";
@@ -101,6 +102,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
                 Coach Control Room
               </a>
             ) : null}
+            {canManage ? null : <TeamJoinRequestButton teamId={team.id} />}
             <a className="team-profile-action" href="/teams">
               Back to Teams
             </a>
