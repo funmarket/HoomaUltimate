@@ -9,8 +9,20 @@ import {
 } from "../apps/api/src/modules/rides/application/ride-meeting-point-directions.service.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
-type Point = { label: string; latitude: number | null; longitude: number | null };
-const meeting: Point = { label: "Gare", latitude: 36.8, longitude: 10.18 };
+type Point = {
+  id: string;
+  updatedAt: string;
+  label: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+const meeting: Point = {
+  id: "m1",
+  updatedAt: "2026-12-11T10:00:00.000Z",
+  label: "Gare",
+  latitude: 36.8,
+  longitude: 10.18,
+};
 const origin = { latitude: 37, longitude: 10 };
 const payload = {
   distanceMeters: 1200,
@@ -57,7 +69,7 @@ test("the driver and that passenger have the venue; another passenger or partici
   });
   await assert.rejects(
     new RideMeetingPointDirectionsService(
-      reader({ point: { label: "Gare", latitude: null, longitude: null } }),
+      reader({ point: { ...meeting, latitude: null, longitude: null } }),
     ).getVenue("driver", "p1"),
     { code: "RIDE_MEETING_POINT_NOT_AVAILABLE" },
   );
@@ -107,7 +119,19 @@ test("access lost or a changed point during the route releases no route", async 
     await new RideMeetingPointDirectionsService(
       reader(moved),
       provider(async () => {
-        moved.point = { ...meeting, latitude: 36.9 };
+        moved.point = { ...meeting, latitude: 36.9, updatedAt: "2026-12-11T10:05:00.000Z" };
+        return { ok: true, payload };
+      }),
+    ).getDrivingDirections("passenger-1", "p1", origin, signal()),
+    { ok: false, reason: "UNAVAILABLE" },
+  );
+  // A→B→A: the values return to the original but the record was written again.
+  const reverted = { point: meeting as Point | null };
+  assert.deepEqual(
+    await new RideMeetingPointDirectionsService(
+      reader(reverted),
+      provider(async () => {
+        reverted.point = { ...meeting, updatedAt: "2026-12-11T10:06:00.000Z" };
         return { ok: true, payload };
       }),
     ).getDrivingDirections("passenger-1", "p1", origin, signal()),

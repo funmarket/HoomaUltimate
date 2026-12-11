@@ -755,7 +755,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     {driverMeetingPoint.latitude != null &&
                     driverMeetingPoint.longitude != null &&
                     meetingParticipationId ? (
-                      <RideMeetingPointDirections participationId={meetingParticipationId} />
+                      <RideMeetingPointDirections
+                        participationId={meetingParticipationId}
+                        revision={driverMeetingPoint.updatedAt}
+                      />
                     ) : null}
                   </>
                 ) : null}
@@ -853,7 +856,10 @@ function PassengerParticipationPanel({
             }
             route={
               meetingPoint?.latitude != null && meetingPoint.longitude != null ? (
-                <RideMeetingPointDirections participationId={myParticipation.id} />
+                <RideMeetingPointDirections
+                  participationId={myParticipation.id}
+                  revision={meetingPoint.updatedAt}
+                />
               ) : undefined
             }
             whistle={<RideParticipationWhistleBoard participationId={myParticipation.id} />}

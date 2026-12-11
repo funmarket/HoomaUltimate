@@ -21,6 +21,8 @@ type VenueDirectionsProps = {
   ) => Promise<DrivingDirectionsResult>;
   readonly tileFree?: boolean;
   readonly revalidateWhileOpen?: boolean;
+  /** The caller already shows this venue's map; the panel then draws a map only for a calculated route. */
+  readonly previewShown?: boolean;
   readonly onAccessLost?: () => void;
   readonly externalHref?: (venue: DirectionsVenue) => string;
 };
@@ -44,6 +46,7 @@ function VenueDirectionsPanel({
   tileFree,
   externalHref,
   revalidateWhileOpen,
+  previewShown,
   onAccessLost,
 }: VenueDirectionsProps) {
   const { protectedError } = useHoomaFrontend();
@@ -194,7 +197,7 @@ function VenueDirectionsPanel({
         >
           Open venue in OpenStreetMap
         </a>
-      ) : tileFree && !route ? (
+      ) : tileFree && !route && !previewShown ? (
         <p>Meeting-point preview without background tiles.</p>
       ) : null}
       {route ? (
@@ -204,7 +207,7 @@ function VenueDirectionsPanel({
           label={venue.label}
           presentation="lite"
         />
-      ) : (
+      ) : previewShown ? null : (
         <DeferredOsmRasterMap
           {...venue.coordinates}
           label={venue.label}

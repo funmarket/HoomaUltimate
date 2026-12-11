@@ -11,6 +11,8 @@ export type RideMeetingPointReader = {
     viewerUserId: string,
     participationId: string,
   ): Promise<{
+    readonly id: string;
+    readonly updatedAt: string;
     readonly label: string;
     readonly latitude: number | null;
     readonly longitude: number | null;
@@ -33,6 +35,10 @@ export class RideMeetingPointDirectionsService {
 
   /** The meeting point as a venue; the existing forbidden error when this viewer holds no live access. */
   async getVenue(viewerUserId: string, participationId: string): Promise<DirectionsVenue> {
+    return (await this.read(viewerUserId, participationId)).venue;
+  }
+
+  private async read(viewerUserId: string, participationId: string) {
     const point = await this.meetingPoints.getMeetingPoint(viewerUserId, participationId);
     if (point.latitude === null || point.longitude === null) {
       throw new RideError(
@@ -40,12 +46,15 @@ export class RideMeetingPointDirectionsService {
         "Ride meeting point coordinates are not available",
       );
     }
-    return {
+    const venue: DirectionsVenue = {
       coordinates: { latitude: point.latitude, longitude: point.longitude },
       label: point.label,
       address: "",
       routingAvailable: this.drivingRoutes !== undefined,
     };
+    // The record's own identity and last write identify this exact point: any save or recreation,
+    // even one that returns to the earlier values, is told apart after the provider await.
+    return { venue, revision: `${point.id}:${point.updatedAt}` };
   }
 
   async getDrivingDirections(
@@ -54,7 +63,7 @@ export class RideMeetingPointDirectionsService {
     origin: GeographicCoordinates,
     signal: AbortSignal,
   ): Promise<DrivingDirectionsResult> {
-    const venue = await this.getVenue(viewerUserId, participationId);
+    const { venue, revision } = await this.read(viewerUserId, participationId);
     if (!this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
 
     const result = await calculateDrivingRoute(
@@ -67,13 +76,8 @@ export class RideMeetingPointDirectionsService {
     }
 
     // Cancellation, completion or a changed meeting point end this access: re-read after the await.
-    const current = await this.getVenue(viewerUserId, participationId);
-    if (
-      signal.aborted ||
-      current.label !== venue.label ||
-      current.coordinates.latitude !== venue.coordinates.latitude ||
-      current.coordinates.longitude !== venue.coordinates.longitude
-    ) {
+    const current = await this.read(viewerUserId, participationId);
+    if (signal.aborted || current.revision !== revision) {
       return { ok: false, reason: "UNAVAILABLE" };
     }
     return result;
