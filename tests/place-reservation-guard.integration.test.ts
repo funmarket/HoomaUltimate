@@ -80,7 +80,19 @@ async function fixture() {
         ...data,
       },
     });
-  return { owner, place, resource, service, book, db };
+  const cleanup = async () => {
+    const bookers = await db.pitchBooking.findMany({
+      where: { resourceId: resource.id },
+      select: { bookedByUserId: true },
+    });
+    const users = [owner.id, admin.id, customer.id, ...bookers.map((b) => b.bookedByUserId)];
+    await db.pitchBooking.deleteMany({ where: { resourceId: resource.id } });
+    await db.pitchResource.delete({ where: { id: resource.id } });
+    await db.auditLog.deleteMany({ where: { actorUserId: { in: users } } });
+    await db.place.delete({ where: { id: place.id } });
+    await db.user.deleteMany({ where: { id: { in: users } } });
+  };
+  return { owner, place, resource, service, book, cleanup };
 }
 
 const hours = (h: number) => new Date(Date.now() + h * 3_600_000);
@@ -92,65 +104,80 @@ const isReservationConflict = (error: unknown) =>
 
 test("an unended active reservation blocks time-zone change and archive; ended or cancelled ones do not", async () => {
   const f = await fixture();
-  const future = await f.book({ startsAt: hours(24), endsAt: hours(25) });
-  await assert.rejects(
-    f.service.updateVenueLocation(f.owner.id, f.place.id, { ...venue, timezone: "Europe/Paris" }),
-    isReservationConflict,
-  );
-  await assert.rejects(f.service.archive(f.owner.id, f.place.id), isReservationConflict);
-  // Same zone (country-only or unchanged) is not a time-zone change.
-  const same = await f.service.updateVenueLocation(f.owner.id, f.place.id, venue);
-  assert.equal(same.timezone, "Africa/Tunis");
-  assert.equal((await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt, null);
+  try {
+    const future = await f.book({ startsAt: hours(24), endsAt: hours(25) });
+    await assert.rejects(
+      f.service.updateVenueLocation(f.owner.id, f.place.id, { ...venue, timezone: "Europe/Paris" }),
+      isReservationConflict,
+    );
+    await assert.rejects(f.service.archive(f.owner.id, f.place.id), isReservationConflict);
+    // Same zone (country-only or unchanged) is not a time-zone change.
+    const same = await f.service.updateVenueLocation(f.owner.id, f.place.id, venue);
+    assert.equal(same.timezone, "Africa/Tunis");
+    assert.equal(
+      (await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt,
+      null,
+    );
 
-  await db.pitchBooking.update({
-    where: { id: future.id },
-    data: { status: "CANCELLED", cancelledAt: new Date() },
-  });
-  await f.book({ startsAt: hours(-3), endsAt: hours(-2) });
-  const changed = await f.service.updateVenueLocation(f.owner.id, f.place.id, {
-    ...venue,
-    timezone: "Europe/Paris",
-  });
-  assert.equal(changed.timezone, "Europe/Paris");
-  await f.service.archive(f.owner.id, f.place.id);
-  assert.ok((await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt);
+    await db.pitchBooking.update({
+      where: { id: future.id },
+      data: { status: "CANCELLED", cancelledAt: new Date() },
+    });
+    await f.book({ startsAt: hours(-3), endsAt: hours(-2) });
+    const changed = await f.service.updateVenueLocation(f.owner.id, f.place.id, {
+      ...venue,
+      timezone: "Europe/Paris",
+    });
+    assert.equal(changed.timezone, "Europe/Paris");
+    await f.service.archive(f.owner.id, f.place.id);
+    assert.ok((await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt);
+  } finally {
+    await f.cleanup();
+  }
 });
 
 test("archive waits for an in-flight booking and then refuses; a booking after archive sees the archived Place", async () => {
   const f = await fixture();
-  // A booking transaction holds the field lock while it commits a future reservation.
-  const booking = db.$transaction(async (tx) => {
-    await lockPitchResourceRow(tx, f.resource.id);
-    await tx.pitchBooking.create({
-      data: {
-        resourceId: f.resource.id,
-        bookedByUserId: (await tx.user.create({ data: {} })).id,
-        startsAt: hours(48),
-        endsAt: hours(49),
-        durationMinutes: 60,
-        quotedPriceMinor: 0,
-        quotedCurrency: "TND",
-        idempotencyKey: `race-${Date.now()}`,
+  const g = await fixture();
+  try {
+    // A booking transaction holds the field lock while it commits a future reservation.
+    const booking = db.$transaction(async (tx) => {
+      await lockPitchResourceRow(tx, f.resource.id);
+      await tx.pitchBooking.create({
+        data: {
+          resourceId: f.resource.id,
+          bookedByUserId: (await tx.user.create({ data: {} })).id,
+          startsAt: hours(48),
+          endsAt: hours(49),
+          durationMinutes: 60,
+          quotedPriceMinor: 0,
+          quotedCurrency: "TND",
+          idempotencyKey: `race-${Date.now()}`,
+        },
+      });
+      await sleep(400);
+    });
+    await sleep(100);
+    const archive = f.service.archive(f.owner.id, f.place.id);
+    await booking;
+    await assert.rejects(archive, isReservationConflict);
+    assert.equal(
+      (await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt,
+      null,
+    );
+
+    // Reverse order: archive holds the locks first; the late booking reads the archived Place.
+    const archiving = g.service.archive(g.owner.id, g.place.id);
+    await archiving;
+    const row = await db.pitchResource.findFirst({
+      where: {
+        id: g.resource.id,
+        pitchCapability: { place: { moderationStatus: "APPROVED", archivedAt: null } },
       },
     });
-    await sleep(400);
-  });
-  await sleep(100);
-  const archive = f.service.archive(f.owner.id, f.place.id);
-  await booking;
-  await assert.rejects(archive, isReservationConflict);
-  assert.equal((await db.place.findUniqueOrThrow({ where: { id: f.place.id } })).archivedAt, null);
-
-  // Reverse order: archive holds the locks first; the late booking reads the archived Place.
-  const g = await fixture();
-  const archiving = g.service.archive(g.owner.id, g.place.id);
-  await archiving;
-  const row = await db.pitchResource.findFirst({
-    where: {
-      id: g.resource.id,
-      pitchCapability: { place: { moderationStatus: "APPROVED", archivedAt: null } },
-    },
-  });
-  assert.equal(row, null, "booking creation's Place filter excludes the archived venue");
+    assert.equal(row, null, "booking creation's Place filter excludes the archived venue");
+  } finally {
+    await f.cleanup();
+    await g.cleanup();
+  }
 });
