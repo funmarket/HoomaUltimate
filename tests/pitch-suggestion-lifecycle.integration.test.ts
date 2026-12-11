@@ -68,7 +68,6 @@ test("an approved community Pitch allows its verified owner to update it without
         menuItems: [],
         submissionOrigin: "FANHUB",
       },
-      pitch: { hourlyRateMinor: 45_000, currency: "TND" },
     });
     assert.equal(suggested.outcome, "CREATED");
     placeId = suggested.place.id;
@@ -79,15 +78,12 @@ test("an approved community Pitch allows its verified owner to update it without
     });
     assert.ok(pendingCapability);
     assert.equal(pendingCapability.status, "PENDING");
-    assert.equal(pendingCapability.hourlyRateMinor, 45_000);
-    assert.equal(pendingCapability.currency, "TND");
+    assert.equal(pendingCapability.hourlyRateMinor, null, "no venue-wide rate is recorded");
 
     const queueItem = (await pitchModeration.pending(admin.id)).find(
       (item) => item.target === "INITIAL_SUGGESTION" && item.place.id === placeId,
     );
     assert.ok(queueItem);
-    assert.equal(queueItem.hourlyRateMinor, 45_000);
-    assert.equal(queueItem.currency, "TND");
 
     assert.deepEqual(
       await pitchModeration.review(admin.id, "INITIAL_SUGGESTION", pendingCapability.id, {
@@ -112,8 +108,6 @@ test("an approved community Pitch allows its verified owner to update it without
 
     const publicBeforeClaim = await pitchReader.getApproved(placeId);
     assert.equal(publicBeforeClaim.place.id, placeId);
-    assert.equal(publicBeforeClaim.hourlyRateMinor, 45_000);
-    assert.equal(publicBeforeClaim.currency, "TND");
 
     const claim = await places.claimOwnership(claimant.id, placeId, {
       evidence: "Venue lease and management documents are available for App review.",
@@ -141,20 +135,16 @@ test("an approved community Pitch allows its verified owner to update it without
     const beforeOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
       where: { placeId_kind: { placeId, kind: "PITCH" } },
     });
-    const updated = await pitchOwner.updateApprovedProfile(claimant.id, placeId, {
+    const updated = await pitchOwner.updateListingSummary(claimant.id, placeId, {
       summary: "Verified owner manages the community Pitch directly.",
-      hourlyRateMinor: 50_000,
-      currency: "TND",
     });
-    assert.equal(updated.hourlyRateMinor, 50_000);
+    assert.equal(updated.summary, "Verified owner manages the community Pitch directly.");
 
     const finalPublicProfile = await pitchReader.getApproved(placeId);
     assert.equal(
       finalPublicProfile.summary,
       "Verified owner manages the community Pitch directly.",
     );
-    assert.equal(finalPublicProfile.hourlyRateMinor, 50_000);
-    assert.equal(finalPublicProfile.currency, "TND");
     assert.equal(finalPublicProfile.place.phone, "+21671000123");
 
     const afterOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
@@ -175,8 +165,6 @@ test("an approved community Pitch allows its verified owner to update it without
       () =>
         pitchOwner.submitRevision(claimant.id, placeId, {
           summary: "Approved Pitch owners use direct operational saves.",
-          hourlyRateMinor: 60_000,
-          currency: "TND",
         }),
       (error: unknown) =>
         error instanceof Error && "code" in error && error.code === "PITCH_DIRECT_UPDATE_REQUIRED",

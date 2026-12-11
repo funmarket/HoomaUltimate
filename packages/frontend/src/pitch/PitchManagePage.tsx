@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
-import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
@@ -20,16 +19,8 @@ import {
 import { ChevronRightIcon } from "../ui/HoomaIcons";
 import { usePitchAwaitingCount } from "./usePitchAwaitingCount";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
-import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
 import { usePitchOwnerOperations } from "./usePitchOwnerOperations";
-
-function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
-  if (hourlyRateMinor === null || !isCashCurrency(currency)) {
-    return "Pricing unavailable in this historical submission";
-  }
-  return `${formatPitchHourlyRate(hourlyRateMinor, currency)} ${currency} / hour`;
-}
 
 export function PitchManagePage() {
   const { transport, protectedError } = useHoomaFrontend();
@@ -147,7 +138,6 @@ export function PitchManagePage() {
                 {pending ? (
                   <section className="panel pitch-owner-state">
                     <p className="eyebrow">PENDING REVIEW</p>
-                    <strong>{priceLabel(pending.hourlyRateMinor, pending.currency)}</strong>
                     <p>{pending.summary}</p>
                     <p className="muted">
                       Current public Pitch details remain unchanged until approval.
@@ -158,7 +148,6 @@ export function PitchManagePage() {
                 {!pending && rejected ? (
                   <section className="panel pitch-owner-state">
                     <p className="eyebrow">LATEST UPDATE REJECTED</p>
-                    <strong>{priceLabel(rejected.hourlyRateMinor, rejected.currency)}</strong>
                     <p>{rejected.summary}</p>
                     {rejected.reviewNote ? (
                       <p className="muted">App review note: {rejected.reviewNote}</p>

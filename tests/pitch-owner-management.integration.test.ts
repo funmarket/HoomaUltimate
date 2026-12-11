@@ -99,17 +99,15 @@ test("Pitch owner management reads approved pending and latest rejected state", 
     assert.equal(management.place.id, place.id);
     assert.equal(management.place.phone, "+21671000444");
     assert.equal(management.verifiedOwnership, true);
-    assert.equal(management.approvedPitch?.hourlyRateMinor, 50_000);
-    assert.equal(management.approvedPitch?.currency, "TND");
+    assert.ok(management.approvedPitch);
+    assert.equal("hourlyRateMinor" in management.approvedPitch, false);
     assert.equal(management.pendingApplication?.id, pending.id);
-    assert.equal(management.pendingApplication?.hourlyRateMinor, 60_000);
     assert.equal(management.latestRejectedApplication?.id, rejected.id);
-    assert.equal(management.latestRejectedApplication?.hourlyRateMinor, 55_000);
     assert.equal(management.latestRejectedApplication?.reviewNote, "Price could not be verified");
 
     const adminManagement = await pitch.getManagementState(admin.id, place.id);
     assert.equal(adminManagement.verifiedOwnership, false);
-    assert.equal(adminManagement.approvedPitch?.hourlyRateMinor, 50_000);
+    assert.ok(adminManagement.approvedPitch);
 
     await assert.rejects(
       () => pitch.getManagementState(outsider.id, place.id),

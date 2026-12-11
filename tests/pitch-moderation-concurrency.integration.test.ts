@@ -75,13 +75,9 @@ test("Pitch moderation concurrency is database-enforced", async () => {
     const submissions = await Promise.allSettled([
       pitchOwner.submitRevision(owner.id, place.id, {
         summary: "Concurrent rental update A.",
-        hourlyRateMinor: 70_000,
-        currency: "TND",
       }),
       pitchOwner.submitRevision(owner.id, place.id, {
         summary: "Concurrent rental update B.",
-        hourlyRateMinor: 71_000,
-        currency: "TND",
       }),
     ]);
 
@@ -138,7 +134,6 @@ test("Pitch moderation concurrency is database-enforced", async () => {
     assert.ok(reviewedRevision?.reviewedAt);
 
     const publicAfterReview = await pitchReader.getApproved(place.id);
-    assert.equal(publicAfterReview.hourlyRateMinor, reviewedRevision?.hourlyRateMinor);
     assert.equal(publicAfterReview.summary, reviewedRevision?.summary);
 
     assert.equal(

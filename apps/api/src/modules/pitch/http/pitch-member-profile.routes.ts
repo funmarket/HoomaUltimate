@@ -1,7 +1,6 @@
 import type { Router } from "express";
 import {
   pitchApplicationSchema,
-  pitchOperationalProfileUpdateSchema,
   pitchListingSummaryUpdateSchema,
   pitchPlaceSuggestionSchema,
 } from "@hooma/contracts/pitch";
@@ -51,18 +50,6 @@ export function registerPitchProfileRoutes(
     asyncHandler(async (request, response) => {
       response.json(
         await owner.getManagementState(getAuth(request).userId, String(request.params.placeId)),
-      );
-    }),
-  );
-  router.patch(
-    "/:placeId/manage",
-    asyncHandler(async (request, response) => {
-      response.json(
-        await owner.updateApprovedProfile(
-          getAuth(request).userId,
-          String(request.params.placeId),
-          pitchOperationalProfileUpdateSchema.parse(request.body),
-        ),
       );
     }),
   );

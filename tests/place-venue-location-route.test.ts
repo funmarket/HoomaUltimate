@@ -89,7 +89,6 @@ test("venue location contracts: onlyIfUnset needs a full pair, and only owners r
   );
   const base = {
     place: { name: "Pitch", address: "1 Road", submissionOrigin: "OWNER" as const },
-    pitch: { hourlyRateMinor: 1000, currency: "TND" as const },
   };
   const venueLocation = { countryCode: "TN", timezone: "Africa/Tunis" };
   assert.equal(pitchPlaceSuggestionSchema.safeParse({ ...base, venueLocation }).success, true);
