@@ -58,15 +58,28 @@ export interface PitchReservationTimeLabel {
 
 function pitchRange(startsAt: Date, endsAt: Date, timeZone?: string): string {
   const zone = timeZone ? { timeZone } : {};
-  const date = startsAt.toLocaleDateString(undefined, { ...zone, dateStyle: "full" });
-  const start = startsAt.toLocaleTimeString(undefined, { ...zone, timeStyle: "short" });
-  const end = endsAt.toLocaleTimeString(undefined, {
-    ...zone,
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
-  return `${date}, ${start}–${end}`;
+  const day = (date: Date) => date.toLocaleDateString(undefined, { ...zone, dateStyle: "full" });
+  const zoneName = (date: Date) =>
+    new Intl.DateTimeFormat(undefined, { ...zone, timeZoneName: "short" })
+      .formatToParts(date)
+      .find((part) => part.type === "timeZoneName")?.value ?? "";
+  const clock = (date: Date, withZone: boolean) =>
+    date.toLocaleTimeString(undefined, {
+      ...zone,
+      hour: "numeric",
+      minute: "2-digit",
+      ...(withZone ? { timeZoneName: "short" as const } : {}),
+    });
+  // The zone name follows the end time. When a daylight-saving change falls inside the
+  // reservation the two ends are in different offsets, so each end names its own.
+  const startDay = day(startsAt);
+  const endDay = day(endsAt);
+  const shiftsOffset = zoneName(startsAt) !== zoneName(endsAt);
+  const start = clock(startsAt, shiftsOffset);
+  const end = clock(endsAt, true);
+  return startDay === endDay
+    ? `${startDay}, ${start}–${end}`
+    : `${startDay}, ${start} – ${endDay}, ${end}`;
 }
 
 export function pitchReservationTimeLabel(
