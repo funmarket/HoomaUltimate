@@ -10,6 +10,8 @@ export interface TeamDiscoveryCardProps {
   readonly houma?: string | null;
   readonly motto?: string | null;
   readonly playerCount: number;
+  /** Photos of the first active players (no names); the rest show as "+N". */
+  readonly memberPreview?: readonly { readonly photoUrl?: string | null }[];
   readonly challengeHref?: string | null;
 }
 
@@ -22,6 +24,7 @@ export function TeamDiscoveryCard({
   houma,
   motto,
   playerCount,
+  memberPreview = [],
   challengeHref,
 }: TeamDiscoveryCardProps) {
   const teamHref = `/teams/${encodeURIComponent(id)}`;
@@ -58,6 +61,20 @@ export function TeamDiscoveryCard({
           <span>
             <b>{playerCount}</b> {playerCount === 1 ? "player" : "players"}
           </span>
+          {memberPreview.length ? (
+            <span className="team-discovery-stack" aria-hidden="true">
+              {memberPreview.map((member, index) =>
+                member.photoUrl ? (
+                  <img key={index} src={member.photoUrl} alt="" loading="lazy" />
+                ) : (
+                  <i key={index} />
+                ),
+              )}
+              {playerCount > memberPreview.length ? (
+                <b>+{playerCount - memberPreview.length}</b>
+              ) : null}
+            </span>
+          ) : null}
         </p>
         <div className="team-discovery-actions">
           <a data-light-action="view" href={teamHref}>
