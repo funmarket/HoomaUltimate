@@ -54,7 +54,7 @@ export function translate(
   key: string,
   options: TranslateOptions = {},
 ): string {
-  if (engine && language !== "en") return engine.translate(namespace, key, options);
+  if (engine && language !== "en") return engine.translate(namespace, key, options, language);
   const line = englishLine(namespace, key) ?? options.defaultValue ?? key;
   return interpolate(line, options);
 }
@@ -82,27 +82,38 @@ export function applyDocumentLanguage(next: InterfaceLanguage): void {
   root.dataset.hoomaTextDirection = interfaceTextDirection(next);
 }
 
+export type InterfaceLanguageChange = "applied" | "superseded";
+
 /**
  * Switches the interface language. Catalogs load first, then the text swaps in one render; when
- * picks overlap, only the newest one is applied. `explicit` records a person's choice on this
- * device so it outranks Telegram/browser hints.
+ * picks overlap, only the newest one is applied ("superseded" for the rest, including their
+ * failures). A device choice (`explicit`) is recorded only once its language is actually active,
+ * so Telegram/browser hints keep applying until a language has really been chosen. If the newest
+ * pick cannot load, this rejects and the language on screen stays as it was.
  */
 export async function changeInterfaceLanguage(
   next: InterfaceLanguage,
   options: { readonly explicit: boolean },
-): Promise<void> {
-  if (options.explicit) storeLanguageChoice(next);
+): Promise<InterfaceLanguageChange> {
   const request = ++latestRequest;
   if (next !== "en") {
-    engine ??= await import("./engine.js");
-    await engine.activate(next);
+    try {
+      engine ??= await import("./engine.js");
+      await engine.activate(next);
+    } catch (error) {
+      if (request === latestRequest) throw error;
+      return "superseded";
+    }
   }
-  if (request !== latestRequest) return;
+  if (request !== latestRequest) return "superseded";
+  if (options.explicit) storeLanguageChoice(next);
   applyDocumentLanguage(next);
-  if (next === language) return;
-  language = next;
-  revision += 1;
-  for (const listener of [...listeners]) listener();
+  if (next !== language) {
+    language = next;
+    revision += 1;
+    for (const listener of [...listeners]) listener();
+  }
+  return "applied";
 }
 
 let started: Promise<void> | null = null;
@@ -112,7 +123,9 @@ let started: Promise<void> | null = null;
  * English start changes nothing on screen, so it causes no re-render and loads no engine.
  */
 export function startInterfaceLanguage(): Promise<void> {
-  started ??= changeInterfaceLanguage(resolveInitialInterfaceLanguage(), { explicit: false });
+  started ??= changeInterfaceLanguage(resolveInitialInterfaceLanguage(), { explicit: false }).then(
+    () => undefined,
+  );
   return started;
 }
 

@@ -63,8 +63,16 @@ const STARTS_LEFT_TO_RIGHT = /^[\s\p{P}\p{S}\d]*[\p{Script=Latin}]/u;
 const arabicParagraphDirection: PostProcessorModule = {
   type: "postProcessor",
   name: "hoomaArabicParagraph",
-  process(value: string, _key: unknown, _options: unknown, translator: { language?: string }) {
-    return translator.language === "ar" && STARTS_LEFT_TO_RIGHT.test(value)
+  process(
+    value: string,
+    _key: unknown,
+    options: { lng?: string } | undefined,
+    translator: { language?: string },
+  ) {
+    // Text is translated for the language on screen (`lng`), not whichever language the engine last
+    // attempted, so the Arabic rule follows the requested language.
+    const language = options?.lng ?? translator.language;
+    return language === "ar" && STARTS_LEFT_TO_RIGHT.test(value)
       ? `${RIGHT_TO_LEFT_MARK}${value}`
       : value;
   },
@@ -107,16 +115,27 @@ const ready = engine.init({
   interpolation: { escapeValue: false },
 });
 
-/** Loads the language's catalogs; resolves once its text is ready to render. */
+const loaded = (language: InterfaceLanguage) =>
+  INTERFACE_NAMESPACES.every((namespace) => engine.hasResourceBundle(language, namespace));
+
+/**
+ * Loads the language's catalogs; resolves once its text is ready to render. i18next resolves
+ * `changeLanguage` and keeps the language even when a catalog chunk failed to load, and it
+ * remembers that failure so asking again does not retry. A missing catalog is therefore reloaded
+ * once explicitly, and reported when it still is not there.
+ */
 export async function activate(language: InterfaceLanguage): Promise<void> {
   await ready;
   await engine.changeLanguage(language);
+  if (!loaded(language)) await engine.reloadResources(language, [...INTERFACE_NAMESPACES]);
+  if (!loaded(language)) throw new Error(`The ${language} catalogs did not load`);
 }
 
 export function translate(
   namespace: InterfaceNamespace,
   key: string,
   options: TranslateOptions = {},
+  language?: InterfaceLanguage,
 ): string {
-  return engine.t(key, { ...options, ns: namespace });
+  return engine.t(key, { ...options, ns: namespace, ...(language ? { lng: language } : {}) });
 }

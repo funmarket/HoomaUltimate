@@ -8,6 +8,13 @@ registerHooks({
     if (url.endsWith(".css")) {
       return { format: "module", source: "export default {};", shortCircuit: true };
     }
+    // Lets a test make one language's catalog chunks fail to load, as a dropped connection would.
+    if (
+      globalThis.failCatalogLanguage &&
+      url.includes(`/catalogs/${globalThis.failCatalogLanguage}/`)
+    ) {
+      throw new Error("catalog chunk failed to load");
+    }
     return nextLoad(url, context);
   },
 });
@@ -200,4 +207,83 @@ test("account save: an earlier failure never blocks a newer save; only the newes
   assert.equal(await arabic, "saved");
   assert.equal(await save("de"), "failed");
   assert.deepEqual(sent, ["fr", "ar", "de"]);
+});
+
+// prettier-ignore
+test("a language that cannot load changes nothing: banner back, nothing kept or saved, and a later tap loads it", async () => {
+  const dom = installDom(["en-US"]);
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const { render, waitFor, cleanup } = await import("@testing-library/react");
+  const ui = await import("@hooma/ui");
+  const { chooseInterfaceLanguage } = await import("../packages/frontend/src/interface-language.ts");
+
+  const savedLanguages = [];
+  const bannerLocales = [];
+  const api = {
+    pageBanners: { setLocale: (locale) => bannerLocales.push(locale) },
+    identity: { updateInterfaceLanguage: async (input) => { savedLanguages.push(input.language); return input; } },
+  };
+  try {
+    const view = render(React.createElement(ui.HomeGateway, {}));
+    assert.equal(await chooseInterfaceLanguage(api, "fr", { signedIn: true }), "saved");
+    await waitFor(() => assert.ok(view.getByText("Accès rapide")));
+
+    // German cannot load: French stays on screen, banner returns to French, German is not kept or saved.
+    globalThis.failCatalogLanguage = "de";
+    assert.equal(await chooseInterfaceLanguage(api, "de", { signedIn: true }), "unavailable");
+    assert.equal(ui.currentInterfaceLanguage(), "fr");
+    assert.ok(view.getByText("Accès rapide"), "French text is not corrupted by the failed German attempt");
+    assert.equal(document.documentElement.lang, "fr");
+    assert.equal(ui.readStoredLanguageChoice(), "fr");
+    assert.deepEqual(bannerLocales, ["fr", "de", "fr"]);
+    assert.deepEqual(savedLanguages, ["fr"]);
+
+    // The connection is back: tapping German again really loads it, despite the earlier failure.
+    globalThis.failCatalogLanguage = undefined;
+    assert.equal(await chooseInterfaceLanguage(api, "de", { signedIn: true }), "saved");
+    await waitFor(() => assert.ok(view.getByText("Schnellzugriff")));
+    assert.equal(ui.readStoredLanguageChoice(), "de");
+    assert.deepEqual(savedLanguages, ["fr", "de"]);
+  } finally {
+    globalThis.failCatalogLanguage = undefined;
+    cleanup();
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    dom.window.close();
+  }
+});
+
+// prettier-ignore
+test("an older pick that fails after a newer pick was made never touches the banner, device or account", async () => {
+  const dom = installDom(["en-US"]);
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
+  const { render, waitFor, cleanup } = await import("@testing-library/react");
+  const ui = await import("@hooma/ui");
+  const { chooseInterfaceLanguage } = await import("../packages/frontend/src/interface-language.ts");
+
+  const savedLanguages = [];
+  const bannerLocales = [];
+  const api = {
+    pageBanners: { setLocale: (locale) => bannerLocales.push(locale) },
+    identity: { updateInterfaceLanguage: async (input) => { savedLanguages.push(input.language); return input; } },
+  };
+  try {
+    const view = render(React.createElement(ui.HomeGateway, {}));
+    globalThis.failCatalogLanguage = "de";
+    const german = chooseInterfaceLanguage(api, "de", { signedIn: true });
+    const italian = chooseInterfaceLanguage(api, "it", { signedIn: true });
+    assert.equal(await german, "superseded");
+    assert.equal(await italian, "saved");
+    await waitFor(() => assert.ok(view.getByText("Azioni rapide")));
+    assert.deepEqual(bannerLocales, ["de", "it"], "the failed older pick does not move the banner back");
+    assert.deepEqual(savedLanguages, ["it"]);
+    assert.equal(ui.readStoredLanguageChoice(), "it");
+    assert.equal(ui.currentInterfaceLanguage(), "it");
+  } finally {
+    globalThis.failCatalogLanguage = undefined;
+    cleanup();
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    dom.window.close();
+  }
 });

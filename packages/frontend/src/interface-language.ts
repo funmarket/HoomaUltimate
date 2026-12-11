@@ -24,7 +24,9 @@ export function useInterfaceLanguage(): InterfaceLanguage {
   );
 }
 
-export type InterfaceLanguageSaveResult = "device" | "saved" | "failed" | "superseded";
+/** "unavailable": the language could not load, so nothing changed and nothing was saved. */
+export type InterfaceLanguageSaveResult =
+  "device" | "saved" | "failed" | "superseded" | "unavailable";
 
 type AccountLanguageSave = (language: InterfaceLanguage) => Promise<InterfaceLanguageSaveResult>;
 
@@ -79,19 +81,37 @@ function accountSaveFor(identity: Pick<HoomaApi["identity"], "updateInterfaceLan
 }
 
 /**
- * A person picked a language. The page banner and the catalog start at once, and neither waits
- * for the account save, which runs alongside (signed in only). The result reports that save:
- * "failed" means the choice still applies on this device but did not reach the account.
+ * Starts the page banner and the catalog together. If the newest pick cannot load, the banner goes
+ * back to the language on screen; an older pick that was replaced leaves the banner to the newer one.
+ */
+async function activateLanguage(
+  api: Pick<HoomaApi, "pageBanners">,
+  language: InterfaceLanguage,
+): Promise<"applied" | "superseded" | "unavailable"> {
+  api.pageBanners.setLocale(language);
+  try {
+    return await changeInterfaceLanguage(language, { explicit: true });
+  } catch {
+    api.pageBanners.setLocale(currentInterfaceLanguage());
+    return "unavailable";
+  }
+}
+
+/**
+ * A person picked a language. The page banner and the catalog start at once; once the language is
+ * actually active it is kept on this device and, signed in, saved to the account alongside (the
+ * text never waits for that save). A language that did not load, or was replaced by a newer pick,
+ * is neither kept nor saved. The result reports the account save: "failed" means the choice still
+ * applies on this device but did not reach the account.
  */
 export async function chooseInterfaceLanguage(
   api: Pick<HoomaApi, "identity" | "pageBanners">,
   language: InterfaceLanguage,
   options: { readonly signedIn: boolean },
 ): Promise<InterfaceLanguageSaveResult> {
-  api.pageBanners.setLocale(language);
-  const accountSave = options.signedIn ? accountSaveFor(api.identity)(language) : null;
-  await changeInterfaceLanguage(language, { explicit: true });
-  return accountSave ? accountSave : "device";
+  const change = await activateLanguage(api, language);
+  if (change !== "applied") return change;
+  return options.signedIn ? accountSaveFor(api.identity)(language) : "device";
 }
 
 /** The Language row's control for the avatar menu: current language, choose, and a save notice. */
@@ -133,7 +153,6 @@ export function useAccountInterfaceLanguage(
     if (!accountId || applied.current === accountId) return;
     applied.current = accountId;
     if (!saved || saved === currentInterfaceLanguage()) return;
-    api.pageBanners.setLocale(saved);
-    void changeInterfaceLanguage(saved, { explicit: true });
+    void activateLanguage(api, saved);
   }, [accountId, api, saved]);
 }

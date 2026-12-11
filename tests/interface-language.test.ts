@@ -95,3 +95,12 @@ test("English from the light runtime is exactly what the engine renders, so the 
     "Fallback",
   );
 });
+
+test("Arabic paragraph direction follows the requested language, not the engine's last attempt", async () => {
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  await engine.activate("ar");
+  await engine.activate("de"); // the engine's own language is now German
+  const line = { defaultValue: "HOOMA مرحبا" };
+  assert.ok(engine.translate("common", "arabic.direction.probe", line, "ar").startsWith("‏"));
+  assert.equal(engine.translate("common", "arabic.direction.probe", line, "de"), line.defaultValue);
+});
