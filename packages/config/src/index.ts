@@ -55,10 +55,52 @@ const apiEnvironmentSchema = z
     TELEGRAM_CONFIGURE_MENU: booleanEnvironmentSchema,
     TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(86400),
     RIDE_NOMINATIM_BASE_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
+    HOOMA_OSRM_GATEWAY_URL: z.string().url().optional(),
+    HOOMA_OSRM_TOKEN: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{32,256}$/)
+      .optional(),
     PLATFORM_ADMIN_BOOTSTRAP_TELEGRAM_USER_ID: telegramUserIdSchema,
     ...objectStorageShape,
   })
   .superRefine((value, context) => {
+    const hasOsrmGatewayUrl = Boolean(value.HOOMA_OSRM_GATEWAY_URL);
+    const hasOsrmToken = Boolean(value.HOOMA_OSRM_TOKEN);
+    if (hasOsrmGatewayUrl !== hasOsrmToken) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [hasOsrmGatewayUrl ? "HOOMA_OSRM_TOKEN" : "HOOMA_OSRM_GATEWAY_URL"],
+        message: "HOOMA_OSRM_GATEWAY_URL and HOOMA_OSRM_TOKEN must be configured together",
+      });
+    }
+    if (hasOsrmGatewayUrl || hasOsrmToken) {
+      if (value.NODE_ENV === "production") {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["HOOMA_OSRM_GATEWAY_URL"],
+          message: "HOOMA OSRM gateway configuration is local-only",
+        });
+      }
+      if (hasOsrmGatewayUrl) {
+        const gateway = new URL(value.HOOMA_OSRM_GATEWAY_URL!);
+        if (
+          gateway.protocol !== "http:" ||
+          gateway.hostname !== "127.0.0.1" ||
+          !gateway.port ||
+          gateway.username ||
+          gateway.password ||
+          (gateway.pathname !== "/" && gateway.pathname !== "") ||
+          gateway.search ||
+          gateway.hash
+        ) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["HOOMA_OSRM_GATEWAY_URL"],
+            message: "HOOMA OSRM gateway must use the authenticated local loopback endpoint",
+          });
+        }
+      }
+    }
     if (value.NODE_ENV === "production" && !value.RIDE_NOMINATIM_BASE_URL.startsWith("https://")) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

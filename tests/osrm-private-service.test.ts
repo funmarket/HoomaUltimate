@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import type { DrivingRouteRequest } from "../apps/api/src/modules/routing/application/routing-provider.js";
 import { createOsrmGateway } from "../apps/api/src/modules/routing/infrastructure/osrm/gateway.js";
+import { createOsrmGatewayClient } from "../apps/api/src/modules/routing/infrastructure/osrm/osrm-gateway-client.js";
 import {
   readSelection,
   sealGraph,
@@ -124,6 +125,79 @@ test("private gateway denies unauthenticated and wrong-mode calls before routing
     assert.equal(calls, 1);
     ready = false;
     assert.equal((await fetch(base + "/ready", { headers })).status, 503);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test("local API client authenticates to GM52 and translates real route and no-route responses", async () => {
+  const token = "local_test_credential_for_public_fixtures";
+  let available = true;
+  let received: unknown;
+  const server = createOsrmGateway(
+    {
+      async calculate(request) {
+        received = request;
+        return available
+          ? {
+              ok: true,
+              payload: {
+                geometry: { type: "LineString", coordinates },
+                distanceMeters: 5300,
+                durationSeconds: 410,
+              },
+            }
+          : { ok: false, reason: "NO_ROUTE" };
+      },
+    },
+    () => true,
+    token,
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const client = createOsrmGatewayClient(`http://127.0.0.1:${address.port}`, token);
+  try {
+    const route = await client.calculate(input, new AbortController().signal);
+    assert.deepEqual(received, input);
+    assert.equal(route.ok, true);
+    if (!route.ok) assert.fail("expected gateway route");
+    const translated = route.payload as {
+      geometry: unknown;
+      distanceMeters: number;
+      durationSeconds: number;
+      calculatedAt: number;
+    };
+    assert.deepEqual(
+      {
+        geometry: translated.geometry,
+        distanceMeters: translated.distanceMeters,
+        durationSeconds: translated.durationSeconds,
+      },
+      {
+        geometry: { type: "LineString", coordinates },
+        distanceMeters: 5300,
+        durationSeconds: 410,
+      },
+    );
+    assert.ok(Number.isSafeInteger(translated.calculatedAt));
+
+    const unauthorized = createOsrmGatewayClient(
+      `http://127.0.0.1:${address.port}`,
+      "wrong_test_credential_for_public_fixtures",
+    );
+    assert.deepEqual(await unauthorized.calculate(input, new AbortController().signal), {
+      ok: false,
+      reason: "UNAVAILABLE",
+    });
+
+    available = false;
+    assert.deepEqual(await client.calculate(input, new AbortController().signal), {
+      ok: false,
+      reason: "NO_ROUTE",
+    });
   } finally {
     server.close();
     server.closeAllConnections();
