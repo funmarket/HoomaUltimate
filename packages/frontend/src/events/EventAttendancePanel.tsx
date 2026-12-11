@@ -64,7 +64,12 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
     }
   }
 
-  if (!players) return error ? <p className="error">{error}</p> : null;
+  if (!players)
+    return error ? (
+      <div className="play-attendance">
+        <p className="error">{error}</p>
+      </div>
+    ) : null;
   if (players.players.length === 0) return null;
   const windowOpen = players.window.open;
   return (

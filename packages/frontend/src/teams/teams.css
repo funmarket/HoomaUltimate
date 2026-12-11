@@ -266,7 +266,8 @@
 }
 .team-discovery-badge img,
 .team-match-card__badge img,
-.team-manage-header__badge img {
+.team-manage-header__badge img,
+.team-profile-badge img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -274,7 +275,8 @@
 }
 .team-discovery-badge span,
 .team-match-card__badge span,
-.team-manage-header__badge span {
+.team-manage-header__badge span,
+.team-profile-badge span {
   display: grid;
   place-items: center;
   width: 100%;
@@ -351,7 +353,7 @@
 .team-discovery-actions {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
   gap: 10px;
   margin-top: 4px;
 }
@@ -441,64 +443,93 @@
 }
 
 .team-profile-hero {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 26px;
-  border: 1px solid rgba(201, 154, 72, 0.26);
-  border-radius: 24px;
+  display: grid;
+  gap: 14px;
+  align-content: end;
+  min-height: 320px;
+  padding: 16px;
+  border: 1px solid var(--teams-line);
+  border-radius: 20px;
+  background: #0c0d0c;
+  color: var(--hooma-on-artwork);
+  box-shadow: var(--app-elevate);
+}
+.team-profile-hero .team-media-banner.is-fallback {
   background:
-    radial-gradient(circle at 0 0, rgba(201, 154, 72, 0.1), transparent 35%), var(--teams-panel);
+    url("/teams/lineup-stadium.webp") center / cover no-repeat,
+    #0c0d0c;
 }
-.team-profile-copy {
-  min-width: 0;
-  flex: 1;
-}
-.team-profile-hero h1 {
-  color: var(--hooma-on-artwork);
-  font-family: Georgia, serif;
-  font-size: clamp(38px, 7vw, 66px);
-  margin: 4px 0 8px;
-}
-.team-profile-hero p {
-  color: var(--hooma-on-artwork);
-  margin: 0 0 8px;
-}
-.team-profile-hero .eyebrow {
-  color: #f3cf72;
-}
-.team-profile-hero small {
-  color: var(--hooma-on-artwork);
+.team-profile-hero .team-media-banner__overlay {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(0, 0, 0, 0.5) 38%,
+    rgba(0, 0, 0, 0.9) 100%
+  );
 }
 .team-profile-badge {
-  width: 112px;
-  height: 112px;
-  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(201, 154, 72, 0.4);
-  border-radius: 24px;
-  background: #080808;
-  color: #e8c57f;
+  align-self: start;
+  margin-bottom: auto;
   font-family: Georgia, serif;
-  font-size: 32px;
+  font-size: 26px;
   font-weight: 900;
-  overflow: hidden;
 }
-.team-profile-badge img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.team-profile-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.team-profile-hero .team-profile-copy :is(h1, p, span, li) {
+  margin: 0;
+  color: inherit;
+}
+.team-profile-hero .team-profile-copy .eyebrow {
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.team-profile-hero h1 {
+  font-size: clamp(28px, 7vw, 44px);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.team-profile-places {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.team-profile-places li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .team-profile-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
 }
-/* A solid palette surface keeps button labels readable over the team artwork. */
-.team-profile-actions :is(.button, .button.secondary) {
-  background: var(--hooma-palette-surface);
+.team-profile-hero .team-profile-action {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--hooma-on-artwork);
+  font-size: 15px;
+  font-weight: 900;
+  text-align: center;
+  text-decoration: none;
+}
+.team-profile-hero .team-profile-action.is-primary {
+  border-color: var(--hooma-palette-accent);
 }
 .team-profile-grid {
   display: grid;
@@ -631,14 +662,6 @@
     align-items: flex-start;
     flex-direction: column;
   }
-  .team-profile-hero {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .team-profile-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
   .team-profile-grid {
     grid-template-columns: 1fr;
   }
@@ -657,21 +680,6 @@
   .teams-section-heading {
     display: grid;
     align-items: stretch;
-  }
-  .team-profile-hero {
-    display: grid;
-    grid-template-columns: auto 1fr;
-  }
-  .team-profile-actions {
-    grid-column: 1/-1;
-  }
-  .team-profile-badge {
-    width: 76px;
-    height: 76px;
-    border-radius: 18px;
-  }
-  .team-profile-hero h1 {
-    font-size: 38px;
   }
 }
 
