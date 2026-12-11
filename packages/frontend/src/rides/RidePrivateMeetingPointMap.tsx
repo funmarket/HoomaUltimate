@@ -15,6 +15,7 @@ export function RidePrivateMeetingPointMap({
       latitude={meetingPoint.latitude}
       longitude={meetingPoint.longitude}
       label={`Private meeting point: ${meetingPoint.label}`}
+      tileFree
       failureFallback={<p className="osm-map-message">Private map is temporarily unavailable.</p>}
     />
   );
