@@ -45,6 +45,19 @@ export function registerPitchProfileRoutes(
       );
     }),
   );
+  router.patch(
+    "/:placeId/manage",
+    asyncHandler(async (request, response) => {
+      // Legacy compatibility (ADR-073): the retired rate/currency keys are stripped by the schema.
+      response.json(
+        await owner.updateApprovedProfile(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          pitchApplicationSchema.parse(request.body),
+        ),
+      );
+    }),
+  );
   router.get(
     "/:placeId/manage",
     asyncHandler(async (request, response) => {

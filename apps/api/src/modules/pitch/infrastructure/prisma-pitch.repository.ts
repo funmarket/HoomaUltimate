@@ -321,7 +321,7 @@ export class PrismaPitchRepository implements PitchRepository {
       const updated = await tx.placeCapability.update({
         where: { id: current.id },
         data: { summary: input.summary },
-        select: { id: true, summary: true },
+        select: { id: true, summary: true, reviewedAt: true },
       });
       await this.auditWriter.writeInTransaction(
         {
@@ -337,7 +337,12 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
-      return { kind: "UPDATED", summary: updated.summary ?? input.summary };
+      return {
+        kind: "UPDATED",
+        id: updated.id,
+        summary: updated.summary ?? input.summary,
+        approvedAt: updated.reviewedAt?.toISOString() ?? null,
+      };
     });
   }
 

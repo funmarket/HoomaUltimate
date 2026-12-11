@@ -33,7 +33,12 @@ export interface PendingPitchReview {
 }
 
 export type PitchListingSummaryUpdateOutcome =
-  | { readonly kind: "UPDATED"; readonly summary: string }
+  | {
+      readonly kind: "UPDATED";
+      readonly id: string;
+      readonly summary: string;
+      readonly approvedAt: string | null;
+    }
   | { readonly kind: "EDITOR_REQUIRED" }
   | { readonly kind: "APPROVED_PITCH_REQUIRED" }
   | { readonly kind: "REVIEW_PENDING" };

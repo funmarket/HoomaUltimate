@@ -116,4 +116,39 @@ export class PitchOwnerService {
     }
     return { id: application.id, status: application.status };
   }
+
+  /**
+   * Temporary compatibility adapter for the legacy `PATCH /pitch/:placeId/manage`
+   * (ADR-073). It keeps that route's verified-owner gate and its error codes, and
+   * delegates the write to the single listing-summary mutation. The retired
+   * venue-wide rate is never read or written.
+   */
+  async updateApprovedProfile(userId: string, placeId: string, input: PitchApplicationInput) {
+    await this.places.getPublic(placeId);
+    const ownerRequired = () =>
+      new AppError(
+        403,
+        "VERIFIED_PLACE_OWNER_REQUIRED",
+        "Verified Place ownership is required before updating an approved Pitch",
+      );
+    if (!(await this.places.isVerifiedOwner(placeId, userId))) throw ownerRequired();
+
+    const result = await this.repository.updateListingSummary(userId, placeId, input);
+    if (result.kind === "EDITOR_REQUIRED") throw ownerRequired();
+    if (result.kind === "APPROVED_PITCH_REQUIRED") {
+      throw new AppError(
+        409,
+        "APPROVED_PITCH_REQUIRED",
+        "Only an approved Pitch can be updated directly",
+      );
+    }
+    if (result.kind === "REVIEW_PENDING") {
+      throw new AppError(
+        409,
+        "PITCH_REVIEW_PENDING",
+        "Resolve the existing Pitch application before making a direct update",
+      );
+    }
+    return { id: result.id, summary: result.summary, approvedAt: result.approvedAt };
+  }
 }

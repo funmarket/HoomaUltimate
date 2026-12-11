@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { pitchApplicationSchema } from "@hooma/contracts/pitch";
 import type { PlatformAdminAccessPort } from "../apps/api/src/application/platform-admin-access.port.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PlaceService } from "../apps/api/src/modules/places/application/place.service.js";
@@ -141,6 +142,34 @@ test("an approved community Pitch allows its verified owner to update it without
       summary: "Verified owner manages the community Pitch directly.",
     });
     assert.equal(updated.summary, "Verified owner manages the community Pitch directly.");
+
+    // Legacy PATCH /manage compatibility adapter (ADR-073): same single mutation, legacy gates and codes.
+    const legacyBody = pitchApplicationSchema.parse({
+      summary: "Legacy clients still send the retired venue rate.",
+      hourlyRateMinor: 9999,
+      currency: "TND",
+    });
+    assert.deepEqual(Object.keys(legacyBody), ["summary"], "retired rate keys are stripped");
+    const legacy = await pitchOwner.updateApprovedProfile(claimant.id, placeId, legacyBody);
+    assert.equal(legacy.summary, legacyBody.summary);
+    await assert.rejects(
+      () => pitchOwner.updateApprovedProfile(suggester.id, placeId, legacyBody),
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "VERIFIED_PLACE_OWNER_REQUIRED",
+      "the original publisher does not inherit the listing-summary right on the legacy route",
+    );
+    assert.equal(
+      (
+        await db.placeCapability.findUniqueOrThrow({
+          where: { placeId_kind: { placeId, kind: "PITCH" } },
+        })
+      ).hourlyRateMinor,
+      beforeOwnerUpdate.hourlyRateMinor,
+      "the retired venue rate is never written",
+    );
+    await pitchOwner.updateListingSummary(claimant.id, placeId, {
+      summary: "Verified owner manages the community Pitch directly.",
+    });
 
     const finalPublicProfile = await pitchReader.getApproved(placeId);
     assert.equal(
