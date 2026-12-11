@@ -149,9 +149,6 @@ async function fillAndSubmit(page: Awaited<ReturnType<typeof renderPitchAddPage>
   page.fireEvent.change(page.view.getByLabelText("Address *"), {
     target: { value: "1 Stadium Road" },
   });
-  page.fireEvent.change(page.view.getByLabelText("Hourly rental price *"), {
-    target: { value: "50" },
-  });
   const form = page.view.getByRole("button", { name: "Add Pitch" }).closest("form");
   assert.ok(form);
   page.fireEvent.submit(form);
@@ -178,13 +175,8 @@ test("Pitch Add submits through Pitch API and duplicate owner setup uses canonic
       (post.body as { place: { submissionOrigin: string } }).place.submissionOrigin,
       "OWNER",
     );
-    assert.deepEqual(
-      (post.body as { pitch: { hourlyRateMinor: number; currency: string } }).pitch,
-      {
-        hourlyRateMinor: 50_000,
-        currency: "TND",
-      },
-    );
+    assert.equal("pitch" in (post.body as object), false, "no venue-wide rate is submitted");
+    assert.equal(page.view.queryByLabelText("Hourly rental price *"), null);
     assert.equal(
       page.view.getByRole("link", { name: "Claim this Place" }).getAttribute("href"),
       "/places/place-1?claim=1",

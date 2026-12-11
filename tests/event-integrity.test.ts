@@ -36,6 +36,7 @@ function repositoryStub(
   return {
     access: async () => accessRecord,
     canAccessPlay: async () => true,
+    canViewCancelledPlay: async () => true,
     getRsvp: async () => rsvp as never,
   } as unknown as EventRepository;
 }
@@ -46,7 +47,11 @@ function serviceFor(
 ): EventService {
   return new EventService(
     repositoryStub(accessRecord, rsvp),
-    {} as CommunityService,
+    {
+      requireCoach: async () => {
+        throw Object.assign(new Error("Coach required"), { code: "COMMUNITY_COACH_REQUIRED" });
+      },
+    } as unknown as CommunityService,
     {} as PlaceService,
   );
 }
@@ -85,6 +90,7 @@ test("Event participation state uses exact creator identity", async () => {
   const creator = await participationActions("actual-creator", access, null);
 
   assert.equal(manager.isCreator, false);
+  assert.equal(manager.canManage, false);
   assert.equal(manager.canJoin, true);
   assert.equal(manager.canCancelRsvp, false);
   assert.equal(manager.canCheckIn, false);
@@ -92,6 +98,7 @@ test("Event participation state uses exact creator identity", async () => {
   assert.equal(manager.checkInUnavailableReason, "NO_RSVP");
 
   assert.equal(creator.isCreator, true);
+  assert.equal(creator.canManage, true);
   assert.equal(creator.canJoin, false);
   assert.equal(creator.canCancelRsvp, false);
   assert.equal(creator.canCheckIn, false);

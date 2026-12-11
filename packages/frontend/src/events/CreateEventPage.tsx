@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { MeResponse, PlayEventVisibility, WatchEventKind } from "@hooma/contracts";
+import {
+  FOOTBALL_FORMATS,
+  footballFormatLabel,
+  footballFormatSchema,
+  type MeResponse,
+  type PlayEventVisibility,
+  type WatchEventKind,
+} from "@hooma/contracts";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -8,6 +15,7 @@ import { GameLocationPicker } from "../game-location/GameLocationPicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
+import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { playEventPrefillFromSearch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
@@ -96,6 +104,7 @@ export function CreateEventPage() {
       const created = await eventApi.create({
         communityId: null,
         placeId: value.placeId,
+        repeatWeeks: 0,
         type: "WATCH",
         title: value.title,
         description: value.description,
@@ -223,16 +232,19 @@ export function CreateEventPage() {
         waitlistEnabled: true,
         entryFeeMinor: 0,
         currency: "TND",
-        communityId: String(data.get("communityId")),
+        communityId: String(data.get("communityId") || "") || null,
         placeId,
+        pitchBookingId: playPrefill.pitchBookingId || null,
+        repeatWeeks: playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0),
         type: "PLAY",
         venueName,
         address,
         play: {
           pitchType: String(data.get("pitchType")) as "FIVE_A_SIDE",
           skillLevel: String(data.get("skillLevel")) as "MIXED",
-          format: String(data.get("format")) as "FIVE_V_FIVE",
+          format: footballFormatSchema.parse(data.get("format")),
           visibility: String(data.get("visibility")) as PlayEventVisibility,
+          reconfirmationEnabled: data.get("reconfirmation") === "on",
         },
         watch: null,
       });
@@ -297,7 +309,7 @@ export function CreateEventPage() {
       <section>
         <p className="eyebrow">PLAY</p>
         <h2>Create a game</h2>
-        {!communities.length ? (
+        {!communities.length && !playPrefill.pitchBookingId ? (
           <p className="status">
             You need Founder or Coach authority in a HOOMA community to create a community game.
           </p>
@@ -305,7 +317,14 @@ export function CreateEventPage() {
           <form className="event-form panel" onSubmit={submitPlay}>
             <label>
               HOOMA community
-              <select name="communityId" required>
+              <select
+                name="communityId"
+                required={!playPrefill.pitchBookingId}
+                defaultValue={playPrefill.communityId || undefined}
+              >
+                {playPrefill.pitchBookingId ? (
+                  <option value="">No community — just my reservation</option>
+                ) : null}
                 {communities.map((community) => (
                   <option value={community.id} key={community.id}>
                     {community.name}
@@ -315,11 +334,11 @@ export function CreateEventPage() {
             </label>
             <label>
               Game title
-              <input name="title" required />
+              <input name="title" required defaultValue={playPrefill.title} />
             </label>
             <label>
               Description
-              <textarea name="description" rows={4} />
+              <textarea name="description" rows={4} defaultValue={playPrefill.description} />
             </label>
             <div className="form-grid">
               <label>
@@ -345,21 +364,29 @@ export function CreateEventPage() {
             <div className="form-grid">
               <label>
                 Capacity
-                <input name="capacity" type="number" min="1" max="1000" />
+                <input
+                  name="capacity"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  defaultValue={playPrefill.capacity}
+                />
               </label>
               <label>
                 Format
-                <select name="format" defaultValue="FIVE_V_FIVE">
-                  <option value="FIVE_V_FIVE">5 v 5</option>
-                  <option value="SEVEN_V_SEVEN">7 v 7</option>
-                  <option value="ELEVEN_V_ELEVEN">11 v 11</option>
+                <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
+                  {FOOTBALL_FORMATS.map((option) => (
+                    <option key={option} value={option}>
+                      {footballFormatLabel(option)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
             <div className="form-grid">
               <label>
                 Pitch type
-                <select name="pitchType" defaultValue="FIVE_A_SIDE">
+                <select name="pitchType" defaultValue={playPrefill.pitchType || "FIVE_A_SIDE"}>
                   <option value="FIVE_A_SIDE">5-a-side</option>
                   <option value="SEVEN_A_SIDE">7-a-side</option>
                   <option value="ELEVEN_A_SIDE">11-a-side</option>
@@ -370,7 +397,7 @@ export function CreateEventPage() {
               </label>
               <label>
                 Skill level
-                <select name="skillLevel" defaultValue="MIXED">
+                <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
                   <option value="MIXED">Mixed</option>
                   <option value="BEGINNER">Beginner</option>
                   <option value="INTERMEDIATE">Intermediate</option>
@@ -378,7 +405,24 @@ export function CreateEventPage() {
                 </select>
               </label>
             </div>
-            <PlayVisibilityField />
+            <PlayVisibilityField
+              defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
+            />
+            <PlayReconfirmationField />
+            {playPrefill.pitchBookingId ? null : (
+              <label>
+                Repeat
+                <select name="repeatWeeks" defaultValue="0">
+                  <option value="0">Just this game</option>
+                  <option value="3">Every week, 4 games in total</option>
+                  <option value="7">Every week, 8 games in total</option>
+                  <option value="11">Every week, 12 games in total</option>
+                </select>
+                <small className="muted">
+                  Each week is its own game at the same local time, with its own players and spots.
+                </small>
+              </label>
+            )}
             <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">
               Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into

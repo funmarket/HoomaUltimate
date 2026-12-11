@@ -120,6 +120,10 @@
       "types": "./src/team-offers.ts",
       "default": "./dist/team-offers.js"
     },
+    "./team-join-requests": {
+      "types": "./src/team-join-requests.ts",
+      "default": "./dist/team-join-requests.js"
+    },
     "./help-taxonomy": {
       "types": "./src/help-taxonomy.ts",
       "default": "./dist/help-taxonomy.js"
@@ -132,9 +136,17 @@
       "types": "./src/whistle.ts",
       "default": "./dist/whistle.js"
     },
+    "./notifications": {
+      "types": "./src/notifications.ts",
+      "default": "./dist/notifications.js"
+    },
     "./moderation-notification": {
       "types": "./src/moderation-notification.ts",
       "default": "./dist/moderation-notification.js"
+    },
+    "./team-games": {
+      "types": "./src/team-games.ts",
+      "default": "./dist/team-games.js"
     }
   }
 }

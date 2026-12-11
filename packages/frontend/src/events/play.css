@@ -916,3 +916,115 @@ button.play-event-primary-action:focus-visible,
     width: 72px;
   }
 }
+
+.play-attendance {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+}
+.play-attendance h3 {
+  margin: 0;
+  color: var(--hooma-palette-text);
+}
+.play-attendance p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.play-attendance ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.play-attendance li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+.play-attendance li > span:first-child {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+.play-attendance li > span:nth-child(2) {
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+}
+.play-attendance button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font-weight: 800;
+}
+.play-attendance button:disabled {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  cursor: not-allowed;
+}
+
+.play-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.play-share button,
+.play-again-link {
+  flex: 1 1 160px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font-weight: 800;
+}
+.play-share p {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+}
+.play-shared-game {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+}
+.play-shared-game__card {
+  display: grid;
+  gap: 10px;
+}
+.play-shared-game__card h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.play-shared-game__card .play-event-primary-action {
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  text-decoration: none;
+}
+.play-shared-game__state {
+  margin: 0;
+  font-weight: 800;
+}

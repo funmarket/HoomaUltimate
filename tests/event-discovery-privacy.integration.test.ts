@@ -194,8 +194,10 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.ok(discoveredListing);
     assert.equal("eventId" in discoveredListing, false);
     assert.deepEqual(Object.keys(discoveredListing).sort(), [
+      "attendance",
       "id",
       "lookingFor",
+      "pitchYellowCard",
       "presentation",
       "updatedAt",
     ]);

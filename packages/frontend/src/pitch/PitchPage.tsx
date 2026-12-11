@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
-import { createBrowserDeviceLocation } from "../maps/device/browser-device-location";
+import { createDeviceLocation } from "../maps/device/create-device-location";
 import {
   createDeviceLocationSession,
   type DeviceLocationSession,
@@ -26,6 +26,16 @@ import { usePitchReservation } from "./usePitchReservation";
 import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
 
 type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
+
+const SOURCE_TABS: readonly {
+  readonly source: PitchSource;
+  readonly label: string;
+  readonly accessibleName: string;
+}[] = [
+  { source: "OWNER", label: "By Owner", accessibleName: "By Owner" },
+  { source: "FANHUB", label: "FanHub", accessibleName: "FanHub" },
+  { source: "LEGACY", label: "Pending", accessibleName: "Source pending" },
+];
 
 export function PitchPage() {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
@@ -103,7 +113,7 @@ export function PitchPage() {
     locationAbort.current?.abort();
     deviceSession.current?.dispose();
     const controller = new AbortController();
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     locationAbort.current = controller;
     deviceSession.current = session;
     setNearbyPending(true);
@@ -210,20 +220,25 @@ export function PitchPage() {
           />
           <div className="pitch-search-nearby">
             <div className="pitch-search-actions">
-              <button type="button" onClick={() => void searchNearby()} disabled={nearbyPending}>
+              <button
+                type="button"
+                onClick={() => void searchNearby()}
+                disabled={nearbyPending}
+                aria-label={nearbyPending ? "Finding your location…" : "Use my current location"}
+                aria-describedby="pitch-nearby-note"
+              >
                 <CrosshairIcon size={20} />
-                <span className="pitch-search-nearby__long">
-                  {nearbyPending ? "Finding your location…" : "Use my current location"}
-                </span>
-                <span className="pitch-search-nearby__short" aria-hidden="true">
-                  {nearbyPending ? "Finding…" : "Near me"}
-                </span>
+                <span aria-hidden="true">{nearbyPending ? "Finding…" : "Near me"}</span>
               </button>
               <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
                 My bookings
               </Link>
+              <a className="pitch-add-action" href="/pitch/new">
+                <span aria-hidden="true">+</span>
+                Add a Pitch
+              </a>
             </div>
-            <p className="muted">
+            <p id="pitch-nearby-note" className="pitch-search-nearby__note">
               Uses one fresh location for this search; it is not saved to your profile.
             </p>
             {nearbyLocation ? (
@@ -303,49 +318,23 @@ export function PitchPage() {
         </div>
       ) : null}
 
-      <div className="hooma-lane--content">
-        <a className="pitch-add-action" href="/pitch/new">
-          <span aria-hidden="true">+</span>
-          Add a Pitch
-        </a>
-      </div>
-
       <div className="hooma-lane--nav">
         <div className="pitch-source-tabs" role="tablist" aria-label="Pitch source">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSource === "OWNER"}
-            className={activeSource === "OWNER" ? "pitch-source-tab is-active" : "pitch-source-tab"}
-            onClick={() => setActiveSource("OWNER")}
-          >
-            <span>By Owner</span>
-            <small>{grouped.OWNER.length}</small>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSource === "FANHUB"}
-            className={
-              activeSource === "FANHUB" ? "pitch-source-tab is-active" : "pitch-source-tab"
-            }
-            onClick={() => setActiveSource("FANHUB")}
-          >
-            <span>FanHub</span>
-            <small>{grouped.FANHUB.length}</small>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSource === "LEGACY"}
-            className={
-              activeSource === "LEGACY" ? "pitch-source-tab is-active" : "pitch-source-tab"
-            }
-            onClick={() => setActiveSource("LEGACY")}
-          >
-            <span>Source pending</span>
-            <small>{grouped.LEGACY.length}</small>
-          </button>
+          {SOURCE_TABS.map(({ source, label, accessibleName }) => (
+            <button
+              key={source}
+              type="button"
+              role="tab"
+              aria-selected={activeSource === source}
+              aria-label={`${accessibleName}, ${grouped[source].length}`}
+              className={
+                activeSource === source ? "pitch-source-tab is-active" : "pitch-source-tab"
+              }
+              onClick={() => setActiveSource(source)}
+            >
+              {label} · {grouped[source].length}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -388,6 +377,9 @@ export function PitchPage() {
             placePhone={reservationFlow.placePhone}
             paymentMethod={reservationFlow.paymentMethod}
             onPaymentMethodChange={reservationFlow.setPaymentMethod}
+            callbackPhone={reservationFlow.callbackPhone}
+            onCallbackPhoneChange={reservationFlow.setCallbackPhone}
+            noShowWarning={reservationFlow.noShowWarning}
             onConfirm={(method) => void reservationFlow.confirm(method)}
             onClose={reservationFlow.close}
             confirming={

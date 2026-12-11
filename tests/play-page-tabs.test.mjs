@@ -41,7 +41,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
     /\{activeView === "mine" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section play-mine" aria-labelledby="mine-title">/s,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
-  assert.match(router, /path="\/play" element=\{<PlayPage \/>\}/);
+  assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);
   assert.doesNotMatch(router, /path="\/play\/(?:games|players|requests|mine|open-matches)"/);
 });
 

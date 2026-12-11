@@ -252,7 +252,7 @@ nav a {
 }
 .gateway-card,
 .team-card,
-.profile-links a {
+.profile-links a:not(.hooma-outline-control) {
   border: 1px solid var(--app-outline);
   border-radius: 14px;
   background: var(--app-surface);
@@ -308,7 +308,7 @@ nav a {
   display: grid;
   gap: 10px;
 }
-.profile-links a {
+.profile-links a:not(.hooma-outline-control) {
   display: flex;
   justify-content: space-between;
   gap: 14px;
@@ -475,7 +475,7 @@ nav a {
   }
   .control-room__grid,
   .challenge-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .section-heading {

@@ -47,6 +47,8 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
       format: "FIVE_V_FIVE",
       surfaceType: "ARTIFICIAL_TURF",
       environment: "OUTDOOR",
+      floodlit: true,
+      slotDurationMinutes: 90,
     },
   });
   const access: PlatformAdminAccessPort = {
@@ -100,12 +102,21 @@ test("verified Pitch owners manage resource rates and admins remain view-only", 
           name: "Rate test field",
           amountMinor: 10_500,
           currency: "TND",
+          format: "FIVE_V_FIVE",
+          surfaceType: "ARTIFICIAL_TURF",
+          environment: "OUTDOOR",
+          floodlit: true,
+          slotDurationMinutes: 90,
         },
       ],
       startingRate: { amountMinor: 10_500, currency: "TND" },
     });
     // Field pricing never rewrites the retained legacy venue-wide column (historical data).
-    assert.equal(publicPitch?.hourlyRateMinor, 40_000);
+    assert.equal(
+      (await db.placeCapability.findUniqueOrThrow({ where: { id: resource.pitchCapabilityId } }))
+        .hourlyRateMinor,
+      40_000,
+    );
     await assert.rejects(
       db.pitchResource.update({
         where: { id: resource.id },

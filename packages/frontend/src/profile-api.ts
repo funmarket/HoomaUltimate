@@ -1,4 +1,6 @@
 import type {
+  ProfileVisibility,
+  ProfileVisibilityUpdate,
   ProfileIdentity,
   ProfileResponse,
   ProfileUpdateInput,
@@ -31,6 +33,12 @@ export type CanonicalPublicProfile = {
 export function createProfileApi(transport: HoomaTransport) {
   return {
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
+    visibility: () => request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility"),
+    updateVisibility: (input: ProfileVisibilityUpdate) =>
+      request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
     updateMine: (input: ProfileUpdateInput) =>
       request<ProfileResponse>(transport, "/api/v1/me/profile", {
         method: "PATCH",
@@ -50,14 +58,14 @@ export function createProfileApi(transport: HoomaTransport) {
         transport,
         whistleListPath(`/api/v1/whistles/users/${encodeURIComponent(username)}`, cursor),
       ),
-    sendDirectWhistle: (username: string, body: string) =>
+    sendDirectWhistle: (username: string, body: string, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/users/${encodeURIComponent(username)}`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, notificationId }),
       }),
   };
 }

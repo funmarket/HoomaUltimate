@@ -8,10 +8,22 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
+import {
+  PITCH_ENVIRONMENT_OPTIONS,
+  PITCH_FORMAT_OPTIONS,
+  PITCH_SURFACE_OPTIONS,
+  pitchEnvironmentLabel,
+  pitchFormatLabel,
+  pitchSurfaceLabel,
+} from "./pitch-resource-labels";
 import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 
+/** Which management section this is: all field controls, or only the rate or hours entry. */
+export type PitchResourceView = "fields" | "pricing" | "hours";
+
 type Props = {
+  readonly view?: PitchResourceView;
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
@@ -24,6 +36,18 @@ type Props = {
   readonly onHoursChanged: () => void;
 };
 
+const VIEW_TITLE: Record<PitchResourceView, string> = {
+  fields: "Rentable fields",
+  pricing: "Pricing",
+  hours: "Opening hours",
+};
+const VIEW_HINT: Record<PitchResourceView, string> = {
+  fields:
+    "Each field has its own format, surface and rental duration. Existing fields are not created automatically.",
+  pricing: "Choose a field to set its hourly rate and peak pricing.",
+  hours: "Choose a field to set its weekly opening hours.",
+};
+
 const EMPTY_FORM: PitchResourceCreateInput = {
   name: "",
   format: "FIVE_V_FIVE",
@@ -33,37 +57,8 @@ const EMPTY_FORM: PitchResourceCreateInput = {
   slotDurationMinutes: 60,
 };
 
-const FORMATS = [
-  ["FIVE_V_FIVE", "5 a side"],
-  ["SIX_V_SIX", "6 a side"],
-  ["SEVEN_V_SEVEN", "7 a side"],
-  ["EIGHT_V_EIGHT", "8 a side"],
-  ["NINE_V_NINE", "9 a side"],
-  ["TEN_V_TEN", "10 a side"],
-  ["ELEVEN_V_ELEVEN", "11 a side"],
-] as const;
-
-const SURFACES: readonly [PitchResourceSurfaceType, string][] = [
-  ["ARTIFICIAL_TURF", "Artificial turf"],
-  ["NATURAL_GRASS", "Natural grass"],
-  ["HARD_SURFACE", "Hard surface"],
-  ["OTHER", "Other"],
-];
-
-const ENVIRONMENTS: readonly [PitchResourceEnvironment, string][] = [
-  ["OUTDOOR", "Outdoor"],
-  ["INDOOR", "Indoor"],
-  ["COVERED", "Covered"],
-];
-function formatLabel(value: string): string {
-  return FORMATS.find(([format]) => format === value)?.[1] ?? value;
-}
-
-function optionLabel<T extends string>(options: readonly (readonly [T, string])[], value: T) {
-  return options.find(([key]) => key === value)?.[1] ?? value;
-}
-
 export function PitchResourceManager({
+  view = "fields",
   placeId,
   readOnly,
   venueTimeZoneReady,
@@ -144,12 +139,8 @@ export function PitchResourceManager({
 
   return (
     <section className="panel pitch-resource-manager" aria-labelledby="pitch-resources-title">
-      <p className="eyebrow">RENTABLE FIELDS</p>
-      <h3 id="pitch-resources-title">Pitch resources</h3>
-      <p className="muted">
-        Each field has its own format, surface and rental duration. Existing fields are not created
-        automatically.
-      </p>
+      <h3 id="pitch-resources-title">{VIEW_TITLE[view]}</h3>
+      <p className="muted">{VIEW_HINT[view]}</p>
       {!venueTimeZoneReady ? (
         <p className="status">
           Venue location details are still being set up automatically. Online availability starts
@@ -171,8 +162,8 @@ export function PitchResourceManager({
             <div className="pitch-resource-card__facts">
               <h4>{resource.name}</h4>
               <p>
-                {formatLabel(resource.format)} · {optionLabel(SURFACES, resource.surfaceType)} ·{" "}
-                {optionLabel(ENVIRONMENTS, resource.environment)}
+                {pitchFormatLabel(resource.format)} · {pitchSurfaceLabel(resource.surfaceType)} ·{" "}
+                {pitchEnvironmentLabel(resource.environment)}
               </p>
               <p>
                 {resource.slotDurationMinutes} minute slots ·{" "}
@@ -205,47 +196,41 @@ export function PitchResourceManager({
                       Keep field
                     </button>
                   </div>
-                ) : readOnly ? (
-                  <>
-                    <button type="button" onClick={() => void manageRates(resource)}>
-                      {pricingResourceId === resource.id ? "Close rates" : "View rates"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
-                      }
-                    >
-                      {hoursResourceId === resource.id
-                        ? "Close hours"
-                        : readOnly
-                          ? "View hours"
-                          : "Manage hours"}
-                    </button>
-                  </>
                 ) : (
                   <>
-                    <button type="button" onClick={() => startEditing(resource)}>
-                      Edit field
-                    </button>
-                    <button type="button" onClick={() => void manageRates(resource)}>
-                      {pricingResourceId === resource.id ? "Close rates" : "Manage rates"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
-                      }
-                    >
-                      {hoursResourceId === resource.id
-                        ? "Close hours"
-                        : readOnly
-                          ? "View hours"
-                          : "Manage hours"}
-                    </button>
-                    <button type="button" onClick={() => setArchivingId(resource.id)}>
-                      Archive
-                    </button>
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => startEditing(resource)}>
+                        Edit field
+                      </button>
+                    ) : null}
+                    {view !== "hours" ? (
+                      <button type="button" onClick={() => void manageRates(resource)}>
+                        {pricingResourceId === resource.id
+                          ? "Close rates"
+                          : readOnly
+                            ? "View rates"
+                            : "Manage rates"}
+                      </button>
+                    ) : null}
+                    {view !== "pricing" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
+                        }
+                      >
+                        {hoursResourceId === resource.id
+                          ? "Close hours"
+                          : readOnly
+                            ? "View hours"
+                            : "Manage hours"}
+                      </button>
+                    ) : null}
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => setArchivingId(resource.id)}>
+                        Archive
+                      </button>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -270,7 +255,7 @@ export function PitchResourceManager({
           </article>
         ))}
       </div>
-      {!readOnly ? (
+      {view === "fields" && !readOnly ? (
         <form className="pitch-resource-form" onSubmit={(event) => void save(event)}>
           <h4>{editingId ? "Edit field" : "Add a rentable field"}</h4>
           <label>
@@ -291,7 +276,7 @@ export function PitchResourceManager({
                   setForm({ ...form, format: event.target.value as typeof form.format })
                 }
               >
-                {FORMATS.map(([value, label]) => (
+                {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -306,7 +291,7 @@ export function PitchResourceManager({
                   setForm({ ...form, surfaceType: event.target.value as PitchResourceSurfaceType })
                 }
               >
-                {SURFACES.map(([value, label]) => (
+                {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -321,7 +306,7 @@ export function PitchResourceManager({
                   setForm({ ...form, environment: event.target.value as PitchResourceEnvironment })
                 }
               >
-                {ENVIRONMENTS.map(([value, label]) => (
+                {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

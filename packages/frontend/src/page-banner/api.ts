@@ -1,5 +1,7 @@
 import {
+  PAGE_BANNER_LOCALES,
   PAGE_BANNER_PLACEMENT_IDS,
+  type PageBannerLocale,
   type PageBannerPlacementId,
 } from "@hooma/contracts/page-banner";
 import { request, type HoomaTransport } from "../http";
@@ -10,6 +12,7 @@ import {
   selectArtworkVariant,
   isArtworkFresh,
 } from "./artwork";
+import { detectPageBannerLocale } from "./locale";
 
 export interface PageBannerPublicVariant {
   readonly variant: string;
@@ -37,6 +40,8 @@ export interface PageBannerPublicSlide {
 export interface PageBannerPublicResponse {
   readonly placementId: PageBannerPlacementId;
   readonly enabled: boolean;
+  /** The language set served (requested, else English); null for the current artwork. */
+  readonly locale?: PageBannerLocale | null;
   readonly slides: readonly PageBannerPublicSlide[];
 }
 
@@ -46,6 +51,11 @@ export interface PageBannerPublicReadOptions {
 
 const PUBLIC_READ_FRESH_MS = 15_000;
 const MAX_CACHED_PLACEMENTS = 11;
+
+/** Every cache, request and generation is scoped to one placement in one visitor language. */
+type ReadKey = `${PageBannerPlacementId}|${PageBannerLocale}`;
+const readKey = (placementId: PageBannerPlacementId, locale: PageBannerLocale): ReadKey =>
+  `${placementId}|${locale}`;
 
 type CachedRead = {
   readonly data: PageBannerPublicResponse;
@@ -61,14 +71,17 @@ function hasUsableArtwork(data: PageBannerPublicResponse, now: number): boolean 
 export function createPageBannerApi(
   transport: HoomaTransport,
   artworkOptions: Parameters<typeof createArtworkPreparation>[0] = {},
+  initialLocale: PageBannerLocale = detectPageBannerLocale(),
 ) {
-  const cache = new Map<string, CachedRead>();
-  const artworkReads = new Map<string, PageBannerPublicResponse>();
+  const cache = new Map<ReadKey, CachedRead>();
+  const artworkReads = new Map<ReadKey, PageBannerPublicResponse>();
   const inFlight = new Map<
-    string,
+    ReadKey,
     { readonly promise: Promise<PageBannerPublicResponse>; readonly forced: boolean }
   >();
-  const generations = new Map<string, number>();
+  const generations = new Map<ReadKey, number>();
+  let locale = initialLocale;
+  const localeListeners = new Set<() => void>();
   let activeOwner: { placementId: PageBannerPlacementId; settled: boolean } | null = null;
   let backgroundAllowed = false;
   const backgroundWaiters = new Set<() => void>();
@@ -102,26 +115,49 @@ export function createPageBannerApi(
   async function waitForBackground() {
     while (!backgroundAllowed) await new Promise<void>((resolve) => backgroundWaiters.add(resolve));
   }
-  const requestedPlacements = new Set<PageBannerPlacementId>();
+  const requestedReads = new Set<ReadKey>();
   let sessionPreparation: Promise<void> | null = null;
 
+  function getLocale(): PageBannerLocale {
+    return locale;
+  }
+
+  /** Switches the visitor language. Reads already cached for other languages stay cached. */
+  function setLocale(next: PageBannerLocale) {
+    if (next === locale) return;
+    locale = next;
+    for (const listener of [...localeListeners]) listener();
+  }
+
+  function subscribeLocale(listener: () => void) {
+    localeListeners.add(listener);
+    return () => {
+      localeListeners.delete(listener);
+    };
+  }
+
+  /** Admin changes can move any language set of a placement, so every language is dropped. */
   function invalidate(placementId: PageBannerPlacementId) {
-    cache.delete(placementId);
-    artworkReads.delete(placementId);
     artwork.invalidate(placementId);
-    generations.set(placementId, (generations.get(placementId) ?? 0) + 1);
-    inFlight.delete(placementId);
+    for (const language of PAGE_BANNER_LOCALES) {
+      const key = readKey(placementId, language);
+      cache.delete(key);
+      artworkReads.delete(key);
+      generations.set(key, (generations.get(key) ?? 0) + 1);
+      inFlight.delete(key);
+    }
   }
 
   function peek(placementId: PageBannerPlacementId): PageBannerPublicResponse | null {
-    const cached = cache.get(placementId);
+    const key = readKey(placementId, locale);
+    const cached = cache.get(key);
     const now = Date.now();
     if (!cached || cached.freshUntil <= now || !hasUsableArtwork(cached.data, now)) {
-      if (cached) cache.delete(placementId);
+      if (cached) cache.delete(key);
       return null;
     }
-    cache.delete(placementId);
-    cache.set(placementId, cached);
+    cache.delete(key);
+    cache.set(key, cached);
     return cached.data;
   }
 
@@ -129,39 +165,41 @@ export function createPageBannerApi(
     placementId: PageBannerPlacementId,
     options: PageBannerPublicReadOptions = {},
   ): Promise<PageBannerPublicResponse> {
-    requestedPlacements.add(placementId);
+    const language = locale;
+    const key = readKey(placementId, language);
+    requestedReads.add(key);
     const forced = options.forceFresh === true;
     const now = Date.now();
-    const cached = cache.get(placementId);
+    const cached = cache.get(key);
     if (!forced && cached) {
       if (cached.freshUntil > now && hasUsableArtwork(cached.data, now)) {
-        cache.delete(placementId);
-        cache.set(placementId, cached);
+        cache.delete(key);
+        cache.set(key, cached);
         return Promise.resolve(cached.data);
       }
-      cache.delete(placementId);
+      cache.delete(key);
     }
 
-    const existing = inFlight.get(placementId);
+    const existing = inFlight.get(key);
     if (existing && (!forced || existing.forced)) return existing.promise;
 
     if (forced) {
-      cache.delete(placementId);
-      inFlight.delete(placementId);
+      cache.delete(key);
+      inFlight.delete(key);
     }
-    const generation = (generations.get(placementId) ?? 0) + 1;
-    generations.set(placementId, generation);
+    const generation = (generations.get(key) ?? 0) + 1;
+    generations.set(key, generation);
 
     const promise = request<PageBannerPublicResponse>(
       transport,
-      `/api/public/v1/banners/${encodeURIComponent(placementId)}`,
+      `/api/public/v1/banners/${encodeURIComponent(placementId)}?locale=${encodeURIComponent(language)}`,
       { headers: { "X-Hooma-PageBanner-Delivery": "immutable" } },
     )
       .then(async (data): Promise<PageBannerPublicResponse> => {
-        if (generations.get(placementId) !== generation) {
-          const newerRequest = inFlight.get(placementId)?.promise;
+        if (generations.get(key) !== generation) {
+          const newerRequest = inFlight.get(key)?.promise;
           if (newerRequest) return newerRequest;
-          const newerCachedRead = cache.get(placementId);
+          const newerCachedRead = cache.get(key);
           if (
             newerCachedRead &&
             newerCachedRead.freshUntil > Date.now() &&
@@ -194,22 +232,30 @@ export function createPageBannerApi(
         }
         const current =
           !forced && artworkIsUsable
-            ? reuseArtworkUrls(artworkReads.get(placementId), data, Date.now())
+            ? reuseArtworkUrls(artworkReads.get(key), data, Date.now())
             : data;
-        artworkReads.delete(placementId);
-        if (artworkIsUsable && current.enabled) artworkReads.set(placementId, current);
+        artworkReads.delete(key);
+        if (artworkIsUsable && current.enabled) artworkReads.set(key, current);
         while (artworkReads.size > MAX_CACHED_PLACEMENTS) {
           const oldest = artworkReads.keys().next().value;
           if (oldest === undefined) break;
           artworkReads.delete(oldest);
-          artwork.invalidate(oldest as PageBannerPlacementId);
+          const [oldestPlacement, oldestLocale] = oldest.split("|") as [
+            PageBannerPlacementId,
+            PageBannerLocale,
+          ];
+          if (oldestLocale === locale) artwork.invalidate(oldestPlacement);
         }
-        if (forced) artwork.invalidate(placementId);
+        // Artwork preparation follows the visitor's language now: a late response for a
+        // language the visitor has left is cached as data but never decoded or painted.
+        if (language !== locale) {
+          // Superseded by a language switch: keep the data, leave the visible artwork alone.
+        } else if (forced) artwork.invalidate(placementId);
         else artwork.reconcile(current, requiredArtworkWidth());
-        if (generations.get(placementId) === generation && artworkIsUsable) {
-          cache.set(placementId, { data: current, freshUntil: Date.now() + PUBLIC_READ_FRESH_MS });
+        if (generations.get(key) === generation && artworkIsUsable) {
+          cache.set(key, { data: current, freshUntil: Date.now() + PUBLIC_READ_FRESH_MS });
           while (cache.size > MAX_CACHED_PLACEMENTS) {
-            const oldest = cache.keys().next().value as string | undefined;
+            const oldest = cache.keys().next().value;
             if (oldest === undefined) break;
             cache.delete(oldest);
           }
@@ -217,30 +263,36 @@ export function createPageBannerApi(
         return current;
       })
       .finally(() => {
-        if (inFlight.get(placementId)?.promise === promise) inFlight.delete(placementId);
+        if (inFlight.get(key)?.promise === promise) inFlight.delete(key);
       });
-    inFlight.set(placementId, { promise, forced });
+    inFlight.set(key, { promise, forced });
     return promise;
   }
 
   function prefetch(placementId: PageBannerPlacementId) {
     // Navigation hints pause new unrelated work before a lazy route mounts.
     if (activeOwner?.placementId !== placementId) beginActive(placementId);
+    const key = readKey(placementId, locale);
     const read = publicRead(placementId);
-    const generation = generations.get(placementId);
+    const generation = generations.get(key);
     void read
       .then((data) => {
-        if (generations.get(placementId) === generation) return prepareArtwork(data, "active");
+        if (generations.get(key) === generation && key === readKey(placementId, locale))
+          return prepareArtwork(data, "active", key);
       })
       .catch(() => undefined);
     return read;
   }
 
-  function prepareArtwork(data: PageBannerPublicResponse, priority: "active" | "background") {
+  function prepareArtwork(
+    data: PageBannerPublicResponse,
+    priority: "active" | "background",
+    key: ReadKey,
+  ) {
     const slide = data.slides[0];
     const variant = slide ? selectArtworkVariant(slide, requiredArtworkWidth()) : null;
     return artwork.prepare(data, requiredArtworkWidth(), priority).catch(() => {
-      const current = artworkReads.get(data.placementId);
+      const current = artworkReads.get(key);
       if (
         variant &&
         current?.slides.some(
@@ -254,18 +306,21 @@ export function createPageBannerApi(
     });
   }
 
+  /** Warms each placement for the visitor's current language only, never the other six. */
   function prepareSession(): Promise<void> {
     if (sessionPreparation) return sessionPreparation;
     sessionPreparation = (async () => {
       for (const placementId of PAGE_BANNER_PLACEMENT_IDS) {
         while (!backgroundAllowed) await waitForBackground();
-        if (requestedPlacements.has(placementId)) continue;
+        const key = readKey(placementId, locale);
+        if (requestedReads.has(key)) continue;
         try {
           const read = publicRead(placementId);
-          const generation = generations.get(placementId);
+          const generation = generations.get(key);
           const data = await read;
           while (!backgroundAllowed) await waitForBackground();
-          if (generations.get(placementId) === generation) void prepareArtwork(data, "background");
+          if (generations.get(key) === generation && key === readKey(placementId, locale))
+            void prepareArtwork(data, "background", key);
         } catch {
           // Preparation is optional and never restarts a failed active request.
         }
@@ -282,5 +337,8 @@ export function createPageBannerApi(
     prefetch,
     prepareSession,
     invalidate,
+    getLocale,
+    setLocale,
+    subscribeLocale,
   };
 }

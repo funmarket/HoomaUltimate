@@ -173,6 +173,8 @@ export const pitchOwnerCalendarSlotSchema = z.discriminatedUnion("status", [
   z
     .object({
       status: z.literal("RESERVED"),
+      /** True until the venue owner confirms the reservation. */
+      awaitingConfirmation: z.boolean(),
       bookingId: z.string().min(1),
       startsAt: z.string().datetime({ offset: true }),
       endsAt: z.string().datetime({ offset: true }),
@@ -184,6 +186,7 @@ export const pitchOwnerCalendarSlotSchema = z.discriminatedUnion("status", [
   z
     .object({
       status: z.literal("CONFIRMED_FREE"),
+      awaitingConfirmation: z.boolean(),
       bookingId: z.string().min(1),
       startsAt: z.string().datetime({ offset: true }),
       endsAt: z.string().datetime({ offset: true }),

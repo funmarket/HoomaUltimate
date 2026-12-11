@@ -73,6 +73,35 @@ const { RidePrivateLocationSelector } =
 const { RideDestinationFields } =
   await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
 const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+test("GPS action is offered only once the device-location session exists", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const props = { initial: null, searchLocations: async () => [], onConfirm() {}, onCancel() {} };
+  // Server rendering runs no effects, so no session exists yet.
+  const before = new dom.window.DOMParser().parseFromString(
+    renderToStaticMarkup(React.createElement(OsmLocationPicker, props)),
+    "text/html",
+  );
+  const unready = [...before.querySelectorAll("button")].find(
+    (button) => button.textContent === "Use current location",
+  );
+  assert.equal(unready?.disabled, true);
+
+  const requests = [];
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: (_done, _fail, options) => requests.push(options) },
+  });
+  const view = render(React.createElement(OsmLocationPicker, props));
+  try {
+    const action = view.getByRole("button", { name: "Use current location" });
+    await waitFor(() => assert.equal(action.disabled, false));
+    fireEvent.click(action);
+    assert.equal(requests.length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => (resolve = done));
@@ -160,6 +189,96 @@ test("search results remain confirmable after map initialization fails and map e
     assert.deepEqual(committed, [{ latitude: 36, longitude: 10, label: "Found address" }]);
   } finally {
     mapFails = false;
+    cleanup();
+  }
+});
+
+test("an empty raster batch disables map selection but preserves GPS, description and retry", async () => {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(done) {
+        done({ coords: { latitude: 36, longitude: 10, accuracy: 12 }, timestamp: Date.now() });
+      },
+    },
+  });
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 35, longitude: 9 },
+      initialLabel: "Saved point",
+      searchLocations: async () => [],
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+
+  try {
+    const failed = maps.at(-1);
+    const sourceId = "openstreetmap";
+    await act(async () => {
+      failed.handlers.sourcedata({ sourceId, sourceDataType: "content" });
+      failed.handlers.sourcedataloading({ sourceId, tile: {} });
+      failed.handlers.idle();
+    });
+    assert.equal(failed.removed, true);
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
+    assert.equal(view.getByLabelText("Location description").value, "Saved point");
+
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.equal(view.getByLabelText("Location description").value, ""));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "GPS point" },
+    });
+    assert.equal(view.getByText("Confirm location").disabled, false);
+
+    fireEvent.click(view.getByText("Retry map"));
+    const recovered = maps.at(-1);
+    assert.notEqual(recovered, failed);
+    assert.deepEqual(markers.at(-1).position, { lng: 10, lat: 36 });
+    await act(async () => {
+      recovered.handlers.sourcedataloading({ sourceId, tile: {} });
+      recovered.handlers.error({ tile: {} });
+      recovered.handlers.sourcedata({ sourceId, tile: {} });
+      recovered.handlers.idle();
+    });
+    assert.equal(view.queryByRole("alert"), null);
+    assert.equal(view.getByText("Select map center").disabled, false);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 36, longitude: 10, label: "GPS point" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a style or source error disables map selection but preserves the saved point, then Retry recovers", async () => {
+  const confirmed = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 35, longitude: 9 },
+      initialLabel: "Saved point",
+      searchLocations: async () => [],
+      onConfirm: (point, label) => confirmed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+
+  try {
+    const failed = maps.at(-1);
+    // An error that is not a tile request is a style/source/WebGL failure.
+    await act(async () => failed.handlers.error(new Error("style failed")));
+    assert.equal(failed.removed, true);
+    assert.match(view.getByRole("alert").textContent, /Map unavailable/);
+    assert.equal(view.getByText("Select map center").disabled, true);
+    assert.equal(view.getByLabelText("Location description").value, "Saved point");
+    assert.equal(view.getByText("Confirm location").disabled, false);
+
+    fireEvent.click(view.getByText("Retry map"));
+    assert.notEqual(maps.at(-1), failed);
+    fireEvent.click(view.getByText("Confirm location"));
+    assert.deepEqual(confirmed, [{ latitude: 35, longitude: 9, label: "Saved point" }]);
+  } finally {
     cleanup();
   }
 });
@@ -573,6 +692,83 @@ test("opt-in labels map taps and drag ends without letting a stale lookup replac
     );
     fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
     assert.deepEqual(committed, [{ latitude: 37, longitude: 11, label: "Current address" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("automatic-by-default describes a tapped point at once and a failed lookup keeps the selected point", async () => {
+  const committed = [];
+  let attempt = 0;
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      automaticAddressByDefault: true,
+      searchLocations: async () => [],
+      lookupAddress: async (point) => {
+        if (++attempt === 1) return { ...point, label: "Rue du Lac" };
+        throw new Error("geocoder down");
+      },
+      onConfirm: (point, label) => committed.push({ ...point, label }),
+      onCancel() {},
+    }),
+  );
+  try {
+    assert.equal(
+      view.getByRole("checkbox", { name: "Look up addresses automatically as I move the point" })
+        .checked,
+      true,
+    );
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Location description").value, "Rue du Lac"),
+    );
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 11, lat: 37 } }));
+    await waitFor(() => assert.ok(view.getByRole("alert")));
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Gate 2" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+    assert.deepEqual(committed, [{ latitude: 37, longitude: 11, label: "Gate 2" }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a device-acquired position is never geocoded automatically and drops an address that described another point", async () => {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(success) {
+        success({ coords: { latitude: 50, longitude: 20, accuracy: 10 }, timestamp: Date.now() });
+      },
+    },
+  });
+  const lookups = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      automaticAddressByDefault: true,
+      preserveLabelOnMove: true,
+      searchLocations: async () => [],
+      lookupAddress: async (point) => {
+        lookups.push(point);
+        return { ...point, label: "Rue du Lac" };
+      },
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
+    await waitFor(() =>
+      assert.equal(view.getByLabelText("Location description").value, "Rue du Lac"),
+    );
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.equal(view.getByLabelText("Location description").value, ""));
+    assert.equal(lookups.length, 1, "only the tapped point was sent to the geocoder");
+    fireEvent.click(view.getByRole("button", { name: "Look up address for selected point" }));
+    await waitFor(() => assert.equal(lookups.length, 2));
   } finally {
     cleanup();
   }

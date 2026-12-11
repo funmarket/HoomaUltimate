@@ -58,7 +58,7 @@
 .pitch-resource-card__actions button,
 .pitch-resource-form__actions button,
 .pitch-resource-archive-confirm button {
-  min-height: 40px;
+  min-height: 48px;
   padding: 7px 12px;
   border: 1px solid var(--app-line-strong);
   border-radius: 999px;
@@ -119,7 +119,7 @@
 .pitch-rate-form select {
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: 48px;
   padding: 7px 9px;
   border: 1px solid var(--app-line-strong);
   border-radius: 9px;
@@ -130,7 +130,7 @@
 
 .pitch-rate-form button {
   width: fit-content;
-  min-height: 38px;
+  min-height: 48px;
   padding: 7px 12px;
   border: 1px solid var(--app-line-strong);
   border-radius: 999px;
@@ -139,24 +139,6 @@
   font: inherit;
   font-size: 0.78rem;
   font-weight: 750;
-}
-.pitch-detail-resource-rates {
-  display: grid;
-  gap: 8px;
-  max-width: 640px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pitch-detail-resource-rates li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--app-line);
-  border-radius: 10px;
-  background: var(--app-surface);
 }
 .pitch-resource-form > label,
 .pitch-resource-form__grid label {
@@ -177,7 +159,7 @@
 .pitch-resource-form select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 9px 12px;
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
@@ -212,61 +194,6 @@
   background: var(--color-accent, #d8e95b);
   color: #11120d;
 }
-
-.pitch-venue-location-editor {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 760px);
-  justify-self: center;
-  padding: 18px;
-}
-
-.pitch-venue-location-editor h3,
-.pitch-venue-location-editor p {
-  margin: 0;
-}
-
-.pitch-venue-location-editor__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.pitch-venue-location-editor__fields label {
-  display: grid;
-  min-width: 0;
-  gap: 7px;
-  font-size: 0.82rem;
-  font-weight: 750;
-}
-
-.pitch-venue-location-editor__fields input {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 9px 12px;
-  border: 1px solid var(--app-line-strong);
-  border-radius: 10px;
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-}
-
-.pitch-venue-location-editor__fields .muted {
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
-.pitch-venue-location-editor > button {
-  width: fit-content;
-  min-height: 44px;
-  padding: 9px 16px;
-  border: 1px solid color-mix(in srgb, var(--color-accent, #d8e95b) 65%, transparent);
-  border-radius: 999px;
-  background: var(--color-accent, #d8e95b);
-  color: #11120d;
-  font-weight: 900;
-}
 @media (max-width: 600px) {
   .pitch-resource-form__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -282,16 +209,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pitch-detail-resource-rates li {
-    flex-direction: column;
-  }
-
   .pitch-resource-archive-confirm {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .pitch-venue-location-editor__fields {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -119,6 +119,7 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     if (path.endsWith("/blocks") && method === "POST") return json({ id: "block-1" }, 201);
     if (path.endsWith("/payment-confirmation")) return json({ kind: "CONFIRMED" });
     if (path.endsWith("/bookings/booking-1")) return json(bookingItem(startsAt, endsAt));
+    if (path.endsWith("/bookings/awaiting-count")) return json({ awaitingCount: 0 });
     if (path.endsWith("/bookings"))
       return json({ items: [bookingItem(startsAt, endsAt)], nextCursor: null });
     if (path.includes("/calendar/day"))
@@ -133,6 +134,7 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
         slots: [
           {
             status: "RESERVED",
+            awaitingConfirmation: false,
             bookingId: "booking-1",
             startsAt,
             endsAt,
@@ -161,6 +163,7 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   const count = (suffix: string, method = "GET") =>
     calls.filter((call) => call.startsWith(`${method} `) && call.endsWith(suffix)).length;
   const days = () => calls.filter((call) => call.includes("/calendar/day")).length;
@@ -176,18 +179,31 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
-    await waitFor(() => assert.ok(view.getByText("Pitch resources")));
-    await waitFor(() => assert.ok(days() >= 1));
+    const openSection = (name: RegExp) => fireEvent.click(view.getByRole("button", { name }));
+    const backToDashboard = async () => {
+      fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
+      await waitFor(() => assert.ok(view.getByText("Venue information")));
+    };
+    await waitFor(() => assert.ok(view.getByText("Nothing is waiting for confirmation")));
+    await waitFor(() => assert.ok(view.getByText("1 rentable field")));
     await settle();
     assert.equal(
       count("/place-1/resources"),
       1,
-      "Resource Manager, Setup Checklist and Calendar share one field read",
+      "the dashboard, Setup Checklist, fields and Calendar share one field read",
     );
-    assert.equal(count("/place-1/bookings"), 1);
+    assert.equal(count("/place-1/bookings/awaiting-count"), 1, "the dashboard reads one count");
+    assert.equal(count("/place-1/bookings"), 0, "the dashboard never loads reservation history");
+
+    // Opening the Calendar adds only the calendar reads.
+    openSection(/^Calendar/);
+    await waitFor(() => assert.ok(days() >= 1));
+    await settle();
+    assert.equal(count("/place-1/resources"), 1);
+    assert.equal(count("/place-1/bookings"), 0);
 
     // A phone block changes the calendar only.
     let before = snapshot();
@@ -204,25 +220,38 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     );
 
     // Payment confirmation changes bookings and the calendar, never the field list.
+    await backToDashboard();
+    openSection(/^Reservations/);
+    await waitFor(() =>
+      assert.ok(view.getAllByRole("button", { name: "Confirm payment received" }).length),
+    );
     before = snapshot();
     fireEvent.click(view.getAllByRole("button", { name: "Confirm payment received" })[0]!);
     await waitFor(() => assert.ok(count("/place-1/bookings") > before.bookings));
-    await waitFor(() => assert.ok(days() > before.days));
     await settle();
     assert.equal(count("/place-1/resources"), before.fields);
+    await backToDashboard();
+    openSection(/^Calendar/);
+    await waitFor(() => assert.ok(days() > before.days), { timeout: 2000 });
 
     // Saving weekly hours refreshes schedules and the calendar, not fields or bookings.
+    await backToDashboard();
+    openSection(/^Opening hours/);
     before = snapshot();
     fireEvent.click(view.getByRole("button", { name: "Manage hours" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Save opening hours" })));
     fireEvent.click(view.getByRole("button", { name: "Save opening hours" }));
-    await waitFor(() => assert.ok(days() > before.days));
+    await waitFor(() =>
+      assert.ok(calls.some((call) => call.startsWith("PUT ") && call.endsWith("/schedule"))),
+    );
     await settle();
     assert.equal(count("/place-1/resources"), before.fields);
     assert.equal(count("/place-1/bookings"), before.bookings);
 
-    // Creating a field reads the field list exactly once more and re-reads the calendar,
-    // but never the booking list.
+    // Creating a field reads the field list exactly once more, never the booking list, and the
+    // calendar re-reads when it is next opened.
+    await backToDashboard();
+    openSection(/^Rentable fields/);
     before = snapshot();
     fireEvent.change(view.getByLabelText("Field name"), { target: { value: "South field" } });
     fireEvent.click(view.getByRole("button", { name: "Add field" }));
@@ -230,7 +259,8 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     await settle();
     assert.equal(count("/place-1/resources"), before.fields + 1);
     assert.equal(count("/place-1/bookings"), before.bookings);
-    assert.ok(days() > before.days);
+    await backToDashboard();
+    await waitFor(() => assert.ok(view.getByText("2 rentable fields")));
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;

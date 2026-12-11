@@ -352,7 +352,7 @@ export class RideService {
     });
   }
 
-  async searchRideLocations(query: string) {
+  async searchRideLocations(query: string, languages: readonly string[] = []) {
     if (!this.locationProvider) {
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
@@ -360,7 +360,7 @@ export class RideService {
       );
     }
     try {
-      return await this.locationProvider.searchLocations(query);
+      return await this.locationProvider.searchLocations(query, { languages });
     } catch (error) {
       if (error instanceof LocationProviderError)
         console.warn("Ride location provider failure", error.diagnostic);
@@ -371,7 +371,11 @@ export class RideService {
     }
   }
 
-  async reverseRideLocation(latitude: number, longitude: number) {
+  async reverseRideLocation(
+    latitude: number,
+    longitude: number,
+    languages: readonly string[] = [],
+  ) {
     if (!this.locationProvider) {
       throw new RideError(
         "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
@@ -383,7 +387,7 @@ export class RideService {
       // (the cache key is the exact coordinate). The shared Maps route makes the same choice.
       return await this.locationProvider.reverseLocation(
         { latitude, longitude },
-        { bypassCache: true },
+        { languages, bypassCache: true },
       );
     } catch (error) {
       if (error instanceof LocationProviderError)

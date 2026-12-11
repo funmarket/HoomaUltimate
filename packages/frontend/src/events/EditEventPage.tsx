@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PlayEventVisibility } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { createEventApi, type PublicEvent } from "./api";
+import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -88,9 +89,10 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     setNotice("");
     setError("");
     try {
-      const updated = await api.update(event.id, { play: { visibility } });
+      const reconfirmationEnabled = data.get("reconfirmation") === "on";
+      const updated = await api.update(event.id, { play: { visibility, reconfirmationEnabled } });
       setEvent(updated);
-      setNotice("Match visibility saved.");
+      setNotice("Match settings saved.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to save match visibility"));
     } finally {
@@ -146,6 +148,10 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
               defaultValue={event.playDetails?.visibility ?? "OPEN"}
               disabled={pending || deleting}
             />
+            <PlayReconfirmationField
+              defaultChecked={event.playDetails?.reconfirmationEnabled ?? false}
+              disabled={pending || deleting}
+            />
             <button
               className="event-form__primary-action"
               type="submit"
@@ -160,7 +166,12 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
             <p className="eyebrow">EVENT MANAGEMENT</p>
             <h3>Delete Match</h3>
             <p>Remove this match from active Play surfaces while keeping its historical records.</p>
-            <button type="button" disabled={deleting || pending} onClick={() => void deleteEvent()}>
+            <button
+              type="button"
+              disabled={deleting || pending}
+              data-light-action="danger"
+              onClick={() => void deleteEvent()}
+            >
               {deleting ? "Deleting…" : "Delete Match"}
             </button>
           </section>
@@ -194,7 +205,12 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
           <p className="eyebrow">EVENT MANAGEMENT</p>
           <h3>Delete Event</h3>
           <p>Remove this event from active Watch feeds while keeping its historical records.</p>
-          <button type="button" disabled={deleting || pending} onClick={() => void deleteEvent()}>
+          <button
+            type="button"
+            disabled={deleting || pending}
+            data-light-action="danger"
+            onClick={() => void deleteEvent()}
+          >
             {deleting ? "Deleting…" : "Delete Event"}
           </button>
         </section>

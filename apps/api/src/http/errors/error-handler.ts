@@ -32,14 +32,20 @@ import { DonationError } from "../../modules/donations/domain/donation-error.js"
 import { FundraisingError } from "../../modules/fundraising/domain/fundraising-error.js";
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
+import { TeamError } from "../../modules/teams/domain/team-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
 import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
 
 const EVENT_STATUS: Record<EventErrorCode, number> = {
   EVENT_NOT_FOUND: 404,
+  EVENT_SHARE_FORBIDDEN: 403,
+  EVENT_SHARE_NOT_FOUND: 404,
   COMMUNITY_REQUIRED: 400,
   PLACE_REQUIRED: 400,
+  PITCH_BOOKING_NOT_PLAYABLE: 409,
+  PITCH_BOOKING_MISMATCH: 400,
+  PITCH_BOOKING_ALREADY_OPEN: 409,
   EVENT_MANAGE_FORBIDDEN: 403,
   EVENT_PAYMENTS_NOT_ENABLED: 409,
   EVENT_NOT_EDITABLE: 409,
@@ -68,9 +74,13 @@ const EVENT_STATUS: Record<EventErrorCode, number> = {
   EVENT_INVITE_NOT_AVAILABLE: 409,
   EVENT_INVITE_SELF: 409,
   EVENT_INVITE_ALREADY_JOINED: 409,
+  EVENT_INVITE_NOT_ELIGIBLE: 409,
   EVENT_INVITE_NOT_FOUND: 404,
   EVENT_INVITE_CLOSED: 409,
   RSVP_ALREADY_ATTENDED: 409,
+  EVENT_NO_SHOW_WINDOW_CLOSED: 409,
+  EVENT_RECONFIRMATION_UNAVAILABLE: 409,
+  EVENT_NO_SHOW_NOT_ELIGIBLE: 409,
   EVENT_MEMBER_CONTENT_FORBIDDEN: 403,
   EVENT_FORMATION_INVALID_PLAYER: 400,
   EVENT_FORMATION_DUPLICATE_PLAYER: 400,
@@ -106,6 +116,7 @@ const ATHLETES_STATUS: Record<AthletesErrorCode, number> = {
   ATHLETES_PHOTO_UNAVAILABLE: 503,
   ATHLETES_CALENDAR_ENTRY_NOT_FOUND: 404,
   ATHLETES_CALENDAR_ENTRY_CANCELLED: 409,
+  ATHLETES_CALENDAR_ENTRY_RESERVATION_LOCKED: 409,
   ATHLETES_CALENDAR_TIME_INVALID: 400,
   ATHLETES_CALENDAR_MEDIA_NOT_FOUND: 404,
   ATHLETES_CALENDAR_MEDIA_REQUIRED: 400,
@@ -142,6 +153,14 @@ const RIDE_STATUS: Record<RideErrorCode, number> = {
   RIDE_VEHICLE_PHOTO_STORAGE_NOT_CONFIGURED: 503,
   RIDE_VEHICLE_PHOTO_UPLOAD_FAILED: 503,
   RIDE_VEHICLE_PHOTO_UNAVAILABLE: 503,
+  RIDE_DRIVER_PROFILE_NOT_FOUND: 404,
+  RIDE_DRIVER_PROFILE_INVALID: 400,
+  RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND: 404,
+  RIDE_DRIVER_PROFILE_PHOTO_TYPE_INVALID: 415,
+  RIDE_DRIVER_PROFILE_PHOTO_TOO_LARGE: 413,
+  RIDE_DRIVER_PROFILE_PHOTO_STORAGE_UNAVAILABLE: 503,
+  RIDE_DRIVER_PROFILE_PHOTO_UPLOAD_FAILED: 503,
+  RIDE_DRIVER_PROFILE_PHOTO_UNAVAILABLE: 503,
   RIDE_OFFER_STATUS_NOT_CHANGED: 409,
   RIDE_REQUEST_STATUS_NOT_CHANGED: 409,
   RIDE_PARTICIPATION_STATUS_NOT_CHANGED: 409,
@@ -235,6 +254,7 @@ const IDENTITY_ADMIN_STATUS: Record<IdentityAdminErrorCode, number> = {
 
 const USER_NOTIFICATION_STATUS: Record<UserNotificationErrorCode, number> = {
   USER_NOTIFICATION_NOT_FOUND: 404,
+  USER_NOTIFICATION_INVALID_CURSOR: 400,
 };
 
 const PASSWORD_RECOVERY_STATUS: Record<PasswordRecoveryErrorCode, number> = {
@@ -354,6 +374,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     error instanceof AthletesIdentityMediaError
   ) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof TeamError) {
+    response.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof AppError) {

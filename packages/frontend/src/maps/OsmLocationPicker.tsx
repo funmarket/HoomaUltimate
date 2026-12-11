@@ -7,11 +7,12 @@ import {
   toGeoJsonPosition,
   type GeographicCoordinates,
 } from "@hooma/contracts/geolocation/coordinates";
-import { createBrowserDeviceLocation } from "./device/browser-device-location";
+import { createDeviceLocation } from "./device/create-device-location";
 import {
   createDeviceLocationSession,
   type DeviceLocationSession,
 } from "./device/device-location-session";
+import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
 
 export type MapPoint = GeographicCoordinates;
@@ -27,6 +28,7 @@ export function OsmLocationPicker({
   searchLocations,
   searchErrorMessage,
   lookupAddress,
+  automaticAddressByDefault = false,
   onConfirm,
   onCancel,
 }: {
@@ -44,6 +46,8 @@ export function OsmLocationPicker({
     point: MapPoint,
     signal: AbortSignal,
   ) => Promise<LocationSearchResult | null>;
+  /** Only meaningful with `lookupAddress`: describe every selected point automatically until the user turns it off. */
+  readonly automaticAddressByDefault?: boolean;
   readonly searchErrorMessage?: (reason: unknown) => string;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
@@ -61,6 +65,8 @@ export function OsmLocationPicker({
   const confirmedVersion = useRef<number | null>(null);
   const selectedFromDevice = useRef(false);
   const labelEditedSinceSelection = useRef(false);
+  // True while the description is one this picker's address lookup produced, so a later lookup may replace it.
+  const labelFromLookup = useRef(false);
   const [point, setPoint] = useState<MapPoint | null>(
     initial && isGeographicCoordinates(initial) ? initial : null,
   );
@@ -72,8 +78,12 @@ export function OsmLocationPicker({
   const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
   const [pending, setPending] = useState<"search" | "gps" | "address" | null>(null);
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
-  const [automaticAddress, setAutomaticAddress] = useState(false);
+  const [automaticAddress, setAutomaticAddress] = useState(
+    automaticAddressByDefault && !!lookupAddress,
+  );
   const [mapReady, setMapReady] = useState(false);
+  // The device-location session is created in an effect; the GPS action is offered only once it exists.
+  const [deviceReady, setDeviceReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
   const labelTooLong = label.trim().length > labelMaxLength;
@@ -107,20 +117,28 @@ export function OsmLocationPicker({
     setError("");
     const moved = !point || point.latitude !== normalized.latitude || point.longitude !== longitude;
     const preserveEditedLabel = labelEditedSinceSelection.current && (!point || pending === "gps");
+    // A description the user typed, saved or chose from a search result is kept on a pin move when the caller
+    // asks for it; automatic lookup only replaces descriptions it produced itself or an empty one.
+    const keepNamedLabel = preserveLabelOnMove && !!label.trim() && !labelFromLookup.current;
+    // A device-acquired position is the user's private location until they choose to use it, so it is never
+    // sent to the geocoder automatically; the explicit address action remains available for it.
+    const resolveAutomatically = automaticAddress && !keepNamedLabel && !deviceFix;
     if (candidateLabel !== undefined) {
+      labelFromLookup.current = false;
       setLabel(candidateLabel.trim());
     } else if (
       moved &&
       !preserveEditedLabel &&
-      (automaticAddress || (point && !preserveLabelOnMove))
+      (resolveAutomatically || labelFromLookup.current || (point && !preserveLabelOnMove))
     ) {
+      labelFromLookup.current = false;
       // A description of a saved/search-selected private point cannot silently
       // become the description of a different point unless the user entered a
       // new description while an asynchronous selection was pending.
       setLabel("");
     }
     labelEditedSinceSelection.current = false;
-    if (candidateLabel === undefined && automaticAddress && moved && !preserveEditedLabel) {
+    if (candidateLabel === undefined && resolveAutomatically && moved && !preserveEditedLabel) {
       void findAddress(normalized);
     }
   }
@@ -131,8 +149,9 @@ export function OsmLocationPicker({
 
   useEffect(() => {
     activeRef.current = true;
-    const session = createDeviceLocationSession(createBrowserDeviceLocation());
+    const session = createDeviceLocationSession(createDeviceLocation());
     deviceLocation.current = session;
+    setDeviceReady(true);
     const stopObserving = session.subscribePermission(() => {
       const permission = session.getPermission();
       if (!selectedFromDevice.current || (permission !== "DENIED" && permission !== "PROMPT"))
@@ -153,6 +172,7 @@ export function OsmLocationPicker({
       session.dispose();
       deviceLocation.current = null;
       activeRef.current = false;
+      setDeviceReady(false);
     };
   }, []);
 
@@ -190,10 +210,8 @@ export function OsmLocationPicker({
       const activeMap = map;
       mapRef.current = activeMap;
       activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      activeMap.on("error", (event) => {
-        if (map !== activeMap) return;
-        if (event && !("tile" in event)) fail();
-        else setMapError("The map could not load completely. Address search is still available.");
+      observeOsmMapFailure(activeMap, () => {
+        if (map === activeMap) fail();
       });
       activeMap.on("click", (event) => {
         if (map === activeMap)
@@ -314,6 +332,7 @@ export function OsmLocationPicker({
       if (match && typeof match.label === "string" && match.label.trim()) {
         setLabel(match.label.trim().slice(0, labelMaxLength));
         labelEditedSinceSelection.current = false;
+        labelFromLookup.current = true;
       } else setError("No address found for this point. You can enter a description.");
     } catch (reason) {
       if (activeRef.current && version === selectionVersion.current) {
@@ -333,7 +352,7 @@ export function OsmLocationPicker({
     <button
       type="button"
       className="osm-location-picker__button"
-      disabled={pending === "gps"}
+      disabled={pending === "gps" || !deviceReady}
       onClick={() => void useCurrentLocation()}
     >
       Use current location
@@ -415,6 +434,7 @@ export function OsmLocationPicker({
         <div
           className="osm-map-canvas"
           ref={container}
+          hidden={Boolean(mapError)}
           role="region"
           aria-label="Choose location on map"
         />
@@ -425,7 +445,10 @@ export function OsmLocationPicker({
           <button
             type="button"
             className="osm-location-picker__button"
-            onClick={() => setMapAttempt((attempt) => attempt + 1)}
+            onClick={() => {
+              setMapError("");
+              setMapAttempt((attempt) => attempt + 1);
+            }}
           >
             Retry map
           </button>
@@ -452,6 +475,7 @@ export function OsmLocationPicker({
             }
             confirmedVersion.current = null;
             labelEditedSinceSelection.current = true;
+            labelFromLookup.current = false;
             setLabel(event.target.value);
           }}
         />

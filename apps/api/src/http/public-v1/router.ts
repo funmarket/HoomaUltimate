@@ -1,3 +1,5 @@
+import { createRideDirectionsPublicRouter } from "../../modules/rides/http/ride-directions.routes.js";
+import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -5,6 +7,7 @@ import { createApiRateLimitMiddleware } from "../rate-limit/api-rate-limit.middl
 import { createCommunityPublicRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesPublicRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createDiscoveryPublicRouter } from "../../modules/discovery/http/discovery.routes.js";
+import { createEventSharePublicRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventPublicRouter } from "../../modules/events/http/event.routes.js";
 import { createGamerPublicRouter } from "../../modules/gamers/http/gamer.routes.js";
 import {
@@ -13,12 +16,16 @@ import {
 } from "../../modules/identity/http/identity.public.routes.js";
 import { createPasswordRecoveryPublicRouter } from "../../modules/identity/http/password-recovery.public.routes.js";
 import { createPlacesPublicRouter } from "../../modules/places/http/place.routes.js";
-import { createPitchPublicRouter } from "../../modules/pitch/http/pitch.routes.js";
+import {
+  createPitchPublicRouter,
+  createPitchSharePublicRouter,
+} from "../../modules/pitch/http/pitch.routes.js";
 import { createPitchDirectionsPublicRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
 import { createPlayPublicRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
 import { createRidePublicRouter } from "../../modules/rides/http/ride.routes.js";
+import { createRideDriverProfilePublicRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
 import { createTeamPublicRouter } from "../../modules/teams/http/team.routes.js";
 import { createGearUpPublicRouter } from "../../modules/gear-up/http/gear-up.routes.js";
 import { createPageBannerPublicRouter } from "../../modules/page-banner/http/page-banner.routes.js";
@@ -56,6 +63,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesPublicRouter(container.placeService, container.placeMediaService),
   );
+  router.use("/pitch", createPitchSharePublicRouter(container.pitchBookingShareService));
   router.use(
     "/pitch",
     createPitchPublicRouter(
@@ -94,6 +102,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/teams",
     createTeamPublicRouter(container.teamService, container.teamIdentityMediaService),
   );
+  router.use("/events", createEventSharePublicRouter(container.eventShareService));
   router.use(
     "/events",
     createEventPublicRouter(
@@ -119,7 +128,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     createFundraisingPublicRouter(container.fundraisingService, container.fundraisingMediaService),
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
+  router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
   router.use("/rides", createRidePublicRouter(container.rideService));
+  router.use("/rides", createRideDirectionsPublicRouter(container.rideDirectionsService));
+  router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));
   router.use(
     "/discovery",
     createApiRateLimitMiddleware(container.apiRateLimiter, {

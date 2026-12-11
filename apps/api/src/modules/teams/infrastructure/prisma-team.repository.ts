@@ -1,3 +1,6 @@
+import { teamCapabilityTeamFilters } from "@hooma/database";
+import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
+import { publicTeamWhere } from "./public-team-visibility.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { TEAM_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/teams";
 import type {
@@ -97,12 +100,6 @@ function lineupSlots(input: TeamLineupInput) {
   }));
 }
 
-function publicCommunityTeamFilter(): Prisma.TeamWhereInput {
-  return {
-    OR: [{ communityId: null }, { community: { visibility: "PUBLIC" } }],
-  };
-}
-
 const lineupSelect = {
   id: true,
   name: true,
@@ -125,6 +122,41 @@ const lineupSelect = {
   },
 } satisfies Prisma.TeamLineupSelect;
 
+const teamDetailSelect = {
+  id: true,
+  communityId: true,
+  slug: true,
+  name: true,
+  motto: true,
+  city: true,
+  houma: true,
+  badgeUrl: true,
+  badgeMediaId: true,
+  bannerUrl: true,
+  bannerMediaId: true,
+  community: { select: { id: true, name: true, slug: true } },
+  players: {
+    where: { leftAt: null, active: true },
+    select: {
+      id: true,
+      userId: true,
+      joinedAt: true,
+      user: { select: { presentation: true } },
+    },
+    orderBy: { joinedAt: "asc" },
+  },
+  responsibilities: {
+    where: { revokedAt: null },
+    select: { userId: true, role: true, user: { select: { presentation: true } } },
+  },
+  lineups: {
+    where: { published: true, active: true },
+    orderBy: { updatedAt: "desc" },
+    take: 1,
+    select: lineupSelect,
+  },
+} satisfies Prisma.TeamSelect;
+
 const teamSummarySelect = {
   id: true,
   slug: true,
@@ -138,7 +170,65 @@ const teamSummarySelect = {
   bannerMediaId: true,
   communityId: true,
   _count: { select: { players: { where: { leftAt: null, active: true } } } },
+  // Photos only, no names: the first active players, in the order they joined.
+  players: {
+    where: { leftAt: null, active: true },
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+    take: 5,
+    select: { user: { select: { presentation: { select: { photoUrl: true } } } } },
+  },
 } satisfies Prisma.TeamSelect;
+
+/** Replaces the previewed players with the photo-only `memberPreview` the cards show. */
+function withMemberPreview<
+  T extends { players: { user: { presentation: { photoUrl: string | null } | null } }[] },
+>(row: T) {
+  const { players, ...rest } = row;
+  return {
+    ...rest,
+    memberPreview: players.map((p) => ({ photoUrl: p.user.presentation?.photoUrl ?? null })),
+  };
+}
+
+/** Privacy-safe Team identity for Challenge/Game reads: no media keys, ids or persistence fields. */
+const challengeTeamSelect = {
+  id: true,
+  slug: true,
+  name: true,
+  city: true,
+  houma: true,
+} satisfies Prisma.TeamSelect;
+
+/** List reads add only the crest, so Challenge and Game cards can show both Teams. */
+const challengeTeamCardSelect = {
+  ...challengeTeamSelect,
+  badgeUrl: true,
+  badgeMediaId: true,
+} satisfies Prisma.TeamSelect;
+
+/**
+ * Game cards add the Team's Coach and public Community name. The Coach is the earliest active
+ * COACH responsibility; only the display name and photo the Coach already shows publicly are read.
+ */
+const gameTeamCardSelect = {
+  ...challengeTeamCardSelect,
+  community: { select: { name: true, visibility: true } },
+  responsibilities: {
+    where: { role: "COACH", revokedAt: null },
+    orderBy: { createdAt: "asc" },
+    take: 1,
+    select: {
+      user: { select: { presentation: { select: { displayName: true, photoUrl: true } } } },
+    },
+  },
+} satisfies Prisma.TeamSelect;
+
+const gameChallengeSelect = {
+  id: true,
+  status: true,
+  format: true,
+  message: true,
+} satisfies Prisma.TeamChallengeSelect;
 
 const gamePlaceSelect = {
   id: true,
@@ -148,6 +238,16 @@ const gamePlaceSelect = {
   houma: true,
 } satisfies Prisma.PlaceSelect;
 
+type CrestTeam = { id: string; badgeUrl: string | null; badgeMediaId: string | null };
+
+// Members read their own Team image through the authenticated route, so a private-Community
+// Team's image resolves with one request; public reads keep the public route.
+function teamIdentityBase(teamId: string, audience: "public" | "member") {
+  return audience === "member"
+    ? `/api/v1/teams/${encodeURIComponent(teamId)}`
+    : `/api/public/v1/teams/${encodeURIComponent(teamId)}`;
+}
+
 function withTeamIdentityUrls<
   T extends {
     id: string;
@@ -156,18 +256,33 @@ function withTeamIdentityUrls<
     bannerUrl: string | null;
     bannerMediaId: string | null;
   },
->(row: T) {
+>(row: T, audience: "public" | "member" = "public") {
   const { badgeMediaId, bannerMediaId, ...publicRow } = row;
+  const base = teamIdentityBase(row.id, audience);
   return {
     ...publicRow,
-    badgeUrl: badgeMediaId
-      ? `/api/public/v1/teams/${encodeURIComponent(row.id)}/identity/badge/content`
-      : row.badgeUrl,
-    bannerUrl: bannerMediaId
-      ? `/api/public/v1/teams/${encodeURIComponent(row.id)}/identity/banner/content`
-      : row.bannerUrl,
+    badgeUrl: badgeMediaId ? `${base}/identity/badge/content` : row.badgeUrl,
+    bannerUrl: bannerMediaId ? `${base}/identity/banner/content` : row.bannerUrl,
   };
 }
+/** Resolves each listed Team's crest to its public image route and never exposes media ids. */
+function withCardCrests<K extends string, R extends Record<K, CrestTeam>>(
+  row: R,
+  keys: readonly K[],
+): R {
+  const resolved = { ...row };
+  for (const key of keys) {
+    const { badgeMediaId, ...team } = row[key];
+    resolved[key] = {
+      ...team,
+      badgeUrl: badgeMediaId
+        ? `${teamIdentityBase(team.id, "public")}/identity/badge/content`
+        : team.badgeUrl,
+    } as R[K];
+  }
+  return resolved;
+}
+
 export class PrismaTeamRepository implements TeamRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -175,8 +290,7 @@ export class PrismaTeamRepository implements TeamRepository {
     const search = input.search?.trim();
     const rows = await this.db.team.findMany({
       where: {
-        status: "ACTIVE",
-        AND: [publicCommunityTeamFilter()],
+        AND: [publicTeamWhere()],
         ...(search
           ? {
               OR: [
@@ -195,50 +309,50 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
     });
     return {
-      items: rows.slice(0, input.limit).map(withTeamIdentityUrls),
+      items: rows.slice(0, input.limit).map((row) => withTeamIdentityUrls(withMemberPreview(row))),
       nextCursor: rows.length > input.limit ? (rows[input.limit - 1]?.id ?? null) : null,
     };
   }
 
   async getPublic(teamId: string) {
     const row = await this.db.team.findFirst({
-      where: { id: teamId, status: "ACTIVE", AND: [publicCommunityTeamFilter()] },
-      select: {
-        id: true,
-        communityId: true,
-        slug: true,
-        name: true,
-        motto: true,
-        city: true,
-        houma: true,
-        badgeUrl: true,
-        badgeMediaId: true,
-        bannerUrl: true,
-        bannerMediaId: true,
-        community: { select: { id: true, name: true, slug: true } },
-        players: {
-          where: { leftAt: null, active: true },
-          select: {
-            id: true,
-            userId: true,
-            joinedAt: true,
-            user: { select: { presentation: true } },
-          },
-          orderBy: { joinedAt: "asc" },
-        },
-        responsibilities: {
-          where: { revokedAt: null },
-          select: { userId: true, role: true, user: { select: { presentation: true } } },
-        },
-        lineups: {
-          where: { published: true, active: true },
-          orderBy: { updatedAt: "desc" },
-          take: 1,
-          select: lineupSelect,
-        },
-      },
+      where: { id: teamId, ...publicTeamWhere() },
+      select: teamDetailSelect,
     });
     return row ? withTeamIdentityUrls(row) : null;
+  }
+
+  /** The same Team detail for management pages, without the public Community visibility filter. */
+  async getManaged(teamId: string, userId: string, anyTeam: boolean) {
+    const row = await this.db.team.findFirst({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        ...(anyTeam ? {} : { OR: this.managedTeamFilters(userId) }),
+      },
+      select: teamDetailSelect,
+    });
+    return row ? withTeamIdentityUrls(row, "member") : null;
+  }
+
+  /** Active players and managers (any responsibility holder, Community Founder/Coach) of the Team. */
+  async isMember(teamId: string, userId: string, anyTeam: boolean) {
+    const row = await this.db.team.findFirst({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        ...(anyTeam
+          ? {}
+          : {
+              OR: [
+                ...this.managedTeamFilters(userId),
+                { players: { some: { userId, leftAt: null, active: true } } },
+              ],
+            }),
+      },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async listMine(userId: string) {
@@ -250,7 +364,7 @@ export class PrismaTeamRepository implements TeamRepository {
       select: teamSummarySelect,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     });
-    return rows.map(withTeamIdentityUrls);
+    return rows.map((row) => withTeamIdentityUrls(withMemberPreview(row), "member"));
   }
 
   async listManaged(userId: string) {
@@ -270,7 +384,21 @@ export class PrismaTeamRepository implements TeamRepository {
       },
       orderBy: { name: "asc" },
     });
-    return rows.map(withTeamIdentityUrls);
+    return rows.map((row) => withTeamIdentityUrls(row, "member"));
+  }
+
+  async isActiveMember(teamId: string, userId: string): Promise<boolean> {
+    const count = await this.db.team.count({
+      where: {
+        id: teamId,
+        status: "ACTIVE",
+        OR: [
+          { players: { some: { userId, active: true } } },
+          { responsibilities: { some: { userId, revokedAt: null } } },
+        ],
+      },
+    });
+    return count > 0;
   }
 
   async access(teamId: string, userId: string): Promise<TeamAccessRecord | null> {
@@ -359,21 +487,44 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  addPlayer(teamId: string, targetUserId: string) {
-    return this.db.teamPlayer.upsert({
-      where: { teamId_userId: { teamId, userId: targetUserId } },
-      create: { teamId, userId: targetUserId },
-      update: { leftAt: null, joinedAt: new Date(), active: true },
+  async addPlayer(teamId: string, targetUserId: string, actorUserId: string) {
+    return this.db.$transaction(async (tx) => {
+      const before = await tx.teamPlayer.findUnique({
+        where: { teamId_userId: { teamId, userId: targetUserId } },
+        select: { active: true },
+      });
+      const player = await tx.teamPlayer.upsert({
+        where: { teamId_userId: { teamId, userId: targetUserId } },
+        create: { teamId, userId: targetUserId },
+        update: { leftAt: null, joinedAt: new Date(), active: true },
+      });
+      // Re-adding someone who is already an active player changes nothing, so it stays silent.
+      if (!before?.active)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_PLAYER_ADDED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
+      return player;
     });
   }
 
-  async removePlayer(teamId: string, targetUserId: string): Promise<number> {
-    return (
-      await this.db.teamPlayer.updateMany({
+  async removePlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      const result = await tx.teamPlayer.updateMany({
         where: { teamId, userId: targetUserId, leftAt: null },
         data: { leftAt: new Date(), active: false },
-      })
-    ).count;
+      });
+      if (result.count)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_MEMBERSHIP_REMOVED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
+      return result.count;
+    });
   }
 
   async assignAssistant(
@@ -396,6 +547,12 @@ export class PrismaTeamRepository implements TeamRepository {
       if (!activeAssistant) {
         await tx.teamResponsibilityAssignment.create({
           data: { teamId, userId: targetUserId, role: "ASSISTANT" },
+        });
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_ASSISTANT_ASSIGNED",
+          referenceId: teamId,
+          actorUserId: coachUserId,
+          recipientUserId: targetUserId,
         });
       }
 
@@ -421,12 +578,19 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async revokeAssistant(teamId: string, targetUserId: string): Promise<void> {
+  async revokeAssistant(teamId: string, targetUserId: string, actorUserId: string): Promise<void> {
     await this.db.$transaction(async (tx) => {
-      await tx.teamResponsibilityAssignment.updateMany({
+      const revoked = await tx.teamResponsibilityAssignment.updateMany({
         where: { teamId, userId: targetUserId, role: "ASSISTANT", revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      if (revoked.count)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_ASSISTANT_REVOKED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
       await tx.teamCapabilityGrant.updateMany({
         where: { teamId, userId: targetUserId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -493,20 +657,32 @@ export class PrismaTeamRepository implements TeamRepository {
   }
 
   createChallenge(userId: string, input: TeamChallengeCreateInput) {
-    return this.db.teamChallenge.create({
-      data: {
-        challengerTeamId: input.challengerTeamId,
-        challengedTeamId: input.challengedTeamId,
-        format: input.format,
-        proposedAt: input.proposedAt ? new Date(input.proposedAt) : null,
-        proposedEndsAt: input.proposedEndsAt ? new Date(input.proposedEndsAt) : null,
-        placeId: input.placeId ?? null,
-        venueName: input.placeId ? null : (input.venueName ?? null),
-        address: input.placeId ? null : (input.address ?? null),
-        createdByUserId: userId,
-        ...(input.message !== undefined ? { message: input.message } : {}),
-      },
-      include: { challengerTeam: true, challengedTeam: true, place: { select: gamePlaceSelect } },
+    return this.db.$transaction(async (tx) => {
+      const challenge = await tx.teamChallenge.create({
+        data: {
+          challengerTeamId: input.challengerTeamId,
+          challengedTeamId: input.challengedTeamId,
+          format: input.format,
+          proposedAt: input.proposedAt ? new Date(input.proposedAt) : null,
+          proposedEndsAt: input.proposedEndsAt ? new Date(input.proposedEndsAt) : null,
+          placeId: input.placeId ?? null,
+          venueName: input.placeId ? null : (input.venueName ?? null),
+          address: input.placeId ? null : (input.address ?? null),
+          createdByUserId: userId,
+          ...(input.message !== undefined ? { message: input.message } : {}),
+        },
+        include: {
+          challengerTeam: { select: challengeTeamSelect },
+          challengedTeam: { select: challengeTeamSelect },
+          place: { select: gamePlaceSelect },
+        },
+      });
+      await enqueueTeamActivityNotice(tx, {
+        type: "TEAM_CHALLENGE_RECEIVED",
+        referenceId: challenge.id,
+        actorUserId: userId,
+      });
+      return challenge;
     });
   }
 
@@ -521,32 +697,33 @@ export class PrismaTeamRepository implements TeamRepository {
     return this.db.teamChallenge.findFirst({
       where: { id: challengeId, OR: this.challengeViewFilters(userId) },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamSelect },
+        challengedTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
     });
   }
 
-  listIncoming(userId: string, limit: number) {
-    return this.db.teamChallenge.findMany({
+  async listIncoming(userId: string, limit: number) {
+    const rows = await this.db.teamChallenge.findMany({
       where: {
         challengedTeam: { OR: this.capabilityTeamFilters(userId, "RESPOND_TO_CHALLENGE") },
       },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamCardSelect },
+        challengedTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
     });
+    return rows.map((row) => withCardCrests(row, ["challengerTeam", "challengedTeam"] as const));
   }
 
-  listOutgoing(userId: string, limit: number) {
-    return this.db.teamChallenge.findMany({
+  async listOutgoing(userId: string, limit: number) {
+    const rows = await this.db.teamChallenge.findMany({
       where: {
         OR: [
           { challengerTeam: { OR: this.capabilityTeamFilters(userId, "CREATE_CHALLENGE") } },
@@ -557,95 +734,32 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        challengerTeam: true,
-        challengedTeam: true,
+        challengerTeam: { select: challengeTeamCardSelect },
+        challengedTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         game: { include: { place: { select: gamePlaceSelect } } },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
     });
+    return rows.map((row) => withCardCrests(row, ["challengerTeam", "challengedTeam"] as const));
   }
 
-  async acceptChallenge(challengeId: string) {
+  async declineChallenge(challengeId: string, actorUserId: string) {
     return this.db.$transaction(async (tx) => {
-      const existing = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
-      if (!existing) return null;
-      if (existing.status === "ACCEPTED") {
-        await tx.teamGame.upsert({
-          where: { challengeId },
-          create: {
-            challengeId,
-            homeTeamId: existing.challengerTeamId,
-            awayTeamId: existing.challengedTeamId,
-            scheduledAt: existing.proposedAt,
-            endsAt: existing.proposedEndsAt,
-            placeId: existing.placeId,
-            venueName: existing.venueName,
-            address: existing.address,
-            status: existing.proposedAt && existing.proposedEndsAt ? "CONFIRMED" : "SCHEDULING",
-          },
-          update: {},
-        });
-        return existing;
-      }
-      if (existing.status !== "PENDING") return null;
-
       const transitioned = await tx.teamChallenge.updateMany({
         where: { id: challengeId, status: "PENDING" },
-        data: { status: "ACCEPTED" },
+        data: { status: "DECLINED" },
       });
-      if (transitioned.count !== 1) {
-        const current = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
-        if (current?.status !== "ACCEPTED") return null;
-        await tx.teamGame.upsert({
-          where: { challengeId },
-          create: {
-            challengeId,
-            homeTeamId: current.challengerTeamId,
-            awayTeamId: current.challengedTeamId,
-            scheduledAt: current.proposedAt,
-            endsAt: current.proposedEndsAt,
-            placeId: current.placeId,
-            venueName: current.venueName,
-            address: current.address,
-            status: current.proposedAt && current.proposedEndsAt ? "CONFIRMED" : "SCHEDULING",
-          },
-          update: {},
+      const current = await tx.teamChallenge.findUnique({ where: { id: challengeId } });
+      if (transitioned.count === 1)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_CHALLENGE_DECLINED",
+          referenceId: challengeId,
+          actorUserId,
         });
-        return current;
-      }
-
-      const challenge = await tx.teamChallenge.findUniqueOrThrow({ where: { id: challengeId } });
-      await tx.teamGame.upsert({
-        where: { challengeId },
-        create: {
-          challengeId: challenge.id,
-          homeTeamId: challenge.challengerTeamId,
-          awayTeamId: challenge.challengedTeamId,
-          scheduledAt: challenge.proposedAt,
-          endsAt: challenge.proposedEndsAt,
-          placeId: challenge.placeId,
-          venueName: challenge.venueName,
-          address: challenge.address,
-          status: challenge.proposedAt && challenge.proposedEndsAt ? "CONFIRMED" : "SCHEDULING",
-        },
-        update: {},
-      });
-      return challenge;
+      return current?.status === "DECLINED" ? current : null;
     });
-  }
-
-  async declineChallenge(challengeId: string) {
-    const transitioned = await this.db.teamChallenge.updateMany({
-      where: { id: challengeId, status: "PENDING" },
-      data: { status: "DECLINED" },
-    });
-    if (transitioned.count === 1) {
-      return this.db.teamChallenge.findUnique({ where: { id: challengeId } });
-    }
-    const current = await this.db.teamChallenge.findUnique({ where: { id: challengeId } });
-    return current?.status === "DECLINED" ? current : null;
   }
 
   async cancelChallenge(challengeId: string) {
@@ -663,19 +777,22 @@ export class PrismaTeamRepository implements TeamRepository {
   listMessages(challengeId: string) {
     return this.db.teamChallengeMessage.findMany({
       where: { challengeId },
-      include: { author: { select: { presentation: true } } },
+      include: {
+        author: { select: { presentation: true } },
+        senderTeam: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: "asc" },
     });
   }
 
-  createMessage(challengeId: string, userId: string, body: string) {
+  createMessage(challengeId: string, userId: string, senderTeamId: string, body: string) {
     return this.db.teamChallengeMessage.create({
-      data: { challengeId, authorUserId: userId, body },
+      data: { challengeId, authorUserId: userId, senderTeamId, body },
     });
   }
 
-  listGames(userId: string, limit: number) {
-    return this.db.teamGame.findMany({
+  async listGames(userId: string, limit: number) {
+    const rows = await this.db.teamGame.findMany({
       where: {
         OR: [
           { homeTeam: { OR: this.managedTeamFilters(userId) } },
@@ -683,14 +800,55 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: true,
-        awayTeam: true,
+        homeTeam: { select: gameTeamCardSelect },
+        awayTeam: { select: gameTeamCardSelect },
         place: { select: gamePlaceSelect },
-        challenge: true,
+        challenge: { select: gameChallengeSelect },
       },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
       take: limit,
     });
+    const played = await this.completedGameCounts(
+      rows.flatMap((row) => [row.homeTeam.id, row.awayTeam.id]),
+    );
+    return rows.map((row) => {
+      const withMeta = (team: (typeof row)["homeTeam"]) => {
+        const { community, responsibilities, ...rest } = team;
+        return {
+          ...rest,
+          gamesPlayed: played.get(team.id) ?? 0,
+          coach: responsibilities[0]?.user.presentation ?? null,
+          community: community?.visibility === "PUBLIC" ? { name: community.name } : null,
+        };
+      };
+      return withCardCrests(
+        { ...row, homeTeam: withMeta(row.homeTeam), awayTeam: withMeta(row.awayTeam) },
+        ["homeTeam", "awayTeam"] as const,
+      );
+    });
+  }
+
+  /** Completed games per Team (a neutral count: no results or points). */
+  private async completedGameCounts(teamIds: readonly string[]) {
+    const ids = [...new Set(teamIds)];
+    const [asHome, asAway] = await Promise.all([
+      this.db.teamGame.groupBy({
+        by: ["homeTeamId"],
+        where: { status: "COMPLETED", homeTeamId: { in: ids } },
+        _count: { _all: true },
+      }),
+      this.db.teamGame.groupBy({
+        by: ["awayTeamId"],
+        where: { status: "COMPLETED", awayTeamId: { in: ids } },
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = new Map<string, number>();
+    for (const row of asHome) counts.set(row.homeTeamId, row._count._all);
+    for (const row of asAway) {
+      counts.set(row.awayTeamId, (counts.get(row.awayTeamId) ?? 0) + row._count._all);
+    }
+    return counts;
   }
 
   getGame(gameId: string, userId: string) {
@@ -703,10 +861,10 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: true,
-        awayTeam: true,
+        homeTeam: { select: challengeTeamSelect },
+        awayTeam: { select: challengeTeamSelect },
         place: { select: gamePlaceSelect },
-        challenge: true,
+        challenge: { select: gameChallengeSelect },
       },
     });
   }
@@ -726,20 +884,7 @@ export class PrismaTeamRepository implements TeamRepository {
     userId: string,
     capability: TeamCapabilityInput,
   ): Prisma.TeamWhereInput[] {
-    return [
-      { responsibilities: { some: { userId, role: "COACH", revokedAt: null } } },
-      {
-        AND: [
-          { responsibilities: { some: { userId, role: "ASSISTANT", revokedAt: null } } },
-          { capabilityGrants: { some: { userId, capability, revokedAt: null } } },
-        ],
-      },
-      {
-        community: {
-          memberships: { some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } } },
-        },
-      },
-    ];
+    return teamCapabilityTeamFilters(userId, capability);
   }
 
   private challengeViewFilters(userId: string): Prisma.TeamChallengeWhereInput[] {

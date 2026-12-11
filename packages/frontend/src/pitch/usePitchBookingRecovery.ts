@@ -165,6 +165,7 @@ export function usePitchBookingRecovery({
         startsAt: input.startsAt,
         durationMinutes: input.durationMinutes,
         idempotencyKey,
+        callbackPhone: input.callbackPhone,
         ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
         ...(input.expectedAmountMinor !== undefined && input.expectedCurrency
           ? {

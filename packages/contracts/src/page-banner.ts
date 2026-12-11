@@ -15,6 +15,13 @@ export const PAGE_BANNER_PLACEMENT_IDS = [
 ] as const;
 
 export const PAGE_BANNER_MAX_SLIDES = 3;
+
+/**
+ * Languages a localized PageBanner set can be uploaded and published for. Slides without a
+ * locale are the placement's current (pre-localization) artwork and are never relabelled.
+ */
+export const PAGE_BANNER_LOCALES = ["en", "ar", "fr", "it", "es", "pt-BR", "de"] as const;
+export const PAGE_BANNER_FALLBACK_LOCALE = "en";
 export const PAGE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
 export const PAGE_BANNER_RECONCILE_TOPIC = "page-banner.reconcile-object";
 export const PAGE_BANNER_CLEANUP_TOPIC = "page-banner.cleanup-object";
@@ -76,12 +83,20 @@ export const pageBannerSlideMetadataSchema = z
     }
   });
 
+export const pageBannerLocaleSchema = z.enum(PAGE_BANNER_LOCALES);
+export const pageBannerSetPublishSchema = z
+  .object({ locale: pageBannerLocaleSchema, published: z.boolean() })
+  .strict();
+
 export const pageBannerPlacementToggleSchema = z.object({ enabled: z.boolean() }).strict();
 export const pageBannerSlideDeleteSchema = z
   .object({ reason: z.string().trim().min(1).max(1000) })
   .strict();
 export const pageBannerReorderSchema = z
-  .object({ slideIds: z.array(z.string().trim().min(1)).min(1).max(PAGE_BANNER_MAX_SLIDES) })
+  .object({
+    slideIds: z.array(z.string().trim().min(1)).min(1).max(PAGE_BANNER_MAX_SLIDES),
+    locale: pageBannerLocaleSchema.optional(),
+  })
   .strict();
 export const pageBannerReconcilePayloadSchema = z
   .object({
@@ -101,6 +116,7 @@ export const pageBannerCleanupPayloadSchema = z
   .strict();
 
 export type PageBannerPlacementId = z.infer<typeof pageBannerPlacementIdSchema>;
+export type PageBannerLocale = z.infer<typeof pageBannerLocaleSchema>;
 export type PageBannerDestination = z.infer<typeof pageBannerDestinationSchema>;
 export type PageBannerSlideMetadata = z.infer<typeof pageBannerSlideMetadataSchema>;
 export type PageBannerSlideDeleteInput = z.infer<typeof pageBannerSlideDeleteSchema>;

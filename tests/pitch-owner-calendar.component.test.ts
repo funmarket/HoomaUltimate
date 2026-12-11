@@ -73,6 +73,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         slots: [
           {
             status: "RESERVED",
+            awaitingConfirmation: false,
             bookingId: "booking-1",
             startsAt: slotStart,
             endsAt: slotEnd,
@@ -82,6 +83,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
           },
           {
             status: "RESERVED",
+            awaitingConfirmation: false,
             bookingId: "booking-2",
             startsAt: `${today}T13:00:00.000Z`,
             endsAt: `${today}T14:00:00.000Z`,
@@ -190,14 +192,14 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     assert.equal(view.getByLabelText("Completed slots this month").textContent, "0");
     assert.ok(view.getByText(/35 TND \/ hour/));
     assert.ok(view.getByText(/Slot total: 35 TND/));
-    assert.ok(view.getAllByText("Reserved · unpaid").length >= 1);
+    assert.ok(view.getAllByText("Confirmed · unpaid").length >= 1);
     assert.ok(view.getByText(/Blocked · maintenance/i));
     const reservationRows = view.getAllByRole("button", { name: /Show reservation details/ });
     assert.match(reservationRows[0]!.className, /pitch-owner-calendar__slot--reserved-unpaid/);
     assert.match(reservationRows[1]!.className, /pitch-owner-calendar__slot--reserved-paid/);
     fireEvent.click(reservationRows[0]!);
     await waitFor(() => assert.ok(view.getByText("Sam Player")));
-    assert.ok(view.getAllByText("Reserved · unpaid").length >= 2);
+    assert.ok(view.getAllByText("Confirmed · unpaid").length >= 2);
     assert.ok(view.getByText("@sam_player"));
     fireEvent.click(view.getByRole("button", { name: "Confirm payment received" }));
     await waitFor(() => assert.ok(requests.some((path) => path.endsWith("/payment-confirmation"))));
@@ -208,7 +210,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     );
     assert.equal(
       view
-        .getByRole("button", { name: /Reserved · unpaid.*Hide reservation details/ })
+        .getByRole("button", { name: /Confirmed · unpaid.*Hide reservation details/ })
         .getAttribute("aria-expanded"),
       "true",
       "refreshing the calendar after receipt confirmation keeps the selected booking expanded",

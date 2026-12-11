@@ -4,7 +4,11 @@ import type {
   PlayTeamOfferInput,
 } from "@hooma/contracts/play";
 import { AppError } from "../../../http/errors/app-error.js";
-import type { PlayEventGateway, PlayTeamOfferGateway } from "./play-actions.js";
+import type {
+  PlayEventGateway,
+  PlayPitchStandingGateway,
+  PlayTeamOfferGateway,
+} from "./play-actions.js";
 import type { PlayPlayerListingRepository } from "./play.repository.js";
 
 export class PlayService {
@@ -12,10 +16,23 @@ export class PlayService {
     private readonly repository: PlayPlayerListingRepository,
     private readonly teams: PlayTeamOfferGateway,
     private readonly events: PlayEventGateway,
+    private readonly pitchStanding: PlayPitchStandingGateway,
   ) {}
 
-  listPublic(limit = 30) {
-    return this.repository.listPublic(Math.min(Math.max(limit, 1), 100));
+  async listPublic(limit = 30) {
+    const { items } = await this.repository.listPublic(Math.min(Math.max(limit, 1), 100));
+    const userIds = items.map((item) => item.userId);
+    const [attendance, yellowCards] = await Promise.all([
+      this.events.attendanceSummaries(userIds),
+      this.pitchStanding.playersWithActiveNoShowWarning(userIds),
+    ]);
+    return {
+      items: items.map(({ userId, ...item }) => ({
+        ...item,
+        attendance: attendance.get(userId),
+        pitchYellowCard: yellowCards.has(userId),
+      })),
+    };
   }
 
   openMatches(limit = 50, cursor?: string) {

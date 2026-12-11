@@ -59,7 +59,7 @@ const available = (hour: number, date: string) => ({
 });
 
 test("All fields reads only the selected date, at most three fields at once, and reports failures honestly", async (t) => {
-  const env = installPitchDom();
+  const env = installPitchDom("http://localhost/pitch/manage?placeId=place-1&section=calendar");
   const { pitchCalendarToday, shiftPitchCalendarDate } =
     await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-15T10:00:00Z") });
@@ -111,6 +111,7 @@ test("All fields reads only the selected date, at most three fields at once, and
         date === today
           ? {
               status: "RESERVED",
+              awaitingConfirmation: false,
               bookingId: `b-${id}`,
               startsAt: `${date}T12:00:00.000Z`,
               endsAt: `${date}T13:00:00.000Z`,
@@ -158,12 +159,13 @@ test("All fields reads only the selected date, at most three fields at once, and
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   try {
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
     await waitFor(() => assert.ok(view.getByLabelText("Calendar field")));
@@ -180,7 +182,7 @@ test("All fields reads only the selected date, at most three fields at once, and
     assert.equal(monthCalls.length, monthsBefore, "all-fields mode loads no month");
     assert.equal(maxInflight, 3, "four active fields are read three at a time");
     // Bravo failed: it is reported as failed, never shown as an empty or available day.
-    await waitFor(() => assert.equal(view.getAllByText(/Reserved · unpaid/).length, 3));
+    await waitFor(() => assert.equal(view.getAllByText(/Confirmed · unpaid/).length, 3));
     assert.equal(view.queryByText(/Bravo.*available/), null);
 
     // Moving away and back discards the pending response for the date that was left.
@@ -188,7 +190,7 @@ test("All fields reads only the selected date, at most three fields at once, and
     fireEvent.click(view.getByRole("button", { name: "Next day" }));
     await waitFor(() => assert.ok(pending.has("f1")));
     fireEvent.click(view.getByRole("button", { name: "Previous day" }));
-    await waitFor(() => assert.ok(view.getAllByText(/Reserved · unpaid/).length >= 3));
+    await waitFor(() => assert.ok(view.getAllByText(/Confirmed · unpaid/).length >= 3));
     assert.equal(heldSignal?.aborted, true, "the read for the left date is aborted on the wire");
     pending.get("f1")?.(
       jsonResponse(

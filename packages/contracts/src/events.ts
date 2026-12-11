@@ -6,6 +6,33 @@ export type EventDirectionsVenue = DirectionsVenue;
 
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
 export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";
+/** One due reconfirmation reminder for one confirmed player of one Play game. */
+export const EVENT_RECONFIRMATION_REMINDER_TOPIC = "event.reconfirmation.reminder-due";
+
+export const eventReconfirmationReminderPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1), userId: z.string().trim().min(1) })
+  .strict();
+
+/** Organiser-initiated cancellation of a Play/Watch event: one notice per joined player. */
+export const EVENT_CANCELLED_NOTIFY_TOPIC = "event.cancelled.notify";
+/** A waitlisted player moved onto the confirmed list; one row per promotion episode. */
+export const EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC = "event.waitlist-promoted.notify";
+/** A new or re-opened Event invitation; one row per invitation episode. */
+export const EVENT_INVITATION_NOTIFY_TOPIC = "event.invitation.notify";
+
+export const eventCancelledNotifyPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1) })
+  .strict();
+export const eventWaitlistPromotedNotifyPayloadSchema = z
+  .object({ eventId: z.string().trim().min(1), userId: z.string().trim().min(1) })
+  .strict();
+export const eventInvitationNotifyPayloadSchema = z
+  .object({
+    eventId: z.string().trim().min(1),
+    userId: z.string().trim().min(1),
+    invitedByUserId: z.string().trim().min(1),
+  })
+  .strict();
 
 export const watchMatchLogoCleanupPayloadSchema = z
   .object({
@@ -46,6 +73,7 @@ export type PublicEventPlayDetails = {
   readonly skillLevel: string;
   readonly format: string;
   readonly visibility: PublicPlayEventVisibility;
+  readonly reconfirmationEnabled: boolean;
 };
 
 export type PublicWatchMatchDetails = {
@@ -97,3 +125,39 @@ export type PublicEventPage = {
   readonly items: PublicEvent[];
   readonly nextCursor: string | null;
 };
+
+/** Created once for the sharer; the raw token is never stored (only its hash). */
+export const eventShareCreatedSchema = z
+  .object({
+    token: z.string().min(32).max(64),
+    path: z.string().startsWith("/events/shared/"),
+  })
+  .strict();
+export type EventShareCreated = z.infer<typeof eventShareCreatedSchema>;
+
+export const eventShareStatusSchema = z.object({ active: z.boolean() }).strict();
+export type EventShareStatus = z.infer<typeof eventShareStatusSchema>;
+
+/**
+ * What the holder of a game link may see. It excludes the roster, the organiser, fees, the exact
+ * address and, for an invite-only game, the game id, so opening the link never grants access.
+ */
+export const eventSharedGameSchema = z
+  .object({
+    title: z.string(),
+    status: z.enum(["PUBLISHED", "CANCELLED", "COMPLETED"]),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }).nullable(),
+    timeZone: z.string(),
+    placeName: z.string().nullable(),
+    city: z.string().nullable(),
+    format: z.string(),
+    skillLevel: z.string(),
+    inviteOnly: z.boolean(),
+    spotsLeft: z.number().int().nullable(),
+    canJoin: z.boolean(),
+    /** Present only for an open game; joining still follows the normal sign-in and RSVP rules. */
+    eventId: z.string().nullable(),
+  })
+  .strict();
+export type EventSharedGame = z.infer<typeof eventSharedGameSchema>;

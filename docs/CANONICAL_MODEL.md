@@ -691,13 +691,14 @@ Rules:
 ```text
 TeamGame
   id
-  challengeId        unique
+  kind               CHALLENGE | INTERNAL
+  format             FootballFormat
+  challengeId?       unique, required for CHALLENGE
   homeTeamId
   awayTeamId
   scheduledAt?
   endsAt?
   venueName?
-  matchFormat?
   status             SCHEDULING | CONFIRMED | COMPLETED | CANCELLED
   createdAt
   updatedAt
@@ -714,7 +715,17 @@ Rules:
 - public Game DTO excludes private leader messages;
 - public upcoming Game sorting uses scheduled date/time where present; unscheduled accepted Games are grouped as scheduling rather than assigned fake times.
 
-A future game-specific lineup association may be added deliberately; it is not created speculatively in the normalization schema.
+- `CHALLENGE` games have a Challenge and two distinct Teams; `INTERNAL` games have no Challenge and the same Team on both sides (database check `TeamGame_kind_shape_check`); `format` is copied from the Challenge on acceptance;
+- game squads are `TeamGameParticipant` rows (unique per game and User, one side only; `TEAM_PLAYER` or one-match `GUEST`), and game-scoped formations are `TeamGameFormation` with slots and bench referencing participants, at most one current editable version per game side; these never overwrite the Team-wide `TeamLineup`;
+- attendance is `TeamGameCheckIn` (unique per game and User, optional coordinates), written only for squad participants inside the shared matchday check-in window;
+- Team discipline is `TeamDisciplineCard` (YELLOW or RED, per Team and User, voided never deleted); a Red records `suspendedUntil` and the two Yellows it consumed. It is Teams-owned and independent of Identity sanctions and Pitch warnings;
+- schedule negotiation is `TeamGameScheduleProposal` (one PENDING per game); an accepted proposal is the only writer of a game's agreed kickoff after creation;
+- `TeamGame.status` moves `SCHEDULING`/`CONFIRMED` → `CANCELLED` only through the Teams lifecycle service (Coach of either side, before kickoff) and `CONFIRMED` → `COMPLETED` only through the Worker once the shared matchday window has closed; neither transition deletes the game or its records;
+- guest invitations are Teams-owned `TeamGameGuestInvite` (one row per game and invited User, side-scoped, `PENDING`/`ACCEPTED`/`DECLINED`/`CANCELLED`); only the invitee's acceptance creates (or restores) the one-match `GUEST` `TeamGameParticipant`, and a guest never counts toward Challenge readiness;
+- Match Whistle has no Teams table: Global Whistle owns `WhistleMetadata` rows with context `TEAM_GAME` (contextId = `TeamGame.id`) and Redis-only bodies. Teams owns eligibility and the live window (`matchdayChatWindow`); `TEAM_GAME` is not exposed through the generic `/whistles` context routes.
+- Team Room has no Teams table: it is the global Whistle `TEAM` context (contextId = `Team.id`, Redis-only bodies, `WhistleMetadata` in PostgreSQL). Teams owns access through `TeamDisciplineService.requireTeamRoomAccess` (Team viewers; an active Team Red suspends only this room), exposed to Whistle as a narrow authorizer port adapted in the Teams HTTP layer.
+- `TeamChallengeMessage.senderTeamId` records which Team an author spoke for; historical rows stay NULL and are never inferred;
+- game child rows are deleted only with their TeamGame; ordinary Team archive does not remove match history.
 
 ---
 
@@ -856,6 +867,7 @@ PlayEventDetails
   skillLevel
   format
   visibility: OPEN | PRIVATE
+  reconfirmationEnabled   -- organiser opt-in, default false
 ```
 
 Play-specific fields belong here or in the canonical Play/Event contract rather than contaminating unrelated future Watch details. `visibility` is match-owned Play policy: `OPEN` is visible through authenticated Play Open Matches, while `PRIVATE` is hidden from unrelated accounts and direct IDs. Community privacy remains Community-owned and does not decide Play match discovery or grant private Community access to match viewers.
@@ -874,6 +886,7 @@ EventRsvp
   status
   waitlistSequence?
   checkedInAt?
+  reconfirmedAt?          -- optional player reconfirmation; cleared on cancel/rejoin
   createdAt
   updatedAt
 ```
@@ -946,6 +959,8 @@ Rules:
 
 - one check-in per Event/User;
 - check-in authorization and timing follow Event service policy;
+- `EventRsvp.status = NO_SHOW` is written only by the Events service when the creator or an authorized Community coach records a confirmed, not-attended player within 24 hours after the game ends (start when no end is set); the same actors may restore it to `CONFIRMED` within that window; `ATTENDED` is never overwritten and the player cannot cancel or rejoin over it; no audit row, sanction or public projection is attached;
+- `EventShare` is the Events-owned, revocable share link of a Play game: `tokenHash` (SHA-256, unique; the raw token is shown once and never stored), `eventId` (cascade), `createdByUserId`, `revokedAt`. At most one active link per game; the public projection excludes roster, organiser, fee, exact address and, for an invite-only game, the game id.
 - no public leakage of precise private location beyond intended product behavior.
 
 ---
@@ -1261,8 +1276,8 @@ Rules:
 - atomic one-for-one replacement creates a new immutable `PlaceImage.id` at the previous image's sort position inside the canonical Place lock and commits the old managed-object cleanup intent with that transition; upload replacement consumes an unexpired unclaimed prepared intent inside the transaction and rejects a stale target without retiring the old image;
   - managed gallery deletion atomically creates the cleanup event; external URLs do not create physical cleanup;
 - the Places Worker handler accepts only the exact historical key or configured-scope typed `master.webp` key for the same Place/image identity, refuses mismatches, and skips objects still referenced by persisted key, canonical gallery identity or delivery URL; existing Outbox leases, backoff and FAILED records retain retry/recovery semantics;
-- `PlaceCapability(kind=PITCH)` owns the current approved Pitch summary, hourly rate, and currency;
-- a Pitch suggestion creates pending Place + pending PITCH capability with submitted hourly rate/currency together;
+- `PlaceCapability(kind=PITCH)` owns the current approved Pitch summary; prices belong only to field pricing (`PitchResource.baseRateMinor` + `PitchRateRule`). The capability/application `hourlyRateMinor`/`currency` columns are retained, unwritten legacy history pending a separately authorized drop;
+- a Pitch suggestion creates pending Place + pending PITCH capability (no price is submitted);
 - approval of a community suggestion does not grant Place ownership to the suggester;
 - first-time capability onboarding on an existing Place requires verified Place ownership and App Admin review through `PlaceCapabilityApplication(kind=PITCH)`;
 - once a Pitch capability is approved on an active Place, only an active verified Place owner may directly update the Pitch-owned summary/hourly price/currency; the operation is transactionally authorized and audited, and App Admin profile access stays read-only;
@@ -1280,8 +1295,7 @@ server-quoted booking records one supported arrangement
 between customer and verified Place owner outside HOOMA. Only that verified owner may assert
 `PAID`; the customer cannot change receipt status. Pitch does not create payment intents,
 transactions, provider callbacks, settlement records or a duplicate Payments ledger. Only unpaid
-Cash bookings receive the exact `startsAt - 24 elapsed hours` automatic-cancellation deadline;
-payment by phone is not covered by that policy. Booking cancellation, owner receipt confirmation
+no payment arrangement releases a slot automatically. Lifecycle: a new booking is `ACTIVE` with `confirmedAt` null (awaiting the venue); only the verified Place owner confirms it (`confirmedAt`, `confirmedByUserId`), independently of `paymentStatus`. `callbackPhone` (E.164-style, required for new bookings) is the customer's callback number, readable only by that customer and the verified owner. The customer may cancel until `startsAt`, the owner until `endsAt` (`cancelReason`, `cancelledAt`, `cancelledByUserId`); a customer holds at most three unconfirmed future bookings. After `endsAt` the worker sets confirmed bookings `COMPLETED` (`completedAt`) and unconfirmed ones `CANCELLED` with `cancelReason = VENUE_NEVER_CONFIRMED`. The owner may record `noShowAt` on a confirmed booking within seven days after it ends, which creates one `PitchNoShowWarning` (Pitch-owned, separate from platform moderation cards; `issuedAt`, `expiresAt = issuedAt + 28 days`, `withdrawnAt`, set once by a verified Place owner through an audited withdrawal and never re-issued for the same booking), shown only to that customer and the venue owner. `Event.pitchBookingId` (Events-owned, nullable, unique, a plain column with no database foreign key; the reservation is validated through the Events-owned `EventPitchBookingReader` port, and Pitch reads which game is open on a reservation only through the Pitch-owned `PitchPlayLinkReader` port that Events implements) links a PLAY event to the Pitch booking that hosts it; it is cleared when the organiser cancels the game, and a booking cancellation cancels the linked game through the `pitch.booking.released-for-play` outbox event. `PitchBookingShare` (Pitch-owned; `bookingId`, `createdByUserId`, `tokenHash` = SHA-256 of a random token, `revokedAt`) backs the booker’s revocable share link; at most one live row per booking, the raw token is never stored, and the public projection excludes phone, price, payment, customer identity and booking id. `PitchBookingShareTarget` (Pitch-owned; `bookingId`, `targetType`, `targetId`, `createdByUserId`, `revokedAt`; ids only) records a group share; membership is answered by Communities, Teams and Athletes through the `PitchShareTargetMembership` port (Team uses active members), and group cards appear only while the booking is ACTIVE and not ended. `pinnedAt` on a TEAM target marks a coach pin (at most three live pins per Team, serialized by an advisory lock; permission answered by Teams through `canManageTeamEvents`). `promotedEntryId` (id only) records the Athletes Calendar entry the Founder created from an ATHLETES proposal through the Athletes Calendar owner’s own create path; `PitchShareTargetRsvp` (Pitch-owned; GOING | MAYBE | NOT_GOING, unique per card and user) holds proposal answers until promotion. The worker cancels a promoted entry when the booking is released, and the Athletes service refuses time/place edits of such an entry through its narrow `AthletesReservationEntries` port. Booking cancellation, confirmation and Booking cancellation, owner receipt confirmation
 and that policy remain Pitch-owned, preserve the shared PitchResource lock for conflict arbitration,
 and use the shared audit/notification capabilities. The temporary manual receipt state does not
 create a PaymentIntent, settlement ledger, provider integration or second payment authority. It is
@@ -1347,6 +1361,8 @@ Ride vehicle-photo bytes belong in object storage. `RideOfferVehiclePhoto` is a 
 New Ride vehicle-photo uploads are decoded and format/MIME/pixel-limit validated through shared mechanics before any object write. The canonical Ride record continues to describe the submitted bytes and normalized original MIME; inspection does not transform the image or change the one-photo relation, key convention or cleanup ownership. Invalid input cannot replace the existing record. Historical stored photos retain their existing read behavior.
 
 Each accepted upload records a delayed Ride-owned Outbox reconciliation intent for the exact planned `ride-offer-vehicles/{rideOfferId}/{photoId}` key before PUT. Publication consumes the matching pending intent in the same transaction as `RideOfferVehiclePhoto` adoption and schedules any replaced key there; deletion schedules the removed key in its metadata transaction. The Ride cleanup Worker validates the exact key and payload identity and refuses physical deletion while any canonical metadata row still references the object. Existing historical cleanup payloads remain consumable without changing stored-photo reads or requiring a backfill.
+
+`RideDriverProfile` is Ride-owned and has one optional row per User (`userId` primary key, `ON DELETE CASCADE`) for reusable default vehicle details. Its `vehicleYear` is also retained independently on each `RideOffer`; copying a default photo into an Offer runs the existing owner-authorized Offer photo writer and creates a distinct `RideOfferVehiclePhoto` object/key. Profile vehicle images use the shared `RIDE_VEHICLE` Global Media namespace, `PHOTO_STANDARD` master-only processing and unique UUID media ids/object keys. Database checks require non-empty bounded make/model, bounded optional color/year and either fully absent or complete UUID/key/WebP/positive-size metadata; service validation enforces current-year bounds and processing limits. A delayed pre-write Outbox intent is transactionally consumed at adoption; replaced/deleted images receive durable cleanup intents, and the Ride Worker reconstructs the exact configured-scope key and checks active profile references before deletion. Identity owns separate, false-by-default preferences for public Driver status and vehicle presentation; Ride public profile and photo routes enforce those preferences and send `no-store`. Driver presentation means durable Ride activity (an Offer or accepted response to a GLOBAL Request, including retained accepted responses after terminal Request transitions); it does not certify a licence or grant a Ride permission. No account-deletion endpoint currently exists. Future canonical Lifecycle deletion must arrange Ride photo cleanup before the cascading User FK removes this metadata; this slice does not add an account-deletion subsystem.
 
 Requests owns one canonical `HelpRequest` domain. The model below describes current source-backed Request truth. FundMe/Fundraising and Donations remain separate owners and are not implied by the Requests model.
 
@@ -1545,6 +1561,8 @@ Any mismatch is a blocker, not a reason for a compatibility patch.
 
 `PageBannerPlacement` is the canonical owner of the approved page placement IDs and Admin-controlled enabled state. `PageBannerSlide` owns ordered slide metadata, click destination policy and enabled/decorative state. `PageBannerSlideVariant` owns processed object descriptors; image bytes remain in S3-compatible object storage. Placement and slide mutations are authorized by Platform Admin and audit through the canonical AuditWriter. Public metadata filters disabled placements/slides. Updated clients negotiate `X-Hooma-PageBanner-Delivery: immutable` to receive stable `/api/public/v1/banners/:placementId/artwork/:mediaId/:filename` URLs without exposing storage keys. PageBanner resolves the active canonical variant descriptor and reads bytes through the existing ObjectStorage port; no public bucket or second media owner is introduced. Successful bytes use `public, max-age=31536000, immutable` and a content-derived ETag. Metadata varies by the explicit delivery capability and, like errors, uses `no-store`. Existing clients without the capability retain five-minute signed descriptors during rolling deployment. Disabled/deleted/replaced identities are refused on requests reaching the API; browser-cached public bytes may persist after removal.
 
+Localized artwork sets: `PageBannerSlide.locale` is nullable. NULL marks Current artwork, and existing rows keep NULL. A locale (`en`, `ar`, `fr`, `it`, `es`, `pt-BR`, `de`) marks a language slide. For a localized slide, `enabled` means live and disabled means the language's private draft; each holds up to three slides, and partial unique indexes keep order unique for Current artwork and per (locale, enabled). Uploads always create drafts. Publish atomically retires the live slides (cleanup Outbox) and makes the draft live; Unpublish returns the live set to draft and is refused while a draft exists. Live language slides are read-only. The public read serves the requested published set, then published English, then Current artwork, then none, with no per-placement mode. Public artwork bytes are served only for enabled slides; Admin preview bytes stream through an authenticated Admin route with `private, no-store`. Storage stays in the existing `page-banner/` Global Media path and cleanup lifecycle.
+
 The public slide projection exposes `artworkVersion` from the existing owning `mediaId`. Replacing artwork changes this version even when the slide ID is retained. Frontend resource reuse requires a matching artwork version, slide, placement, variant, dimensions and content type, plus the original signed URL remaining outside the 60-second expiry margin. Retaining a resource never extends its signature's original expiry or grants stale metadata authority. Missing artwork versions disable signed-URL retention. Immutable delivery is explicit (`delivery: IMMUTABLE`, `expiresAt: null`), has no signature-expiry refresh, and still obeys current metadata eligibility; signed descriptors retain expiry safety checks. Relative API artwork URLs resolve against an explicit frontend API transport origin when configured.
 
 ## Current Athletes WebSession activity projection
@@ -1554,3 +1572,9 @@ The merged foundation keeps `WebSession.lastSeenAt` under Identity ownership and
 ## Moderation notification delivery
 
 Identity owns sanction issuance, clearing, enforcement state, audit records and the existing recipient policy. `PrismaIdentityAdminRepository` commits each successful moderation mutation, its audit row and one metadata-only Outbox event in the same PostgreSQL transaction. The Worker validates the typed intent and upserts the existing UserNotification by `(recipientUserId, type, sanctionId)`, so delivery replay is idempotent and does not reset `readAt`. Notification payloads carry no free-form moderation reason. Delivery failure is retried independently and cannot turn a committed sanction change into a failed response.
+
+## Profile Pitch ownership disclosure
+
+`UserPresentation.showPitchOwnershipOnPublicProfile` is an Identity-owned non-null Boolean with default false. It is the only new persistence in this slice; existing User FK/cascade and visibility defaults remain in force. Existing rows receive false, and both old and new application revisions remain compatible with this additive column. No index is needed for a preference read through the existing username/userId unique indexes.
+
+Places projects active `PlaceOwnership` rows only for APPROVED, unarchived Places with APPROVED PITCH capability. The existing `(userId, revokedAt)` / `(placeId, revokedAt)` ownership indexes and `(placeId, kind)` capability uniqueness serve the reader. One User may have many venues and a venue may have several verified owners; no new relationship, location, contact, business or media row is created. Revocation, archive or capability withdrawal removes the affected venue on the next read, even if disclosure remains enabled. Private reads use the authenticated User; public reads resolve Identity's current opt-in and never return ownership verification metadata. Visibility PATCH applies only supplied fields to avoid overwriting another section's preferences. The Ride client sends both Ride flags together (excluding Pitch preferences) so it also remains safe with the previous API revision, which defaulted omitted Ride flags. Place business editing and media lifecycle retain their current owner-controlled paths.

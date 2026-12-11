@@ -55,7 +55,7 @@ const lightSources = (async () => {
       node.walkDecls(/^--/, (d) => values.set(d.prop, d.value));
     }
   }
-  values.set("--hooma-palette-canvas", "#e9edf2");
+  values.set("--hooma-palette-canvas", "#f7f9fc");
   const resolve = (text, depth = 0) => {
     if (depth > 12) return text;
     const start = text.indexOf("var(");
@@ -120,7 +120,7 @@ test("Light appearance exposes the complete high-contrast HOOMA palette", async 
   const css = await readFile(themeCss, "utf8");
   const light = css.match(/:root\[data-theme="light"\]\s*\{([\s\S]*?)\}/)?.[1] ?? "";
 
-  assert.match(light, /--app-bg:\s*#e9edf2/);
+  assert.match(light, /--app-bg:\s*#f7f9fc/);
   assert.match(light, /--app-surface:\s*#ffffff/);
   assert.match(light, /--app-subtle:\s*#f5f6f8/);
   assert.match(light, /--app-text-strong:\s*var\(--hooma-palette-text-strong\)/);
@@ -129,7 +129,7 @@ test("Light appearance exposes the complete high-contrast HOOMA palette", async 
   assert.match(light, /--app-accent:\s*#2f6f3e/);
   assert.match(light, /--app-gold:\s*#8a6500/);
   assert.match(light, /--app-positive:\s*#008047/);
-  assert.match(light, /--hooma-ui-bg:\s*#e9edf2/);
+  assert.match(light, /--hooma-ui-bg:\s*#f7f9fc/);
   assert.match(light, /--hooma-ui-surface:\s*#ffffff/);
   assert.match(light, /--hooma-ui-text:\s*var\(--hooma-palette-text-strong\)/);
   assert.match(light, /--hooma-ui-accent:\s*#2f6f3e/);
@@ -141,8 +141,8 @@ test("Light palette text and primary actions preserve readable contrast", () => 
   assert.ok(contrastRatio("#505b66", "#ffffff") >= 4.5);
   assert.ok(contrastRatio("#ffffff", "#2f6f3e") >= 4.5);
   assert.ok(contrastRatio("#008047", "#ffffff") >= 4.5);
-  assert.ok(contrastRatio("#245c33", "#e9edf2") >= 4.5);
-  assert.ok(contrastRatio("#005fcc", "#e9edf2") >= 4.5);
+  assert.ok(contrastRatio("#245c33", "#f7f9fc") >= 4.5);
+  assert.ok(contrastRatio("#005fcc", "#f7f9fc") >= 4.5);
   assert.ok(contrastRatio("#8a6500", "#ffffff") >= 4.5);
   assert.ok(contrastRatio("#a33c00", "#ffffff") >= 4.5);
 });
@@ -316,7 +316,7 @@ test("Light converted cards override Dark-only body copy", async () => {
     "color",
     "var(--hooma-palette-text)",
   );
-  assert.match(light, /\.gamer-handle[\s\S]*color:\s*#0b0b0b/);
+  assert.match(light, /\.gamer-handle[\s\S]*color:\s*#0b0f1a/);
 });
 
 test("Light action labels use accessible HOOMA green pairings", async () => {
@@ -328,10 +328,17 @@ test("Light action labels use accessible HOOMA green pairings", async () => {
     "utf8",
   );
   assert.match(forms, /hooma-outline-control hooma-action hooma-outline-control--primary/);
-  assert.match(
-    light,
-    /\.profile-edit-form button[\s\S]*border-color:\s*#2f6f3e;[\s\S]*color:\s*#245c33/,
+  const profileEditor = await readFile(
+    new URL("../apps/web/src/profile/ProfileEditor.tsx", import.meta.url),
+    "utf8",
   );
+  assert.match(
+    profileEditor,
+    /className="hooma-outline-control hooma-outline-control--primary"\s+type="submit"/,
+  );
+  assertLightRole(light, ".hooma-outline-control--primary", "--hooma-action-ink", "#ffffff");
+  assertLightRole(light, ".hooma-outline-control--primary", "background", "#008047");
+  assert.ok(contrastRatio("#ffffff", "#008047") >= 4.5);
   assert.ok(contrastRatio("#ffffff", "#2f6f3e") >= 4.5);
   assert.ok(contrastRatio("#245c33", "#ffffff") >= 4.5);
 });
@@ -343,9 +350,9 @@ test("Light converted secondary panels do not retain pale Dark-only foregrounds"
   assertLightRole(play, ".play-matchday-actions strong", "color", "var(--hooma-palette-text)");
   assertLightRole(play, ".play-matchday-actions span", "color", "var(--hooma-palette-muted)");
   assertLightRole(play, ".play-matchday-actions a::after", "color", "var(--hooma-palette-accent)");
-  assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#0b0b0b/);
+  assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#0b0f1a/);
   assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#505b66/);
-  assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#245c33/);
+  assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#ffffff/);
   assertLightRole(light, ".gamer-whistle-error", "color", "#c62828");
   assert.match(light, /\.place-owner-tools button\s*\{[^}]*color:\s*#c62828/);
 });
@@ -531,7 +538,11 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "formation-builder-pitch.css: .formation-slot__position",
     "formation-builder-pitch.css: .formation-slot__name",
     "formation-builder-pitch.css: .formation-bench-player__portrait",
-    "play-player-listing.css: .play-player-card__portrait, .play-sheet__avatar",
+    "play-player-listing.css: .play-player-card",
+    "play-player-listing.css: .play-player-card__portrait",
+    "play-player-listing.css: .play-looking-badge",
+    "play-player-listing.css: .play-player-card__action",
+    "play-player-listing.css: .play-player-card__action:not(:disabled):hover",
     "play.css: .pickup-match-card-pro__pitch-mark",
     "play.css: .formation-pitch",
     "play.css: .formation-slot__marker",
@@ -542,14 +553,15 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "gamers.css: .gamer-card-portrait-panel .gamer-open-badge",
     "page-banner.css: .page-banner__frame",
     "page-banner.css: .page-banner__controls",
-    "pitch-detail-bookings.css: .pitch-hero",
+    "pitch-detail-bookings.css: .pitch-booking-card__hero",
+    "pitch-detail-bookings.css: .pitch-booking-card__crest::before",
+    "pitch-detail-bookings.css: .pitch-booking-card__identity p",
     "pitch-correction-ui.css: .pitch-public-day-slot--available",
     "pitch-search-discovery.css: .pitch-ticket__stub",
     "pitch-search-discovery.css: .pitch-ticket__stub img",
     "pitch-search-discovery.css: .pitch-ticket__photo",
     "pitch-search-discovery.css: .pitch-ticket__photo > img",
     "pitch-search-discovery.css: .pitch-ticket__resource-strip img",
-    "pitch-claims-and-place-details.css: .pitch-detail-gallery",
     "place-gallery.css: .place-gallery__arrow",
     "places.css: .place-venue-badge",
     "rides.css: .ride-offer-card__media, .ride-detail-card__photo, .ride-recent-card__media, .ride-recent-card__avatar",
@@ -563,7 +575,26 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "TeamLineupPitch.css: .team-lineup-empty-mark",
     "team-media.css: .team-media-banner",
     "team-media.css: .team-media-banner__overlay",
-    "teams.css: .team-profile-badge",
+    "teams.css: .team-profile-hero",
+    "teams.css: .team-profile-hero .team-media-banner.is-fallback",
+    "teams.css: .team-profile-hero .team-media-banner__overlay",
+    "teams.css: .team-profile-hero .team-profile-action",
+    "team-media.css: .team-media-badge",
+    "teams.css: .team-discovery-card-pro",
+    "teams.css: .team-discovery-card-pro .team-media-banner.is-fallback",
+    "teams.css: .team-discovery-card-pro .team-media-banner__overlay",
+    "coach-control-room.css: .team-manage-header",
+    "coach-control-room.css: .team-manage-header .team-media-banner.is-fallback",
+    "coach-control-room.css: .team-manage-header .team-media-banner__overlay",
+    "coach-control-room.css: .team-manage-header .team-manage-header__content select",
+    "coach-control-room.css: .team-manage-header__profile",
+    "teams.css: .team-discovery-visibility",
+    "teams.css: .team-discovery-stack b",
+    "teams.css: .team-match-card",
+    "teams.css: .team-match-card__status",
+    "teams.css: .team-match-card__vs",
+    "teams.css: .team-discovery-actions a, .team-match-card__actions :is(a, button), .team-offer-card__actions button",
+    "teams.css: .team-offer-card",
     "watch.css: .watch-ticket__photo-panel",
     "watch.css: .watch-ticket__photo-panel img",
   ]);

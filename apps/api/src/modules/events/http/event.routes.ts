@@ -156,6 +156,32 @@ export function createEventMemberRouter(
     ),
   );
   router.get(
+    "/:eventId/previous-players",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.previousPlayersForInvite(
+          getAuth(request).userId,
+          String(request.params.eventId),
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/:eventId/previous-players/:userId/invitation",
+    asyncHandler(async (request, response) =>
+      response
+        .status(201)
+        .json(
+          await service.invitePreviousPlayer(
+            getAuth(request).userId,
+            String(request.params.eventId),
+            String(request.params.userId),
+          ),
+        ),
+    ),
+  );
+  router.get(
     "/:eventId/manage",
     asyncHandler(async (request, response) =>
       response.json(
@@ -249,6 +275,14 @@ export function createEventMemberRouter(
       response.json(await service.join(getAuth(request).userId, String(request.params.eventId))),
     ),
   );
+  router.post(
+    "/:eventId/reconfirmation",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.reconfirm(getAuth(request).userId, String(request.params.eventId)),
+      ),
+    ),
+  );
   router.delete(
     "/:eventId/rsvp",
     asyncHandler(async (request, response) =>
@@ -271,6 +305,25 @@ export function createEventMemberRouter(
       ),
     ),
   );
+  router.get(
+    "/:eventId/attendance",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.attendance(getAuth(request).userId, String(request.params.eventId)),
+      ),
+    ),
+  );
+  const noShowRoute = (action: "markNoShow" | "clearNoShow") =>
+    asyncHandler(async (request, response) => {
+      await service[action](
+        getAuth(request).userId,
+        String(request.params.eventId),
+        String(request.params.userId),
+      );
+      response.status(204).end();
+    });
+  router.put("/:eventId/attendance/:userId/no-show", noShowRoute("markNoShow"));
+  router.delete("/:eventId/attendance/:userId/no-show", noShowRoute("clearNoShow"));
   router.get(
     "/:eventId/formations",
     asyncHandler(async (request, response) =>

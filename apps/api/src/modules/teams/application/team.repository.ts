@@ -31,20 +31,24 @@ export interface TeamChallengeRecord {
 export interface TeamRepository {
   listPublic(input: TeamListInput): Promise<unknown>;
   getPublic(teamId: string): Promise<unknown | null>;
+  getManaged(teamId: string, userId: string, anyTeam: boolean): Promise<unknown | null>;
+  isMember(teamId: string, userId: string, anyTeam: boolean): Promise<boolean>;
   listMine(userId: string): Promise<unknown>;
   listManaged(userId: string): Promise<unknown>;
   access(teamId: string, userId: string): Promise<TeamAccessRecord | null>;
+  /** An active player or a Coach/Assistant of an active Team. */
+  isActiveMember(teamId: string, userId: string): Promise<boolean>;
   create(userId: string, input: TeamCreateInput): Promise<unknown>;
   update(teamId: string, input: TeamUpdateInput): Promise<unknown>;
-  addPlayer(teamId: string, targetUserId: string): Promise<unknown>;
-  removePlayer(teamId: string, targetUserId: string): Promise<number>;
+  addPlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<unknown>;
+  removePlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<number>;
   assignAssistant(
     teamId: string,
     targetUserId: string,
     capabilities: readonly TeamCapabilityInput[],
     coachUserId: string,
   ): Promise<void>;
-  revokeAssistant(teamId: string, targetUserId: string): Promise<void>;
+  revokeAssistant(teamId: string, targetUserId: string, actorUserId: string): Promise<void>;
   listActivePlayerIds(teamId: string): Promise<string[]>;
   getCurrentLineup(teamId: string): Promise<unknown | null>;
   saveCurrentLineup(userId: string, teamId: string, input: TeamLineupInput): Promise<unknown>;
@@ -53,11 +57,15 @@ export interface TeamRepository {
   getChallengeForUser(challengeId: string, userId: string): Promise<unknown | null>;
   listIncoming(userId: string, limit: number): Promise<unknown>;
   listOutgoing(userId: string, limit: number): Promise<unknown>;
-  acceptChallenge(challengeId: string): Promise<unknown>;
-  declineChallenge(challengeId: string): Promise<unknown>;
+  declineChallenge(challengeId: string, actorUserId: string): Promise<unknown>;
   cancelChallenge(challengeId: string): Promise<unknown>;
   listMessages(challengeId: string): Promise<unknown>;
-  createMessage(challengeId: string, userId: string, body: string): Promise<unknown>;
+  createMessage(
+    challengeId: string,
+    userId: string,
+    senderTeamId: string,
+    body: string,
+  ): Promise<unknown>;
   listGames(userId: string, limit: number): Promise<unknown>;
   getGame(gameId: string, userId: string): Promise<unknown | null>;
 }

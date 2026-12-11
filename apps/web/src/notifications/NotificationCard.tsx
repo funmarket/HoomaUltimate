@@ -1,0 +1,251 @@
+import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
+import type { UserNotificationItem } from "@hooma/frontend";
+import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui";
+import { ActivityTime } from "../activity/ActivityTime";
+
+function notificationTitle(item: UserNotificationItem): string {
+  if (item.type === "PASSWORD_RECOVERY") return "Password recovery";
+  if (item.type === "TEAM_CHALLENGE_RECEIVED") return "New Team challenge";
+  if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "Challenge accepted";
+  if (item.type === "TEAM_CHALLENGE_DECLINED") return "Challenge declined";
+  if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "Team membership ended";
+  if (item.type === "TEAM_OFFER_RECEIVED") return "New Team invitation";
+  if (item.type === "TEAM_OFFER_ACCEPTED") return "Team invitation accepted";
+  if (item.type === "TEAM_OFFER_DECLINED") return "Team invitation declined";
+  if (item.type === "PITCH_BOOKING_CREATED") return "New Pitch booking";
+  if (item.type === "PITCH_BOOKING_CANCELLED") return "Pitch booking cancelled";
+  if (item.type === "PITCH_BOOKING_PAYMENT_CONFIRMED") return "Pitch payment confirmed";
+  if (item.type === "PITCH_BOOKING_CONFIRMED") return "Pitch booking confirmed";
+  if (item.type === "PITCH_APPLICATION_APPROVED") return "Pitch approved";
+  if (item.type === "PITCH_APPLICATION_REJECTED") return "Pitch not approved";
+  if (item.type === "PITCH_UPDATE_REJECTED") return "Pitch update not approved";
+  if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
+  if (item.type === "PITCH_GAME_SHARED") return "Game booked";
+  if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
+  if (item.type === "EVENT_RECONFIRMATION_REMINDER") return "Still coming?";
+  if (item.type === "EVENT_CANCELLED") return "Game cancelled";
+  if (item.type === "EVENT_WAITLIST_PROMOTED") return "You are in";
+  if (item.type === "EVENT_INVITATION_RECEIVED") return "Game invitation";
+  if (item.type === "TEAM_GAME_GUEST_INVITED") return "Match invitation";
+  if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED") return "Match time proposed";
+  if (item.type === "TEAM_GAME_CANCELLED") return "Match cancelled";
+  if (item.type === "TEAM_GAME_CHECK_IN_OPEN") return "Check-in is open";
+  if (item.type === "TEAM_GAME_SCHEDULE_CONFIRMED") return "Match time confirmed";
+  if (item.type === "TEAM_GAME_SCHEDULE_DECLINED") return "Match time declined";
+  if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "Selected for a match";
+  if (item.type === "TEAM_GAME_FORMATION_STARTER") return "You are starting";
+  if (item.type === "TEAM_YELLOW_CARD_ISSUED") return "Team yellow card";
+  if (item.type === "TEAM_RED_CARD_ISSUED") return "Team red card";
+  if (item.type === "TEAM_CARD_VOIDED") return "Team card voided";
+  if (item.type === "TEAM_GAME_SQUAD_REMOVED") return "Removed from a match squad";
+  if (item.type === "TEAM_PLAYER_ADDED") return "Added to a Team";
+  if (item.type === "TEAM_ASSISTANT_ASSIGNED") return "Made Assistant";
+  if (item.type === "TEAM_ASSISTANT_REVOKED") return "Assistant role ended";
+  if (item.type === "TEAM_JOIN_REQUEST_RECEIVED") return "Join request";
+  if (item.type === "TEAM_JOIN_REQUEST_ACCEPTED") return "Join request accepted";
+  if (item.type === "TEAM_JOIN_REQUEST_DECLINED") return "Join request declined";
+  if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
+  if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
+  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
+  if (item.type === "MODERATION_RED_CARD_BAN") return "Red card — banned for one week";
+  if (item.type === "MODERATION_TEMPORARY_BAN") return "Temporary ban";
+  if (item.type === "MODERATION_READ_ONLY") return "Read-only restriction";
+  if (item.type === "MODERATION_ACCOUNT_DISABLED") return "Account disabled";
+  if (item.type === "MODERATION_SANCTION_CLEARED") return "Sanction cleared";
+  if (item.type === "RIDE_WHISTLE") return "New ride whistle";
+  return "New whistle";
+}
+
+function notificationDetail(
+  item: UserNotificationItem,
+  recovery: PasswordRecoveryCodeResponse | undefined,
+  telegramRuntime: boolean,
+  recoveryResolved: boolean,
+): string {
+  if (item.type === "PASSWORD_RECOVERY") {
+    if (telegramRuntime && recovery && Date.parse(recovery.expiresAt) > Date.now()) {
+      return `Recovery code: ${recovery.code} · Expires ${new Date(
+        recovery.expiresAt,
+      ).toLocaleTimeString()}`;
+    }
+    if (recoveryResolved)
+      return "Recovery code hidden. Start a new password recovery request if needed.";
+    return telegramRuntime
+      ? "Tap to view your one-time Web password recovery code"
+      : "Open HOOMA in Telegram to view your recovery code";
+  }
+  if (item.type === "TEAM_CHALLENGE_RECEIVED")
+    return "Your Team received a challenge. Open it to respond.";
+  if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "The other Team accepted your challenge.";
+  if (item.type === "TEAM_CHALLENGE_DECLINED") return "The other Team declined your challenge.";
+  if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "A Team manager ended your membership.";
+  if (item.type === "MODERATION_SANCTION_CLEARED") {
+    return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
+  }
+  if (item.type === "PITCH_SLOT_AVAILABLE") {
+    return "A time you watched may be available. Check the current venue schedule.";
+  }
+  if (item.type === "PITCH_GAME_SHARED") return "A member booked a game. See it in the group.";
+  if (item.type === "PITCH_APPLICATION_APPROVED")
+    return "Your Pitch is approved and visible to players.";
+  if (item.type === "PITCH_APPLICATION_REJECTED") {
+    return "Your Pitch suggestion was not approved. It stays out of the public directory.";
+  }
+  if (item.type === "PITCH_UPDATE_REJECTED") {
+    return "Your Pitch update was not approved. Open Manage Pitch to read the reviewer's note.";
+  }
+  if (item.type === "EVENT_RECONFIRMATION_REMINDER") {
+    return "Your game starts within 24 hours. Confirm you are still coming, or withdraw.";
+  }
+  if (item.type === "EVENT_CANCELLED") return "The organiser cancelled this game.";
+  if (item.type === "EVENT_WAITLIST_PROMOTED") {
+    return "A place opened up and you moved off the waitlist. You are going.";
+  }
+  if (item.type === "EVENT_INVITATION_RECEIVED")
+    return "You were invited to play. Open it to answer.";
+  if (item.type === "TEAM_GAME_GUEST_INVITED")
+    return "You were invited to join a Team match as a guest. Open it to answer.";
+  if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED")
+    return "The other Team proposed a time for your match. Open it to answer.";
+  if (item.type === "TEAM_GAME_CANCELLED") return "A Coach cancelled this Team match.";
+  if (item.type === "TEAM_GAME_SCHEDULE_CONFIRMED")
+    return "The Teams agreed a time for this match. Open it to see when and where.";
+  if (item.type === "TEAM_GAME_SCHEDULE_DECLINED")
+    return "The other Team declined your proposed time. Open the match to propose another.";
+  if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "You are in the squad for this match.";
+  if (item.type === "TEAM_GAME_SQUAD_REMOVED")
+    return "You are no longer in the squad for this match.";
+  if (item.type === "TEAM_GAME_FORMATION_STARTER")
+    return "You are named in the starting lineup for this match.";
+  if (item.type === "TEAM_YELLOW_CARD_ISSUED")
+    return "A Team Coach gave you a yellow card. Open the Team to see it.";
+  if (item.type === "TEAM_RED_CARD_ISSUED")
+    return "A Team red card was issued to you. You cannot use the Team Room until it ends.";
+  if (item.type === "TEAM_CARD_VOIDED") return "A Team card on your record was voided.";
+  if (item.type === "TEAM_PLAYER_ADDED") return "You were added to this Team's roster.";
+  if (item.type === "TEAM_ASSISTANT_ASSIGNED")
+    return "The Coach made you an Assistant. Open the Team to see your responsibilities.";
+  if (item.type === "TEAM_ASSISTANT_REVOKED") return "Your Assistant role on this Team has ended.";
+  if (item.type === "TEAM_JOIN_REQUEST_RECEIVED")
+    return "A player asked to join your Team. Open the Coach Control Room to answer.";
+  if (item.type === "TEAM_JOIN_REQUEST_ACCEPTED")
+    return "A Team accepted your request. You are on its roster.";
+  if (item.type === "TEAM_JOIN_REQUEST_DECLINED") return "A Team declined your request to join.";
+  if (item.type === "TEAM_GAME_CHECK_IN_OPEN")
+    return "Your match starts within the hour. Check in to confirm you are there.";
+  if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
+  if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
+  if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
+  if (item.type === "MODERATION_RED_CARD_BAN") return "Third strike";
+  return new Date(item.createdAt).toLocaleString();
+}
+
+export function NotificationCard({
+  item,
+  recovery,
+  telegramRuntime,
+  recoveryResolved,
+  onSelect,
+  onOpen,
+}: {
+  readonly item: UserNotificationItem;
+  readonly recovery: PasswordRecoveryCodeResponse | undefined;
+  readonly telegramRuntime: boolean;
+  readonly recoveryResolved: boolean;
+  readonly onSelect: () => void;
+  readonly onOpen: () => void;
+}) {
+  const whistle = item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE";
+  const pitch = item.type.startsWith("PITCH_");
+  const unread = item.readAt === null;
+  const details = whistle
+    ? "You have a new Whistle."
+    : notificationDetail(item, recovery, telegramRuntime, recoveryResolved);
+  return (
+    <article className="hooma-notification-card" data-unread={unread ? "true" : "false"}>
+      <button
+        className="hooma-notification-item"
+        type="button"
+        onClick={whistle ? onOpen : onSelect}
+        data-unread={unread ? "true" : "false"}
+      >
+        <strong>
+          <span className="hooma-notification-card-icon">
+            {whistle ? (
+              <AccountMenuWhistleIcon />
+            ) : pitch ? (
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="4" y="6" width="16" height="15" rx="2" />
+                <path d="M8 3v6m8-6v6M4 11h16" />
+              </svg>
+            ) : (
+              <AccountMenuShieldIcon />
+            )}
+          </span>
+          {notificationTitle(item)}
+        </strong>
+        {whistle ? (
+          <span>{item.type === "RIDE_WHISTLE" ? "Ride request" : "Direct conversation"}</span>
+        ) : null}
+        {pitch ? <span>Pitch</span> : null}
+        {(!whistle && !pitch) || details !== new Date(item.createdAt).toLocaleString() ? (
+          <span>{details}</span>
+        ) : null}
+      </button>
+      <div className="hooma-notification-card-footer">
+        <ActivityTime dateTime={item.createdAt} />
+        <span>{unread ? "Unread" : "Read"}</span>
+        {whistle ? (
+          <button className="hooma-notification-refresh" type="button" onClick={onOpen}>
+            Open Whistle
+          </button>
+        ) : null}
+        {item.actionHref ? (
+          <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
+            {item.type.startsWith("TEAM_CHALLENGE_")
+              ? "View challenge"
+              : item.type === "TEAM_MEMBERSHIP_REMOVED"
+                ? "View Teams"
+                : item.type === "TEAM_OFFER_RECEIVED"
+                  ? "View invitations"
+                  : item.type === "PITCH_SLOT_AVAILABLE"
+                    ? "View Pitch"
+                    : item.type === "PITCH_APPLICATION_APPROVED"
+                      ? "View Pitch"
+                      : item.type === "PITCH_UPDATE_REJECTED"
+                        ? "Manage Pitch"
+                        : item.type === "PITCH_GAME_SHARED"
+                          ? "View group"
+                          : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
+                              item.type === "EVENT_CANCELLED" ||
+                              item.type === "EVENT_WAITLIST_PROMOTED" ||
+                              item.type === "EVENT_INVITATION_RECEIVED"
+                            ? "View game"
+                            : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                                item.type === "TEAM_GAME_CANCELLED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
+                                item.type === "TEAM_GAME_SQUAD_SELECTED" ||
+                                item.type === "TEAM_GAME_SQUAD_REMOVED" ||
+                                item.type === "TEAM_GAME_FORMATION_STARTER"
+                              ? "View match"
+                              : item.type === "TEAM_PLAYER_ADDED" ||
+                                  item.type === "TEAM_ASSISTANT_ASSIGNED" ||
+                                  item.type === "TEAM_ASSISTANT_REVOKED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
+                                  item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
+                                  item.type === "TEAM_YELLOW_CARD_ISSUED" ||
+                                  item.type === "TEAM_RED_CARD_ISSUED" ||
+                                  item.type === "TEAM_CARD_VOIDED"
+                                ? "View Team"
+                                : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                                  ? "Check in"
+                                  : "View booking"}
+          </button>
+        ) : null}
+      </div>
+    </article>
+  );
+}

@@ -66,7 +66,7 @@
 
 .pitch-public-day-categories button {
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 2px;
   border: 1px solid var(--app-line);
   border-radius: 10px;
@@ -296,4 +296,127 @@
 
 .pitch-all-fields .pitch-calendar-button:not(.pitch-calendar-button--today) {
   font-size: 0.9rem;
+}
+
+.pitch-date-strip {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pitch-date-strip__controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pitch-date-strip__nav {
+  flex: none;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--app-text-strong);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.pitch-date-strip__nav:disabled {
+  border-style: dashed;
+  color: var(--app-text-secondary);
+  cursor: not-allowed;
+}
+
+.pitch-date-strip__today {
+  font-size: 0.9rem;
+}
+
+.pitch-date-strip__picker {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  color: var(--app-text-secondary);
+  font-size: 0.75rem;
+}
+
+.pitch-date-strip__picker input {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  font: inherit;
+}
+
+.pitch-date-strip__days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(64px, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0 6px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.pitch-date-strip__days li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.pitch-date-strip__day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 1px solid var(--app-line);
+  border-radius: 14px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+}
+
+.pitch-date-strip__day strong {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.pitch-date-strip__weekday,
+.pitch-date-strip__count {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--app-text-secondary);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pitch-date-strip__day.is-today {
+  border-style: dashed;
+}
+
+.pitch-date-strip__day[aria-pressed="true"] {
+  border: 3px solid var(--app-positive);
+  padding: 6px 2px;
+}
+
+.pitch-date-strip__day:disabled {
+  border-style: dashed;
+  background: var(--app-surface-raised, var(--app-surface));
+  color: var(--app-text-secondary);
+  cursor: not-allowed;
+}
+
+.pitch-date-strip button:focus-visible,
+.pitch-date-strip input:focus-visible {
+  outline: 3px solid var(--app-focus, var(--app-positive));
+  outline-offset: 2px;
 }

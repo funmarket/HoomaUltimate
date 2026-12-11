@@ -1,3 +1,9 @@
+import { createDeviceLocation } from "../maps/device/create-device-location";
+import {
+  createDeviceLocationSession,
+  type DeviceLocationSession,
+} from "../maps/device/device-location-session";
+import type { DeviceLocationFailure } from "../maps/device/device-location";
 import type { MeResponse } from "@hooma/contracts";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
@@ -121,10 +127,10 @@ type PickMeUpStatus = "idle" | "locating" | "candidate" | "failed";
 const CURRENT_LOCATION_LABEL = "Current location";
 
 /** Plain-language copy for a failed device position: denied permission, timeout or unavailable. */
-function pickMeUpFailure(code: number | "unavailable"): string {
-  if (code === 1)
+function pickMeUpFailure(code: DeviceLocationFailure): string {
+  if (code === "PERMISSION_DENIED")
     return "Location permission was denied. Allow location for this site, then try again.";
-  if (code === 3) return "Finding your location took too long. Try again in an open area.";
+  if (code === "TIMEOUT") return "Finding your location took too long. Try again in an open area.";
   return "Your current position is unavailable. Check device location settings, then try again.";
 }
 
@@ -212,9 +218,23 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [pickMeUpStatus, setPickMeUpStatus] = useState<PickMeUpStatus>("idle");
   const [pickMeUpMessage, setPickMeUpMessage] = useState("");
   const pickMeUpAttempt = useRef(0);
+  const pickMeUpDevice = useRef<{
+    session: DeviceLocationSession;
+    controller: AbortController;
+    stopPermission: () => void;
+  } | null>(null);
+  function releasePickMeUpDevice() {
+    const acquisition = pickMeUpDevice.current;
+    pickMeUpDevice.current = null;
+    if (!acquisition) return;
+    acquisition.controller.abort();
+    acquisition.stopPermission();
+    acquisition.session.dispose();
+  }
   useEffect(
     () => () => {
       pickMeUpAttempt.current += 1;
+      releasePickMeUpDevice();
     },
     [],
   );
@@ -222,6 +242,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   function choosePickupMode(next: PickupMode) {
     if (next === pickupMode) return;
     pickMeUpAttempt.current += 1;
+    releasePickMeUpDevice();
     setPickupMode(next);
     setPickupPlaceId("");
     setPickupEventId("");
@@ -242,44 +263,66 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
    * Reads the requester's current device position. Nothing is stored until the requester confirms it.
    * A new request starts without a point; an edit keeps the stored point until a replacement is confirmed.
    */
-  function locatePickMeUp() {
+  async function locatePickMeUp() {
     const attempt = ++pickMeUpAttempt.current;
+    releasePickMeUpDevice();
     if (!editing) {
       setPickupLocation(null);
       setPickupAreaLabel("");
     }
     setPickMeUpMessage("");
     setPickMeUpCandidate(null);
-    if (!navigator.geolocation) {
+    setPickMeUpStatus("locating");
+    // Acquire lazily on the explicit action; reuse the original Global GPS authority.
+    const session = createDeviceLocationSession(createDeviceLocation());
+    const controller = new AbortController();
+    const acquisition = { session, controller, stopPermission: () => {} };
+    pickMeUpDevice.current = acquisition;
+    let previousPermission = session.getPermission();
+    acquisition.stopPermission = session.subscribePermission(() => {
+      const permission = session.getPermission();
+      const revoked =
+        permission === "DENIED" || (permission === "PROMPT" && previousPermission === "GRANTED");
+      previousPermission = permission;
+      if (!revoked || pickMeUpDevice.current !== acquisition) return;
+      pickMeUpAttempt.current += 1;
+      releasePickMeUpDevice();
+      // Withdraw only the unconfirmed candidate; an edit's saved point remains domain-owned.
+      setPickMeUpCandidate(null);
       setPickMeUpStatus("failed");
-      setPickMeUpMessage(pickMeUpFailure("unavailable"));
+      setPickMeUpMessage(
+        permission === "DENIED"
+          ? pickMeUpFailure("PERMISSION_DENIED")
+          : "Location permission changed. Allow location for this site, then try again.",
+      );
+    });
+    const result = await session.acquire(
+      {
+        freshness: "FRESH_REQUIRED",
+        highAccuracy: true,
+        timeoutMs: 15_000,
+        maximumAgeMs: 0,
+      },
+      controller.signal,
+    );
+    if (attempt !== pickMeUpAttempt.current || controller.signal.aborted) return;
+    if (!result.ok) {
+      releasePickMeUpDevice();
+      setPickMeUpStatus("failed");
+      setPickMeUpMessage(pickMeUpFailure(result.reason));
       return;
     }
-    setPickMeUpStatus("locating");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (attempt !== pickMeUpAttempt.current) return;
-        const { latitude, longitude, accuracy } = position.coords;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-          setPickMeUpStatus("failed");
-          setPickMeUpMessage(pickMeUpFailure("unavailable"));
-          return;
-        }
-        setPickMeUpCandidate({ latitude, longitude, accuracy });
-        setPickMeUpStatus("candidate");
-      },
-      (error) => {
-        if (attempt !== pickMeUpAttempt.current) return;
-        setPickMeUpStatus("failed");
-        setPickMeUpMessage(pickMeUpFailure(error.code));
-      },
-      // maximumAge 0 asks for a fresh fix, not a cached position from an earlier location.
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
-    );
+    setPickMeUpCandidate({
+      ...result.location.coordinates,
+      accuracy: result.location.accuracyMeters,
+    });
+    setPickMeUpStatus("candidate");
   }
   /** Stores the confirmed device position as the same private point a manual pickup uses. */
   function confirmPickMeUp() {
     if (!pickMeUpCandidate) return;
+    pickMeUpAttempt.current += 1;
+    releasePickMeUpDevice();
     setPickupLocation({
       label: CURRENT_LOCATION_LABEL,
       latitude: pickMeUpCandidate.latitude,
@@ -1060,6 +1103,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             <button
               className="ride-button ride-button--primary"
               type="submit"
+              data-light-action="positive"
               disabled={saving || communityAudienceInvalid}
             >
               {saving

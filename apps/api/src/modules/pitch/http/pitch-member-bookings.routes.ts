@@ -1,5 +1,10 @@
 import type { Router } from "express";
-import { pitchBookingCreateSchema, pitchBookingHistoryQuerySchema } from "@hooma/contracts/pitch";
+import {
+  pitchBookingCancelSchema,
+  pitchBookingCreateSchema,
+  pitchBookingHistoryQuerySchema,
+  pitchPlaceBookingQuerySchema,
+} from "@hooma/contracts/pitch";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { PitchMemberRouteDependencies } from "./pitch-route-dependencies.js";
@@ -23,6 +28,12 @@ export function registerPitchBookingsRoutes(
     ),
   );
   router.get(
+    "/bookings/standing",
+    asyncHandler(async (request, response) =>
+      response.json(await bookings.getCustomerStanding(getAuth(request).userId)),
+    ),
+  );
+  router.get(
     "/bookings/:bookingId",
     asyncHandler(async (request, response) =>
       response.json(
@@ -42,6 +53,63 @@ export function registerPitchBookingsRoutes(
       ),
     ),
   );
+  router.post(
+    "/bookings/:bookingId/confirmation",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.confirmBooking(getAuth(request).userId, String(request.params.bookingId)),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/bookings/:bookingId/cancellation",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.cancelBooking(
+            getAuth(request).userId,
+            String(request.params.bookingId),
+            pitchBookingCancelSchema.parse(request.body ?? {}),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/bookings/:bookingId/no-show",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.markNoShow(getAuth(request).userId, String(request.params.bookingId)),
+        ),
+      ),
+    ),
+  );
+  router.delete(
+    "/bookings/:bookingId/no-show",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.withdrawNoShow(getAuth(request).userId, String(request.params.bookingId)),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/places/:placeId/bookings/awaiting-count",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await mapPitchResourceError(() =>
+          bookings.countAwaitingPlaceBookings(
+            getAuth(request).userId,
+            String(request.params.placeId),
+          ),
+        ),
+      ),
+    ),
+  );
   router.get(
     "/places/:placeId/bookings",
     asyncHandler(async (request, response) =>
@@ -50,7 +118,7 @@ export function registerPitchBookingsRoutes(
           bookings.listPlaceBookings(
             getAuth(request).userId,
             String(request.params.placeId),
-            pitchBookingHistoryQuerySchema.parse(request.query as Record<string, unknown>),
+            pitchPlaceBookingQuerySchema.parse(request.query as Record<string, unknown>),
           ),
         ),
       ),

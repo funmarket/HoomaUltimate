@@ -1,3 +1,9 @@
+import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
+import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
+import { PitchOwnerProfileService } from "../modules/pitch/application/pitch-owner-profile.service.js";
+import { createRideEligibility } from "@hooma/database";
+import { createTeamRoomWhistleAccess } from "../modules/teams/http/team-room-whistle.access.js";
+import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
 import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
 import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
 import type { ApiConfig } from "@hooma/config";
@@ -28,6 +34,7 @@ import { PrismaPageBannerRepository } from "../modules/page-banner/infrastructur
 import { PlaceMediaService } from "../modules/places/application/place-media.service.js";
 import { PlaceService } from "../modules/places/application/place.service.js";
 import { HttpExternalPlaceImageResolver } from "../modules/places/infrastructure/http-external-place-image-resolver.js";
+import { pitchPlaceReservationGuard } from "../modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-place.repository.js";
 import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
 import { ApprovedPitchReader } from "../modules/pitch/application/approved-pitch.reader.js";
@@ -41,10 +48,14 @@ import { PitchScheduleService } from "../modules/pitch/application/pitch-schedul
 import { PrismaPitchScheduleRepository } from "../modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
 import { PitchRateService } from "../modules/pitch/application/pitch-rate.service.js";
 import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prisma-pitch-rate.repository.js";
+import { PrismaEventPitchLinkReader } from "../modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
 import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
+import { createOsrmGatewayClient } from "../modules/routing/infrastructure/osrm/osrm-gateway-client.js";
 import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
+import { PitchBookingShareService } from "../modules/pitch/application/pitch-booking-share.service.js";
+import { PrismaPitchBookingShareRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-share.repository.js";
 import { PitchCalendarService } from "../modules/pitch/application/pitch-calendar.service.js";
 import { PrismaPitchCalendarRepository } from "../modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
 import { PrismaPitchSearchRepository } from "../modules/pitch/infrastructure/prisma-pitch-search.repository.js";
@@ -64,12 +75,44 @@ import { AthletesService } from "../modules/athletes/application/athletes.servic
 import { PrismaAthletesCalendarRepository } from "../modules/athletes/infrastructure/prisma-athletes-calendar.repository.js";
 import { PrismaAthletesPhotoRepository } from "../modules/athletes/infrastructure/prisma-athletes-photo.repository.js";
 import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/prisma-athletes.repository.js";
+import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
+import { TeamGameListService } from "../modules/teams/application/team-game-list.service.js";
+import { PrismaTeamGameListRepository } from "../modules/teams/infrastructure/prisma-team-game-list.repository.js";
+import { TeamGameCheckInService } from "../modules/teams/application/team-game-check-in.service.js";
+import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
+import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
+import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
+import { TeamGameLifecycleService } from "../modules/teams/application/team-game-lifecycle.service.js";
+import { PrismaTeamGameLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
+import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
+import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
+import { TeamJoinRequestService } from "../modules/teams/application/team-join-request.service.js";
+import { PrismaTeamJoinRequestRepository } from "../modules/teams/infrastructure/prisma-team-join-request.repository.js";
+import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
+import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
+import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
+import { PrismaTeamGameScheduleRepository } from "../modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
+import { TeamGameMatchWhistleService } from "../modules/teams/application/team-game-match-whistle.service.js";
+import { PrismaTeamGameMatchWhistleRepository } from "../modules/teams/infrastructure/prisma-team-game-match-whistle.repository.js";
+import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
 import { TeamService } from "../modules/teams/application/team.service.js";
 import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
 import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team-identity-image-processor.js";
 import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructure/prisma-team-identity-media.repository.js";
 import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
+import { TeamChallengeReadinessService } from "../modules/teams/application/team-challenge-readiness.service.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
 import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { publicTeamWhere } from "../modules/teams/infrastructure/public-team-visibility.js";
+import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
+import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
+import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
+import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
+import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
+import { EventShareService } from "../modules/events/application/event-share.service.js";
+import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
 import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
@@ -96,7 +139,10 @@ import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-t
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
 import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
 import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
+import { RideDirectionsService } from "../modules/rides/application/ride-directions.service.js";
+import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import {
   PrismaRideOfferRepository,
@@ -105,8 +151,16 @@ import {
 import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
+import { PrismaRideDriverProfileRepository } from "../modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+import { PrismaPublicDriverVehicleVisibilityReader } from "../modules/identity/infrastructure/prisma-public-driver-vehicle-visibility.reader.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
+import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
+import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
+import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
+import { PrismaGamerWhistleBoardReader } from "../modules/gamers/infrastructure/prisma-gamer-whistle-board.reader.js";
+import { PrismaRideWhistleBoardReader } from "../modules/rides/infrastructure/prisma-ride-whistle-board.reader.js";
+import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
 import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
@@ -200,7 +254,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
-  const identityRepository = new PrismaIdentityRepository(database);
+  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere());
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
     identityRepository,
@@ -241,7 +295,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
 
-  const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database));
+  const placeRepository = new PrismaPlaceRepository(
+    database,
+    new PrismaAuditWriter(database),
+    pitchPlaceReservationGuard,
+  );
   const placeImageResolver = new HttpExternalPlaceImageResolver();
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
@@ -255,6 +313,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const pitchRepository = new PrismaPitchRepository(database, new PrismaAuditWriter(database));
   const approvedPitchReader = new ApprovedPitchReader(pitchRepository);
   const pitchSuggestionService = new PitchSuggestionService(pitchRepository, placeImageResolver);
+  const pitchOwnerProfileService = new PitchOwnerProfileService(
+    new PrismaVerifiedOwnedPlacesReader(database),
+    new PrismaPublicPitchVisibilityReader(database),
+  );
   const pitchOwnerService = new PitchOwnerService(
     pitchRepository,
     placeService,
@@ -276,11 +338,27 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
-  // No driving provider is configured until routing infrastructure is approved, so routing metrics
-  // stay honestly unavailable (the same stance as Events directions).
-  const pitchDirectionsService = new PitchDirectionsService(approvedPitchReader);
+  // One local authenticated GM52 adapter is shared by the existing eligible directions
+  // consumers. Hosted routing remains disabled until separately approved.
+  const drivingRoutingProvider =
+    config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
+      ? createOsrmGatewayClient(config.HOOMA_OSRM_GATEWAY_URL, config.HOOMA_OSRM_TOKEN)
+      : undefined;
+  const pitchDirectionsService = new PitchDirectionsService(
+    approvedPitchReader,
+    drivingRoutingProvider,
+  );
+  // Events owns the Event.pitchBookingId link; Pitch reads it only through this narrow port.
+  const pitchPlayLinks = new PrismaEventPitchLinkReader(database);
   const pitchBookingService = new PitchBookingService(
-    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database)),
+    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database), pitchPlayLinks),
+  );
+  const pitchBookingShareService = new PitchBookingShareService(
+    new PrismaPitchBookingShareRepository(
+      database,
+      new PrismaAuditWriter(database),
+      pitchPlayLinks,
+    ),
   );
   const pitchCalendarService = new PitchCalendarService(
     new PrismaPitchCalendarRepository(database),
@@ -338,6 +416,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const athletesHeroService = new AthletesHeroService(storage);
   const athletesCalendarRepository = new PrismaAthletesCalendarRepository(database);
+  const pitchShareTargetRepository = new PrismaPitchShareTargetRepository(database, pitchPlayLinks);
   const athletesCalendarService = new AthletesCalendarService(
     athletesService,
     athletesCalendarRepository,
@@ -345,6 +424,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
     new MediaProcessingAthletesCalendarMediaProcessor(),
+    drivingRoutingProvider,
+    {
+      isReservationEntry: (entryId) => pitchShareTargetRepository.isPromotedEntry(entryId),
+    },
   );
   const athletesPhotoRepository = new PrismaAthletesPhotoRepository(database);
   const athletesPhotoService = new AthletesPhotoService(
@@ -362,7 +445,64 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     teamLifecycleRepository,
     platformAdminService,
+    new PrismaTeamChallengeAcceptanceRepository(database),
+    new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
     approvedPitchReader,
+  );
+  const teamGameListService = new TeamGameListService(new PrismaTeamGameListRepository(database), {
+    canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+  });
+  const teamGameCheckInService = new TeamGameCheckInService(
+    new PrismaTeamGameCheckInRepository(database),
+    teamService,
+  );
+  const teamGameLineupAccess = {
+    canViewTeam: (userId: string, teamId: string) => teamService.canViewTeam(userId, teamId),
+    requireManageLineup: (userId: string, teamId: string) =>
+      teamService.requireCapability(userId, teamId, "MANAGE_LINEUP"),
+  };
+  const teamDisciplineService = new TeamDisciplineService(
+    new PrismaTeamDisciplineRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
+  );
+  const pitchShareTargetService = new PitchShareTargetService(
+    pitchShareTargetRepository,
+    createPitchShareTargetMembership({
+      communities: communityService,
+      athletes: athletesService,
+      teams: teamService,
+    }),
+    createPitchAthletesCalendar(athletesCalendarService),
+  );
+  const teamGameTacticsService = new TeamGameTacticsService(
+    new PrismaTeamGameTacticsRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamGameSquadService = new TeamGameSquadService(
+    new PrismaTeamGameSquadRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamGameGuestService = new TeamGameGuestService(
+    new PrismaTeamGameGuestRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamJoinRequestService = new TeamJoinRequestService(
+    new PrismaTeamJoinRequestRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageRoster: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_ROSTER"),
+    },
+  );
+  const teamGameLifecycleService = new TeamGameLifecycleService(
+    new PrismaTeamGameLifecycleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
   );
   const teamIdentityMediaService = new TeamIdentityMediaService(
     teamService,
@@ -377,6 +517,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     placeService,
     approvedPitchReader,
+    drivingRoutingProvider,
+    new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
+  );
+  const eventShareService = new EventShareService(
+    new PrismaEventShareRepository(database),
+    (userId, access) => eventService.canManageGame(userId, access),
   );
   const watchCulturalPosterService = new WatchCulturalPosterService(
     eventService,
@@ -412,7 +558,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
-  const playService = new PlayService(playRepository, teamService, eventService);
+  const playService = new PlayService(
+    playRepository,
+    teamService,
+    eventService,
+    pitchBookingService,
+  );
   const requestRepository = new PrismaRequestRepository(database);
   const donationRepository = new PrismaDonationRepository(database);
   const requestImageRepository = new PrismaRequestImageRepository(database);
@@ -463,6 +614,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideRequestRepository = new PrismaRideRequestRepository(database);
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
+  const publicDriverVehicleVisibilityReader = new PrismaPublicDriverVehicleVisibilityReader(
+    database,
+  );
   const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
   const locationProvider = new OpenStreetMapLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
@@ -484,8 +638,30 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideReferenceReader,
   );
+  const rideDirectionsService = new RideDirectionsService(rideService, drivingRoutingProvider);
+  const rideDriverProfileService = new RideDriverProfileService(
+    new PrismaRideDriverProfileRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+    {
+      forPublicUsername: (username) => publicDriverVehicleVisibilityReader.forUsername(username),
+    },
+    {
+      copy: async (driverUserId, offerId, photo) => {
+        await rideService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+          contentType: photo.contentType,
+          body: photo.body,
+        });
+      },
+    },
+  );
+  const rideRequestResponseRepository = new PrismaRideRequestResponseRepository(database);
+  const ridePickupDirectionsService = new RidePickupDirectionsService(
+    rideRequestResponseRepository,
+    drivingRoutingProvider,
+  );
   const rideRequestResponseService = new RideRequestResponseService(
-    new PrismaRideRequestResponseRepository(database),
+    rideRequestResponseRepository,
     rideRequestRepository,
     userPresentationReader,
   );
@@ -496,6 +672,19 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const whistleRepository = new PrismaWhistleRepository(database);
   const whistleStore = new RedisWhistleStore(redis);
+  const whistleBoard = new WhistleBoardService(
+    new PrismaWhistleBoardRepository(database, {
+      communities: communityRepository,
+      athletes: athletesRepository,
+      events: eventRepository,
+      users: canonicalUserReader,
+      notifications: userNotificationRepository,
+      gamers: new PrismaGamerWhistleBoardReader(database),
+      rides: new PrismaRideWhistleBoardReader(database),
+    }),
+    whistleStore,
+    createWhistleBoardCursor(config.TELEGRAM_BOT_TOKEN),
+  );
   const whistleService = new WhistleService(
     whistleRepository,
     whistleStore,
@@ -505,12 +694,43 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     canonicalUserReader,
     athletesService,
     rideService,
-    rideRequestResponseService,
+    whistleBoard,
+    createRideEligibility(database),
+    requestDeviceTimeZone,
+    createTeamRoomWhistleAccess(teamDisciplineService),
+  );
+  const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
+    new PrismaTeamGameMatchWhistleRepository(database),
+    {
+      isSideManager: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_LINEUP").then(
+          () => true,
+          () => false,
+        ),
+    },
+    whistleService,
+  );
+  const teamGameScheduleService = new TeamGameScheduleService(
+    new PrismaTeamGameScheduleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageSchedule: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_TEAM_EVENTS"),
+    },
+    () => new Date(),
+    (gameId) =>
+      teamGameMatchWhistleService.retainAfterScheduleChange(gameId).catch((error: unknown) => {
+        console.error(
+          "Match Whistle retention extension failed",
+          error instanceof Error ? error.name : "error",
+        );
+      }),
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
   const discoveryService = new DiscoveryService(discoveryRepository);
 
   return {
+    eventShareService,
     database,
     redis,
     apiRateLimiter,
@@ -526,12 +746,17 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     pitchSuggestionService,
     pitchOwnerService,
+    pitchOwnerProfileService,
     pitchResourceService,
     pitchScheduleService,
     pitchRateService,
     pitchSearchService,
     pitchDirectionsService,
+    rideDirectionsService,
+    ridePickupDirectionsService,
     pitchBookingService,
+    pitchBookingShareService,
+    pitchShareTargetService,
     pitchCalendarService,
     pitchAvailabilityWatchService,
     pitchModerationService,
@@ -548,6 +773,16 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     athletesPhotoService,
     teamService,
     teamIdentityMediaService,
+    teamGameTacticsService,
+    teamGameMatchWhistleService,
+    teamGameScheduleService,
+    teamDisciplineService,
+    teamGameSquadService,
+    teamGameGuestService,
+    teamJoinRequestService,
+    teamGameLifecycleService,
+    teamGameCheckInService,
+    teamGameListService,
     eventService,
     watchCulturalPosterService,
     watchMatchLogoService,
@@ -563,9 +798,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideDriverProfileService,
     rideRequestResponseService,
     rideCommunityInteractionService,
     userNotificationService,
+    notificationDeliveryRepository: new PrismaNotificationDeliveryRepository(
+      database,
+      new PrismaAuditWriter(database),
+    ),
     whistleService,
     discoveryService,
   };

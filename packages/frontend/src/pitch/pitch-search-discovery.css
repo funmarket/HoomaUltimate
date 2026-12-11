@@ -161,21 +161,27 @@
 }
 
 .pitch-search-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
   width: 100%;
 }
 
-.pitch-search-actions .pitch-action {
+.pitch-search-actions > * {
+  min-width: 0;
   min-height: var(--hooma-ui-touch-target);
-  padding-inline: 18px;
+  justify-content: center;
+  white-space: nowrap;
 }
 
-.pitch-search-nearby__short {
-  display: none;
+.pitch-search-nearby__note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .pitch-search-toggle {
@@ -187,14 +193,29 @@
   align-items: center;
   gap: 8px;
   min-height: var(--hooma-ui-touch-target);
-  padding: 9px 14px;
+  padding: 0 8px;
   border: 1px solid var(--hooma-ui-accent);
   border-radius: var(--hooma-ui-radius-control);
   background: transparent;
   color: var(--hooma-ui-accent);
   cursor: pointer;
   font: inherit;
+  font-size: 14px;
   font-weight: 700;
+}
+
+.pitch-search-actions .pitch-action {
+  padding: 0 8px;
+  border-radius: var(--hooma-ui-radius-control);
+  font-size: 14px;
+}
+
+@media (max-width: 359px) {
+  .pitch-search-nearby button,
+  .pitch-search-actions .pitch-action {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
 }
 
 .pitch-search-nearby button:disabled {
@@ -252,7 +273,9 @@
 
 .pitch-availability-card__action button:disabled {
   cursor: wait;
-  opacity: 0.65;
+  border-color: var(--app-line);
+  background: var(--hooma-ui-surface-raised);
+  color: var(--app-text-secondary);
 }
 
 .pitch-availability-empty {
@@ -453,6 +476,51 @@
   border-radius: var(--hooma-ui-radius-control);
 }
 
+.pitch-yellow-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--app-warning);
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.pitch-yellow-card__icon {
+  flex: 0 0 auto;
+}
+
+.pitch-yellow-card__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pitch-reservation-sheet__phone {
+  display: grid;
+  gap: 6px;
+}
+
+.pitch-reservation-sheet__phone label {
+  font-weight: 800;
+}
+
+.pitch-reservation-sheet__phone input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--hooma-ui-touch-target);
+  padding: 9px 12px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface);
+  color: var(--hooma-ui-text);
+  font: inherit;
+}
+
+.pitch-reservation-sheet__phone small {
+  color: var(--hooma-ui-text-secondary);
+}
+
 .pitch-reservation-sheet__actions {
   display: grid;
   gap: 10px;
@@ -544,14 +612,6 @@
 
   .pitch-search-panel[data-open="false"] .pitch-search {
     display: none;
-  }
-
-  .pitch-search-nearby__long {
-    display: none;
-  }
-
-  .pitch-search-nearby__short {
-    display: inline;
   }
 
   .pitch-search {

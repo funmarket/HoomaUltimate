@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import { TeamDiscoveryCard } from "@hooma/ui";
+import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
+import { useManagedTeamImages } from "./use-managed-team-images";
 import { PageBanner } from "../page-banner/PageBanner";
+import { friendlyDate } from "./team-format";
 
 type TeamsTab = "discover" | "mine" | "requests" | "games";
 
-function friendlyDate(value: string | null): string {
-  if (!value) return "Scheduling TBA";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? "Scheduling TBA"
-    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+function fixtureStatusLabel(status: string): string {
+  if (status === "SCHEDULING") return "Time to agree";
+  return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
+function fixtureStatusTone(status: string): "accent" | "gold" | "neutral" {
+  if (status === "CONFIRMED") return "accent";
+  return status === "SCHEDULING" ? "gold" : "neutral";
+}
+
+function challengeStatusLabel(status: string): string {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function challengeStatusTone(status: string): "accent" | "gold" | "neutral" {
+  if (status === "ACCEPTED") return "accent";
+  return status === "PENDING" ? "gold" : "neutral";
 }
 
 function report(reason: unknown): string {
@@ -33,6 +46,8 @@ export function TeamsPage() {
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [houma, setHouma] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [search, city, houma].filter((value) => value.trim()).length;
   const [loading, setLoading] = useState(true);
   const [memberLoading, setMemberLoading] = useState(false);
   const [actingChallengeId, setActingChallengeId] = useState("");
@@ -41,6 +56,7 @@ export function TeamsPage() {
   const [notice, setNotice] = useState("");
 
   const managedIds = useMemo(() => new Set(managedTeams.map((team) => team.id)), [managedTeams]);
+  const managedImages = useManagedTeamImages(myTeams);
   const challenges = useMemo(() => {
     const byId = new Map<string, TeamChallengeSummary>();
     for (const challenge of [...incoming, ...outgoing]) byId.set(challenge.id, challenge);
@@ -190,6 +206,7 @@ export function TeamsPage() {
           <button
             className={tab === "discover" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "discover"}
+            data-light-tab="positive"
             type="button"
             onClick={() => setTab("discover")}
           >
@@ -198,6 +215,7 @@ export function TeamsPage() {
           <button
             className={tab === "mine" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "mine"}
+            data-light-tab="people"
             type="button"
             onClick={() => setTab("mine")}
           >
@@ -206,6 +224,7 @@ export function TeamsPage() {
           <button
             className={tab === "requests" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "requests"}
+            data-light-tab="management"
             type="button"
             onClick={() => setTab("requests")}
           >
@@ -214,6 +233,7 @@ export function TeamsPage() {
           <button
             className={tab === "games" ? "teams-tab active" : "teams-tab"}
             aria-pressed={tab === "games"}
+            data-light-tab="sport"
             type="button"
             onClick={() => setTab("games")}
           >
@@ -236,31 +256,48 @@ export function TeamsPage() {
       {tab === "discover" ? (
         <>
           <div className="hooma-lane--content">
-            <section className="teams-filter-bar panel">
-              <label className="field">
-                <span>Search</span>
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Team, city or houma"
-                />
-              </label>
-              <label className="field">
-                <span>City</span>
-                <input
-                  value={city}
-                  onChange={(event) => setCity(event.target.value)}
-                  placeholder="Any city"
-                />
-              </label>
-              <label className="field">
-                <span>Houma</span>
-                <input
-                  value={houma}
-                  onChange={(event) => setHouma(event.target.value)}
-                  placeholder="Any houma"
-                />
-              </label>
+            <section
+              className={filtersOpen ? "teams-filter-bar panel is-open" : "teams-filter-bar panel"}
+            >
+              <button
+                type="button"
+                className="teams-filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="teams-filter-fields"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <span>Search &amp; filters</span>
+                {activeFilters ? (
+                  <b aria-label={`${activeFilters} active`}>{activeFilters}</b>
+                ) : null}
+                <i aria-hidden="true" />
+              </button>
+              <div className="teams-filter-fields" id="teams-filter-fields">
+                <label className="field">
+                  <span>Search</span>
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Team, city or houma"
+                  />
+                </label>
+                <label className="field">
+                  <span>City</span>
+                  <input
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                    placeholder="Any city"
+                  />
+                </label>
+                <label className="field">
+                  <span>Houma</span>
+                  <input
+                    value={houma}
+                    onChange={(event) => setHouma(event.target.value)}
+                    placeholder="Any houma"
+                  />
+                </label>
+              </div>
             </section>
           </div>
 
@@ -270,7 +307,7 @@ export function TeamsPage() {
                 <span className="eyebrow">BUILD YOUR SIDE</span>
                 <p className="muted">Team creation now has its own page.</p>
               </div>
-              <a className="button" href="/teams/new">
+              <a className="button" data-light-action="positive" href="/teams/new">
                 Create A Team
               </a>
             </div>
@@ -305,6 +342,7 @@ export function TeamsPage() {
                     houma={team.houma}
                     motto={team.motto}
                     playerCount={team._count.players}
+                    memberPreview={team.memberPreview}
                     challengeHref={
                       me && managedTeams.some((managed) => managed.id !== team.id)
                         ? `/teams/control?challengedTeamId=${encodeURIComponent(team.id)}`
@@ -335,13 +373,9 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">MY TEAMS</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Your Teams</h2>
-                  <p className="muted">Teams where you are an active player.</p>
-                </div>
+            <section className="teams-flat" aria-label="Your Teams">
+              <div className="teams-flat__head">
+                <h2>Your Teams</h2>
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
               {memberLoading ? <p className="muted">Loading your Teams…</p> : null}
@@ -353,12 +387,13 @@ export function TeamsPage() {
                       key={team.id}
                       id={team.id}
                       name={team.name}
-                      badgeUrl={team.badgeUrl}
-                      bannerUrl={team.bannerUrl}
+                      badgeUrl={managedImages.get(team.id)?.badgeUrl ?? team.badgeUrl}
+                      bannerUrl={managedImages.get(team.id)?.bannerUrl ?? team.bannerUrl}
                       city={team.city}
                       houma={team.houma}
                       motto={team.motto}
                       playerCount={team._count.players}
+                      memberPreview={team.memberPreview}
                     />
                   ))}
                 </div>
@@ -373,16 +408,14 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">COACH CONTROL ROOM</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Team requests</h2>
-                  <p className="muted">
-                    Incoming and outgoing challenge requests for Teams you are authorized to manage.
-                  </p>
-                </div>
-                <a className="hooma-outline-control hooma-action" href="/teams/control">
+            <section className="teams-flat" aria-label="Team requests">
+              <div className="teams-flat__head">
+                <h2>Team requests</h2>
+                <a
+                  className="hooma-outline-control hooma-action"
+                  data-light-action="management"
+                  href="/teams/control"
+                >
                   Open Control Room
                 </a>
               </div>
@@ -398,61 +431,52 @@ export function TeamsPage() {
                   const location =
                     challenge.place?.name || challenge.venueName || challenge.address;
                   return (
-                    <article className="challenge-card" key={challenge.id}>
-                      <div>
-                        <span className="eyebrow">
-                          {incomingChallenge ? "INCOMING" : "OUTGOING"} · {challenge.status}
-                        </span>
-                        <h3>
-                          {challenge.challengerTeam.name} vs {challenge.challengedTeam.name}
-                        </h3>
-                        <p>
-                          {challenge.format.replaceAll("_", " ")} ·{" "}
-                          {friendlyDate(challenge.proposedAt)}
-                        </p>
-                        {location ? <p className="team-game-location">{location}</p> : null}
-                        {challenge.place ? (
-                          <a className="team-game-pitch-link" href={`/pitch/${challenge.place.id}`}>
-                            View Pitch
-                          </a>
-                        ) : null}
-                        {challenge.message ? <p className="muted">{challenge.message}</p> : null}
-                      </div>
-                      {challenge.status === "PENDING" ? (
-                        <div className="challenge-actions">
-                          {incomingChallenge ? (
-                            <>
-                              <button
-                                className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                                type="button"
-                                disabled={actingChallengeId === challenge.id}
-                                onClick={() => void respondToChallenge(challenge.id, "accept")}
-                              >
-                                Accept
-                              </button>
-                              <button
-                                className="hooma-outline-control hooma-action"
-                                type="button"
-                                disabled={actingChallengeId === challenge.id}
-                                onClick={() => void respondToChallenge(challenge.id, "decline")}
-                              >
-                                Decline
-                              </button>
-                            </>
-                          ) : null}
-                          {outgoingChallenge ? (
-                            <button
-                              className="hooma-outline-control hooma-action"
-                              type="button"
-                              disabled={actingChallengeId === challenge.id}
-                              onClick={() => void respondToChallenge(challenge.id, "cancel")}
-                            >
-                              Cancel
-                            </button>
-                          ) : null}
-                        </div>
+                    <TeamMatchCard
+                      key={challenge.id}
+                      eyebrow={incomingChallenge ? "Incoming" : "Outgoing"}
+                      statusLabel={challengeStatusLabel(challenge.status)}
+                      statusTone={challengeStatusTone(challenge.status)}
+                      home={challenge.challengerTeam}
+                      away={challenge.challengedTeam}
+                      dateLabel={friendlyDate(challenge.proposedAt)}
+                      formatLabel={challenge.format.replaceAll("_", " ")}
+                      venue={location}
+                      message={challenge.message}
+                    >
+                      {challenge.status === "PENDING" && incomingChallenge ? (
+                        <>
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled={actingChallengeId === challenge.id}
+                            onClick={() => void respondToChallenge(challenge.id, "accept")}
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actingChallengeId === challenge.id}
+                            data-light-action="danger"
+                            onClick={() => void respondToChallenge(challenge.id, "decline")}
+                          >
+                            Decline
+                          </button>
+                        </>
                       ) : null}
-                    </article>
+                      {challenge.status === "PENDING" && outgoingChallenge ? (
+                        <button
+                          type="button"
+                          disabled={actingChallengeId === challenge.id}
+                          data-light-action="danger"
+                          onClick={() => void respondToChallenge(challenge.id, "cancel")}
+                        >
+                          Cancel
+                        </button>
+                      ) : null}
+                      {challenge.place ? (
+                        <a href={`/pitch/${challenge.place.id}`}>View Pitch</a>
+                      ) : null}
+                    </TeamMatchCard>
                   );
                 })}
               </div>
@@ -466,18 +490,15 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="panel teams-member-surface">
-              <span className="eyebrow">MATCHDAY</span>
-              <div className="teams-section-heading">
-                <div>
-                  <h2>Accepted games</h2>
-                  <p className="muted">
-                    Accepted challenges become Team games without inventing missing schedule
-                    details.
-                  </p>
-                </div>
-                <a className="hooma-outline-control hooma-action" href="/teams/control">
-                  Open Control Room
+            <section className="teams-flat" aria-label="Team games">
+              <div className="teams-flat__head">
+                <h2>Games</h2>
+                <a
+                  className="hooma-outline-control hooma-action"
+                  data-light-action="management"
+                  href="/teams/control"
+                >
+                  Control Room
                 </a>
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
@@ -489,22 +510,22 @@ export function TeamsPage() {
                 {games.map((game) => {
                   const location = game.place?.name || game.venueName || game.address;
                   return (
-                    <article className="team-game-card" key={game.id}>
-                      <div>
-                        <span className="eyebrow">{game.status}</span>
-                        <h3>
-                          {game.homeTeam.name} <em>vs</em> {game.awayTeam.name}
-                        </h3>
-                        <p>{friendlyDate(game.scheduledAt)}</p>
-                        {location ? <p className="team-game-location">{location}</p> : null}
-                        {game.place ? (
-                          <a className="team-game-pitch-link" href={`/pitch/${game.place.id}`}>
-                            View Pitch
-                          </a>
-                        ) : null}
-                      </div>
-                      <strong>{game.status === "SCHEDULING" ? "TBA" : "MATCH"}</strong>
-                    </article>
+                    <TeamMatchCard
+                      key={game.id}
+                      statusLabel={fixtureStatusLabel(game.status)}
+                      statusTone={fixtureStatusTone(game.status)}
+                      home={game.homeTeam}
+                      away={game.awayTeam}
+                      dateLabel={friendlyDate(game.scheduledAt)}
+                      formatLabel={game.format ? game.format.replaceAll("_", " ") : null}
+                      venue={location}
+                      href={`/teams/games/${encodeURIComponent(game.id)}`}
+                    >
+                      {game.place ? <a href={`/pitch/${game.place.id}`}>View Pitch</a> : null}
+                      <a className="primary" href={`/teams/games/${encodeURIComponent(game.id)}`}>
+                        View game
+                      </a>
+                    </TeamMatchCard>
                   );
                 })}
               </div>

@@ -1,3 +1,7 @@
+import { createRidePickupDirectionsRouter } from "../../modules/rides/http/ride-pickup-directions.routes.js";
+import { createRideDirectionsMemberRouter } from "../../modules/rides/http/ride-directions.routes.js";
+import { createPitchOwnerProfileMemberRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
+import { createNotificationDeliveryRouter } from "../../modules/notifications/http/notification-delivery.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -11,6 +15,17 @@ import { createPitchDirectionsMemberRouter } from "../../modules/pitch/http/pitc
 import { createCommunityMemberRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesMemberRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createTeamMemberRouter } from "../../modules/teams/http/team.routes.js";
+import { createTeamGameListRouter } from "../../modules/teams/http/team-game-list.routes.js";
+import { createTeamGameCheckInRouter } from "../../modules/teams/http/team-game-check-in.routes.js";
+import { createTeamGameLifecycleRouter } from "../../modules/teams/http/team-game-lifecycle.routes.js";
+import { createTeamJoinRequestRouter } from "../../modules/teams/http/team-join-request.routes.js";
+import { createTeamGameGuestRouter } from "../../modules/teams/http/team-game-guest.routes.js";
+import { createTeamGameSquadRouter } from "../../modules/teams/http/team-game-squad.routes.js";
+import { createTeamDisciplineRouter } from "../../modules/teams/http/team-discipline.routes.js";
+import { createTeamGameScheduleRouter } from "../../modules/teams/http/team-game-schedule.routes.js";
+import { createTeamGameMatchWhistleRouter } from "../../modules/teams/http/team-game-match-whistle.routes.js";
+import { createTeamGameTacticsRouter } from "../../modules/teams/http/team-game-tactics.routes.js";
+import { createEventShareMemberRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
@@ -18,6 +33,7 @@ import { createRequestMemberRouter } from "../../modules/requests/http/request.r
 import { createRideCommunityInteractionRouter } from "../../modules/rides/http/ride-community-interaction.routes.js";
 import { createLocationMemberRouter } from "../../modules/geolocation/http/location.routes.js";
 import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js";
+import { createRideDriverProfileMemberRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
 import { createRideRequestResponseRouter } from "../../modules/rides/http/ride-request-response.routes.js";
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
@@ -55,6 +71,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pageBannerService,
     ),
   );
+  router.use("/pitch", createPitchOwnerProfileMemberRouter(container.pitchOwnerProfileService));
   router.use(
     "/places",
     createPlacesMemberRouter(container.placeService, container.placeMediaService),
@@ -70,6 +87,8 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pitchBookingService,
       container.pitchCalendarService,
       container.pitchAvailabilityWatchService,
+      container.pitchBookingShareService,
+      container.pitchShareTargetService,
     ),
   );
   router.use("/pitch", createPitchDirectionsMemberRouter(container.pitchDirectionsService));
@@ -98,10 +117,37 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.athletesIdentityMediaService,
     ),
   );
+  // Match Whistle shares the account-wide Whistle read/write burst buckets with /whistles.
+  router.use(
+    "/teams/games/:gameId/match-whistle",
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "whistle-read",
+      identity: "authenticated-user",
+      methods: ["GET"],
+      limit: config.API_RATE_LIMIT_WHISTLE_READ_MAX_REQUESTS,
+    }),
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "whistle-write",
+      identity: "authenticated-user",
+      methods: ["POST"],
+      limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
+    }),
+  );
+  router.use("/teams", createTeamGameTacticsRouter(container.teamGameTacticsService));
+  router.use("/teams", createTeamGameMatchWhistleRouter(container.teamGameMatchWhistleService));
+  router.use("/teams", createTeamGameScheduleRouter(container.teamGameScheduleService));
+  router.use("/teams", createTeamDisciplineRouter(container.teamDisciplineService));
+  router.use("/teams", createTeamGameSquadRouter(container.teamGameSquadService));
+  router.use("/teams", createTeamGameGuestRouter(container.teamGameGuestService));
+  router.use("/teams", createTeamJoinRequestRouter(container.teamJoinRequestService));
+  router.use("/teams", createTeamGameLifecycleRouter(container.teamGameLifecycleService));
+  router.use("/teams", createTeamGameCheckInRouter(container.teamGameCheckInService));
+  router.use("/teams", createTeamGameListRouter(container.teamGameListService));
   router.use(
     "/teams",
     createTeamMemberRouter(container.teamService, container.teamIdentityMediaService),
   );
+  router.use("/events", createEventShareMemberRouter(container.eventShareService));
   router.use(
     "/events",
     createEventMemberRouter(
@@ -129,12 +175,25 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use("/rides", createRideMemberRouter(container.rideService));
+  router.use("/rides", createRideDirectionsMemberRouter(container.rideDirectionsService));
+  router.use("/rides", createRidePickupDirectionsRouter(container.ridePickupDirectionsService));
+  router.use("/rides", createRideDriverProfileMemberRouter(container.rideDriverProfileService));
   router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
   router.use(
     "/rides",
     createRideCommunityInteractionRouter(container.rideCommunityInteractionService),
   );
-  router.use("/notifications", createUserNotificationRouter(container.userNotificationService));
+  router.use(
+    "/admin/notification-delivery",
+    createNotificationDeliveryRouter(
+      container.platformAdminService,
+      container.notificationDeliveryRepository,
+    ),
+  );
+  router.use(
+    "/notifications",
+    createUserNotificationRouter(container.userNotificationService, container.whistleService),
+  );
   router.use(
     "/whistles",
     createApiRateLimitMiddleware(container.apiRateLimiter, {
@@ -153,6 +212,11 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
     }),
   );
-  router.use("/whistles", createWhistleRouter(container.whistleService));
+  router.use(
+    "/whistles",
+    createWhistleRouter(container.whistleService, (userId, notificationId) =>
+      container.userNotificationService.requireWhistleNotice(userId, notificationId),
+    ),
+  );
   return router;
 }

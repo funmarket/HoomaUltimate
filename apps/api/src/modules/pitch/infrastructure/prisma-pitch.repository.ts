@@ -19,10 +19,11 @@ import {
   suggestCanonicalPlace,
 } from "../../places/boundary/canonical-place.persistence.js";
 import { reviewPendingPlace } from "../../places/boundary/place-moderation.persistence.js";
+import { enqueuePitchApplicationOutcome } from "./pitch-application-outcome.outbox.js";
 import type {
   PendingPitchReview,
   PitchModerationDecision,
-  PitchProfileUpdateOutcome,
+  PitchListingSummaryAuthority,
   PitchListingSummaryUpdateOutcome,
   PitchRepository,
   PitchRevisionSubmissionOutcome,
@@ -32,13 +33,16 @@ import type {
 const pitchSelect = Prisma.validator<Prisma.PlaceCapabilitySelect>()({
   id: true,
   summary: true,
-  hourlyRateMinor: true,
-  currency: true,
   pitchResources: {
     where: { archivedAt: null },
     select: {
       id: true,
       name: true,
+      format: true,
+      surfaceType: true,
+      environment: true,
+      floodlit: true,
+      slotDurationMinutes: true,
       baseRateMinor: true,
       currency: true,
       rateRules: { select: { priceMinor: true } },
@@ -64,9 +68,7 @@ function pitchRentalCurrency(value: string | null): PitchRentalCurrency | null {
   return isCashCurrency(value) ? value : null;
 }
 
-function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch | null {
-  const currency = pitchRentalCurrency(row.currency);
-  if (row.hourlyRateMinor === null || currency === null) return null;
+function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch {
   const hasActiveVerifiedOwnership = row.place.ownerships.length > 0;
   const resourceRates = row.pitchResources.flatMap((resource) => {
     const resourceCurrency = pitchRentalCurrency(resource.currency);
@@ -81,6 +83,11 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
               ...resource.rateRules.map((rule) => rule.priceMinor),
             ),
             currency: resourceCurrency,
+            format: resource.format,
+            surfaceType: resource.surfaceType,
+            environment: resource.environment,
+            floodlit: resource.floodlit,
+            slotDurationMinutes: resource.slotDurationMinutes,
           },
         ];
   });
@@ -97,8 +104,6 @@ function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): Pub
     directorySource: pitchDirectorySource(row.place.submissionOrigin, hasActiveVerifiedOwnership),
     hasActiveVerifiedOwnership,
     summary: row.summary,
-    hourlyRateMinor: row.hourlyRateMinor,
-    currency,
     resourcePricing: {
       activeResourceCount: row.pitchResources.length,
       rates: resourceRates,
@@ -146,8 +151,7 @@ export class PrismaPitchRepository implements PitchRepository {
       : [];
     const byPlace = groupCanonicalPlaceImages(images);
     return rows.flatMap((row) => {
-      const summary = pitchSummary(row, byPlace.get(row.place.id) ?? []);
-      return summary ? [summary] : [];
+      return [pitchSummary(row, byPlace.get(row.place.id) ?? [])];
     });
   }
 
@@ -189,8 +193,6 @@ export class PrismaPitchRepository implements PitchRepository {
           placeId: result.place.id,
           kind: "PITCH",
           status: "PENDING",
-          hourlyRateMinor: input.pitch.hourlyRateMinor,
-          currency: input.pitch.currency,
         },
       });
       return result;
@@ -209,8 +211,6 @@ export class PrismaPitchRepository implements PitchRepository {
         select: {
           id: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
           reviewedAt: true,
         },
       }),
@@ -219,8 +219,6 @@ export class PrismaPitchRepository implements PitchRepository {
         select: {
           id: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
           createdAt: true,
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -230,8 +228,6 @@ export class PrismaPitchRepository implements PitchRepository {
         select: {
           id: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
           createdAt: true,
           reviewedAt: true,
           reviewNote: true,
@@ -240,24 +236,18 @@ export class PrismaPitchRepository implements PitchRepository {
       }),
     ]);
 
-    const approvedCurrency = pitchRentalCurrency(approved?.currency ?? null);
     return {
-      approvedPitch:
-        approved && approved.hourlyRateMinor !== null && approvedCurrency
-          ? {
-              id: approved.id,
-              summary: approved.summary,
-              hourlyRateMinor: approved.hourlyRateMinor,
-              currency: approvedCurrency,
-              approvedAt: approved.reviewedAt?.toISOString() ?? null,
-            }
-          : null,
+      approvedPitch: approved
+        ? {
+            id: approved.id,
+            summary: approved.summary,
+            approvedAt: approved.reviewedAt?.toISOString() ?? null,
+          }
+        : null,
       pendingApplication: pending
         ? {
             id: pending.id,
             summary: pending.summary,
-            hourlyRateMinor: pending.hourlyRateMinor,
-            currency: pitchRentalCurrency(pending.currency),
             submittedAt: pending.createdAt.toISOString(),
           }
         : null,
@@ -265,8 +255,6 @@ export class PrismaPitchRepository implements PitchRepository {
         ? {
             id: latestRejected.id,
             summary: latestRejected.summary,
-            hourlyRateMinor: latestRejected.hourlyRateMinor,
-            currency: pitchRentalCurrency(latestRejected.currency),
             submittedAt: latestRejected.createdAt.toISOString(),
             reviewedAt: latestRejected.reviewedAt?.toISOString() ?? null,
             reviewNote: latestRejected.reviewNote,
@@ -294,8 +282,6 @@ export class PrismaPitchRepository implements PitchRepository {
             applicantUserId: userId,
             kind: "PITCH",
             summary: input.summary,
-            hourlyRateMinor: input.hourlyRateMinor,
-            currency: input.currency,
           },
           select: { id: true, status: true },
         });
@@ -309,103 +295,18 @@ export class PrismaPitchRepository implements PitchRepository {
     });
   }
 
-  async updateApprovedProfile(
-    userId: string,
-    placeId: string,
-    input: PitchApplicationInput,
-  ): Promise<PitchProfileUpdateOutcome> {
-    return this.db.$transaction(async (tx): Promise<PitchProfileUpdateOutcome> => {
-      if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
-        return { kind: "OWNER_REQUIRED" };
-      }
-
-      const current = await tx.placeCapability.findFirst({
-        where: {
-          placeId,
-          kind: "PITCH",
-          status: "APPROVED",
-          place: { moderationStatus: "APPROVED", archivedAt: null },
-        },
-        select: {
-          id: true,
-          summary: true,
-          hourlyRateMinor: true,
-          currency: true,
-          reviewedAt: true,
-        },
-      });
-      if (!current || current.hourlyRateMinor === null || !pitchRentalCurrency(current.currency)) {
-        return { kind: "APPROVED_PITCH_REQUIRED" };
-      }
-
-      const pendingApplications = await tx.placeCapabilityApplication.count({
-        where: { placeId, kind: "PITCH", status: "PENDING" },
-      });
-      if (pendingApplications > 0) return { kind: "REVIEW_PENDING" };
-
-      const profile = await tx.placeCapability.update({
-        where: { id: current.id },
-        data: {
-          summary: input.summary,
-          hourlyRateMinor: input.hourlyRateMinor,
-          currency: input.currency,
-        },
-        select: {
-          id: true,
-          summary: true,
-          hourlyRateMinor: true,
-          currency: true,
-          reviewedAt: true,
-        },
-      });
-      const currency = pitchRentalCurrency(profile.currency);
-      if (profile.hourlyRateMinor === null || !currency) {
-        throw new Error("PITCH_PRICING_REQUIRED");
-      }
-
-      await this.auditWriter.writeInTransaction(
-        {
-          actorUserId: userId,
-          action: "PITCH_OPERATIONAL_PROFILE_UPDATED",
-          entityType: "PlaceCapability",
-          entityId: profile.id,
-          metadata: {
-            placeId,
-            before: {
-              summary: current.summary,
-              hourlyRateMinor: current.hourlyRateMinor,
-              currency: current.currency,
-            },
-            after: {
-              summary: profile.summary,
-              hourlyRateMinor: profile.hourlyRateMinor,
-              currency: profile.currency,
-            },
-          },
-        },
-        tx,
-      );
-
-      return {
-        kind: "UPDATED",
-        profile: {
-          id: profile.id,
-          summary: profile.summary,
-          hourlyRateMinor: profile.hourlyRateMinor,
-          currency,
-          approvedAt: profile.reviewedAt?.toISOString() ?? null,
-        },
-      };
-    });
-  }
-
   async updateListingSummary(
     userId: string,
     placeId: string,
     input: PitchListingSummaryUpdateInput,
+    authority: PitchListingSummaryAuthority,
   ): Promise<PitchListingSummaryUpdateOutcome> {
     return this.db.$transaction(async (tx): Promise<PitchListingSummaryUpdateOutcome> => {
-      if (!(await lockPitchListingEditor(tx, placeId, userId))) {
+      const authorized =
+        authority === "VERIFIED_OWNER"
+          ? await lockActiveVerifiedPlaceOwner(tx, placeId, userId)
+          : await lockPitchListingEditor(tx, placeId, userId);
+      if (!authorized) {
         return { kind: "EDITOR_REQUIRED" };
       }
       const current = await tx.placeCapability.findFirst({
@@ -426,7 +327,7 @@ export class PrismaPitchRepository implements PitchRepository {
       const updated = await tx.placeCapability.update({
         where: { id: current.id },
         data: { summary: input.summary },
-        select: { id: true, summary: true },
+        select: { id: true, summary: true, reviewedAt: true },
       });
       await this.auditWriter.writeInTransaction(
         {
@@ -442,7 +343,12 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
-      return { kind: "UPDATED", summary: updated.summary ?? input.summary };
+      return {
+        kind: "UPDATED",
+        id: updated.id,
+        summary: updated.summary ?? input.summary,
+        approvedAt: updated.reviewedAt?.toISOString() ?? null,
+      };
     });
   }
 
@@ -471,8 +377,6 @@ export class PrismaPitchRepository implements PitchRepository {
           id: true,
           status: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
           createdAt: true,
           reviewedAt: true,
           reviewNote: true,
@@ -497,8 +401,6 @@ export class PrismaPitchRepository implements PitchRepository {
           id: true,
           status: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
           createdAt: true,
           reviewedAt: true,
           reviewNote: true,
@@ -534,8 +436,6 @@ export class PrismaPitchRepository implements PitchRepository {
         status: row.status,
         placeStatus: row.place.moderationStatus,
         summary: row.summary,
-        hourlyRateMinor: row.hourlyRateMinor,
-        currency: pitchRentalCurrency(row.currency),
         createdAt: row.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reviewNote: row.reviewNote,
@@ -554,8 +454,6 @@ export class PrismaPitchRepository implements PitchRepository {
         target: "OWNER_REVISION",
         status: row.status,
         summary: row.summary,
-        hourlyRateMinor: row.hourlyRateMinor,
-        currency: pitchRentalCurrency(row.currency),
         createdAt: row.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reviewNote: row.reviewNote,
@@ -597,15 +495,12 @@ export class PrismaPitchRepository implements PitchRepository {
           status: "PENDING",
           place: { moderationStatus: "PENDING", archivedAt: null },
         },
-        select: { placeId: true, hourlyRateMinor: true, currency: true },
+        select: {
+          placeId: true,
+          place: { select: { suggestedByUserId: true } },
+        },
       });
       if (!pitch) return false;
-      if (
-        status === "APPROVED" &&
-        (pitch.hourlyRateMinor === null || pitchRentalCurrency(pitch.currency) === null)
-      ) {
-        throw new Error("PITCH_PRICING_REQUIRED");
-      }
 
       const reviewedAt = new Date();
       const capabilityResult = await tx.placeCapability.updateMany({
@@ -633,6 +528,14 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
+      await enqueuePitchApplicationOutcome(tx, {
+        recipientUserId: pitch.place.suggestedByUserId,
+        actorUserId,
+        placeId: pitch.placeId,
+        target: "INITIAL_SUGGESTION",
+        decision: status,
+        reviewedAt,
+      });
       return true;
     });
   }
@@ -648,18 +551,11 @@ export class PrismaPitchRepository implements PitchRepository {
         where: { id: applicationId, kind: "PITCH", status: "PENDING" },
         select: {
           placeId: true,
+          applicantUserId: true,
           summary: true,
-          hourlyRateMinor: true,
-          currency: true,
         },
       });
       if (!application) return false;
-      if (
-        status === "APPROVED" &&
-        (application.hourlyRateMinor === null || pitchRentalCurrency(application.currency) === null)
-      ) {
-        throw new Error("PITCH_PRICING_REQUIRED");
-      }
 
       const reviewedAt = new Date();
       const result = await tx.placeCapabilityApplication.updateMany({
@@ -681,8 +577,6 @@ export class PrismaPitchRepository implements PitchRepository {
             kind: "PITCH",
             status: "APPROVED",
             summary: application.summary,
-            hourlyRateMinor: application.hourlyRateMinor,
-            currency: application.currency,
             reviewedByUserId: actorUserId,
             reviewedAt,
             reviewNote: input.note ?? null,
@@ -690,8 +584,6 @@ export class PrismaPitchRepository implements PitchRepository {
           update: {
             status: "APPROVED",
             summary: application.summary,
-            hourlyRateMinor: application.hourlyRateMinor,
-            currency: application.currency,
             reviewedByUserId: actorUserId,
             reviewedAt,
             reviewNote: input.note ?? null,
@@ -709,6 +601,14 @@ export class PrismaPitchRepository implements PitchRepository {
         },
         tx,
       );
+      await enqueuePitchApplicationOutcome(tx, {
+        recipientUserId: application.applicantUserId,
+        actorUserId,
+        placeId: application.placeId,
+        target: "OWNER_REVISION",
+        decision: status,
+        reviewedAt,
+      });
       return true;
     });
   }

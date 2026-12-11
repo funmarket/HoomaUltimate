@@ -1,3 +1,4 @@
+import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideOffer,
@@ -563,6 +564,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 Approximate destination only. Exact meeting points stay private.
               </p>
             </figcaption>
+            <RideVenueDirections target={{ kind: "offer", id: offer.id }} />
           </figure>
         ) : (
           <p className="ride-state panel">{closedOfferNotice(offer.status)}</p>
@@ -604,6 +606,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   className="ride-button"
                   type="button"
                   disabled={busy}
+                  data-light-action="danger"
                   onClick={() => void cancelOffer()}
                 >
                   Cancel Ride offer
@@ -659,6 +662,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                         className="ride-button"
                         type="button"
                         disabled={busy}
+                        data-light-action="danger"
                         onClick={() => void setParticipationStatus(participation, "cancel")}
                       >
                         Remove

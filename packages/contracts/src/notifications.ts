@@ -1,0 +1,352 @@
+import { z } from "zod";
+import { moderationNotificationTypeSchema } from "./moderation-notification.js";
+
+export const legacyNotificationInboxView = "1";
+export const notificationInboxViewSchema = z.string().regex(/^[1-9][0-9]{0,2}$/);
+export const notificationInboxViewQuerySchema = z.object({
+  view: notificationInboxViewSchema.optional(),
+});
+
+export const notificationListQuerySchema = notificationInboxViewQuerySchema.extend({
+  category: z.enum(["whistle", "bookings", "moderation", "security"]).optional(),
+  unread: z.enum(["true", "false"]).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+
+const moderationType = moderationNotificationTypeSchema.enum;
+
+export const TEAM_OFFER_NOTIFICATION_TOPIC = "team.offer.notification.requested";
+export const teamOfferNotificationTypes = [
+  "TEAM_OFFER_RECEIVED",
+  "TEAM_OFFER_ACCEPTED",
+  "TEAM_OFFER_DECLINED",
+] as const;
+const teamOfferInboxHref = "/profile";
+const teamOfferNotificationTypeSchema = z.enum(teamOfferNotificationTypes);
+export const teamOfferNotificationSchema = z.object({
+  type: teamOfferNotificationTypeSchema,
+  offerId: z.string().min(1),
+  recipientUserId: z.string().min(1),
+  actorUserId: z.string().min(1),
+  occurredAt: z.string().datetime(),
+});
+export type TeamOfferNotification = z.infer<typeof teamOfferNotificationSchema>;
+
+export const TEAM_GAME_NOTIFICATION_TOPIC = "team.game.notification.requested";
+export const teamGameNotificationTypes = [
+  "TEAM_GAME_GUEST_INVITED",
+  "TEAM_GAME_SCHEDULE_PROPOSED",
+  "TEAM_GAME_CANCELLED",
+] as const;
+/** Added in inbox view 10; released views above stay fixed. */
+export const teamGameOutcomeNotificationTypes = [
+  "TEAM_GAME_SCHEDULE_CONFIRMED",
+  "TEAM_GAME_SCHEDULE_DECLINED",
+  "TEAM_GAME_SQUAD_SELECTED",
+  "TEAM_GAME_SQUAD_REMOVED",
+] as const;
+/** Added in inbox view 13. The one player newly named a starter in a published lineup. */
+export const teamGameLineupNotificationTypes = ["TEAM_GAME_FORMATION_STARTER"] as const;
+/** One row per trigger; the Worker resolves recipients and re-checks the state at delivery time. */
+export const teamGameNotificationSchema = z
+  .object({
+    type: z.enum([
+      ...teamGameNotificationTypes,
+      ...teamGameOutcomeNotificationTypes,
+      ...teamGameLineupNotificationTypes,
+    ]),
+    gameId: z.string().min(1),
+    /** Guest invite id or schedule proposal id; absent for a cancellation. */
+    referenceId: z.string().min(1).optional(),
+    /** The one player a squad notice is about; absent for notices that fan out to a side. */
+    recipientUserId: z.string().min(1).optional(),
+    actorUserId: z.string().min(1),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type TeamGameNotification = z.infer<typeof teamGameNotificationSchema>;
+
+/** System reminder, not an actor action: the Worker queues one row per squad member not yet checked in. */
+export const TEAM_GAME_CHECK_IN_REMINDER_TOPIC = "team.game.check-in.reminder-due";
+export const teamGameReminderNotificationTypes = ["TEAM_GAME_CHECK_IN_OPEN"] as const;
+export const teamGameCheckInReminderSchema = z
+  .object({ gameId: z.string().min(1), userId: z.string().min(1) })
+  .strict();
+
+export const TEAM_ACTIVITY_NOTIFICATION_TOPIC = "team.activity.notification.requested";
+export const teamActivityNotificationTypes = [
+  "TEAM_CHALLENGE_RECEIVED",
+  "TEAM_CHALLENGE_ACCEPTED",
+  "TEAM_CHALLENGE_DECLINED",
+  "TEAM_MEMBERSHIP_REMOVED",
+] as const;
+/** Added in inbox view 10; released views above stay fixed. */
+export const teamRosterNotificationTypes = [
+  "TEAM_PLAYER_ADDED",
+  "TEAM_ASSISTANT_ASSIGNED",
+  "TEAM_ASSISTANT_REVOKED",
+] as const;
+/**
+ * Added in inbox view 11. A request notice carries the Team as referenceId: the requester is the
+ * actor of RECEIVED (the Worker finds the pending request by that pair) and the recipient of the
+ * outcome notices.
+ */
+export const teamJoinRequestNotificationTypes = [
+  "TEAM_JOIN_REQUEST_RECEIVED",
+  "TEAM_JOIN_REQUEST_ACCEPTED",
+  "TEAM_JOIN_REQUEST_DECLINED",
+] as const;
+/**
+ * Added in inbox view 13. Team discipline cards are Team-scoped; the notice goes to the carded
+ * player only, names the Team as referenceId and never carries the card's reason.
+ */
+export const teamDisciplineNotificationTypes = [
+  "TEAM_YELLOW_CARD_ISSUED",
+  "TEAM_RED_CARD_ISSUED",
+  "TEAM_CARD_VOIDED",
+] as const;
+export const teamActivityNotificationSchema = z
+  .object({
+    type: z.enum([
+      ...teamActivityNotificationTypes,
+      ...teamRosterNotificationTypes,
+      ...teamJoinRequestNotificationTypes,
+      ...teamDisciplineNotificationTypes,
+    ]),
+    referenceId: z.string().min(1),
+    actorUserId: z.string().min(1),
+    recipientUserId: z.string().min(1).optional(),
+    // The exact discipline card a card notice is about.
+    cardId: z.string().min(1).optional(),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type TeamActivityNotification = z.infer<typeof teamActivityNotificationSchema>;
+
+// Keep previously released views fixed. Append a view for new notification types.
+const notificationTypesByView = [
+  [
+    "DIRECT_USER_WHISTLE",
+    "RIDE_WHISTLE",
+    moderationType.MODERATION_YELLOW_CARD,
+    moderationType.MODERATION_SECOND_YELLOW_CARD,
+    moderationType.MODERATION_RED_CARD_BAN,
+    moderationType.MODERATION_TEMPORARY_BAN,
+    moderationType.MODERATION_READ_ONLY,
+    moderationType.MODERATION_ACCOUNT_DISABLED,
+    moderationType.MODERATION_SANCTION_CLEARED,
+    "PASSWORD_RECOVERY",
+    "PITCH_BOOKING_CREATED",
+    "PITCH_BOOKING_CANCELLED",
+    "PITCH_BOOKING_PAYMENT_CONFIRMED",
+    "PITCH_SLOT_AVAILABLE",
+  ],
+  [
+    "PITCH_BOOKING_CONFIRMED",
+    "PITCH_BOOKING_NO_SHOW",
+    "EVENT_CANCELLED_PITCH_BOOKING",
+    "PITCH_GAME_SHARED",
+  ],
+  teamOfferNotificationTypes,
+  ["EVENT_RECONFIRMATION_REMINDER"],
+  ["EVENT_CANCELLED", "EVENT_WAITLIST_PROMOTED", "EVENT_INVITATION_RECEIVED"],
+  teamGameNotificationTypes,
+  teamGameReminderNotificationTypes,
+  teamActivityNotificationTypes,
+  ["PITCH_APPLICATION_APPROVED", "PITCH_APPLICATION_REJECTED", "PITCH_UPDATE_REJECTED"],
+  [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
+  teamJoinRequestNotificationTypes,
+  [...teamDisciplineNotificationTypes, ...teamGameLineupNotificationTypes],
+] as const;
+
+/**
+ * Every notification type delivered in the TEAM context: the one list the inbox reads, so a new
+ * Team notice cannot be written yet stay invisible to its recipient.
+ */
+export const teamContextNotificationTypes = [
+  ...teamOfferNotificationTypes,
+  ...teamGameNotificationTypes,
+  ...teamGameOutcomeNotificationTypes,
+  ...teamGameLineupNotificationTypes,
+  ...teamGameReminderNotificationTypes,
+  ...teamActivityNotificationTypes,
+  ...teamRosterNotificationTypes,
+  ...teamJoinRequestNotificationTypes,
+  ...teamDisciplineNotificationTypes,
+] as const;
+
+export const notificationInboxClientView = String(notificationTypesByView.length);
+
+export const userNotificationTypeSchema = z.enum(notificationTypesByView.flat());
+
+export function notificationTypesForView(view = legacyNotificationInboxView) {
+  return notificationTypesByView.slice(0, Number(view)).flat();
+}
+
+export const userNotificationContextSchema = z.enum([
+  "COMMUNITY",
+  "EVENT",
+  "ATHLETES",
+  "TEAM",
+  "RIDE",
+  "RIDE_REQUEST_RESPONSE",
+  "ULTRAS",
+  "GAMER_SQUAD",
+  "GAMER_DIRECT",
+  "USER_DIRECT",
+  "PITCH_BOOKING",
+  "PITCH_AVAILABILITY",
+  "PITCH_APPLICATION",
+]);
+
+export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
+export type UserNotificationContextType = z.infer<typeof userNotificationContextSchema>;
+
+type NotificationDestination = {
+  readonly context: UserNotificationContextType;
+  readonly prefix: string;
+};
+
+function notificationDestinations(type: UserNotificationType): readonly NotificationDestination[] {
+  switch (type) {
+    case "PITCH_BOOKING_CREATED":
+    case "PITCH_BOOKING_CANCELLED":
+    case "PITCH_BOOKING_PAYMENT_CONFIRMED":
+    case "PITCH_BOOKING_CONFIRMED":
+    case "PITCH_BOOKING_NO_SHOW":
+      return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
+    case "PITCH_SLOT_AVAILABLE":
+      return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
+    case "PITCH_APPLICATION_APPROVED":
+      return [{ context: "PITCH_APPLICATION", prefix: "/pitch/" }];
+    case "PITCH_UPDATE_REJECTED":
+      return [{ context: "PITCH_APPLICATION", prefix: "/pitch/manage?placeId=" }];
+    case "PITCH_APPLICATION_REJECTED":
+      // The suggester is not a verified owner, so there is no management page to open.
+      return [];
+    case "EVENT_CANCELLED_PITCH_BOOKING":
+    case "EVENT_RECONFIRMATION_REMINDER":
+    case "EVENT_CANCELLED":
+    case "EVENT_WAITLIST_PROMOTED":
+    case "EVENT_INVITATION_RECEIVED":
+      return [{ context: "EVENT", prefix: "/events/" }];
+    case "TEAM_GAME_GUEST_INVITED":
+    case "TEAM_GAME_SCHEDULE_PROPOSED":
+    case "TEAM_GAME_CANCELLED":
+    case "TEAM_GAME_SCHEDULE_CONFIRMED":
+    case "TEAM_GAME_SCHEDULE_DECLINED":
+    case "TEAM_GAME_SQUAD_SELECTED":
+    case "TEAM_GAME_SQUAD_REMOVED":
+    case "TEAM_GAME_CHECK_IN_OPEN":
+    case "TEAM_GAME_FORMATION_STARTER":
+      return [{ context: "TEAM", prefix: "/teams/games/" }];
+    case "TEAM_CHALLENGE_RECEIVED":
+    case "TEAM_CHALLENGE_ACCEPTED":
+    case "TEAM_CHALLENGE_DECLINED":
+      return [{ context: "TEAM", prefix: "/teams/challenges/" }];
+    case "TEAM_PLAYER_ADDED":
+    case "TEAM_ASSISTANT_ASSIGNED":
+    case "TEAM_ASSISTANT_REVOKED":
+    case "TEAM_JOIN_REQUEST_RECEIVED":
+    case "TEAM_JOIN_REQUEST_ACCEPTED":
+    case "TEAM_JOIN_REQUEST_DECLINED":
+    case "TEAM_YELLOW_CARD_ISSUED":
+    case "TEAM_RED_CARD_ISSUED":
+    case "TEAM_CARD_VOIDED":
+      return [{ context: "TEAM", prefix: "/teams/" }];
+    case "PITCH_GAME_SHARED":
+      return [
+        { context: "COMMUNITY", prefix: "/hooma/" },
+        { context: "TEAM", prefix: "/teams/" },
+        { context: "ATHLETES", prefix: "/athletes/" },
+      ];
+    default:
+      return [];
+  }
+}
+
+function isDestinationId(id: string) {
+  return id.length > 0 && !/[^A-Za-z0-9_-]/.test(id);
+}
+
+export function notificationActionHref(
+  type: UserNotificationType,
+  context: UserNotificationContextType,
+  id: string,
+): string | null {
+  if (type === "TEAM_MEMBERSHIP_REMOVED") return context === "TEAM" ? "/teams" : null;
+  if (type === "TEAM_OFFER_RECEIVED") return context === "TEAM" ? teamOfferInboxHref : null;
+  const destination = notificationDestinations(type).find(
+    (candidate) => candidate.context === context,
+  );
+  if (!destination || !isDestinationId(id)) return null;
+  return destination.prefix + id;
+}
+
+const idSchema = z.string().min(1);
+const dateSchema = z.string().datetime();
+
+export const userNotificationItemSchema = z
+  .object({
+    id: idSchema,
+    type: userNotificationTypeSchema,
+    recipientUserId: idSchema.optional(),
+    actorUserId: idSchema.nullable().default(null),
+    contextType: userNotificationContextSchema.optional(),
+    contextId: idSchema.optional(),
+    sanctionId: idSchema.nullable().optional(),
+    actionHref: z.string().nullable().default(null),
+    strikeNumber: z.number().int().positive().nullable().default(null),
+    expiresAt: dateSchema.nullable().default(null),
+    createdAt: dateSchema,
+    readAt: dateSchema.nullable(),
+  })
+  .refine((item) => {
+    if (
+      (item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE") &&
+      item.contextId !== undefined
+    )
+      return false;
+    if (teamOfferNotificationTypeSchema.safeParse(item.type).success) {
+      return (
+        item.contextId === undefined &&
+        item.contextType === "TEAM" &&
+        (item.actionHref === null ||
+          (item.type === "TEAM_OFFER_RECEIVED" && item.actionHref === teamOfferInboxHref))
+      );
+    }
+    if (item.type === "TEAM_MEMBERSHIP_REMOVED") {
+      return (
+        item.contextType === "TEAM" && (item.actionHref === null || item.actionHref === "/teams")
+      );
+    }
+    if (item.actionHref === null) return true;
+    const destination = notificationDestinations(item.type).find(
+      (candidate) =>
+        item.actionHref!.startsWith(candidate.prefix) &&
+        (item.contextType === undefined || item.contextType === candidate.context),
+    );
+    if (!destination) return false;
+    const id = item.actionHref.slice(destination.prefix.length);
+    return isDestinationId(id) && (item.contextId === undefined || item.contextId === id);
+  }, "Invalid notification destination or private context");
+
+const unreadCountSchema = z.number().int().nonnegative();
+
+export const userNotificationPageSchema = z.object({
+  unreadCount: unreadCountSchema,
+  items: z.array(userNotificationItemSchema),
+  nextCursor: z.string().min(1).max(512).optional(),
+});
+
+export const notificationReadSchema = z.object({ ok: z.literal(true) });
+export const notificationReadAllSchema = z.object({ unreadCount: unreadCountSchema });
+
+export type UserNotificationItem = Readonly<z.infer<typeof userNotificationItemSchema>>;
+export type UserNotificationPage = Readonly<
+  Omit<z.infer<typeof userNotificationPageSchema>, "items"> & {
+    items: readonly UserNotificationItem[];
+  }
+>;

@@ -5,7 +5,9 @@ import type {
   AppManagerSummary,
   PlatformManagerCapability,
 } from "@hooma/contracts/platform-admin";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import {
+  createGamersApi,
   createPlatformAdminApi,
   useHoomaFrontend,
   type AdminIssueSummary,
@@ -17,23 +19,29 @@ import {
   type PublicTeamSummary,
 } from "@hooma/frontend";
 import { AccessManagers, MANAGER_CAPABILITIES } from "./AccessManagers";
+import { AdminActionInbox } from "./AdminActionInbox";
 import { AdminIcon } from "./AdminIcons";
 import { AdminSelect } from "./AdminSelect";
-import { AuditArchive, type AuditArchiveFilters } from "./AuditArchive";
+import { AuditArchive, PlatformSnapshot, type AuditArchiveFilters } from "./AuditArchive";
+import { ControlRoomHome, type AttentionItem, type AttentionLoadState } from "./ControlRoomHome";
+import { ControlRoomShell, ControlRoomWorkspace, authorityLabel } from "./ControlRoomShell";
 import {
-  ControlRoomOverview,
-  type AttentionItem,
-  type AttentionLoadState,
-  type ControlRoomMapLink,
-} from "./ControlRoomOverview";
-import { ControlRoomShell } from "./ControlRoomShell";
+  LEGACY_SECTION_PATHS,
+  REVIEW_QUEUE_ATTENTION_LABELS,
+  REVIEW_QUEUE_LABELS,
+  controlRoomPath,
+  controlRoomToolsFor,
+  reviewQueuesFor,
+  type ControlRoomToolId,
+  type ReviewQueueId,
+} from "./controlRoomTools";
 import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
-import { PageBannerManager } from "./PageBannerManager";
+import { PageBannerManager, pageBannerPlacementLabel } from "./PageBannerManager";
 import { ReviewQueues, type AdminQueueStates, type AdminQueues } from "./ReviewQueues";
 import "./admin.css";
 
-type QueueName = "places" | "place-ownership" | "pitch";
+type QueueName = ReviewQueueId;
 type LoadState = "loading" | "ready" | "error";
 
 const EMPTY_AUDIT_FILTERS: AuditArchiveFilters = {
@@ -80,6 +88,7 @@ function formatSanctionLabel(actionType: AdminUserSanctionEvent["actionType"]): 
 }
 
 function AdminUsers({
+  lastQuery,
   users,
   detail,
   loadState,
@@ -90,6 +99,7 @@ function AdminUsers({
   onSanction,
   onClearSanction,
 }: {
+  readonly lastQuery: string;
   readonly users: readonly AdminUserSearchItem[];
   readonly detail: AdminUserDetail | null;
   readonly loadState: LoadState | null;
@@ -109,6 +119,16 @@ function AdminUsers({
   const [sanctionReason, setSanctionReason] = useState("");
   const [sanctionExpiresAt, setSanctionExpiresAt] = useState("");
   const [clearReasons, setClearReasons] = useState<Record<string, string>>({});
+  // Typed reasons belong to one account: reset them as soon as the target changes.
+  const [formUserId, setFormUserId] = useState<string | null>(detail?.userId ?? null);
+  if ((detail?.userId ?? null) !== formUserId) {
+    setFormUserId(detail?.userId ?? null);
+    setSessionRevokeReason("");
+    setSanctionAction("YELLOW_CARD_WARNING");
+    setSanctionReason("");
+    setSanctionExpiresAt("");
+    setClearReasons({});
+  }
   const requiresExpiration = sanctionAction === "TEMPORARY_BAN" || sanctionAction === "READ_ONLY";
 
   async function submitSessionRevocation(event: FormEvent<HTMLFormElement>) {
@@ -157,6 +177,7 @@ function AdminUsers({
       >
         <input
           name="query"
+          defaultValue={lastQuery}
           placeholder="Search username, email, Telegram ID, or user id"
           minLength={2}
           required
@@ -392,10 +413,16 @@ export function AdminApp() {
   const [auditFilters, setAuditFilters] = useState<AuditArchiveFilters>(EMPTY_AUDIT_FILTERS);
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [auditLoadingMore, setAuditLoadingMore] = useState(false);
-  const [adminIssues, setAdminIssues] = useState<AdminIssueSummary[]>([]);
+  const [adminIssues, setAdminIssues] = useState<readonly AdminIssueSummary[]>([]);
   const [adminUsers, setAdminUsers] = useState<AdminUserSearchItem[]>([]);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
+  // The latest-started detail read for the account still selected is the only one allowed to apply.
+  const userSelection = useRef<{ userId: string | null; sequence: number }>({
+    userId: null,
+    sequence: 0,
+  });
   const [userSearchState, setUserSearchState] = useState<LoadState | null>(null);
+  const [userQuery, setUserQuery] = useState("");
   const [userActionSaving, setUserActionSaving] = useState(false);
   const [queues, setQueues] = useState<AdminQueues>({
     places: [],
@@ -423,6 +450,11 @@ export function AdminApp() {
   );
   const [managerSaving, setManagerSaving] = useState(false);
   const decisionInFlight = useRef(false);
+  const gamersApi = useMemo(() => createGamersApi(transport), [transport]);
+  // Tool data that is not needed to decide where to tap loads when its workspace first opens;
+  // later refreshes only touch modules that have actually been loaded.
+  const loadedModules = useRef(new Set<"audit" | "managers" | "entities">());
+  const location = useLocation();
   const managerSaveInFlight = useRef(false);
 
   function can(capability: PlatformManagerCapability): boolean {
@@ -513,13 +545,63 @@ export function AdminApp() {
     });
   }
 
+  async function refreshAuditIfLoaded() {
+    if (loadedModules.current.has("audit")) await Promise.all([loadOverview(), loadAudit()]);
+  }
+
+  async function loadGamerDisputeCount() {
+    setGamerDisputeState("loading");
+    try {
+      const page = await gamersApi.adminDisputes();
+      setGamerDisputeCount(page.items.length);
+      setGamerDisputeState("ready");
+    } catch {
+      setGamerDisputeState("error");
+    }
+  }
+
+  async function loadEntities() {
+    await Promise.all([
+      loadModule(setCommunitiesState, async () => {
+        const page = await api.communities.publicList();
+        setCommunities(page.items);
+      }),
+      loadModule(setTeamsState, async () => {
+        const page = await api.teams.publicList({ limit: 100 });
+        setTeams(page.items);
+      }),
+    ]);
+  }
+
+  function openModule(module: "audit" | "managers" | "entities") {
+    if (loadedModules.current.has(module)) return;
+    loadedModules.current.add(module);
+    if (module === "audit") void Promise.all([loadOverview(), loadAudit()]);
+    else if (module === "managers") void loadManagers();
+    else void loadEntities();
+  }
+
+  async function readSelectedUserDetail(userId: string): Promise<AdminUserDetail | null> {
+    // A readback for an account that is no longer selected must neither fetch nor supersede
+    // the read of the account that is.
+    if (userSelection.current.userId !== userId) return null;
+    const sequence = ++userSelection.current.sequence;
+    const detail = await adminApi.userDetail(userId);
+    // Read the ref again: a search may have replaced the selection while the request was in flight.
+    const current = userSelection.current;
+    return current.sequence === sequence && current.userId === userId ? detail : null;
+  }
+
   async function loadAdminUsers(query = "") {
+    setUserQuery(query);
     setUserSearchState("loading");
     setError("");
     setMessage("");
     try {
       const rows = await adminApi.users(query);
       setAdminUsers(rows);
+      userSelection.current.userId = null;
+      userSelection.current.sequence += 1;
       setSelectedUser(null);
       setUserSearchState("ready");
     } catch (reason) {
@@ -538,10 +620,15 @@ export function AdminApp() {
 
   async function selectAdminUser(userId: string) {
     setError("");
+    // Never leave the previous account actionable while another one loads or fails to load.
+    userSelection.current.userId = userId;
+    setSelectedUser(null);
     try {
-      setSelectedUser(await adminApi.userDetail(userId));
+      const detail = await readSelectedUserDetail(userId);
+      if (detail) setSelectedUser(detail);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load user security detail");
+      if (userSelection.current.userId === userId)
+        setError(reason instanceof Error ? reason.message : "Unable to load user security detail");
     }
   }
 
@@ -553,7 +640,8 @@ export function AdminApp() {
     try {
       const result = await adminApi.revokeUserSessions(userId, { note });
       setMessage(`${result.revokedSessionCount} active user session(s) revoked and audited.`);
-      setSelectedUser(await adminApi.userDetail(userId));
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to revoke user sessions");
     } finally {
@@ -572,8 +660,9 @@ export function AdminApp() {
     try {
       await adminApi.sanctionUser(userId, input);
       setMessage("User control saved and audited.");
-      setSelectedUser(await adminApi.userDetail(userId));
-      if (can("VIEW_AUDIT")) await Promise.all([loadOverview(), loadAudit()]);
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
+      await refreshAuditIfLoaded();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save user control");
     } finally {
@@ -589,8 +678,9 @@ export function AdminApp() {
     try {
       await adminApi.clearUserSanction(userId, sanctionId, { reason });
       setMessage("User sanction cleared and audited.");
-      setSelectedUser(await adminApi.userDetail(userId));
-      if (can("VIEW_AUDIT")) await Promise.all([loadOverview(), loadAudit()]);
+      const refreshed = await readSelectedUserDetail(userId);
+      if (refreshed) setSelectedUser(refreshed);
+      await refreshAuditIfLoaded();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to clear user sanction");
     } finally {
@@ -623,10 +713,10 @@ export function AdminApp() {
     const allowed = (capability: PlatformManagerCapability) =>
       currentAccess.isPlatformOwner || currentAccess.managerCapabilities.includes(capability);
 
-    if (allowed("VIEW_AUDIT")) {
-      tasks.push(loadOverview(), loadAudit());
-    }
-
+    // Initial entry loads only what the launcher needs to say where work is waiting: the
+    // review queues, the operational issue list and the Player dispute count. Totals, audit,
+    // App Managers, Communities/Teams, Page Banners and dispute proof images load when their
+    // workspace opens.
     if (allowed("VIEW_AUDIT") || allowed("MANAGE_ADMIN_ISSUES")) {
       tasks.push(loadAdminIssues());
     }
@@ -636,25 +726,11 @@ export function AdminApp() {
     // Identity-owned endpoint still owns the query; the administrator starts it explicitly.
 
     if (currentAccess.isPlatformOwner) {
-      tasks.push(loadQueue("places"), loadQueue("place-ownership"));
+      tasks.push(loadQueue("places"), loadQueue("place-ownership"), loadGamerDisputeCount());
     }
 
     if (allowed("REVIEW_PITCH_APPLICATIONS")) {
       tasks.push(loadQueue("pitch"));
-    }
-
-    if (currentAccess.isPlatformOwner) {
-      tasks.push(
-        loadManagers(),
-        loadModule(setCommunitiesState, async () => {
-          const page = await api.communities.publicList();
-          setCommunities(page.items);
-        }),
-        loadModule(setTeamsState, async () => {
-          const page = await api.teams.publicList({ limit: 100 });
-          setTeams(page.items);
-        }),
-      );
     }
 
     await Promise.all(tasks);
@@ -663,6 +739,21 @@ export function AdminApp() {
   useEffect(() => {
     void load();
   }, [api, adminApi]);
+
+  const workspace = location.pathname.replace(/^\/admin\/?/, "").split("/")[0] ?? "";
+
+  // Feedback belongs to the tool that produced it; it never follows the admin to another one.
+  useEffect(() => {
+    setMessage("");
+    setError("");
+  }, [workspace]);
+
+  useEffect(() => {
+    if (!access) return;
+    if (workspace === "audit" && can("VIEW_AUDIT")) openModule("audit");
+    if (workspace === "access" && access.isPlatformOwner) openModule("managers");
+    if (workspace === "communities" && access.isPlatformOwner) openModule("entities");
+  }, [workspace, access]);
 
   async function decide(queue: QueueName, id: string, decision: "APPROVE" | "REJECT") {
     if (decisionInFlight.current) return;
@@ -684,8 +775,7 @@ export function AdminApp() {
         await adminApi.decidePitch(row.target, id, input);
       }
       setMessage("Decision saved and audited.");
-      const refreshes = [loadQueue(queue)];
-      if (can("VIEW_AUDIT")) refreshes.push(loadOverview(), loadAudit());
+      const refreshes = [loadQueue(queue), refreshAuditIfLoaded()];
       if (can("VIEW_AUDIT") || can("MANAGE_ADMIN_ISSUES")) refreshes.push(loadAdminIssues());
       await Promise.all(refreshes);
     } catch (reason) {
@@ -713,7 +803,7 @@ export function AdminApp() {
       setMessage(
         capabilities.length ? "App Manager permissions saved." : "App Manager permissions revoked.",
       );
-      await Promise.all([loadManagers(), loadOverview(), loadAdminIssues(), loadAudit()]);
+      await Promise.all([loadManagers(), refreshAuditIfLoaded(), loadAdminIssues()]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update App Manager");
     } finally {
@@ -750,218 +840,279 @@ export function AdminApp() {
     );
   }
 
-  const canReviewPitch = can("REVIEW_PITCH_APPLICATIONS");
   const canViewAudit = can("VIEW_AUDIT");
   const canManageAdminIssues = can("MANAGE_ADMIN_ISSUES");
-  const canManageUsers = can("MANAGE_USERS");
+  const tools = controlRoomToolsFor(access);
+  const toolIds = new Set<ControlRoomToolId>(tools.map((tool) => tool.id));
+  const reviewQueues = reviewQueuesFor(access);
+
   const attentionItems: AttentionItem[] = [];
-  if (access.isPlatformOwner) {
-    attentionItems.push(
-      {
-        label: "Place reviews",
-        count: queues.places.length,
-        href: "#places",
-        state: queueStates.places,
-      },
-      {
-        label: "Ownership claims",
-        count: queues["place-ownership"].length,
-        href: "#place-ownership",
-        state: queueStates["place-ownership"],
-      },
-    );
-  }
-  if (canReviewPitch) {
+  for (const queue of reviewQueues) {
     attentionItems.push({
-      label: "Pitch reviews",
-      count: queues.pitch.length,
-      href: "#pitch",
-      state: queueStates.pitch,
+      label: REVIEW_QUEUE_ATTENTION_LABELS[queue],
+      count: queues[queue].length,
+      state: queueStates[queue],
+      path: `reviews/${queue}`,
+      toolId: "reviews",
     });
   }
-  if (access.isPlatformOwner) {
+  if (toolIds.has("disputes")) {
     attentionItems.push({
-      label: "Gamer disputes",
+      label: "Player disputes",
       count: gamerDisputeCount,
-      href: "#gamers",
       state: gamerDisputeState,
+      path: "disputes",
+      toolId: "disputes",
     });
   }
   if (canManageAdminIssues) {
     attentionItems.push({
       label: "Admin issues",
       count: adminIssues.length,
-      href: "#admin-action-inbox",
       state: adminIssuesState,
+      path: "inbox",
+      toolId: "inbox",
     });
   }
 
-  const controlRoomMap: ControlRoomMapLink[] = [
-    ...(canManageAdminIssues
-      ? [
-          {
-            label: "Action Inbox",
-            description:
-              "Resolve or dismiss operational admin issues without mixing them into audit history.",
-            href: "#admin-action-inbox",
-          },
-        ]
-      : []),
-    ...(canManageUsers
-      ? [
-          {
-            label: "People / User Controls",
-            description:
-              "Search users, review sanction status, warn, ban, set read-only, disable, or revoke sessions.",
-            href: "#user-security",
-          },
-        ]
-      : []),
-    ...(access.isPlatformOwner
-      ? [
-          {
-            label: "Place and ownership queues",
-            description:
-              "Review current place submissions and ownership claims from the operations queue.",
-            href: "#places",
-          },
-          {
-            label: "Player disputes",
-            description: "Moderate existing EA FC match evidence and disputed player outcomes.",
-            href: "#gamers",
-          },
-          {
-            label: "Communities and Teams",
-            description:
-              "Open existing HOOMA and Team management entry points with readable selectors.",
-            href: "#communities",
-          },
-          {
-            label: "Access",
-            description:
-              "Delegate concrete App Manager capabilities without exposing unauthorized controls.",
-            href: "#access-managers",
-          },
-        ]
-      : []),
-    ...(canReviewPitch
-      ? [
-          {
-            label: "Pitch reviews",
-            description: "Review current Pitch business applications and revisions.",
-            href: "#pitch",
-          },
-        ]
-      : []),
-    ...(canViewAudit
-      ? [
-          {
-            label: "Audit Archive",
-            description:
-              "Explore historical audit evidence separately from operational issue handling.",
-            href: "#audit-archive",
-          },
-        ]
-      : []),
-    ...(access.isPlatformOwner
-      ? [
-          {
-            label: "Page Banners",
-            description: "Manage optional top-of-page placements and their ordered slides.",
-            href: "#page-banners",
-          },
-        ]
-      : []),
-  ];
+  function legacyRedirect() {
+    const target = LEGACY_SECTION_PATHS[location.hash];
+    if (target === undefined) return null;
+    const toolId = target.split("/")[0] as ControlRoomToolId;
+    return <Navigate to={controlRoomPath(target && toolIds.has(toolId) ? target : "")} replace />;
+  }
 
   return (
-    <ControlRoomShell
-      isPlatformOwner={access.isPlatformOwner}
-      managerCapabilities={access.managerCapabilities}
-      canReviewPitch={canReviewPitch}
-      canViewAudit={canViewAudit}
-      canManageAdminIssues={canManageAdminIssues}
-      canManageUsers={canManageUsers}
-      message={message}
-      error={error}
-    >
-      <ControlRoomOverview
-        overview={canViewAudit ? overview : null}
-        overviewState={canViewAudit ? overviewState : null}
-        attentionItems={attentionItems}
-        controlRoomMap={controlRoomMap}
-        adminIssues={canManageAdminIssues || canViewAudit ? adminIssues : []}
-        adminIssuesState={canManageAdminIssues || canViewAudit ? adminIssuesState : null}
-        recentAudit={audit.slice(0, 5)}
-        auditState={canViewAudit ? auditState : null}
-      />
+    <ControlRoomShell message={message} error={error}>
+      <Routes>
+        <Route
+          index
+          element={
+            legacyRedirect() ?? (
+              <ControlRoomHome
+                roleLabel={access.isPlatformOwner ? "PLATFORM ADMIN" : "APP MANAGER"}
+                authority={authorityLabel(access.isPlatformOwner, access.managerCapabilities)}
+                tools={tools}
+                attentionItems={attentionItems}
+              />
+            )
+          }
+        />
 
+        {toolIds.has("inbox") ? (
+          <Route
+            path="inbox"
+            element={
+              <ControlRoomWorkspace title="Action inbox">
+                <AdminActionInbox
+                  issues={adminIssues}
+                  loadState={adminIssuesState}
+                  canManageIssues={canManageAdminIssues}
+                  onIssuesChange={setAdminIssues}
+                  onRetry={() => void loadAdminIssues()}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("reviews") ? (
+          <>
+            <Route
+              path="reviews"
+              element={
+                <Navigate
+                  to={controlRoomPath(
+                    `reviews/${
+                      reviewQueues.find((queue) => queues[queue].length > 0) ?? reviewQueues[0]
+                    }`,
+                  )}
+                  state={location.state}
+                  replace
+                />
+              }
+            />
+            <Route
+              path="reviews/:queue"
+              element={
+                <ReviewsWorkspace
+                  available={reviewQueues}
+                  queues={queues}
+                  queueStates={queueStates}
+                  pendingDecision={pendingDecision}
+                  onDecision={(queue, id, decision) => void decide(queue, id, decision)}
+                />
+              }
+            />
+          </>
+        ) : null}
+
+        {toolIds.has("people") ? (
+          <Route
+            path="people"
+            element={
+              <ControlRoomWorkspace title="People">
+                <AdminUsers
+                  lastQuery={userQuery}
+                  users={adminUsers}
+                  detail={selectedUser}
+                  loadState={userSearchState}
+                  isMutating={userActionSaving}
+                  onSearch={searchAdminUsers}
+                  onSelect={selectAdminUser}
+                  onRevokeSessions={revokeAdminUserSessions}
+                  onSanction={sanctionAdminUser}
+                  onClearSanction={clearAdminUserSanction}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("disputes") ? (
+          <Route
+            path="disputes"
+            element={
+              <ControlRoomWorkspace title="Player disputes">
+                <GamerDisputeConsole
+                  onCountChange={setGamerDisputeCount}
+                  onQueueStateChange={setGamerDisputeState}
+                  onResolved={async () => {
+                    await refreshAuditIfLoaded();
+                    if (canViewAudit || canManageAdminIssues) await loadAdminIssues();
+                  }}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("communities") ? (
+          <Route
+            path="communities"
+            element={
+              <ControlRoomWorkspace title="Communities & Teams">
+                <ManagedEntities
+                  communities={communities}
+                  teams={teams}
+                  communitiesState={communitiesState}
+                  teamsState={teamsState}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("banners") ? (
+          <Route path="banners/:placementId?" element={<BannersWorkspace adminApi={adminApi} />} />
+        ) : null}
+
+        {toolIds.has("access") ? (
+          <Route
+            path="access"
+            element={
+              <ControlRoomWorkspace title="Access">
+                <AccessManagers
+                  managers={managers}
+                  loadState={managerState}
+                  isSaving={managerSaving}
+                  onSubmit={appointManager}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("audit") ? (
+          <Route
+            path="audit"
+            element={
+              <ControlRoomWorkspace title="Audit">
+                <PlatformSnapshot overview={overview} loadState={overviewState} />
+                <AuditArchive
+                  entries={audit}
+                  loadState={auditState}
+                  filters={auditFilters}
+                  hasMore={Boolean(auditCursor)}
+                  isLoadingMore={auditLoadingMore}
+                  onFilterChange={(filters) => void applyAuditFilters(filters)}
+                  onRetry={() => void retryAudit()}
+                  onLoadMore={() => void loadMoreAudit()}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {/* Unknown or unauthorized destinations return to the launcher. */}
+        <Route path="*" element={<Navigate to={controlRoomPath()} replace />} />
+      </Routes>
+    </ControlRoomShell>
+  );
+}
+
+function ReviewsWorkspace({
+  available,
+  queues,
+  queueStates,
+  pendingDecision,
+  onDecision,
+}: {
+  readonly available: readonly ReviewQueueId[];
+  readonly queues: AdminQueues;
+  readonly queueStates: AdminQueueStates;
+  readonly pendingDecision: { readonly queue: ReviewQueueId; readonly id: string } | null;
+  readonly onDecision: (queue: ReviewQueueId, id: string, decision: "APPROVE" | "REJECT") => void;
+}) {
+  const { queue } = useParams();
+  const location = useLocation();
+  const current = available.find((item) => item === queue);
+  if (!current) return <Navigate to={controlRoomPath("reviews")} replace />;
+
+  return (
+    <ControlRoomWorkspace title="Reviews">
+      {available.length > 1 ? (
+        <nav className="admin-segmented" aria-label="Review queues">
+          {available.map((item) => (
+            <Link
+              key={item}
+              className="admin-segment"
+              aria-current={item === current ? "page" : undefined}
+              to={controlRoomPath(`reviews/${item}`)}
+              // Switching queues replaces the entry, so Back still leaves Reviews in one step.
+              state={location.state ?? undefined}
+              replace
+            >
+              {REVIEW_QUEUE_LABELS[item]}
+              <span>{queueStates[item] === "ready" ? queues[item].length : "—"}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       <ReviewQueues
         queues={queues}
         queueStates={queueStates}
-        showPlaceQueues={access.isPlatformOwner}
-        showPitchQueue={canReviewPitch}
+        visibleQueues={[current]}
         pendingDecision={pendingDecision}
-        onDecision={(queue, id, decision) => void decide(queue, id, decision)}
+        onDecision={onDecision}
       />
+    </ControlRoomWorkspace>
+  );
+}
 
-      {access.isPlatformOwner ? (
-        <GamerDisputeConsole
-          onCountChange={setGamerDisputeCount}
-          onQueueStateChange={setGamerDisputeState}
-          onResolved={async () => {
-            if (can("VIEW_AUDIT")) await Promise.all([loadOverview(), loadAudit()]);
-            if (can("VIEW_AUDIT") || can("MANAGE_ADMIN_ISSUES")) await loadAdminIssues();
-          }}
-        />
-      ) : null}
-
-      {canManageUsers ? (
-        <AdminUsers
-          users={adminUsers}
-          detail={selectedUser}
-          loadState={userSearchState}
-          isMutating={userActionSaving}
-          onSearch={searchAdminUsers}
-          onSelect={selectAdminUser}
-          onRevokeSessions={revokeAdminUserSessions}
-          onSanction={sanctionAdminUser}
-          onClearSanction={clearAdminUserSanction}
-        />
-      ) : null}
-
-      {access.isPlatformOwner ? (
-        <AccessManagers
-          managers={managers}
-          loadState={managerState}
-          isSaving={managerSaving}
-          onSubmit={appointManager}
-        />
-      ) : null}
-
-      {access.isPlatformOwner ? (
-        <ManagedEntities
-          communities={communities}
-          teams={teams}
-          communitiesState={communitiesState}
-          teamsState={teamsState}
-        />
-      ) : null}
-
-      {access.isPlatformOwner ? <PageBannerManager adminApi={adminApi} /> : null}
-
-      {canViewAudit ? (
-        <AuditArchive
-          entries={audit}
-          loadState={auditState}
-          filters={auditFilters}
-          hasMore={Boolean(auditCursor)}
-          isLoadingMore={auditLoadingMore}
-          onFilterChange={(filters) => void applyAuditFilters(filters)}
-          onRetry={() => void retryAudit()}
-          onLoadMore={() => void loadMoreAudit()}
-        />
-      ) : null}
-    </ControlRoomShell>
+function BannersWorkspace({
+  adminApi,
+}: {
+  readonly adminApi: ReturnType<typeof createPlatformAdminApi>;
+}) {
+  const { placementId = null } = useParams();
+  return (
+    <ControlRoomWorkspace
+      title={placementId ? `${pageBannerPlacementLabel(placementId)} top banner` : "Page Banners"}
+      parentPath={placementId ? "banners" : ""}
+      backLabel={placementId ? "Page Banners" : "Control Room"}
+    >
+      <PageBannerManager adminApi={adminApi} placementId={placementId} />
+    </ControlRoomWorkspace>
   );
 }

@@ -289,7 +289,7 @@ test("PlaceImage is the only runtime Place image authority", () => {
   assert.match(pitchRepository, /groupCanonicalPlaceImages/);
 });
 
-test("Pitch rental pricing is canonical from contract through Prisma and repository", () => {
+test("Pitch venue-wide rate is retained history only: no contract input, no repository write", () => {
   const contracts = source("packages/contracts/src/pitch/profile.ts");
   const schema = source("packages/database/prisma/schema.prisma");
   const repository = source("apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.ts");
@@ -297,13 +297,12 @@ test("Pitch rental pricing is canonical from contract through Prisma and reposit
     "packages/database/prisma/migrations/20260827112000_pitch_hourly_rental_pricing/migration.sql",
   );
 
-  assert.match(contracts, /hourlyRateMinor: z\.number\(\)\.int\(\)\.min\(0\)/);
+  assert.doesNotMatch(contracts, /hourlyRateMinor: z\.number\(\)\.int\(\)\.min\(0\)/);
   assert.match(schema, /model PlaceCapabilityApplication \{[\s\S]*?hourlyRateMinor\s+Int\?/);
   assert.match(schema, /model PlaceCapabilityApplication \{[\s\S]*?currency\s+String\?/);
   assert.match(migration, /ADD COLUMN "hourlyRateMinor" INTEGER/);
   assert.match(migration, /ADD COLUMN "currency" VARCHAR\(3\)/);
-  assert.match(repository, /hourlyRateMinor: input\.hourlyRateMinor/);
-  assert.match(repository, /currency: input\.currency/);
+  assert.doesNotMatch(repository, /hourlyRateMinor: input\.hourlyRateMinor/);
   assert.doesNotMatch(repository, /\$executeRaw/);
 });
 

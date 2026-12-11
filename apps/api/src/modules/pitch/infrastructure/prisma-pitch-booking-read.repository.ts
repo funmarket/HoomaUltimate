@@ -1,5 +1,10 @@
-import type { PitchBookingHistoryQuery, PitchBookingReadItem } from "@hooma/contracts/pitch";
+import type {
+  PitchBookingHistoryQuery,
+  PitchBookingReadItem,
+  PitchPlaceBookingQuery,
+} from "@hooma/contracts/pitch";
 import type { Prisma, PrismaClient } from "@hooma/database";
+import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import type { PitchBookingReadPageOutcome } from "../application/pitch-booking.repository.js";
 import {
   bookingReadSelect,
@@ -9,8 +14,14 @@ import {
   toReadItem,
 } from "./pitch-booking.projections.js";
 
+/** A reservation the owner still has to confirm (the Pitch lifecycle's pending state). */
+const AWAITING_WHERE: Prisma.PitchBookingWhereInput = { status: "ACTIVE", confirmedAt: null };
+
 export class PrismaPitchBookingReadRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly playLinks: PitchPlayLinkReader,
+  ) {}
 
   async findReadableBooking(
     userId: string,
@@ -27,7 +38,8 @@ export class PrismaPitchBookingReadRepository {
     const isOwner = row.resource.pitchCapability.place.ownerships.some(
       (ownership) => ownership.userId === userId,
     );
-    return toReadItem(row, isOwner ? "OWNER" : "CUSTOMER");
+    const link = (await this.playLinks.findLinks([row.id])).get(row.id);
+    return toReadItem(row, isOwner ? "OWNER" : "CUSTOMER", link?.eventId ?? null);
   }
 
   async listForCustomer(
@@ -57,43 +69,71 @@ export class PrismaPitchBookingReadRepository {
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
     });
-    return { kind: "PAGE", page: pageResult(rows, query.limit, "CUSTOMER") };
+    const links = await this.playLinks.findLinks(rows.map((row) => row.id));
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "CUSTOMER", links) };
   }
 
   async listForPlaceOwner(
     userId: string,
     placeId: string,
-    query: PitchBookingHistoryQuery,
+    query: PitchPlaceBookingQuery,
   ): Promise<PitchBookingReadPageOutcome> {
-    const ownership = await this.db.placeOwnership.findFirst({
-      where: { placeId, userId, revokedAt: null },
-      select: { id: true },
-    });
-    if (!ownership) return { kind: "ACCESS_DENIED" };
+    if (!(await this.isActiveOwner(userId, placeId))) return { kind: "ACCESS_DENIED" };
     const ownerScope = ownerWhere(placeId, userId);
-    const where: Prisma.PitchBookingWhereInput = ownerScope;
+    const awaiting = query.view === "awaiting";
+    const viewScope: Prisma.PitchBookingWhereInput =
+      query.view === undefined ? {} : awaiting ? AWAITING_WHERE : { NOT: AWAITING_WHERE };
+    const scope: Prisma.PitchBookingWhereInput = { AND: [ownerScope, viewScope] };
+    const where: Prisma.PitchBookingWhereInput = { AND: [scope] };
     if (query.cursor) {
       const cursor = await this.db.pitchBooking.findFirst({
-        where: { AND: [{ id: query.cursor }, ownerScope] },
-        select: { id: true, startsAt: true },
+        where: { AND: [{ id: query.cursor }, scope] },
+        select: { id: true, startsAt: true, createdAt: true },
       });
       if (!cursor) return { kind: "INVALID_CURSOR" };
       where.AND = [
-        ownerScope,
-        {
-          OR: [
-            { startsAt: { lt: cursor.startsAt } },
-            { startsAt: cursor.startsAt, id: { lt: cursor.id } },
-          ],
-        },
+        scope,
+        awaiting
+          ? {
+              OR: [
+                { createdAt: { gt: cursor.createdAt } },
+                { createdAt: cursor.createdAt, id: { gt: cursor.id } },
+              ],
+            }
+          : {
+              OR: [
+                { startsAt: { lt: cursor.startsAt } },
+                { startsAt: cursor.startsAt, id: { lt: cursor.id } },
+              ],
+            },
       ];
     }
     const rows = await this.db.pitchBooking.findMany({
       where,
       select: bookingReadSelect,
-      orderBy: [{ startsAt: "desc" }, { id: "desc" }],
+      orderBy: awaiting
+        ? [{ createdAt: "asc" }, { id: "asc" }]
+        : [{ startsAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
     });
-    return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER") };
+    const links = await this.playLinks.findLinks(rows.map((row) => row.id));
+    return { kind: "PAGE", page: pageResult(rows, query.limit, "OWNER", links) };
+  }
+
+  /** The exact number of reservations awaiting confirmation, from one indexed count. */
+  async countAwaitingForPlaceOwner(userId: string, placeId: string): Promise<number | null> {
+    if (!(await this.isActiveOwner(userId, placeId))) return null;
+    return this.db.pitchBooking.count({
+      where: { AND: [ownerWhere(placeId, userId), AWAITING_WHERE] },
+    });
+  }
+
+  private async isActiveOwner(userId: string, placeId: string): Promise<boolean> {
+    return Boolean(
+      await this.db.placeOwnership.findFirst({
+        where: { placeId, userId, revokedAt: null },
+        select: { id: true },
+      }),
+    );
   }
 }

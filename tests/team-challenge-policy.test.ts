@@ -14,7 +14,7 @@ import type {
   TeamLineupInput,
   TeamUpdateInput,
 } from "@hooma/contracts";
-import { AppError } from "../apps/api/src/http/errors/app-error.js";
+import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 
 class ChallengePolicyRepository implements TeamRepository {
   challengeRecord: TeamChallengeRecord | null = null;
@@ -70,9 +70,6 @@ class ChallengePolicyRepository implements TeamRepository {
   listOutgoing(): Promise<unknown> {
     return Promise.resolve([]);
   }
-  acceptChallenge(): Promise<unknown> {
-    return Promise.resolve({});
-  }
   declineChallenge(): Promise<unknown> {
     return Promise.resolve({});
   }
@@ -83,7 +80,9 @@ class ChallengePolicyRepository implements TeamRepository {
     this.messageReads += 1;
     return Promise.resolve([]);
   }
-  createMessage(): Promise<unknown> {
+  lastSenderTeamId: string | null = null;
+  createMessage(_challengeId: string, _userId: string, senderTeamId: string): Promise<unknown> {
+    this.lastSenderTeamId = senderTeamId;
     this.messageWrites += 1;
     return Promise.resolve({ id: "message-1" });
   }
@@ -121,7 +120,7 @@ test("Assistant without RESPOND_TO_CHALLENGE cannot read accepted challenge coor
   await assert.rejects(
     () => service.messages("assistant-1", accepted.id),
     (error: unknown) =>
-      error instanceof AppError &&
+      error instanceof TeamError &&
       error.statusCode === 404 &&
       error.code === "TEAM_CHALLENGE_NOT_FOUND",
   );
@@ -138,6 +137,7 @@ test("Assistant with RESPOND_TO_CHALLENGE can read and write accepted coordinati
   await service.createMessage("assistant-1", accepted.id, "Kickoff at 20:00");
   assert.equal(repo.messageReads, 1);
   assert.equal(repo.messageWrites, 1);
+  assert.equal(repo.lastSenderTeamId, "team-a");
 });
 
 test("challenge coordination remains closed before acceptance even for authorized Coach", async () => {
@@ -154,7 +154,7 @@ test("challenge coordination remains closed before acceptance even for authorize
   await assert.rejects(
     () => service.createMessage("coach-1", accepted.id, "Too early"),
     (error: unknown) =>
-      error instanceof AppError &&
+      error instanceof TeamError &&
       error.statusCode === 409 &&
       error.code === "TEAM_CHALLENGE_COORDINATION_NOT_OPEN",
   );

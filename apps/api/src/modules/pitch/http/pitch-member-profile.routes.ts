@@ -1,7 +1,6 @@
 import type { Router } from "express";
 import {
   pitchApplicationSchema,
-  pitchOperationalProfileUpdateSchema,
   pitchListingSummaryUpdateSchema,
   pitchPlaceSuggestionSchema,
 } from "@hooma/contracts/pitch";
@@ -46,23 +45,24 @@ export function registerPitchProfileRoutes(
       );
     }),
   );
+  router.patch(
+    "/:placeId/manage",
+    asyncHandler(async (request, response) => {
+      // Legacy compatibility (ADR-073): the retired rate/currency keys are stripped by the schema.
+      response.json(
+        await owner.updateApprovedProfile(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          pitchApplicationSchema.parse(request.body),
+        ),
+      );
+    }),
+  );
   router.get(
     "/:placeId/manage",
     asyncHandler(async (request, response) => {
       response.json(
         await owner.getManagementState(getAuth(request).userId, String(request.params.placeId)),
-      );
-    }),
-  );
-  router.patch(
-    "/:placeId/manage",
-    asyncHandler(async (request, response) => {
-      response.json(
-        await owner.updateApprovedProfile(
-          getAuth(request).userId,
-          String(request.params.placeId),
-          pitchOperationalProfileUpdateSchema.parse(request.body),
-        ),
       );
     }),
   );

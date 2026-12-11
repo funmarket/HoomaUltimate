@@ -1,35 +1,22 @@
 import type { FormEvent } from "react";
 import { ChevronDownIcon, FilterIcon } from "../ui/HoomaIcons";
+import {
+  PITCH_ENVIRONMENT_OPTIONS,
+  PITCH_FORMAT_OPTIONS,
+  PITCH_SURFACE_OPTIONS,
+  pitchEnvironmentLabel,
+  pitchFormatLabel,
+  pitchSurfaceLabel,
+} from "./pitch-resource-labels";
 import type { PitchSearchFilters } from "./pitch-search-state";
-
-const FORMAT_LABELS: Record<string, string> = {
-  FIVE_V_FIVE: "5 a side",
-  SIX_V_SIX: "6 a side",
-  SEVEN_V_SEVEN: "7 a side",
-  EIGHT_V_EIGHT: "8 a side",
-  NINE_V_NINE: "9 a side",
-  TEN_V_TEN: "10 a side",
-  ELEVEN_V_ELEVEN: "11 a side",
-};
-const SURFACE_LABELS: Record<string, string> = {
-  ARTIFICIAL_TURF: "Artificial turf",
-  NATURAL_GRASS: "Natural grass",
-  HARD_SURFACE: "Hard surface",
-  OTHER: "Other surface",
-};
-const ENVIRONMENT_LABELS: Record<string, string> = {
-  OUTDOOR: "Outdoor",
-  INDOOR: "Indoor",
-  COVERED: "Covered",
-};
 
 /** Compact description of the optional filters in force; empty when only the date applies. */
 export function pitchSearchSummary(filters: PitchSearchFilters): string {
   const optional = [
     filters.q,
-    filters.format ? FORMAT_LABELS[filters.format] : undefined,
-    filters.surfaceType ? SURFACE_LABELS[filters.surfaceType] : undefined,
-    filters.environment ? ENVIRONMENT_LABELS[filters.environment] : undefined,
+    filters.format ? pitchFormatLabel(filters.format) : undefined,
+    filters.surfaceType ? pitchSurfaceLabel(filters.surfaceType) : undefined,
+    filters.environment ? pitchEnvironmentLabel(filters.environment) : undefined,
     filters.fromTime && filters.toTime ? `${filters.fromTime}–${filters.toTime}` : undefined,
   ].filter((part): part is string => Boolean(part));
   return optional.length ? [filters.date, ...optional].join(" · ") : "";
@@ -104,13 +91,11 @@ export function PitchSearchBar({
           Format
           <select name="format" defaultValue={filters.format ?? ""}>
             <option value="">Any format</option>
-            <option value="FIVE_V_FIVE">5 a side</option>
-            <option value="SIX_V_SIX">6 a side</option>
-            <option value="SEVEN_V_SEVEN">7 a side</option>
-            <option value="EIGHT_V_EIGHT">8 a side</option>
-            <option value="NINE_V_NINE">9 a side</option>
-            <option value="TEN_V_TEN">10 a side</option>
-            <option value="ELEVEN_V_ELEVEN">11 a side</option>
+            {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -129,19 +114,22 @@ export function PitchSearchBar({
           Surface
           <select name="surfaceType" defaultValue={filters.surfaceType ?? ""}>
             <option value="">Any surface</option>
-            <option value="ARTIFICIAL_TURF">Artificial turf</option>
-            <option value="NATURAL_GRASS">Natural grass</option>
-            <option value="HARD_SURFACE">Hard surface</option>
-            <option value="OTHER">Other</option>
+            {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           Environment
           <select name="environment" defaultValue={filters.environment ?? ""}>
             <option value="">Any environment</option>
-            <option value="OUTDOOR">Outdoor</option>
-            <option value="INDOOR">Indoor</option>
-            <option value="COVERED">Covered</option>
+            {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <button type="submit" className="pitch-search__submit">

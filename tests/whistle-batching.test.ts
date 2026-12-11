@@ -1,3 +1,5 @@
+import { WhistleSendExpiredError } from "../apps/api/src/modules/whistle/domain/whistle-send-error.js";
+import { nextLocalMidnight } from "@hooma/domain/time";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AthletesService } from "../apps/api/src/modules/athletes/application/athletes.service.js";
@@ -29,8 +31,15 @@ function repositoryStub(overrides: Partial<WhistleRepository> = {}): WhistleRepo
     async createWithDailyQuota() {
       throw new Error("not used");
     },
-    async quotaUsed() {
-      return 3;
+    async createMatchMessage() {
+      throw new Error("not used");
+    },
+    async extendMatchMessages() {},
+    async findActiveById() {
+      return null;
+    },
+    async quota(_userId, now) {
+      return { used: 3, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
     },
     async listActive() {
       return [];
@@ -44,6 +53,9 @@ function storeStub(overrides: Partial<WhistleTransientStore> = {}): WhistleTrans
     async putBody() {},
     async getBodies() {
       return new Map();
+    },
+    async extendBodies() {
+      return [];
     },
     async deleteBody() {},
     ...overrides,
@@ -66,7 +78,8 @@ function serviceWith(options: {
     {
       ...repository,
       async createWithDailyQuota(input) {
-        if (input.notificationRecipientUserId) options.notificationIntents?.push(input);
+        if (input.notificationRecipientUserId || input.notifyPublicParticipants)
+          options.notificationIntents?.push(input);
         return repository.createWithDailyQuota(input);
       },
     },
@@ -152,10 +165,11 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -204,10 +218,11 @@ test("Ride Whistle authorizes through Ride domain and commits owner notification
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
     notificationIntents: notifications,
@@ -247,10 +262,11 @@ test("the Request owner posting on their own public board creates no self-notifi
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: input.expiresAt,
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
     notificationIntents: notifications,
@@ -258,7 +274,9 @@ test("the Request owner posting on their own public board creates no self-notifi
 
   await service.create("ride-owner-1", "RIDE", "ride-request-1", "Still looking for a driver");
 
-  assert.equal(notifications.length, 0);
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0]?.notificationRecipientUserId, undefined);
+  assert.equal(notifications[0]?.notifyPublicParticipants, true);
 });
 
 test("a participation Whistle authorizes through Ride, keeps its own context, and sends no notification", async () => {
@@ -282,10 +300,11 @@ test("a participation Whistle authorizes through Ride, keeps its own context, an
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
     notificationIntents: notifications,
@@ -327,10 +346,11 @@ test("direct User Whistle remains USER_DIRECT and commits only recipient notific
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
     notificationIntents: notifications,
@@ -367,10 +387,11 @@ test("Community Whistle read and post delegate membership authorization through 
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -402,10 +423,11 @@ test("Event Whistle read and post delegate member-content authorization through 
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -449,6 +471,7 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
           quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
     },
@@ -467,13 +490,16 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
 
 test("Whistle returns its committed quota without fallible post-commit I/O", async () => {
   let deleted = 0;
+  let committed = false;
   const service = serviceWith({
     repository: {
       async createWithDailyQuota(input) {
-        return { ...input, quotaUsed: 11 };
+        committed = true;
+        return { ...input, quotaUsed: 11, resetsAt: input.expiresAt };
       },
-      async quotaUsed() {
-        throw new Error("post-commit quota read unavailable");
+      async quota(_userId, now) {
+        if (committed) throw new Error("post-commit quota read unavailable");
+        return { used: 10, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
     store: {
@@ -526,4 +552,32 @@ test("confirmed quota refusal may clean its uncommitted body without masking the
     service.create("sender", "COMMUNITY", "community", "over quota"),
     /Daily Whistle limit/,
   );
+});
+
+test("confirmed expired-send refusal cleans only its uncommitted body and reports a retryable conflict", async () => {
+  let prepared = "";
+  let cleaned = "";
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        throw new WhistleSendExpiredError();
+      },
+    },
+    store: {
+      async putBody(id) {
+        prepared = id;
+      },
+      async deleteBody(id) {
+        cleaned = id;
+        throw new Error("cleanup unavailable");
+      },
+    },
+  });
+  await assert.rejects(service.create("sender", "COMMUNITY", "community", "retry this"), {
+    statusCode: 409,
+    code: "WHISTLE_SEND_EXPIRED",
+    message: "Whistle expired before it could be sent. Please try again.",
+  });
+  assert.ok(prepared);
+  assert.equal(cleaned, prepared);
 });

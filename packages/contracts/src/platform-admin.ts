@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { PublicPlaceSummary } from "./places.js";
-import type { PitchRentalCurrency } from "./pitch.js";
 
 export const platformManagerCapabilitySchema = z.enum([
   "REVIEW_PITCH_APPLICATIONS",
@@ -109,8 +108,6 @@ export interface AdminPitchReviewQueueItem {
   readonly target: AdminPitchReviewTarget;
   readonly status: AdminModerationStatus;
   readonly summary: string;
-  readonly hourlyRateMinor: number | null;
-  readonly currency: PitchRentalCurrency | null;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;

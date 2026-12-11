@@ -31,9 +31,43 @@ export function HoomaShell({
   const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession } =
     useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
+  const [signOutError, setSignOutError] = useState("");
+  const [chromeHidden, setChromeHidden] = useState(false);
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
+
+  useLayoutEffect(() => {
+    const scrollPosition = () => {
+      const scroller = document.scrollingElement;
+      const maxY = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : Infinity;
+      return Math.max(0, Math.min(window.scrollY, maxY));
+    };
+    let hidden = false;
+    let scrollEdge = scrollPosition();
+    setChromeHidden(false);
+
+    const onScroll = () => {
+      const nextY = scrollPosition();
+      if (nextY <= 12) {
+        scrollEdge = nextY;
+        hidden = false;
+        setChromeHidden(false);
+        return;
+      }
+
+      // Accumulate small movements from the last directional extreme.
+      scrollEdge = hidden ? Math.max(scrollEdge, nextY) : Math.min(scrollEdge, nextY);
+      if (Math.abs(nextY - scrollEdge) <= 5) return;
+
+      scrollEdge = nextY;
+      hidden = !hidden;
+      setChromeHidden(hidden);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [location.pathname]);
 
   const routeNoticeMessage = readInteractionNotice(location.state)?.message ?? "";
   useEffect(() => {
@@ -59,7 +93,16 @@ export function HoomaShell({
   }, [interactionNotice]);
 
   async function signOut() {
-    await api.identity.logout();
+    setSignOutError("");
+    try {
+      await api.identity.logout();
+    } catch {
+      // A failed response does not prove the server kept the session (the request may have
+      // committed before the response was lost). Reset local account state only on a
+      // confirmed logout, and let the person retry.
+      setSignOutError("We couldn't confirm your sign-out. Please try again.");
+      return;
+    }
     endSession();
     await refresh();
     navigate("/");
@@ -85,11 +128,15 @@ export function HoomaShell({
     hasPlatformControlAccess,
     onCoachControlRoom: () => navigate("/teams/control"),
     onSettings: () => navigate("/settings"),
+    ...(me ? { onWhistleBoard: () => navigate("/whistle") } : {}),
     onPlatformControlRoom: () => navigate("/admin"),
   });
 
   return (
-    <main className={`foundation-shell foundation-shell--${shellPresentation}`}>
+    <main
+      className={`foundation-shell foundation-shell--${shellPresentation}`}
+      data-chrome-hidden={chromeHidden || undefined}
+    >
       <HoomaAccountHeader
         user={user}
         loading={loading}
@@ -100,6 +147,7 @@ export function HoomaShell({
             key={me?.id ?? "anonymous"}
             enabled={Boolean(me)}
             telegramRuntime={hasTelegramIdentity}
+            onNavigate={navigate}
           />
         }
         onHome={() =>
@@ -131,8 +179,16 @@ export function HoomaShell({
           <p className="status">{shellError}</p>
         </div>
       ) : null}
+      {signOutError ? (
+        <div className="hooma-lane--content">
+          <p className="status" role="alert">
+            {signOutError}
+          </p>
+        </div>
+      ) : null}
       <section className="shell-content">{children}</section>
       <HoomaBottomNav
+        hidden={chromeHidden}
         pathname={navPathname}
         onNavigate={(href) =>
           navigateWithPageBannerPrefetch(

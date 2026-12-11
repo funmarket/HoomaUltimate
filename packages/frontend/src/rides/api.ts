@@ -1,6 +1,12 @@
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type {
   PublicRideOffer,
   PublicRideMapLocation,
+  RideDriverProfileMine,
+  RideDriverProfileResponse,
+  RideDriverPublicProfile,
+  RideDriverVehicleInput,
   PublicRideOfferList,
   PublicRideRequest,
   PublicRideRequestList,
@@ -104,6 +110,9 @@ function minePath(query: RideMineQuery = {}): string {
   return ridePath(`/mine?${params.toString()}`);
 }
 
+/** A Ride's public destination for directions: an Offer or a Request. */
+export type RideDirectionsTarget = { readonly kind: "offer" | "request"; readonly id: string };
+
 function ridePath(path: string): string {
   return `/api/v1/rides${path}`;
 }
@@ -133,7 +142,64 @@ export function createRideApi(transport: HoomaTransport) {
         transport,
         publicRidePath(`/offers/${encodeURIComponent(offerId)}/map-location`),
       ),
+    directionsVenue: (target: RideDirectionsTarget, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        publicRidePath(`/${target.kind}s/${encodeURIComponent(target.id)}/directions-venue`),
+        { signal },
+      ),
+    drivingDirections: (
+      target: RideDirectionsTarget,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        ridePath(`/${target.kind}s/${encodeURIComponent(target.id)}/driving-directions`),
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
+    /** The selected driver's own shared pickup as a venue; 404 once the share or selection ends. */
+    sharedPickupDirectionsVenue: (rideRequestId: string, signal: AbortSignal) =>
+      request<DirectionsVenue>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
+        { signal },
+      ),
+    sharedPickupDrivingDirections: (
+      rideRequestId: string,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
+    getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
+    getPublicDriverProfile: (username: string) =>
+      request<RideDriverPublicProfile>(
+        transport,
+        publicRidePath(`/driver-profile/${encodeURIComponent(username)}`),
+      ),
+    saveDriverProfile: (input: RideDriverVehicleInput) =>
+      request<RideDriverProfileResponse>(transport, ridePath("/driver-profile"), {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    deleteDriverProfile: () =>
+      request<Record<string, never>>(transport, ridePath("/driver-profile"), { method: "DELETE" }),
+    uploadDriverProfilePhoto: (file: File) =>
+      request<RideDriverProfileResponse>(transport, ridePath("/driver-profile/photo"), {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      }),
+    deleteDriverProfilePhoto: () =>
+      request<Record<string, never>>(transport, ridePath("/driver-profile/photo"), {
+        method: "DELETE",
+      }),
+    getDriverProfilePhoto: () => requestBlob(transport, ridePath("/driver-profile/photo")),
     manageOffer: (offerId: string) =>
       request<RideOfferForOwner>(
         transport,
@@ -252,6 +318,12 @@ export function createRideApi(transport: HoomaTransport) {
           headers: { "content-type": file.type || "application/octet-stream" },
           body: file,
         },
+      ),
+    copyDefaultVehiclePhotoToOffer: (offerId: string) =>
+      request<{ copied: true }>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/photo/from-default-vehicle`),
+        { method: "POST" },
       ),
     deleteOfferVehiclePhoto: (offerId: string) =>
       request<Record<string, never>>(

@@ -32,6 +32,11 @@ export interface RideSharedPickup {
   readonly label: string;
   readonly latitude: number;
   readonly longitude: number;
+  /**
+   * The existing `meetingPointSharedAt` of the live share. A revoke clears it and a new share sets a
+   * new instant, so it identifies one consent grant. Server-internal: never part of a client read.
+   */
+  readonly sharedAt: Date;
 }
 
 export interface RideRequestResponsePage {

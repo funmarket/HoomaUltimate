@@ -1,3 +1,4 @@
+import { UserAvatar } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17,17 +18,6 @@ function authorName(whistle: WhistleListItem): string {
     whistle.author?.presentation?.displayName ||
     whistle.author?.presentation?.username ||
     "HOOMA member"
-  );
-}
-
-function authorInitials(whistle: WhistleListItem): string {
-  return (
-    authorName(whistle)
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "H"
   );
 }
 
@@ -147,17 +137,10 @@ export function WhistleRoom({
           return (
             <article className="whistle-message" key={whistle.id}>
               <div className="whistle-message__avatar" aria-hidden="true">
-                {presentation?.photoUrl ? (
-                  <img
-                    src={
-                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
-                      undefined
-                    }
-                    alt=""
-                  />
-                ) : (
-                  <span>{authorInitials(whistle)}</span>
-                )}
+                <UserAvatar
+                  src={resolveCanonicalUserPhotoUrl(presentation?.photoUrl, transport.baseUrl)}
+                  displayName={author}
+                />
               </div>
               <div className="whistle-message__content">
                 <div className="whistle-message__meta">

@@ -1,5 +1,12 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
-import type { EventDirectionsVenue, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type {
+  EventDirectionsVenue,
+  EventShareCreated,
+  EventShareStatus,
+  EventSharedGame,
+  PublicEvent,
+  PublicEventPage,
+} from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
@@ -13,12 +20,39 @@ export type PublicWatchQuery = {
 export type EventRsvpState = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "ATTENDED" | "NO_SHOW";
 export type EventParticipationActions = {
   isCreator: boolean;
+  canManage: boolean;
   canJoin: boolean;
   canCancelRsvp: boolean;
   canCheckIn: boolean;
   checkInOpensAt: string;
   attended: boolean;
   checkInUnavailableReason: string | null;
+  reconfirmation: {
+    enabled: boolean;
+    opensAt: string;
+    reconfirmedAt: string | null;
+    canReconfirm: boolean;
+  };
+};
+export type EventAttendancePlayer = {
+  userId: string;
+  status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  reconfirmedAt: string | null;
+  presentation: { displayName: string; username: string; photoUrl: string | null } | null;
+};
+export type PreviousPlayerForInvite = {
+  readonly userId: string;
+  readonly gamesTogether: number;
+  readonly presentation: {
+    readonly displayName: string;
+    readonly username: string;
+    readonly photoUrl: string | null;
+  } | null;
+};
+
+export type EventAttendanceRoster = {
+  window: { opensAt: string; closesAt: string; open: boolean };
+  players: EventAttendancePlayer[];
 };
 export type MyEventRsvp = {
   rsvp: { status: EventRsvpState } | null;
@@ -111,6 +145,12 @@ export function createEventApi(transport: HoomaTransport) {
       ),
     myRsvp: (id: string) =>
       request<MyEventRsvp>(transport, `/api/v1/events/${encodeURIComponent(id)}/rsvp`),
+    reconfirm: (id: string) =>
+      request<{ reconfirmedAt: string }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/reconfirmation`,
+        { method: "POST" },
+      ),
     formationRoster: (id: string) =>
       request<FormationRoster>(
         transport,
@@ -183,6 +223,41 @@ export function createEventApi(transport: HoomaTransport) {
         body: JSON.stringify({ latitude: latitude ?? null, longitude: longitude ?? null }),
         ...(signal ? { signal } : {}),
       }),
+    sharedGame: (token: string) =>
+      request<EventSharedGame>(
+        transport,
+        `/api/public/v1/events/shares/${encodeURIComponent(token)}`,
+      ),
+    shareStatus: (id: string) =>
+      request<EventShareStatus>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`),
+    createShare: (id: string) =>
+      request<EventShareCreated>(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, {
+        method: "POST",
+      }),
+    revokeShare: (id: string) =>
+      request(transport, `/api/v1/events/${encodeURIComponent(id)}/shares`, { method: "DELETE" }),
+    previousPlayers: (id: string) =>
+      request<{ players: PreviousPlayerForInvite[] }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/previous-players`,
+      ),
+    invitePreviousPlayer: (id: string, userId: string) =>
+      request<unknown>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/previous-players/${encodeURIComponent(userId)}/invitation`,
+        { method: "POST" },
+      ),
+    attendance: (id: string) =>
+      request<EventAttendanceRoster>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/attendance`,
+      ),
+    setNoShow: (id: string, userId: string, noShow: boolean) =>
+      request(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/no-show`,
+        { method: noShow ? "PUT" : "DELETE" },
+      ),
     chat: (id: string) =>
       request<EventChatRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/chat`),
     postChat: (id: string, body: string) =>

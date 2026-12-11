@@ -23,10 +23,60 @@ export function playEventPrefillFromSearch(
   watchMode: boolean,
   deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Tunis",
 ) {
+  const text = (key: string) => (watchMode ? "" : (searchParams.get(key) ?? ""));
   return {
+    pitchBookingId: watchMode ? "" : (searchParams.get("bookingId") ?? ""),
+    communityId: text("communityId"),
+    title: text("title"),
+    description: text("description"),
+    capacity: text("capacity"),
+    format: text("format"),
+    pitchType: text("pitchType"),
+    skillLevel: text("skillLevel"),
+    visibility: text("visibility"),
     placeId: watchMode ? "" : (searchParams.get("placeId") ?? ""),
     startsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("startsAt")),
     endsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("endsAt")),
     timeZone: validEventTimeZone(watchMode ? null : searchParams.get("timezone"), deviceTimeZone),
   };
+}
+
+const PLAY_AGAIN_SHIFT_MS = 7 * 24 * 60 * 60 * 1000;
+
+type PlayAgainSource = {
+  communityId: string | null;
+  placeId: string | null;
+  title: string;
+  description: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  timezone: string;
+  capacity: number | null;
+  playDetails: {
+    pitchType: string;
+    skillLevel: string;
+    format: string;
+    visibility: string;
+  } | null;
+};
+
+/** "Play again": the same game one week later; the organiser still reviews and publishes it. */
+export function playAgainHref(game: PlayAgainSource): string {
+  const params = new URLSearchParams({ type: "PLAY", title: game.title, timezone: game.timezone });
+  const shifted = (value: string) => new Date(new Date(value).getTime() + PLAY_AGAIN_SHIFT_MS);
+  params.set("startsAt", shifted(game.startsAt).toISOString());
+  if (game.endsAt) params.set("endsAt", shifted(game.endsAt).toISOString());
+  const optional: Record<string, string | number | null | undefined> = {
+    communityId: game.communityId,
+    placeId: game.placeId,
+    description: game.description,
+    capacity: game.capacity,
+    pitchType: game.playDetails?.pitchType,
+    skillLevel: game.playDetails?.skillLevel,
+    format: game.playDetails?.format,
+    visibility: game.playDetails?.visibility,
+  };
+  for (const [key, value] of Object.entries(optional))
+    if (value !== null && value !== undefined && value !== "") params.set(key, String(value));
+  return `/events/new?${params.toString()}`;
 }

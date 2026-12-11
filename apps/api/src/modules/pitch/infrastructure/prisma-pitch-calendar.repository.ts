@@ -141,6 +141,7 @@ export class PrismaPitchCalendarRepository implements PitchCalendarRepository {
           quotedPriceMinor: true,
           quotedCurrency: true,
           paymentStatus: true,
+          confirmedAt: true,
         },
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       }),

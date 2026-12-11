@@ -1,12 +1,15 @@
+import { canonicalTimeZone, nextLocalMidnight } from "@hooma/domain/time";
 import {
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   whistleNotificationRequestedSchema,
 } from "@hooma/contracts/whistle";
-import { Prisma, type PrismaClient } from "@hooma/database";
+import { utcTimestamp, Prisma, type PrismaClient } from "@hooma/database";
+import { WhistleSendExpiredError } from "../domain/whistle-send-error.js";
 import type {
   WhistleContextType,
   WhistleListCursor,
   WhistleMetadataRecord,
+  WhistleMetadataInsert,
   WhistleRepository,
 } from "../application/whistle.repository.js";
 
@@ -39,51 +42,25 @@ function rowToRecord(row: MetadataRow): WhistleMetadataRecord {
   };
 }
 
-function utcDayBounds(dayKey: string): { start: Date; end: Date } {
-  const start = new Date(`${dayKey}T00:00:00.000Z`);
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  return { start, end };
-}
-
 export class PrismaWhistleRepository implements WhistleRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async createWithDailyQuota(input: {
-    id: string;
-    authorUserId: string;
-    contextType: WhistleContextType;
-    contextId: string;
-    createdAt: Date;
-    expiresAt: Date;
-    dayKey: string;
-    dailyLimit: number;
-    notificationRecipientUserId?: string;
-  }): Promise<(WhistleMetadataRecord & { quotaUsed: number }) | null> {
-    const { start, end } = utcDayBounds(input.dayKey);
+  async createWithDailyQuota(
+    input: WhistleMetadataInsert & {
+      timeZone: string;
+      dailyLimit: number;
+      notificationRecipientUserId?: string;
+      notifyPublicParticipants?: boolean;
+    },
+  ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
     return this.db.$transaction(async (tx) => {
-      const lockKey = `whistle-quota:${input.authorUserId}:${input.dayKey}`;
-      await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
-      );
-      const countRows = await tx.$queryRaw<{ count: bigint }[]>(Prisma.sql`
-        SELECT COUNT(*)::bigint AS count
-        FROM "WhistleMetadata"
-        WHERE "authorUserId" = ${input.authorUserId}
-          AND "createdAt" >= ${start}
-          AND "createdAt" < ${end}
-      `);
-      if (Number(countRows[0]?.count ?? 0n) >= input.dailyLimit) return null;
-      const rows = await tx.$queryRaw<MetadataRow[]>(Prisma.sql`
-        INSERT INTO "WhistleMetadata" ("id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt")
-        VALUES (${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${input.createdAt}, ${input.expiresAt})
-        RETURNING "id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt",
-          NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
-      `);
-      const row = rows[0];
-      if (!row) throw new Error("Whistle metadata insert returned no row");
-      if (input.notificationRecipientUserId) {
+      const quota = await this.lockQuota(tx, input.authorUserId, input.createdAt, input.timeZone);
+      if (quota.used >= input.dailyLimit) return null;
+      const row = await this.insertActiveMetadata(tx, input);
+      if (input.notificationRecipientUserId || input.notifyPublicParticipants) {
         const payload = whistleNotificationRequestedSchema.parse({
           recipientUserId: input.notificationRecipientUserId,
+          ...(input.notifyPublicParticipants ? { publicParticipants: true as const } : {}),
           actorUserId: input.authorUserId,
           contextType: input.contextType,
           contextId: input.contextId,
@@ -94,20 +71,131 @@ export class PrismaWhistleRepository implements WhistleRepository {
           data: { topic: WHISTLE_NOTIFICATION_REQUESTED_TOPIC, payload },
         });
       }
-      return { ...rowToRecord(row), quotaUsed: Number(countRows[0]?.count ?? 0n) + 1 };
+      await tx.whistleQuota.update({
+        where: { userId: input.authorUserId },
+        data: { used: { increment: 1 } },
+      });
+      return { ...row, quotaUsed: quota.used + 1, resetsAt: quota.resetsAt };
     });
   }
 
-  async quotaUsed(userId: string, dayKey: string): Promise<number> {
-    const { start, end } = utcDayBounds(dayKey);
-    const rows = await this.db.$queryRaw<{ count: bigint }[]>(Prisma.sql`
-      SELECT COUNT(*)::bigint AS count
-      FROM "WhistleMetadata"
-      WHERE "authorUserId" = ${userId}
-        AND "createdAt" >= ${start}
-        AND "createdAt" < ${end}
+  createMatchMessage(input: WhistleMetadataInsert): Promise<WhistleMetadataRecord> {
+    return this.db.$transaction(async (tx) => {
+      const row = await this.insertActiveMetadata(tx, input);
+      const presentation = await tx.userPresentation.findUnique({
+        where: { userId: input.authorUserId },
+        select: { displayName: true, username: true, photoUrl: true },
+      });
+      return { ...row, author: { presentation } };
+    });
+  }
+
+  async extendMatchMessages(
+    gameId: string,
+    closesAt: Date,
+    extendBodies: (ids: readonly string[]) => Promise<readonly string[]>,
+  ): Promise<void> {
+    const batchSize = 100;
+    let afterId = "";
+    for (;;) {
+      const ids = await this.db.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "WhistleMetadata"
+          WHERE "contextType" = 'TEAM_GAME' AND "contextId" = ${gameId}
+            AND "id" > ${afterId}
+            AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')
+            AND "expiresAt" < ${utcTimestamp(closesAt)}
+          ORDER BY "id" LIMIT ${batchSize} FOR UPDATE
+        `;
+        const ids = rows.map(({ id }) => id);
+        if (ids.length) {
+          const live = await extendBodies(ids);
+          if (live.length) {
+            await tx.whistleMetadata.updateMany({
+              where: { id: { in: [...live] } },
+              data: { expiresAt: closesAt },
+            });
+          }
+        }
+        return ids;
+      });
+      if (ids.length < batchSize) return;
+      afterId = ids[ids.length - 1]!;
+    }
+  }
+
+  private async insertActiveMetadata(
+    database: Pick<Prisma.TransactionClient, "$queryRaw">,
+    input: WhistleMetadataInsert,
+  ): Promise<WhistleMetadataRecord> {
+    const rows = await database.$queryRaw<MetadataRow[]>(Prisma.sql`
+      INSERT INTO "WhistleMetadata" ("id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt")
+      SELECT ${input.id}, ${input.authorUserId}, CAST(${input.contextType} AS "WhistleContextType"), ${input.contextId}, ${utcTimestamp(input.createdAt)}, ${utcTimestamp(input.expiresAt)}
+      WHERE ${utcTimestamp(input.expiresAt)} > (clock_timestamp() AT TIME ZONE 'UTC')
+      RETURNING "id", "authorUserId", "contextType", "contextId", "createdAt", "expiresAt",
+        NULL::text AS "displayName", NULL::text AS "username", NULL::text AS "photoUrl"
     `);
-    return Number(rows[0]?.count ?? 0n);
+    const row = rows[0];
+    // clock_timestamp(), unlike transaction-start time, includes time spent waiting
+    // for the account lock. Throwing also rolls back any quota-zone/reset adoption.
+    if (!row) throw new WhistleSendExpiredError();
+    return rowToRecord(row);
+  }
+
+  private async lockQuota(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    now: Date,
+    requestedZone?: string,
+  ) {
+    // One account lock, independent of zone/date, serializes both sends and zone transitions.
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`whistle-quota:${userId}`}, 0))`,
+    );
+    const current = await tx.whistleQuota.findUnique({ where: { userId } });
+    const timeZone = canonicalTimeZone(requestedZone ?? current?.timeZone ?? "UTC");
+    let used = current?.used ?? 0;
+    let resetsAt = current?.resetsAt ?? nextLocalMidnight(now, timeZone);
+    if (current && now >= current.resetsAt) {
+      used = 0;
+      resetsAt = nextLocalMidnight(now, current.timeZone);
+    }
+    if (current && timeZone !== current.timeZone) {
+      // Travel/manual switching cannot advance a promised reset or replenish usage.
+      resetsAt = nextLocalMidnight(
+        new Date(Math.max(now.getTime(), resetsAt.getTime() - 1)),
+        timeZone,
+      );
+    }
+    if (
+      current &&
+      timeZone === current.timeZone &&
+      used === current.used &&
+      resetsAt.getTime() === current.resetsAt.getTime()
+    )
+      return current;
+    return tx.whistleQuota.upsert({
+      where: { userId },
+      create: { userId, timeZone, used, resetsAt },
+      update: { timeZone, used, resetsAt },
+    });
+  }
+
+  quota(userId: string, now: Date, timeZone?: string) {
+    return this.db.$transaction((tx) => this.lockQuota(tx, userId, now, timeZone));
+  }
+
+  async findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null> {
+    return this.db.whistleMetadata.findFirst({
+      where: { id, expiresAt: { gt: now } },
+      include: {
+        author: {
+          select: {
+            presentation: { select: { username: true, displayName: true, photoUrl: true } },
+          },
+        },
+      },
+    });
   }
 
   async listActive(
@@ -119,8 +207,8 @@ export class PrismaWhistleRepository implements WhistleRepository {
   ): Promise<WhistleMetadataRecord[]> {
     const cursorPredicate = cursor
       ? Prisma.sql`AND (
-          w."createdAt" < ${cursor.createdAt}
-          OR (w."createdAt" = ${cursor.createdAt} AND w."id" < ${cursor.id})
+          w."createdAt" < ${utcTimestamp(cursor.createdAt)}
+          OR (w."createdAt" = ${utcTimestamp(cursor.createdAt)} AND w."id" < ${cursor.id})
         )`
       : Prisma.sql``;
     const rows = await this.db.$queryRaw<MetadataRow[]>(Prisma.sql`
@@ -130,7 +218,7 @@ export class PrismaWhistleRepository implements WhistleRepository {
       LEFT JOIN "UserPresentation" p ON p."userId" = w."authorUserId"
       WHERE w."contextType" = CAST(${contextType} AS "WhistleContextType")
         AND w."contextId" = ${contextId}
-        AND w."expiresAt" > ${now}
+        AND w."expiresAt" > ${utcTimestamp(now)}
         ${cursorPredicate}
       ORDER BY w."createdAt" DESC, w."id" DESC
       LIMIT ${limit}

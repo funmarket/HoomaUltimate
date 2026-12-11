@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { PlatformAuditEntry } from "@hooma/frontend";
+import type { PlatformAuditEntry, PlatformOverview } from "@hooma/frontend";
 import { AdminIcon } from "./AdminIcons";
 
 type AuditLoadState = "loading" | "ready" | "error";
@@ -218,6 +218,51 @@ export function AuditArchive({
               : "No more audit entries"}
         </button>
       </footer>
+    </section>
+  );
+}
+
+/** Platform totals come from the same VIEW_AUDIT authority as the archive, so they live beside it. */
+export function PlatformSnapshot({
+  overview,
+  loadState,
+}: {
+  readonly overview: PlatformOverview | null;
+  readonly loadState: AuditLoadState;
+}) {
+  return (
+    <section className="admin-panel admin-snapshot">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">PLATFORM SNAPSHOT</p>
+          <h2>Current platform totals</h2>
+        </div>
+      </div>
+      {loadState === "loading" ? <p className="muted">Loading platform totals…</p> : null}
+      {loadState === "error" ? <p className="muted">Platform totals are unavailable.</p> : null}
+      {loadState === "ready" && !overview ? (
+        <p className="muted">No platform totals are available.</p>
+      ) : null}
+      {loadState === "ready" && overview ? (
+        <dl>
+          <div>
+            <dt>Users</dt>
+            <dd>{overview.users}</dd>
+          </div>
+          <div>
+            <dt>Platform Admins</dt>
+            <dd>{overview.activePlatformAdmins}</dd>
+          </div>
+          <div>
+            <dt>App Managers</dt>
+            <dd>{overview.activeAppManagers}</dd>
+          </div>
+          <div>
+            <dt>Audit entries</dt>
+            <dd>{overview.auditEntries}</dd>
+          </div>
+        </dl>
+      ) : null}
     </section>
   );
 }

@@ -226,6 +226,7 @@ enum WhistleContextType {
   GAMER_SQUAD
   GAMER_DIRECT
   USER_DIRECT
+  TEAM_GAME
 }
 
 enum UserNotificationContextType {
@@ -234,12 +235,14 @@ enum UserNotificationContextType {
   ATHLETES
   TEAM
   RIDE
+  RIDE_REQUEST_RESPONSE
   ULTRAS
   GAMER_SQUAD
   GAMER_DIRECT
   USER_DIRECT
   PITCH_BOOKING
   PITCH_AVAILABILITY
+  PITCH_APPLICATION
 }
 
 enum RideOfferStatus {
@@ -321,7 +324,43 @@ enum UserNotificationType {
   PITCH_BOOKING_CREATED
   PITCH_BOOKING_CANCELLED
   PITCH_BOOKING_PAYMENT_CONFIRMED
+  PITCH_BOOKING_CONFIRMED
+  PITCH_BOOKING_NO_SHOW
   PITCH_SLOT_AVAILABLE
+  EVENT_CANCELLED_PITCH_BOOKING
+  PITCH_GAME_SHARED
+  TEAM_OFFER_RECEIVED
+  TEAM_OFFER_ACCEPTED
+  TEAM_OFFER_DECLINED
+  EVENT_RECONFIRMATION_REMINDER
+  EVENT_CANCELLED
+  EVENT_WAITLIST_PROMOTED
+  EVENT_INVITATION_RECEIVED
+  TEAM_GAME_GUEST_INVITED
+  TEAM_GAME_SCHEDULE_PROPOSED
+  TEAM_GAME_CANCELLED
+  TEAM_GAME_CHECK_IN_OPEN
+  TEAM_CHALLENGE_RECEIVED
+  TEAM_CHALLENGE_ACCEPTED
+  TEAM_CHALLENGE_DECLINED
+  TEAM_MEMBERSHIP_REMOVED
+  TEAM_GAME_SCHEDULE_CONFIRMED
+  TEAM_GAME_SCHEDULE_DECLINED
+  TEAM_GAME_SQUAD_SELECTED
+  TEAM_GAME_SQUAD_REMOVED
+  TEAM_PLAYER_ADDED
+  TEAM_ASSISTANT_ASSIGNED
+  TEAM_ASSISTANT_REVOKED
+  TEAM_JOIN_REQUEST_RECEIVED
+  TEAM_JOIN_REQUEST_ACCEPTED
+  TEAM_JOIN_REQUEST_DECLINED
+  TEAM_YELLOW_CARD_ISSUED
+  TEAM_RED_CARD_ISSUED
+  TEAM_CARD_VOIDED
+  TEAM_GAME_FORMATION_STARTER
+  PITCH_APPLICATION_APPROVED
+  PITCH_APPLICATION_REJECTED
+  PITCH_UPDATE_REJECTED
 }
 
 enum GamerGameStatus {
@@ -345,6 +384,7 @@ enum ProfileIdentity {
   PLAYER
   FAN
   GAMER
+  ATHLETE
 }
 
 enum UserSanctionType {
@@ -390,9 +430,23 @@ model User {
   teamCapabilityGrants          TeamCapabilityGrant[]          @relation("CapabilityRecipient")
   teamCapabilityGrantsGiven     TeamCapabilityGrant[]          @relation("CapabilityGrantor")
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
+  teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
+  teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
+  teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
+  teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
+  teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
+  teamGameScheduleProposed      TeamGameScheduleProposal[]     @relation("TeamGameScheduleProposer")
+  teamGameScheduleResponded     TeamGameScheduleProposal[]     @relation("TeamGameScheduleResponder")
+  teamGameGuestInvitesReceived  TeamGameGuestInvite[]          @relation("TeamGameGuestInvitee")
+  teamGameGuestInvitesSent      TeamGameGuestInvite[]          @relation("TeamGameGuestInviter")
+  teamJoinRequests              TeamJoinRequest[]              @relation("TeamJoinRequester")
+  teamJoinResponses             TeamJoinRequest[]              @relation("TeamJoinResponder")
+  teamGameSelections            TeamGameParticipant[]          @relation("TeamGameParticipantSelector")
+  teamGameFormationsCreated     TeamGameFormation[]            @relation("TeamGameFormationCreator")
   teamChallengesCreated         TeamChallenge[]                @relation("ChallengeCreator")
   teamChallengeMessages         TeamChallengeMessage[]
   eventsCreated                 Event[]                        @relation("EventCreator")
+  eventSharesCreated            EventShare[]                   @relation("EventShareCreator")
   eventRsvps                    EventRsvp[]
   eventInvitesReceived          EventPlayerInvite[]            @relation("EventInviteTarget")
   eventInvitesSent              EventPlayerInvite[]            @relation("EventInviteSender")
@@ -401,9 +455,11 @@ model User {
   eventCheckIns                 EventCheckIn[]
   eventChatMessages             EventChatMessage[]
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
+  rideDriverProfile             RideDriverProfile?
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
+  whistleQuota                  WhistleQuota?
   whistlesAuthored              WhistleMetadata[]
   notificationsReceived         UserNotification[]            @relation("UserNotificationRecipient")
   notificationsActed            UserNotification[]            @relation("UserNotificationActor")
@@ -421,6 +477,10 @@ model User {
   fundraiserContributionEvents  FundraiserContributionEvent[]  @relation("FundraiserContributionEventActor")
   fundraiserUpdates             FundraiserUpdate[]              @relation("FundraiserUpdateAuthor")
   pitchBookings                 PitchBooking[]                   @relation("PitchBookingBooker")
+  pitchNoShowWarnings           PitchNoShowWarning[]             @relation("PitchNoShowWarningUser")
+  pitchBookingShareTargets PitchBookingShareTarget[] @relation("PitchBookingShareTargetCreator")
+  pitchShareTargetRsvps    PitchShareTargetRsvp[]    @relation("PitchShareTargetRsvpUser")
+  pitchBookingShares            PitchBookingShare[]              @relation("PitchBookingShareCreator")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
 }
 
@@ -434,6 +494,9 @@ model UserPresentation {
   avatarContentType String?
   avatarSizeBytes Int?
   bio         String?
+  showDriverStatusOnPublicProfile Boolean @default(false)
+  showDriverVehicleOnPublicProfile Boolean @default(false)
+  showPitchOwnershipOnPublicProfile Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -591,6 +654,7 @@ model Place {
   events              Event[]
   teamChallengeVenues TeamChallenge[]              @relation("TeamChallengePlace")
   teamGameVenues      TeamGame[]                   @relation("TeamGamePlace")
+  teamGameScheduleVenues TeamGameScheduleProposal[]  @relation("TeamGameScheduleVenue")
   rideOfferDestinations RideOffer[]                @relation("RideOfferDestinationPlace")
   rideRequestDestinations RideRequest[]            @relation("RideRequestDestinationPlace")
   rideOfferOrigins        RideOffer[]              @relation("RideOfferOriginPlace")
@@ -889,12 +953,19 @@ model Team {
   createdBy            User                           @relation("TeamCreator", fields: [createdByUserId], references: [id])
   players              TeamPlayer[]
   playerOffers         TeamPlayerOffer[]
+  joinRequests         TeamJoinRequest[]
   responsibilities     TeamResponsibilityAssignment[]
   capabilityGrants     TeamCapabilityGrant[]
   lineups              TeamLineup[]
   challengesSent       TeamChallenge[]                @relation("ChallengeChallenger")
   challengesReceived   TeamChallenge[]                @relation("ChallengeChallenged")
   homeGames            TeamGame[]                     @relation("GameHomeTeam")
+  challengeMessagesSent TeamChallengeMessage[]        @relation("ChallengeMessageSenderTeam")
+  gameParticipants     TeamGameParticipant[]          @relation("TeamGameParticipantTeam")
+  gameFormations       TeamGameFormation[]            @relation("TeamGameFormationTeam")
+  disciplineCards      TeamDisciplineCard[]
+  scheduleProposals    TeamGameScheduleProposal[]
+  guestInvites         TeamGameGuestInvite[]
   awayGames            TeamGame[]                     @relation("GameAwayTeam")
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherTeam")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherTeam")
@@ -916,6 +987,7 @@ model TeamPlayer {
   team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   lineupSlots TeamLineupSlot[]
+  gameParticipations TeamGameParticipant[]
 
   @@unique([teamId, userId])
   @@index([teamId, active])
@@ -1038,17 +1110,21 @@ model TeamChallengeMessage {
   id           String        @id @default(cuid())
   challengeId  String
   authorUserId String
+  senderTeamId String?
   body         String
   createdAt    DateTime      @default(now())
   challenge    TeamChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   author       User          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  senderTeam   Team?         @relation("ChallengeMessageSenderTeam", fields: [senderTeamId], references: [id], onDelete: SetNull)
 
   @@index([challengeId, createdAt])
 }
 
 model TeamGame {
   id          String         @id @default(cuid())
-  challengeId String         @unique
+  kind        TeamGameKind   @default(CHALLENGE)
+  format      FootballFormat
+  challengeId String?        @unique
   homeTeamId  String
   awayTeamId  String
   scheduledAt DateTime?
@@ -1059,10 +1135,16 @@ model TeamGame {
   status      TeamGameStatus @default(SCHEDULING)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
-  challenge   TeamChallenge  @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  challenge   TeamChallenge? @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   homeTeam    Team           @relation("GameHomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
   awayTeam    Team           @relation("GameAwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
   place       Place?         @relation("TeamGamePlace", fields: [placeId], references: [id], onDelete: Restrict)
+  participants TeamGameParticipant[]
+  formations  TeamGameFormation[]
+  checkIns    TeamGameCheckIn[]
+  scheduleProposals TeamGameScheduleProposal[]
+  guestInvites      TeamGameGuestInvite[]
+  disciplineCards TeamDisciplineCard[]
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])
@@ -1087,6 +1169,7 @@ model Event {
   waitlistEnabled Boolean            @default(true)
   entryFeeMinor   BigInt             @default(0)
   currency        String             @default("TND")
+  pitchBookingId  String?            @unique
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   community       Community?         @relation(fields: [communityId], references: [id], onDelete: Cascade)
@@ -1096,6 +1179,7 @@ model Event {
   watchDetails    WatchEventDetails?
   rsvps           EventRsvp[]
   playerInvites   EventPlayerInvite[]
+  shares          EventShare[]
   formations      Formation[]
   checkIns        EventCheckIn[]
   chatRoom        EventChatRoom?
@@ -1110,12 +1194,28 @@ model Event {
   @@index([createdByUserId])
 }
 
+/// Revocable link a Play game's sharer created; only the SHA-256 of the token is stored.
+model EventShare {
+  id              String    @id @default(cuid())
+  eventId         String
+  createdByUserId String
+  tokenHash       String    @db.VarChar(64)
+  createdAt       DateTime  @default(now())
+  revokedAt       DateTime?
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy       User      @relation("EventShareCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tokenHash], map: "EventShare_tokenHash_key")
+  @@index([eventId, revokedAt])
+}
+
 model PlayEventDetails {
   eventId    String              @id
   pitchType  PlayPitchType
   skillLevel SkillLevel          @default(MIXED)
   format     FootballFormat
   visibility PlayEventVisibility @default(OPEN)
+  reconfirmationEnabled Boolean @default(false)
   event      Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
@@ -1143,6 +1243,7 @@ model EventRsvp {
   status           EventRsvpStatus @default(CONFIRMED)
   waitlistSequence BigInt?
   checkedInAt      DateTime?
+  reconfirmedAt    DateTime?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   event            Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -1269,6 +1370,7 @@ model RideOffer {
   vehicleMake            String?
   vehicleModel           String?
   vehicleColor           String?
+  vehicleYear            Int?
   note                   String?
   status                 RideOfferStatus         @default(OPEN)
   createdAt              DateTime                @default(now())
@@ -1289,6 +1391,22 @@ model RideOffer {
   @@index([destinationPlaceId, status, departureAt])
   @@index([originPlaceId])
   @@index([originEventId])
+}
+
+/// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.
+model RideDriverProfile {
+  userId           String   @id
+  vehicleMake      String   @db.VarChar(80)
+  vehicleModel     String   @db.VarChar(80)
+  vehicleYear      Int?
+  vehicleColor     String?  @db.VarChar(40)
+  photoMediaId     String?  @unique
+  photoObjectKey   String?  @unique
+  photoContentType String?
+  photoSizeBytes   Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model RideOfferVehiclePhoto {
@@ -1423,6 +1541,14 @@ model RideOfferWaypoint {
   @@unique([rideOfferId, sequence])
   @@index([rideOfferId, sequence])
   @@index([placeId])
+}
+
+model WhistleQuota {
+  userId   String   @id
+  timeZone String
+  used     Int      @default(0)
+  resetsAt DateTime
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model WhistleMetadata {
@@ -1574,6 +1700,8 @@ model PageBannerSlide {
   id                   String                    @id @default(cuid())
   placementId          String
   mediaId              String                    @unique
+  /// Null for the placement's current artwork; a PAGE_BANNER_LOCALES tag for localized artwork.
+  locale               String?
   sortOrder            Int
   enabled              Boolean                   @default(true)
   isDecorative         Boolean                   @default(false)
@@ -1585,8 +1713,11 @@ model PageBannerSlide {
   placement            PageBannerPlacement       @relation(fields: [placementId], references: [id], onDelete: Cascade)
   variants             PageBannerSlideVariant[]
 
-  @@unique([placementId, sortOrder])
+  /// Slide order is unique per (placementId, sortOrder) for current artwork and per
+  /// (placementId, locale, enabled, sortOrder) for localized artwork, where enabled = live and
+  /// disabled = the private staged set (partial unique indexes in migration SQL).
   @@index([placementId, enabled, sortOrder])
+  @@index([placementId, locale, enabled, sortOrder])
 }
 
 model PageBannerSlideVariant {

@@ -23,6 +23,8 @@ import type {
   WebCredentialAttachInput,
 } from "@hooma/contracts/auth-linking";
 import {
+  profileVisibilitySchema,
+  profileVisibilityUpdateSchema,
   profileResponseSchema,
   type ProfileIdentity,
   type ProfileResponse,
@@ -347,6 +349,20 @@ export class IdentityService {
 
   async moderationStatus(userId: string) {
     return this.repository.findModerationStatus(userId);
+  }
+
+  async profileVisibility(userId: string) {
+    const current = await this.repository.getProfileVisibility(userId);
+    if (!current) throw new AppError(404, "USER_NOT_FOUND", "Profile not found");
+    return profileVisibilitySchema.parse(current);
+  }
+
+  async updateProfileVisibility(userId: string, input: unknown) {
+    const visibility = profileVisibilityUpdateSchema.parse(input);
+    if (!(await this.repository.updateProfileVisibility(userId, visibility))) {
+      throw new AppError(404, "USER_NOT_FOUND", "Profile not found");
+    }
+    return this.profileVisibility(userId);
   }
 
   async updatePresentation(

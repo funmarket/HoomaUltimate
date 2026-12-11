@@ -16,7 +16,10 @@ import type {
 } from "../application/identity.repository.js";
 
 export class PrismaIdentityRepository implements IdentityRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly publicTeamFilter: Prisma.TeamWhereInput,
+  ) {}
 
   async createWebIdentity(input: {
     loginUsername: string;
@@ -225,7 +228,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
               select: { skillLevel: true, preferredPositions: true, overallRating: true },
             },
             teamPlayers: {
-              where: { leftAt: null, active: true },
+              where: { leftAt: null, active: true, team: this.publicTeamFilter },
               orderBy: { joinedAt: "asc" },
               select: {
                 team: {
@@ -335,6 +338,42 @@ export class PrismaIdentityRepository implements IdentityRepository {
         data: { username: input.username, displayName: input.displayName, bio: input.bio },
       });
     });
+  }
+
+  async getProfileVisibility(userId: string) {
+    return this.db.userPresentation.findUnique({
+      where: { userId },
+      select: {
+        showDriverStatusOnPublicProfile: true,
+        showDriverVehicleOnPublicProfile: true,
+        showPitchOwnershipOnPublicProfile: true,
+      },
+    });
+  }
+
+  async updateProfileVisibility(
+    userId: string,
+    input: {
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
+    },
+  ): Promise<boolean> {
+    const updated = await this.db.userPresentation.updateMany({
+      where: { userId },
+      data: {
+        ...(input.showDriverStatusOnPublicProfile === undefined
+          ? {}
+          : { showDriverStatusOnPublicProfile: input.showDriverStatusOnPublicProfile }),
+        ...(input.showDriverVehicleOnPublicProfile === undefined
+          ? {}
+          : { showDriverVehicleOnPublicProfile: input.showDriverVehicleOnPublicProfile }),
+        ...(input.showPitchOwnershipOnPublicProfile === undefined
+          ? {}
+          : { showPitchOwnershipOnPublicProfile: input.showPitchOwnershipOnPublicProfile }),
+      },
+    });
+    return updated.count === 1;
   }
 
   async findMe(userId: string): Promise<MeRecord | null> {

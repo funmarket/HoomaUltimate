@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FootballFormatInput } from "../football-format.js";
 import { cashCurrencySchema } from "../money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
@@ -7,6 +8,7 @@ import {
   type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "../places.js";
+import type { PitchResourceEnvironment, PitchResourceSurfaceType } from "./resources.js";
 
 export const pitchCapabilityKindSchema = z.literal("PITCH");
 
@@ -14,15 +16,9 @@ export const pitchRentalCurrencySchema = cashCurrencySchema;
 
 export const pitchReviewTargetSchema = z.enum(["INITIAL_SUGGESTION", "OWNER_REVISION"]);
 
-export const pitchSuggestionSchema = z.object({
-  hourlyRateMinor: z.number().int().min(0).max(100_000_000),
-  currency: pitchRentalCurrencySchema,
-});
-
 export const pitchPlaceSuggestionSchema = z
   .object({
     place: placeSuggestionSchema,
-    pitch: pitchSuggestionSchema,
     // Detected venue country and time zone, applied only when a genuinely new Place is created.
     venueLocation: placeVenueLocationPairSchema.optional(),
   })
@@ -50,11 +46,7 @@ export const pitchPlaceSuggestionSchema = z
 
 export const pitchApplicationSchema = z.object({
   summary: z.string().trim().min(10).max(1500),
-  hourlyRateMinor: z.number().int().min(0).max(100_000_000),
-  currency: pitchRentalCurrencySchema,
 });
-
-export const pitchOperationalProfileUpdateSchema = pitchApplicationSchema;
 
 export const pitchListingSummaryUpdateSchema = z
   .object({ summary: pitchApplicationSchema.shape.summary })
@@ -66,17 +58,11 @@ export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
 
 export type PitchReviewTarget = z.infer<typeof pitchReviewTargetSchema>;
 
-export type PitchSuggestionInput = z.infer<typeof pitchSuggestionSchema>;
-
 export type PitchPlaceSuggestionInput = z.infer<typeof pitchPlaceSuggestionSchema>;
 
 export type PitchPlaceSuggestionResult = PlaceSuggestionResult;
 
 export type PitchApplicationInput = z.infer<typeof pitchApplicationSchema>;
-
-export type PitchOperationalProfileUpdateInput = z.infer<
-  typeof pitchOperationalProfileUpdateSchema
->;
 
 export type PitchListingSummaryUpdateInput = z.infer<typeof pitchListingSummaryUpdateSchema>;
 
@@ -93,8 +79,6 @@ export interface PublicPitch {
   readonly directorySource: "OWNER" | "FANHUB" | null;
   readonly hasActiveVerifiedOwnership: boolean;
   readonly summary: string | null;
-  readonly hourlyRateMinor: number;
-  readonly currency: PitchRentalCurrency;
   readonly resourcePricing?: {
     readonly activeResourceCount: number;
     readonly rates: readonly {
@@ -102,6 +86,11 @@ export interface PublicPitch {
       readonly name: string;
       readonly amountMinor: number;
       readonly currency: PitchRentalCurrency;
+      readonly format: FootballFormatInput;
+      readonly surfaceType: PitchResourceSurfaceType;
+      readonly environment: PitchResourceEnvironment;
+      readonly floodlit: boolean;
+      readonly slotDurationMinutes: number;
     }[];
     readonly startingRate: {
       readonly amountMinor: number;
@@ -114,24 +103,18 @@ export interface PublicPitch {
 export interface ManagedPitchApprovedState {
   readonly id: string;
   readonly summary: string | null;
-  readonly hourlyRateMinor: number;
-  readonly currency: PitchRentalCurrency;
   readonly approvedAt: string | null;
 }
 
 export interface ManagedPitchPendingApplication {
   readonly id: string;
   readonly summary: string;
-  readonly hourlyRateMinor: number | null;
-  readonly currency: PitchRentalCurrency | null;
   readonly submittedAt: string;
 }
 
 export interface ManagedPitchRejectedApplication {
   readonly id: string;
   readonly summary: string;
-  readonly hourlyRateMinor: number | null;
-  readonly currency: PitchRentalCurrency | null;
   readonly submittedAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;

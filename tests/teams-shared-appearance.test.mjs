@@ -22,7 +22,7 @@ test("Teams and Coach controls use one palette without theme-specific selectors"
   );
   assert.match(
     style("teams"),
-    /\.team-discovery-actions a\.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
+    /\.team-discovery-actions a\.primary,\s*\.team-match-card__actions \.primary,\s*\.team-offer-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
   );
 });
 
@@ -58,6 +58,6 @@ test("the venue picker shared by Teams and Play uses palette roles", () => {
 test("Team profile buttons keep palette ink readable on banner artwork", () => {
   assert.match(
     style("teams"),
-    /\.team-profile-actions :is\(\.button, \.button\.secondary\)\s*\{[^}]*background: var\(--hooma-palette-surface\)/,
+    /\.team-profile-hero \.team-profile-action\s*\{[^}]*color: var\(--hooma-on-artwork\)/,
   );
 });

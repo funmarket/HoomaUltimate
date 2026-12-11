@@ -3,7 +3,6 @@ import type {
   AdminPlaceOwnershipReviewQueueItem,
   AdminPlaceReviewQueueItem,
 } from "@hooma/contracts/platform-admin";
-import { formatPitchHourlyRate } from "@hooma/frontend";
 import { AdminIcon } from "./AdminIcons";
 
 type QueueName = "places" | "place-ownership" | "pitch";
@@ -64,12 +63,6 @@ function QueueSection({
                   <span>
                     Submitted by {item.applicant.displayName} · @{item.applicant.username}
                   </span>
-                  {"hourlyRateMinor" in item && item.hourlyRateMinor !== null && item.currency ? (
-                    <p>
-                      {formatPitchHourlyRate(item.hourlyRateMinor, item.currency)} {item.currency} /
-                      hour
-                    </p>
-                  ) : null}
                   {"summary" in item && item.summary ? <p>{item.summary}</p> : null}
                   {"evidence" in item && item.evidence ? (
                     <p className="admin-review-evidence">{item.evidence}</p>
@@ -106,60 +99,42 @@ function QueueSection({
   );
 }
 
+const QUEUE_COPY: Readonly<Record<QueueName, { eyebrow: string; title: string }>> = {
+  places: { eyebrow: "PLACES", title: "Place submissions" },
+  "place-ownership": { eyebrow: "OWNERSHIP", title: "Place ownership claims" },
+  pitch: { eyebrow: "PITCH", title: "Pitch business applications" },
+};
+
 export function ReviewQueues({
   queues,
   queueStates,
-  showPlaceQueues,
-  showPitchQueue,
+  visibleQueues,
   pendingDecision,
   onDecision,
 }: {
   readonly queues: AdminQueues;
   readonly queueStates: AdminQueueStates;
-  readonly showPlaceQueues: boolean;
-  readonly showPitchQueue: boolean;
+  /** Queues to render, already limited to the current authority. */
+  readonly visibleQueues: readonly QueueName[];
   readonly pendingDecision: { readonly queue: QueueName; readonly id: string } | null;
   readonly onDecision: (queue: QueueName, id: string, decision: "APPROVE" | "REJECT") => void;
 }) {
   const decisionsDisabled = pendingDecision !== null;
   return (
     <>
-      {showPlaceQueues ? (
+      {visibleQueues.map((queue) => (
         <QueueSection
-          id="places"
-          eyebrow="PLACES"
-          title="Place submissions"
-          items={queues.places}
-          loadState={queueStates.places}
-          pendingId={pendingDecision?.queue === "places" ? pendingDecision.id : null}
+          key={queue}
+          id={queue}
+          eyebrow={QUEUE_COPY[queue].eyebrow}
+          title={QUEUE_COPY[queue].title}
+          items={queues[queue]}
+          loadState={queueStates[queue]}
+          pendingId={pendingDecision?.queue === queue ? pendingDecision.id : null}
           decisionsDisabled={decisionsDisabled}
-          onDecision={(id, decision) => onDecision("places", id, decision)}
+          onDecision={(id, decision) => onDecision(queue, id, decision)}
         />
-      ) : null}
-      {showPlaceQueues ? (
-        <QueueSection
-          id="place-ownership"
-          eyebrow="OWNERSHIP"
-          title="Place ownership claims"
-          items={queues["place-ownership"]}
-          loadState={queueStates["place-ownership"]}
-          pendingId={pendingDecision?.queue === "place-ownership" ? pendingDecision.id : null}
-          decisionsDisabled={decisionsDisabled}
-          onDecision={(id, decision) => onDecision("place-ownership", id, decision)}
-        />
-      ) : null}
-      {showPitchQueue ? (
-        <QueueSection
-          id="pitch"
-          eyebrow="PITCH"
-          title="Pitch business applications"
-          items={queues.pitch}
-          loadState={queueStates.pitch}
-          pendingId={pendingDecision?.queue === "pitch" ? pendingDecision.id : null}
-          decisionsDisabled={decisionsDisabled}
-          onDecision={(id, decision) => onDecision("pitch", id, decision)}
-        />
-      ) : null}
+      ))}
     </>
   );
 }

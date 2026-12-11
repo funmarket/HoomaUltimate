@@ -419,6 +419,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
           label: pickupLocationLabel,
           latitude: pickupLatitude.toNumber(),
           longitude: pickupLongitude.toNumber(),
+          sharedAt: row.meetingPointSharedAt,
         };
       },
       { isolationLevel: "RepeatableRead" },

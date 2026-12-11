@@ -1,3 +1,12 @@
+import { createTeamActivityNotificationHandler } from "./notifications/team-activity-notification.js";
+import {
+  TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
+  TEAM_GAME_NOTIFICATION_TOPIC,
+  TEAM_ACTIVITY_NOTIFICATION_TOPIC,
+  TEAM_OFFER_NOTIFICATION_TOPIC,
+} from "@hooma/contracts/notifications";
+import { createTeamGameNotificationHandler } from "./notifications/team-game-notification.js";
+import { createTeamOfferNotificationHandler } from "./notifications/team-offer-notification.js";
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createWhistleNotificationHandler } from "./notifications/whistle-notification.js";
 import {
@@ -19,13 +28,26 @@ import { REQUEST_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/requests";
 import { DONATION_IMAGE_CLEANUP_TOPIC } from "@hooma/contracts/donations";
 import { FUNDRAISER_COVER_RECONCILE_TOPIC } from "@hooma/contracts/fundraising";
 import {
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
-import { RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC } from "@hooma/contracts/rides";
+import {
+  RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+  RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
+} from "@hooma/contracts/rides";
 import { disconnectDatabase, getDatabaseClient, type PrismaClient } from "@hooma/database";
 import {
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
+  PITCH_APPLICATION_REVIEWED_TOPIC,
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
+  PITCH_BOOKING_CREATED_TOPIC,
+  PITCH_BOOKING_NO_SHOW_TOPIC,
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
   PITCH_BOOKING_PAYMENT_CONFIRMED_TOPIC,
   PITCH_SLOT_RELEASED_TOPIC,
 } from "@hooma/contracts/pitch";
@@ -51,16 +73,35 @@ import { OutboxRepository } from "./outbox/outbox.repository.js";
 import { createRequestImageCleanupHandler } from "./requests/request-image-cleanup.js";
 import { createDonationImageCleanupHandler } from "./donations/donation-image-cleanup.js";
 import { createFundraiserCoverCleanupHandler } from "./fundraising/fundraiser-cover-cleanup.js";
+import { createPitchApplicationOutcomeNotificationHandler } from "./notifications/pitch-application-outcome-notification.js";
 import { createPitchBookingPaymentNotificationHandler } from "./notifications/pitch-booking-payment-notification.js";
-import { createPitchBookingCashExpiryNotificationHandler } from "./notifications/pitch-booking-cash-expiry-notification.js";
+import {
+  createPitchBookingCancelledNotificationHandler,
+  createPitchBookingConfirmedNotificationHandler,
+  createPitchBookingCreatedNotificationHandler,
+  createPitchBookingNoShowNotificationHandler,
+} from "./notifications/pitch-booking-lifecycle-notification.js";
+import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
-import { expireDuePitchCashBookings } from "./pitch/pitch-booking-expiry.js";
+import { completeFinishedTeamGames } from "./teams/team-game-completion.js";
+import { enqueueTeamGameCheckInReminders } from "./teams/team-game-check-in-reminder.js";
+import { createTeamGameCheckInReminderHandler } from "./notifications/team-game-check-in-reminder.js";
+import { enqueueEventReconfirmationReminders } from "./events/event-reconfirmation-reminder.js";
+import {
+  createEventCancelledNotificationHandler,
+  createEventInvitationNotificationHandler,
+  createEventWaitlistPromotedNotificationHandler,
+} from "./notifications/event-play-notifications.js";
+import { createEventReconfirmationReminderHandler } from "./notifications/event-reconfirmation-reminder-notification.js";
+import { closeEndedPitchBookings } from "./pitch/pitch-booking-close.js";
 import { expirePitchAvailabilityWatches } from "./pitch/pitch-availability-watch-expiry.js";
+import { createPitchBookingEventCancelHandler } from "./events/pitch-booking-event-cancel.js";
 import { createPitchSlotReleasedHandler } from "./pitch/pitch-slot-released.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
 import { createRideVehiclePhotoCleanupHandler } from "./rides/ride-vehicle-photo-cleanup.js";
+import { createRideDriverProfilePhotoCleanupHandler } from "./rides/ride-driver-profile-photo-cleanup.js";
 import { expireDueRides } from "./rides/ride-expiry.js";
 import { cleanupExpiredWhistles } from "./whistle/whistle-cleanup.js";
 import {
@@ -77,7 +118,7 @@ const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
 const REQUEST_EXPIRY_INTERVAL_MS = 60_000;
 const RIDE_EXPIRY_INTERVAL_MS = 60_000;
-const PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS = 60_000;
+const PITCH_BOOKING_CLOSURE_INTERVAL_MS = 60_000;
 const WHISTLE_CLEANUP_INTERVAL_MS = 60_000;
 
 class WorkerDatabaseReadinessProbe {
@@ -97,6 +138,16 @@ const missingObjectStorageProbe: ObjectStorageReadinessProbe = {
 const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
+outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
+outboxHandlers.set(
+  TEAM_ACTIVITY_NOTIFICATION_TOPIC,
+  createTeamActivityNotificationHandler(database),
+);
+outboxHandlers.set(TEAM_GAME_NOTIFICATION_TOPIC, createTeamGameNotificationHandler(database));
+outboxHandlers.set(
+  TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
+  createTeamGameCheckInReminderHandler(database),
+);
 outboxHandlers.set(
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   createWhistleNotificationHandler(database),
@@ -110,8 +161,45 @@ outboxHandlers.set(
   createPitchBookingPaymentNotificationHandler(database),
 );
 outboxHandlers.set(
-  PITCH_BOOKING_CASH_EXPIRED_TOPIC,
-  createPitchBookingCashExpiryNotificationHandler(database),
+  PITCH_BOOKING_CREATED_TOPIC,
+  createPitchBookingCreatedNotificationHandler(database),
+);
+outboxHandlers.set(
+  EVENT_RECONFIRMATION_REMINDER_TOPIC,
+  createEventReconfirmationReminderHandler(database),
+);
+outboxHandlers.set(EVENT_CANCELLED_NOTIFY_TOPIC, createEventCancelledNotificationHandler(database));
+outboxHandlers.set(
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+  createEventWaitlistPromotedNotificationHandler(database),
+);
+outboxHandlers.set(
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  createEventInvitationNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_SHARE_TARGET_NOTIFY_TOPIC,
+  createPitchShareTargetNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_APPLICATION_REVIEWED_TOPIC,
+  createPitchApplicationOutcomeNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_CONFIRMED_TOPIC,
+  createPitchBookingConfirmedNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_CANCELLED_TOPIC,
+  createPitchBookingCancelledNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_NO_SHOW_TOPIC,
+  createPitchBookingNoShowNotificationHandler(database),
+);
+outboxHandlers.set(
+  PITCH_BOOKING_RELEASED_FOR_PLAY_TOPIC,
+  createPitchBookingEventCancelHandler(database),
 );
 outboxHandlers.set(
   PITCH_SLOT_RELEASED_TOPIC,
@@ -139,6 +227,10 @@ if (storage) {
   outboxHandlers.set(
     RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
     createRideVehiclePhotoCleanupHandler(database, storage),
+  );
+  outboxHandlers.set(
+    RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+    createRideDriverProfilePhotoCleanupHandler(database, storage, mediaStorageScope),
   );
   outboxHandlers.set(
     PLACE_IMAGE_RECONCILE_TOPIC,
@@ -204,8 +296,9 @@ let gamerMatchesRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
 let rideExpiryRunning = false;
-let pitchBookingExpiryRunning = false;
+let pitchBookingClosureRunning = false;
 let pitchAvailabilityWatchExpiryRunning = false;
+let eventReconfirmationReminderRunning = false;
 let whistleCleanupRunning = false;
 let shuttingDown = false;
 let cleanupPromise: Promise<void> | null = null;
@@ -213,8 +306,9 @@ let gamerMatchesPromise: Promise<void> | null = null;
 let outboxPromise: Promise<void> | null = null;
 let requestExpiryPromise: Promise<void> | null = null;
 let rideExpiryPromise: Promise<void> | null = null;
-let pitchBookingExpiryPromise: Promise<void> | null = null;
+let pitchBookingClosurePromise: Promise<void> | null = null;
 let pitchAvailabilityWatchExpiryPromise: Promise<void> | null = null;
+let eventReconfirmationReminderPromise: Promise<void> | null = null;
 let whistleCleanupPromise: Promise<void> | null = null;
 
 async function runEventChatCleanup(): Promise<void> {
@@ -305,21 +399,23 @@ async function runRideExpiry(): Promise<void> {
   await rideExpiryPromise;
 }
 
-async function runPitchBookingExpiry(): Promise<void> {
-  if (pitchBookingExpiryRunning || shuttingDown) return;
-  pitchBookingExpiryRunning = true;
-  pitchBookingExpiryPromise = (async () => {
+async function runPitchBookingClosure(): Promise<void> {
+  if (pitchBookingClosureRunning || shuttingDown) return;
+  pitchBookingClosureRunning = true;
+  pitchBookingClosurePromise = (async () => {
     try {
-      const result = await expireDuePitchCashBookings(database);
-      if (result.expiredBookings > 0) console.log("Pitch Cash booking expiry completed", result);
+      const result = await closeEndedPitchBookings(database);
+      if (result.completedBookings + result.unconfirmedClosedBookings > 0) {
+        console.log("Pitch ended-booking closure completed", result);
+      }
     } catch (error) {
-      console.error("Pitch Cash booking expiry failed", error);
+      console.error("Pitch ended-booking closure failed", error);
     } finally {
-      pitchBookingExpiryRunning = false;
-      pitchBookingExpiryPromise = null;
+      pitchBookingClosureRunning = false;
+      pitchBookingClosurePromise = null;
     }
   })();
-  await pitchBookingExpiryPromise;
+  await pitchBookingClosurePromise;
 }
 
 async function runPitchAvailabilityWatchExpiry(): Promise<void> {
@@ -339,6 +435,43 @@ async function runPitchAvailabilityWatchExpiry(): Promise<void> {
     }
   })();
   await pitchAvailabilityWatchExpiryPromise;
+}
+
+async function runEventReconfirmationReminders(): Promise<void> {
+  if (eventReconfirmationReminderRunning || shuttingDown) return;
+  eventReconfirmationReminderRunning = true;
+  eventReconfirmationReminderPromise = (async () => {
+    try {
+      const result = await enqueueEventReconfirmationReminders(database);
+      if (result.enqueued > 0) console.log("Event reconfirmation reminders enqueued", result);
+    } catch (error) {
+      console.error("Event reconfirmation reminders failed", error);
+    } finally {
+      eventReconfirmationReminderRunning = false;
+      eventReconfirmationReminderPromise = null;
+    }
+  })();
+  await eventReconfirmationReminderPromise;
+}
+
+async function runTeamGameCompletion(): Promise<void> {
+  if (shuttingDown) return;
+  try {
+    const result = await completeFinishedTeamGames(database);
+    if (result.completed > 0) console.log("Team game completion finished", result);
+  } catch (error) {
+    console.error("Team game completion failed", error);
+  }
+}
+
+async function runTeamGameCheckInReminders(): Promise<void> {
+  if (shuttingDown) return;
+  try {
+    const result = await enqueueTeamGameCheckInReminders(database);
+    if (result.enqueued > 0) console.log("Team game check-in reminders enqueued", result);
+  } catch (error) {
+    console.error("Team game check-in reminders failed", error);
+  }
 }
 
 async function runDonationExpiry(): Promise<void> {
@@ -382,7 +515,7 @@ async function runWhistleCleanup(): Promise<void> {
 }
 
 console.log(
-  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch Cash booking and availability-watch expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
+  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch ended-booking closure and availability-watch expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
 );
 const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(healthPort, "0.0.0.0", () => {
@@ -391,8 +524,11 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 void runEventChatCleanup();
 void runRequestExpiry();
 void runRideExpiry();
-void runPitchBookingExpiry();
+void runPitchBookingClosure();
 void runPitchAvailabilityWatchExpiry();
+void runEventReconfirmationReminders();
+void runTeamGameCompletion();
+void runTeamGameCheckInReminders();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
@@ -401,12 +537,24 @@ void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
 const rideExpiryTimer = setInterval(() => void runRideExpiry(), RIDE_EXPIRY_INTERVAL_MS);
-const pitchBookingExpiryTimer = setInterval(
-  () => void runPitchBookingExpiry(),
-  PITCH_BOOKING_CASH_EXPIRY_INTERVAL_MS,
+const pitchBookingClosureTimer = setInterval(
+  () => void runPitchBookingClosure(),
+  PITCH_BOOKING_CLOSURE_INTERVAL_MS,
 );
 const pitchAvailabilityWatchExpiryTimer = setInterval(
   () => void runPitchAvailabilityWatchExpiry(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const eventReconfirmationReminderTimer = setInterval(
+  () => void runEventReconfirmationReminders(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const teamGameCompletionTimer = setInterval(
+  () => void runTeamGameCompletion(),
+  REQUEST_EXPIRY_INTERVAL_MS,
+);
+const teamGameCheckInReminderTimer = setInterval(
+  () => void runTeamGameCheckInReminders(),
   REQUEST_EXPIRY_INTERVAL_MS,
 );
 const donationExpiryTimer = setInterval(() => void runDonationExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
@@ -431,8 +579,11 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
   clearInterval(rideExpiryTimer);
-  clearInterval(pitchBookingExpiryTimer);
+  clearInterval(pitchBookingClosureTimer);
   clearInterval(pitchAvailabilityWatchExpiryTimer);
+  clearInterval(eventReconfirmationReminderTimer);
+  clearInterval(teamGameCompletionTimer);
+  clearInterval(teamGameCheckInReminderTimer);
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
@@ -443,8 +594,9 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       cleanupPromise,
       requestExpiryPromise,
       rideExpiryPromise,
-      pitchBookingExpiryPromise,
+      pitchBookingClosurePromise,
       pitchAvailabilityWatchExpiryPromise,
+      eventReconfirmationReminderPromise,
       whistleCleanupPromise,
       gamerMatchesPromise,
       outboxPromise,

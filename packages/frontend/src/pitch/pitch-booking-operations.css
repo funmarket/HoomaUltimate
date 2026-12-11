@@ -89,7 +89,9 @@
 .pitch-booking-detail-page .button--secondary:disabled,
 .pitch-payment-receipt-action .button--secondary:disabled {
   cursor: wait;
-  opacity: 0.65;
+  border-color: var(--app-line);
+  background: var(--hooma-ui-surface-raised);
+  color: var(--app-text-secondary);
 }
 @media (max-width: 640px) {
   .pitch-booking-management__item {
@@ -109,4 +111,167 @@
   .pitch-owner-calendar__price {
     grid-column: 2;
   }
+}
+
+.pitch-booking-management__badge {
+  display: inline-block;
+  min-width: 24px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--app-warning);
+  border-radius: 999px;
+  color: var(--app-text-strong);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.pitch-booking-management__summary,
+.pitch-booking-management__actions {
+  min-width: 0;
+}
+
+.pitch-booking-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pitch-booking-actions__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pitch-booking-actions__call,
+.pitch-booking-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 9px 14px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pitch-booking-actions button:disabled {
+  cursor: wait;
+}
+
+.pitch-booking-actions__call:focus-visible,
+.pitch-booking-actions button:focus-visible {
+  outline: 2px solid var(--app-lime);
+  outline-offset: 2px;
+}
+
+.pitch-booking-actions__confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+}
+
+.pitch-booking-actions__confirm p,
+.pitch-booking-actions__confirm label {
+  margin: 0;
+}
+
+.pitch-booking-actions__confirm select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+}
+
+.pitch-group-share {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+}
+
+.pitch-group-share legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.pitch-group-share label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.pitch-group-share input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.pitch-bookings-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.pitch-bookings-tabs button {
+  flex: 1;
+  min-height: 48px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pitch-bookings-tabs button.is-selected {
+  border-width: 2px;
+  border-color: var(--app-lime);
+}
+
+.pitch-group-cards ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pitch-group-cards li {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.pitch-group-cards li p {
+  margin: 0;
+}
+
+.pitch-group-cards .pitch-group-cards__pin {
+  font-weight: 700;
+}
+
+.pitch-group-cards__proposal,
+.pitch-group-cards__proposal [role="group"] {
+  display: grid;
+  gap: 8px;
+}
+
+.pitch-group-cards__proposal button[aria-pressed="true"] {
+  border-width: 2px;
+  font-weight: 700;
 }

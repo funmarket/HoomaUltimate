@@ -201,7 +201,7 @@ test("a failed shared map can retry after its renderer becomes available", async
   }
 });
 
-test("authorized private meeting-point coordinates render in the shared MapLibre/OpenStreetMap map", async () => {
+test("authorized private meeting-point coordinates render on the shared tile-free map without external tile requests", async () => {
   const before = maps.length;
   const view = render(
     React.createElement(RidePrivateMeetingPointMap, {
@@ -219,10 +219,10 @@ test("authorized private meeting-point coordinates render in the shared MapLibre
   try {
     await waitFor(() => assert.equal(maps.length, before + 1));
     assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
-    assert.equal(
-      maps.at(-1).options.style.sources.openstreetmap.tiles[0],
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    );
+    // Private coordinates must never be sent to a public tile host: no sources, no layers, no tile URL.
+    assert.deepEqual(maps.at(-1).options.style.sources, {});
+    assert.deepEqual(maps.at(-1).options.style.layers, []);
+    assert.doesNotMatch(JSON.stringify(maps.at(-1).options.style), /openstreetmap|\{z\}/);
     assert.equal(view.getByLabelText("Map of Private meeting point: Gate 3").tagName, "SECTION");
   } finally {
     view.unmount();
@@ -550,13 +550,13 @@ test("picker remains cancellable without GPS or a working map", async () => {
     },
   };
   let view = render(React.createElement(OsmLocationPicker, props));
-  fireEvent.click(view.getByText("Use current location"));
-  await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
-  act(() => maps.at(-1).handlers.error());
-  assert.ok(view.getByText(/could not load/));
-  cleanup();
-  constructorFails = true;
   try {
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
+    act(() => maps.at(-1).handlers.error());
+    assert.ok(view.getByText("Map unavailable. You can still search for an address or use GPS."));
+    cleanup();
+    constructorFails = true;
     view = render(React.createElement(OsmLocationPicker, props));
     assert.match(view.getByRole("alert").textContent, /Map unavailable/);
     assert.equal(view.getByText("Select map center").disabled, true);

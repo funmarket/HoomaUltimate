@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
+import { EventAttendancePanel } from "./EventAttendancePanel";
+import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
+import { playAgainHref } from "./play-event-prefill";
+import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
 
@@ -108,15 +112,14 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  const participationRequest = useRef(0);
+
   useEffect(() => {
+    // A previous event's management authority must never carry over to this one.
+    setCanManage(false);
+    setActions(null);
     void reloadEvent();
     void reloadParticipation();
-    void eventApi
-      .manage(eventId)
-      .then(() => setCanManage(true))
-      .catch((reason) => {
-        if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
-      });
   }, [eventApi, eventId, playApi, protectedError]);
 
   async function reloadEvent() {
@@ -143,17 +146,23 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
 
   async function reloadParticipation() {
     setParticipationLoading(true);
+    const request = ++participationRequest.current;
     try {
       const result = await eventApi.myRsvp(eventId);
+      if (request !== participationRequest.current) return;
       setRsvp(activeRsvp(result.rsvp?.status));
       setActions(result.actions);
+      setCanManage(result.actions.canManage);
     } catch (reason) {
+      if (request !== participationRequest.current) return;
+      // Fail closed: manage authority exists only after a successful server read.
+      setCanManage(false);
       if (reason instanceof HoomaApiError && reason.status === 401) {
         setRsvp(null);
         setActions(null);
       } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
     } finally {
-      setParticipationLoading(false);
+      if (request === participationRequest.current) setParticipationLoading(false);
     }
   }
 
@@ -167,6 +176,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
       setError(protectedError(reason, "Unable to join event"));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function reconfirm() {
+    setActionPending(true);
+    setError("");
+    setStatus("");
+    try {
+      await eventApi.reconfirm(eventId);
+      setStatus("Thanks, you are still coming.");
+      await reloadParticipation();
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to reconfirm"));
     } finally {
       setActionPending(false);
     }
@@ -411,6 +435,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               </div>
             ) : null}
 
+            {event.status === "CANCELLED" ? (
+              <p className="play-reconfirm" role="status">
+                This game was cancelled. Nobody can join it any more.
+              </p>
+            ) : null}
+
             <div className="play-event-card__facts" aria-label="Match facts">
               <div>
                 <span>Format</span>
@@ -445,6 +475,21 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 {rsvp === "CONFIRMED" ? "✓ " : ""}
                 {rsvpLabel}
               </div>
+            ) : null}
+            {actions?.reconfirmation.canReconfirm ? (
+              <div className="play-reconfirm">
+                <p>Still coming? Let the organiser know, or cancel your spot below.</p>
+                <button
+                  className="play-event-primary-action"
+                  type="button"
+                  disabled={actionPending}
+                  onClick={() => void reconfirm()}
+                >
+                  {actionPending ? "Updating…" : "Yes, I'm still coming"}
+                </button>
+              </div>
+            ) : actions?.reconfirmation.reconfirmedAt && rsvp === "CONFIRMED" ? (
+              <p className="play-reconfirm">You reconfirmed your spot.</p>
             ) : null}
             {rsvp === "ATTENDED" ? (
               <div className="play-event-primary-action play-event-primary-action--static">
@@ -522,6 +567,18 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 </div>
               ) : null}
             </div>
+            {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
+              <EventShareControl eventId={eventId} />
+            ) : null}
+            {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
+              <EventPreviousPlayersPanel eventId={eventId} />
+            ) : null}
+            {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
+            {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
+              <a className="play-again-link" href={playAgainHref(event)}>
+                Play again next week
+              </a>
+            ) : null}
           </section>
         ) : null}
       </div>

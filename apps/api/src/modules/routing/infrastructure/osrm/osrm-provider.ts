@@ -1,28 +1,7 @@
 import { toGeoJsonPosition } from "@hooma/contracts/geolocation/coordinates";
 import type { RoutingProvider, RoutingProviderResult } from "../../application/routing-provider.js";
-
-const maxResponseBytes = 4 * 1024 * 1024;
+import { readBoundedJson } from "./read-bounded-json.js";
 const snapRadiusMeters = 100;
-
-async function readBoundedJson(response: Response): Promise<unknown> {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("INVALID_RESPONSE");
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      bytes += part.value.byteLength;
-      if (bytes > maxResponseBytes) throw new Error("INVALID_RESPONSE");
-      chunks.push(part.value);
-    }
-    return JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

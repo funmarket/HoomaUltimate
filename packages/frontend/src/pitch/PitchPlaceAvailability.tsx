@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { PitchPublicCalendarMonth, PitchPublicCalendarSchedule } from "@hooma/contracts/pitch";
+import type {
+  PitchPublicCalendarDay,
+  PitchPublicCalendarMonth,
+  PitchPublicCalendarSchedule,
+} from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { CalendarIcon, UsersIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
-import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
+import { PITCH_DATE_STRIP_DAYS, PitchDateStrip } from "./PitchDateStrip";
 import { PitchPublicCalendarDaySchedule } from "./PitchPublicCalendarDaySchedule";
 import { PitchReservationSheet } from "./PitchReservationSheet";
 import {
@@ -16,7 +20,7 @@ import { usePitchReservation } from "./usePitchReservation";
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
-  shiftPitchCalendarMonth,
+  shiftPitchCalendarDate,
 } from "./pitch-calendar-time";
 
 const VENUE_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -27,12 +31,17 @@ export function PitchPlaceAvailability({
   placePhone,
   resources = [],
   timeZone = null,
+  requestedResourceId,
+  onResourceChange,
 }: {
   readonly placeId: string;
   readonly placeName: string;
   readonly placePhone?: string | null;
   readonly resources?: readonly { readonly resourceId: string; readonly name: string }[];
   readonly timeZone?: string | null;
+  /** A field chosen elsewhere on the page (the field cards). */
+  readonly requestedResourceId?: string;
+  readonly onResourceChange?: (resourceId: string) => void;
 }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -45,7 +54,7 @@ export function PitchPlaceAvailability({
   const [date, setDate] = useState(
     returnedDate && VENUE_DATE.test(returnedDate) && returnedDate >= today ? returnedDate : today,
   );
-  const [month, setMonth] = useState(() => pitchCalendarMonth(date));
+  const [windowStart, setWindowStart] = useState(date);
   const [resourceId, setResourceId] = useState(
     resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
       resources[0]?.resourceId ??
@@ -68,16 +77,41 @@ export function PitchPlaceAvailability({
     loadStoredAttempts: false,
   });
   const { reservation } = reservationFlow;
-  const [monthData, setMonthData] = useState<PitchPublicCalendarMonth | null>(null);
+  const [monthData, setMonthData] = useState<readonly PitchPublicCalendarMonth[]>([]);
   const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
-  const [loadingMonth, setLoadingMonth] = useState(false);
   const [monthError, setMonthError] = useState("");
   const [dayError, setDayError] = useState("");
-  const visibleMonthData =
-    monthData?.resourceId === resourceId && monthData.month === month ? monthData : null;
+  // The strip shows one week, which can straddle two months; both come from the public month read.
+  const stripMonths = useMemo(
+    () => [
+      ...new Set([
+        pitchCalendarMonth(windowStart),
+        pitchCalendarMonth(shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS - 1)),
+      ]),
+    ],
+    [windowStart],
+  );
+  const stripDays = useMemo(() => {
+    const days = new Map<string, PitchPublicCalendarDay>();
+    for (const item of monthData) {
+      if (item.resourceId !== resourceId) continue;
+      for (const day of item.days) days.set(day.date, day);
+    }
+    return days;
+  }, [monthData, resourceId]);
   const visibleDayData =
     dayData?.resourceId === resourceId && dayData.date === date ? dayData : null;
+
+  useEffect(() => {
+    if (requestedResourceId && resources.some((item) => item.resourceId === requestedResourceId)) {
+      setResourceId(requestedResourceId);
+    }
+  }, [requestedResourceId, resources]);
+
+  useEffect(() => {
+    if (resourceId) onResourceChange?.(resourceId);
+  }, [onResourceChange, resourceId]);
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -88,29 +122,25 @@ export function PitchPlaceAvailability({
   useEffect(() => {
     setMonthError("");
     if (!resourceId) {
-      setLoadingMonth(false);
-      setMonthData(null);
+      setMonthData([]);
       return;
     }
     let current = true;
-    setLoadingMonth(true);
-    void api
-      .getPublicCalendarMonth(placeId, resourceId, month)
-      .then((response) => {
-        if (current) setMonthData(response);
+    void Promise.all(
+      stripMonths.map((item) => api.getPublicCalendarMonth(placeId, resourceId, item)),
+    )
+      .then((responses) => {
+        if (current) setMonthData(responses);
       })
       .catch((reason) => {
         if (!current) return;
-        setMonthData(null);
+        setMonthData([]);
         setMonthError(reason instanceof Error ? reason.message : "Unable to load calendar");
-      })
-      .finally(() => {
-        if (current) setLoadingMonth(false);
       });
     return () => {
       current = false;
     };
-  }, [api, month, placeId, resourceId]);
+  }, [api, placeId, resourceId, stripMonths]);
 
   useEffect(() => {
     setDayError("");
@@ -141,17 +171,13 @@ export function PitchPlaceAvailability({
 
   function selectDate(nextDate: string) {
     setDate(nextDate);
-    setMonth(pitchCalendarMonth(nextDate));
-  }
-
-  function selectMonth(amount: number) {
-    const nextMonth = shiftPitchCalendarMonth(month, amount);
-    setMonth(nextMonth);
-    setDate(`${nextMonth}-01`);
+    const windowEnd = shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS - 1);
+    if (nextDate < windowStart || nextDate > windowEnd) setWindowStart(nextDate);
   }
 
   return (
     <section
+      id="pitch-book"
       className="pitch-place-availability"
       aria-labelledby="pitch-place-availability-heading"
     >
@@ -187,16 +213,14 @@ export function PitchPlaceAvailability({
         <p className="muted">No rentable fields are currently available.</p>
       ) : null}
       {resourceId ? (
-        <PitchCalendarMonthGrid
-          audience="CUSTOMER"
-          month={month}
-          monthData={visibleMonthData}
-          selectedDate={date}
+        <PitchDateStrip
+          windowStart={windowStart}
           today={today}
-          loading={loadingMonth}
-          onMonthChange={selectMonth}
+          selectedDate={date}
+          days={stripDays}
+          onSelect={selectDate}
           onToday={() => selectDate(pitchCalendarToday(timeZone))}
-          onSelectDate={selectDate}
+          onWindowChange={setWindowStart}
         />
       ) : null}
       {monthError ? (
@@ -243,6 +267,9 @@ export function PitchPlaceAvailability({
           placePhone={reservationFlow.placePhone}
           paymentMethod={reservationFlow.paymentMethod}
           onPaymentMethodChange={reservationFlow.setPaymentMethod}
+          callbackPhone={reservationFlow.callbackPhone}
+          onCallbackPhoneChange={reservationFlow.setCallbackPhone}
+          noShowWarning={reservationFlow.noShowWarning}
           onConfirm={(method) => void reservationFlow.confirm(method)}
           onClose={reservationFlow.close}
           confirming={

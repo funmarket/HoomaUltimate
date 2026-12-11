@@ -17,6 +17,7 @@ import {
 import { loadRideDiscoveryPages } from "./ride-discovery-refresh";
 import { RideHistoryIcon } from "./RideIcons";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
+import { RideSharedPickupDirections } from "./RideSharedPickupDirections";
 import { RideRequestResponseWhistleBoard } from "../whistle/HoomaWhistleBoard";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
@@ -347,6 +348,17 @@ export function RideRequestResponsePanel({
                 sharedLabel="Pickup"
                 notSharedText="The passenger has not shared the pickup yet. Ask in the chat below."
               />
+            }
+            route={
+              driverState.sharedPickup ? (
+                <RideSharedPickupDirections
+                  rideRequestId={requestId}
+                  onAccessLost={() => {
+                    setDriverState((state) => (state ? { ...state, sharedPickup: null } : state));
+                    onChanged();
+                  }}
+                />
+              ) : undefined
             }
             whistle={<RideRequestResponseWhistleBoard responseId={driverState.response.id} />}
           />

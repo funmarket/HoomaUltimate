@@ -1,0 +1,231 @@
+/* Manage Pitch dashboard: compact overview, Needs action, six management tiles, venue rows. */
+.pitch-manage-page {
+  display: grid;
+  width: min(100%, 860px);
+  justify-self: center;
+  align-content: start;
+  gap: 12px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.pitch-manage-back {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  color: var(--app-text-strong);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.pitch-manage-back__chevron {
+  transform: rotate(180deg);
+}
+
+.pitch-manage-overview,
+.pitch-manage-needs,
+.pitch-manage-tile,
+.pitch-manage-row {
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+}
+
+.pitch-manage-overview {
+  display: grid;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.pitch-manage-overview__media {
+  aspect-ratio: 16 / 9;
+  background: var(--app-surface);
+}
+
+.pitch-manage-overview__media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pitch-manage-overview__empty {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--app-text-secondary);
+}
+
+.pitch-manage-overview__empty img {
+  width: min(160px, 50%);
+}
+
+.pitch-manage-overview__empty span {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pitch-manage-overview__body {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+}
+
+.pitch-manage-overview__body > * {
+  margin: 0;
+  min-width: 0;
+}
+
+.pitch-manage-overview__status {
+  color: var(--app-positive);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.pitch-manage-overview h2 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pitch-manage-overview__where {
+  color: var(--app-text-secondary);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.pitch-manage-overview__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pitch-manage-overview__fields {
+  color: var(--app-positive);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.pitch-manage-overview__view {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  color: var(--app-text-strong);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.pitch-manage-needs,
+.pitch-manage-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pitch-manage-row {
+  min-height: 56px;
+}
+
+.pitch-manage-needs {
+  min-height: 64px;
+}
+
+.pitch-manage-row__icon,
+.pitch-manage-tile__icon {
+  display: inline-flex;
+  color: var(--app-positive);
+}
+
+.pitch-manage-row__text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.pitch-manage-row__text strong {
+  font-size: 0.95rem;
+}
+
+.pitch-manage-row__text span {
+  color: var(--app-text-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.pitch-manage-row__chevron {
+  flex: none;
+  color: var(--app-text-secondary);
+}
+
+.pitch-manage-needs__done {
+  flex: none;
+  color: var(--app-positive);
+}
+
+.pitch-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pitch-manage-tile {
+  display: grid;
+  min-height: 88px;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pitch-manage-tile strong {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.pitch-manage-tile__detail {
+  color: var(--app-text-secondary);
+  font-size: 0.8rem;
+}
+
+.pitch-manage-info {
+  display: grid;
+  gap: 8px;
+}
+
+.pitch-manage-info h3 {
+  margin: 8px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pitch-manage-needs:focus-visible,
+.pitch-manage-tile:focus-visible,
+.pitch-manage-row:focus-visible,
+.pitch-manage-back:focus-visible,
+.pitch-manage-overview__view:focus-visible {
+  outline: 2px solid var(--app-positive);
+  outline-offset: 2px;
+}

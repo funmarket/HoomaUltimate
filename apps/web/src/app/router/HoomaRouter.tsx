@@ -1,3 +1,4 @@
+import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
 import { lazy, Suspense, useMemo } from "react";
 import {
   BrowserRouter,
@@ -22,6 +23,7 @@ import {
   EditEventPage,
   EventChatPage,
   EventDetailPage,
+  EventSharedGamePage,
   FundraiserDetailPage,
   FundraisingPage,
   FormationBuilderPage,
@@ -37,6 +39,7 @@ import {
   PitchDetailPage,
   PitchListingEditPage,
   PitchBookingDetailPage,
+  PitchSharedBookingPage,
   PitchMyBookingsPage,
   PitchAddPage,
   PitchManagePage,
@@ -44,7 +47,6 @@ import {
   PlaceDetailPage,
   PlaceEditPage,
   PlacesPage,
-  PlayPage,
   RequestCreatePage,
   RequestDetailPage,
   DonationsPage,
@@ -59,13 +61,16 @@ import {
   RideRequestsPage,
   RidesPage,
   TeamDetailPage,
+  TeamChallengePage,
   TeamEditPage,
+  TeamGamePage,
   TeamLineupPage,
   TeamsPage,
   useHoomaFrontend,
   WatchPage,
 } from "@hooma/frontend";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
+import { PlayRoute } from "../../pages/PlayRoute";
 import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
@@ -178,6 +183,16 @@ function TeamLineupRoute() {
   return <TeamLineupPage teamId={requiredParam("teamId", teamId)} />;
 }
 
+function TeamGameRoute() {
+  const { gameId } = useParams();
+  return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
+}
+
+function TeamChallengeRoute() {
+  const { challengeId } = useParams();
+  return <TeamChallengePage challengeId={requiredParam("challengeId", challengeId)} />;
+}
+
 function HoomaDetailRoute() {
   const { communityId } = useParams();
   return <HoomaDetailPage communityId={requiredParam("communityId", communityId)} />;
@@ -240,6 +255,11 @@ function PitchDetailRoute() {
   return <PitchDetailPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function PitchSharedBookingRoute() {
+  const { token } = useParams();
+  return <PitchSharedBookingPage token={requiredParam("token", token)} />;
+}
+
 function PitchBookingDetailRoute() {
   const { bookingId } = useParams();
   return <PitchBookingDetailPage bookingId={requiredParam("bookingId", bookingId)} />;
@@ -248,6 +268,11 @@ function PitchBookingDetailRoute() {
 function EventDetailRoute() {
   const { eventId } = useParams();
   return <EventDetailPage eventId={requiredParam("eventId", eventId)} />;
+}
+
+function EventSharedGameRoute() {
+  const { token } = useParams();
+  return <EventSharedGamePage token={requiredParam("token", token)} />;
 }
 
 function EventEditRoute() {
@@ -344,10 +369,11 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin/*" element={<AdminApp />} />
-              <Route path="/play" element={<PlayPage />} />
+              <Route path="/play" element={<PlayRoute />} />
               <Route path="/watch" element={<WatchPage />} />
               <Route path="/gear-up" element={<Navigate to="/athletes/gear-up" replace />} />
               <Route path="/gear-up/products/:productId" element={<LegacyGearUpProductRoute />} />
@@ -355,6 +381,7 @@ function HoomaRoutes() {
               <Route path="/pitch" element={<PitchPage />} />
               <Route path="/pitch/bookings" element={<PitchMyBookingsPage />} />
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
+              <Route path="/pitch/shared/:token" element={<PitchSharedBookingRoute />} />
               <Route path="/pitch/new" element={<PitchAddPage />} />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/edit" element={<PitchListingEditRoute />} />
@@ -385,6 +412,7 @@ function HoomaRoutes() {
               <Route path="/places/:placeId" element={<PlaceDetailRoute />} />
               <Route path="/events/new" element={<CreateEventPage />} />
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
+              <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
               <Route path="/events/:eventId" element={<EventDetailRoute />} />
               <Route path="/events/:eventId/formation" element={<EventFormationRoute />} />
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />
@@ -406,6 +434,8 @@ function HoomaRoutes() {
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/control" element={<CoachControlRoomPage />} />
+              <Route path="/teams/games/:gameId" element={<TeamGameRoute />} />
+              <Route path="/teams/challenges/:challengeId" element={<TeamChallengeRoute />} />
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />

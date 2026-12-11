@@ -5,7 +5,11 @@ import {
   Prisma,
   type PrismaClient,
 } from "@hooma/database";
-import { pitchRentalQuoteFactsFromProjection as toQuoteFacts } from "@hooma/domain/pitch";
+import {
+  PITCH_UNCONFIRMED_HOLD_LIMIT,
+  pitchRentalQuoteFactsFromProjection as toQuoteFacts,
+} from "@hooma/domain/pitch";
+import { PITCH_BOOKING_CREATED_TOPIC } from "@hooma/contracts/pitch";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
   PitchBookingCreateOutcome,
@@ -45,6 +49,18 @@ export class PrismaPitchBookingCreateRepository {
             return sameRequest(existing, placeId, resourceId, input)
               ? { kind: "IDEMPOTENT", booking: toSummary(existing) }
               : { kind: "IDEMPOTENCY_KEY_REUSED" };
+          }
+
+          const heldWithoutConfirmation = await tx.pitchBooking.count({
+            where: {
+              bookedByUserId: userId,
+              status: "ACTIVE",
+              confirmedAt: null,
+              endsAt: { gt: new Date() },
+            },
+          });
+          if (heldWithoutConfirmation >= PITCH_UNCONFIRMED_HOLD_LIMIT) {
+            return { kind: "UNCONFIRMED_LIMIT_REACHED" };
           }
 
           const row = await tx.pitchResource.findFirst({
@@ -112,6 +128,7 @@ export class PrismaPitchBookingCreateRepository {
               paymentMethod: input.paymentMethod ?? null,
               paymentStatus: outcome.quote.amountMinor > 0 ? "UNPAID" : "NOT_REQUIRED",
               idempotencyKey: input.idempotencyKey,
+              callbackPhone: input.callbackPhone,
               status: "ACTIVE",
             },
             select: bookingSelect,
@@ -136,6 +153,25 @@ export class PrismaPitchBookingCreateRepository {
             },
             tx,
           );
+          const owners = await tx.placeOwnership.findMany({
+            where: { placeId, revokedAt: null, userId: { not: userId } },
+            select: { userId: true },
+          });
+          for (const owner of owners) {
+            await tx.outboxEvent.create({
+              data: {
+                topic: PITCH_BOOKING_CREATED_TOPIC,
+                aggregateType: "PitchBooking",
+                aggregateId: booking.id,
+                payload: {
+                  recipientUserId: owner.userId,
+                  actorUserId: userId,
+                  bookingId: booking.id,
+                  createdAt: booking.createdAt.toISOString(),
+                },
+              },
+            });
+          }
           return { kind: "CREATED", booking: toSummary(booking) };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },

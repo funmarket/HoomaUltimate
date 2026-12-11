@@ -1,6 +1,8 @@
 import type {
   PitchApplicationInput,
+  PitchAwaitingSummary,
   PitchBookingHistoryQuery,
+  PitchPlaceBookingQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
   PitchBookingSummary,
@@ -24,7 +26,18 @@ import type {
   PitchResourceUpdateInput,
   PitchResourcePricingSummary,
   PitchResourcePricingUpdateInput,
+  PitchBookingCancelInput,
+  PitchBookingShareCreated,
+  PitchShareStatus,
+  PitchBookingShareTargets,
+  PitchGroupBookingCards,
+  PitchProposalPromoted,
+  PitchProposalRsvpStatus,
+  PitchShareTarget,
+  PitchShareTargetType,
+  PitchSharedBooking,
   PitchBookingCreateInput,
+  PitchCustomerStanding,
   PitchScheduleBlockCreateInput,
   PitchScheduleBlockSummary,
   PitchRentalQuoteRequest,
@@ -40,8 +53,9 @@ import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordin
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
 
-function bookingHistorySearch(query: Partial<PitchBookingHistoryQuery>): string {
+function bookingHistorySearch(query: Partial<PitchPlaceBookingQuery>): string {
   const params = new URLSearchParams();
+  if (query.view) params.set("view", query.view);
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   const suffix = params.toString();
@@ -231,15 +245,112 @@ export function createPitchApi(transport: HoomaTransport) {
         transport,
         `/api/v1/pitch/bookings/mine${bookingHistorySearch(query)}`,
       ),
-    listPlaceBookings: (placeId: string, query: Partial<PitchBookingHistoryQuery> = {}) =>
+    countAwaitingBookings: (placeId: string) =>
+      request<PitchAwaitingSummary>(
+        transport,
+        `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings/awaiting-count`,
+      ),
+    listPlaceBookings: (placeId: string, query: Partial<PitchPlaceBookingQuery> = {}) =>
       request<PitchBookingReadPage>(
         transport,
         `/api/v1/pitch/places/${encodeURIComponent(placeId)}/bookings${bookingHistorySearch(query)}`,
       ),
+    getCustomerStanding: () =>
+      request<PitchCustomerStanding>(transport, "/api/v1/pitch/bookings/standing"),
     getBooking: (bookingId: string) =>
       request<PitchBookingReadItem>(
         transport,
         `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}`,
+      ),
+    createBookingShare: (bookingId: string) =>
+      request<PitchBookingShareCreated>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`,
+        { method: "POST" },
+      ),
+    revokeBookingShare: (bookingId: string) =>
+      request<unknown>(transport, `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`, {
+        method: "DELETE",
+      }),
+    getBookingShareStatus: (bookingId: string) =>
+      request<PitchShareStatus>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share`,
+      ),
+    listBookingShareTargets: (bookingId: string) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+      ),
+    shareBookingWithGroup: (bookingId: string, target: PitchShareTarget) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+        { method: "POST", body: JSON.stringify(target) },
+      ),
+    stopSharingBookingWithGroup: (bookingId: string, target: PitchShareTarget) =>
+      request<PitchBookingShareTargets>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/share-targets`,
+        { method: "DELETE", body: JSON.stringify(target) },
+      ),
+    listGroupBookingCards: (targetType: PitchShareTargetType, targetId: string) =>
+      request<PitchGroupBookingCards>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings`,
+      ),
+    pinGroupBookingCard: (targetType: PitchShareTargetType, targetId: string, cardId: string) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings/${encodeURIComponent(cardId)}/pin`,
+        { method: "PUT" },
+      ),
+    unpinGroupBookingCard: (targetType: PitchShareTargetType, targetId: string, cardId: string) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings/${encodeURIComponent(cardId)}/pin`,
+        { method: "DELETE" },
+      ),
+    answerProposal: (athletesId: string, cardId: string, status: PitchProposalRsvpStatus) =>
+      request<void>(
+        transport,
+        `/api/v1/pitch/share-targets/athletes/${encodeURIComponent(athletesId)}/bookings/${encodeURIComponent(cardId)}/rsvp`,
+        { method: "PUT", body: JSON.stringify({ status }) },
+      ),
+    promoteProposal: (athletesId: string, cardId: string) =>
+      request<PitchProposalPromoted>(
+        transport,
+        `/api/v1/pitch/share-targets/athletes/${encodeURIComponent(athletesId)}/bookings/${encodeURIComponent(cardId)}/calendar`,
+        { method: "POST" },
+      ),
+    getSharedBooking: (token: string) =>
+      request<PitchSharedBooking>(
+        transport,
+        `/api/public/v1/pitch/shares/${encodeURIComponent(token)}`,
+      ),
+    confirmBooking: (bookingId: string) =>
+      request<{ readonly kind: "CONFIRMED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/confirmation`,
+        { method: "POST" },
+      ),
+    cancelBooking: (bookingId: string, input: PitchBookingCancelInput = {}) =>
+      request<{ readonly kind: "CANCELLED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/cancellation`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    markNoShow: (bookingId: string) =>
+      request<{ readonly kind: "NO_SHOW_RECORDED" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/no-show`,
+        { method: "POST" },
+      ),
+    withdrawNoShow: (bookingId: string) =>
+      request<{ readonly kind: "NO_SHOW_WITHDRAWN" }>(
+        transport,
+        `/api/v1/pitch/bookings/${encodeURIComponent(bookingId)}/no-show`,
+        { method: "DELETE" },
       ),
     confirmPaymentReceipt: (bookingId: string) =>
       request<{ readonly kind: "CONFIRMED" | "ALREADY_PAID" }>(

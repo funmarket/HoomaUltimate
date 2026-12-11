@@ -121,6 +121,9 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Continue booking" })));
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Confirm free reservation" })));
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.ok(signInHref));
     const returnTo = new URLSearchParams(signInHref.split("?")[1]).get("returnTo");
@@ -128,6 +131,10 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     assert.ok(returnTo?.includes("q=Tunis"));
     assert.ok(returnTo?.includes("bookResource=field-1"));
     assert.ok(returnTo?.includes("bookStartsAt="));
+
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
 
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(bookingBodies.length, 2));
@@ -141,6 +148,9 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     fireEvent.click(view.getByRole("radio", { name: /Payment by phone/ }));
     const call = await view.findByRole("link", { name: /Call now/ });
     assert.equal(call.getAttribute("href"), "tel:+21671000000");
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
     await waitFor(() => assert.equal(bookingBodies.length, 3));
     assert.equal(bookingBodies[0]?.paymentMethod, undefined);
@@ -252,6 +262,9 @@ test("changed server quote is displayed without automatically creating a second 
     );
 
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(quoteCount, 2));
     assert.equal(bookingCount, 1, "the refreshed quote must not be submitted automatically");
@@ -635,7 +648,7 @@ test("the phone search panel collapses by default, keeps its filters and collaps
     const toggle = await view.findByRole("button", { name: /Search & filters/ });
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     // Active filters are summarised while collapsed; Near me and My bookings stay reachable.
-    assert.match(toggle.textContent ?? "", /2030-06-12 · 5 a side/);
+    assert.match(toggle.textContent ?? "", /2030-06-12 · 5v5/);
     assert.ok(view.getByRole("button", { name: "Use my current location" }));
     assert.ok(view.getByRole("link", { name: "My bookings" }));
 

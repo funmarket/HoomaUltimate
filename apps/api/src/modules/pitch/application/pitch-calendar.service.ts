@@ -240,12 +240,14 @@ function buildDay(
         : booking.quotedPriceMinor === 0
           ? {
               status: "CONFIRMED_FREE",
+              awaitingConfirmation: booking.confirmedAt === null,
               bookingId: booking.id,
               startsAt: booking.startsAt.toISOString(),
               endsAt: booking.endsAt.toISOString(),
             }
           : {
               status: "RESERVED",
+              awaitingConfirmation: booking.confirmedAt === null,
               bookingId: booking.id,
               startsAt: booking.startsAt.toISOString(),
               endsAt: booking.endsAt.toISOString(),

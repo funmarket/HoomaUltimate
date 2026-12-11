@@ -1,0 +1,107 @@
+// Teams-owned TeamGame matchday persistence: game squads and game-scoped formation history.
+// Attendance, guests, Match Whistle and schedule proposals live in their own migrations.
+
+enum TeamGameKind {
+  CHALLENGE
+  INTERNAL
+}
+
+enum TeamGameSide {
+  HOME
+  AWAY
+}
+
+enum TeamGameParticipantSource {
+  TEAM_PLAYER
+  GUEST
+}
+
+model TeamGameParticipant {
+  id               String                    @id @default(cuid())
+  gameId           String
+  teamId           String
+  side             TeamGameSide
+  userId           String
+  teamPlayerId     String?
+  source           TeamGameParticipantSource
+  selectedByUserId String
+  selectedAt       DateTime                  @default(now())
+  removedAt        DateTime?
+  game             TeamGame                  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  team             Team                      @relation("TeamGameParticipantTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  user             User                      @relation("TeamGameParticipantUser", fields: [userId], references: [id], onDelete: Cascade)
+  teamPlayer       TeamPlayer?               @relation(fields: [teamPlayerId], references: [id], onDelete: SetNull)
+  selectedBy       User                      @relation("TeamGameParticipantSelector", fields: [selectedByUserId], references: [id], onDelete: Restrict)
+  formationSlots   TeamGameFormationSlot[]
+  benchEntries     TeamGameFormationBench[]
+
+  @@unique([gameId, userId])
+  @@index([gameId, side, removedAt])
+  @@index([userId, gameId])
+}
+
+model TeamGameFormation {
+  id              String                   @id @default(cuid())
+  gameId          String
+  teamId          String
+  side            TeamGameSide
+  createdByUserId String
+  name            String
+  formation       String
+  matchFormat     FootballFormat
+  published       Boolean                  @default(false)
+  isCurrent       Boolean                  @default(false)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  game            TeamGame                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  team            Team                     @relation("TeamGameFormationTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy       User                     @relation("TeamGameFormationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  slots           TeamGameFormationSlot[]
+  bench           TeamGameFormationBench[]
+
+  @@index([gameId, side, isCurrent])
+  @@index([gameId, side, published, updatedAt])
+}
+
+model TeamGameFormationSlot {
+  id            String               @id @default(cuid())
+  formationId   String
+  participantId String?
+  position      String
+  x             Float                @default(50)
+  y             Float                @default(50)
+  isStarter     Boolean              @default(true)
+  sortOrder     Int                  @default(0)
+  formation     TeamGameFormation    @relation(fields: [formationId], references: [id], onDelete: Cascade)
+  participant   TeamGameParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+
+  @@index([formationId, sortOrder])
+  @@index([participantId])
+}
+
+model TeamGameFormationBench {
+  id            String              @id @default(cuid())
+  formationId   String
+  participantId String
+  sortOrder     Int
+  formation     TeamGameFormation   @relation(fields: [formationId], references: [id], onDelete: Cascade)
+  participant   TeamGameParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([formationId, participantId])
+  @@unique([formationId, sortOrder])
+}
+
+// Attendance truth for a TeamGame: one check-in per user per game, only by squad participants.
+model TeamGameCheckIn {
+  id          String   @id @default(cuid())
+  gameId      String
+  userId      String
+  checkedInAt DateTime @default(now())
+  latitude    Float?
+  longitude   Float?
+  game        TeamGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user        User     @relation("TeamGameCheckInUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@index([gameId, checkedInAt])
+}

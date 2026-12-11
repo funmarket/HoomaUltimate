@@ -101,9 +101,12 @@ test("original Pitch publishers can edit only before another active owner and Pl
         location,
       );
       assert.equal(updated?.submissionOrigin, place.submissionOrigin);
-      const summaryResult = await pitchRepository.updateListingSummary(publisher.id, place.id, {
-        summary: `Pitch summary edited by ${place.submissionOrigin}`,
-      });
+      const summaryResult = await pitchRepository.updateListingSummary(
+        publisher.id,
+        place.id,
+        { summary: `Pitch summary edited by ${place.submissionOrigin}` },
+        "LISTING_EDITOR",
+      );
       assert.equal(summaryResult.kind, "UPDATED");
       assert.equal(
         summaryResult.kind === "UPDATED" ? summaryResult.summary : null,
@@ -111,6 +114,18 @@ test("original Pitch publishers can edit only before another active owner and Pl
       );
     }
 
+    // The legacy verified-owner-only entry point never inherits the publisher right.
+    assert.equal(
+      (
+        await pitchRepository.updateListingSummary(
+          publisher.id,
+          fanhub.id,
+          { summary: "Publisher on the owner-only authority" },
+          "VERIFIED_OWNER",
+        )
+      ).kind,
+      "EDITOR_REQUIRED",
+    );
     await db.placeOwnership.create({
       data: { placeId: fanhub.id, userId: verifiedOwner.id, verifiedByUserId: admin.id },
     });
@@ -118,27 +133,43 @@ test("original Pitch publishers can edit only before another active owner and Pl
     assert.equal(await repository.canEditPitchListing(fanhub.id, verifiedOwner.id), true);
     assert.equal(
       (
-        await pitchRepository.updateListingSummary(publisher.id, fanhub.id, {
-          summary: "Publisher overwrite blocked",
-        })
+        await pitchRepository.updateListingSummary(
+          publisher.id,
+          fanhub.id,
+          {
+            summary: "Publisher overwrite blocked",
+          },
+          "LISTING_EDITOR",
+        )
       ).kind,
       "EDITOR_REQUIRED",
     );
     assert.equal(
       (
-        await pitchRepository.updateListingSummary(unrelated.id, fanhub.id, {
-          summary: "Outsider blocked",
-        })
+        await pitchRepository.updateListingSummary(
+          unrelated.id,
+          fanhub.id,
+          {
+            summary: "Outsider blocked",
+          },
+          "LISTING_EDITOR",
+        )
       ).kind,
       "EDITOR_REQUIRED",
     );
-    const ownerSummary = await pitchRepository.updateListingSummary(verifiedOwner.id, fanhub.id, {
-      summary: "Verified owner controls the listing.",
-    });
-    assert.deepEqual(ownerSummary, {
-      kind: "UPDATED",
-      summary: "Verified owner controls the listing.",
-    });
+    const ownerSummary = await pitchRepository.updateListingSummary(
+      verifiedOwner.id,
+      fanhub.id,
+      {
+        summary: "Verified owner controls the listing.",
+      },
+      "LISTING_EDITOR",
+    );
+    assert.equal(ownerSummary.kind, "UPDATED");
+    assert.equal(
+      ownerSummary.kind === "UPDATED" && ownerSummary.summary,
+      "Verified owner controls the listing.",
+    );
     const capability = await db.placeCapability.findFirstOrThrow({
       where: { placeId: fanhub.id, kind: "PITCH", status: "APPROVED" },
       select: { summary: true, hourlyRateMinor: true, currency: true },

@@ -8,7 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { DeferredOsmRasterMap } from "./DeferredOsmRasterMap";
 import { DrivingJourney } from "./DrivingJourney";
-import { createBrowserDeviceLocation } from "./device/browser-device-location";
+import { createDeviceLocation } from "./device/create-device-location";
 import { createDeviceLocationSession } from "./device/device-location-session";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 
@@ -52,6 +52,10 @@ function VenueDirectionsPanel({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
+  // The latest callback without making it an effect dependency: a parent re-render with a new inline
+  // callback must not restart loading or cancel a valid calculation.
+  const accessLost = useRef(onAccessLost);
+  accessLost.current = onAccessLost;
 
   useEffect(() => {
     const lifetime = new AbortController();
@@ -94,7 +98,7 @@ function VenueDirectionsPanel({
       } catch (reason) {
         if (lifetime.signal.aborted) return;
         publish(null);
-        if (isAccessLost(reason)) onAccessLost?.();
+        if (isAccessLost(reason)) accessLost.current?.();
         setError(protectedError(reason, "Unable to load this venue map."));
       } finally {
         loading = false;
@@ -116,7 +120,7 @@ function VenueDirectionsPanel({
       request.current?.abort();
       request.current = null;
     };
-  }, [load, protectedError, revalidateWhileOpen, onAccessLost]);
+  }, [load, protectedError, revalidateWhileOpen]);
 
   useEffect(() => {
     if (!route) return;
@@ -128,7 +132,7 @@ function VenueDirectionsPanel({
     if (!venue?.routingAvailable || request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    const device = createDeviceLocationSession(createBrowserDeviceLocation());
+    const device = createDeviceLocationSession(createDeviceLocation());
     setPending(true);
     setError("");
     setRoute(null);
@@ -162,7 +166,7 @@ function VenueDirectionsPanel({
       if (!controller.signal.aborted) {
         if (isAccessLost(reason)) {
           setVenue(null);
-          onAccessLost?.();
+          accessLost.current?.();
         }
         setError(protectedError(reason, "Driving directions are unavailable."));
       }

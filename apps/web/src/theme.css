@@ -80,7 +80,8 @@
 }
 
 :root[data-theme="light"] {
-  --hooma-ui-bg: #e9edf2;
+  --hooma-light-neutral: #e2e5ea;
+  --hooma-ui-bg: #f7f9fc;
   --hooma-ui-surface: #ffffff;
   --hooma-ui-surface-raised: #ffffff;
   --hooma-ui-subtle: #f5f6f8;
@@ -93,7 +94,7 @@
   --hooma-ui-text-secondary: var(--hooma-ui-text-meta);
   --hooma-ui-accent: #2f6f3e;
 
-  --app-bg: #e9edf2;
+  --app-bg: #f7f9fc;
   --app-bg-raised: #ffffff;
   --app-surface: #ffffff;
   --app-subtle: #f5f6f8;
@@ -131,7 +132,7 @@
  * selected = magenta. Dark appearances keep the outline-only controls in controls.css.
  */
 :root[data-theme="light"] .hooma-outline-control {
-  background: var(--hooma-palette-surface);
+  background: var(--hooma-light-neutral);
   box-shadow: 0 1px 2px rgba(25, 35, 48, 0.08);
   transition:
     border-color 160ms ease,
@@ -163,7 +164,7 @@
 }
 
 :root[data-theme="light"] .hooma-outline-control--quiet {
-  background: transparent;
+  background: var(--hooma-light-neutral);
   box-shadow: none;
 }
 
@@ -188,7 +189,6 @@
 :root[data-theme="light"] .play-action--commit,
 :root[data-theme="light"] .play-player-editor-actions .button:not(.secondary),
 :root[data-theme="light"] .play-mine .team-offer-request__actions .button:not(.secondary),
-:root[data-theme="light"] .teams-page a.button:not(.secondary),
 :root[data-theme="light"] .team-profile-page a.button:not(.secondary) {
   border-color: var(--app-positive);
   background: var(--app-positive);
@@ -200,6 +200,140 @@
   border-color: var(--hooma-palette-magenta);
   background: var(--hooma-palette-magenta);
   color: #ffffff;
+}
+
+/* Light tabs share a palette across Play and Teams while their features own layout. */
+:root[data-theme="light"] [data-light-tab="positive"] {
+  --light-tab-accent: var(--app-positive);
+}
+:root[data-theme="light"] [data-light-tab="people"] {
+  --light-tab-accent: var(--app-people-blue);
+}
+:root[data-theme="light"] [data-light-tab="management"] {
+  --light-tab-accent: var(--hooma-palette-magenta);
+}
+:root[data-theme="light"] [data-light-tab="sport"] {
+  --light-tab-accent: var(--hooma-palette-violet);
+}
+:root[data-theme="light"] [data-light-tab="neutral"] {
+  --light-tab-accent: var(--hooma-palette-muted);
+}
+:root[data-theme="light"] [data-light-tab] {
+  background: color-mix(in srgb, var(--light-tab-accent) 12%, white);
+  color: var(--app-text-strong);
+}
+:root[data-theme="light"] [data-light-tab]:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--light-tab-accent) 24%, white);
+  color: var(--app-text-strong);
+  box-shadow: inset 0 0 0 1px var(--light-tab-accent);
+}
+:root[data-theme="light"]
+  [data-light-tab="sport"]:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--hooma-palette-violet);
+  color: var(--hooma-paper-on-accent);
+}
+
+/* Existing action owners opt into paint without changing their control variants. */
+:root[data-theme="light"] [data-light-action="view"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .watch-event-detail__action--place {
+  border-color: var(--hooma-palette-info);
+  background: var(--hooma-palette-view);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] [data-light-action="challenge"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .gamers-page .gamer-challenge-button:not(:disabled) {
+  border-color: var(--app-warning);
+  background: var(--hooma-palette-orange);
+  color: var(--app-text-strong);
+}
+
+:root[data-theme="light"] [data-light-action="management"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .watch-event-detail__action--edit {
+  border-color: var(--hooma-palette-magenta);
+  background: var(--hooma-palette-magenta);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] [data-light-action="positive"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .page-banner__action--play,
+:root[data-theme="light"] .watch-section-action--utility,
+:root[data-theme="light"] .hooma-page .hooma-create-action,
+:root[data-theme="light"] .athletes-page .athletes-action--primary:not(:disabled),
+:root[data-theme="light"] .watch-event-detail__action--primary:not(:disabled) {
+  border-color: var(--app-positive);
+  background: var(--app-positive);
+  color: var(--hooma-paper-on-accent);
+}
+
+:root[data-theme="light"] [data-light-action="danger"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .watch-event-detail__cancel:not(:disabled) {
+  border-color: var(--app-danger);
+  background: var(--hooma-paper-danger-fill);
+  color: var(--app-danger);
+}
+
+:root[data-theme="light"] [data-light-action="neutral"]:not(:disabled, [aria-disabled="true"]),
+:root[data-theme="light"] .teams-load-more:not(:disabled) {
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-light-neutral);
+  color: var(--hooma-palette-muted);
+}
+
+:root[data-theme="dark"] .foundation-shell:has(.play-event-page > .play-event-card--matchday) {
+  isolation: isolate;
+}
+
+:root[data-theme="dark"]
+  .foundation-shell:has(.play-event-page > .play-event-card--matchday)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  max-width: inherit;
+  margin-inline: auto;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("./play-matchday-pitch.webp");
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: max(100%, 50svh) auto;
+}
+
+:root[data-theme="dark"] .play-event-page > .play-event-card--matchday::before,
+:root[data-theme="dark"]
+  .play-event-page
+  > .play-event-card--matchday
+  .play-event-card__pitch-grid {
+  display: none;
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled {
+  background: #000;
+  border-color: var(--app-positive);
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled:hover {
+  border-color: color-mix(in srgb, var(--app-positive) 76%, white);
+}
+
+:root[data-theme="dark"]
+  .play-event-page:has(> .play-event-card--matchday)
+  > .hooma-whistle-board--event
+  .whistle-action:enabled
+  .whistle-action__signal {
+  color: var(--app-positive);
+}
+
+.play-event-page > .play-event-card--matchday .play-event-card__kicker {
+  border-color: var(--app-positive);
+  background: color-mix(in srgb, var(--app-positive) 12%, var(--hooma-palette-surface));
+  color: var(--app-positive);
 }
 
 :root[data-appearance="system"][data-theme="dark"] {

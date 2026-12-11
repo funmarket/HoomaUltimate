@@ -1,3 +1,4 @@
+import { acceptedLanguages } from "../../geolocation/http/accept-language.js";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
@@ -137,7 +138,12 @@ export function createRideMemberRouter(service: RideService): Router {
       const { query } = rideLocationSearchInputSchema.parse(request.body);
       response
         .set("cache-control", "private, no-store")
-        .json(await service.searchRideLocations(query));
+        .json(
+          await service.searchRideLocations(
+            query,
+            acceptedLanguages(request.header("accept-language")),
+          ),
+        );
     }),
   );
   router.post(
@@ -146,7 +152,13 @@ export function createRideMemberRouter(service: RideService): Router {
       const { latitude, longitude } = rideLocationReverseInputSchema.parse(request.body);
       response
         .set("cache-control", "private, no-store")
-        .json(await service.reverseRideLocation(latitude, longitude));
+        .json(
+          await service.reverseRideLocation(
+            latitude,
+            longitude,
+            acceptedLanguages(request.header("accept-language")),
+          ),
+        );
     }),
   );
 

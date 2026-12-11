@@ -1,6 +1,7 @@
 import type {
   PitchBookingCreateInput,
   PitchBookingHistoryQuery,
+  PitchPlaceBookingQuery,
   PitchBookingReadItem,
   PitchBookingReadPage,
   PitchBookingSummary,
@@ -28,6 +29,7 @@ export type PitchBookingCreateOutcome =
       readonly outcome: Exclude<PitchRentalQuoteOutcome, { kind: "QUOTED" }>;
     }
   | { readonly kind: "RESOURCE_NOT_FOUND" }
+  | { readonly kind: "UNCONFIRMED_LIMIT_REACHED" }
   | { readonly kind: "IDEMPOTENCY_KEY_REUSED" };
 
 export type PitchBookingReadPageOutcome =
@@ -40,8 +42,15 @@ export type PitchPaymentConfirmationOutcome =
   | { readonly kind: "ALREADY_PAID" }
   | { readonly kind: "NOT_FOUND" }
   | { readonly kind: "NOT_OWNER" }
-  | { readonly kind: "NOT_CONFIRMABLE" }
-  | { readonly kind: "CASH_DEADLINE_PASSED" };
+  | { readonly kind: "NOT_CONFIRMABLE" };
+
+export type PitchLifecycleOutcome =
+  { readonly kind: "DONE" } | { readonly kind: "NOT_FOUND" } | { readonly kind: "NOT_ALLOWED" };
+
+export type PitchNoShowOutcome =
+  | { readonly kind: "DONE"; readonly recipientUserId: string; readonly expiresAt: Date }
+  | { readonly kind: "NOT_FOUND" }
+  | { readonly kind: "NOT_ALLOWED" };
 
 export interface PitchBookingRepository {
   getQuoteFacts(placeId: string, resourceId: string): Promise<PitchRentalQuoteFacts | null>;
@@ -65,11 +74,28 @@ export interface PitchBookingRepository {
   listForPlaceOwner(
     userId: string,
     placeId: string,
-    query: PitchBookingHistoryQuery,
+    query: PitchPlaceBookingQuery,
   ): Promise<PitchBookingReadPageOutcome>;
+  /** The number of reservations awaiting the owner's confirmation, or null without owner access. */
+  countAwaitingForPlaceOwner(userId: string, placeId: string): Promise<number | null>;
   confirmPaymentReceipt(
     ownerUserId: string,
     bookingId: string,
     now: Date,
   ): Promise<PitchPaymentConfirmationOutcome>;
+  confirmBooking(ownerUserId: string, bookingId: string, now: Date): Promise<PitchLifecycleOutcome>;
+  cancelBooking(
+    userId: string,
+    bookingId: string,
+    now: Date,
+    reason: string | undefined,
+  ): Promise<PitchLifecycleOutcome>;
+  markNoShow(ownerUserId: string, bookingId: string, now: Date): Promise<PitchNoShowOutcome>;
+  withdrawNoShow(ownerUserId: string, bookingId: string, now: Date): Promise<PitchLifecycleOutcome>;
+  findActiveNoShowWarning(
+    userId: string,
+    now: Date,
+  ): Promise<{ readonly issuedAt: Date; readonly expiresAt: Date } | null>;
+  /** Users, among `userIds`, who currently hold an active (unexpired, not withdrawn) warning. */
+  activeNoShowWarningUserIds(userIds: string[], now: Date): Promise<ReadonlySet<string>>;
 }

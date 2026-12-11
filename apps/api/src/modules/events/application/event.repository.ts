@@ -28,10 +28,12 @@ export interface EventAccessRecord {
   readonly type: "PLAY" | "WATCH";
   readonly playVisibility: "OPEN" | "PRIVATE" | null;
   readonly playFormat: FootballFormatInput | null;
+  readonly playReconfirmation: boolean;
   readonly watchKind: "MATCH" | "CULTURAL" | null;
   readonly createdByUserId: string;
   readonly status: "PUBLISHED" | "CANCELLED" | "COMPLETED";
   readonly startsAt: Date;
+  readonly endsAt: Date | null;
   readonly entryFeeMinor: bigint;
 }
 
@@ -46,6 +48,16 @@ export interface EventPlayerInviteRecord {
   readonly status: EventPlayerInviteState;
 }
 
+export interface PreviousPlayerForInvite {
+  readonly userId: string;
+  readonly gamesTogether: number;
+  readonly presentation: {
+    readonly displayName: string;
+    readonly username: string;
+    readonly photoUrl: string | null;
+  } | null;
+}
+
 export interface FormationRosterPlayer {
   readonly userId: string;
   readonly status: "CONFIRMED" | "ATTENDED";
@@ -56,15 +68,47 @@ export interface FormationRosterPlayer {
   } | null;
 }
 
+export interface AttendancePlayer {
+  readonly userId: string;
+  readonly status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
+  readonly reconfirmedAt: Date | null;
+  readonly presentation: FormationRosterPlayer["presentation"];
+}
+
+export type ReconfirmOutcome = "RECONFIRMED" | "ALREADY_RECONFIRMED" | "NOT_CONFIRMED";
+export interface AttendanceTally {
+  readonly attended: number;
+  readonly noShow: number;
+}
+
+export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIGIBLE";
+export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
+
 export interface EventRepository {
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
-  getPublic(eventId: string): Promise<PublicEvent | null>;
+  getPublic(eventId: string, includeCancelled?: boolean): Promise<PublicEvent | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
-  getRsvp(eventId: string, userId: string): Promise<{ status: EventRsvpState } | null>;
+  /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
+  canViewCancelledPlay(eventId: string, userId: string): Promise<boolean>;
+  getRsvp(
+    eventId: string,
+    userId: string,
+  ): Promise<{ status: EventRsvpState; reconfirmedAt: Date | null } | null>;
+  reconfirm(eventId: string, userId: string): Promise<ReconfirmOutcome>;
   formationRoster(eventId: string): Promise<FormationRosterPlayer[]>;
+  attendanceRoster(eventId: string): Promise<AttendancePlayer[]>;
+  attendanceTallies(userIds: string[]): Promise<Map<string, AttendanceTally>>;
+  markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
+  clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
+  /** Creates the game and its later weekly copies atomically; returns the first game. */
+  createWeekly(
+    userId: string,
+    input: EventCreateInput,
+    later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+  ): Promise<PublicEvent>;
   update(eventId: string, input: EventUpdateInput): Promise<PublicEvent>;
   cancel(eventId: string): Promise<unknown>;
   complete(eventId: string): Promise<PublicEvent | null>;
@@ -77,6 +121,14 @@ export interface EventRepository {
     userId: string,
   ): Promise<{ cancelled: boolean; promotedUserId: string | null }>;
   listManagedPlayEvents(userId: string): Promise<PublicEvent[]>;
+  /** Players of the organiser's earlier games in this community who are not yet in or invited to `eventId`. */
+  previousPlayersForInvite(input: {
+    eventId: string;
+    organiserUserId: string;
+    communityId: string | null;
+    targetUserId?: string;
+    limit: number;
+  }): Promise<PreviousPlayerForInvite[]>;
   upsertPlayerInvite(
     eventId: string,
     targetUserId: string,

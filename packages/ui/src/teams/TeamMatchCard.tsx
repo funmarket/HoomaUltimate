@@ -1,0 +1,117 @@
+import type { ReactNode } from "react";
+import { TeamCalendarIcon, TeamPinIcon } from "./TeamCardIcons.js";
+import { UserAvatar } from "../media/UserAvatar.js";
+import { TeamBadge } from "./TeamMedia.js";
+
+export interface TeamMatchCardSide {
+  readonly id: string;
+  readonly name: string;
+  readonly badgeUrl?: string | null | undefined;
+  /** Completed games, shown as "GM: n". Omitted on challenge cards. */
+  readonly gamesPlayed?: number | undefined;
+  readonly coach?:
+    { readonly displayName: string; readonly photoUrl: string | null } | null | undefined;
+  readonly community?: { readonly name: string } | null | undefined;
+}
+
+export interface TeamMatchCardProps {
+  /** Short context above the sides, e.g. "Incoming". */
+  readonly eyebrow?: string;
+  readonly statusLabel: string;
+  readonly statusTone?: "accent" | "gold" | "neutral";
+  readonly home: TeamMatchCardSide;
+  readonly away: TeamMatchCardSide;
+  readonly dateLabel: string;
+  readonly formatLabel?: string | null;
+  readonly venue?: string | null;
+  readonly message?: string | null;
+  /** When set, the whole card opens this match. */
+  readonly href?: string;
+  /** Action row: links and buttons styled by the card. */
+  readonly children?: ReactNode;
+}
+
+function Side({ team }: { readonly team: TeamMatchCardSide }) {
+  // Game cards (gamesPlayed given) keep every row present on both sides so the rows line up.
+  const detailed = team.gamesPlayed !== undefined;
+  return (
+    <div className="team-match-card__side">
+      <TeamBadge name={team.name} src={team.badgeUrl} className="team-match-card__badge" />
+      <strong>{team.name}</strong>
+      {detailed ? (
+        <>
+          <span className="team-match-card__community">{team.community?.name ?? "—"}</span>
+          <span className="team-match-card__stat">GM: {team.gamesPlayed}</span>
+          <span className="team-match-card__coach">
+            {team.coach ? (
+              <>
+                <UserAvatar
+                  src={team.coach.photoUrl}
+                  displayName={team.coach.displayName}
+                  fallbackClassName="team-match-card__coach-initials"
+                />
+                <span>
+                  <small>Coach</small>
+                  <b>{team.coach.displayName}</b>
+                </span>
+              </>
+            ) : null}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** One card for Team challenges and games: two crests on the shared artwork, then when and where. */
+export function TeamMatchCard({
+  eyebrow,
+  statusLabel,
+  statusTone = "neutral",
+  home,
+  away,
+  dateLabel,
+  formatLabel,
+  venue,
+  message,
+  href,
+  children,
+}: TeamMatchCardProps) {
+  return (
+    <article className="team-match-card">
+      {href ? (
+        <a
+          className="team-match-card__link"
+          href={href}
+          aria-label={`${home.name} vs ${away.name}`}
+        />
+      ) : null}
+      <div className="team-match-card__top">
+        <span className="team-match-card__eyebrow">{eyebrow ?? ""}</span>
+        <span className={`team-match-card__status team-match-card__status--${statusTone}`}>
+          {statusLabel}
+        </span>
+      </div>
+      <div className="team-match-card__teams">
+        <Side team={home} />
+        <span className="team-match-card__vs">VS</span>
+        <Side team={away} />
+      </div>
+      <ul className="team-match-card__meta">
+        <li>
+          <TeamCalendarIcon />
+          <span>{dateLabel}</span>
+        </li>
+        {formatLabel ? <li className="team-match-card__format">{formatLabel}</li> : null}
+        {venue ? (
+          <li>
+            <TeamPinIcon />
+            <span>{venue}</span>
+          </li>
+        ) : null}
+      </ul>
+      {message ? <p className="team-match-card__message">{message}</p> : null}
+      {children ? <div className="team-match-card__actions">{children}</div> : null}
+    </article>
+  );
+}

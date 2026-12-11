@@ -64,11 +64,11 @@ async function setup() {
     configurable: true,
   });
   const { cleanup, fireEvent, render, waitFor, act } = await import("@testing-library/react");
-  const { HoomaAccountHeader } = await import("@hooma/ui");
+  const { HoomaAccountHeader, UserAvatar } = await import("@hooma/ui");
   const { buildAccountMenuSections } = await import(
     "../apps/web/src/app/shell/account-menu-model"
   );
-  return { dom, React, cleanup, fireEvent, render, waitFor, act, HoomaAccountHeader, buildAccountMenuSections };
+  return { dom, React, cleanup, fireEvent, render, waitFor, act, HoomaAccountHeader, UserAvatar, buildAccountMenuSections };
 }
 
 /**
@@ -494,6 +494,29 @@ test("touch/coarse pointers keep the click-toggle account menu behaviour", async
 
     fireEvent.click(trigger);
     assert.equal(menuElement()?.hasAttribute("data-popover-open"), false);
+  } finally {
+    context.cleanup();
+    context.dom.window.close();
+  }
+});
+
+test("the canonical avatar falls back after image errors and retries for a changed URL", async () => {
+  const context = await setup();
+  try {
+    const { React, UserAvatar, render, fireEvent } = context;
+    const renderAvatar = (src) =>
+      React.createElement(UserAvatar, { src, displayName: "John Smith" });
+    const view = render(renderAvatar("https://example.test/first.png"));
+    const image = view.container.querySelector("img");
+    assert.ok(image);
+    fireEvent.error(image);
+    assert.equal(view.container.querySelector("img"), null);
+    assert.equal(view.container.textContent, "JS");
+    view.rerender(renderAvatar("https://example.test/replacement.png"));
+    assert.equal(
+      view.container.querySelector("img")?.getAttribute("src"),
+      "https://example.test/replacement.png",
+    );
   } finally {
     context.cleanup();
     context.dom.window.close();

@@ -13,6 +13,14 @@ type ProofLoadState = "loading" | "ready" | "error";
 type ProofStates = Record<string, Partial<Record<GamerMatchSide, ProofLoadState>>>;
 type QueueLoadState = "loading" | "ready" | "error";
 
+function revokeProofUrls(urls: ProofUrls) {
+  Object.values(urls).forEach((bySide) =>
+    Object.values(bySide).forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    }),
+  );
+}
+
 function claimLabel(submission: GamerMatchSubmission | undefined): string {
   return submission
     ? `${submission.challengerScore}–${submission.challengedScore}`
@@ -151,6 +159,7 @@ export function GamerDisputeConsole({
   const [queueState, setQueueState] = useState<QueueLoadState>("loading");
   const [error, setError] = useState("");
   const resolvingInFlight = useRef<Set<string>>(new Set());
+  const proofUrlsRef = useRef<ProofUrls>({});
 
   async function load() {
     setQueueState("loading");
@@ -193,26 +202,20 @@ export function GamerDisputeConsole({
       ),
     );
     setProofStates({ ...nextStates });
-    setProofUrls((current) => {
-      Object.values(current).forEach((bySide) =>
-        Object.values(bySide).forEach((url) => {
-          if (url) URL.revokeObjectURL(url);
-        }),
-      );
-      return nextUrls;
-    });
+    revokeProofUrls(proofUrlsRef.current);
+    proofUrlsRef.current = nextUrls;
+    setProofUrls(nextUrls);
   }
 
   useEffect(() => {
     void load().catch((reason) =>
       setError(reason instanceof Error ? reason.message : "Unable to load Gamer disputes"),
     );
+    // The console now unmounts whenever the admin leaves the workspace: release every proof
+    // blob created by the latest load, not the empty map captured by the first render.
     return () => {
-      Object.values(proofUrls).forEach((bySide) =>
-        Object.values(bySide).forEach((url) => {
-          if (url) URL.revokeObjectURL(url);
-        }),
-      );
+      revokeProofUrls(proofUrlsRef.current);
+      proofUrlsRef.current = {};
     };
   }, [gamersApi]);
 

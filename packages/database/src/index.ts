@@ -11,6 +11,8 @@ export { lockPitchResourceRow } from "./pitch-resource-lock.js";
 export type { LockedPitchResourceRow } from "./pitch-resource-lock.js";
 export { pitchRentalQuoteFactsSelect } from "./pitch-rental-quote-projection.js";
 export type { PitchRentalQuoteFactsRow } from "./pitch-rental-quote-projection.js";
+export { activeGroupMemberPage } from "./group-audience.js";
+export type { GroupAudienceType } from "./group-audience.js";
 export {
   MAX_PUBLIC_RECIPIENT_CANDIDATES,
   activeCommunityMemberWhere,
@@ -52,3 +54,7 @@ export async function disconnectDatabase(): Promise<void> {
   await singleton.$disconnect();
   singleton = undefined;
 }
+
+export { utcTimestamp } from "./utc-timestamp.js";
+
+export { teamCapabilityTeamFilters, teamCapabilityUserWhere } from "./team-eligibility.js";

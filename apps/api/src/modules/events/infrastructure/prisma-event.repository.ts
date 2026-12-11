@@ -3,6 +3,11 @@ import {
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
+import {
+  EVENT_CANCELLED_NOTIFY_TOPIC,
+  EVENT_INVITATION_NOTIFY_TOPIC,
+  EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+} from "@hooma/contracts/events";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
@@ -10,6 +15,9 @@ import type {
   EventOpenPlayListInput,
   EventPublicListInput,
   EventRepository,
+  NoShowClearOutcome,
+  NoShowOutcome,
+  ReconfirmOutcome,
 } from "../application/event.repository.js";
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
@@ -107,11 +115,15 @@ export class PrismaEventRepository implements EventRepository {
     return this.serializePage(rows, input.limit, false);
   }
 
-  async getPublic(eventId: string) {
+  async getPublic(eventId: string, includeCancelled = false) {
     const row = await this.db.event.findFirst({
       where: {
         id: eventId,
-        status: { in: ["PUBLISHED", "COMPLETED"] },
+        status: {
+          in: includeCancelled
+            ? ["PUBLISHED", "COMPLETED", "CANCELLED"]
+            : ["PUBLISHED", "COMPLETED"],
+        },
         OR: [
           { type: "PLAY" },
           {
@@ -148,8 +160,9 @@ export class PrismaEventRepository implements EventRepository {
         createdByUserId: true,
         status: true,
         startsAt: true,
+        endsAt: true,
         entryFeeMinor: true,
-        playDetails: { select: { visibility: true, format: true } },
+        playDetails: { select: { visibility: true, format: true, reconfirmationEnabled: true } },
       },
     });
     if (!event) return null;
@@ -160,9 +173,11 @@ export class PrismaEventRepository implements EventRepository {
       createdByUserId: event.createdByUserId,
       status: event.status,
       startsAt: event.startsAt,
+      endsAt: event.endsAt,
       entryFeeMinor: event.entryFeeMinor,
       playVisibility: event.playDetails?.visibility ?? null,
       playFormat: event.playDetails?.format ?? null,
+      playReconfirmation: event.playDetails?.reconfirmationEnabled ?? false,
     };
     if (event.type !== "WATCH") return { ...base, watchKind: null };
     const cultural = await this.db.watchCulturalEventDetails.findUnique({
@@ -206,10 +221,53 @@ export class PrismaEventRepository implements EventRepository {
     );
   }
 
+  /** Historical read of a cancelled Play game: its organisers and players only; never joinable or discoverable. */
+  async canViewCancelledPlay(eventId: string, userId: string): Promise<boolean> {
+    return Boolean(
+      await this.db.event.findFirst({
+        where: {
+          id: eventId,
+          type: "PLAY",
+          status: "CANCELLED",
+          OR: [
+            { createdByUserId: userId },
+            {
+              community: {
+                is: {
+                  memberships: {
+                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+                  },
+                },
+              },
+            },
+            {
+              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+            },
+          ],
+        },
+        select: { id: true },
+      }),
+    );
+  }
+
   getRsvp(eventId: string, userId: string) {
     return this.db.eventRsvp.findUnique({
       where: { eventId_userId: { eventId, userId } },
-      select: { status: true },
+      select: { status: true, reconfirmedAt: true },
+    });
+  }
+
+  async reconfirm(eventId: string, userId: string): Promise<ReconfirmOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { id: true, status: true, reconfirmedAt: true },
+      });
+      if (!rsvp || rsvp.status !== "CONFIRMED") return "NOT_CONFIRMED";
+      if (rsvp.reconfirmedAt) return "ALREADY_RECONFIRMED";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { reconfirmedAt: new Date() } });
+      return "RECONFIRMED";
     });
   }
 
@@ -234,7 +292,102 @@ export class PrismaEventRepository implements EventRepository {
     }));
   }
 
+  async attendanceRoster(eventId: string) {
+    const rows = await this.db.eventRsvp.findMany({
+      where: { eventId, status: { in: ["CONFIRMED", "ATTENDED", "NO_SHOW"] } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        userId: true,
+        status: true,
+        reconfirmedAt: true,
+        user: {
+          select: {
+            presentation: { select: { displayName: true, username: true, photoUrl: true } },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      userId: row.userId,
+      status: row.status as "CONFIRMED" | "ATTENDED" | "NO_SHOW",
+      reconfirmedAt: row.reconfirmedAt,
+      presentation: row.user.presentation,
+    }));
+  }
+
+  async attendanceTallies(userIds: string[]) {
+    const tallies = new Map<string, { attended: number; noShow: number }>();
+    if (userIds.length === 0) return tallies;
+    const rows = await this.db.eventRsvp.groupBy({
+      by: ["userId", "status"],
+      where: {
+        userId: { in: userIds },
+        status: { in: ["ATTENDED", "NO_SHOW"] },
+        event: { type: "PLAY" },
+      },
+      _count: { _all: true },
+    });
+    for (const row of rows) {
+      const tally = tallies.get(row.userId) ?? { attended: 0, noShow: 0 };
+      if (row.status === "ATTENDED") tally.attended = row._count._all;
+      else tally.noShow = row._count._all;
+      tallies.set(row.userId, tally);
+    }
+    return tallies;
+  }
+
+  async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (!rsvp) return "NOT_ELIGIBLE";
+      if (rsvp.status === "ATTENDED") return "ATTENDED";
+      if (rsvp.status === "NO_SHOW") return "ALREADY_MARKED";
+      if (rsvp.status !== "CONFIRMED") return "NOT_ELIGIBLE";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "NO_SHOW" } });
+      return "MARKED";
+    });
+  }
+
+  async clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (!rsvp || rsvp.status !== "NO_SHOW") return "NOT_MARKED";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "CONFIRMED" } });
+      return "CLEARED";
+    });
+  }
+
   async create(userId: string, input: EventCreateInput) {
+    return this.db.$transaction((tx) => this.createGame(tx, userId, input));
+  }
+
+  async createWeekly(
+    userId: string,
+    input: EventCreateInput,
+    later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const first = await this.createGame(tx, userId, input);
+      for (const occurrence of later) {
+        await this.createGame(tx, userId, {
+          ...input,
+          startsAt: occurrence.startsAt.toISOString(),
+          endsAt: occurrence.endsAt?.toISOString() ?? null,
+        });
+      }
+      return first;
+    });
+  }
+
+  private async createGame(tx: Prisma.TransactionClient, userId: string, input: EventCreateInput) {
     const startsAt = new Date(input.startsAt);
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     const chatWindow = eventChatWindow(startsAt, endsAt);
@@ -242,11 +395,12 @@ export class PrismaEventRepository implements EventRepository {
       input.type === "WATCH" && input.watch?.kind === "MATCH"
         ? `${input.watch.teamOneName} vs ${input.watch.teamTwoName}`
         : input.title;
-    return this.db.$transaction(async (tx) => {
+    {
       const event = await tx.event.create({
         data: {
           communityId: input.communityId ?? null,
           placeId: input.placeId ?? null,
+          pitchBookingId: input.pitchBookingId ?? null,
           createdByUserId: userId,
           type: input.type,
           title,
@@ -270,6 +424,7 @@ export class PrismaEventRepository implements EventRepository {
             skillLevel: input.play.skillLevel,
             format: input.play.format,
             visibility: input.play.visibility,
+            reconfirmationEnabled: input.play.reconfirmationEnabled,
           },
         });
       }
@@ -311,7 +466,7 @@ export class PrismaEventRepository implements EventRepository {
           : null,
       ]);
       return serializePublicEvent(created, cultural ?? undefined, cover?.imageUrl ?? null);
-    });
+    }
   }
 
   async update(eventId: string, input: EventUpdateInput) {
@@ -355,7 +510,12 @@ export class PrismaEventRepository implements EventRepository {
       if (current.type === "PLAY" && input.play) {
         await tx.playEventDetails.update({
           where: { eventId },
-          data: { visibility: input.play.visibility },
+          data: {
+            ...(input.play.visibility !== undefined ? { visibility: input.play.visibility } : {}),
+            ...(input.play.reconfirmationEnabled !== undefined
+              ? { reconfirmationEnabled: input.play.reconfirmationEnabled }
+              : {}),
+          },
         });
       }
       if (current.type === "WATCH" && input.watch?.kind === "MATCH") {
@@ -485,10 +645,24 @@ export class PrismaEventRepository implements EventRepository {
         select: { status: true },
       });
       if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_CANCELLABLE");
-      await tx.event.update({ where: { id: eventId }, data: { status: "CANCELLED" } });
+      // Cancelling frees the reservation so the customer can open a new game on it.
+      await tx.event.update({
+        where: { id: eventId },
+        data: { status: "CANCELLED", pitchBookingId: null },
+      });
       await tx.eventPlayerInvite.updateMany({
         where: { eventId, status: "PENDING" },
         data: { status: "CANCELLED", respondedAt: now },
+      });
+      // One notice per cancellation: the status guard above makes this row once-only.
+      await tx.outboxEvent.create({
+        data: {
+          topic: EVENT_CANCELLED_NOTIFY_TOPIC,
+          aggregateType: "Event",
+          aggregateId: eventId,
+          payload: { eventId },
+          availableAt: now,
+        },
       });
     });
     return { cancelled: true };
@@ -522,12 +696,12 @@ export class PrismaEventRepository implements EventRepository {
       const existing = await tx.eventRsvp.findUnique({
         where: { eventId_userId: { eventId, userId } },
       });
-      if (!existing || existing.status === "CANCELLED")
+      if (!existing || existing.status === "CANCELLED" || existing.status === "NO_SHOW")
         return { cancelled: false, promotedUserId: null };
       if (existing.status === "ATTENDED") throw new Error("RSVP_ALREADY_ATTENDED");
       await tx.eventRsvp.update({
         where: { id: existing.id },
-        data: { status: "CANCELLED", waitlistSequence: null },
+        data: { status: "CANCELLED", waitlistSequence: null, reconfirmedAt: null },
       });
       await tx.formationSlot.updateMany({
         where: { userId, formation: { eventId } },
@@ -545,6 +719,15 @@ export class PrismaEventRepository implements EventRepository {
             data: { status: "CONFIRMED", waitlistSequence: null },
           });
           promotedUserId = next.userId;
+          // A new row per promotion episode: a player who leaves and is promoted again is told again.
+          await tx.outboxEvent.create({
+            data: {
+              topic: EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
+              aggregateType: "Event",
+              aggregateId: eventId,
+              payload: { eventId, userId: next.userId },
+            },
+          });
         }
       }
       return { cancelled: true, promotedUserId };
@@ -575,6 +758,78 @@ export class PrismaEventRepository implements EventRepository {
     return rows.map((event) => serializePublicEvent(event));
   }
 
+  async previousPlayersForInvite(input: {
+    eventId: string;
+    organiserUserId: string;
+    communityId: string | null;
+    targetUserId?: string;
+    limit: number;
+  }) {
+    const [rows, current, invited] = await Promise.all([
+      this.db.eventRsvp.findMany({
+        where: {
+          status: { in: ["CONFIRMED", "ATTENDED"] },
+          userId: input.targetUserId ? input.targetUserId : { not: input.organiserUserId },
+          event: {
+            id: { not: input.eventId },
+            type: "PLAY",
+            status: { not: "CANCELLED" },
+            createdByUserId: input.organiserUserId,
+            communityId: input.communityId,
+            startsAt: { lt: new Date() },
+          },
+        },
+        select: {
+          userId: true,
+          event: { select: { startsAt: true } },
+          user: {
+            select: {
+              presentation: { select: { displayName: true, username: true, photoUrl: true } },
+            },
+          },
+        },
+      }),
+      this.db.eventRsvp.findMany({
+        where: { eventId: input.eventId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } },
+        select: { userId: true },
+      }),
+      this.db.eventPlayerInvite.findMany({
+        where: { eventId: input.eventId },
+        select: { targetUserId: true },
+      }),
+    ]);
+    const excluded = new Set([
+      input.organiserUserId,
+      ...current.map((rsvp) => rsvp.userId),
+      ...invited.map((invite) => invite.targetUserId),
+    ]);
+    const byUser = new Map<
+      string,
+      {
+        userId: string;
+        gamesTogether: number;
+        last: number;
+        presentation: (typeof rows)[number]["user"]["presentation"];
+      }
+    >();
+    for (const row of rows) {
+      if (excluded.has(row.userId)) continue;
+      const entry = byUser.get(row.userId) ?? {
+        userId: row.userId,
+        gamesTogether: 0,
+        last: 0,
+        presentation: row.user.presentation,
+      };
+      entry.gamesTogether += 1;
+      entry.last = Math.max(entry.last, row.event.startsAt.getTime());
+      byUser.set(row.userId, entry);
+    }
+    return [...byUser.values()]
+      .sort((a, b) => b.gamesTogether - a.gamesTogether || b.last - a.last)
+      .slice(0, input.limit)
+      .map(({ userId, gamesTogether, presentation }) => ({ userId, gamesTogether, presentation }));
+  }
+
   upsertPlayerInvite(eventId: string, targetUserId: string, invitedByUserId: string) {
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId);
@@ -590,6 +845,21 @@ export class PrismaEventRepository implements EventRepository {
       });
       if (rsvp && ["CONFIRMED", "WAITLISTED", "ATTENDED"].includes(rsvp.status))
         throw new Error("EVENT_INVITE_ALREADY_JOINED");
+      const previous = await tx.eventPlayerInvite.findUnique({
+        where: { eventId_targetUserId: { eventId, targetUserId } },
+        select: { status: true },
+      });
+      // Notify a new or re-opened invitation only; pressing Invite again on a pending one is silent.
+      if (previous?.status !== "PENDING") {
+        await tx.outboxEvent.create({
+          data: {
+            topic: EVENT_INVITATION_NOTIFY_TOPIC,
+            aggregateType: "Event",
+            aggregateId: eventId,
+            payload: { eventId, userId: targetUserId, invitedByUserId },
+          },
+        });
+      }
       return tx.eventPlayerInvite.upsert({
         where: { eventId_targetUserId: { eventId, targetUserId } },
         create: { eventId, targetUserId, invitedByUserId },
@@ -743,29 +1013,32 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async canViewMemberContent(eventId: string, userId: string): Promise<boolean> {
-    return Boolean(
-      await this.db.event.findFirst({
-        where: {
-          id: eventId,
-          OR: [
-            { createdByUserId: userId },
-            {
-              community: {
-                is: {
-                  memberships: {
-                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                  },
+    return (await this.whistleContexts(userId, [eventId])).length !== 0;
+  }
+
+  whistleContexts(userId: string, ids?: string[], publishedOnly = false) {
+    return this.db.event.findMany({
+      where: {
+        ...(ids ? { id: { in: ids } } : {}),
+        ...(publishedOnly ? { status: "PUBLISHED" } : {}),
+        OR: [
+          { createdByUserId: userId },
+          {
+            community: {
+              is: {
+                memberships: {
+                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
                 },
               },
             },
-            {
-              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
-            },
-          ],
-        },
-        select: { id: true },
-      }),
-    );
+          },
+          {
+            rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+          },
+        ],
+      },
+      select: { id: true, title: true, type: true, status: true },
+    });
   }
 
   listFormations(eventId: string, includeDrafts: boolean) {
@@ -903,6 +1176,8 @@ async function joinEvent(
     where: { eventId_userId: { eventId, userId } },
     select: { status: true },
   });
+  // An organiser-recorded no-show stays until the organiser corrects it; the player cannot rejoin over it.
+  if (existing?.status === "NO_SHOW") throw new Error("EVENT_NOT_ACTIVE");
   if (existing?.status === "CONFIRMED" || existing?.status === "ATTENDED") {
     return { status: "CONFIRMED" };
   }
@@ -916,7 +1191,12 @@ async function joinEvent(
     await tx.eventRsvp.upsert({
       where: { eventId_userId: { eventId, userId } },
       create: { eventId, userId, status: "CONFIRMED" },
-      update: { status: "CONFIRMED", waitlistSequence: null, checkedInAt: null },
+      update: {
+        status: "CONFIRMED",
+        waitlistSequence: null,
+        checkedInAt: null,
+        reconfirmedAt: null,
+      },
     });
     return { status: "CONFIRMED" };
   }
@@ -928,7 +1208,7 @@ async function joinEvent(
   await tx.eventRsvp.upsert({
     where: { eventId_userId: { eventId, userId } },
     create: { eventId, userId, status: "WAITLISTED", waitlistSequence },
-    update: { status: "WAITLISTED", waitlistSequence, checkedInAt: null },
+    update: { status: "WAITLISTED", waitlistSequence, checkedInAt: null, reconfirmedAt: null },
   });
   return { status: "WAITLISTED" };
 }

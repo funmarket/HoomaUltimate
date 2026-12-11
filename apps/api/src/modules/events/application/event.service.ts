@@ -1,3 +1,4 @@
+import { attendanceSummary } from "./attendance-reliability.js";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   type EventCreateInput,
@@ -14,9 +15,15 @@ import { calculateDrivingRoute } from "../../routing/application/calculate-drivi
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { CommunityCoachAuthorizer } from "../../communities/application/community-coach.authorizer.js";
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
+import type { EventPitchBookingReader } from "./event-pitch-booking.reader.js";
 import type { EventPlaceAccess } from "./event-place-access.js";
+import { weeklyOccurrences } from "../domain/event-recurrence.js";
 import { EventError } from "../domain/event-error.js";
-import { eventCheckInOpensAt } from "../domain/event-policy.js";
+import {
+  eventCheckInOpensAt,
+  eventNoShowWindow,
+  eventReconfirmOpensAt,
+} from "../domain/event-policy.js";
 import type {
   EventAccessRecord,
   EventOpenPlayListInput,
@@ -29,6 +36,8 @@ function hasErrorCode(error: unknown, code: string): boolean {
   return (error as { readonly code?: unknown }).code === code;
 }
 
+type ManageFacts = Pick<EventAccessRecord, "createdByUserId" | "type" | "communityId">;
+
 export class EventService {
   constructor(
     private readonly repository: EventRepository,
@@ -36,6 +45,7 @@ export class EventService {
     private readonly places: EventPlaceAccess,
     private readonly pitch?: ApprovedPitchReader,
     private readonly drivingRoutes?: RoutingProvider,
+    private readonly pitchBookings?: EventPitchBookingReader,
   ) {}
 
   listPublic(input: Omit<EventPublicListInput, "from"> & { from?: Date }) {
@@ -68,24 +78,32 @@ export class EventService {
 
   async getVisiblePlay(eventId: string, viewerUserId: string) {
     const access = await this.repository.access(eventId);
-    if (
-      !access ||
-      access.type !== "PLAY" ||
-      !(await this.repository.canAccessPlay(eventId, viewerUserId))
-    ) {
+    if (!access || access.type !== "PLAY") {
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
+    return this.readPlayForViewer(eventId, access.status, viewerUserId);
+  }
+
+  /** A cancelled game stays readable to its own organisers and players (read-only); other states follow Play access. */
+  private async readPlayForViewer(eventId: string, status: string, viewerUserId: string) {
+    if (status === "CANCELLED") {
+      if (!(await this.repository.canViewCancelledPlay(eventId, viewerUserId)))
+        throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      const event = await this.repository.getPublic(eventId, true);
+      if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      return event;
+    }
+    if (!(await this.repository.canAccessPlay(eventId, viewerUserId)))
+      throw new EventError("EVENT_NOT_FOUND", "Event not found");
     return this.getPublic(eventId);
   }
 
   async getVisible(eventId: string, viewerUserId?: string) {
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    if (
-      access.type === "PLAY" &&
-      (!viewerUserId || !(await this.repository.canAccessPlay(eventId, viewerUserId)))
-    ) {
-      throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    if (access.type === "PLAY") {
+      if (!viewerUserId) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+      return this.readPlayForViewer(eventId, access.status, viewerUserId);
     }
     return this.getPublic(eventId);
   }
@@ -177,6 +195,11 @@ export class EventService {
       throw new EventError("EVENT_NOT_FOUND", "Match event not found");
   }
 
+  async attendanceSummaries(userIds: string[]) {
+    const tallies = await this.repository.attendanceTallies(userIds);
+    return new Map(userIds.map((id) => [id, attendanceSummary(tallies.get(id))]));
+  }
+
   listManagedPlayEvents(userId: string) {
     return this.repository.listManagedPlayEvents(userId);
   }
@@ -184,8 +207,13 @@ export class EventService {
   async getMyRsvp(userId: string, eventId: string) {
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    if (access.type === "PLAY" && !(await this.repository.canAccessPlay(eventId, userId))) {
-      throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    if (access.type === "PLAY") {
+      // A cancelled game is readable history for its own people; every action below stays off.
+      const allowed =
+        access.status === "CANCELLED"
+          ? await this.repository.canViewCancelledPlay(eventId, userId)
+          : await this.repository.canAccessPlay(eventId, userId);
+      if (!allowed) throw new EventError("EVENT_NOT_FOUND", "Event not found");
     }
     const rsvp = await this.repository.getRsvp(eventId, userId);
     const isCreator = access.createdByUserId === userId;
@@ -212,10 +240,28 @@ export class EventService {
       else checkInUnavailableReason = "RSVP_NOT_ELIGIBLE";
     }
 
+    const reconfirmOpensAt = eventReconfirmOpensAt(access.startsAt);
+    const canReconfirm =
+      active &&
+      !isCreator &&
+      access.playReconfirmation &&
+      rsvp?.status === "CONFIRMED" &&
+      !rsvp.reconfirmedAt &&
+      now >= reconfirmOpensAt &&
+      now < access.startsAt;
+
     return {
       rsvp,
       actions: {
         isCreator,
+        // The same authority as `getManaged`, so the page needs no separate /manage probe.
+        canManage: await this.canManage(userId, access),
+        reconfirmation: {
+          enabled: access.playReconfirmation,
+          opensAt: reconfirmOpensAt.toISOString(),
+          reconfirmedAt: rsvp?.reconfirmedAt?.toISOString() ?? null,
+          canReconfirm,
+        },
         canJoin,
         canCancelRsvp,
         canCheckIn,
@@ -224,6 +270,26 @@ export class EventService {
         checkInUnavailableReason,
       },
     };
+  }
+
+  /** Optional reconfirmation: a confirmed player says they are still coming. No consequence if unused. */
+  async reconfirm(userId: string, eventId: string): Promise<{ reconfirmedAt: string }> {
+    const { rsvp, actions } = await this.getMyRsvp(userId, eventId);
+    if (!actions.reconfirmation.canReconfirm) {
+      if (rsvp?.reconfirmedAt) return { reconfirmedAt: rsvp.reconfirmedAt.toISOString() };
+      throw new EventError(
+        "EVENT_RECONFIRMATION_UNAVAILABLE",
+        "Reconfirmation is not available for this game right now",
+      );
+    }
+    const outcome = await this.repository.reconfirm(eventId, userId);
+    if (outcome === "NOT_CONFIRMED")
+      throw new EventError(
+        "EVENT_RECONFIRMATION_UNAVAILABLE",
+        "Only a confirmed player can reconfirm",
+      );
+    const refreshed = await this.repository.getRsvp(eventId, userId);
+    return { reconfirmedAt: (refreshed?.reconfirmedAt ?? new Date()).toISOString() };
   }
 
   async requireMemberContent(userId: string, eventId: string): Promise<void> {
@@ -242,15 +308,26 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
-      if (!input.communityId) throw new EventError("COMMUNITY_REQUIRED", "Community is required");
-      await this.communities.requireCoach(input.communityId, userId);
+      if (input.communityId) {
+        await this.communities.requireCoach(input.communityId, userId);
+      } else if (!input.pitchBookingId) {
+        // A game without a community exists only on the organiser's own confirmed reservation.
+        throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+      }
       if (input.placeId) {
         if (!this.pitch) {
           throw new EventError("PLACE_REQUIRED", "Pitch validation is unavailable for this game");
         }
         await this.pitch.getApproved(input.placeId);
       }
+      if (input.pitchBookingId) await this.requirePlayableBooking(userId, input);
     } else {
+      if (input.pitchBookingId) {
+        throw new EventError(
+          "PITCH_BOOKING_MISMATCH",
+          "Only a Play game can be opened from a pitch reservation",
+        );
+      }
       if (!input.placeId) throw new EventError("PLACE_REQUIRED", "Approved Place is required");
       await this.places.getPublic(input.placeId);
       if (
@@ -269,7 +346,49 @@ export class EventService {
         "Paid RSVP will be enabled by the Payments slice",
       );
     }
-    return this.repository.create(userId, input);
+    try {
+      if (input.repeatWeeks > 0) {
+        const startsAt = new Date(input.startsAt);
+        const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+        return await this.repository.createWeekly(
+          userId,
+          input,
+          weeklyOccurrences(startsAt, endsAt, input.timezone, input.repeatWeeks),
+        );
+      }
+      return await this.repository.create(userId, input);
+    } catch (error) {
+      if (input.pitchBookingId && hasErrorCode(error, "P2002")) {
+        throw new EventError(
+          "PITCH_BOOKING_ALREADY_OPEN",
+          "This reservation already has a game open for players",
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async requirePlayableBooking(userId: string, input: EventCreateInput): Promise<void> {
+    const booking = this.pitchBookings
+      ? await this.pitchBookings.getPlayableBooking(input.pitchBookingId as string, userId)
+      : null;
+    if (!booking) {
+      throw new EventError(
+        "PITCH_BOOKING_NOT_PLAYABLE",
+        "Only your own confirmed, upcoming reservation can be opened for players",
+      );
+    }
+    const endsAt = input.endsAt ? new Date(input.endsAt).getTime() : null;
+    if (
+      input.placeId !== booking.placeId ||
+      new Date(input.startsAt).getTime() !== booking.startsAt.getTime() ||
+      (endsAt !== null && endsAt !== booking.endsAt.getTime())
+    ) {
+      throw new EventError(
+        "PITCH_BOOKING_MISMATCH",
+        "The game must use the reserved pitch and time",
+      );
+    }
   }
 
   async update(userId: string, eventId: string, input: EventUpdateInput) {
@@ -417,6 +536,49 @@ export class EventService {
         throw new EventError("EVENT_INVITE_ALREADY_JOINED", "This player is already in the event");
       throw error;
     }
+  }
+
+  /** The organiser's earlier players who can still be invited to this game (never auto-enrolled). */
+  async previousPlayersForInvite(userId: string, eventId: string) {
+    const access = await this.requireInvitableGame(userId, eventId);
+    return {
+      players: await this.repository.previousPlayersForInvite({
+        eventId,
+        organiserUserId: userId,
+        communityId: access.communityId,
+        limit: 40,
+      }),
+    };
+  }
+
+  /** Sends the canonical Event invitation to a player from the organiser's earlier games. */
+  async invitePreviousPlayer(userId: string, eventId: string, targetUserId: string) {
+    const access = await this.requireInvitableGame(userId, eventId);
+    const [eligible] = await this.repository.previousPlayersForInvite({
+      eventId,
+      organiserUserId: userId,
+      communityId: access.communityId,
+      targetUserId,
+      limit: 1,
+    });
+    if (!eligible) {
+      throw new EventError(
+        "EVENT_INVITE_NOT_ELIGIBLE",
+        "This player did not play your earlier games or is already in or invited to this one",
+      );
+    }
+    return this.invitePlayer(userId, eventId, targetUserId);
+  }
+
+  private async requireInvitableGame(userId: string, eventId: string) {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "PLAY" || access.status !== "PUBLISHED") {
+      throw new EventError(
+        "EVENT_INVITE_NOT_AVAILABLE",
+        "Only an active Play event can invite players",
+      );
+    }
+    return access;
   }
 
   incomingPlayerInvites(userId: string) {
@@ -573,7 +735,67 @@ export class EventService {
     return message;
   }
 
-  private async canManage(userId: string, access: EventAccessRecord): Promise<boolean> {
+  /** Organiser view of who came: the roster with attendance state and the no-show reporting window. */
+  async attendance(userId: string, eventId: string) {
+    const access = await this.requireNoShowManage(userId, eventId);
+    const window = eventNoShowWindow(access.startsAt, access.endsAt);
+    const now = new Date();
+    return {
+      window: {
+        opensAt: window.opensAt.toISOString(),
+        closesAt: window.closesAt.toISOString(),
+        open: now >= window.opensAt && now <= window.closesAt,
+      },
+      players: await this.repository.attendanceRoster(eventId),
+    };
+  }
+
+  /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */
+  async markNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNoShowWindowOpen(access);
+    const outcome = await this.repository.markNoShow(eventId, targetUserId);
+    if (outcome === "ATTENDED")
+      throw new EventError("RSVP_ALREADY_ATTENDED", "An attended player cannot be a no-show");
+    if (outcome === "NOT_ELIGIBLE")
+      throw new EventError(
+        "EVENT_NO_SHOW_NOT_ELIGIBLE",
+        "Only a confirmed player can be recorded as a no-show",
+      );
+  }
+
+  /** Corrects a mistaken no-show within the same reporting window. */
+  async clearNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNoShowWindowOpen(access);
+    const outcome = await this.repository.clearNoShow(eventId, targetUserId);
+    if (outcome === "NOT_MARKED")
+      throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "This player is not marked as a no-show");
+  }
+
+  private async requireNoShowManage(userId: string, eventId: string) {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "PLAY" || access.status === "CANCELLED")
+      throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "Attendance applies to played Play games");
+    return access;
+  }
+
+  private requireNoShowWindowOpen(access: EventAccessRecord): void {
+    const window = eventNoShowWindow(access.startsAt, access.endsAt);
+    const now = new Date();
+    if (now < window.opensAt || now > window.closesAt)
+      throw new EventError(
+        "EVENT_NO_SHOW_WINDOW_CLOSED",
+        "No-shows can be recorded from the end of the game until 24 hours later",
+      );
+  }
+
+  /** The one manage rule (creator, or a Play game's community coach), offered to Event sharing. */
+  canManageGame(userId: string, access: ManageFacts): Promise<boolean> {
+    return this.canManage(userId, access);
+  }
+
+  private async canManage(userId: string, access: ManageFacts): Promise<boolean> {
     if (access.createdByUserId === userId) return true;
     if (access.type !== "PLAY" || !access.communityId) return false;
     try {

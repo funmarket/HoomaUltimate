@@ -168,7 +168,10 @@ test("Athletes Calendar Add plan submits without unmounting the Calendar", async
     assert.equal(title.value, "Evening training");
 
     fireEvent.click(view.getByRole("button", { name: "Add meeting point" }));
-    const useLocation = await view.findByRole("button", { name: "Use current location" });
+    const useLocation = (await view.findByRole("button", {
+      name: "Use current location",
+    })) as HTMLButtonElement;
+    await waitFor(() => assert.equal(useLocation.disabled, false));
     fireEvent.click(useLocation);
     assert.equal(requestedLocationOptions?.maximumAge, 0);
     const deliver = deliverPosition;

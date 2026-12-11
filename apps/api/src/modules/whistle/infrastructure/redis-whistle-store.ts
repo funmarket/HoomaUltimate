@@ -40,14 +40,13 @@ export class RedisWhistleStore implements WhistleTransientStore {
     }
   }
 
-  async putBody(whistleId: string, body: string, expiresInMilliseconds: number): Promise<void> {
-    const ttl = Math.max(1, Math.floor(expiresInMilliseconds));
+  async putBody(whistleId: string, body: string, expiresAt: Date): Promise<void> {
     const result = await this.command([
       "SET",
       this.bodyKey(whistleId),
       body,
-      "PX",
-      String(ttl),
+      "PXAT",
+      String(expiresAt.getTime()),
       "NX",
     ]);
     if (result !== "OK") {
@@ -76,6 +75,35 @@ export class RedisWhistleStore implements WhistleTransientStore {
       bodies.set(whistleIds[index]!, body);
     }
     return bodies;
+  }
+
+  async extendBodies(whistleIds: readonly string[], expiresAt: Date): Promise<readonly string[]> {
+    if (!whistleIds.length) return [];
+    const extended = await this.command([
+      "EVAL",
+      `local live = {}
+       for i, key in ipairs(KEYS) do
+         if redis.call("EXISTS", key) == 1 then
+           redis.call("PEXPIREAT", key, ARGV[1], "GT")
+           live[#live + 1] = i
+         end
+       end
+       return live`,
+      String(whistleIds.length),
+      ...whistleIds.map((id) => this.bodyKey(id)),
+      String(expiresAt.getTime()),
+    ]);
+    if (!Array.isArray(extended)) {
+      throw new AppError(503, "WHISTLE_REDIS_PROTOCOL", "Invalid Whistle expiry response");
+    }
+    return extended.map((index) => {
+      const id =
+        typeof index === "number" && Number.isInteger(index) ? whistleIds[index - 1] : undefined;
+      if (!id) {
+        throw new AppError(503, "WHISTLE_REDIS_PROTOCOL", "Invalid Whistle expiry response");
+      }
+      return id;
+    });
   }
 
   async deleteBody(whistleId: string): Promise<void> {
