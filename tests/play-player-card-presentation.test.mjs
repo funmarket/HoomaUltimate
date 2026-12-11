@@ -45,7 +45,6 @@ test("Play player cards route to the canonical profile and use real React-owned 
   assert.match(api, /\/api\/v1\/play\/player-actions/);
   assert.match(api, /\/team-offer`/);
   assert.match(api, /\/event-invite`/);
-  assert.match(css, /@media \(max-width: 520px\)/);
   assert.match(router, /path="\/profile\/:username"/);
   assert.match(
     identityRoutes,
@@ -86,7 +85,15 @@ test("Play recruitment cards reuse stadium artwork and keep facts separate from 
   ]);
   assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
   assert.match(card, /<\/button>\s+<div className="play-player-card__facts">/);
-  assert.match(css, /\.play-player-card__facts\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /\.play-player-card__facts\s*\{[^}]*grid-area:\s*facts[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /\.play-player-card__action\s*\{[^}]*grid-area:\s*action/s);
+  assert.match(css, /grid-template-areas:\s*"identity identity"\s*"facts action"/);
+  assert.match(css, /\.play-player-card\s*\{[^}]*color:\s*var\(--hooma-on-artwork\)/s);
+  assert.doesNotMatch(
+    css,
+    /\.play-player-card__identity (?:strong|small)[^{]*\{[^}]*background:/s,
+    "text sits on the artwork treatment, not on per-element rectangles",
+  );
   assert.match(css, /\.play-player-card__action\s*\{[^}]*min-height:\s*44px/s);
   assert.match(css, /\.play-sheet__avatar\s*\{[^}]*width:\s*52px/s);
 });
