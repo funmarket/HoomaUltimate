@@ -48,10 +48,15 @@ test("Ride and visibility sections load and retry independently without replacin
   };
   const visibility = {
     showDriverStatusOnPublicProfile: false,
-    showDriverVehicleOnPublicProfile: false,
+    showDriverVehicleOnPublicProfile: true,
+    showPitchOwnershipOnPublicProfile: true,
   };
+  const savedVisibility: unknown[] = [];
   const profileApiBase = {
-    updateVisibility: async (value: typeof visibility) => value,
+    updateVisibility: async (value: Partial<typeof visibility>) => {
+      savedVisibility.push(value);
+      return { ...visibility, ...value };
+    },
   };
   const rideApiBase = {
     saveDriverProfile: async () => vehicle,
@@ -94,6 +99,14 @@ test("Ride and visibility sections load and retry independently without replacin
       ),
     );
     assert.equal(rideCalls, 2);
+    fireEvent.click(first.getByLabelText("Show my Ride Driver status"));
+    await first.findByText("Public Profile visibility saved.");
+    assert.deepEqual(savedVisibility, [
+      {
+        showDriverStatusOnPublicProfile: true,
+        showDriverVehicleOnPublicProfile: true,
+      },
+    ]);
     cleanup();
 
     let visibilityCalls = 0;

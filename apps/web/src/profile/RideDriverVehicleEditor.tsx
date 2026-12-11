@@ -146,9 +146,23 @@ export function RideDriverVehicleEditor({
     }
   }
 
-  async function toggleVisibility(key: keyof ProfileVisibility, checked: boolean) {
+  async function toggleVisibility(
+    key: "showDriverStatusOnPublicProfile" | "showDriverVehicleOnPublicProfile",
+    checked: boolean,
+  ) {
     if (!visibility) return;
-    const next = { [key]: checked };
+    // Include both Ride fields for compatibility with the previous API's defaulted parser,
+    // while excluding preferences owned by other independently saved Profile sections.
+    const next = {
+      showDriverStatusOnPublicProfile:
+        key === "showDriverStatusOnPublicProfile"
+          ? checked
+          : visibility.showDriverStatusOnPublicProfile,
+      showDriverVehicleOnPublicProfile:
+        key === "showDriverVehicleOnPublicProfile"
+          ? checked
+          : visibility.showDriverVehicleOnPublicProfile,
+    };
     setSavingVisibility(true);
     setError("");
     setStatus("");
