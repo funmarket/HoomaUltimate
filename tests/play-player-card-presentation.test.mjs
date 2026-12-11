@@ -78,3 +78,15 @@ test("Play controls, player cards, and formation chrome use the same palette in 
   );
   assert.match(formation, /\.formation-pitch--stadium\s*\{[^}]*#010201/s);
 });
+
+test("Play recruitment cards reuse stadium artwork and keep facts separate from the action", async () => {
+  const [card, css] = await Promise.all([
+    read("packages/frontend/src/events/PlayPlayerCard.tsx"),
+    read("packages/frontend/src/events/play-player-listing.css"),
+  ]);
+  assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
+  assert.match(card, /<\/button>\s+<div className="play-player-card__facts">/);
+  assert.match(css, /\.play-player-card__facts\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /\.play-player-card__action\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(css, /\.play-sheet__avatar\s*\{[^}]*width:\s*52px/s);
+});
