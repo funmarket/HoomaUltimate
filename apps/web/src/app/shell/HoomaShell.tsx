@@ -1,10 +1,17 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { HoomaAccountHeader, HoomaBottomNav, PRIMARY_NAV_ITEMS } from "@hooma/ui";
+import {
+  HoomaAccountHeader,
+  HoomaBottomNav,
+  PRIMARY_NAV_ITEMS,
+  useHoomaTranslation,
+} from "@hooma/ui";
 import {
   clearInteractionNoticeState,
   readInteractionNotice,
   resolveCanonicalUserPhotoUrl,
+  useAccountInterfaceLanguage,
   useHoomaFrontend,
+  useInterfaceLanguageControl,
 } from "@hooma/frontend";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../../account/AccountProvider";
@@ -33,6 +40,9 @@ export function HoomaShell({
   const [interactionNotice, setInteractionNotice] = useState("");
   const [signOutError, setSignOutError] = useState("");
   const [chromeHidden, setChromeHidden] = useState(false);
+  const { t } = useHoomaTranslation("common");
+  useAccountInterfaceLanguage(me);
+  const languageControl = useInterfaceLanguageControl(Boolean(me));
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
@@ -100,7 +110,7 @@ export function HoomaShell({
       // A failed response does not prove the server kept the session (the request may have
       // committed before the response was lost). Reset local account state only on a
       // confirmed logout, and let the person retry.
-      setSignOutError("We couldn't confirm your sign-out. Please try again.");
+      setSignOutError(t("account.signOutFailed"));
       return;
     }
     endSession();
@@ -142,6 +152,7 @@ export function HoomaShell({
         loading={loading}
         sections={accountSections}
         identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
+        language={languageControl}
         notificationControl={
           <UserNotificationControl
             key={me?.id ?? "anonymous"}

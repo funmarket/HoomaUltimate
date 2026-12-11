@@ -3,6 +3,7 @@ import { Router, raw } from "express";
 import type { ApiConfig } from "@hooma/config";
 import { profilePresentationUpdateSchema } from "@hooma/contracts";
 import { webCredentialAttachSchema } from "@hooma/contracts/auth-linking";
+import { interfaceLanguageUpdateSchema } from "@hooma/contracts/interface-language";
 import { profileUpdateSchema } from "@hooma/contracts/profile";
 import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -42,6 +43,21 @@ export function createIdentityMemberRouter(
     asyncHandler(async (request, response) => {
       const auth = getAuth(request);
       response.json(await service.me(auth.userId, auth.transports));
+    }),
+  );
+
+  router.put(
+    "/me/interface-language",
+    asyncHandler(async (request, response) => {
+      const auth = getAuth(request);
+      response
+        .set("cache-control", "private, no-store")
+        .json(
+          await service.updateInterfaceLanguage(
+            auth.userId,
+            interfaceLanguageUpdateSchema.parse(request.body),
+          ),
+        );
     }),
   );
 

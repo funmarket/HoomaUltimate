@@ -111,3 +111,4 @@ export * from "./user-photo";
 export { DeviceLocationPermissionControl } from "./maps/device/DeviceLocationPermissionControl";
 
 export * from "./pitch/owner-profile-api";
+export * from "./interface-language";

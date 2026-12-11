@@ -1,51 +1,29 @@
+import type { PageBannerLocale } from "@hooma/contracts/page-banner";
 import {
-  PAGE_BANNER_FALLBACK_LOCALE,
-  PAGE_BANNER_LOCALES,
-  type PageBannerLocale,
-} from "@hooma/contracts/page-banner";
+  detectInterfaceLanguage,
+  matchInterfaceLanguage,
+  resolveInitialInterfaceLanguage,
+  type InterfaceLanguageHintSource,
+} from "@hooma/ui";
 
 /**
- * INTERIM (temporary): picks the banner language from the Telegram user's `language_code`, then
- * the browser's `navigator.languages`, else English. It is replaced by the saved language choice
- * from the avatar-menu Language row when the interface translation milestone lands.
+ * The PageBanner language is the interface language. These names stay for existing callers; the
+ * matching and detection now live in the shared localization module in `@hooma/ui`.
+ *
+ * Telegram `language_code`, then the browser's languages, else English: used only while a person
+ * has not explicitly chosen a language (avatar menu → Language).
  */
 export function matchPageBannerLocale(
   tags: readonly (string | null | undefined)[],
 ): PageBannerLocale {
-  for (const raw of tags) {
-    const tag = raw?.trim().toLowerCase();
-    if (!tag) continue;
-    const [language, region] = tag.split(/[-_]/);
-    // Portuguese has one set: pt-BR. Any other language matches by its primary subtag.
-    if (language === "pt") return "pt-BR";
-    const exact = PAGE_BANNER_LOCALES.find(
-      (locale) => locale.toLowerCase() === (region ? `${language}-${region}` : language),
-    );
-    if (exact) return exact;
-    const primary = PAGE_BANNER_LOCALES.find((locale) => locale === language);
-    if (primary) return primary;
-  }
-  return PAGE_BANNER_FALLBACK_LOCALE;
+  return matchInterfaceLanguage(tags);
 }
 
-type LocaleSource = {
-  readonly Telegram?: {
-    readonly WebApp?: {
-      readonly initDataUnsafe?: { readonly user?: { readonly language_code?: string } };
-    };
-  };
-  readonly navigator?: { readonly languages?: readonly string[]; readonly language?: string };
-};
+export function detectPageBannerLocale(source?: InterfaceLanguageHintSource): PageBannerLocale {
+  return detectInterfaceLanguage(source);
+}
 
-export function detectPageBannerLocale(
-  source: LocaleSource | undefined = typeof window === "undefined"
-    ? undefined
-    : (window as unknown as LocaleSource),
-): PageBannerLocale {
-  if (!source) return PAGE_BANNER_FALLBACK_LOCALE;
-  const telegram = source.Telegram?.WebApp?.initDataUnsafe?.user?.language_code;
-  const browser = source.navigator?.languages?.length
-    ? source.navigator.languages
-    : [source.navigator?.language];
-  return matchPageBannerLocale([telegram, ...browser]);
+/** The banner language a session opens with: this device's explicit choice, else the hints. */
+export function initialPageBannerLocale(): PageBannerLocale {
+  return resolveInitialInterfaceLanguage();
 }

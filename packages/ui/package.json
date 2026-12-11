@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "react": "19.1.1"
+    "i18next": "27.2.12",
+    "react": "19.1.1",
+    "react-i18next": "18.0.3"
   },
   "devDependencies": {
     "@types/react": "19.1.12",
@@ -23,6 +25,7 @@
     },
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
-    "./controls.css": "./src/appearance/controls.css"
+    "./controls.css": "./src/appearance/controls.css",
+    "./text-direction.css": "./src/i18n/text-direction.css"
   }
 }

@@ -147,6 +147,10 @@
     "./team-games": {
       "types": "./src/team-games.ts",
       "default": "./dist/team-games.js"
+    },
+    "./interface-language": {
+      "types": "./src/interface-language.ts",
+      "default": "./dist/interface-language.js"
     }
   }
 }

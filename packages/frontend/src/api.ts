@@ -1,3 +1,7 @@
+import type {
+  InterfaceLanguageResponse,
+  InterfaceLanguageUpdateInput,
+} from "@hooma/contracts/interface-language";
 import {
   legacyNotificationInboxView,
   notificationInboxClientView,
@@ -345,6 +349,11 @@ export function createHoomaApi(transport: HoomaTransport) {
     updatePresentation: (input: ProfilePresentationUpdateInput) =>
       request<MeResponse>(transport, "/api/v1/me/presentation", {
         method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    updateInterfaceLanguage: (input: InterfaceLanguageUpdateInput) =>
+      request<InterfaceLanguageResponse>(transport, "/api/v1/me/interface-language", {
+        method: "PUT",
         body: JSON.stringify(input),
       }),
   };

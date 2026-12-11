@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useHoomaTranslation } from "../i18n/instance.js";
 
 export type HoomaNowUrgency =
   | "LIVE_NOW"
@@ -34,15 +35,15 @@ export interface HoomaNowFeedProps {
 }
 
 const urgencyPresentation: Readonly<
-  Record<HoomaNowUrgency, { label: string; tone: "green" | "orange" | "gold" }>
+  Record<HoomaNowUrgency, { tone: "green" | "orange" | "gold" }>
 > = {
-  LIVE_NOW: { label: "LIVE NOW", tone: "green" },
-  JUST_STARTED: { label: "JUST STARTED", tone: "green" },
-  ACTIVE: { label: "ACTIVE", tone: "green" },
-  STARTING_SOON: { label: "STARTING SOON", tone: "gold" },
-  ENDING_SOON: { label: "ENDING SOON", tone: "orange" },
-  FINAL_MINUTES: { label: "FINAL MINUTES", tone: "orange" },
-  UPCOMING: { label: "UPCOMING", tone: "gold" },
+  LIVE_NOW: { tone: "green" },
+  JUST_STARTED: { tone: "green" },
+  ACTIVE: { tone: "green" },
+  STARTING_SOON: { tone: "gold" },
+  ENDING_SOON: { tone: "orange" },
+  FINAL_MINUTES: { tone: "orange" },
+  UPCOMING: { tone: "gold" },
 };
 
 function contextLabel(item: HoomaNowFeedItem): string | null {
@@ -68,7 +69,7 @@ function FeedCardBody({
   readonly item: HoomaNowFeedItem;
   readonly action: ReactNode;
 }) {
-  const presentation = urgencyPresentation[item.urgency];
+  const { t } = useHoomaTranslation("home");
   const place = contextLabel(item);
   const time = timeLabel(item);
 
@@ -80,7 +81,7 @@ function FeedCardBody({
         </span>
         <span className="hooma-now-card__status">
           <span className="hooma-now-card__dot" aria-hidden="true" />
-          {presentation.label}
+          {t(`feed.urgency.${item.urgency}`)}
         </span>
       </span>
       <h3 className="hooma-now-card__title">{item.title}</h3>
@@ -103,6 +104,7 @@ function FeedCardBody({
 }
 
 export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
+  const { t } = useHoomaTranslation("home");
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
   return (
@@ -124,7 +126,9 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
                       aria-expanded={expanded}
                       onClick={() => setExpandedItemId(expanded ? null : item.id)}
                     >
-                      {expanded ? "Hide details" : (item.actionLabel ?? "View activity")}
+                      {expanded
+                        ? t("feed.hideDetails")
+                        : (item.actionLabel ?? t("feed.viewActivity"))}
                     </button>
                   }
                 />
@@ -154,7 +158,9 @@ export function HoomaNowFeed({ items }: HoomaNowFeedProps) {
             <FeedCardBody
               item={item}
               action={
-                <span className="hooma-now-card__cta">{item.actionLabel ?? "Open activity ↗"}</span>
+                <span className="hooma-now-card__cta">
+                  {item.actionLabel ?? t("feed.openActivity")}
+                </span>
               }
             />
           </a>

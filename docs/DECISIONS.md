@@ -822,3 +822,11 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 ### Profile Pitch section reuses canonical venue ownership
 
 Profile's optional Pitch Owner presentation reuses Place business/contact data and active verified PlaceOwnership with approved Pitch capability. A separate business-profile table would duplicate those records and require synchronization, so the Profile section hands editing to the existing Pitch listing editor. Identity owns private-by-default public disclosure and accepts field-scoped preference patches; Pitch composes the narrow owning-domain readers. No Partner permissions are introduced. Existing Pitch/Places photo processing, delivery, replacement and cleanup remain authoritative; this slice creates no media objects.
+
+## ADR-085 — One shared interface-language module on i18next
+
+**Decision (11 December 2026):** HOOMA's interface translation uses one module in `packages/ui/src/i18n`, built on `i18next` + `react-i18next`, shared by Web and Telegram (one application). It owns the seven-language list, Telegram/browser detection, this device's explicit choice, lazily loaded catalogs (one chunk per language and namespace, English bundled as fallback) and the Arabic text-direction rule. `@hooma/frontend` owns the account save (Identity's `User.interfaceLanguage`) and drives the existing PageBanner locale hook from the same language. The PageBanner interim detection now delegates to this module. Arabic sets `lang="ar"` and a text-direction marker on the document, never `dir="rtl"`: paragraphs take their own direction (`unicode-bidi: plaintext`) so layout, menus and artwork stay unmirrored.
+
+**Reason:** a small hand-written dictionary would also work, but i18next brings plural rules for all seven languages (Arabic has six forms), interpolation, namespaced lazy loading and missing-key fallback, which HOOMA would otherwise reimplement screen by screen. It adds about 19 kB gzipped to the main bundle; catalogs load only for the chosen language.
+
+**Migration compatibility:** one additive nullable column (`User.interfaceLanguage`); existing rows stay null and keep detection. Old clients ignore the field. Hosted application requires separate authorization.

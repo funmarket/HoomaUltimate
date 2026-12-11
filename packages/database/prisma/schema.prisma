@@ -399,6 +399,8 @@ model User {
   id                            String                         @id @default(cuid())
   createdAt                     DateTime                       @default(now())
   updatedAt                     DateTime                       @updatedAt
+  /// The account's explicit interface-language choice (en, ar, fr, it, es, pt-BR, de); null until chosen.
+  interfaceLanguage             String?
   identities                    ProfileIdentity[]              @default([])
   presentation                  UserPresentation?
   playerProfile                 PlayerProfile?

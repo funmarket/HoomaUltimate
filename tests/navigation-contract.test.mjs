@@ -71,7 +71,7 @@ test("Home gateway cards expose visible labels and disable unavailable destinati
     readFile("packages/ui/src/index.tsx", "utf8"),
   ]);
   assert.match(grid, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(grid, />Quick actions<\/p>/);
+  assert.match(grid, />\{t\("quickActions"\)\}<\/p>/);
   assert.match(grid, /home-gateway-card__title/);
   assert.match(grid, /home-gateway-card__subtitle/);
   assert.match(grid, /object-fit: contain/);

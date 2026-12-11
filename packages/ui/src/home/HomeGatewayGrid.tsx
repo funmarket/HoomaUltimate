@@ -1,5 +1,6 @@
 import { HomeGatewayCard } from "./HomeGatewayCard.js";
 import { HOME_GATEWAYS } from "./home-gateways.js";
+import { useHoomaTranslation } from "../i18n/instance.js";
 
 export interface HomeGatewayGridProps {
   readonly onNavigate?: (href: string) => void;
@@ -91,11 +92,12 @@ const HOME_GATEWAY_STYLES = `
 `;
 
 export function HomeGatewayGrid({ onNavigate }: HomeGatewayGridProps) {
+  const { t } = useHoomaTranslation("home");
   return (
     <>
       <style>{HOME_GATEWAY_STYLES}</style>
-      <p className="home-gateway-section-label">Quick actions</p>
-      <div className="home-gateway-grid" aria-label="HOOMA features">
+      <p className="home-gateway-section-label">{t("quickActions")}</p>
+      <div className="home-gateway-grid" aria-label={t("featuresLabel")}>
         {HOME_GATEWAYS.map((item) => (
           <HomeGatewayCard item={item} {...(onNavigate ? { onNavigate } : {})} key={item.id} />
         ))}

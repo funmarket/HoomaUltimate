@@ -223,6 +223,8 @@ Typed fixtures/builders and disposable infrastructure helpers for real tests.
 
 Platform-neutral components, tokens, and governed shared assets. No feature business state.
 
+The shared interface-language module lives under `packages/ui/src/i18n` (language list, detection, device choice, lazy catalogs per language and namespace, Arabic text direction). Screens translate through `useHoomaTranslation`; `@hooma/frontend` saves a signed-in choice through Identity and keeps the PageBanner locale on the same language.
+
 Shared appearance palette roles and control/surface styles live under `packages/ui/src/appearance`.
 The canonical Web bootstrap owns stored preference, first paint and browser chrome;
 Settings calls the same controller rather than resolving a second palette. Existing dark/light
