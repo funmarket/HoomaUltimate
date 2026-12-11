@@ -1,3 +1,4 @@
+import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
@@ -126,6 +127,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     createFundraisingPublicRouter(container.fundraisingService, container.fundraisingMediaService),
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
+  router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
   router.use("/rides", createRidePublicRouter(container.rideService));
   router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));
   router.use(

@@ -1,5 +1,6 @@
 import type {
   ProfileVisibility,
+  ProfileVisibilityUpdate,
   ProfileIdentity,
   ProfileResponse,
   ProfileUpdateInput,
@@ -33,7 +34,7 @@ export function createProfileApi(transport: HoomaTransport) {
   return {
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
     visibility: () => request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility"),
-    updateVisibility: (input: ProfileVisibility) =>
+    updateVisibility: (input: ProfileVisibilityUpdate) =>
       request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility", {
         method: "PATCH",
         body: JSON.stringify(input),

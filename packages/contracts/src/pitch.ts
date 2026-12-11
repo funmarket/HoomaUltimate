@@ -10,3 +10,16 @@ export * from "./pitch/watches.js";
 export * from "./pitch/events.js";
 export * from "./pitch/shares.js";
 export * from "./pitch/share-targets.js";
+
+/** Verified ownership presentation, projected from canonical Places; never grants management authority. */
+export interface PitchOwnerProfile {
+  readonly places: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly address: string;
+    readonly phone: string | null;
+    readonly email: string | null;
+    readonly websiteUrl: string | null;
+  }[];
+  readonly nextCursor: string | null;
+}

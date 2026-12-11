@@ -816,3 +816,7 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 **Deletion obligation:** no canonical account-deletion workflow exists yet. The accepted cascading User FK must be integrated with future Lifecycle deletion so Ride profile media receives durable cleanup before the FK removes its reference. This decision does not create an account-deletion subsystem.
 
 **Reason:** allow a driver to reuse current vehicle details without overwriting historical Ride offer facts or bypassing domain-owned authorization and shared media lifecycle.
+
+### Profile Pitch section reuses canonical venue ownership
+
+Profile's optional Pitch Owner presentation reuses Place business/contact data and active verified PlaceOwnership with approved Pitch capability. A separate business-profile table would duplicate those records and require synchronization, so the Profile section hands editing to the existing Pitch listing editor. Identity owns private-by-default public disclosure and accepts field-scoped preference patches; Pitch composes the narrow owning-domain readers. No Partner permissions are introduced. Existing Pitch/Places photo processing, delivery, replacement and cleanup remain authoritative; this slice creates no media objects.

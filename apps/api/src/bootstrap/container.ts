@@ -1,3 +1,6 @@
+import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
+import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
+import { PitchOwnerProfileService } from "../modules/pitch/application/pitch-owner-profile.service.js";
 import { createRideEligibility } from "@hooma/database";
 import { createTeamRoomWhistleAccess } from "../modules/teams/http/team-room-whistle.access.js";
 import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
@@ -308,6 +311,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const pitchRepository = new PrismaPitchRepository(database, new PrismaAuditWriter(database));
   const approvedPitchReader = new ApprovedPitchReader(pitchRepository);
   const pitchSuggestionService = new PitchSuggestionService(pitchRepository, placeImageResolver);
+  const pitchOwnerProfileService = new PitchOwnerProfileService(
+    new PrismaVerifiedOwnedPlacesReader(database),
+    new PrismaPublicPitchVisibilityReader(database),
+  );
   const pitchOwnerService = new PitchOwnerService(
     pitchRepository,
     placeService,
@@ -731,6 +738,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     pitchSuggestionService,
     pitchOwnerService,
+    pitchOwnerProfileService,
     pitchResourceService,
     pitchScheduleService,
     pitchRateService,

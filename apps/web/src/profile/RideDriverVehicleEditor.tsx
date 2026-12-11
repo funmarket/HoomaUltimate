@@ -148,7 +148,7 @@ export function RideDriverVehicleEditor({
 
   async function toggleVisibility(key: keyof ProfileVisibility, checked: boolean) {
     if (!visibility) return;
-    const next = { ...visibility, [key]: checked };
+    const next = { [key]: checked };
     setSavingVisibility(true);
     setError("");
     setStatus("");
