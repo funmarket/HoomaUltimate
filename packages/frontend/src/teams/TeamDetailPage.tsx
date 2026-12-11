@@ -2,7 +2,7 @@ import { TeamGamesPanel } from "./TeamGamesPanel";
 import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useEffect, useMemo, useState } from "react";
-import { TeamBadge, TeamBanner } from "@hooma/ui";
+import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import type { ManagedTeam, TeamControlDetail } from "../api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
@@ -78,15 +78,30 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
             <span className="eyebrow">TEAM PROFILE</span>
             <h1>{team.name}</h1>
             <p>{team.motto || "Ready for the next challenge."}</p>
-            <small>{[team.houma, team.city].filter(Boolean).join(" · ") || "Location TBA"}</small>
+            {team.city || team.houma ? (
+              <ul className="team-profile-places">
+                {team.city ? (
+                  <li>
+                    <TeamPinIcon />
+                    <span>{team.city}</span>
+                  </li>
+                ) : null}
+                {team.houma ? (
+                  <li>
+                    <TeamPeopleIcon />
+                    <span>{team.houma}</span>
+                  </li>
+                ) : null}
+              </ul>
+            ) : null}
           </div>
           <div className="team-profile-actions">
             {canManage ? (
-              <a className="button" href="/teams/control">
+              <a className="team-profile-action is-primary" href="/teams/control">
                 Coach Control Room
               </a>
             ) : null}
-            <a className="button secondary" href="/teams">
+            <a className="team-profile-action" href="/teams">
               Back to Teams
             </a>
           </div>

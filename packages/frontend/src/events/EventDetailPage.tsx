@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -112,15 +112,14 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  const participationRequest = useRef(0);
+
   useEffect(() => {
+    // A previous event's management authority must never carry over to this one.
+    setCanManage(false);
+    setActions(null);
     void reloadEvent();
     void reloadParticipation();
-    void eventApi
-      .manage(eventId)
-      .then(() => setCanManage(true))
-      .catch((reason) => {
-        if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
-      });
   }, [eventApi, eventId, playApi, protectedError]);
 
   async function reloadEvent() {
@@ -147,17 +146,23 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
 
   async function reloadParticipation() {
     setParticipationLoading(true);
+    const request = ++participationRequest.current;
     try {
       const result = await eventApi.myRsvp(eventId);
+      if (request !== participationRequest.current) return;
       setRsvp(activeRsvp(result.rsvp?.status));
       setActions(result.actions);
+      setCanManage(result.actions.canManage);
     } catch (reason) {
+      if (request !== participationRequest.current) return;
+      // Fail closed: manage authority exists only after a successful server read.
+      setCanManage(false);
       if (reason instanceof HoomaApiError && reason.status === 401) {
         setRsvp(null);
         setActions(null);
       } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
     } finally {
-      setParticipationLoading(false);
+      if (request === participationRequest.current) setParticipationLoading(false);
     }
   }
 

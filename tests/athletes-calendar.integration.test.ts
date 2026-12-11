@@ -442,7 +442,12 @@ test("Athletes Calendar pages tied rows and only aggregates returned entries", a
 test("AT01 persists an optional meeting point and scopes Founder writes and member directions", async () => {
   const gateway = await startGm52RoutingGateway();
   const routingConfig = loadApiConfig({
-    ...config,
+    ...process.env,
+    NODE_ENV: "test",
+    DATABASE_URL: databaseUrl,
+    WEB_ORIGIN: config.WEB_ORIGIN,
+    TELEGRAM_ORIGIN: config.TELEGRAM_ORIGIN,
+    TELEGRAM_BOT_TOKEN: config.TELEGRAM_BOT_TOKEN,
     HOOMA_OSRM_GATEWAY_URL: gateway.url,
     HOOMA_OSRM_TOKEN: gateway.token,
   });

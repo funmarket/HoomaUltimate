@@ -333,7 +333,12 @@ test("public Watch listing filters by Place before applying cursor pagination", 
 test("eligible Event directions reopen the canonical venue and honor visibility and cancellation", async () => {
   const gateway = await startGm52RoutingGateway();
   const routingConfig = loadApiConfig({
-    ...config,
+    ...process.env,
+    NODE_ENV: "test",
+    DATABASE_URL: databaseUrl,
+    WEB_ORIGIN: config.WEB_ORIGIN,
+    TELEGRAM_ORIGIN: config.TELEGRAM_ORIGIN,
+    TELEGRAM_BOT_TOKEN: config.TELEGRAM_BOT_TOKEN,
     HOOMA_OSRM_GATEWAY_URL: gateway.url,
     HOOMA_OSRM_TOKEN: gateway.token,
   });
