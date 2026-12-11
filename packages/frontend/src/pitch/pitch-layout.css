@@ -1,6 +1,5 @@
 .pitch-page,
-.pitch-detail-page,
-.pitch-manage-page {
+.pitch-detail-page {
   display: grid;
   gap: 24px;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
