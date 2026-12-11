@@ -267,7 +267,8 @@
 .team-discovery-badge img,
 .team-match-card__badge img,
 .team-manage-header__badge img,
-.team-profile-badge img {
+.team-profile-badge img,
+.team-offer-card__badge img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -276,7 +277,8 @@
 .team-discovery-badge span,
 .team-match-card__badge span,
 .team-manage-header__badge span,
-.team-profile-badge span {
+.team-profile-badge span,
+.team-offer-card__badge span {
   display: grid;
   place-items: center;
   width: 100%;
@@ -358,7 +360,8 @@
   margin-top: 4px;
 }
 .team-discovery-actions a,
-.team-match-card__actions :is(a, button) {
+.team-match-card__actions :is(a, button),
+.team-offer-card__actions button {
   min-height: 48px;
   display: flex;
   align-items: center;
@@ -373,7 +376,8 @@
   text-decoration: none;
 }
 .team-discovery-actions a.primary,
-.team-match-card__actions .primary {
+.team-match-card__actions .primary,
+.team-offer-card__actions .primary {
   border-color: var(--hooma-palette-accent);
 }
 .team-discovery-actions :is(a, button):focus-visible,
@@ -1037,4 +1041,77 @@
   object-fit: cover;
   font-size: 12px;
   font-weight: 800;
+}
+
+.team-offer-card {
+  /* A Team's offer of a spot on the shared artwork. */
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border: 1px solid var(--teams-line);
+  border-radius: 20px;
+  background:
+    linear-gradient(105deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.78) 100%),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat,
+    #0c0d0c;
+  color: var(--hooma-on-artwork);
+  box-shadow: var(--app-elevate);
+}
+.team-offer-card :is(p, strong, span) {
+  margin: 0;
+  color: inherit;
+}
+.team-offer-card__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.team-offer-card__badge {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 900;
+}
+.team-offer-card__copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.team-offer-card__eyebrow {
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.team-offer-card__copy strong {
+  font-size: 18px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.team-offer-card__message {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.team-offer-card__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+}
+.team-offer-card__actions button {
+  cursor: pointer;
+  font-family: inherit;
+}
+.team-offer-card__actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.team-offer-card__actions [data-light-action="danger"] {
+  border-color: var(--hooma-palette-danger);
 }

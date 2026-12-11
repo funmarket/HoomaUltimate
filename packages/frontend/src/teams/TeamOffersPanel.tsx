@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { TeamOfferCard } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { createTeamOfferApi, type TeamPlayerOffer } from "./team-offer-api";
 
@@ -74,37 +75,29 @@ export function TeamOffersPanel({ onAccepted }: { onAccepted?: () => void | Prom
       {error ? <p className="error">{error}</p> : null}
       <div className="team-offers-list">
         {offers.map((offer) => (
-          <article className="team-offer-request" key={offer.id}>
-            <div className="team-offer-request__team">
-              {offer.team.badgeUrl ? <img src={offer.team.badgeUrl} alt="" /> : null}
-              <div>
-                <strong>{offer.team.name} wants you</strong>
-                <span>They offered you a spot on their Team.</span>
-              </div>
-            </div>
-            {offer.message ? (
-              <p className="team-offer-request__message">“{offer.message}”</p>
-            ) : null}
-            <div className="team-offer-request__actions">
-              <button
-                type="button"
-                className="button"
-                disabled={busyOfferId === offer.id}
-                onClick={() => void accept(offer)}
-              >
-                {busyOfferId === offer.id ? "Working…" : "Accept Spot"}
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busyOfferId === offer.id}
-                data-light-action="danger"
-                onClick={() => void decline(offer)}
-              >
-                Decline
-              </button>
-            </div>
-          </article>
+          <TeamOfferCard
+            key={offer.id}
+            teamName={offer.team.name}
+            badgeUrl={offer.team.badgeUrl}
+            message={offer.message}
+          >
+            <button
+              type="button"
+              className="primary"
+              disabled={busyOfferId === offer.id}
+              onClick={() => void accept(offer)}
+            >
+              {busyOfferId === offer.id ? "Working…" : "Accept Spot"}
+            </button>
+            <button
+              type="button"
+              disabled={busyOfferId === offer.id}
+              data-light-action="danger"
+              onClick={() => void decline(offer)}
+            >
+              Decline
+            </button>
+          </TeamOfferCard>
         ))}
       </div>
     </section>

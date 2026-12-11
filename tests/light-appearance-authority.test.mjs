@@ -578,7 +578,7 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "teams.css: .team-discovery-card-pro",
     "teams.css: .team-discovery-card-pro .team-media-banner.is-fallback",
     "teams.css: .team-discovery-card-pro .team-media-banner__overlay",
-    "teams.css: .team-discovery-badge span, .team-match-card__badge span, .team-manage-header__badge span, .team-profile-badge span",
+    "teams.css: .team-discovery-badge span, .team-match-card__badge span, .team-manage-header__badge span, .team-profile-badge span, .team-offer-card__badge span",
     "coach-control-room.css: .team-manage-header",
     "coach-control-room.css: .team-manage-header .team-media-banner.is-fallback",
     "coach-control-room.css: .team-manage-header .team-media-banner__overlay",
@@ -588,7 +588,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "teams.css: .team-match-card",
     "teams.css: .team-match-card__status",
     "teams.css: .team-match-card__vs",
-    "teams.css: .team-discovery-actions a, .team-match-card__actions :is(a, button)",
+    "teams.css: .team-discovery-actions a, .team-match-card__actions :is(a, button), .team-offer-card__actions button",
+    "teams.css: .team-offer-card",
     "watch.css: .watch-ticket__photo-panel",
     "watch.css: .watch-ticket__photo-panel img",
   ]);
