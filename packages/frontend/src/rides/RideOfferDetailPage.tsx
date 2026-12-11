@@ -16,6 +16,7 @@ import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, errorMessage, formatRideTime, passengerLabel } from "./ride-view-model";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RideOfferLocationMap } from "./RideOfferLocationMap";
+import { RidePlannedRoute } from "./RidePlannedRoute";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
@@ -579,6 +580,18 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               <p className="eyebrow">DRIVER CONTROLS</p>
               <h2>Manage this Ride</h2>
             </div>
+            {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
+              <RidePlannedRoute
+                offerId={offer.id}
+                journeyKey={JSON.stringify([
+                  offer.status,
+                  offer.departureAt,
+                  offer.destination,
+                  ownerOffer.originLocation ?? null,
+                  ownerOffer.customDestinationLocation ?? null,
+                ])}
+              />
+            ) : null}
             {["OPEN", "FULL"].includes(offer.status) &&
             Date.parse(offer.departureAt) > Date.now() ? (
               <RideVehiclePhotoPanel
