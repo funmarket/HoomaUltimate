@@ -16,10 +16,6 @@
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 3px;
 }
-.pitch-manage-page {
-  align-content: start;
-}
-
 .pitch-field-cards {
   display: grid;
   gap: 8px;

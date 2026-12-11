@@ -83,26 +83,32 @@ async function withEditor(
     });
     const testing = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
-    const { PitchVenueLocationEditor } =
+    const { PitchVenueLocationEditor, PitchVenueLocationInitializer } =
       await import("../packages/frontend/src/pitch/PitchVenueLocationEditor.tsx");
     let savedCount = 0;
-    const tree = (current: Partial<typeof place>) =>
-      React.createElement(
+    // Manage Pitch mounts the background initializer for the whole page and the map editor
+    // only inside the Location section; the tree reproduces both.
+    const tree = (current: Partial<typeof place>) => {
+      const props = {
+        place: { ...place, ...current } as never,
+        onSaved: () => {
+          savedCount += 1;
+        },
+      };
+      return React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchVenueLocationEditor, {
-          place: { ...place, ...current } as never,
-          onSaved: () => {
-            savedCount += 1;
-          },
-        }),
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(PitchVenueLocationInitializer, props),
+          React.createElement(PitchVenueLocationEditor, props),
+        ),
       );
+    };
     const view = testing.render(tree(options.place ?? {}));
     const show = (next: Partial<typeof place>) => view.rerender(tree(next));
-    // The correction control is collapsed; this opens it the way an owner would.
-    const open = () =>
-      testing.fireEvent.click(view.getByRole("button", { name: /Advanced: venue time zone/ }));
-    await run({ testing, view, calls, saved: () => savedCount, show, open });
+    await run({ testing, view, calls, saved: () => savedCount, show });
   } finally {
     const { cleanup } = await import("@testing-library/react");
     cleanup();
@@ -118,25 +124,17 @@ async function withEditor(
   }
 }
 
-test("the advanced correction saves a venue country and time zone through the Places-owned API", async () => {
+test("the Pitch interface offers no manual country or time-zone editor", async () => {
   await withEditor(
-    () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
-    async ({ testing, view, calls, open }) => {
-      open();
-      testing.fireEvent.change(view.getByLabelText(/Country code/), { target: { value: "tn" } });
-      testing.fireEvent.change(view.getByLabelText(/IANA time zone/), {
-        target: { value: "Africa/Tunis" },
-      });
-      testing.fireEvent.click(view.getByRole("button", { name: "Save" }));
-      await testing.waitFor(() => assert.ok(view.getByText("Saved.")));
-      assert.deepEqual(calls, [
-        {
-          path: "/api/v1/places/place-1/venue-location",
-          method: "PATCH",
-          body: { countryCode: "TN", timezone: "Africa/Tunis" },
-        },
-      ]);
+    () => ({}),
+    async ({ view, calls }) => {
+      assert.equal(view.queryByRole("button", { name: /Advanced/ }), null);
+      assert.equal(view.queryByLabelText(/Country code/), null);
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
+      assert.equal(view.queryByText(/time zone/i), null);
+      assert.deepEqual(calls, []);
     },
+    { place: { countryCode: "TN", timezone: "Africa/Tunis" } },
   );
 });
 
@@ -150,7 +148,7 @@ test("an unset venue is initialized silently from the device: one atomic write, 
         method: "PATCH",
         body: { countryCode: "TN", timezone: "Africa/Tunis", onlyIfUnset: true },
       });
-      // Internal infrastructure: no notice, and the only technical control is collapsed.
+      // Internal infrastructure: no notice and no control.
       assert.equal(view.queryByText(/from this device/), null);
       assert.equal(view.queryByRole("status"), null);
       assert.equal(view.queryByLabelText(/IANA time zone/), null);
@@ -162,12 +160,8 @@ test("an unset venue is initialized silently from the device: one atomic write, 
 test("a saved venue time zone is never overwritten by the device", async () => {
   await withEditor(
     () => ({}),
-    async ({ view, calls, open }) => {
-      open();
-      assert.equal(
-        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
-        "Europe/Paris",
-      );
+    async ({ view, calls }) => {
+      assert.equal(view.queryByLabelText(/IANA time zone/), null);
       assert.deepEqual(calls, []);
     },
     { deviceZone: "Africa/Tunis", place: { countryCode: "FR", timezone: "Europe/Paris" } },
@@ -221,32 +215,12 @@ test("a venue configured elsewhere since this page loaded keeps the stored zone"
   await withEditor(
     // The server keeps what another session saved and returns it.
     () => ({ countryCode: "FR", timezone: "Europe/Paris" }),
-    async ({ testing, view, calls, open, saved }) => {
+    async ({ testing, calls, saved }) => {
+      // The parent is refreshed to show what the server kept; nothing was overwritten.
       await testing.waitFor(() => assert.equal(saved(), 1));
-      open();
-      assert.equal(
-        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
-        "Europe/Paris",
-      );
       assert.equal((calls[0]?.body as { onlyIfUnset?: boolean }).onlyIfUnset, true);
     },
     { deviceZone: "Africa/Tunis" },
-  );
-});
-
-test("an unrecognised time zone cannot be saved, and an alias is accepted", async () => {
-  await withEditor(
-    () => ({}),
-    async ({ testing, view, calls, open }) => {
-      open();
-      const input = view.getByLabelText(/IANA time zone/);
-      testing.fireEvent.change(input, { target: { value: "Mars/Olympus" } });
-      assert.ok(view.getByText("This is not a recognised IANA time zone."));
-      assert.equal(view.getByRole("button", { name: "Save" }).hasAttribute("disabled"), true);
-      testing.fireEvent.change(input, { target: { value: "Asia/Calcutta" } });
-      assert.equal(view.queryByText("This is not a recognised IANA time zone."), null);
-      assert.deepEqual(calls, []);
-    },
   );
 });
 
@@ -309,19 +283,6 @@ test("half a map point is rejected before anything is sent", async () => {
   );
 });
 
-test("the advanced control is a 48px canonical outline control, collapsed by default", async () => {
-  await withEditor(
-    () => ({}),
-    async ({ view }) => {
-      const toggle = view.getByRole("button", { name: /Advanced: venue time zone/ });
-      assert.equal(toggle.getAttribute("aria-expanded"), "false");
-      assert.match(toggle.className, /hooma-outline-control/);
-      assert.equal(view.queryByLabelText(/IANA time zone/), null);
-      assert.equal(toggle.id, "pitch-venue-location-title");
-    },
-  );
-});
-
 test("the parent is refreshed with the server's zone when initialization changes what it showed", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
@@ -348,23 +309,14 @@ test("switching venues or leaving during a pending initialization never applies 
   });
   await withEditor(
     (call) => (call.method === "PATCH" ? pending : {}),
-    async ({ testing, view, calls, saved, show, open }) => {
+    async ({ testing, calls, saved, show }) => {
       await testing.waitFor(() => assert.equal(calls.length, 1));
       assert.equal(calls[0]?.path, "/api/v1/places/place-1/venue-location");
       // Owner moves to another venue while the first write is in flight.
       show({ id: "place-2", countryCode: "FR", timezone: "Europe/Paris" });
-      open();
-      assert.equal(
-        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
-        "Europe/Paris",
-      );
       release({ countryCode: "TN", timezone: "Africa/Tunis" });
       await new Promise((resolve) => setTimeout(resolve, 50));
-      // The late response for place-1 changed neither place-2's form nor its parent.
-      assert.equal(
-        (view.getByLabelText(/IANA time zone/) as HTMLInputElement).value,
-        "Europe/Paris",
-      );
+      // The late response for place-1 never reaches place-2's page.
       assert.equal(saved(), 0);
       // The new venue is stored, so it triggered no initialization of its own.
       assert.equal(calls.length, 1);

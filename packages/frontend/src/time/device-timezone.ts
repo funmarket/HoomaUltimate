@@ -72,13 +72,3 @@ export function regionsForTimeZone(zone: string): readonly string[] {
   }
   return matches;
 }
-
-/** IANA zones this runtime knows, for validated pickers. Empty when the runtime cannot enumerate. */
-export function supportedTimeZones(): readonly string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-  try {
-    return intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    return [];
-  }
-}

@@ -317,3 +317,92 @@ export function ChevronDownIcon(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function TicketIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M4 8.5a2 2 0 0 0 0 7V18h16v-2.5a2 2 0 0 1 0-7V6H4v2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function WalletIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path
+        d="M5 7.5h12.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A2.5 2.5 0 0 1 4 16.5V8a2.5 2.5 0 0 1 2.5-2.5H16"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="15.5" cy="13.5" r="1" fill="currentColor" />
+    </SvgIcon>
+  );
+}
+
+export function ClockIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M12 7.5V12l3 2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function ChecklistIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="5" y="4.5" width="14" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M9 4.5V3.5h6v1M8.8 12.2l1.7 1.7 3.2-3.4M8.8 17h6.4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function ImageIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="9" cy="10" r="1.4" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="m5 17 4.5-4.2 3.2 3 2.3-2 4 3.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
+
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="m8.5 12.3 2.4 2.4 4.6-4.9"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </SvgIcon>
+  );
+}
