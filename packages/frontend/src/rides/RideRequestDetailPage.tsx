@@ -1,3 +1,4 @@
+import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
@@ -313,6 +314,9 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
             />
           ) : null}
           <RideRequestDestinationMap location={item.destinationLocation} />
+          {item.destinationLocation ? (
+            <RideVenueDirections target={{ kind: "request", id: item.id }} />
+          ) : null}
           {isOwner ? (
             <div className="ride-actions">
               {canEdit ? (
