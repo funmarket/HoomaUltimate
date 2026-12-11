@@ -58,6 +58,6 @@ test("the venue picker shared by Teams and Play uses palette roles", () => {
 test("Team profile buttons keep palette ink readable on banner artwork", () => {
   assert.match(
     style("teams"),
-    /\.team-profile-actions :is\(\.button, \.button\.secondary\)\s*\{[^}]*background: var\(--hooma-palette-surface\)/,
+    /\.team-profile-hero \.team-profile-action\s*\{[^}]*color: var\(--hooma-on-artwork\)/,
   );
 });
