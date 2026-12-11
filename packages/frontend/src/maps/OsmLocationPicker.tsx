@@ -12,6 +12,7 @@ import {
   createDeviceLocationSession,
   type DeviceLocationSession,
 } from "./device/device-location-session";
+import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
 
 export type MapPoint = GeographicCoordinates;
@@ -194,10 +195,8 @@ export function OsmLocationPicker({
       const activeMap = map;
       mapRef.current = activeMap;
       activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      activeMap.on("error", (event) => {
-        if (map !== activeMap) return;
-        if (event && !("tile" in event)) fail();
-        else setMapError("The map could not load completely. Address search is still available.");
+      observeOsmMapFailure(activeMap, () => {
+        if (map === activeMap) fail();
       });
       activeMap.on("click", (event) => {
         if (map === activeMap)
@@ -419,6 +418,7 @@ export function OsmLocationPicker({
         <div
           className="osm-map-canvas"
           ref={container}
+          hidden={Boolean(mapError)}
           role="region"
           aria-label="Choose location on map"
         />
@@ -429,7 +429,10 @@ export function OsmLocationPicker({
           <button
             type="button"
             className="osm-location-picker__button"
-            onClick={() => setMapAttempt((attempt) => attempt + 1)}
+            onClick={() => {
+              setMapError("");
+              setMapAttempt((attempt) => attempt + 1);
+            }}
           >
             Retry map
           </button>

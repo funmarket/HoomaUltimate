@@ -550,13 +550,13 @@ test("picker remains cancellable without GPS or a working map", async () => {
     },
   };
   let view = render(React.createElement(OsmLocationPicker, props));
-  fireEvent.click(view.getByText("Use current location"));
-  await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
-  act(() => maps.at(-1).handlers.error());
-  assert.ok(view.getByText(/could not load/));
-  cleanup();
-  constructorFails = true;
   try {
+    fireEvent.click(view.getByText("Use current location"));
+    await waitFor(() => assert.match(view.getByRole("alert").textContent, /not available/));
+    act(() => maps.at(-1).handlers.error());
+    assert.ok(view.getByText("Map unavailable. You can still search for an address or use GPS."));
+    cleanup();
+    constructorFails = true;
     view = render(React.createElement(OsmLocationPicker, props));
     assert.match(view.getByRole("alert").textContent, /Map unavailable/);
     assert.equal(view.getByText("Select map center").disabled, true);

@@ -10,10 +10,12 @@ export const osmMapOptions = {
 
 export const tileFreeRouteStyle: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
+export const osmRasterSourceId = "openstreetmap";
+
 export const osmRasterStyle: StyleSpecification = {
   version: 8,
   sources: {
-    openstreetmap: {
+    [osmRasterSourceId]: {
       type: "raster",
       tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
@@ -23,5 +25,5 @@ export const osmRasterStyle: StyleSpecification = {
         '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     },
   },
-  layers: [{ id: "openstreetmap-raster", type: "raster", source: "openstreetmap" }],
+  layers: [{ id: "openstreetmap-raster", type: "raster", source: osmRasterSourceId }],
 };
