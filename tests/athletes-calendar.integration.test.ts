@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { startGm52RoutingGateway } from "./helpers/gm52-routing-gateway.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -439,6 +440,12 @@ test("Athletes Calendar pages tied rows and only aggregates returned entries", a
 });
 
 test("AT01 persists an optional meeting point and scopes Founder writes and member directions", async () => {
+  const gateway = await startGm52RoutingGateway();
+  const routingConfig = loadApiConfig({
+    ...config,
+    HOOMA_OSRM_GATEWAY_URL: gateway.url,
+    HOOMA_OSRM_TOKEN: gateway.token,
+  });
   const [founder, member, outsider] = await Promise.all([
     db.user.create({ data: {} }),
     db.user.create({ data: {} }),
@@ -459,7 +466,7 @@ test("AT01 persists an optional meeting point and scopes Founder writes and memb
       },
     },
   });
-  const { athletesCalendarService: calendar } = createContainer(config);
+  const { athletesCalendarService: calendar } = createContainer(routingConfig);
   const from = "2026-09-01T00:00:00.000Z";
   const to = "2026-10-01T00:00:00.000Z";
   const point = { latitude: 36.8123456, longitude: 10.1787654, label: "North entrance" };
@@ -485,18 +492,32 @@ test("AT01 persists an optional meeting point and scopes Founder writes and memb
       coordinates: { latitude: point.latitude, longitude: point.longitude },
       label: point.label,
       address: point.label,
-      routingAvailable: false,
+      routingAvailable: true,
     });
-    assert.deepEqual(
-      await calendar.getDrivingDirections(
-        member.id,
+    const origin = { latitude: 36.8, longitude: 10.17 };
+    const route = await calendar.getDrivingDirections(
+      member.id,
+      community.id,
+      entry.id,
+      origin,
+      new AbortController().signal,
+    );
+    assert.equal(route.ok, true);
+    assert.equal(gateway.requests.length, 1);
+    assert.deepEqual(gateway.requests[0], {
+      profile: "DRIVING",
+      points: [origin, { latitude: point.latitude, longitude: point.longitude }],
+    });
+    await assert.rejects(
+      calendar.getDrivingDirections(
+        outsider.id,
         community.id,
         entry.id,
-        { latitude: 36.8, longitude: 10.17 },
+        origin,
         new AbortController().signal,
       ),
-      { ok: false, reason: "UNAVAILABLE" },
     );
+    assert.equal(gateway.requests.length, 1, "non-members never reach the routing gateway");
     await assert.rejects(
       db.athletesCalendarEntry.update({
         where: { id: entry.id },
@@ -521,5 +542,6 @@ test("AT01 persists an optional meeting point and scopes Founder writes and memb
     await db.athletesCalendarEntry.deleteMany({ where: { athletesCommunityId: community.id } });
     await db.athletesCommunity.delete({ where: { id: community.id } });
     await db.user.deleteMany({ where: { id: { in: [founder.id, member.id, outsider.id] } } });
+    await gateway.close();
   }
 });

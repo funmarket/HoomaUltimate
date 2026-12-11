@@ -5,6 +5,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { startGm52RoutingGateway } from "./helpers/gm52-routing-gateway.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Events integration tests");
@@ -330,7 +331,13 @@ test("public Watch listing filters by Place before applying cursor pagination", 
 });
 
 test("eligible Event directions reopen the canonical venue and honor visibility and cancellation", async () => {
-  const { eventService } = createContainer(config);
+  const gateway = await startGm52RoutingGateway();
+  const routingConfig = loadApiConfig({
+    ...config,
+    HOOMA_OSRM_GATEWAY_URL: gateway.url,
+    HOOMA_OSRM_TOKEN: gateway.token,
+  });
+  const { eventService } = createContainer(routingConfig);
   const creator = await db.user.create({ data: {} });
   const outsider = await db.user.create({ data: {} });
   const community = await db.community.create({
@@ -377,6 +384,20 @@ test("eligible Event directions reopen the canonical venue and honor visibility 
     const venue = await eventService.getDirectionsVenue(creator.id, event.id);
     assert.equal(venue?.address, place.address);
     assert.deepEqual(venue?.coordinates, point);
+    assert.equal(venue?.routingAvailable, true);
+    const origin = { latitude: 36.8, longitude: 10.17 };
+    const route = await eventService.getDrivingDirections(
+      creator.id,
+      event.id,
+      origin,
+      new AbortController().signal,
+    );
+    assert.equal(route.ok, true);
+    assert.equal(gateway.requests.length, 1);
+    assert.deepEqual(gateway.requests[0], {
+      profile: "DRIVING",
+      points: [origin, point],
+    });
     const play = await eventService.create(
       creator.id,
       eventCreateSchema.parse({
@@ -396,6 +417,11 @@ test("eligible Event directions reopen the canonical venue and honor visibility 
     await assert.rejects(eventService.getDirectionsVenue(outsider.id, play.id), {
       code: "EVENT_NOT_FOUND",
     });
+    await assert.rejects(
+      eventService.getDrivingDirections(outsider.id, play.id, origin, new AbortController().signal),
+      { code: "EVENT_NOT_FOUND" },
+    );
+    assert.equal(gateway.requests.length, 1, "unauthorized events never reach the routing gateway");
     await eventService.cancel(creator.id, event.id);
     await assert.rejects(eventService.getDirectionsVenue(creator.id, event.id), {
       code: "EVENT_NOT_FOUND",
@@ -405,5 +431,6 @@ test("eligible Event directions reopen the canonical venue and honor visibility 
     await db.place.delete({ where: { id: place.id } });
     await db.community.delete({ where: { id: community.id } });
     await db.user.deleteMany({ where: { id: { in: [creator.id, outsider.id] } } });
+    await gateway.close();
   }
 });

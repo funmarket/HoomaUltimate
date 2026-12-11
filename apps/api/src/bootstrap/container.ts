@@ -319,13 +319,15 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
-  // The local authenticated GM52 gateway is opt-in for development/test only. Hosted routing
-  // remains disabled until a separate private-network activation is approved.
-  const pitchDirectionsService = new PitchDirectionsService(
-    approvedPitchReader,
+  // One local authenticated GM52 adapter is shared by the existing eligible directions
+  // consumers. Hosted routing remains disabled until separately approved.
+  const drivingRoutingProvider =
     config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
       ? createOsrmGatewayClient(config.HOOMA_OSRM_GATEWAY_URL, config.HOOMA_OSRM_TOKEN)
-      : undefined,
+      : undefined;
+  const pitchDirectionsService = new PitchDirectionsService(
+    approvedPitchReader,
+    drivingRoutingProvider,
   );
   // Events owns the Event.pitchBookingId link; Pitch reads it only through this narrow port.
   const pitchPlayLinks = new PrismaEventPitchLinkReader(database);
@@ -403,7 +405,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
     new MediaProcessingAthletesCalendarMediaProcessor(),
-    undefined,
+    drivingRoutingProvider,
     {
       isReservationEntry: (entryId) => pitchShareTargetRepository.isPromotedEntry(entryId),
     },
@@ -488,7 +490,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     communityService,
     placeService,
     approvedPitchReader,
-    undefined,
+    drivingRoutingProvider,
     new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
   );
   const eventShareService = new EventShareService(

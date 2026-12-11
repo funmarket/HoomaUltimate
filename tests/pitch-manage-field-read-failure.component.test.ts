@@ -29,7 +29,7 @@ const place = {
 
 test("a failed first field read shows the error, not an endless spinner or a false empty list", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/pitch/manage?placeId=place-1",
+    url: "http://localhost/pitch/manage?placeId=place-1&section=fields",
   });
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
   const previous = new Map(
@@ -72,12 +72,13 @@ test("a failed first field read shows the error, not an endless spinner or a fal
   const { cleanup, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchManagePage } = await import("../packages/frontend/src/pitch/PitchManagePage.tsx");
+  const { BrowserRouter } = await import("react-router-dom");
   try {
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchManagePage),
+        React.createElement(BrowserRouter, null, React.createElement(PitchManagePage)),
       ),
     );
     await waitFor(() => assert.ok(view.getAllByRole("alert").length >= 1));

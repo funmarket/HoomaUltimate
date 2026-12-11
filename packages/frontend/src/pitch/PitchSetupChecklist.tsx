@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { pitchSetupMissing, type PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
+import { pitchManageHref, type PitchManageSection } from "./pitch-manage-sections";
 
 type Props = {
   readonly placeId: string;
@@ -11,6 +12,8 @@ type Props = {
   readonly resources: readonly PitchResourceSummary[] | null;
   /** Bump after any successful weekly-hours change so cached schedule counts are re-read. */
   readonly scheduleVersion?: number;
+  /** Opens the management section in place; without it the rows link to the section URL. */
+  readonly onOpenSection?: (section: PitchManageSection) => void;
 };
 
 type FieldSetup = {
@@ -23,7 +26,7 @@ type Row = {
   readonly label: string;
   readonly done: boolean;
   readonly detail: string;
-  readonly href?: string;
+  readonly section?: PitchManageSection;
 };
 
 /**
@@ -37,6 +40,7 @@ export function PitchSetupChecklist({
   timeZone,
   resources,
   scheduleVersion = 0,
+  onOpenSection,
 }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -102,8 +106,7 @@ export function PitchSetupChecklist({
 
   return (
     <section className="panel pitch-setup-checklist" aria-labelledby="pitch-setup-title">
-      <p className="eyebrow">SETUP</p>
-      <h3 id="pitch-setup-title">Pitch setup checklist</h3>
+      <h3 id="pitch-setup-title">Setup checklist</h3>
       <p className="muted">
         A guide to what customers need for online booking. Missing rates or weekly hours do not stop
         you recording phone reservations or blocks, but those still need an approved Pitch, an
@@ -121,7 +124,23 @@ export function PitchSetupChecklist({
             <li key={row.key} data-setup-row={row.key} data-setup-done={row.done}>
               <strong>
                 {row.done ? "Done" : "To do"} ·{" "}
-                {row.href ? <a href={row.href}>{row.label}</a> : row.label}
+                {row.section ? (
+                  <a
+                    href={pitchManageHref(placeId, row.section)}
+                    onClick={
+                      onOpenSection
+                        ? (event) => {
+                            event.preventDefault();
+                            onOpenSection(row.section!);
+                          }
+                        : undefined
+                    }
+                  >
+                    {row.label}
+                  </a>
+                ) : (
+                  row.label
+                )}
               </strong>
               <span className="muted"> — {row.detail}</span>
             </li>
@@ -166,17 +185,15 @@ function buildRows(
       key: "location",
       label: "Venue location details",
       done: !locationPending,
-      detail: locationPending
-        ? "set automatically when you open this page; use Advanced if it needs correcting"
-        : "set",
-      href: "#pitch-venue-location-title",
+      detail: locationPending ? "set automatically when you open this page" : "set",
+      section: "location",
     },
     {
       key: "fields",
       label: "Rentable fields",
       done: fields.length > 0,
       detail: fields.length ? `${fields.length} active` : "add a field",
-      href: "#pitch-resources-title",
+      section: "fields",
     },
     {
       key: "pricing",
@@ -187,7 +204,7 @@ function buildRows(
         : unpriced.length
           ? `needs a rate and currency: ${names(unpriced)}`
           : "set for every field",
-      href: "#pitch-resources-title",
+      section: "pricing",
     },
     {
       key: "hours",
@@ -198,6 +215,7 @@ function buildRows(
         : noHours.length
           ? `no weekly hours yet: ${names(noHours)}`
           : "set for every field",
+      section: "hours",
     },
   ];
 }
