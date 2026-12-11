@@ -724,15 +724,77 @@
 }
 .team-match__form button {
   justify-content: center;
-  width: 100%;
+  justify-self: start;
 }
 
 /* Matchday sections: phone-first, single column, 44px touch targets. */
 .team-matchday {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  margin: 16px 0;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+.team-matchday > h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.team-matchday p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.team-matchday .muted {
+  color: var(--hooma-palette-muted);
+}
+.team-matchday .team-match__thread li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+}
+.team-matchday .team-match__thread strong {
+  color: var(--hooma-palette-accent);
+  font-size: 13px;
+}
+.team-matchday .team-match__form label {
+  display: grid;
+  gap: 6px;
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.team-matchday .team-match__form textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 15px;
+}
+.team-matchday .team-match__form button,
+.team-matchday button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.team-matchday .team-match__form button[type="submit"]:not(:disabled) {
+  border-color: var(--hooma-palette-accent);
+}
+.team-matchday .team-match__form button:disabled {
+  opacity: 0.55;
 }
 .team-matchday__actions {
   display: flex;
@@ -758,10 +820,12 @@
 .team-matchday__squad li[data-voided="true"] {
   opacity: 0.6;
 }
-.team-matchday button,
 .team-matchday select,
 .team-matchday input {
-  min-height: 44px;
+  min-height: 40px;
+  max-width: 100%;
+}
+.team-matchday button {
   max-width: 100%;
 }
 .team-matchday__proposal {

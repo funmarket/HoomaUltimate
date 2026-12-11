@@ -196,7 +196,7 @@ function LeaderCoordination({ challengeId }: { readonly challengeId: string }) {
 
   if (state.kind === "denied") return null;
   return (
-    <section aria-labelledby="team-match-leaders">
+    <section className="team-matchday" aria-labelledby="team-match-leaders">
       <h3 id="team-match-leaders">Leader coordination</h3>
       {state.kind === "loading" ? <p className="status">Checking access…</p> : null}
       {state.kind === "failed" ? (
