@@ -30,6 +30,13 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED") return "Match time proposed";
   if (item.type === "TEAM_GAME_CANCELLED") return "Match cancelled";
   if (item.type === "TEAM_GAME_CHECK_IN_OPEN") return "Check-in is open";
+  if (item.type === "TEAM_GAME_SCHEDULE_CONFIRMED") return "Match time confirmed";
+  if (item.type === "TEAM_GAME_SCHEDULE_DECLINED") return "Match time declined";
+  if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "Selected for a match";
+  if (item.type === "TEAM_GAME_SQUAD_REMOVED") return "Removed from a match squad";
+  if (item.type === "TEAM_PLAYER_ADDED") return "Added to a Team";
+  if (item.type === "TEAM_ASSISTANT_ASSIGNED") return "Made Assistant";
+  if (item.type === "TEAM_ASSISTANT_REVOKED") return "Assistant role ended";
   if (item.type === "PITCH_SLOT_AVAILABLE") return "Pitch time opened";
   if (item.type === "MODERATION_YELLOW_CARD") return "Yellow card warning";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second yellow card warning";
@@ -94,6 +101,17 @@ function notificationDetail(
   if (item.type === "TEAM_GAME_SCHEDULE_PROPOSED")
     return "The other Team proposed a time for your match. Open it to answer.";
   if (item.type === "TEAM_GAME_CANCELLED") return "A Coach cancelled this Team match.";
+  if (item.type === "TEAM_GAME_SCHEDULE_CONFIRMED")
+    return "The Teams agreed a time for this match. Open it to see when and where.";
+  if (item.type === "TEAM_GAME_SCHEDULE_DECLINED")
+    return "The other Team declined your proposed time. Open the match to propose another.";
+  if (item.type === "TEAM_GAME_SQUAD_SELECTED") return "You are in the squad for this match.";
+  if (item.type === "TEAM_GAME_SQUAD_REMOVED")
+    return "You are no longer in the squad for this match.";
+  if (item.type === "TEAM_PLAYER_ADDED") return "You were added to this Team's roster.";
+  if (item.type === "TEAM_ASSISTANT_ASSIGNED")
+    return "The Coach made you an Assistant. Open the Team to see your responsibilities.";
+  if (item.type === "TEAM_ASSISTANT_REVOKED") return "Your Assistant role on this Team has ended.";
   if (item.type === "TEAM_GAME_CHECK_IN_OPEN")
     return "Your match starts within the hour. Check in to confirm you are there.";
   if (item.expiresAt) return `Until ${new Date(item.expiresAt).toLocaleString()}`;
@@ -186,11 +204,19 @@ export function NotificationCard({
                             ? "View game"
                             : item.type === "TEAM_GAME_GUEST_INVITED" ||
                                 item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                                item.type === "TEAM_GAME_CANCELLED"
+                                item.type === "TEAM_GAME_CANCELLED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
+                                item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
+                                item.type === "TEAM_GAME_SQUAD_SELECTED" ||
+                                item.type === "TEAM_GAME_SQUAD_REMOVED"
                               ? "View match"
-                              : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                                ? "Check in"
-                                : "View booking"}
+                              : item.type === "TEAM_PLAYER_ADDED" ||
+                                  item.type === "TEAM_ASSISTANT_ASSIGNED" ||
+                                  item.type === "TEAM_ASSISTANT_REVOKED"
+                                ? "View Team"
+                                : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                                  ? "Check in"
+                                  : "View booking"}
           </button>
         ) : null}
       </div>

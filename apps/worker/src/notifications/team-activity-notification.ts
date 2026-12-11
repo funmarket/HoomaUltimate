@@ -38,6 +38,31 @@ export function createTeamActivityNotificationHandler(database: PrismaClient): O
       if (membership) await save(notice.recipientUserId);
       return;
     }
+    if (
+      notice.type === "TEAM_PLAYER_ADDED" ||
+      notice.type === "TEAM_ASSISTANT_ASSIGNED" ||
+      notice.type === "TEAM_ASSISTANT_REVOKED"
+    ) {
+      if (!notice.recipientUserId) throw new Error("Missing Team member");
+      const teamId = notice.referenceId;
+      const userId = notice.recipientUserId;
+      // Re-check that the state still holds, so a later change does not announce a stale one.
+      let holds: boolean;
+      if (notice.type === "TEAM_PLAYER_ADDED") {
+        holds = !!(await database.teamPlayer.findFirst({
+          where: { teamId, userId, active: true, leftAt: null },
+          select: { id: true },
+        }));
+      } else {
+        const assistant = await database.teamResponsibilityAssignment.findFirst({
+          where: { teamId, userId, role: "ASSISTANT", revokedAt: null },
+          select: { id: true },
+        });
+        holds = (notice.type === "TEAM_ASSISTANT_ASSIGNED") === !!assistant;
+      }
+      if (holds) await save(userId);
+      return;
+    }
     const expectedStatus =
       notice.type === "TEAM_CHALLENGE_RECEIVED"
         ? "PENDING"

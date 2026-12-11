@@ -40,13 +40,22 @@ export const teamGameNotificationTypes = [
   "TEAM_GAME_SCHEDULE_PROPOSED",
   "TEAM_GAME_CANCELLED",
 ] as const;
+/** Added in inbox view 10; released views above stay fixed. */
+export const teamGameOutcomeNotificationTypes = [
+  "TEAM_GAME_SCHEDULE_CONFIRMED",
+  "TEAM_GAME_SCHEDULE_DECLINED",
+  "TEAM_GAME_SQUAD_SELECTED",
+  "TEAM_GAME_SQUAD_REMOVED",
+] as const;
 /** One row per trigger; the Worker resolves recipients and re-checks the state at delivery time. */
 export const teamGameNotificationSchema = z
   .object({
-    type: z.enum(teamGameNotificationTypes),
+    type: z.enum([...teamGameNotificationTypes, ...teamGameOutcomeNotificationTypes]),
     gameId: z.string().min(1),
     /** Guest invite id or schedule proposal id; absent for a cancellation. */
     referenceId: z.string().min(1).optional(),
+    /** The one player a squad notice is about; absent for notices that fan out to a side. */
+    recipientUserId: z.string().min(1).optional(),
     actorUserId: z.string().min(1),
     occurredAt: z.string().datetime(),
   })
@@ -67,9 +76,15 @@ export const teamActivityNotificationTypes = [
   "TEAM_CHALLENGE_DECLINED",
   "TEAM_MEMBERSHIP_REMOVED",
 ] as const;
+/** Added in inbox view 10; released views above stay fixed. */
+export const teamRosterNotificationTypes = [
+  "TEAM_PLAYER_ADDED",
+  "TEAM_ASSISTANT_ASSIGNED",
+  "TEAM_ASSISTANT_REVOKED",
+] as const;
 export const teamActivityNotificationSchema = z
   .object({
-    type: z.enum(teamActivityNotificationTypes),
+    type: z.enum([...teamActivityNotificationTypes, ...teamRosterNotificationTypes]),
     referenceId: z.string().min(1),
     actorUserId: z.string().min(1),
     recipientUserId: z.string().min(1).optional(),
@@ -109,6 +124,7 @@ const notificationTypesByView = [
   teamGameReminderNotificationTypes,
   teamActivityNotificationTypes,
   ["PITCH_APPLICATION_APPROVED", "PITCH_APPLICATION_REJECTED", "PITCH_UPDATE_REJECTED"],
+  [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -169,12 +185,20 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_GAME_GUEST_INVITED":
     case "TEAM_GAME_SCHEDULE_PROPOSED":
     case "TEAM_GAME_CANCELLED":
+    case "TEAM_GAME_SCHEDULE_CONFIRMED":
+    case "TEAM_GAME_SCHEDULE_DECLINED":
+    case "TEAM_GAME_SQUAD_SELECTED":
+    case "TEAM_GAME_SQUAD_REMOVED":
     case "TEAM_GAME_CHECK_IN_OPEN":
       return [{ context: "TEAM", prefix: "/teams/games/" }];
     case "TEAM_CHALLENGE_RECEIVED":
     case "TEAM_CHALLENGE_ACCEPTED":
     case "TEAM_CHALLENGE_DECLINED":
       return [{ context: "TEAM", prefix: "/teams/challenges/" }];
+    case "TEAM_PLAYER_ADDED":
+    case "TEAM_ASSISTANT_ASSIGNED":
+    case "TEAM_ASSISTANT_REVOKED":
+      return [{ context: "TEAM", prefix: "/teams/" }];
     case "PITCH_GAME_SHARED":
       return [
         { context: "COMMUNITY", prefix: "/hooma/" },

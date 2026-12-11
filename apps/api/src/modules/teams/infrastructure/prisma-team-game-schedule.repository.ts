@@ -124,6 +124,14 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
         data: { status, respondedByUserId: userId, respondedAt: now },
         select: proposalSelect,
       });
+      if (decision !== "WITHDRAW")
+        await enqueueTeamGameNotice(tx, {
+          type:
+            decision === "ACCEPT" ? "TEAM_GAME_SCHEDULE_CONFIRMED" : "TEAM_GAME_SCHEDULE_DECLINED",
+          gameId,
+          referenceId: proposalId,
+          actorUserId: userId,
+        });
       return { status: "OK", value } as const;
     });
   }

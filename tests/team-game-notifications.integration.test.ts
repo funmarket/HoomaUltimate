@@ -4,6 +4,7 @@ import { TEAM_GAME_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameGuestRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-guest.repository.js";
 import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
+import { PrismaTeamGameSquadRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-squad.repository.js";
 import { PrismaTeamGameScheduleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
 import { createTeamGameNotificationHandler } from "../apps/worker/src/notifications/team-game-notification.js";
 
@@ -161,4 +162,165 @@ test("Team game notices reach the right people, only while they are still true, 
   assert.equal(await noticesFor(player!.id, "TEAM_GAME_CANCELLED"), 1);
   assert.equal(await noticesFor(homeCoach!.id, "TEAM_GAME_CANCELLED"), 1);
   assert.equal(await noticesFor(awayCoach!.id, "TEAM_GAME_CANCELLED"), 0);
+});
+
+test("Schedule outcome and squad changes notify exactly the affected people", async () => {
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const [homeCoach, awayCoach, homePlayer, awayPlayer, outsider] = await Promise.all(
+    Array.from({ length: 5 }, () => db.user.create({ data: {} })),
+  );
+  const [home, away] = await Promise.all(
+    (["h", "a"] as const).map((key) =>
+      db.team.create({
+        data: {
+          slug: `tr-${key}-${suffix}`,
+          name: `Outcome ${key}`,
+          createdByUserId: (key === "h" ? homeCoach : awayCoach)!.id,
+        },
+      }),
+    ),
+  );
+  await db.teamResponsibilityAssignment.createMany({
+    data: [
+      { teamId: home.id, userId: homeCoach!.id, role: "COACH" },
+      { teamId: away.id, userId: awayCoach!.id, role: "COACH" },
+    ],
+  });
+  await db.teamPlayer.createMany({
+    data: [
+      { teamId: home.id, userId: homePlayer!.id },
+      { teamId: away.id, userId: awayPlayer!.id },
+    ],
+  });
+  const challenge = await db.teamChallenge.create({
+    data: {
+      challengerTeamId: home.id,
+      challengedTeamId: away.id,
+      createdByUserId: homeCoach!.id,
+      format: "FIVE_V_FIVE",
+      status: "ACCEPTED",
+    },
+  });
+  const game = await db.teamGame.create({
+    data: {
+      challengeId: challenge.id,
+      format: "FIVE_V_FIVE",
+      homeTeamId: home.id,
+      awayTeamId: away.id,
+      status: "CONFIRMED",
+      scheduledAt: new Date(Date.now() + 24 * HOUR),
+    },
+  });
+  const handler = createTeamGameNotificationHandler(db);
+  const deliver = async () => {
+    const events = await db.outboxEvent.findMany({
+      where: { topic: TEAM_GAME_NOTIFICATION_TOPIC, aggregateId: game.id },
+      orderBy: { createdAt: "asc" },
+    });
+    for (const event of events)
+      await handler({ id: event.id, topic: event.topic, payload: event.payload });
+  };
+  const noticesFor = (userId: string, type: string) =>
+    db.userNotification.count({
+      where: { recipientUserId: userId, type: type as "TEAM_GAME_CANCELLED", contextId: game.id },
+    });
+
+  // Squad selection and removal tell the player and nobody else.
+  const squad = new PrismaTeamGameSquadRepository(db);
+  const add = (userId: string, teamId: string, side: "HOME" | "AWAY", by: string) =>
+    squad.addPlayer({ gameId: game.id, teamId, side, userId, selectedByUserId: by });
+  assert.equal(await add(homePlayer!.id, home.id, "HOME", homeCoach!.id), "ADDED");
+  assert.equal(await add(awayPlayer!.id, away.id, "AWAY", awayCoach!.id), "ADDED");
+  await deliver();
+  assert.equal(await noticesFor(homePlayer!.id, "TEAM_GAME_SQUAD_SELECTED"), 1);
+  assert.equal(await noticesFor(awayPlayer!.id, "TEAM_GAME_SQUAD_SELECTED"), 1);
+  assert.equal(await noticesFor(outsider!.id, "TEAM_GAME_SQUAD_SELECTED"), 0);
+  assert.equal(
+    await squad.removePlayer({
+      gameId: game.id,
+      side: "AWAY",
+      userId: awayPlayer!.id,
+      removedByUserId: awayCoach!.id,
+    }),
+    "REMOVED",
+  );
+  await deliver();
+  assert.equal(await noticesFor(awayPlayer!.id, "TEAM_GAME_SQUAD_REMOVED"), 1);
+  // Re-selecting the removed player is announced again as a new selection.
+  assert.equal(await add(awayPlayer!.id, away.id, "AWAY", awayCoach!.id), "ADDED");
+
+  // A declined time reaches the proposing Team's managers only.
+  const schedule = new PrismaTeamGameScheduleRepository(db);
+  const first = await schedule.propose({
+    gameId: game.id,
+    teamId: home.id,
+    userId: homeCoach!.id,
+    details: {
+      startsAt: new Date(Date.now() + 48 * HOUR),
+      endsAt: new Date(Date.now() + 49 * HOUR),
+    },
+  });
+  assert.equal(first.status, "OK");
+  const firstProposal = first.status === "OK" ? first.value : null;
+  await schedule.respond({
+    gameId: game.id,
+    proposalId: firstProposal!.id,
+    userId: awayCoach!.id,
+    decision: "DECLINE",
+    now: new Date(),
+  });
+  await deliver();
+  assert.equal(await noticesFor(homeCoach!.id, "TEAM_GAME_SCHEDULE_DECLINED"), 1);
+  assert.equal(await noticesFor(awayCoach!.id, "TEAM_GAME_SCHEDULE_DECLINED"), 0);
+  assert.equal(await noticesFor(homePlayer!.id, "TEAM_GAME_SCHEDULE_DECLINED"), 0);
+
+  // A confirmed reschedule reaches both managers and both squads, never the responder.
+  const second = await schedule.propose({
+    gameId: game.id,
+    teamId: home.id,
+    userId: homeCoach!.id,
+    details: {
+      startsAt: new Date(Date.now() + 72 * HOUR),
+      endsAt: new Date(Date.now() + 73 * HOUR),
+    },
+  });
+  const secondProposal = second.status === "OK" ? second.value : null;
+  await schedule.respond({
+    gameId: game.id,
+    proposalId: secondProposal!.id,
+    userId: awayCoach!.id,
+    decision: "ACCEPT",
+    now: new Date(),
+  });
+  await deliver();
+  for (const id of [homeCoach!.id, homePlayer!.id, awayPlayer!.id])
+    assert.equal(await noticesFor(id, "TEAM_GAME_SCHEDULE_CONFIRMED"), 1);
+  assert.equal(await noticesFor(awayCoach!.id, "TEAM_GAME_SCHEDULE_CONFIRMED"), 0);
+  assert.equal(await noticesFor(outsider!.id, "TEAM_GAME_SCHEDULE_CONFIRMED"), 0);
+  // A withdrawn proposal says nothing.
+  const outbox = await db.outboxEvent.count({
+    where: { topic: TEAM_GAME_NOTIFICATION_TOPIC, aggregateId: game.id },
+  });
+  const third = await schedule.propose({
+    gameId: game.id,
+    teamId: home.id,
+    userId: homeCoach!.id,
+    details: {
+      startsAt: new Date(Date.now() + 96 * HOUR),
+      endsAt: new Date(Date.now() + 97 * HOUR),
+    },
+  });
+  await schedule.respond({
+    gameId: game.id,
+    proposalId: (third.status === "OK" ? third.value : null)!.id,
+    userId: homeCoach!.id,
+    decision: "WITHDRAW",
+    now: new Date(),
+  });
+  assert.equal(
+    await db.outboxEvent.count({
+      where: { topic: TEAM_GAME_NOTIFICATION_TOPIC, aggregateId: game.id },
+    }),
+    outbox + 1,
+  );
 });

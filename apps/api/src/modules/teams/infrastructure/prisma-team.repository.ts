@@ -469,11 +469,26 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  addPlayer(teamId: string, targetUserId: string) {
-    return this.db.teamPlayer.upsert({
-      where: { teamId_userId: { teamId, userId: targetUserId } },
-      create: { teamId, userId: targetUserId },
-      update: { leftAt: null, joinedAt: new Date(), active: true },
+  async addPlayer(teamId: string, targetUserId: string, actorUserId: string) {
+    return this.db.$transaction(async (tx) => {
+      const before = await tx.teamPlayer.findUnique({
+        where: { teamId_userId: { teamId, userId: targetUserId } },
+        select: { active: true },
+      });
+      const player = await tx.teamPlayer.upsert({
+        where: { teamId_userId: { teamId, userId: targetUserId } },
+        create: { teamId, userId: targetUserId },
+        update: { leftAt: null, joinedAt: new Date(), active: true },
+      });
+      // Re-adding someone who is already an active player changes nothing, so it stays silent.
+      if (!before?.active)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_PLAYER_ADDED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
+      return player;
     });
   }
 
@@ -515,6 +530,12 @@ export class PrismaTeamRepository implements TeamRepository {
         await tx.teamResponsibilityAssignment.create({
           data: { teamId, userId: targetUserId, role: "ASSISTANT" },
         });
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_ASSISTANT_ASSIGNED",
+          referenceId: teamId,
+          actorUserId: coachUserId,
+          recipientUserId: targetUserId,
+        });
       }
 
       await tx.teamCapabilityGrant.updateMany({
@@ -539,12 +560,19 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async revokeAssistant(teamId: string, targetUserId: string): Promise<void> {
+  async revokeAssistant(teamId: string, targetUserId: string, actorUserId: string): Promise<void> {
     await this.db.$transaction(async (tx) => {
-      await tx.teamResponsibilityAssignment.updateMany({
+      const revoked = await tx.teamResponsibilityAssignment.updateMany({
         where: { teamId, userId: targetUserId, role: "ASSISTANT", revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      if (revoked.count)
+        await enqueueTeamActivityNotice(tx, {
+          type: "TEAM_ASSISTANT_REVOKED",
+          referenceId: teamId,
+          actorUserId,
+          recipientUserId: targetUserId,
+        });
       await tx.teamCapabilityGrant.updateMany({
         where: { teamId, userId: targetUserId, revokedAt: null },
         data: { revokedAt: new Date() },
