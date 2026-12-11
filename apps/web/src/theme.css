@@ -242,7 +242,6 @@
 }
 
 :root[data-theme="light"] [data-light-action="challenge"]:not(:disabled, [aria-disabled="true"]),
-:root[data-theme="light"] .play-player-card__action:not(:disabled),
 :root[data-theme="light"] .gamers-page .gamer-challenge-button:not(:disabled) {
   border-color: var(--app-warning);
   background: var(--hooma-palette-orange);

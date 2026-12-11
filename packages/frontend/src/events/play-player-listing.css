@@ -137,22 +137,42 @@
 }
 
 .play-player-card {
+  /* Fixed stadium artwork: the card keeps artwork ink and accents in every theme. */
+  --play-card-green: #b8ff2a;
+  --play-card-gold: #e8c36a;
+  --play-card-amber: #ffbf00;
+  --play-card-blue: #7cc8ff;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
+  grid-template-areas:
+    "identity identity"
+    "facts action";
+  align-items: end;
+  gap: 8px 12px;
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 18px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
+  padding: 14px 12px 12px;
+  border: 1px solid color-mix(in srgb, var(--play-card-gold) 55%, transparent);
+  border-radius: 20px;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(4, 6, 4, 0.08) 0%,
+      rgba(4, 6, 4, 0.5) 42%,
+      rgba(4, 6, 4, 0.92) 100%
+    ),
+    linear-gradient(to right, rgba(4, 6, 4, 0.6), transparent 72%),
+    url("/teams/lineup-stadium.webp") center top / cover no-repeat,
+    #0c0d0c;
+  color: var(--hooma-on-artwork);
+  overflow: hidden;
 }
 
 .play-player-card__profile-link {
+  grid-area: identity;
   min-width: 0;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-columns: clamp(76px, 22vw, 92px) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   color: inherit;
@@ -164,7 +184,7 @@ button.play-player-card__profile-link {
   border: 0;
   background: transparent;
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -173,21 +193,39 @@ button.play-player-card__profile-link {
   outline-offset: 2px;
 }
 
-.play-player-card__portrait,
+.play-player-card__portrait {
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--play-card-gold);
+  border-radius: 50%;
+  background: rgba(4, 6, 4, 0.7);
+  box-shadow: 0 0 0 3px rgba(4, 6, 4, 0.45);
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.play-player-card__portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .play-sheet__avatar {
   width: 52px;
   height: 52px;
   overflow: hidden;
   display: grid;
   place-items: center;
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 50%;
-  background: #1a1a1a;
-  color: var(--hooma-on-artwork);
-  font-size: 22px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
   font-weight: 800;
 }
 
-.play-player-card__portrait img,
 .play-sheet__avatar img {
   width: 100%;
   height: 100%;
@@ -198,95 +236,131 @@ button.play-player-card__profile-link {
   min-width: 0;
   display: grid;
   gap: 4px;
+  justify-items: start;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+
+.play-player-card__identity strong,
+.play-player-card__identity small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .play-player-card__identity strong {
-  overflow: hidden;
-  color: var(--app-text-strong, #f4f1ea);
-  font-size: 16px;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 20px;
+  line-height: 1.15;
 }
 
 .play-player-card__identity small {
-  color: var(--app-people-blue, #58bfff);
-  font-size: 13px;
+  color: var(--play-card-blue);
+  font-size: 14px;
 }
 
 .play-player-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 2px;
 }
 
 .play-looking-badge {
+  max-width: 100%;
   width: fit-content;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--app-positive, #b8ff2a) 55%, transparent);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--play-card-green) 60%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--app-positive, #b8ff2a) 10%, transparent);
-  color: var(--app-positive, #b8ff2a);
-  font-size: 11px;
+  background: rgba(4, 6, 4, 0.55);
+  color: var(--play-card-green);
+  font-size: 12px;
   font-weight: 800;
-  white-space: nowrap;
+  text-shadow: none;
 }
 
 .play-player-card--team .play-looking-badge {
-  border-color: color-mix(in srgb, var(--app-gold, #e8c36a) 55%, transparent);
-  background: color-mix(in srgb, var(--app-gold, #e8c36a) 10%, transparent);
-  color: var(--app-gold, #e8c36a);
+  border-color: color-mix(in srgb, var(--play-card-amber) 60%, transparent);
+  color: var(--play-card-amber);
 }
 
 .play-looking-badge i {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  flex: none;
   border-radius: 50%;
   background: currentColor;
 }
 
-.play-player-card__updated {
-  color: var(--app-text-caption, #c8c3b8);
+.play-player-card__facts {
+  grid-area: facts;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(247, 247, 247, 0.22);
   font-size: 12px;
 }
 
+.play-player-card__attendance,
+.play-player-card__updated,
+.play-player-card__yellow-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.play-player-card__yellow-card {
+  flex-basis: 100%;
+}
+
 .play-player-card__action {
+  grid-area: action;
+  align-self: end;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
-  background: var(--hooma-palette-surface);
+  background: rgba(4, 6, 4, 0.6);
+  color: var(--hooma-on-artwork);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .play-player-card__action--invite {
-  border: 2px solid var(--hooma-palette-accent);
-  color: var(--hooma-palette-text);
+  border: 1.5px solid var(--play-card-green);
 }
 
 .play-player-card__action--offer {
-  border: 1.5px solid var(--hooma-palette-outline);
-  color: var(--hooma-palette-text);
+  border: 1.5px solid var(--play-card-amber);
+}
+
+/* Narrowest phones: the footer text keeps the full width and the action takes its own row, so the
+   card grows with its content instead of squeezing it. */
+@media (max-width: 360px) {
+  .play-player-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "identity"
+      "facts"
+      "action";
+  }
+
+  .play-player-card__action {
+    justify-self: end;
+  }
 }
 
 .play-player-card__action:disabled {
-  opacity: 1;
+  opacity: 0.6;
   cursor: not-allowed;
-  background: var(--hooma-palette-raised);
-  color: var(--hooma-palette-muted);
-  border-color: var(--hooma-palette-outline);
 }
 
 .play-player-card__action:not(:disabled):hover {
-  background: var(--hooma-palette-raised);
+  background: rgba(4, 6, 4, 0.8);
 }
 
 .play-looking-options button:focus-visible,
@@ -434,34 +508,4 @@ button.play-player-card__profile-link {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-/* Phones: the action stays beside the identity while it fits and wraps below it, end-aligned, when
-   the identity would be squeezed under its badge width. */
-@media (max-width: 520px) {
-  .play-player-card {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .play-player-card__profile-link {
-    flex: 1 1 13.5rem;
-  }
-
-  .play-player-card__action {
-    margin-inline-start: auto;
-  }
-}
-
-.play-player-card__yellow-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--app-text-primary, #f4efe4);
-  font-size: 12px;
-}
-
-.play-player-card__attendance {
-  color: var(--app-text-secondary, #c8c3b8);
-  font-size: 12px;
 }

@@ -47,8 +47,12 @@ export class RideRequestResponseService {
         responseStatus: response.status,
         requestStatus: request.status,
       });
-      const sharedPickup = selectionLive
+      const shared = selectionLive
         ? await this.responses.getSharedPickup({ rideRequestId, driverUserId })
+        : null;
+      // The consent grant instant is server-internal: the client receives only the pickup itself.
+      const sharedPickup = shared
+        ? { label: shared.label, latitude: shared.latitude, longitude: shared.longitude }
         : null;
       return {
         response,

@@ -70,6 +70,12 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
 test("shared OSM renderer keeps one map instance for coordinate and route updates", () => {
   const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
   assert.match(renderer, /const routeMode = Boolean\(routeGeometry\)/);
+  // Any route (the lite expanded view and the full view alike) is drawn without background tiles.
+  assert.match(renderer, /const tileFree = routeMode \|\| props\.tileFree === true/);
+  assert.match(
+    source("packages/frontend/src/maps/DrivingJourney.tsx"),
+    /routeGeometry=\{route\.geometry\}/,
+  );
   assert.match(renderer, /\}, \[routeMode, tileFree, retryKey\]\)/);
   assert.match(renderer, /Retry map/);
   assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);

@@ -1,3 +1,5 @@
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type {
   PublicRideOffer,
   PublicRideMapLocation,
@@ -108,6 +110,9 @@ function minePath(query: RideMineQuery = {}): string {
   return ridePath(`/mine?${params.toString()}`);
 }
 
+/** A Ride's public destination for directions: an Offer or a Request. */
+export type RideDirectionsTarget = { readonly kind: "offer" | "request"; readonly id: string };
+
 function ridePath(path: string): string {
   return `/api/v1/rides${path}`;
 }
@@ -136,6 +141,39 @@ export function createRideApi(transport: HoomaTransport) {
       request<PublicRideMapLocation | null>(
         transport,
         publicRidePath(`/offers/${encodeURIComponent(offerId)}/map-location`),
+      ),
+    directionsVenue: (target: RideDirectionsTarget, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        publicRidePath(`/${target.kind}s/${encodeURIComponent(target.id)}/directions-venue`),
+        { signal },
+      ),
+    drivingDirections: (
+      target: RideDirectionsTarget,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        ridePath(`/${target.kind}s/${encodeURIComponent(target.id)}/driving-directions`),
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
+    /** The selected driver's own shared pickup as a venue; 404 once the share or selection ends. */
+    sharedPickupDirectionsVenue: (rideRequestId: string, signal: AbortSignal) =>
+      request<DirectionsVenue>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
+        { signal },
+      ),
+    sharedPickupDrivingDirections: (
+      rideRequestId: string,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
+        { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
     getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
