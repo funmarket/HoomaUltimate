@@ -192,6 +192,8 @@ test("the saved match opens read-only for either coach, never creates a game, an
     view = mount(ctx, "/teams/games/game-1", [gameRoute]);
     await view.findByText("Checking access…");
     assert.ok(!view.queryByLabelText("Message"));
+    // The page shows "Checking access…" before its read is issued; release only once it is held.
+    await rtl.waitFor(() => assert.ok(releaseHold));
     messagesMode = "ok";
     releaseHold!();
     await view.findByLabelText("Message");
