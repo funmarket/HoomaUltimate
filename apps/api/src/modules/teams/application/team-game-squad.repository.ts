@@ -25,5 +25,6 @@ export interface TeamGameSquadRepository {
     gameId: string;
     side: TeamGameSide;
     userId: string;
+    removedByUserId: string;
   }): Promise<SquadRemoveResult>;
 }

@@ -164,7 +164,7 @@ export class TeamService {
 
   async addPlayer(userId: string, teamId: string, targetUserId: string) {
     await this.requireCapability(userId, teamId, "MANAGE_ROSTER");
-    return this.repository.addPlayer(teamId, targetUserId);
+    return this.repository.addPlayer(teamId, targetUserId, userId);
   }
 
   async removePlayer(userId: string, teamId: string, targetUserId: string) {
@@ -201,7 +201,7 @@ export class TeamService {
 
   async revokeAssistant(userId: string, teamId: string, targetUserId: string) {
     await this.requireDirectCoach(userId, teamId);
-    await this.repository.revokeAssistant(teamId, targetUserId);
+    await this.repository.revokeAssistant(teamId, targetUserId, userId);
     return { ok: true };
   }
 

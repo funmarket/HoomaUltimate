@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
+import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import type {
   SquadAddResult,
@@ -42,6 +43,12 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
           where: { id: existing.id },
           data: { removedAt: null, selectedByUserId, selectedAt: new Date() },
         });
+        await enqueueTeamGameNotice(tx, {
+          type: "TEAM_GAME_SQUAD_SELECTED",
+          gameId,
+          recipientUserId: userId,
+          actorUserId: selectedByUserId,
+        });
         return "ADDED";
       }
       await tx.teamGameParticipant.create({
@@ -55,6 +62,12 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
           selectedByUserId,
         },
       });
+      await enqueueTeamGameNotice(tx, {
+        type: "TEAM_GAME_SQUAD_SELECTED",
+        gameId,
+        recipientUserId: userId,
+        actorUserId: selectedByUserId,
+      });
       return "ADDED";
     });
   }
@@ -63,8 +76,9 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
     gameId: string;
     side: TeamGameSide;
     userId: string;
+    removedByUserId: string;
   }): Promise<SquadRemoveResult> {
-    const { gameId, side, userId } = input;
+    const { gameId, side, userId, removedByUserId } = input;
     return this.db.$transaction(async (tx) => {
       const participant = await tx.teamGameParticipant.findFirst({
         where: { gameId, side, userId, removedAt: null },
@@ -86,6 +100,12 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
       await tx.teamGameParticipant.update({
         where: { id: participant.id },
         data: { removedAt: new Date() },
+      });
+      await enqueueTeamGameNotice(tx, {
+        type: "TEAM_GAME_SQUAD_REMOVED",
+        gameId,
+        recipientUserId: userId,
+        actorUserId: removedByUserId,
       });
       return "REMOVED";
     });

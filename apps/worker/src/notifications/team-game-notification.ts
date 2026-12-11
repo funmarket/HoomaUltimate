@@ -52,6 +52,19 @@ async function resolveRecipients(
     );
     return [...participants, ...coaches.flat()].map((row) => row.userId);
   }
+  if (payload.type === "TEAM_GAME_SQUAD_SELECTED" || payload.type === "TEAM_GAME_SQUAD_REMOVED") {
+    // Squad notices are about one player and only matter once the match is confirmed.
+    if (game.status !== "CONFIRMED" || !payload.recipientUserId) return [];
+    const participant = await database.teamGameParticipant.findUnique({
+      where: { gameId_userId: { gameId: payload.gameId, userId: payload.recipientUserId } },
+      select: { removedAt: true },
+    });
+    if (!participant) return [];
+    const inSquad = participant.removedAt === null;
+    return inSquad === (payload.type === "TEAM_GAME_SQUAD_SELECTED")
+      ? [payload.recipientUserId]
+      : [];
+  }
   if (game.status === "CANCELLED" || game.status === "COMPLETED" || !payload.referenceId) return [];
   if (payload.type === "TEAM_GAME_GUEST_INVITED") {
     const invite = await database.teamGameGuestInvite.findUnique({
@@ -64,6 +77,23 @@ async function resolveRecipients(
     where: { id: payload.referenceId },
     select: { status: true, proposedByTeamId: true },
   });
+  if (payload.type === "TEAM_GAME_SCHEDULE_DECLINED")
+    return proposal?.status === "DECLINED"
+      ? teamEventManagers(database, proposal.proposedByTeamId)
+      : [];
+  if (payload.type === "TEAM_GAME_SCHEDULE_CONFIRMED") {
+    // The agreed time reaches both sides' managers and everyone in either squad.
+    if (proposal?.status !== "ACCEPTED" || game.status !== "CONFIRMED") return [];
+    const [home, away, squad] = await Promise.all([
+      teamEventManagers(database, game.homeTeamId),
+      teamEventManagers(database, game.awayTeamId),
+      database.teamGameParticipant.findMany({
+        where: { gameId: payload.gameId, removedAt: null },
+        select: { userId: true },
+      }),
+    ]);
+    return [...home, ...away, ...squad.map((row) => row.userId)];
+  }
   if (proposal?.status !== "PENDING") return [];
   const answeringTeam =
     proposal.proposedByTeamId === game.homeTeamId ? game.awayTeamId : game.homeTeamId;

@@ -40,7 +40,7 @@ export interface TeamRepository {
   isActiveMember(teamId: string, userId: string): Promise<boolean>;
   create(userId: string, input: TeamCreateInput): Promise<unknown>;
   update(teamId: string, input: TeamUpdateInput): Promise<unknown>;
-  addPlayer(teamId: string, targetUserId: string): Promise<unknown>;
+  addPlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<unknown>;
   removePlayer(teamId: string, targetUserId: string, actorUserId: string): Promise<number>;
   assignAssistant(
     teamId: string,
@@ -48,7 +48,7 @@ export interface TeamRepository {
     capabilities: readonly TeamCapabilityInput[],
     coachUserId: string,
   ): Promise<void>;
-  revokeAssistant(teamId: string, targetUserId: string): Promise<void>;
+  revokeAssistant(teamId: string, targetUserId: string, actorUserId: string): Promise<void>;
   listActivePlayerIds(teamId: string): Promise<string[]>;
   getCurrentLineup(teamId: string): Promise<unknown | null>;
   saveCurrentLineup(userId: string, teamId: string, input: TeamLineupInput): Promise<unknown>;

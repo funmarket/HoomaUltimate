@@ -175,3 +175,54 @@ test("Team activity intents deliver once to current managers and removed members
   assert.ok(!notificationTypesForView("7").includes("TEAM_CHALLENGE_RECEIVED"));
   assert.ok(notificationTypesForView("8").includes("TEAM_CHALLENGE_RECEIVED"));
 });
+
+test("Roster and Assistant changes notify only the affected person, only while the change still holds", async () => {
+  const [coach, player, assistant] = await Promise.all(
+    Array.from({ length: 3 }, () => db.user.create({ data: {} })),
+  );
+  const team = await db.team.create({
+    data: { name: "Roster", slug: `roster-${coach!.id}`, createdByUserId: coach!.id },
+  });
+  await db.teamResponsibilityAssignment.create({
+    data: { teamId: team.id, userId: coach!.id, role: "COACH" },
+  });
+  const repo = new PrismaTeamRepository(db);
+  const handler = createTeamActivityNotificationHandler(db);
+  const deliver = async () => {
+    const events = await db.outboxEvent.findMany({
+      where: { topic: TEAM_ACTIVITY_NOTIFICATION_TOPIC, aggregateId: team.id },
+      orderBy: { createdAt: "asc" },
+    });
+    for (const event of events)
+      await handler({ id: event.id, topic: event.topic, payload: event.payload });
+  };
+  const noticesFor = (userId: string, type: string) =>
+    db.userNotification.count({
+      where: { recipientUserId: userId, type: type as "TEAM_PLAYER_ADDED", contextId: team.id },
+    });
+
+  await repo.addPlayer(team.id, player!.id, coach!.id);
+  await repo.addPlayer(team.id, player!.id, coach!.id); // already active: silent
+  await repo.assignAssistant(team.id, assistant!.id, ["MANAGE_LINEUP"], coach!.id);
+  await deliver();
+  assert.equal(await noticesFor(player!.id, "TEAM_PLAYER_ADDED"), 1);
+  assert.equal(await noticesFor(assistant!.id, "TEAM_PLAYER_ADDED"), 0); // the Assistant notice covers it
+  assert.equal(await noticesFor(assistant!.id, "TEAM_ASSISTANT_ASSIGNED"), 1);
+  assert.equal(await noticesFor(coach!.id, "TEAM_PLAYER_ADDED"), 0);
+
+  await repo.revokeAssistant(team.id, assistant!.id, coach!.id);
+  await repo.revokeAssistant(team.id, assistant!.id, coach!.id); // nothing to revoke: silent
+  await deliver();
+  assert.equal(await noticesFor(assistant!.id, "TEAM_ASSISTANT_REVOKED"), 1);
+  // Redelivery never repeats a notice.
+  await deliver();
+  assert.equal(await noticesFor(assistant!.id, "TEAM_ASSISTANT_REVOKED"), 1);
+
+  assert.equal(
+    notificationActionHref("TEAM_ASSISTANT_ASSIGNED", "TEAM", team.id),
+    `/teams/${team.id}`,
+  );
+  assert.ok(!notificationTypesForView("9").includes("TEAM_PLAYER_ADDED"));
+  assert.ok(notificationTypesForView("10").includes("TEAM_PLAYER_ADDED"));
+  assert.ok(notificationTypesForView("10").includes("TEAM_GAME_SCHEDULE_CONFIRMED"));
+});

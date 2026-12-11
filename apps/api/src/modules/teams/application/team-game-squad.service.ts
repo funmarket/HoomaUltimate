@@ -36,7 +36,12 @@ export class TeamGameSquadService {
 
   async removePlayer(actorId: string, gameId: string, side: TeamGameSide, userId: string) {
     await this.authorize(actorId, gameId, side);
-    const result = await this.repository.removePlayer({ gameId, side, userId });
+    const result = await this.repository.removePlayer({
+      gameId,
+      side,
+      userId,
+      removedByUserId: actorId,
+    });
     if (result === "NOT_IN_SQUAD")
       throw new TeamError(404, "TEAM_GAME_NOT_IN_SQUAD", "This player is not in the squad");
     if (result === "IS_STARTER")
