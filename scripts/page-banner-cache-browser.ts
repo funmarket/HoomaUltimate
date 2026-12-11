@@ -269,7 +269,9 @@ try {
   phase = beginPhase("disabled-placement");
   const disabledResponse = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/public/v1/banners/HOME_TOP") && response.status() === 200,
+      // Updated clients add ?locale=<visitor language>; match the metadata path itself.
+      new URL(response.url()).pathname === "/api/public/v1/banners/HOME_TOP" &&
+      response.status() === 200,
   );
   await page.reload();
   assert.deepEqual((await (await disabledResponse).json()).slides, []);
