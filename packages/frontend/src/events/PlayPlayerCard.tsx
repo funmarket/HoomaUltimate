@@ -29,9 +29,63 @@ type PlayPlayerCardProps = {
   onHire?: (listing: PublicPlayPlayerListing) => void;
   onOpenProfile?: ((username: string) => void) | undefined;
   actionDisabled?: boolean;
-  /** Set only on the signed-in user's own listing: replaces Invite / Offer with Update and Remove. */
-  ownership?: { busy: boolean; onUpdate: () => void; onRemove: () => void } | undefined;
+  /**
+   * Set only on the signed-in user's own listing: replaces Invite / Offer with the two independent
+   * availability rows. Each press persists that one intention; the card changes only from saved state.
+   */
+  ownership?:
+    | { busy: boolean; onSetIntention: (intention: PlayIntention, active: boolean) => void }
+    | undefined;
 };
+
+export type PlayIntention = "game" | "team";
+
+const INTENTION_LABEL: Record<PlayIntention, string> = {
+  game: "Find a Game",
+  team: "Find a Team",
+};
+
+function IntentionRow({
+  intention,
+  active,
+  busy,
+  onSet,
+}: {
+  intention: PlayIntention;
+  active: boolean;
+  busy: boolean;
+  onSet: (intention: PlayIntention, active: boolean) => void;
+}) {
+  const label = INTENTION_LABEL[intention];
+  return (
+    <div
+      className={`play-intent play-intent--${intention}`}
+      role="group"
+      aria-label={label}
+      data-active={active ? "true" : "false"}
+    >
+      <span className="play-intent__label">{label}</span>
+      <button
+        className="play-intent__button"
+        type="button"
+        aria-label={`Turn on ${label}`}
+        disabled={active || busy}
+        onClick={() => onSet(intention, true)}
+      >
+        +
+      </button>
+      <button
+        className="play-intent__button"
+        type="button"
+        aria-label={`Turn off ${label}`}
+        disabled={!active || busy}
+        onClick={() => onSet(intention, false)}
+      >
+        −
+      </button>
+    </div>
+  );
+}
 
 export function PlayPlayerCard({
   listing,
@@ -45,7 +99,10 @@ export function PlayPlayerCard({
   const presentation = listing.presentation;
   if (!presentation) return null;
 
-  const lookingForGame = listing.lookingFor === "GAME";
+  const { lookingForGame, lookingForTeam } = listing;
+  const intentionSummary = [lookingForGame ? "a game" : null, lookingForTeam ? "a team" : null]
+    .filter(Boolean)
+    .join(" and ");
   const profileHref = `/profile/${encodeURIComponent(presentation.username)}`;
   const updatedLabel = new Intl.DateTimeFormat(undefined, {
     month: "short",
@@ -64,10 +121,24 @@ export function PlayPlayerCard({
         <strong>{presentation.displayName}</strong>
         <small>@{presentation.username}</small>
         <span className="play-player-card__meta">
-          <span className="play-looking-badge">
-            <i aria-hidden="true" />
-            {lookingForGame ? "Looking for a game" : "Looking for a team"}
-          </span>
+          {lookingForGame ? (
+            <span className="play-looking-badge play-looking-badge--game">
+              <i aria-hidden="true" />
+              Looking for a game
+            </span>
+          ) : null}
+          {lookingForTeam ? (
+            <span className="play-looking-badge play-looking-badge--team">
+              <i aria-hidden="true" />
+              Looking for a team
+            </span>
+          ) : null}
+          {!lookingForGame && !lookingForTeam ? (
+            <span className="play-looking-badge play-looking-badge--neutral">
+              <i aria-hidden="true" />
+              Player card
+            </span>
+          ) : null}
         </span>
       </span>
     </>
@@ -75,8 +146,12 @@ export function PlayPlayerCard({
 
   return (
     <article
-      className={`play-player-card play-player-card--${lookingForGame ? "game" : "team"}`}
-      aria-label={`${presentation.displayName}, looking for ${lookingForGame ? "a game" : "a team"}`}
+      className={`play-player-card${ownership ? " play-player-card--own" : ""}`}
+      aria-label={
+        intentionSummary
+          ? `${presentation.displayName}, looking for ${intentionSummary}`
+          : presentation.displayName
+      }
     >
       {onOpenProfile ? (
         <button
@@ -101,34 +176,30 @@ export function PlayPlayerCard({
         </a>
       )}
 
-      {ownership ? (
-        <div className="play-player-card__own-actions">
-          <button
-            className="play-player-card__action play-player-card__action--update"
-            type="button"
-            onClick={ownership.onUpdate}
-          >
-            Update
-          </button>
-          <button
-            className="play-player-card__action play-player-card__action--remove"
-            type="button"
-            disabled={ownership.busy}
-            onClick={ownership.onRemove}
-          >
-            Remove
-          </button>
+      {!ownership && (lookingForGame || lookingForTeam) ? (
+        <div className="play-player-card__actions">
+          {lookingForGame ? (
+            <button
+              className="play-player-card__action play-player-card__action--invite"
+              type="button"
+              disabled={actionDisabled}
+              onClick={() => onInvite?.(listing)}
+            >
+              Invite
+            </button>
+          ) : null}
+          {lookingForTeam ? (
+            <button
+              className="play-player-card__action play-player-card__action--offer"
+              type="button"
+              disabled={actionDisabled}
+              onClick={() => onHire?.(listing)}
+            >
+              Offer a spot
+            </button>
+          ) : null}
         </div>
-      ) : (
-        <button
-          className={`play-player-card__action play-player-card__action--${lookingForGame ? "invite" : "offer"}`}
-          type="button"
-          disabled={actionDisabled}
-          onClick={() => (lookingForGame ? onInvite?.(listing) : onHire?.(listing))}
-        >
-          {lookingForGame ? "Invite" : "Offer a spot"}
-        </button>
-      )}
+      ) : null}
 
       <div className="play-player-card__facts">
         <span className="play-player-card__attendance">
@@ -154,6 +225,23 @@ export function PlayPlayerCard({
           </span>
         ) : null}
       </div>
+
+      {ownership ? (
+        <div className="play-player-card__intents">
+          <IntentionRow
+            intention="game"
+            active={lookingForGame}
+            busy={ownership.busy}
+            onSet={ownership.onSetIntention}
+          />
+          <IntentionRow
+            intention="team"
+            active={lookingForTeam}
+            busy={ownership.busy}
+            onSet={ownership.onSetIntention}
+          />
+        </div>
+      ) : null}
     </article>
   );
 }

@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import type { PlayLookingFor } from "@hooma/contracts/play";
+import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
 import { PickupMatchCard, UserAvatar } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
@@ -26,7 +26,7 @@ import {
   type PlayActionState,
   type PublicPlayPlayerListing,
 } from "./play-api";
-import { PlayPlayerCard } from "./PlayPlayerCard";
+import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 
 type PlayView = "games" | "players" | "requests" | "mine";
@@ -40,7 +40,8 @@ function errorMessage(reason: unknown, fallback: string) {
 export type PlayPlayerOverlayProps = {
   listing: PublicPlayPlayerListing;
   onClose: () => void;
-  action?: { label: string; run: () => void } | undefined;
+  /** One entry per intention-dependent action available on this player (Invite, Offer a spot). */
+  actions?: { label: string; run: () => void }[] | undefined;
 };
 
 export function PlayPage({
@@ -58,7 +59,6 @@ export function PlayPage({
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const teamOfferApi = useMemo(() => createTeamOfferApi(transport), [transport]);
   const offerFormRef = useRef<HTMLFormElement>(null);
-  const editorRef = useRef<HTMLFormElement>(null);
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -66,7 +66,6 @@ export function PlayPage({
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [myListing, setMyListing] = useState<MyPlayPlayerListing | null>(null);
-  const [lookingFor, setLookingFor] = useState<PlayLookingFor>("GAME");
   const [actionState, setActionState] = useState<PlayActionState>(emptyActionState);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [playersLoading, setPlayersLoading] = useState(true);
@@ -173,7 +172,6 @@ export function PlayPage({
         setMyListing(listing);
         setActionState(currentActions);
         setManagedEvents(mineEvents);
-        if (listing) setLookingFor(listing.lookingFor);
       })
       .catch((reason) => {
         if (active)
@@ -211,43 +209,29 @@ export function PlayPage({
     }
   }
 
-  async function saveListing(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /**
+   * Persists only the given availability fields. The card and badges change only from the saved
+   * response; on failure the last confirmed state stays and the existing error treatment shows.
+   */
+  async function setAvailability(input: PlayPlayerAvailabilityInput, success?: string) {
     setSaving(true);
     setMemberError("");
     setNotice("");
     try {
-      const saved = await playApi.savePlayerListing({ lookingFor });
-      setMyListing(saved);
-      setLookingFor(saved.lookingFor);
-      setNotice(myListing ? "Your availability is updated." : "You are now visible in Players.");
+      setMyListing(await playApi.setPlayerAvailability(input));
+      if (success) setNotice(success);
       await loadListings();
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to publish your availability"));
+      setMemberError(protectedError(reason, "Unable to update your player card"));
     } finally {
       setSaving(false);
     }
   }
 
-  function editMyListing() {
-    editorRef.current?.scrollIntoView({ block: "center" });
-    editorRef.current?.focus({ preventScroll: true });
-  }
-
-  async function removeListing() {
-    setSaving(true);
-    setMemberError("");
-    setNotice("");
-    try {
-      await playApi.removePlayerListing();
-      setMyListing(null);
-      setNotice("Your player listing has been removed.");
-      await loadListings();
-    } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to remove your player listing"));
-    } finally {
-      setSaving(false);
-    }
+  function setIntention(intention: PlayIntention, active: boolean) {
+    void setAvailability(
+      intention === "game" ? { lookingForGame: active } : { lookingForTeam: active },
+    );
   }
 
   async function startHire(listing: PublicPlayPlayerListing) {
@@ -374,13 +358,14 @@ export function PlayPage({
   );
   const actionBusy = accountLoading || offerLoading || inviteLoading;
   // The public list is capped to the newest listings, so an older own listing could fall outside it.
-  // Update/Remove live on the owner's own card, so it is always shown for the signed-in owner.
+  // The availability rows live on the owner's own card, so it is always shown for the signed-in owner.
   const visibleListings: PublicPlayPlayerListing[] =
-    me && myListing && !listings.some((listing) => listing.id === myListing.id)
+    me && myListing?.isPublished && !listings.some((listing) => listing.id === myListing.id)
       ? [
           {
             id: myListing.id,
-            lookingFor: myListing.lookingFor,
+            lookingForGame: myListing.lookingForGame,
+            lookingForTeam: myListing.lookingForTeam,
             updatedAt: myListing.updatedAt,
             attendance: { recorded: 0, attended: 0, rate: null },
             pitchYellowCard: false,
@@ -552,50 +537,51 @@ export function PlayPage({
               </a>
             ) : null}
             {!accountLoading && me ? (
-              <form
-                ref={editorRef}
-                tabIndex={-1}
-                className={`play-player-editor${myListing?.lookingFor === "TEAM" ? " play-player-editor--team" : ""}`}
-                onSubmit={saveListing}
-              >
+              <div className="play-player-editor">
                 <div className="play-player-editor__heading">
-                  <strong>{myListing ? "Your availability" : "Want to play?"}</strong>
-                  {myListing ? (
+                  <strong>{myListing?.isPublished ? "Your availability" : "Want to play?"}</strong>
+                  {myListing?.isPublished ? (
                     <span className="play-looking-badge">
-                      <i aria-hidden="true" /> Live · Looking for{" "}
-                      {myListing.lookingFor === "GAME" ? "a game" : "a team"}
+                      <i aria-hidden="true" /> Live · Player card published
                     </span>
                   ) : null}
                   <span>
-                    Publish only when you want other HOOMA users to see that you are looking.
+                    {myListing?.isPublished
+                      ? "Choose what you are looking for on your card below."
+                      : "Publish your player card so other HOOMA users can find you."}
                   </span>
                 </div>
-                <div className="play-looking-options" role="group" aria-label="Looking for">
+                {myListing?.isPublished ? (
                   <button
-                    className="play-player-editor__choice"
-                    data-looking="GAME"
+                    className="play-player-editor__action play-player-editor__action--danger"
                     type="button"
-                    aria-pressed={lookingFor === "GAME"}
-                    onClick={() => setLookingFor("GAME")}
+                    disabled={saving}
+                    data-light-action="danger"
+                    onClick={() =>
+                      void setAvailability(
+                        { isPublished: false },
+                        "Your player card has been removed from the list.",
+                      )
+                    }
                   >
-                    Find a Game
+                    {saving ? "Saving…" : "Remove from player list"}
                   </button>
+                ) : (
                   <button
-                    className="play-player-editor__choice"
-                    data-looking="TEAM"
+                    className="play-player-editor__action"
                     type="button"
-                    aria-pressed={lookingFor === "TEAM"}
-                    onClick={() => setLookingFor("TEAM")}
+                    disabled={saving}
+                    onClick={() =>
+                      void setAvailability(
+                        { isPublished: true },
+                        "Your player card is now visible in Players.",
+                      )
+                    }
                   >
-                    Find a Team
+                    {saving ? "Saving…" : "Publish my player card"}
                   </button>
-                </div>
-                {!myListing || myListing.lookingFor !== lookingFor ? (
-                  <button className="play-player-editor__action" type="submit" disabled={saving}>
-                    {saving ? "Saving…" : myListing ? "Save change" : "Publish"}
-                  </button>
-                ) : null}
-              </form>
+                )}
+              </div>
             ) : null}
             {offerListing ? (
               <form
@@ -775,11 +761,7 @@ export function PlayPage({
                     actionDisabled={actionBusy}
                     ownership={
                       myListing?.id === listing.id
-                        ? {
-                            busy: saving,
-                            onUpdate: editMyListing,
-                            onRemove: () => void removeListing(),
-                          }
+                        ? { busy: saving, onSetIntention: setIntention }
                         : undefined
                     }
                   />
@@ -799,20 +781,35 @@ export function PlayPage({
                 key={selectedPlayer.id}
                 listing={selectedPlayer}
                 onClose={() => setOpenPlayer(null)}
-                action={
+                actions={
                   !actionBusy &&
                   me &&
                   me.id === accountId &&
                   me.presentation.username !== selectedPlayer.presentation?.username
-                    ? {
-                        label: selectedPlayer.lookingFor === "GAME" ? "Invite" : "Offer a spot",
-                        run: () => {
-                          setOpenPlayer(null);
-                          if (selectedPlayer.lookingFor === "GAME")
-                            void startInvite(selectedPlayer);
-                          else void startHire(selectedPlayer);
-                        },
-                      }
+                    ? [
+                        ...(selectedPlayer.lookingForGame
+                          ? [
+                              {
+                                label: "Invite",
+                                run: () => {
+                                  setOpenPlayer(null);
+                                  void startInvite(selectedPlayer);
+                                },
+                              },
+                            ]
+                          : []),
+                        ...(selectedPlayer.lookingForTeam
+                          ? [
+                              {
+                                label: "Offer a spot",
+                                run: () => {
+                                  setOpenPlayer(null);
+                                  void startHire(selectedPlayer);
+                                },
+                              },
+                            ]
+                          : []),
+                      ]
                     : undefined
                 }
               />
@@ -849,42 +846,30 @@ export function PlayPage({
             {me ? (
               <>
                 <div className="play-mine-listing panel">
-                  {myListing ? (
+                  {myListing?.isPublished ? (
                     <>
                       <span className="play-looking-badge">
-                        <i aria-hidden="true" /> Live · Looking for{" "}
-                        {lookingFor === "GAME" ? "a game" : "a team"}
+                        <i aria-hidden="true" /> Live · Player card published
                       </span>
-                      <strong>Your listing is visible on Players</strong>
-                      <div className="play-player-editor-actions">
-                        <button
-                          className="play-action play-action--secondary"
-                          type="button"
-                          onClick={() => setActiveView("players")}
-                        >
-                          Update
-                        </button>
-                        <button
-                          className="play-action play-action--danger"
-                          type="button"
-                          disabled={saving}
-                          data-light-action="danger"
-                          onClick={() => void removeListing()}
-                        >
-                          Remove
-                        </button>
-                      </div>
+                      <strong>Your player card is visible on Players</strong>
+                      <button
+                        className="play-action play-action--secondary"
+                        type="button"
+                        onClick={() => setActiveView("players")}
+                      >
+                        Manage on Players
+                      </button>
                     </>
                   ) : (
                     <>
                       <strong>You are not listed right now</strong>
-                      <span>Publish availability when you want a game or a team.</span>
+                      <span>Publish your player card when you want a game or a team.</span>
                       <button
                         className="play-action play-action--primary"
                         type="button"
                         onClick={() => setActiveView("players")}
                       >
-                        Publish that you want a game
+                        Go to Players
                       </button>
                     </>
                   )}

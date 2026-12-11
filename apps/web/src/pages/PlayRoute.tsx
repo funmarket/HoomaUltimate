@@ -6,12 +6,12 @@ export function PlayRoute() {
   return <PlayPage PlayerOverlay={PlayUserCard} />;
 }
 
-function PlayUserCard({ listing, onClose, action }: PlayPlayerOverlayProps) {
+function PlayUserCard({ listing, onClose, actions }: PlayPlayerOverlayProps) {
   if (!listing.presentation) return null;
   const { attended, recorded, rate } = listing.attendance;
 
   return (
-    <UserCardSheet presentation={listing.presentation} onClose={onClose} action={action}>
+    <UserCardSheet presentation={listing.presentation} onClose={onClose} actions={actions}>
       <section className="user-card__record" aria-label="Play match record">
         <h3>Play match record</h3>
         <dl className="user-card__stats">

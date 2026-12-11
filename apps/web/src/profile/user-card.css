@@ -310,6 +310,11 @@
   font-size: 13px;
 }
 
+.user-card__more-actions {
+  display: grid;
+  gap: 8px;
+}
+
 .user-card__actions {
   display: grid;
   grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);

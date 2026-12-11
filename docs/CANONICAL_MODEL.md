@@ -792,7 +792,10 @@ Player-looking discovery is a Play-owned durable concept separate from Event, Te
 PlayPlayerListing
   id
   userId             unique canonical HOOMA User owner
-  lookingFor         GAME | TEAM
+  isPublished        boolean: discoverable in public Play discovery
+  lookingForGame     boolean: independent intention (Find a Game)
+  lookingForTeam     boolean: independent intention (Find a Team)
+  lookingFor         retired exclusive value, nullable, no longer read or written
   createdAt
   updatedAt
 ```
@@ -804,7 +807,8 @@ Rules:
 - public discovery is privacy-safe and projects only deliberately public listing state plus canonical UserPresentation fields;
 - `userId` is ownership data and is not exposed by the public listing projection;
 - display name, username, photo and bio remain owned by User/UserPresentation and are never duplicated into PlayPlayerListing;
-- updating reuses the same canonical listing rather than creating parallel posts;
+- updating reuses the same canonical listing rather than creating parallel posts; publication and each intention are set per field (never a whole-row replace), so changing one never overwrites another; withdrawing sets `isPublished = false` and keeps the intentions; a row first created by an intention change is unpublished;
+- only `isPublished` listings are discoverable or resolvable as invite and offer targets; `lookingFor` is dropped together with the compatibility adapter for older cached clients (the exclusive `PUT` and the derived `lookingFor` response field);
 - PlayPlayerListing does not create Event, Team, Community, GamerProfile, or shadow membership records.
 
 ## TeamPlayerOffer recruitment handoff
@@ -826,7 +830,7 @@ TeamPlayerOffer
 
 Rules:
 
-- Play resolves a current `TEAM` PlayPlayerListing to its canonical target User and passes that target through a narrow application boundary; Teams infrastructure must not query Play-owned persistence directly;
+- Play resolves a published `PlayPlayerListing` with `lookingForTeam` active to its canonical target User and passes that target through a narrow application boundary; Teams infrastructure must not query Play-owned persistence directly;
 - Teams authorizes the actor with its canonical `MANAGE_ROSTER` policy and owns offer persistence;
 - one canonical offer identity exists per Team/target User and resend reuses that identity according to Team lifecycle policy;
 - acceptance creates or reactivates the canonical TeamPlayer through Teams; decline does not create roster membership;
@@ -851,7 +855,7 @@ EventPlayerInvite
 Rules:
 
 - one canonical invitation identity exists per Event/target User;
-- Play resolves only a current `GAME` PlayPlayerListing and passes the canonical target User to Events through a narrow application boundary;
+- Play resolves only a published `PlayPlayerListing` with `lookingForGame` active and passes the canonical target User to Events through a narrow application boundary;
 - only a manager authorized by the existing Event management policy may invite, and only to a `PUBLISHED` `PLAY` Event;
 - sending an invitation never creates an RSVP;
 - only the target User may accept or decline;

@@ -1,5 +1,7 @@
 import type {
   PlayEventInviteInput,
+  PlayLookingFor,
+  PlayPlayerAvailabilityInput,
   PlayPlayerListingInput,
   PlayTeamOfferInput,
 } from "@hooma/contracts/play";
@@ -10,6 +12,22 @@ import type {
   PlayTeamOfferGateway,
 } from "./play-actions.js";
 import type { PlayPlayerListingRepository } from "./play.repository.js";
+
+/**
+ * Exclusive value still sent to older cached clients (adapter, retired with the column):
+ * game wins when both intentions are active, null when neither is.
+ */
+function legacyLookingFor(row: {
+  lookingForGame: boolean;
+  lookingForTeam: boolean;
+}): PlayLookingFor | null {
+  if (row.lookingForGame) return "GAME";
+  return row.lookingForTeam ? "TEAM" : null;
+}
+
+function withLegacyChoice<T extends { lookingForGame: boolean; lookingForTeam: boolean }>(row: T) {
+  return { ...row, lookingFor: legacyLookingFor(row) };
+}
 
 export class PlayService {
   constructor(
@@ -28,7 +46,7 @@ export class PlayService {
     ]);
     return {
       items: items.map(({ userId, ...item }) => ({
-        ...item,
+        ...withLegacyChoice(item),
         attendance: attendance.get(userId),
         pitchYellowCard: yellowCards.has(userId),
       })),
@@ -46,16 +64,23 @@ export class PlayService {
     return this.events.getVisiblePlay(eventId, userId);
   }
 
-  getMine(userId: string) {
-    return this.repository.getMine(userId);
+  async getMine(userId: string) {
+    const mine = await this.repository.getMine(userId);
+    return mine ? withLegacyChoice(mine) : null;
   }
 
-  saveMine(userId: string, input: PlayPlayerListingInput) {
-    return this.repository.saveMine(userId, input);
+  async setMyAvailability(userId: string, input: PlayPlayerAvailabilityInput) {
+    return withLegacyChoice(await this.repository.setMyAvailability(userId, input));
   }
 
+  /** Adapter for the retired exclusive PUT: publishes and activates exactly that intention. */
+  async saveMyLegacyChoice(userId: string, input: PlayPlayerListingInput) {
+    return withLegacyChoice(await this.repository.saveMyLegacyChoice(userId, input));
+  }
+
+  /** Withdraws the card from discovery; both intentions are kept for a later republish. */
   async removeMine(userId: string) {
-    return { removed: await this.repository.removeMine(userId) };
+    return { removed: await this.repository.unpublishMine(userId) };
   }
 
   managedPlayEvents(userId: string) {

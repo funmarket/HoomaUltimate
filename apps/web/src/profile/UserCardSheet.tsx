@@ -15,13 +15,15 @@ export function UserCardSheet({
   presentation,
   onClose,
   children,
-  action,
+  actions = [],
 }: {
   presentation: CanonicalPublicProfile["presentation"];
   onClose: () => void;
   children?: ReactNode;
-  action?: { label: string; run: () => void } | undefined;
+  /** Intention-dependent actions for this person; the first is the primary button. */
+  actions?: { label: string; run: () => void }[] | undefined;
 }) {
+  const [action, ...moreActions] = actions;
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const [profile, setProfile] = useState<CanonicalPublicProfile | null>(null);
@@ -176,6 +178,20 @@ export function UserCardSheet({
             </Link>
           )}
         </div>
+        {moreActions.length ? (
+          <div className="user-card__more-actions">
+            {moreActions.map((more) => (
+              <button
+                type="button"
+                className="user-card__primary"
+                onClick={more.run}
+                key={more.label}
+              >
+                {more.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {action ? (
           <p className="user-card__profile-link">
             <Link to={profileHref} onClick={onClose}>
