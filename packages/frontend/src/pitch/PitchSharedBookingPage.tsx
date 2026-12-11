@@ -1,3 +1,4 @@
+import { pitchReservationTimeLabel } from "./pitch-booking-labels";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { PitchSharedBooking } from "@hooma/contracts/pitch";
@@ -12,10 +13,8 @@ const STATE_LABEL: Record<PitchSharedBooking["state"], string> = {
 };
 
 function when(shared: PitchSharedBooking): string {
-  const options = { timeZone: shared.timeZone ?? "UTC" } as const;
-  const start = new Date(shared.startsAt);
-  const end = new Date(shared.endsAt);
-  return `${start.toLocaleDateString(undefined, { ...options, dateStyle: "full" })}, ${start.toLocaleTimeString(undefined, { ...options, timeStyle: "short" })}–${end.toLocaleTimeString(undefined, { ...options, timeStyle: "short" })}`;
+  const label = pitchReservationTimeLabel(shared.startsAt, shared.endsAt, shared.timeZone);
+  return label.venue ? `${label.device} (venue: ${label.venue})` : label.device;
 }
 
 /** Public, read-only preview of a booking someone chose to share. */

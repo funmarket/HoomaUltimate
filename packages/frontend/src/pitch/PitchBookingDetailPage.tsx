@@ -16,6 +16,7 @@ import { PitchGroupSharePanel } from "./PitchGroupSharePanel";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
 import {
   pitchBookingPrice,
+  pitchReservationTimeLabel,
   pitchBookingStateClass,
   pitchBookingStatusLabel,
 } from "./pitch-booking-labels";
@@ -162,17 +163,9 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     };
   }, [api, bookingId, protectedError]);
 
-  const timeZone = booking?.place.timeZone ?? "UTC";
-  const startsAt = booking
-    ? new Date(booking.startsAt).toLocaleString(undefined, {
-        dateStyle: "full",
-        timeStyle: "short",
-        timeZone,
-      })
-    : "";
-  const endsAt = booking
-    ? new Date(booking.endsAt).toLocaleTimeString(undefined, { timeStyle: "short", timeZone })
-    : "";
+  const when = booking
+    ? pitchReservationTimeLabel(booking.startsAt, booking.endsAt, booking.place.timeZone)
+    : null;
   const price = booking ? pitchBookingPrice(booking) : "";
   const bookingStatusClass = booking ? pitchBookingStateClass(booking) : "";
 
@@ -236,8 +229,8 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
               <div>
                 <dt>When</dt>
                 <dd>
-                  {startsAt}–{endsAt}
-                  <span className="muted"> · venue time</span>
+                  {when?.device}
+                  {when?.venue ? <span className="muted"> · Venue time: {when.venue}</span> : null}
                 </dd>
               </div>
               <div>
