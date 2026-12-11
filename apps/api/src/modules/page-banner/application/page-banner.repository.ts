@@ -84,7 +84,10 @@ export interface PageBannerRepository {
     slideId: string,
     reason: string,
   ): Promise<boolean>;
-  /** Publishes (enables) or unpublishes (disables) every slide of one language set at once. */
+  /**
+   * Publish swaps a language's private staged set in as its live set in one transaction, retiring
+   * the previous live slides through cleanup. Unpublish turns the live set back into a draft.
+   */
   publishSet(
     actorUserId: string,
     placementId: PageBannerPlacementId,
@@ -99,7 +102,8 @@ export type PageBannerRepositoryRefusal =
   | "PAGE_BANNER_UPLOAD_EXPIRED"
   | "PAGE_BANNER_ORDER_INVALID"
   | "PAGE_BANNER_SET_PUBLISHED"
-  | "PAGE_BANNER_SET_EMPTY";
+  | "PAGE_BANNER_SET_EMPTY"
+  | "PAGE_BANNER_DRAFT_PENDING";
 
 export interface PageBannerCleanupEvent {
   readonly id: string;

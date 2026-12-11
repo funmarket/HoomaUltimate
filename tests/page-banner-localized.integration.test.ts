@@ -169,3 +169,126 @@ test("localized PageBanner artwork stays private until published; reads fall bac
     await f.close();
   }
 });
+
+test("live Italian artwork is replaced only when its staged replacement is published", async () => {
+  const f = await pageBannerHttpFixture();
+  const admin = `${f.origin}/api/v1/admin/banners/HOME_TOP`;
+  async function uploadLocalized(locale: string, color: string) {
+    const image = await sharp({
+      create: { width: 1440, height: 600, channels: 3, background: color },
+    })
+      .png()
+      .toBuffer();
+    const response = await fetch(
+      `${admin}/slides/upload?enabled=true&isDecorative=false&altText=${locale}+banner&locale=${locale}`,
+      {
+        method: "POST",
+        headers: { ...f.headers, "content-type": "image/png" },
+        body: new Uint8Array(image),
+      },
+    );
+    assert.equal(response.status, 201, await response.clone().text());
+    return response.json() as Promise<{
+      id: string;
+      mediaId: string;
+      locale: string;
+      enabled: boolean;
+    }>;
+  }
+  async function publicRead(locale?: string) {
+    const response = await fetch(
+      `${f.origin}/api/public/v1/banners/HOME_TOP${locale ? `?locale=${locale}` : ""}`,
+      { headers: { "X-Hooma-PageBanner-Delivery": "immutable" } },
+    );
+    assert.equal(response.status, 200);
+    return response.json() as Promise<{
+      enabled: boolean;
+      locale: string | null;
+      slides: { id: string; artworkVersion: string }[];
+    }>;
+  }
+  const artwork = (mediaId: string) =>
+    `${f.origin}/api/public/v1/banners/HOME_TOP/artwork/${mediaId}/display.webp`;
+  async function send(path: string, method: string, body: unknown, headers = f.headers) {
+    return fetch(`${admin}${path}`, { method, headers, body: JSON.stringify(body) });
+  }
+  try {
+    await f.upload("#204060"); // Today's artwork, placement On.
+    const original = await uploadLocalized("it", "#2a7a3a");
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "it", published: true })).status,
+      200,
+    );
+    const live = await publicRead("it");
+    assert.deepEqual(
+      live.slides.map((s) => s.id),
+      [original.id],
+    );
+
+    // Stage the replacement: private, previewable, and the original stays live untouched.
+    const replacement = await uploadLocalized("it", "#d08a1a");
+    assert.equal(replacement.enabled, false);
+    assert.deepEqual(await publicRead("it"), live);
+    assert.equal((await fetch(artwork(replacement.mediaId))).status, 404);
+    assert.equal((await fetch(artwork(original.mediaId))).status, 200);
+    const preview = await fetch(`${admin}/preview/${replacement.mediaId}/display.webp`, {
+      headers: f.headers,
+    });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("cache-control"), "private, no-store");
+
+    // Live slides are read-only, and Unpublish never merges with a pending draft.
+    assert.equal(
+      (
+        await send(`/slides/${original.id}`, "PATCH", {
+          isDecorative: true,
+          altText: null,
+          destination: null,
+        })
+      ).status,
+      409,
+    );
+    const refused = await send("/sets/publish", "POST", { locale: "it", published: false });
+    assert.equal(refused.status, 409);
+    assert.equal((await refused.json()).error.code, "PAGE_BANNER_DRAFT_PENDING");
+    assert.deepEqual(await publicRead("it"), live, "a refused change leaves the original live");
+
+    // One Publish: the replacement goes live and the original is retired through cleanup.
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "it", published: true })).status,
+      200,
+    );
+    const replaced = await publicRead("it");
+    assert.equal(replaced.locale, "it");
+    assert.deepEqual(
+      replaced.slides.map((s) => s.id),
+      [replacement.id],
+    );
+    assert.equal((await fetch(artwork(replacement.mediaId))).status, 200);
+    assert.equal((await fetch(artwork(original.mediaId))).status, 404);
+    assert.equal(
+      await f.db.pageBannerSlide.count({ where: { id: original.id } }),
+      0,
+      "the retired slide row is gone",
+    );
+    assert.ok(
+      await f.db.outboxEvent.findUnique({
+        where: { id: `page-banner-cleanup:${original.mediaId}` },
+      }),
+      "the retired artwork is queued for reference-safe cleanup",
+    );
+    const placement = await f.db.pageBannerPlacement.findUniqueOrThrow({
+      where: { id: "HOME_TOP" },
+    });
+    assert.equal(placement.enabled, true);
+
+    // Unpublish still takes the language down deliberately: Italian visitors fall back.
+    assert.equal(
+      (await send("/sets/publish", "POST", { locale: "it", published: false })).status,
+      200,
+    );
+    assert.equal((await publicRead("it")).locale, null, "back to today's artwork");
+  } finally {
+    await f.close();
+  }
+});

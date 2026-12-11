@@ -1710,7 +1710,8 @@ model PageBannerSlide {
   variants             PageBannerSlideVariant[]
 
   /// Slide order is unique per (placementId, sortOrder) for current artwork and per
-  /// (placementId, locale, sortOrder) for localized artwork (partial unique indexes in migration SQL).
+  /// (placementId, locale, enabled, sortOrder) for localized artwork, where enabled = live and
+  /// disabled = the private staged set (partial unique indexes in migration SQL).
   @@index([placementId, enabled, sortOrder])
   @@index([placementId, locale, enabled, sortOrder])
 }

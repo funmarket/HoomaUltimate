@@ -37,10 +37,11 @@ const refusals: Readonly<Record<PageBannerRepositoryRefusal, readonly [string, n
   PAGE_BANNER_UPLOAD_EXPIRED: ["PageBanner upload expired; upload the image again", 409],
   PAGE_BANNER_ORDER_INVALID: ["Slide order must list every slide of the set exactly once", 400],
   PAGE_BANNER_SET_PUBLISHED: [
-    "Published language artwork cannot be replaced in place; add a private slide and publish it",
+    "Live language artwork changes only through Publish: upload its replacement as a draft",
     409,
   ],
-  PAGE_BANNER_SET_EMPTY: ["This language set has no slides to publish", 409],
+  PAGE_BANNER_SET_EMPTY: ["This language has no draft to publish or live set to unpublish", 409],
+  PAGE_BANNER_DRAFT_PENDING: ["Publish or delete the draft before unpublishing this language", 409],
 };
 
 /** Maps a repository refusal to its PageBanner domain error; other errors pass through. */
@@ -208,7 +209,11 @@ export class PageBannerService {
     await this.platformAdmin.requirePlatformAdmin(userId);
     const placementId = this.parsePlacement(rawPlacementId);
     const metadata = pageBannerSlideMetadataSchema.parse(input);
-    const slide = await this.repository.updateSlide(userId, placementId, slideId, metadata);
+    const slide = await this.repository
+      .updateSlide(userId, placementId, slideId, metadata)
+      .catch((error: unknown) => {
+        throw refused(error);
+      });
     if (!slide)
       throw new PageBannerError("PAGE_BANNER_SLIDE_NOT_FOUND", "PageBanner slide not found", 404);
     return slide;

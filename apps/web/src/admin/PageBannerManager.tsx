@@ -216,17 +216,22 @@ export function PageBannerManager({
 
   async function publishSet(placement: PageBannerAdminPlacement, locale: PageBannerLocale) {
     if (savingPlacement) return;
-    const published = slidesInSet(placement, locale).some((slide) => slide.enabled);
+    const set = slidesInSet(placement, locale);
+    // Publish swaps the staged draft in; with no draft, the button takes the language down.
+    const publish = set.some((slide) => !slide.enabled);
+    const replacing = publish && set.some((slide) => slide.enabled);
     setSavingPlacement(placement.id);
     setError("");
     setMessage("");
     try {
-      const updated = await adminApi.pageBanners.publishSet(placement.id, locale, !published);
+      const updated = await adminApi.pageBanners.publishSet(placement.id, locale, publish);
       setPlacements((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setMessage(
-        published
+        !publish
           ? `${localeLabels[locale]} unpublished. It is a private draft again.`
-          : `${localeLabels[locale]} published.`,
+          : replacing
+            ? `${localeLabels[locale]} replacement published. The previous artwork is retired.`
+            : `${localeLabels[locale]} published.`,
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to change the language set");
@@ -308,8 +313,12 @@ export function PageBannerManager({
     }
   }
 
-  async function reorder(placement: PageBannerAdminPlacement, index: number, direction: -1 | 1) {
-    const set = slidesInSet(placement, artworkSet);
+  async function reorder(
+    placement: PageBannerAdminPlacement,
+    set: readonly PageBannerAdminSlide[],
+    index: number,
+    direction: -1 | 1,
+  ) {
     const nextIndex = index + direction;
     if (nextIndex < 0 || nextIndex >= set.length) return;
     const slideIds = set.map((slide) => slide.id);
@@ -318,7 +327,7 @@ export function PageBannerManager({
     setError("");
     try {
       const slides = await adminApi.pageBanners.reorder(placement.id, slideIds, artworkSet);
-      const others = placement.slides.filter((slide) => (slide.locale ?? null) !== artworkSet);
+      const others = placement.slides.filter((slide) => !slideIds.includes(slide.id));
       setPlacements((current) =>
         current.map((item) =>
           item.id === placement.id ? { ...item, slides: [...others, ...slides] } : item,
@@ -375,9 +384,108 @@ export function PageBannerManager({
     }
   }
 
+  function renderSlideList(
+    placement: PageBannerAdminPlacement,
+    list: readonly PageBannerAdminSlide[],
+    mode: "current" | "live" | "draft",
+  ) {
+    // Live language slides are read-only: they change only when a draft is published over them.
+    const editable = mode !== "live";
+    return (
+      <div className="page-banner-slide-list">
+        {list.length ? (
+          list.map((slide, index) => (
+            <div className="page-banner-slide" key={slide.id}>
+              <div>
+                <strong>Slide {index + 1}</strong>
+                <span>{slideSummary(slide)}</span>
+                {slide.destinationUrl ? (
+                  <small>
+                    {slide.destinationKind}: {slide.destinationUrl}
+                  </small>
+                ) : null}
+              </div>
+              <div className="page-banner-slide-actions">
+                {editable ? (
+                  <>
+                    <button
+                      className="admin-ghost-action"
+                      type="button"
+                      onClick={() => void reorder(placement, list, index, -1)}
+                      disabled={index === 0 || savingPlacement === placement.id}
+                      aria-label={`Move slide ${index + 1} up`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      className="admin-ghost-action"
+                      type="button"
+                      onClick={() => void reorder(placement, list, index, 1)}
+                      disabled={index === list.length - 1 || savingPlacement === placement.id}
+                      aria-label={`Move slide ${index + 1} down`}
+                    >
+                      ↓
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  className="admin-ghost-action"
+                  type="button"
+                  onClick={() => void previewSlide(slide)}
+                >
+                  Preview
+                </button>
+                {editable ? (
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => editSlide(slide)}
+                  >
+                    Edit
+                  </button>
+                ) : null}
+                {mode === "current" ? (
+                  <button
+                    className="admin-ghost-action"
+                    type="button"
+                    onClick={() => void toggleSlide(slide)}
+                    disabled={savingPlacement === placement.id}
+                  >
+                    {slide.enabled ? "Disable" : "Enable"}
+                  </button>
+                ) : null}
+                {editable ? (
+                  <button
+                    className="admin-danger-action"
+                    type="button"
+                    onClick={() => {
+                      setDeletingSlide(slide);
+                      setDeleteReason("");
+                    }}
+                    disabled={savingPlacement === placement.id}
+                  >
+                    Delete
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="admin-empty-state">
+            {mode === "draft"
+              ? "No draft. Uploads stay private until you publish them."
+              : "No stored slides. Add the first banner when artwork is ready."}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   function renderPlacement(placement: PageBannerAdminPlacement) {
     const slides = slidesInSet(placement, artworkSet);
-    const setPublished = artworkSet !== null && slides.some((slide) => slide.enabled);
+    // A language has a live set and a private staged draft; Publish swaps the draft in.
+    const live = artworkSet ? slides.filter((slide) => slide.enabled) : [];
+    const drafts = artworkSet ? slides.filter((slide) => !slide.enabled) : [];
     const englishPublished = slidesInSet(placement, "en").some((slide) => slide.enabled);
     const hasCurrent = slidesInSet(placement, null).some((slide) => slide.enabled);
     return (
@@ -409,11 +517,13 @@ export function PageBannerManager({
               return {
                 value: locale,
                 label: localeLabels[locale],
-                description: !set.length
-                  ? "Empty"
-                  : set.some((slide) => slide.enabled)
-                    ? "Published"
-                    : "Private draft",
+                description:
+                  [
+                    set.some((slide) => slide.enabled) ? "Live" : "",
+                    set.some((slide) => !slide.enabled) ? "Draft" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "Empty",
               };
             })}
             onChange={(value) =>
@@ -423,128 +533,79 @@ export function PageBannerManager({
         </div>
         {artworkSet ? (
           <div className="page-banner-set-status">
-            <span className={`page-banner-state ${setPublished ? "page-banner-state-on" : ""}`}>
-              {slides.length ? (setPublished ? "Published" : "Private draft") : "Empty"}
+            <span className={`page-banner-state ${live.length ? "page-banner-state-on" : ""}`}>
+              {live.length ? "Live" : "Not live"}
+              {drafts.length ? " · Draft ready" : ""}
             </span>
             <small>
-              {setPublished
+              {live.length
                 ? artworkSet === "en"
-                  ? "Shown to English visitors and to every language without its own published set."
-                  : `Shown to ${setLabel(artworkSet)} visitors.`
-                : `Only Admins can preview a private draft. ${setLabel(artworkSet)} visitors see ${
+                  ? "Live for English visitors and every language without its own live set."
+                  : `Live for ${setLabel(artworkSet)} visitors.`
+                : `${setLabel(artworkSet)} visitors see ${
                     artworkSet !== "en" && englishPublished
                       ? "published English"
                       : hasCurrent
                         ? "Current artwork"
                         : "no banner"
-                  } until you publish.`}
+                  }.`}
+              {drafts.length
+                ? live.length
+                  ? " The draft stays private until you publish it; then it replaces the live set at once."
+                  : " The draft stays private until you publish it."
+                : ""}
             </small>
-            {slides.length ? (
+            {drafts.length ? (
               <button
-                className={setPublished ? "admin-ghost-action" : "admin-primary-action"}
+                className="admin-primary-action"
                 type="button"
                 disabled={savingPlacement === placement.id}
                 onClick={() => void publishSet(placement, artworkSet)}
               >
-                {setPublished
-                  ? `Unpublish ${setLabel(artworkSet)}`
-                  : `Publish ${setLabel(artworkSet)}`}
+                Publish {setLabel(artworkSet)}
               </button>
-            ) : (
-              <small className="muted">
-                Today&apos;s artwork. Visitors see it until their language, or English, is
-                published.
-              </small>
-            )}
+            ) : live.length ? (
+              <button
+                className="admin-ghost-action"
+                type="button"
+                disabled={savingPlacement === placement.id}
+                onClick={() => void publishSet(placement, artworkSet)}
+              >
+                Unpublish {setLabel(artworkSet)}
+              </button>
+            ) : null}
           </div>
-        ) : null}
+        ) : (
+          <small className="muted">
+            Today&apos;s artwork. Visitors see it until their language, or English, is published.
+          </small>
+        )}
         {preview && slides.some((slide) => slide.id === preview.slideId) ? (
           <figure className="page-banner-preview">
             <img src={preview.url} alt="" />
             <figcaption>
-              Private preview of {setLabel(artworkSet)} · slide{" "}
-              {slides.findIndex((slide) => slide.id === preview.slideId) + 1}
+              Private preview of {setLabel(artworkSet)} ·{" "}
+              {drafts.some((slide) => slide.id === preview.slideId) ? "draft" : "live"} slide{" "}
+              {(drafts.some((slide) => slide.id === preview.slideId) ? drafts : live).findIndex(
+                (slide) => slide.id === preview.slideId,
+              ) + 1}
             </figcaption>
           </figure>
         ) : null}
-        <div className="page-banner-slide-list">
-          {slides.length ? (
-            slides.map((slide, index) => (
-              <div className="page-banner-slide" key={slide.id}>
-                <div>
-                  <strong>Slide {index + 1}</strong>
-                  <span>{slideSummary(slide)}</span>
-                  {slide.destinationUrl ? (
-                    <small>
-                      {slide.destinationKind}: {slide.destinationUrl}
-                    </small>
-                  ) : null}
-                </div>
-                <div className="page-banner-slide-actions">
-                  <button
-                    className="admin-ghost-action"
-                    type="button"
-                    onClick={() => void reorder(placement, index, -1)}
-                    disabled={index === 0 || savingPlacement === placement.id}
-                    aria-label={`Move slide ${index + 1} up`}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    className="admin-ghost-action"
-                    type="button"
-                    onClick={() => void reorder(placement, index, 1)}
-                    disabled={index === slides.length - 1 || savingPlacement === placement.id}
-                    aria-label={`Move slide ${index + 1} down`}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    className="admin-ghost-action"
-                    type="button"
-                    onClick={() => void previewSlide(slide)}
-                  >
-                    Preview
-                  </button>
-                  <button
-                    className="admin-ghost-action"
-                    type="button"
-                    onClick={() => editSlide(slide)}
-                  >
-                    Edit
-                  </button>
-                  {slide.locale ? null : (
-                    <button
-                      className="admin-ghost-action"
-                      type="button"
-                      onClick={() => void toggleSlide(slide)}
-                      disabled={savingPlacement === placement.id}
-                    >
-                      {slide.enabled ? "Disable" : "Enable"}
-                    </button>
-                  )}
-                  <button
-                    className="admin-danger-action"
-                    type="button"
-                    onClick={() => {
-                      setDeletingSlide(slide);
-                      setDeleteReason("");
-                    }}
-                    disabled={savingPlacement === placement.id}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="admin-empty-state">
-              {artworkSet
-                ? `No ${setLabel(artworkSet)} slides yet. Uploads stay private until you publish the set.`
-                : "No stored slides. Add the first banner when artwork is ready."}
-            </p>
-          )}
-        </div>
+        {artworkSet ? (
+          <>
+            {live.length ? (
+              <>
+                <h4 className="page-banner-set-heading">Live</h4>
+                {renderSlideList(placement, live, "live")}
+              </>
+            ) : null}
+            <h4 className="page-banner-set-heading">Draft</h4>
+            {renderSlideList(placement, drafts, "draft")}
+          </>
+        ) : (
+          renderSlideList(placement, slides, "current")
+        )}
         {deletingSlide?.placementId === placement.id ? (
           <form className="page-banner-delete-form" onSubmit={(event) => void deleteSlide(event)}>
             <label>
@@ -582,17 +643,14 @@ export function PageBannerManager({
             </div>
           </form>
         ) : null}
-        {slides.length < 3 && !setPublished ? (
+        {(artworkSet ? drafts : slides).length < 3 ? (
           <button
             className="admin-primary-action"
             type="button"
             onClick={() => setEditor(newEditor(placement.id, artworkSet))}
           >
-            Add slide
+            {artworkSet && live.length ? "Add replacement slide" : "Add slide"}
           </button>
-        ) : null}
-        {setPublished ? (
-          <small className="muted">Unpublish this set to add or replace its artwork.</small>
         ) : null}
         {editor?.placementId === placement.id ? (
           <form className="page-banner-editor" onSubmit={(event) => void submitEditor(event)}>
@@ -609,7 +667,6 @@ export function PageBannerManager({
               Artwork
               <input
                 type="file"
-                disabled={Boolean(editor.slideId) && setPublished}
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(event) =>
                   setEditor({ ...editor, file: event.target.files?.[0] ?? null })

@@ -260,7 +260,7 @@ test("Banner Admin lists compact placement cards that open one placement's exist
   }
 });
 
-test("an Italian upload stays a private draft until the Admin explicitly publishes the set", async () => {
+test("Italian drafts stay private, and a staged replacement goes live only on Publish", async () => {
   const dom = installDom();
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true });
@@ -302,8 +302,9 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
       list: async () => [listed],
       async upload(_placementId: string, _file: Blob, input: { locale?: string }) {
         calls.push(["upload", input.locale]);
-        listed = { ...listed, slides: [current, italian] };
-        return italian;
+        const draft = { ...italian, id: `it-${calls.length}`, mediaId: `media-it-${calls.length}` };
+        listed = { ...listed, slides: [...listed.slides, draft] };
+        return draft;
       },
       async previewImage(_placementId: string, mediaId: string, variant: string) {
         calls.push(["preview", mediaId, variant]);
@@ -311,7 +312,17 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
       },
       async publishSet(_placementId: string, locale: string, published: boolean) {
         calls.push(["publishSet", locale, published]);
-        listed = { ...listed, slides: [current, { ...italian, enabled: published }] };
+        // Mirrors the server: Publish retires the live set and makes the draft live.
+        listed = {
+          ...listed,
+          slides: published
+            ? listed.slides
+                .filter((slide) => slide.locale !== locale || !slide.enabled)
+                .map((slide) => (slide.locale === locale ? { ...slide, enabled: true } : slide))
+            : listed.slides.map((slide) =>
+                slide.locale === locale ? { ...slide, enabled: false } : slide,
+              ),
+        };
         return listed;
       },
       async setEnabled() {
@@ -332,7 +343,7 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
     await waitFor(() => assert.ok(view.getByText(/Top of the Play page/)));
     fireEvent.click(view.getByRole("button", { name: /Current artwork/ }));
     fireEvent.click(view.getByRole("option", { name: /Italian/ }));
-    await waitFor(() => assert.ok(view.getByText(/No Italian slides yet/)));
+    await waitFor(() => assert.ok(view.getByText(/No draft/)));
     fireEvent.click(view.getByRole("button", { name: "Add slide" }));
     // A language draft has no "Slide enabled" switch: only Publish makes it live.
     assert.equal(view.queryByLabelText("Slide enabled"), null);
@@ -343,7 +354,7 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
     });
     fireEvent.click(view.getAllByRole("button", { name: "Add slide" })[1]!);
     await waitFor(() => assert.ok(view.getByText(/saved as a private draft/)));
-    assert.ok(view.getByText("Private draft"));
+    assert.ok(view.getByText(/Not live · Draft ready/));
 
     fireEvent.click(view.getByRole("button", { name: "Preview" }));
     await waitFor(() => assert.ok(view.getByText(/Private preview of Italian/)));
@@ -354,9 +365,25 @@ test("an Italian upload stays a private draft until the Admin explicitly publish
 
     fireEvent.click(view.getByRole("button", { name: "Publish Italian" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Unpublish Italian" })));
+
+    // Replacement: the live set stays live and read-only while its replacement is staged.
+    fireEvent.click(view.getByRole("button", { name: "Add replacement slide" }));
+    fireEvent.change(view.getByLabelText("Artwork"), { target: { files: [file] } });
+    fireEvent.change(view.getByLabelText("Alt text (required)"), {
+      target: { value: "Nuova partita" },
+    });
+    fireEvent.click(view.getAllByRole("button", { name: "Add slide" }).at(-1)!);
+    await waitFor(() => assert.ok(view.getByText(/Live · Draft ready/)));
+    assert.equal(view.queryByRole("button", { name: "Unpublish Italian" }), null);
+    assert.equal(view.getAllByRole("button", { name: "Edit" }).length, 1, "only the draft edits");
+    fireEvent.click(view.getByRole("button", { name: "Publish Italian" }));
+    await waitFor(() => assert.ok(view.getByText(/replacement published/)));
+    assert.ok(view.getByRole("button", { name: "Unpublish Italian" }));
     assert.deepEqual(calls, [
       ["upload", "it"],
-      ["preview", "media-it", "display"],
+      ["preview", "media-it-1", "display"],
+      ["publishSet", "it", true],
+      ["upload", "it"],
       ["publishSet", "it", true],
     ]);
   } finally {
