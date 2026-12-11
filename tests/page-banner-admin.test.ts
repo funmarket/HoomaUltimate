@@ -80,7 +80,7 @@ test("PageBanner Admin renders the canonical placement and preserves empty state
   }
 });
 
-test("adding first enabled slide publishes an Off placement", async () => {
+test("adding a slide never turns an Off placement On", async () => {
   const dom = installDom();
   const React = await import("react");
   Object.defineProperty(globalThis, "React", {
@@ -149,8 +149,10 @@ test("adding first enabled slide publishes an Off placement", async () => {
     });
     fireEvent.click(view.getAllByRole("button", { name: "Add slide" })[1]!);
 
-    await waitFor(() => assert.deepEqual(calls, ["upload", "setEnabled"]));
-    await waitFor(() => assert.ok(view.getByRole("button", { name: "On" })));
+    await waitFor(() => assert.ok(view.getByText("PageBanner slide added.")));
+    // On/Off stays an explicit Admin choice: an upload alone never publishes the placement.
+    assert.deepEqual(calls, ["upload"]);
+    assert.ok(view.getByRole("button", { name: "Off" }));
   } finally {
     cleanup();
     dom.window.close();
@@ -253,6 +255,113 @@ test("Banner Admin lists compact placement cards that open one placement's exist
     assert.equal(view.queryByRole("button", { name: "Add slide" }), null);
     assert.equal(view.queryByRole("button", { name: "Delete" }), null);
   } finally {
+    cleanup();
+    dom.window.close();
+  }
+});
+
+test("an Italian upload stays a private draft until the Admin explicitly publishes the set", async () => {
+  const dom = installDom();
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+  Object.defineProperty(globalThis, "File", { value: dom.window.File, configurable: true });
+  const { createObjectURL, revokeObjectURL } = URL;
+  Object.assign(URL, { createObjectURL: () => "blob:preview", revokeObjectURL: () => undefined });
+  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { PageBannerManager } = await import("../apps/web/src/admin/PageBannerManager");
+  const { MemoryRouter } = await import("react-router-dom");
+  const current = {
+    id: "current-1",
+    placementId: "PLAY_TOP" as const,
+    mediaId: "media-current",
+    locale: null,
+    sortOrder: 0,
+    enabled: true,
+    isDecorative: true,
+    altText: null,
+    destinationKind: null,
+    destinationUrl: null,
+    variants: [],
+  };
+  const italian = {
+    ...current,
+    id: "it-1",
+    mediaId: "media-it",
+    locale: "it" as const,
+    enabled: false,
+    variants: [{ variant: "display" }],
+  };
+  let listed = {
+    id: "PLAY_TOP" as const,
+    enabled: true,
+    languageBanners: false,
+    slides: [current] as (typeof current | typeof italian)[],
+  };
+  const calls: unknown[] = [];
+  const adminApi = {
+    pageBanners: {
+      list: async () => [listed],
+      async upload(_placementId: string, _file: Blob, input: { locale?: string }) {
+        calls.push(["upload", input.locale]);
+        listed = { ...listed, slides: [current, italian] };
+        return italian;
+      },
+      async previewImage(_placementId: string, mediaId: string, variant: string) {
+        calls.push(["preview", mediaId, variant]);
+        return new Blob(["x"], { type: "image/webp" });
+      },
+      async publishSet(_placementId: string, locale: string, published: boolean) {
+        calls.push(["publishSet", locale, published]);
+        listed = { ...listed, slides: [current, { ...italian, enabled: published }] };
+        return listed;
+      },
+      async setEnabled() {
+        calls.push(["setEnabled"]);
+        return listed;
+      },
+    },
+  } as never;
+
+  try {
+    const view = render(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(PageBannerManager, { adminApi, placementId: "PLAY_TOP" }),
+      ),
+    );
+    await waitFor(() => assert.ok(view.getByText(/Top of the Play page/)));
+    fireEvent.click(view.getByRole("button", { name: /Current artwork/ }));
+    fireEvent.click(view.getByRole("option", { name: /Italian/ }));
+    await waitFor(() => assert.ok(view.getByText(/No Italian slides yet/)));
+    fireEvent.click(view.getByRole("button", { name: "Add slide" }));
+    // A language draft has no "Slide enabled" switch: only Publish makes it live.
+    assert.equal(view.queryByLabelText("Slide enabled"), null);
+    const file = new dom.window.File(["banner"], "banner.webp", { type: "image/webp" });
+    fireEvent.change(view.getByLabelText("Artwork"), { target: { files: [file] } });
+    fireEvent.change(view.getByLabelText("Alt text (required)"), {
+      target: { value: "Partita stasera" },
+    });
+    fireEvent.click(view.getAllByRole("button", { name: "Add slide" })[1]!);
+    await waitFor(() => assert.ok(view.getByText(/saved as a private draft/)));
+    assert.ok(view.getByText("Private draft"));
+
+    fireEvent.click(view.getByRole("button", { name: "Preview" }));
+    await waitFor(() => assert.ok(view.getByText(/Private preview of Italian/)));
+    assert.equal(
+      view.container.querySelector(".page-banner-preview img")?.getAttribute("src"),
+      "blob:preview",
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Publish Italian" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Unpublish Italian" })));
+    assert.deepEqual(calls, [
+      ["upload", "it"],
+      ["preview", "media-it", "display"],
+      ["publishSet", "it", true],
+    ]);
+  } finally {
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
     cleanup();
     dom.window.close();
   }

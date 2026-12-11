@@ -17,9 +17,10 @@ import type {
   PlatformAuditPage,
   UserSessionRevocationInput,
 } from "@hooma/contracts/platform-admin";
-import { request, requestBinary, type HoomaTransport } from "../http";
+import { request, requestBinary, requestBlob, type HoomaTransport } from "../http";
 import type {
   PageBannerDestination,
+  PageBannerLocale,
   PageBannerPlacementId,
   PageBannerSlideDeleteInput,
 } from "@hooma/contracts/page-banner";
@@ -37,6 +38,8 @@ export interface PageBannerAdminSlide {
   readonly id: string;
   readonly placementId: PageBannerPlacementId;
   readonly mediaId: string;
+  /** null is the current (non-localized) artwork; a locale marks a language set. */
+  readonly locale: PageBannerLocale | null;
   readonly sortOrder: number;
   readonly enabled: boolean;
   readonly isDecorative: boolean;
@@ -49,6 +52,7 @@ export interface PageBannerAdminSlide {
 export interface PageBannerAdminPlacement {
   readonly id: PageBannerPlacementId;
   readonly enabled: boolean;
+  readonly languageBanners: boolean;
   readonly slides: readonly PageBannerAdminSlide[];
 }
 
@@ -57,6 +61,8 @@ export interface PageBannerSlideMetadataInput {
   readonly isDecorative: boolean;
   readonly altText: string | null;
   readonly destination: PageBannerDestination | null;
+  /** Only for a new upload: targets a language set. Localized uploads always start private. */
+  readonly locale?: PageBannerLocale | null;
 }
 
 function pageBannerUploadQuery(input: PageBannerSlideMetadataInput): string {
@@ -64,6 +70,7 @@ function pageBannerUploadQuery(input: PageBannerSlideMetadataInput): string {
     enabled: String(input.enabled ?? true),
     isDecorative: String(input.isDecorative),
   });
+  if (input.locale) params.set("locale", input.locale);
   if (input.altText !== null) params.set("altText", input.altText);
   if (input.destination) {
     params.set("destinationKind", input.destination.kind);
@@ -238,14 +245,46 @@ export function createPlatformAdminApi(
             { method: "PATCH", body: JSON.stringify(input) },
           ),
         ),
-      reorder: (placementId: PageBannerPlacementId, slideIds: readonly string[]) =>
+      reorder: (
+        placementId: PageBannerPlacementId,
+        slideIds: readonly string[],
+        locale: PageBannerLocale | null = null,
+      ) =>
         mutatePageBanner(
           placementId,
           request<PageBannerAdminSlide[]>(
             transport,
             `/api/v1/admin/banners/${encodeURIComponent(placementId)}/slides/reorder`,
-            { method: "POST", body: JSON.stringify({ slideIds }) },
+            { method: "POST", body: JSON.stringify(locale ? { slideIds, locale } : { slideIds }) },
           ),
+        ),
+      publishSet: (
+        placementId: PageBannerPlacementId,
+        locale: PageBannerLocale,
+        published: boolean,
+      ) =>
+        mutatePageBanner(
+          placementId,
+          request<PageBannerAdminPlacement>(
+            transport,
+            `/api/v1/admin/banners/${encodeURIComponent(placementId)}/sets/publish`,
+            { method: "POST", body: JSON.stringify({ locale, published }) },
+          ),
+        ),
+      setLanguageBanners: (placementId: PageBannerPlacementId, languageBanners: boolean) =>
+        mutatePageBanner(
+          placementId,
+          request<PageBannerAdminPlacement>(
+            transport,
+            `/api/v1/admin/banners/${encodeURIComponent(placementId)}/language-banners`,
+            { method: "PATCH", body: JSON.stringify({ languageBanners }) },
+          ),
+        ),
+      /** Private preview: authenticated bytes, never a shareable or public URL. */
+      previewImage: (placementId: PageBannerPlacementId, mediaId: string, variant: string) =>
+        requestBlob(
+          transport,
+          `/api/v1/admin/banners/${encodeURIComponent(placementId)}/preview/${encodeURIComponent(mediaId)}/${encodeURIComponent(variant)}.webp`,
         ),
       deleteSlide: (
         placementId: PageBannerPlacementId,

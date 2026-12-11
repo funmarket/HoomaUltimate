@@ -160,7 +160,7 @@ export async function pageBannerHttpFixture() {
       await db.pageBannerSlide.deleteMany({ where: { placementId: "HOME_TOP" } });
       await db.pageBannerPlacement.update({
         where: { id: "HOME_TOP" },
-        data: { enabled: prior.enabled },
+        data: { enabled: prior.enabled, languageBanners: prior.languageBanners },
       });
       const mediaIds = [...fixtureMediaIds];
       await db.outboxEvent.deleteMany({

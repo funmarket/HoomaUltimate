@@ -1,6 +1,9 @@
 import {
   PAGE_BANNER_CLEANUP_TOPIC,
+  PAGE_BANNER_FALLBACK_LOCALE,
+  PAGE_BANNER_MAX_SLIDES,
   PAGE_BANNER_RECONCILE_TOPIC,
+  type PageBannerLocale,
   type PageBannerPlacementId,
   type PageBannerSlideMetadata,
 } from "@hooma/contracts/page-banner";
@@ -16,6 +19,7 @@ import type {
 const placementSelect = Prisma.validator<Prisma.PageBannerPlacementSelect>()({
   id: true,
   enabled: true,
+  languageBanners: true,
   slides: {
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     include: { variants: { orderBy: { variant: "asc" } } },
@@ -28,25 +32,8 @@ function record(
   return {
     id: row.id as PageBannerPlacementId,
     enabled: row.enabled,
-    slides: row.slides.map((slide) => ({
-      id: slide.id,
-      placementId: slide.placementId as PageBannerPlacementId,
-      mediaId: slide.mediaId,
-      sortOrder: slide.sortOrder,
-      enabled: slide.enabled,
-      isDecorative: slide.isDecorative,
-      altText: slide.altText,
-      destinationKind: slide.destinationKind,
-      destinationUrl: slide.destinationUrl,
-      variants: slide.variants.map((variant) => ({
-        variant: variant.variant,
-        objectKey: variant.objectKey,
-        contentType: variant.contentType,
-        sizeBytes: variant.sizeBytes,
-        widthPx: variant.widthPx,
-        heightPx: variant.heightPx,
-      })),
-    })),
+    languageBanners: row.languageBanners,
+    slides: row.slides.map(slideRecord),
   };
 }
 
@@ -57,6 +44,7 @@ function slideRecord(
     id: row.id,
     placementId: row.placementId as PageBannerPlacementId,
     mediaId: row.mediaId,
+    locale: row.locale as PageBannerLocale | null,
     sortOrder: row.sortOrder,
     enabled: row.enabled,
     isDecorative: row.isDecorative,
@@ -74,9 +62,10 @@ function slideRecord(
   };
 }
 
+/** Slide fields from metadata. An omitted `enabled` keeps the stored value (or `true` on create). */
 function metadataData(metadata: PageBannerSlideMetadata) {
   return {
-    enabled: metadata.enabled ?? true,
+    ...(metadata.enabled === undefined ? {} : { enabled: metadata.enabled }),
     isDecorative: metadata.isDecorative,
     altText: metadata.altText ?? null,
     destinationKind: metadata.destination?.kind ?? null,
@@ -168,19 +157,24 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
     actorUserId: string;
     placementId: PageBannerPlacementId;
     mediaId: string;
+    locale: PageBannerLocale | null;
     variants: readonly PageBannerVariantRecord[];
     metadata: PageBannerSlideMetadata;
   }): Promise<PageBannerSlideRecord> {
     return this.db.$transaction(async (tx) => {
       await lockPlacement(tx, input.placementId);
-      const count = await tx.pageBannerSlide.count({ where: { placementId: input.placementId } });
-      if (count >= 3) throw new Error("PAGE_BANNER_LIMIT_REACHED");
+      const count = await tx.pageBannerSlide.count({
+        where: { placementId: input.placementId, locale: input.locale },
+      });
+      if (count >= PAGE_BANNER_MAX_SLIDES) throw new Error("PAGE_BANNER_LIMIT_REACHED");
       await consumeIntent(tx, input.mediaId, input.placementId);
       const slide = await tx.pageBannerSlide.create({
         data: {
           placementId: input.placementId,
           mediaId: input.mediaId,
+          locale: input.locale,
           sortOrder: count,
+          enabled: true,
           ...metadataData(input.metadata),
           variants: {
             create: input.variants.map((variant) => ({
@@ -201,7 +195,11 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
           action: "PAGE_BANNER_SLIDE_CREATED",
           entityType: "PageBannerSlide",
           entityId: slide.id,
-          metadata: { placementId: input.placementId, mediaId: input.mediaId },
+          metadata: {
+            placementId: input.placementId,
+            mediaId: input.mediaId,
+            locale: input.locale,
+          },
         },
         tx,
       );
@@ -224,13 +222,18 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
         include: { variants: true },
       });
       if (!previous) return null;
+      // Live localized artwork is never replaced in place: add a private slide and publish instead.
+      if (previous.locale !== null && previous.enabled)
+        throw new Error("PAGE_BANNER_SET_PUBLISHED");
       await consumeIntent(tx, input.mediaId, input.placementId);
       await tx.pageBannerSlideVariant.deleteMany({ where: { slideId: previous.id } });
       const next = await tx.pageBannerSlide.update({
         where: { id: previous.id },
         data: {
           mediaId: input.mediaId,
-          ...metadataData(input.metadata),
+          ...metadataData(
+            previous.locale === null ? input.metadata : { ...input.metadata, enabled: false },
+          ),
           variants: {
             create: input.variants.map((variant) => ({
               variant: variant.variant,
@@ -261,6 +264,7 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
             placementId: input.placementId,
             previousMediaId: previous.mediaId,
             mediaId: input.mediaId,
+            locale: previous.locale,
           },
         },
         tx,
@@ -276,9 +280,18 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
     metadata: PageBannerSlideMetadata,
   ): Promise<PageBannerSlideRecord | null> {
     return this.db.$transaction(async (tx) => {
+      const existing = await tx.pageBannerSlide.findFirst({
+        where: { id: slideId, placementId },
+        select: { locale: true },
+      });
+      if (!existing) return null;
+      // A localized slide's visibility changes only through publishing its whole language set.
+      const { enabled, ...localizedMetadata } = metadata;
       const row = await tx.pageBannerSlide.updateMany({
         where: { id: slideId, placementId },
-        data: metadataData(metadata),
+        data: metadataData(
+          existing.locale === null ? { ...localizedMetadata, enabled } : localizedMetadata,
+        ),
       });
       if (!row.count) return null;
       const slide = await tx.pageBannerSlide.findUniqueOrThrow({
@@ -291,7 +304,7 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
           action: "PAGE_BANNER_SLIDE_UPDATED",
           entityType: "PageBannerSlide",
           entityId: slideId,
-          metadata: { placementId },
+          metadata: { placementId, locale: existing.locale },
         },
         tx,
       );
@@ -302,12 +315,13 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
   async reorder(
     actorUserId: string,
     placementId: PageBannerPlacementId,
+    locale: PageBannerLocale | null,
     slideIds: readonly string[],
   ): Promise<readonly PageBannerSlideRecord[] | null> {
     return this.db.$transaction(async (tx) => {
       await lockPlacement(tx, placementId);
       const existing = await tx.pageBannerSlide.findMany({
-        where: { placementId },
+        where: { placementId, locale },
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         select: { id: true },
       });
@@ -323,7 +337,7 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
       for (const [index, id] of slideIds.entries())
         await tx.pageBannerSlide.update({ where: { id }, data: { sortOrder: index } });
       const rows = await tx.pageBannerSlide.findMany({
-        where: { placementId },
+        where: { placementId, locale },
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         include: { variants: true },
       });
@@ -333,7 +347,7 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
           action: "PAGE_BANNER_SLIDE_REORDERED",
           entityType: "PageBannerPlacement",
           entityId: placementId,
-          metadata: { placementId, slideIds: [...slideIds] },
+          metadata: { placementId, locale, slideIds: [...slideIds] },
         },
         tx,
       );
@@ -354,6 +368,8 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
         include: { variants: true },
       });
       if (!slide) return false;
+      if (slide.locale === PAGE_BANNER_FALLBACK_LOCALE && slide.enabled)
+        await requireEnglishRemainsPublished(tx, placementId, slideId);
       await tx.pageBannerSlide.delete({ where: { id: slideId } });
       await createCleanup(
         tx,
@@ -368,12 +384,12 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
           action: "PAGE_BANNER_SLIDE_DELETED",
           entityType: "PageBannerSlide",
           entityId: slideId,
-          metadata: { placementId, mediaId: slide.mediaId, reason },
+          metadata: { placementId, mediaId: slide.mediaId, locale: slide.locale, reason },
         },
         tx,
       );
       const remaining = await tx.pageBannerSlide.findMany({
-        where: { placementId },
+        where: { placementId, locale: slide.locale },
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         select: { id: true },
       });
@@ -387,6 +403,114 @@ export class PrismaPageBannerRepository implements PageBannerRepository {
       return true;
     });
   }
+
+  async publishSet(
+    actorUserId: string,
+    placementId: PageBannerPlacementId,
+    locale: PageBannerLocale,
+    published: boolean,
+  ): Promise<PageBannerPlacementRecord | null> {
+    return this.db.$transaction(async (tx) => {
+      await lockPlacement(tx, placementId);
+      const placement = await tx.pageBannerPlacement.findUnique({
+        where: { id: placementId },
+        select: { id: true },
+      });
+      if (!placement) return null;
+      const slides = await tx.pageBannerSlide.count({ where: { placementId, locale } });
+      if (!slides) throw new Error("PAGE_BANNER_SET_EMPTY");
+      if (!published && locale === PAGE_BANNER_FALLBACK_LOCALE)
+        await requireEnglishRemainsPublished(tx, placementId, null);
+      await tx.pageBannerSlide.updateMany({
+        where: { placementId, locale },
+        data: { enabled: published },
+      });
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId,
+          action: published ? "PAGE_BANNER_SET_PUBLISHED" : "PAGE_BANNER_SET_UNPUBLISHED",
+          entityType: "PageBannerPlacement",
+          entityId: placementId,
+          metadata: { placementId, locale, slides },
+        },
+        tx,
+      );
+      const row = await tx.pageBannerPlacement.findUniqueOrThrow({
+        where: { id: placementId },
+        select: placementSelect,
+      });
+      return record(row);
+    });
+  }
+
+  async setLanguageBanners(
+    actorUserId: string,
+    placementId: PageBannerPlacementId,
+    languageBanners: boolean,
+  ): Promise<PageBannerPlacementRecord | null> {
+    return this.db.$transaction(async (tx) => {
+      await lockPlacement(tx, placementId);
+      const placement = await tx.pageBannerPlacement.findUnique({
+        where: { id: placementId },
+        select: { id: true },
+      });
+      if (!placement) return null;
+      if (languageBanners) {
+        const english = await tx.pageBannerSlide.count({
+          where: { placementId, locale: PAGE_BANNER_FALLBACK_LOCALE, enabled: true },
+        });
+        if (!english) throw new Error("PAGE_BANNER_ENGLISH_REQUIRED");
+      }
+      await tx.pageBannerPlacement.update({
+        where: { id: placementId },
+        data: { languageBanners },
+      });
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId,
+          action: languageBanners
+            ? "PAGE_BANNER_LANGUAGE_BANNERS_ENABLED"
+            : "PAGE_BANNER_LANGUAGE_BANNERS_DISABLED",
+          entityType: "PageBannerPlacement",
+          entityId: placementId,
+          metadata: { placementId, languageBanners },
+        },
+        tx,
+      );
+      const row = await tx.pageBannerPlacement.findUniqueOrThrow({
+        where: { id: placementId },
+        select: placementSelect,
+      });
+      return record(row);
+    });
+  }
+}
+
+/**
+ * A placement that serves language banners always keeps a published English fallback set, so
+ * removing or unpublishing the last live English slide there is refused.
+ */
+async function requireEnglishRemainsPublished(
+  tx: Prisma.TransactionClient,
+  placementId: string,
+  removingSlideId: string | null,
+): Promise<void> {
+  const placement = await tx.pageBannerPlacement.findUniqueOrThrow({
+    where: { id: placementId },
+    select: { languageBanners: true },
+  });
+  if (!placement.languageBanners) return;
+  const remaining = removingSlideId
+    ? await tx.pageBannerSlide.count({
+        where: {
+          placementId,
+          locale: PAGE_BANNER_FALLBACK_LOCALE,
+          enabled: true,
+          id: { not: removingSlideId },
+        },
+      })
+    : 0;
+  if (!remaining) throw new Error("PAGE_BANNER_ENGLISH_REQUIRED");
 }
 
 async function lockPlacement(tx: Prisma.TransactionClient, placementId: string): Promise<void> {

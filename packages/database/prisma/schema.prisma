@@ -1685,8 +1685,10 @@ model OutboxEvent {
 }
 
 model PageBannerPlacement {
-  id        String           @id
-  enabled   Boolean          @default(false)
+  id              String            @id
+  enabled         Boolean           @default(false)
+  /// Explicit per-placement switch from the current (unlocalized) slides to published language sets.
+  languageBanners Boolean           @default(false)
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   slides    PageBannerSlide[]
@@ -1696,6 +1698,8 @@ model PageBannerSlide {
   id                   String                    @id @default(cuid())
   placementId          String
   mediaId              String                    @unique
+  /// Null for the placement's current artwork; a PAGE_BANNER_LOCALES tag for localized artwork.
+  locale               String?
   sortOrder            Int
   enabled              Boolean                   @default(true)
   isDecorative         Boolean                   @default(false)
@@ -1707,8 +1711,10 @@ model PageBannerSlide {
   placement            PageBannerPlacement       @relation(fields: [placementId], references: [id], onDelete: Cascade)
   variants             PageBannerSlideVariant[]
 
-  @@unique([placementId, sortOrder])
+  /// Slide order is unique per (placementId, sortOrder) for current artwork and per
+  /// (placementId, locale, sortOrder) for localized artwork (partial unique indexes in migration SQL).
   @@index([placementId, enabled, sortOrder])
+  @@index([placementId, locale, enabled, sortOrder])
 }
 
 model PageBannerSlideVariant {

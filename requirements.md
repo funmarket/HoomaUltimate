@@ -1702,6 +1702,16 @@ The Home route is eagerly imported so its canonical `HOME_TOP` owner mounts on t
 
 Deleting a PageBanner slide through the existing Platform Admin control requires a trimmed, non-empty moderation reason of at most 1,000 characters. The PageBanner owner records that reason in the existing `PAGE_BANNER_SLIDE_DELETED` audit entry in the same transaction as reference deletion and the existing cleanup Outbox event; no separate moderation route or storage-deletion authority is introduced.
 
+### 34.1 Localized PageBanner artwork sets
+
+Each placement may keep, next to its current artwork, one optional artwork set per supported language: English (`en`), Arabic (`ar`), French (`fr`), Italian (`it`), Spanish (`es`), Portuguese Brazil (`pt-BR`) and German (`de`), each with up to three ordered slides. Existing slides are the current artwork: they are never moved, relabelled, copied or reassigned to a language, and keep serving exactly as before until an Admin explicitly switches the placement.
+
+In Banner Admin the Admin chooses a placement, then a language, then uploads. A language upload is always a private draft. Admins preview it through an authenticated, `private, no-store` Admin route; no public URL, `?locale` parameter or shared link exposes a draft. The Admin explicitly publishes or unpublishes a whole language set. Uploading never changes the placement On/Off, and an Off placement stays Off. A published language slide cannot be replaced in place; the Admin unpublishes the set first.
+
+Each placement has an explicit **Language banners** switch, Off by default. While it is Off the public sees the current artwork and published language sets stay unseen. Turning it On requires a published English set, and the last live English slide cannot be unpublished or deleted while it is On. While it is On the public read returns the visitor's published language set, else the published English set, else no banner. It never mixes sets and never falls back to the current artwork. A disabled placement shows nothing in either mode.
+
+The frontend caches metadata, in-flight reads and artwork preparation per placement and language. It sends only the visitor's language and warms only that language; a late response for a language the visitor has left is never painted. **Interim:** until the interface translation milestone adds the saved avatar-menu Language choice, the visitor language is the Telegram user's `language_code`, then the browser's languages, matched to the seven, else English.
+
 ## 35. Approved current recovery targets
 
 Global Maps V4: see ADR-079 and the shared ownership rules in structure.md. Driving only; MapLibre/OpenStreetMap/device GPS, approved OSM-compatible geocoding and independently gated OSRM. No Google geographic dependency. GPS selects and centers without a second tap; map/drag/GPS resolve a readable label where authorized, one confirmation, manual degraded fallback. Preserve domain-owned records and authorization. Private reverse lookups bypass cache (implemented, #577); extending them to private Ride selectors is a target; exact pickup stays requester-only except the owner's explicit selected-driver consent (ADR-075); no automatic private sharing/tracking. Private tile imagery and live routing remain gated.

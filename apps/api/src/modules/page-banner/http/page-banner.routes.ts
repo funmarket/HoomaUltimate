@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
+  pageBannerLanguageModeSchema,
   pageBannerPlacementToggleSchema,
   pageBannerReorderSchema,
+  pageBannerSetPublishSchema,
   pageBannerSlideDeleteSchema,
 } from "@hooma/contracts/page-banner";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -61,6 +63,7 @@ export function createPageBannerAdminRouter(service: PageBannerService): Router 
           contentType: request.get("content-type") ?? "",
           body,
           metadata,
+          locale: query.locale === undefined ? undefined : String(query.locale),
         }),
       );
     }),
@@ -107,15 +110,59 @@ export function createPageBannerAdminRouter(service: PageBannerService): Router 
   );
   router.post(
     "/banners/:placementId/slides/reorder",
-    asyncHandler(async (request, response) =>
+    asyncHandler(async (request, response) => {
+      const input = pageBannerReorderSchema.parse(request.body);
       response.json(
         await service.reorder(
           getAuth(request).userId,
           String(request.params.placementId),
-          pageBannerReorderSchema.parse(request.body).slideIds,
+          input.slideIds,
+          input.locale,
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/banners/:placementId/sets/publish",
+    asyncHandler(async (request, response) => {
+      const input = pageBannerSetPublishSchema.parse(request.body);
+      response.json(
+        await service.publishSet(
+          getAuth(request).userId,
+          String(request.params.placementId),
+          input.locale,
+          input.published,
+        ),
+      );
+    }),
+  );
+  router.patch(
+    "/banners/:placementId/language-banners",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.setLanguageBanners(
+          getAuth(request).userId,
+          String(request.params.placementId),
+          pageBannerLanguageModeSchema.parse(request.body).languageBanners,
         ),
       ),
     ),
+  );
+  // Private preview bytes stream through the authenticated Admin API; no storage URL is exposed.
+  router.get(
+    "/banners/:placementId/preview/:mediaId/:filename",
+    asyncHandler(async (request, response) => {
+      const artwork = await service.adminPreviewArtwork(
+        getAuth(request).userId,
+        String(request.params.placementId),
+        String(request.params.mediaId),
+        String(request.params.filename),
+      );
+      response.setHeader("Cache-Control", "private, no-store");
+      response.setHeader("Content-Type", artwork.contentType);
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.send(Buffer.from(artwork.body));
+    }),
   );
   router.delete(
     "/banners/:placementId/slides/:slideId",
@@ -176,6 +223,7 @@ export function createPageBannerPublicRouter(service: PageBannerService): Router
           await service.publicRead(
             String(request.params.placementId),
             request.get("X-Hooma-PageBanner-Delivery") === "immutable" ? "IMMUTABLE" : "SIGNED",
+            request.query.locale,
           ),
         ),
     ),
