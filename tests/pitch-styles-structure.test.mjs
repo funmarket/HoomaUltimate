@@ -36,7 +36,7 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 9);
+  assert.equal(pitchImports.length, 10);
   assert.equal(detailImports.length, 1);
   assert.deepEqual(pitchImports.slice(0, 6), [
     "./pitch-layout.css",
@@ -50,6 +50,7 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     "./pitch-calendar.css",
     "./pitch-booking-operations.css",
     "./pitch-correction-ui.css",
+    "./pitch-manage-dashboard.css",
   ]);
   assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
   assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
@@ -60,14 +61,16 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
   assert.doesNotMatch(frontendIndex, /pitch-bookings\.css/);
 
   const roots = [
-    postcss.parse(await readPitchCss(pitchEntry, ["./pitch-correction-ui.css"])),
+    postcss.parse(
+      await readPitchCss(pitchEntry, ["./pitch-correction-ui.css", "./pitch-manage-dashboard.css"]),
+    ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 398);
+  assert.equal(cascade.length, 397);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "2a3420687ed0ea48671b2cf0cd4da46b3667af0f337ea63f180d83d9084b3d6a",
+    "03d368a20761e5a8729b03612152c14adcc89c4a3e748116b95e38dfdb2aa853",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

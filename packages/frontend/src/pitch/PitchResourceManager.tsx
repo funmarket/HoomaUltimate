@@ -19,7 +19,11 @@ import {
 import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 
+/** Which management section this is: all field controls, or only the rate or hours entry. */
+export type PitchResourceView = "fields" | "pricing" | "hours";
+
 type Props = {
+  readonly view?: PitchResourceView;
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
@@ -32,6 +36,18 @@ type Props = {
   readonly onHoursChanged: () => void;
 };
 
+const VIEW_TITLE: Record<PitchResourceView, string> = {
+  fields: "Rentable fields",
+  pricing: "Pricing",
+  hours: "Opening hours",
+};
+const VIEW_HINT: Record<PitchResourceView, string> = {
+  fields:
+    "Each field has its own format, surface and rental duration. Existing fields are not created automatically.",
+  pricing: "Choose a field to set its hourly rate and peak pricing.",
+  hours: "Choose a field to set its weekly opening hours.",
+};
+
 const EMPTY_FORM: PitchResourceCreateInput = {
   name: "",
   format: "FIVE_V_FIVE",
@@ -42,6 +58,7 @@ const EMPTY_FORM: PitchResourceCreateInput = {
 };
 
 export function PitchResourceManager({
+  view = "fields",
   placeId,
   readOnly,
   venueTimeZoneReady,
@@ -122,12 +139,8 @@ export function PitchResourceManager({
 
   return (
     <section className="panel pitch-resource-manager" aria-labelledby="pitch-resources-title">
-      <p className="eyebrow">RENTABLE FIELDS</p>
-      <h3 id="pitch-resources-title">Pitch resources</h3>
-      <p className="muted">
-        Each field has its own format, surface and rental duration. Existing fields are not created
-        automatically.
-      </p>
+      <h3 id="pitch-resources-title">{VIEW_TITLE[view]}</h3>
+      <p className="muted">{VIEW_HINT[view]}</p>
       {!venueTimeZoneReady ? (
         <p className="status">
           Venue location details are still being set up automatically. Online availability starts
@@ -183,47 +196,41 @@ export function PitchResourceManager({
                       Keep field
                     </button>
                   </div>
-                ) : readOnly ? (
-                  <>
-                    <button type="button" onClick={() => void manageRates(resource)}>
-                      {pricingResourceId === resource.id ? "Close rates" : "View rates"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
-                      }
-                    >
-                      {hoursResourceId === resource.id
-                        ? "Close hours"
-                        : readOnly
-                          ? "View hours"
-                          : "Manage hours"}
-                    </button>
-                  </>
                 ) : (
                   <>
-                    <button type="button" onClick={() => startEditing(resource)}>
-                      Edit field
-                    </button>
-                    <button type="button" onClick={() => void manageRates(resource)}>
-                      {pricingResourceId === resource.id ? "Close rates" : "Manage rates"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
-                      }
-                    >
-                      {hoursResourceId === resource.id
-                        ? "Close hours"
-                        : readOnly
-                          ? "View hours"
-                          : "Manage hours"}
-                    </button>
-                    <button type="button" onClick={() => setArchivingId(resource.id)}>
-                      Archive
-                    </button>
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => startEditing(resource)}>
+                        Edit field
+                      </button>
+                    ) : null}
+                    {view !== "hours" ? (
+                      <button type="button" onClick={() => void manageRates(resource)}>
+                        {pricingResourceId === resource.id
+                          ? "Close rates"
+                          : readOnly
+                            ? "View rates"
+                            : "Manage rates"}
+                      </button>
+                    ) : null}
+                    {view !== "pricing" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
+                        }
+                      >
+                        {hoursResourceId === resource.id
+                          ? "Close hours"
+                          : readOnly
+                            ? "View hours"
+                            : "Manage hours"}
+                      </button>
+                    ) : null}
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => setArchivingId(resource.id)}>
+                        Archive
+                      </button>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -248,7 +255,7 @@ export function PitchResourceManager({
           </article>
         ))}
       </div>
-      {!readOnly ? (
+      {view === "fields" && !readOnly ? (
         <form className="pitch-resource-form" onSubmit={(event) => void save(event)}>
           <h4>{editingId ? "Edit field" : "Add a rentable field"}</h4>
           <label>
