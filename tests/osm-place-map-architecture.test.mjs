@@ -29,8 +29,11 @@ test("Pitch uses the shared on-demand directions below the contact card and befo
   assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
   assert.doesNotMatch(page, /google\.com\/maps/);
   const directions = source("packages/frontend/src/pitch/PitchVenueDirections.tsx");
-  assert.match(directions, /<VenueDirections/);
+  assert.match(directions, /<SignedInVenueDirections/);
   assert.doesNotMatch(directions, /google/i);
+  const shared = source("packages/frontend/src/maps/SignedInVenueDirections.tsx");
+  assert.match(shared, /<VenueDirections/);
+  assert.doesNotMatch(shared, /google/i);
 });
 
 test("OSM maps share one renderer across Places, Pitch and Ride", () => {

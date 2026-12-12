@@ -11,10 +11,9 @@ import { createApiRateLimitMiddleware } from "../rate-limit/api-rate-limit.middl
 import { requireAuthentication } from "../../modules/identity/http/auth.middleware.js";
 import { createIdentityMemberRouter } from "../../modules/identity/http/identity.member.routes.js";
 import { createPlatformAdminRouter } from "../../modules/platform-admin/http/platform-admin.routes.js";
-import { createPlaceDirectionsMemberRouter } from "../../modules/places/http/place-directions.routes.js";
+import { createVenueDirectionsMemberRouter } from "../../modules/routing/http/venue-directions.routes.js";
 import { createPlacesMemberRouter } from "../../modules/places/http/place.routes.js";
 import { createPitchMemberRouter } from "../../modules/pitch/http/pitch.routes.js";
-import { createPitchDirectionsMemberRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
 import { createCommunityMemberRouter } from "../../modules/communities/http/community.routes.js";
 import { createAthletesMemberRouter } from "../../modules/athletes/http/athletes.routes.js";
 import { createTeamMemberRouter } from "../../modules/teams/http/team.routes.js";
@@ -79,7 +78,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesMemberRouter(container.placeService, container.placeMediaService),
   );
-  router.use("/places", createPlaceDirectionsMemberRouter(container.placeDirectionsService));
+  router.use(
+    "/places",
+    createVenueDirectionsMemberRouter(container.placeDirectionsService, "placeId"),
+  );
   router.use(
     "/pitch",
     createPitchMemberRouter(
@@ -95,7 +97,14 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.pitchShareTargetService,
     ),
   );
-  router.use("/pitch", createPitchDirectionsMemberRouter(container.pitchDirectionsService));
+  router.use(
+    "/pitch",
+    createVenueDirectionsMemberRouter(container.pitchDirectionsService, "placeId"),
+  );
+  router.use(
+    "/gear-up/shops",
+    createVenueDirectionsMemberRouter(container.gearUpDirectionsService, "placeId"),
+  );
   router.use(
     "/gear-up",
     createGearUpMemberRouter(

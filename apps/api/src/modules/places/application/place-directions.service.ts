@@ -1,9 +1,9 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import {
-  isGeographicCoordinates,
-  type GeographicCoordinates,
-} from "@hooma/contracts/geolocation/coordinates";
-import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
+  calculateVenueDirections,
+  directionsVenueFromPlace,
+} from "../../routing/application/calculate-venue-directions.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { PlaceService } from "./place.service.js";
 
@@ -21,13 +21,7 @@ export class PlaceDirectionsService {
   /** The Place's saved location, or null without valid coordinates. 404 if not an approved Place. */
   async getVenue(placeId: string): Promise<DirectionsVenue | null> {
     const place = await this.places.getPublic(placeId);
-    if (!isGeographicCoordinates(place)) return null;
-    return {
-      coordinates: { latitude: place.latitude, longitude: place.longitude },
-      label: place.name,
-      address: place.address,
-      routingAvailable: this.drivingRoutes !== undefined,
-    };
+    return directionsVenueFromPlace(place, this.drivingRoutes !== undefined);
   }
 
   getDrivingDirections(

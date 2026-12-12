@@ -1,5 +1,8 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
-import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import {
+  isGeographicCoordinates,
+  type GeographicCoordinates,
+} from "@hooma/contracts/geolocation/coordinates";
 import { calculateDrivingRoute } from "./calculate-driving-route.js";
 import type { RoutingProvider } from "./routing-provider.js";
 
@@ -46,4 +49,26 @@ export async function calculateVenueDirections(
     return { ok: false, reason: "UNAVAILABLE" };
   }
   return result;
+}
+
+/**
+ * The venue of an approved public Place: its saved location, or null without valid coordinates
+ * (zero is valid). Shared by every domain whose venue is a canonical Place.
+ */
+export function directionsVenueFromPlace(
+  place: {
+    readonly name: string;
+    readonly address: string;
+    readonly latitude: number | null;
+    readonly longitude: number | null;
+  },
+  routingAvailable: boolean,
+): DirectionsVenue | null {
+  if (!isGeographicCoordinates(place)) return null;
+  return {
+    coordinates: { latitude: place.latitude, longitude: place.longitude },
+    label: place.name,
+    address: place.address,
+    routingAvailable,
+  };
 }

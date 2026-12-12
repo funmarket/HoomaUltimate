@@ -7,9 +7,9 @@ import express from "express";
 import { AppError } from "../apps/api/src/http/errors/app-error.js";
 import { PitchDirectionsService } from "../apps/api/src/modules/pitch/application/pitch-directions.service.js";
 import {
-  createPitchDirectionsMemberRouter,
-  createPitchDirectionsPublicRouter,
-} from "../apps/api/src/modules/pitch/http/pitch-directions.routes.js";
+  createVenueDirectionsMemberRouter,
+  createVenueDirectionsPublicRouter,
+} from "../apps/api/src/modules/routing/http/venue-directions.routes.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
 type Place = { name: string; address: string; latitude: number | null; longitude: number | null };
@@ -146,8 +146,8 @@ test("a route does not survive the venue moving, losing approval, or the request
 async function withRoutes(service: PitchDirectionsService, run: (base: string) => Promise<void>) {
   const app = express();
   app.use(express.json());
-  app.use("/public", createPitchDirectionsPublicRouter(service));
-  app.use("/member", createPitchDirectionsMemberRouter(service));
+  app.use("/public", createVenueDirectionsPublicRouter(service, "placeId"));
+  app.use("/member", createVenueDirectionsMemberRouter(service, "placeId"));
   app.use(
     (
       error: unknown,

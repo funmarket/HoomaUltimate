@@ -51,6 +51,7 @@ import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prism
 import { PrismaEventPitchLinkReader } from "../modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
 import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
+import { GearUpDirectionsService } from "../modules/gear-up/application/gear-up-directions.service.js";
 import { PlaceDirectionsService } from "../modules/places/application/place-directions.service.js";
 import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
 import { createOsrmGatewayClient } from "../modules/routing/infrastructure/osrm/osrm-gateway-client.js";
@@ -380,6 +381,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     placeService,
     platformAdminService,
     placeImageResolver,
+  );
+  const gearUpDirectionsService = new GearUpDirectionsService(
+    gearUpService,
+    drivingRoutingProvider,
   );
   const gearUpProductService = new GearUpProductService(
     gearUpProductRepository,
@@ -761,6 +766,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     pitchRateService,
     pitchSearchService,
     placeDirectionsService,
+    gearUpDirectionsService,
     pitchDirectionsService,
     rideDirectionsService,
     ridePickupDirectionsService,
