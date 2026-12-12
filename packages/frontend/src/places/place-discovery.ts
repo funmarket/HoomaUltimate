@@ -1,8 +1,4 @@
 import type { GeographicLocationCandidate, GeocodedLocation } from "@hooma/contracts/geolocation";
-import {
-  geographicDistanceKm,
-  type GeographicCoordinates,
-} from "@hooma/contracts/geolocation/coordinates";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { hasMapCoordinates } from "./place-map-location";
 
@@ -23,16 +19,6 @@ export function matchesPlaceQuery(place: PublicPlaceSummary, query: string): boo
   const words = searchableText(query).split(" ");
   const text = searchableText([place.name, place.address, place.houma, place.city].join(" "));
   return words.every((word) => text.includes(word));
-}
-
-export function nearbyPlaces(places: readonly PublicPlaceSummary[], point: GeographicCoordinates) {
-  return places
-    .flatMap((place) =>
-      hasMapCoordinates(place) ? [{ place, distance: geographicDistanceKm(point, place) }] : [],
-    )
-    .filter(({ distance }) => distance <= 25)
-    .sort((left, right) => left.distance - right.distance)
-    .map(({ place }) => place);
 }
 
 export function reconcilePlaceLocations(

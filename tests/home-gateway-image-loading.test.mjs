@@ -36,13 +36,10 @@ test("homepage gateway uses SVG illustrations while managed PageBanner owns top 
   assert.doesNotMatch(homePage, /fallback=\{/);
 });
 test("Teams keeps one approved geometry and changes only its theme finish", () => {
-  assert.doesNotMatch(gatewayIcons, /DarkTeamsArtwork/);
-  assert.match(gatewayIcons, /className="home-gateway-icon--teams"[\s\S]*?d=\{icon\.light\}/);
-  assert.match(gatewayIcons, /<linearGradient id=\{teamsGradientId\}/);
-  assert.match(
-    gatewayGrid,
-    /home-gateway-icon--teams\s*\{\s*fill:\s*currentColor;\s*stroke:\s*none;/,
-  );
+  assert.equal(gatewayIcons.match(/<TeamsArtwork \/>/g)?.length, 1);
+  assert.equal(gatewayIcons.match(/d=\{teamOutline\}/g)?.length, 1);
+  assert.match(gatewayIcons, /<radialGradient/);
+  assert.match(gatewayGrid, /home-gateway-icon--outline\s*\{\s*fill:\s*currentColor/);
 });
 test("dark gateway frames use one border and avoid layered pseudo-element framing", () => {
   assert.doesNotMatch(gatewayGrid, /home-gateway-card::before\s*\{/);

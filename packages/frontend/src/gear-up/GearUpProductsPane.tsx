@@ -2,39 +2,30 @@ import { useEffect, useMemo, useState } from "react";
 import type { PublicGearUpProductListing } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { createGearUpApi } from "./api";
-import { GearUpProductFilters, type GearUpProductDiscoveryFilters } from "./GearUpProductFilters";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import type { GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
-
-const INITIAL_FILTERS: GearUpProductDiscoveryFilters = {
-  query: "",
-  offer: null,
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-  featured: false,
-};
 
 const PAGE_SIZE = 24;
 
 export function GearUpProductsPane({
-  cities,
-  houmas,
+  filters,
+  origin,
+  onClearFilters,
 }: {
-  readonly cities: readonly string[];
-  readonly houmas: readonly string[];
+  readonly filters: GearUpDiscoveryFilters;
+  /** When set, products are ordered by their shop's distance from this device position. */
+  readonly origin: GeographicCoordinates | null;
+  readonly onClearFilters: () => void;
 }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
-  const [filters, setFilters] = useState<GearUpProductDiscoveryFilters>(INITIAL_FILTERS);
   const [items, setItems] = useState<PublicGearUpProductListing[]>([]);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-
-  const visibleHoumas = useMemo(() => houmas, [houmas]);
 
   async function hydrateImages(products: readonly PublicGearUpProductListing[]) {
     const entries = await Promise.all(
@@ -68,13 +59,16 @@ export function GearUpProductsPane({
     };
   }
 
+  function listPage(cursor?: string) {
+    return origin ? api.nearbyProducts(query(cursor), origin) : api.listProducts(query(cursor));
+  }
+
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void api
-        .listProducts(query())
+      void listPage()
         .then((page) => {
           if (!active) return;
           setItems([...page.items]);
@@ -97,14 +91,14 @@ export function GearUpProductsPane({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [api, filters]);
+  }, [api, filters, origin]);
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError("");
     try {
-      const page = await api.listProducts(query(nextCursor));
+      const page = await listPage(nextCursor);
       setItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
       await hydrateImages(page.items);
@@ -117,21 +111,14 @@ export function GearUpProductsPane({
 
   return (
     <section className="gear-up-products-pane">
-      <GearUpProductFilters
-        value={filters}
-        cities={cities}
-        houmas={visibleHoumas}
-        onChange={setFilters}
-      />
-
       {error ? <p className="error">{error}</p> : null}
       {loading ? <p className="status">Loading products…</p> : null}
 
       {!loading && !error && items.length ? (
         <section className="gear-up-results" aria-label="Gear Up products">
           <div className="gear-up-results__heading">
-            <h2>Products</h2>
-            <span>{items.length} shown</span>
+            <h2>Discover products</h2>
+            <span>{origin ? "Closest first" : `${items.length} shown`}</span>
           </div>
           <div className="gear-up-product-grid">
             {items.map((product) => (
@@ -141,6 +128,7 @@ export function GearUpProductsPane({
                 imageUrl={imageUrls[product.id] ?? null}
                 shop={product.shop}
                 productHref={`/athletes/gear-up/products/${product.id}`}
+                from={origin}
                 shopHref={`/athletes/gear-up/shops/${product.shop.placeId}`}
               />
             ))}
@@ -166,7 +154,7 @@ export function GearUpProductsPane({
           <h2>No products match these filters yet.</h2>
           <p>Try adjusting your search, sport, category or location filters.</p>
           <div className="gear-up-empty-state__actions">
-            <button type="button" onClick={() => setFilters(INITIAL_FILTERS)}>
+            <button type="button" onClick={onClearFilters}>
               Clear filters
             </button>
           </div>

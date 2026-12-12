@@ -1,6 +1,7 @@
 import { GEAR_UP_PRODUCT_CATEGORY_LABELS, type PublicGearUpShop } from "@hooma/contracts/gear-up";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { PinIcon } from "../ui/HoomaIcons";
-import { GEAR_UP_SPORT_LABELS } from "./presentation";
+import { GEAR_UP_SPORT_LABELS, distanceLabel } from "./presentation";
 
 function locationLabel(shop: PublicGearUpShop): string {
   return [shop.place.houma, shop.place.city].filter(Boolean).join(" · ") || shop.place.address;
@@ -20,7 +21,15 @@ function offerLabel(shop: PublicGearUpShop): string {
   return "SPORTSWEAR";
 }
 
-export function GearUpShopCard({ shop }: { readonly shop: PublicGearUpShop }) {
+export function GearUpShopCard({
+  shop,
+  from,
+}: {
+  readonly shop: PublicGearUpShop;
+  /** Device position for the display-only distance label. */
+  readonly from?: GeographicCoordinates | null;
+}) {
+  const distance = distanceLabel(from, shop.place);
   const tags = [
     ...shop.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]),
     ...shop.categories.map((category) => GEAR_UP_PRODUCT_CATEGORY_LABELS[category]),
@@ -48,6 +57,7 @@ export function GearUpShopCard({ shop }: { readonly shop: PublicGearUpShop }) {
           <p className="gear-up-shop-card__location">
             <PinIcon size={18} />
             <span>{locationLabel(shop)}</span>
+            {distance ? <strong className="gear-up-distance">{distance}</strong> : null}
           </p>
         </div>
 

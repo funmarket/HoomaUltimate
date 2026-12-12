@@ -1,5 +1,4 @@
-import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   PlaceSubmissionOrigin,
   PlaceSuggestionResult,
@@ -11,9 +10,9 @@ import type { PublicEvent } from "../events/api";
 import { useEventApi } from "../events/useEventApi";
 import { createPitchApi } from "../pitch/api";
 import { WatchSectionNavigation } from "../watch/WatchSectionNavigation";
-import { createDeviceLocation } from "../maps/device/create-device-location";
-import { createDeviceLocationSession } from "../maps/device/device-location-session";
-import { matchesPlaceQuery, nearbyPlaces } from "./place-discovery";
+import { NearbyLocationControl, NEARBY_RADIUS_KM } from "../maps/device/NearbyLocationControl";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
+import { matchesPlaceQuery } from "./place-discovery";
 import { createPlacesApi } from "./api";
 import { PlaceForm } from "./PlaceForm";
 
@@ -96,59 +95,39 @@ export function PlacesPage() {
   const [error, setError] = useState("");
 
   const [query, setQuery] = useState("");
-  const [nearbyPoint, setNearbyPoint] = useState<GeographicCoordinates | null>(null);
-  const [locationPending, setLocationPending] = useState(false);
-  const [locationError, setLocationError] = useState("");
-  const locationRequest = useRef<AbortController | null>(null);
-
-  useEffect(() => () => locationRequest.current?.abort(), []);
-
-  async function locate() {
-    locationRequest.current?.abort();
-    const request = new AbortController();
-    locationRequest.current = request;
-    const session = createDeviceLocationSession(createDeviceLocation());
-    setLocationError("");
-    setLocationPending(true);
-    try {
-      const result = await session.acquire(
-        { freshness: "FRESH_REQUIRED", maximumAgeMs: 0, timeoutMs: 10_000, highAccuracy: true },
-        request.signal,
-      );
-      if (request.signal.aborted) return;
-      if (result.ok) setNearbyPoint(result.location.coordinates);
-      else setLocationError("Unable to get your location. You can still search Spots.");
-    } catch {
-      if (!request.signal.aborted)
-        setLocationError("Unable to get your location. You can still search Spots.");
-    } finally {
-      session.dispose();
-      if (!request.signal.aborted) {
-        setLocationPending(false);
-        locationRequest.current = null;
-      }
-    }
-  }
+  const nearby = useNearbyDevicePosition("You can still search Spots.");
+  const nearbyPoint = nearby.point;
 
   useEffect(() => {
-    void Promise.all([placesApi.list(), pitchApi.list()])
+    let active = true;
+    void Promise.all([
+      nearbyPoint ? placesApi.nearby(nearbyPoint, NEARBY_RADIUS_KM) : placesApi.list(),
+      pitchApi.list(),
+    ])
       .then(([allPlaces, pitches]) => {
+        if (!active) return;
         const pitchPlaceIds = new Set(pitches.map((pitch) => pitch.place.id));
         setPlaces(allPlaces.filter((place) => !pitchPlaceIds.has(place.id)));
       })
-      .catch((reason) =>
-        setError(reason instanceof Error ? reason.message : "Unable to load Spots"),
-      );
+      .catch((reason) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Unable to load Spots");
+      });
+    return () => {
+      active = false;
+    };
+  }, [placesApi, pitchApi, nearbyPoint]);
+
+  useEffect(() => {
     void eventApi
       .publicWatch()
       .then((page) => setWatchEvents(page.items))
       .catch(() => setWatchEvents([]));
-  }, [placesApi, pitchApi, eventApi]);
+  }, [eventApi]);
 
-  const matchingPlaces = useMemo(() => {
-    const matches = places.filter((place) => matchesPlaceQuery(place, query));
-    return nearbyPoint ? nearbyPlaces(matches, nearbyPoint) : matches;
-  }, [places, query, nearbyPoint]);
+  const matchingPlaces = useMemo(
+    () => places.filter((place) => matchesPlaceQuery(place, query)),
+    [places, query],
+  );
   const visiblePlaces = matchingPlaces.filter((place) => place.submissionOrigin === spotOrigin);
   const unclassifiedPlaces = matchingPlaces.filter((place) => place.submissionOrigin === null);
 
@@ -208,23 +187,7 @@ export function PlacesPage() {
           <span>Search Spots</span>
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <button
-          type="button"
-          className="hooma-outline-control hooma-action"
-          disabled={locationPending}
-          onClick={() => {
-            if (nearbyPoint) setNearbyPoint(null);
-            else void locate();
-          }}
-        >
-          {locationPending
-            ? "Finding your location…"
-            : nearbyPoint
-              ? "Clear nearby filter"
-              : "Use my current location"}
-        </button>
-        {nearbyPoint ? <p role="status">Showing Spots within 25 km, closest first.</p> : null}
-        {locationError ? <p role="alert">{locationError}</p> : null}
+        <NearbyLocationControl nearby={nearby} noun="Spots" />
       </div>
 
       {error ? (

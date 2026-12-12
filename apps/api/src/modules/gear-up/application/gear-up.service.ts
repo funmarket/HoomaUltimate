@@ -1,5 +1,6 @@
 import type {
   GearUpListQueryInput,
+  GearUpNearbyQueryInput,
   GearUpShopSuggestionInput,
   GearUpShopUpdateInput,
 } from "@hooma/contracts/gear-up";
@@ -22,6 +23,12 @@ export class GearUpService {
 
   listPublic(input: GearUpListQueryInput) {
     return this.repository.listPublic(input);
+  }
+
+  /** Approved shops ordered by distance from an explicit device position, across the whole set. */
+  listPublicNearby(input: GearUpNearbyQueryInput) {
+    const { lat, lng, ...filters } = input;
+    return this.repository.listPublic(filters, { lat, lng });
   }
 
   async getPublic(placeId: string) {

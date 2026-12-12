@@ -1,3 +1,4 @@
+import type { GeographicNearbyQuery } from "@hooma/contracts/geolocation/nearby";
 import type {
   ManagedPlaceSummary,
   PlaceOwnershipClaimInput,
@@ -22,7 +23,7 @@ export interface PlaceModerationDecision {
 }
 
 export interface PlaceRepository {
-  listPublic(): Promise<readonly PublicPlaceSummary[]>;
+  listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]>;
   suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult>;
   getApproved(placeId: string): Promise<PublicPlaceSummary | null>;
   getManaged(placeId: string): Promise<ManagedPlaceSummary | null>;

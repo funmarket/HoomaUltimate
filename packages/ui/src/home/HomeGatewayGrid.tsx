@@ -27,27 +27,24 @@ const HOME_GATEWAY_STYLES = `
   display: grid;
   justify-items: center;
   align-content: start;
-  grid-template-rows: auto auto auto 1fr;
-  aspect-ratio: 270 / 347;
-  block-size: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: max-content max-content max-content auto;
+  width: 100%;
+  align-self: stretch;
   min-width: 0;
-  min-height: 44px;
+  min-height: max(44px, 41.4cqw);
   padding: clamp(6px, 2cqw, 20px) 3px clamp(8px, 3cqw, 29px);
-  border: 1px solid transparent;
+  border: 1px solid #9c7840;
+  border-block-start-color: #dfbc7d;
+  box-shadow: inset 0 0 0 2px #090909, inset 0 0 0 3px #494740;
   border-radius: clamp(10px, 2vw, 20px);
   background: radial-gradient(ellipse at 30% 4%, var(--hooma-palette-surface), color-mix(in srgb, var(--hooma-palette-surface) 30%, var(--app-bg)) 86%);
-  --gateway-accent: #b9f322;
+  --gateway-accent: var(--hooma-palette-accent);
   --gateway-divider: #9f9c90;
   color: var(--hooma-palette-text-strong);
   font: inherit;
   text-align: center;
   text-decoration: none;
-}
-/* The dark tile edge is a single warm border with a subtle raised rim. */
-:root:not([data-theme="light"]) .home-gateway-card {
-  border-color: #9c7840;
-  border-block-start-color: #dfbc7d;
-  box-shadow: 0 0 0 2px #151410;
 }
 .home-gateway-card:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
@@ -97,10 +94,9 @@ const HOME_GATEWAY_STYLES = `
 }
 :root[data-theme="light"] .home-gateway-icon--dark { display: none; }
 :root[data-theme="light"] .home-gateway-icon--light { display: inline; }
-:root[data-theme="light"] .home-gateway-icon--teams {
-  fill: currentColor;
-  stroke: none;
-}
+:root[data-theme="light"] .home-gateway-icon--outline { fill: currentColor; stroke: none; }
+:root[data-theme="light"] .home-gateway-icon--teams { fill: var(--hooma-palette-surface); }
+:root[data-theme="light"] .home-gateway-icon--pitch { stroke: currentColor; }
 `;
 
 export function HomeGatewayGrid({ onNavigate }: HomeGatewayGridProps) {

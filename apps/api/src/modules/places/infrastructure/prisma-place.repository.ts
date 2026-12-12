@@ -1,4 +1,8 @@
 import {
+  geographicBoundsFilter,
+  type GeographicNearbyQuery,
+} from "@hooma/contracts/geolocation/nearby";
+import {
   PLACE_IMAGE_RECONCILE_TOPIC,
   placeImageObjectKey,
   placeManagedImagePath,
@@ -61,6 +65,9 @@ function activeReservationsError(action: string): AppError {
   );
 }
 
+/** Bounding-box candidates read before the true-radius trim; bounds the read, not the result. */
+const PUBLIC_NEARBY_CANDIDATE_LIMIT = 300;
+
 export class PrismaPlaceRepository implements PlaceRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -68,15 +75,18 @@ export class PrismaPlaceRepository implements PlaceRepository {
     private readonly reservations: PlaceReservationGuard,
   ) {}
 
-  async listPublic(): Promise<readonly PublicPlaceSummary[]> {
+  async listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]> {
+    const where: Prisma.PlaceWhereInput = {
+      moderationStatus: "APPROVED",
+      archivedAt: null,
+      discoveries: { some: { kind: "WATCH_SPOT" } },
+      ...(nearby ? geographicBoundsFilter(nearby, nearby.radiusKm) : {}),
+    };
     const places = await this.db.place.findMany({
-      where: {
-        moderationStatus: "APPROVED",
-        archivedAt: null,
-        discoveries: { some: { kind: "WATCH_SPOT" } },
-      },
+      where,
       select: canonicalPlaceSelect,
       orderBy: [{ city: "asc" }, { name: "asc" }],
+      ...(nearby ? { take: PUBLIC_NEARBY_CANDIDATE_LIMIT } : {}),
     });
     const images = places.length
       ? await this.db.placeImage.findMany({
