@@ -191,6 +191,77 @@ test("Pickup confirmation: each party owns one write-once timestamp, only on a l
   }
 });
 
+test("Rebooking: a cancelled seat may be requested again, a driver rejection never, and a driver cancel of a pending request is a rejection", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 3 });
+  const [voluntary, removed, rejected] = fixture.passengers as [
+    (typeof fixture.passengers)[number],
+    (typeof fixture.passengers)[number],
+    (typeof fixture.passengers)[number],
+  ];
+  const book = (passengerId: string, seatCount = 1) =>
+    offerRepository.requestParticipation(fixture.offer.id, passengerId, { seatCount });
+  const update = (
+    participationId: string,
+    actorUserId: string,
+    status: "ACCEPTED" | "CANCELLED" | "REJECTED",
+  ) =>
+    offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId,
+      actorUserId,
+      status,
+    });
+  try {
+    // Passenger's own cancel of a pending request: the same row reopens as a fresh REQUESTED.
+    const first = await book(voluntary.id);
+    assert.ok(first);
+    assert.equal((await update(first.id, voluntary.id, "CANCELLED"))?.status, "CANCELLED");
+    const again = await book(voluntary.id, 2);
+    assert.equal(again?.id, first.id);
+    assert.equal(again?.status, "REQUESTED");
+    assert.equal(again?.seatCount, 2);
+    assert.equal(again?.cancelledAt, null);
+    // A repeat while live is idempotent and keeps the request.
+    assert.equal((await book(voluntary.id))?.seatCount, 2);
+
+    // Driver removes an ACCEPTED seat: pickup facts and the private meeting point are reset on rebooking.
+    const seat = await book(removed.id);
+    assert.ok(seat);
+    assert.equal((await update(seat.id, fixture.driver.id, "ACCEPTED"))?.status, "ACCEPTED");
+    await offerRepository.setPickupConfirmation({
+      rideOfferId: fixture.offer.id,
+      participationId: seat.id,
+      actorUserId: removed.id,
+      confirmed: true,
+    });
+    await db.rideMeetingPoint.create({ data: { participationId: seat.id, label: "Old gate" } });
+    assert.equal((await update(seat.id, fixture.driver.id, "CANCELLED"))?.status, "CANCELLED");
+    const rebooked = await book(removed.id);
+    assert.equal(rebooked?.status, "REQUESTED");
+    assert.equal(rebooked?.passengerConfirmedPickupAt, null);
+    assert.equal(await db.rideMeetingPoint.count({ where: { participationId: seat.id } }), 0);
+
+    // Explicit rejection, and a driver "cancel" of a pending request, are final.
+    const declined = await book(rejected.id);
+    assert.ok(declined);
+    assert.equal((await update(declined.id, fixture.driver.id, "REJECTED"))?.status, "REJECTED");
+    assert.equal(await book(rejected.id), null);
+
+    await db.rideParticipation.update({
+      where: { id: declined.id },
+      data: { status: "REQUESTED", respondedAt: null },
+    });
+    assert.equal((await update(declined.id, fixture.driver.id, "CANCELLED"))?.status, "REJECTED");
+    assert.equal(await book(rejected.id), null);
+
+    // Never after departure.
+    assert.ok(await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "DEPARTED"));
+    assert.equal(await book(removed.id), null);
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
 test("Ride request owner retains destination coordinates while public projection omits them", async () => {
   const requester = await db.user.create({ data: {} });
   const request = await requestRepository.create(requester.id, {
