@@ -407,6 +407,8 @@ enum UserSanctionType {
 
 model User {
   id                            String                         @id @default(cuid())
+  organizedTournaments          Tournament[]                   @relation("TournamentOrganizer")
+  tournamentEntriesRegistered   TournamentEntry[]              @relation("TournamentEntryRegistrant")
   createdAt                     DateTime                       @default(now())
   updatedAt                     DateTime                       @updatedAt
   /// The account's explicit interface-language choice (en, ar, fr, it, es, pt-BR, de); null until chosen.
@@ -965,6 +967,7 @@ model Team {
   community            Community?                     @relation(fields: [communityId], references: [id], onDelete: SetNull)
   createdBy            User                           @relation("TeamCreator", fields: [createdByUserId], references: [id])
   players              TeamPlayer[]
+  tournamentEntries    TournamentEntry[]              @relation("TournamentEntryTeam")
   playerOffers         TeamPlayerOffer[]
   joinRequests         TeamJoinRequest[]
   responsibilities     TeamResponsibilityAssignment[]

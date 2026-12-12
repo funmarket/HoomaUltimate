@@ -14,6 +14,12 @@ export interface TeamListInput {
   houma?: string;
 }
 
+export interface TeamPublicIdentity {
+  readonly id: string;
+  readonly name: string;
+  readonly badgeUrl: string | null;
+}
+
 export interface TeamAccessRecord {
   readonly communityId: string | null;
   readonly responsibility: "COACH" | "ASSISTANT" | null;
@@ -31,6 +37,8 @@ export interface TeamChallengeRecord {
 export interface TeamRepository {
   listPublic(input: TeamListInput): Promise<unknown>;
   getPublic(teamId: string): Promise<unknown | null>;
+  /** Name and crest of each listed Team that is publicly visible; others are omitted. */
+  getPublicIdentities(teamIds: readonly string[]): Promise<TeamPublicIdentity[]>;
   getManaged(teamId: string, userId: string, anyTeam: boolean): Promise<unknown | null>;
   isMember(teamId: string, userId: string, anyTeam: boolean): Promise<boolean>;
   listMine(userId: string): Promise<unknown>;

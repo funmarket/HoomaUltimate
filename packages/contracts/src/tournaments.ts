@@ -1,0 +1,143 @@
+import { z } from "zod";
+import { footballFormatSchema } from "./football-format.js";
+
+const TOURNAMENT_MIN_TEAMS = 2;
+const TOURNAMENT_MAX_TEAMS = 64;
+
+export const tournamentStatusSchema = z.enum([
+  "REGISTRATION_OPEN",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+]);
+export const tournamentEntryStatusSchema = z.enum(["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
+
+function isIanaTimeZone(value: string): boolean {
+  if (!/^[A-Za-z][A-Za-z0-9_+.-]*(?:\/[A-Za-z0-9_+.-]+)*$/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const tournamentCreateSchema = z
+  .object({
+    name: z.string().trim().min(3).max(100),
+    description: z.string().trim().min(1).max(1000).optional(),
+    format: footballFormatSchema,
+    maxTeams: z.number().int().min(TOURNAMENT_MIN_TEAMS).max(TOURNAMENT_MAX_TEAMS),
+    timezone: z.string().min(1).max(100).refine(isIanaTimeZone, "Use a valid IANA time zone"),
+  })
+  .strict();
+
+export const tournamentEntryCreateSchema = z.object({ teamId: z.string().min(1) }).strict();
+
+export const tournamentEntryDecisionSchema = z
+  .object({ decision: z.enum(["ACCEPTED", "REJECTED"]) })
+  .strict();
+
+/** Optional organizer seeding: the accepted entries in seed order. Defaults to registration order. */
+export const tournamentStartSchema = z
+  .object({ seedOrder: z.array(z.string().min(1)).max(TOURNAMENT_MAX_TEAMS).optional() })
+  .strict();
+
+export const tournamentMatchScheduleSchema = z
+  .object({
+    scheduledAt: z.string().datetime().nullable().optional(),
+    venueLabel: z.string().trim().min(1).max(120).nullable().optional(),
+  })
+  .strict()
+  .refine((value) => value.scheduledAt !== undefined || value.venueLabel !== undefined, {
+    message: "Provide a time, a venue label or both",
+  });
+
+const scoreSchema = z.number().int().min(0).max(99);
+
+export const tournamentMatchResultSchema = z
+  .object({
+    homeScore: scoreSchema,
+    awayScore: scoreSchema,
+    // Only for a level match: knockout matches must produce a winner.
+    homePenalties: scoreSchema.optional(),
+    awayPenalties: scoreSchema.optional(),
+  })
+  .strict()
+  .refine((value) => (value.homePenalties === undefined) === (value.awayPenalties === undefined), {
+    message: "Provide both penalty scores or neither",
+  });
+
+export const tournamentTeamSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  badgeUrl: z.string().nullable(),
+});
+
+export const tournamentEntrySchema = z.object({
+  id: z.string().min(1),
+  /** Null when the Team is no longer publicly identifiable; the entry and its fixtures remain. */
+  team: tournamentTeamSchema.nullable(),
+  status: tournamentEntryStatusSchema,
+  seed: z.number().int().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+/** An entry as shown on the tournament page, with what the viewer may do with it. */
+export const tournamentEntryViewSchema = tournamentEntrySchema.extend({
+  /** Whether the viewer may withdraw this entry (their Team's manager, or the organizer). */
+  canWithdraw: z.boolean(),
+});
+
+export const tournamentMatchSchema = z.object({
+  id: z.string().min(1),
+  round: z.number().int().min(1),
+  position: z.number().int().min(1),
+  homeEntryId: z.string().nullable(),
+  awayEntryId: z.string().nullable(),
+  scheduledAt: z.string().datetime().nullable(),
+  venueLabel: z.string().nullable(),
+  homeScore: z.number().int().nullable(),
+  awayScore: z.number().int().nullable(),
+  homePenalties: z.number().int().nullable(),
+  awayPenalties: z.number().int().nullable(),
+  winnerEntryId: z.string().nullable(),
+  completedAt: z.string().datetime().nullable(),
+});
+
+export const tournamentSummarySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().nullable(),
+  format: footballFormatSchema,
+  maxTeams: z.number().int(),
+  timezone: z.string().min(1),
+  status: tournamentStatusSchema,
+  acceptedTeams: z.number().int().min(0),
+  championEntryId: z.string().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+export const tournamentDetailSchema = tournamentSummarySchema.extend({
+  isOrganizer: z.boolean(),
+  entries: z.array(tournamentEntryViewSchema),
+  matches: z.array(tournamentMatchSchema),
+});
+
+export const tournamentListQuerySchema = z.object({
+  status: tournamentStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().min(1).optional(),
+});
+
+export type TournamentCreate = z.infer<typeof tournamentCreateSchema>;
+export type TournamentEntryDecision = z.infer<typeof tournamentEntryDecisionSchema>;
+export type TournamentStart = z.infer<typeof tournamentStartSchema>;
+export type TournamentMatchSchedule = z.infer<typeof tournamentMatchScheduleSchema>;
+export type TournamentMatchResult = z.infer<typeof tournamentMatchResultSchema>;
+export type TournamentListQuery = z.infer<typeof tournamentListQuerySchema>;
+export type TournamentEntry = z.infer<typeof tournamentEntrySchema>;
+export type TournamentEntryView = z.infer<typeof tournamentEntryViewSchema>;
+export type TournamentMatch = z.infer<typeof tournamentMatchSchema>;
+export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
+export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;

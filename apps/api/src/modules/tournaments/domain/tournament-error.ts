@@ -1,0 +1,29 @@
+export type TournamentErrorCode =
+  | "TOURNAMENT_NOT_FOUND"
+  | "TOURNAMENT_FORBIDDEN"
+  | "TOURNAMENT_NOT_OPEN"
+  | "TOURNAMENT_NOT_IN_PROGRESS"
+  | "TOURNAMENT_NOT_CANCELLABLE"
+  | "TOURNAMENT_FULL"
+  | "TOURNAMENT_TEAM_NOT_AVAILABLE"
+  | "TOURNAMENT_TEAM_MANAGER_REQUIRED"
+  | "TOURNAMENT_ENTRY_NOT_FOUND"
+  | "TOURNAMENT_ENTRY_EXISTS"
+  | "TOURNAMENT_ENTRY_NOT_DECIDABLE"
+  | "TOURNAMENT_PENDING_ENTRIES"
+  | "TOURNAMENT_NOT_ENOUGH_TEAMS"
+  | "TOURNAMENT_SEED_ORDER_INVALID"
+  | "TOURNAMENT_MATCH_NOT_FOUND"
+  | "TOURNAMENT_MATCH_NOT_READY"
+  | "TOURNAMENT_MATCH_RESULT_RECORDED"
+  | "TOURNAMENT_RESULT_INVALID";
+
+export class TournamentError extends Error {
+  constructor(
+    public readonly code: TournamentErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "TournamentError";
+  }
+}

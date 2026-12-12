@@ -1,0 +1,488 @@
+import { Prisma, type PrismaClient } from "@hooma/database";
+import type {
+  TournamentCreate,
+  TournamentEntryDecision,
+  TournamentListQuery,
+  TournamentMatch,
+  TournamentMatchResult,
+  TournamentMatchSchedule,
+} from "@hooma/contracts/tournaments";
+import { TournamentError } from "../domain/tournament-error.js";
+import {
+  advancementSlot,
+  bracketRounds,
+  buildKnockoutBracket,
+  decideWinner,
+} from "../domain/knockout-bracket.js";
+import type {
+  TournamentDetailRecord,
+  TournamentEntryRecord,
+  TournamentRecord,
+  TournamentRepository,
+} from "../application/tournament.repository.js";
+
+const entrySelect = {
+  id: true,
+  teamId: true,
+  registeredByUserId: true,
+  status: true,
+  seed: true,
+  createdAt: true,
+} satisfies Prisma.TournamentEntrySelect;
+
+const matchSelect = {
+  id: true,
+  round: true,
+  position: true,
+  homeEntryId: true,
+  awayEntryId: true,
+  scheduledAt: true,
+  venueLabel: true,
+  homeScore: true,
+  awayScore: true,
+  homePenalties: true,
+  awayPenalties: true,
+  winnerEntryId: true,
+  completedAt: true,
+} satisfies Prisma.TournamentMatchSelect;
+
+const tournamentSelect = {
+  id: true,
+  organizerUserId: true,
+  name: true,
+  description: true,
+  format: true,
+  maxTeams: true,
+  timezone: true,
+  status: true,
+  championEntryId: true,
+  createdAt: true,
+  _count: { select: { entries: { where: { status: "ACCEPTED" } } } },
+} satisfies Prisma.TournamentSelect;
+
+type TournamentRow = Prisma.TournamentGetPayload<{ select: typeof tournamentSelect }>;
+type EntryRow = Prisma.TournamentEntryGetPayload<{ select: typeof entrySelect }>;
+type MatchRow = Prisma.TournamentMatchGetPayload<{ select: typeof matchSelect }>;
+
+function serializeTournament(row: TournamentRow): TournamentRecord {
+  return {
+    id: row.id,
+    organizerUserId: row.organizerUserId,
+    name: row.name,
+    description: row.description,
+    format: row.format,
+    maxTeams: row.maxTeams,
+    timezone: row.timezone,
+    status: row.status,
+    acceptedTeams: row._count.entries,
+    championEntryId: row.championEntryId,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function serializeEntry(row: EntryRow): TournamentEntryRecord {
+  return {
+    id: row.id,
+    teamId: row.teamId,
+    registeredByUserId: row.registeredByUserId,
+    status: row.status,
+    seed: row.seed,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function serializeMatch(row: MatchRow): TournamentMatch {
+  return {
+    ...row,
+    scheduledAt: row.scheduledAt?.toISOString() ?? null,
+    completedAt: row.completedAt?.toISOString() ?? null,
+  };
+}
+
+interface LockedTournament {
+  readonly id: string;
+  readonly status: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  readonly maxTeams: number;
+}
+
+/** Serializes every transition of one Tournament. */
+async function lockTournament(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+): Promise<LockedTournament> {
+  const rows = await tx.$queryRaw<LockedTournament[]>(
+    Prisma.sql`SELECT id, status, "maxTeams" AS "maxTeams" FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
+  );
+  const row = rows[0];
+  if (!row) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+  return row;
+}
+
+function requireStatus(
+  tournament: LockedTournament,
+  status: LockedTournament["status"],
+  code: "TOURNAMENT_NOT_OPEN" | "TOURNAMENT_NOT_IN_PROGRESS",
+): void {
+  if (tournament.status !== status) {
+    throw new TournamentError(
+      code,
+      code === "TOURNAMENT_NOT_OPEN"
+        ? "Registration is not open for this tournament"
+        : "This tournament is not in progress",
+    );
+  }
+}
+
+export class PrismaTournamentRepository implements TournamentRepository {
+  constructor(private readonly db: PrismaClient) {}
+
+  async create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord> {
+    const row = await this.db.tournament.create({
+      data: {
+        organizerUserId,
+        name: input.name,
+        description: input.description ?? null,
+        format: input.format,
+        maxTeams: input.maxTeams,
+        timezone: input.timezone,
+      },
+      select: tournamentSelect,
+    });
+    return serializeTournament(row);
+  }
+
+  async list(query: TournamentListQuery) {
+    const rows = await this.db.tournament.findMany({
+      where: query.status ? { status: query.status } : {},
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      select: tournamentSelect,
+    });
+    return {
+      items: rows.slice(0, query.limit).map(serializeTournament),
+      nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
+    };
+  }
+
+  async find(tournamentId: string): Promise<TournamentRecord | null> {
+    const row = await this.db.tournament.findUnique({
+      where: { id: tournamentId },
+      select: tournamentSelect,
+    });
+    return row ? serializeTournament(row) : null;
+  }
+
+  async getDetail(tournamentId: string): Promise<TournamentDetailRecord | null> {
+    const row = await this.db.tournament.findUnique({
+      where: { id: tournamentId },
+      select: {
+        ...tournamentSelect,
+        entries: {
+          where: { status: { not: "WITHDRAWN" } },
+          orderBy: [{ seed: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+          select: entrySelect,
+        },
+        matches: { orderBy: [{ round: "asc" }, { position: "asc" }], select: matchSelect },
+      },
+    });
+    if (!row) return null;
+    const { entries, matches, ...tournament } = row;
+    return {
+      ...serializeTournament(tournament),
+      entries: entries.map(serializeEntry),
+      matches: matches.map(serializeMatch),
+    };
+  }
+
+  async findEntry(tournamentId: string, entryId: string): Promise<TournamentEntryRecord | null> {
+    const row = await this.db.tournamentEntry.findFirst({
+      where: { id: entryId, tournamentId },
+      select: entrySelect,
+    });
+    return row ? serializeEntry(row) : null;
+  }
+
+  register(tournamentId: string, teamId: string, userId: string): Promise<TournamentEntryRecord> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "REGISTRATION_OPEN",
+        "TOURNAMENT_NOT_OPEN",
+      );
+      const existing = await tx.tournamentEntry.findUnique({
+        where: { tournamentId_teamId: { tournamentId, teamId } },
+        select: entrySelect,
+      });
+      if (!existing) {
+        const created = await tx.tournamentEntry.create({
+          data: { tournamentId, teamId, registeredByUserId: userId },
+          select: entrySelect,
+        });
+        return serializeEntry(created);
+      }
+      // A live request is returned unchanged (idempotent); a withdrawn one may be requested again.
+      if (existing.status === "PENDING" || existing.status === "ACCEPTED") {
+        return serializeEntry(existing);
+      }
+      if (existing.status === "REJECTED") {
+        throw new TournamentError("TOURNAMENT_ENTRY_EXISTS", "This team's entry was declined");
+      }
+      const reopened = await tx.tournamentEntry.update({
+        where: { id: existing.id },
+        data: { status: "PENDING", registeredByUserId: userId, decidedAt: null },
+        select: entrySelect,
+      });
+      return serializeEntry(reopened);
+    });
+  }
+
+  decide(
+    tournamentId: string,
+    entryId: string,
+    decision: TournamentEntryDecision["decision"],
+  ): Promise<TournamentEntryRecord> {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      requireStatus(tournament, "REGISTRATION_OPEN", "TOURNAMENT_NOT_OPEN");
+      const entry = await tx.tournamentEntry.findFirst({
+        where: { id: entryId, tournamentId },
+        select: entrySelect,
+      });
+      if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+      if (entry.status === decision) return serializeEntry(entry);
+      if (entry.status !== "PENDING") {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_NOT_DECIDABLE",
+          "This entry was already decided",
+        );
+      }
+      if (decision === "ACCEPTED") {
+        const accepted = await tx.tournamentEntry.count({
+          where: { tournamentId, status: "ACCEPTED" },
+        });
+        if (accepted >= tournament.maxTeams) {
+          throw new TournamentError("TOURNAMENT_FULL", "This tournament has no places left");
+        }
+      }
+      const updated = await tx.tournamentEntry.update({
+        where: { id: entryId },
+        data: { status: decision, decidedAt: new Date() },
+        select: entrySelect,
+      });
+      return serializeEntry(updated);
+    });
+  }
+
+  withdraw(tournamentId: string, entryId: string): Promise<TournamentEntryRecord> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "REGISTRATION_OPEN",
+        "TOURNAMENT_NOT_OPEN",
+      );
+      const entry = await tx.tournamentEntry.findFirst({
+        where: { id: entryId, tournamentId },
+        select: entrySelect,
+      });
+      if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+      if (entry.status === "WITHDRAWN") return serializeEntry(entry);
+      if (entry.status === "REJECTED") {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_NOT_DECIDABLE",
+          "This entry was already declined",
+        );
+      }
+      const updated = await tx.tournamentEntry.update({
+        where: { id: entryId },
+        data: { status: "WITHDRAWN", decidedAt: new Date() },
+        select: entrySelect,
+      });
+      return serializeEntry(updated);
+    });
+  }
+
+  start(tournamentId: string, seedOrder: readonly string[] | undefined): Promise<void> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "REGISTRATION_OPEN",
+        "TOURNAMENT_NOT_OPEN",
+      );
+      const entries = await tx.tournamentEntry.findMany({
+        where: { tournamentId, status: { in: ["PENDING", "ACCEPTED"] } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true, status: true },
+      });
+      if (entries.some((entry) => entry.status === "PENDING")) {
+        throw new TournamentError(
+          "TOURNAMENT_PENDING_ENTRIES",
+          "Decide every pending entry before starting",
+        );
+      }
+      const accepted = entries.map((entry) => entry.id);
+      if (accepted.length < 2) {
+        throw new TournamentError("TOURNAMENT_NOT_ENOUGH_TEAMS", "At least two teams are required");
+      }
+      const order = seedOrder ?? accepted;
+      if (
+        order.length !== accepted.length ||
+        new Set(order).size !== order.length ||
+        !accepted.every((id) => order.includes(id))
+      ) {
+        throw new TournamentError(
+          "TOURNAMENT_SEED_ORDER_INVALID",
+          "The seed order must list every accepted entry exactly once",
+        );
+      }
+      const now = new Date();
+      for (const [index, entryId] of order.entries()) {
+        await tx.tournamentEntry.update({ where: { id: entryId }, data: { seed: index + 1 } });
+      }
+      await tx.tournamentMatch.createMany({
+        data: buildKnockoutBracket(order).map((match) => ({
+          tournamentId,
+          round: match.round,
+          position: match.position,
+          homeEntryId: match.homeEntryId,
+          awayEntryId: match.awayEntryId,
+          winnerEntryId: match.winnerEntryId,
+          completedAt: match.winnerEntryId ? now : null,
+        })),
+      });
+      await tx.tournament.update({
+        where: { id: tournamentId },
+        data: { status: "IN_PROGRESS", startedAt: now },
+      });
+    });
+  }
+
+  schedule(
+    tournamentId: string,
+    matchId: string,
+    input: TournamentMatchSchedule,
+  ): Promise<TournamentMatch> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "IN_PROGRESS",
+        "TOURNAMENT_NOT_IN_PROGRESS",
+      );
+      const match = await tx.tournamentMatch.findFirst({
+        where: { id: matchId, tournamentId },
+        select: matchSelect,
+      });
+      if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+      if (match.completedAt) {
+        throw new TournamentError(
+          "TOURNAMENT_MATCH_RESULT_RECORDED",
+          "This match is already complete",
+        );
+      }
+      const updated = await tx.tournamentMatch.update({
+        where: { id: matchId },
+        data: {
+          ...(input.scheduledAt !== undefined
+            ? { scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null }
+            : {}),
+          ...(input.venueLabel !== undefined ? { venueLabel: input.venueLabel } : {}),
+        },
+        select: matchSelect,
+      });
+      return serializeMatch(updated);
+    });
+  }
+
+  recordResult(
+    tournamentId: string,
+    matchId: string,
+    input: TournamentMatchResult,
+  ): Promise<TournamentMatch> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "IN_PROGRESS",
+        "TOURNAMENT_NOT_IN_PROGRESS",
+      );
+      const match = await tx.tournamentMatch.findFirst({
+        where: { id: matchId, tournamentId },
+        select: matchSelect,
+      });
+      if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+      if (!match.homeEntryId || !match.awayEntryId) {
+        throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
+      }
+      if (match.completedAt) {
+        // A repeat of the recorded result is idempotent; a stored result is never overwritten.
+        const same =
+          match.homeScore === input.homeScore &&
+          match.awayScore === input.awayScore &&
+          match.homePenalties === (input.homePenalties ?? null) &&
+          match.awayPenalties === (input.awayPenalties ?? null);
+        if (same) return serializeMatch(match);
+        throw new TournamentError(
+          "TOURNAMENT_MATCH_RESULT_RECORDED",
+          "A different result is already recorded for this match",
+        );
+      }
+      const side = decideWinner(input);
+      if (!side) {
+        throw new TournamentError(
+          "TOURNAMENT_RESULT_INVALID",
+          "A knockout match needs a winner: add distinct penalty scores for a level match, and only then",
+        );
+      }
+      const winnerEntryId = side === "home" ? match.homeEntryId : match.awayEntryId;
+      const now = new Date();
+      const updated = await tx.tournamentMatch.update({
+        where: { id: matchId },
+        data: {
+          homeScore: input.homeScore,
+          awayScore: input.awayScore,
+          homePenalties: input.homePenalties ?? null,
+          awayPenalties: input.awayPenalties ?? null,
+          winnerEntryId,
+          completedAt: now,
+        },
+        select: matchSelect,
+      });
+      const entryCount = await tx.tournamentEntry.count({
+        where: { tournamentId, status: "ACCEPTED" },
+      });
+      const next = advancementSlot(match.round, match.position, bracketRounds(entryCount));
+      if (next) {
+        await tx.tournamentMatch.update({
+          where: {
+            tournamentId_round_position: {
+              tournamentId,
+              round: next.round,
+              position: next.position,
+            },
+          },
+          data:
+            next.side === "home" ? { homeEntryId: winnerEntryId } : { awayEntryId: winnerEntryId },
+        });
+      } else {
+        await tx.tournament.update({
+          where: { id: tournamentId },
+          data: { status: "COMPLETED", completedAt: now, championEntryId: winnerEntryId },
+        });
+      }
+      return serializeMatch(updated);
+    });
+  }
+
+  cancel(tournamentId: string): Promise<void> {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      if (tournament.status === "CANCELLED") return;
+      if (tournament.status === "COMPLETED") {
+        throw new TournamentError(
+          "TOURNAMENT_NOT_CANCELLABLE",
+          "A completed tournament cannot be cancelled",
+        );
+      }
+      await tx.tournament.update({ where: { id: tournamentId }, data: { status: "CANCELLED" } });
+    });
+  }
+}

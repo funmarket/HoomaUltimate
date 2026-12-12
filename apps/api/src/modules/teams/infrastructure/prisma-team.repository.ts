@@ -322,6 +322,25 @@ export class PrismaTeamRepository implements TeamRepository {
     return row ? withTeamIdentityUrls(row) : null;
   }
 
+  async getPublicIdentities(teamIds: readonly string[]) {
+    if (teamIds.length === 0) return [];
+    const rows = await this.db.team.findMany({
+      where: { id: { in: [...teamIds] }, ...publicTeamWhere() },
+      select: {
+        id: true,
+        name: true,
+        badgeUrl: true,
+        badgeMediaId: true,
+        bannerUrl: true,
+        bannerMediaId: true,
+      },
+    });
+    return rows.map((row) => {
+      const { id, name, badgeUrl } = withTeamIdentityUrls(row);
+      return { id, name, badgeUrl };
+    });
+  }
+
   /** The same Team detail for management pages, without the public Community visibility filter. */
   async getManaged(teamId: string, userId: string, anyTeam: boolean) {
     const row = await this.db.team.findFirst({

@@ -22,6 +22,10 @@ import {
   type RequestErrorCode,
 } from "../../modules/requests/domain/request-error.js";
 import { RideError, type RideErrorCode } from "../../modules/rides/domain/ride-error.js";
+import {
+  TournamentError,
+  type TournamentErrorCode,
+} from "../../modules/tournaments/domain/tournament-error.js";
 import { GearUpError, type GearUpErrorCode } from "../../modules/gear-up/domain/gear-up-error.js";
 import {
   PlaceMediaError,
@@ -125,6 +129,27 @@ const ATHLETES_STATUS: Record<AthletesErrorCode, number> = {
   ATHLETES_CALENDAR_MEDIA_STORAGE_NOT_CONFIGURED: 503,
   ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED: 503,
   ATHLETES_CALENDAR_MEDIA_UNAVAILABLE: 503,
+};
+
+const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
+  TOURNAMENT_NOT_FOUND: 404,
+  TOURNAMENT_ENTRY_NOT_FOUND: 404,
+  TOURNAMENT_MATCH_NOT_FOUND: 404,
+  TOURNAMENT_TEAM_NOT_AVAILABLE: 404,
+  TOURNAMENT_FORBIDDEN: 403,
+  TOURNAMENT_TEAM_MANAGER_REQUIRED: 403,
+  TOURNAMENT_NOT_OPEN: 409,
+  TOURNAMENT_NOT_IN_PROGRESS: 409,
+  TOURNAMENT_NOT_CANCELLABLE: 409,
+  TOURNAMENT_FULL: 409,
+  TOURNAMENT_ENTRY_EXISTS: 409,
+  TOURNAMENT_ENTRY_NOT_DECIDABLE: 409,
+  TOURNAMENT_PENDING_ENTRIES: 409,
+  TOURNAMENT_NOT_ENOUGH_TEAMS: 409,
+  TOURNAMENT_MATCH_NOT_READY: 409,
+  TOURNAMENT_MATCH_RESULT_RECORDED: 409,
+  TOURNAMENT_SEED_ORDER_INVALID: 422,
+  TOURNAMENT_RESULT_INVALID: 422,
 };
 
 const RIDE_STATUS: Record<RideErrorCode, number> = {
@@ -289,6 +314,12 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   if (error instanceof AthletesError) {
     response
       .status(ATHLETES_STATUS[error.code])
+      .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof TournamentError) {
+    response
+      .status(TOURNAMENT_STATUS[error.code])
       .json({ error: { code: error.code, message: error.message } });
     return;
   }
