@@ -3,16 +3,21 @@ import type {
   AdminPlaceOwnershipReviewQueueItem,
   AdminPlaceReviewQueueItem,
 } from "@hooma/contracts/platform-admin";
+import type { AdminGearUpReviewQueueItem } from "@hooma/frontend";
 import { AdminIcon } from "./AdminIcons";
 
-type QueueName = "places" | "place-ownership" | "pitch";
+type QueueName = "places" | "place-ownership" | "gear-up" | "pitch";
 export type QueueLoadState = "loading" | "ready" | "error";
 type AdminQueueDisplayItem =
-  AdminPlaceReviewQueueItem | AdminPlaceOwnershipReviewQueueItem | AdminPitchReviewQueueItem;
+  | AdminPlaceReviewQueueItem
+  | AdminPlaceOwnershipReviewQueueItem
+  | AdminGearUpReviewQueueItem
+  | AdminPitchReviewQueueItem;
 
 export interface AdminQueues {
   places: AdminPlaceReviewQueueItem[];
   "place-ownership": AdminPlaceOwnershipReviewQueueItem[];
+  "gear-up": AdminGearUpReviewQueueItem[];
   pitch: AdminPitchReviewQueueItem[];
 }
 
@@ -102,6 +107,7 @@ function QueueSection({
 const QUEUE_COPY: Readonly<Record<QueueName, { eyebrow: string; title: string }>> = {
   places: { eyebrow: "PLACES", title: "Place submissions" },
   "place-ownership": { eyebrow: "OWNERSHIP", title: "Place ownership claims" },
+  "gear-up": { eyebrow: "GEAR UP", title: "Gear Up store submissions" },
   pitch: { eyebrow: "PITCH", title: "Pitch business applications" },
 };
 

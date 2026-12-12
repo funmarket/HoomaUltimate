@@ -73,14 +73,16 @@ test("Platform Control Room keeps visible module states independent", async () =
         queues: {
           places: [placeReview],
           "place-ownership": [],
+          "gear-up": [],
           pitch: [],
         },
         queueStates: {
           places: "ready",
           "place-ownership": "error",
+          "gear-up": "ready",
           pitch: "loading",
         },
-        visibleQueues: ["places", "place-ownership", "pitch"],
+        visibleQueues: ["places", "place-ownership", "gear-up", "pitch"],
         pendingDecision: null,
         onDecision: () => undefined,
       }),
@@ -308,6 +310,7 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/place-ownership") {
       return json([]);
     }
+    if (method === "GET" && url.pathname === "/api/v1/admin/queues/gear-up") return json([]);
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/pitch") return json([]);
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/gamer-disputes") {
       return json({ items: [] });
@@ -1173,6 +1176,7 @@ test("Control Room tools derive from one model gated by the current authority", 
   assert.deepEqual(reviewQueuesFor({ isPlatformOwner: true, managerCapabilities: [] }), [
     "places",
     "place-ownership",
+    "gear-up",
     "pitch",
   ]);
   assert.deepEqual(

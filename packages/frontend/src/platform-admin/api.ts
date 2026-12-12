@@ -17,6 +17,7 @@ import type {
   PlatformAuditPage,
   UserSessionRevocationInput,
 } from "@hooma/contracts/platform-admin";
+import type { GearUpReviewQueueItem } from "@hooma/contracts/gear-up";
 import { request, requestBinary, requestBlob, type HoomaTransport } from "../http";
 import type {
   PageBannerDestination,
@@ -24,6 +25,33 @@ import type {
   PageBannerPlacementId,
   PageBannerSlideDeleteInput,
 } from "@hooma/contracts/page-banner";
+
+/** A Gear Up review shown in the shared Control Room queue list; the decision is keyed by Place id. */
+export interface AdminGearUpReviewQueueItem extends AdminPlaceReviewQueueItem {
+  readonly summary: string;
+}
+
+function gearUpQueueItem(item: GearUpReviewQueueItem): AdminGearUpReviewQueueItem {
+  const { shop } = item;
+  const details = [
+    shop.offerTypes.join(" + "),
+    shop.sports.length ? `${shop.sports.length} sports` : "",
+    shop.categories.length ? `${shop.categories.length} categories` : "",
+    shop.paymentMethods.length ? shop.paymentMethods.join(", ") : "",
+    shop.place.phone ?? "",
+    shop.place.websiteUrl ?? "",
+  ].filter(Boolean);
+  return {
+    id: item.placeId,
+    status: item.status,
+    createdAt: item.createdAt,
+    reviewedAt: item.reviewedAt,
+    reviewNote: item.reviewNote,
+    applicant: item.applicant,
+    place: shop.place,
+    summary: details.join(" · "),
+  };
+}
 
 export interface PageBannerAdminVariant {
   readonly variant: string;
@@ -182,6 +210,16 @@ export function createPlatformAdminApi(
         "/api/v1/admin/queues/place-ownership",
       ),
     pitchQueue: () => request<AdminPitchReviewQueueItem[]>(transport, "/api/v1/admin/queues/pitch"),
+    gearUpQueue: async () =>
+      (await request<GearUpReviewQueueItem[]>(transport, "/api/v1/admin/queues/gear-up")).map(
+        gearUpQueueItem,
+      ),
+    decideGearUp: (placeId: string, input: ModerationDecisionInput) =>
+      request<{ ok: true }>(
+        transport,
+        `/api/v1/admin/queues/gear-up/${encodeURIComponent(placeId)}/decision`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
     decidePlace: (placeId: string, input: ModerationDecisionInput) =>
       request<{ ok: true }>(
         transport,
