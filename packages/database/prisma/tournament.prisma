@@ -64,7 +64,7 @@ model TournamentEntry {
 
 // A single-elimination slot. Round 1 is the first round; slots are filled by the start seeding and then by winners.
 model TournamentMatch {
-  id            String           @id @default(cuid())
+  id            String                          @id @default(cuid())
   tournamentId  String
   round         Int
   position      Int
@@ -78,10 +78,33 @@ model TournamentMatch {
   awayPenalties Int?
   winnerEntryId String?
   completedAt   DateTime?
-  tournament    Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  home          TournamentEntry? @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
-  away          TournamentEntry? @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
-  winner        TournamentEntry? @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
+  tournament    Tournament                      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  home          TournamentEntry?                @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
+  away          TournamentEntry?                @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
+  winner        TournamentEntry?                @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
+  revisions     TournamentMatchResultRevision[]
 
   @@unique([tournamentId, round, position])
+}
+
+// Append-only history of a match result: revision 1 is the original record, later revisions are authorized
+// corrections with a reason. The match row holds the current result; nothing here is ever updated or deleted.
+model TournamentMatchResultRevision {
+  id               String          @id @default(cuid())
+  matchId          String
+  revision         Int
+  homeScore        Int
+  awayScore        Int
+  homePenalties    Int?
+  awayPenalties    Int?
+  winnerEntryId    String
+  // Null only for results recorded before revisions existed (no recorder was kept) or after the recorder's account was deleted.
+  recordedByUserId String?
+  // Null for the original record; required for every correction.
+  reason           String?
+  recordedAt       DateTime        @default(now())
+  match            TournamentMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  recordedBy       User?           @relation("TournamentResultRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([matchId, revision])
 }

@@ -8,6 +8,8 @@ import type {
   TournamentMatch,
   TournamentMatchResult,
   TournamentMatchSchedule,
+  TournamentResultCorrection,
+  TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
@@ -188,7 +190,22 @@ export class TournamentService {
     input: TournamentMatchResult,
   ): Promise<TournamentMatch> {
     await this.requireOrganizer(userId, tournamentId);
-    return this.repository.recordResult(tournamentId, matchId, input);
+    return this.repository.recordResult(tournamentId, matchId, input, userId);
+  }
+
+  async correctResult(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+    input: TournamentResultCorrection,
+  ): Promise<TournamentMatch> {
+    await this.requireOrganizer(userId, tournamentId);
+    return this.repository.correctResult(tournamentId, matchId, input, userId);
+  }
+
+  async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
+    await this.requireTournament(tournamentId);
+    return this.repository.resultHistory(tournamentId, matchId);
   }
 
   async cancel(userId: string, tournamentId: string): Promise<void> {
