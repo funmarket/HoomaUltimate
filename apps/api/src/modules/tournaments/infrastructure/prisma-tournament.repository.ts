@@ -579,7 +579,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
           if (downstream.completedAt) {
             throw new TournamentError(
               "TOURNAMENT_CORRECTION_BLOCKED",
-              "The next match already has a result: correct that match first",
+              "A later match that depends on this winner has already been played; changing the winner after that is not supported yet",
             );
           }
           await placeInSlot(tx, tournamentId, next, winnerEntryId);

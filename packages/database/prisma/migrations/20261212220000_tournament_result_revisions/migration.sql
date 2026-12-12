@@ -8,7 +8,7 @@ CREATE TABLE "TournamentMatchResultRevision" (
     "homePenalties" INTEGER,
     "awayPenalties" INTEGER,
     "winnerEntryId" TEXT NOT NULL,
-    "recordedByUserId" TEXT NOT NULL,
+    "recordedByUserId" TEXT,
     "reason" TEXT,
     "recordedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -22,7 +22,7 @@ CREATE UNIQUE INDEX "TournamentMatchResultRevision_matchId_revision_key" ON "Tou
 ALTER TABLE "TournamentMatchResultRevision" ADD CONSTRAINT "TournamentMatchResultRevision_matchId_fkey" FOREIGN KEY ("matchId") REFERENCES "TournamentMatch"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "TournamentMatchResultRevision" ADD CONSTRAINT "TournamentMatchResultRevision_recordedByUserId_fkey" FOREIGN KEY ("recordedByUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "TournamentMatchResultRevision" ADD CONSTRAINT "TournamentMatchResultRevision_recordedByUserId_fkey" FOREIGN KEY ("recordedByUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- Invariants the application also enforces, kept at the database boundary.
 ALTER TABLE "TournamentMatchResultRevision" ADD CONSTRAINT "TournamentMatchResultRevision_check" CHECK (
@@ -32,3 +32,10 @@ ALTER TABLE "TournamentMatchResultRevision" ADD CONSTRAINT "TournamentMatchResul
   AND ("homePenalties" IS NULL OR ("homePenalties" >= 0 AND "awayPenalties" >= 0))
   AND (("revision" = 1) = ("reason" IS NULL))
 );
+
+-- Preserve the original result of every match recorded before revisions existed. The recorder of those
+-- results was never kept, so none is invented: the original record carries no recorder.
+INSERT INTO "TournamentMatchResultRevision" ("id", "matchId", "revision", "homeScore", "awayScore", "homePenalties", "awayPenalties", "winnerEntryId", "recordedByUserId", "reason", "recordedAt")
+SELECT gen_random_uuid()::text, "id", 1, "homeScore", "awayScore", "homePenalties", "awayPenalties", "winnerEntryId", NULL, NULL, COALESCE("completedAt", CURRENT_TIMESTAMP)
+FROM "TournamentMatch"
+WHERE "winnerEntryId" IS NOT NULL AND "homeScore" IS NOT NULL AND "awayScore" IS NOT NULL;

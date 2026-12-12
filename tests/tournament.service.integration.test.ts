@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
@@ -337,6 +338,63 @@ test("A result can be corrected with a reason; the original stays and downstream
     const detail = await f.service.detail(f.organizer.id, f.tournament.id);
     assert.equal(detail.status, "COMPLETED");
     assert.equal(detail.championEntryId, semi.awayEntryId);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Results recorded before revisions keep their original, with no invented recorder, and survive recorder deletion", async () => {
+  const f = await fixture(2);
+  try {
+    const entries = [];
+    for (const [index, team] of f.teams.entries()) {
+      entries.push(await f.service.register(f.managers[index]!.id, f.tournament.id, team.id));
+    }
+    for (const entry of entries)
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {});
+    const final = started.matches.find((m) => m.round === 1)!;
+    await f.service.recordResult(f.organizer.id, f.tournament.id, final.id, {
+      homeScore: 2,
+      awayScore: 1,
+    });
+
+    // Reproduce a match recorded before the revision table existed, then run the migration's backfill.
+    await db.tournamentMatchResultRevision.deleteMany({ where: { matchId: final.id } });
+    const migration = await readFile(
+      new URL(
+        "../packages/database/prisma/migrations/20261212220000_tournament_result_revisions/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await db.$executeRawUnsafe(migration.slice(migration.indexOf("INSERT INTO")));
+    const [original] = await db.tournamentMatchResultRevision.findMany({
+      where: { matchId: final.id },
+    });
+    assert.equal(original?.revision, 1);
+    assert.equal(original?.recordedByUserId, null, "no historical recorder is fabricated");
+    assert.equal(original?.reason, null);
+
+    const corrected = await f.service.correctResult(f.organizer.id, f.tournament.id, final.id, {
+      homeScore: 1,
+      awayScore: 2,
+      reason: "Away side scored last",
+    });
+    assert.equal(corrected.resultRevisions, 2);
+
+    // Deleting the recorder's account keeps the history; only the identity is released.
+    const recorder = await db.user.create({ data: {} });
+    await db.tournamentMatchResultRevision.updateMany({
+      where: { matchId: final.id, revision: 2 },
+      data: { recordedByUserId: recorder.id },
+    });
+    await db.user.delete({ where: { id: recorder.id } });
+    const history = await f.service.resultHistory(f.tournament.id, final.id);
+    assert.deepEqual(
+      history.map((h) => h.revision),
+      [1, 2],
+    );
   } finally {
     await f.cleanup();
   }
