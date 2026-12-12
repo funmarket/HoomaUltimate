@@ -44,7 +44,7 @@ test("Platform Control Room keeps visible module states independent", async () =
     writable: true,
     configurable: true,
   });
-  const { cleanup, render } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render } = await import("@testing-library/react");
   const { ReviewQueues } = await import("../apps/web/src/admin/ReviewQueues");
   const { AccessManagers } = await import("../apps/web/src/admin/AccessManagers");
   const { ManagedEntities } = await import("../apps/web/src/admin/ManagedEntities");
@@ -57,6 +57,7 @@ test("Platform Control Room keeps visible module states independent", async () =
     id: "place-review-1",
     place: {
       name: "Ready Place",
+      images: [{ id: "img-1", imageUrl: "https://img.test/a.jpg", sortOrder: 0 }],
       houma: null,
       city: "Tunis",
       address: "1 Test Street",
@@ -73,24 +74,91 @@ test("Platform Control Room keeps visible module states independent", async () =
         queues: {
           places: [placeReview],
           "place-ownership": [],
+          "gear-up": [],
           pitch: [],
         },
         queueStates: {
           places: "ready",
           "place-ownership": "error",
+          "gear-up": "ready",
           pitch: "loading",
         },
-        visibleQueues: ["places", "place-ownership", "pitch"],
+        visibleQueues: ["places", "place-ownership", "gear-up", "pitch"],
         pendingDecision: null,
         onDecision: () => undefined,
       }),
     );
 
     assert.ok(queueView.getByText("Ready Place"));
+    assert.ok(queueView.getByAltText("Ready Place submitted photo"));
     assert.ok(queueView.getByText("This queue is unavailable."));
     assert.ok(queueView.getByText("Loading queue…"));
     assert.equal(queueView.getAllByText("—").length, 2);
     queueView.unmount();
+
+    // A populated Gear Up submission: the API maps the shop review to the shared queue row, the
+    // row shows the submitted store, and Approve reports the Place id the decision endpoint needs.
+    const { createPlatformAdminApi } = await import("../packages/frontend/src/platform-admin/api");
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            placeId: "gear-place-1",
+            status: "PENDING",
+            createdAt: "2026-12-12T10:00:00.000Z",
+            reviewedAt: null,
+            reviewNote: null,
+            applicant: { userId: "u1", username: "owner", displayName: "Shop Owner" },
+            shop: {
+              place: {
+                id: "gear-place-1",
+                images: [],
+                name: "Submitted Store",
+                city: "Tunis",
+                address: "2 Test Street",
+                houma: null,
+                phone: "+21600000000",
+                websiteUrl: null,
+              },
+              offerTypes: ["OWNER"],
+              sports: ["FOOTBALL", "RUNNING"],
+              categories: ["JERSEYS_KITS"],
+              paymentMethods: ["CASH"],
+              verifiedOwner: false,
+            },
+          },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )) as typeof fetch;
+    let gearRows;
+    try {
+      gearRows = await createPlatformAdminApi({ baseUrl: "http://api.test" }).gearUpQueue();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.equal(gearRows[0]?.id, "gear-place-1");
+    const decisions: string[] = [];
+    const gearView = render(
+      React.createElement(ReviewQueues, {
+        queues: { places: [], "place-ownership": [], "gear-up": gearRows, pitch: [] },
+        queueStates: {
+          places: "ready",
+          "place-ownership": "ready",
+          "gear-up": "ready",
+          pitch: "ready",
+        },
+        visibleQueues: ["gear-up"],
+        pendingDecision: null,
+        onDecision: (queue: string, id: string, decision: string) =>
+          decisions.push(`${queue}:${id}:${decision}`),
+      }),
+    );
+    assert.ok(gearView.getByText("Submitted Store"));
+    assert.ok(gearView.getByText(/2 sports/));
+    fireEvent.click(gearView.getByRole("button", { name: "Approve" }));
+    assert.deepEqual(decisions, ["gear-up:gear-place-1:APPROVE"]);
+    gearView.unmount();
 
     const managerView = render(
       React.createElement(AccessManagers, {
@@ -253,6 +321,7 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
   const placeReview = {
     id: "place-review-1",
     place: {
+      images: [],
       name: "Ready Place",
       houma: null,
       city: "Tunis",
@@ -308,6 +377,7 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/place-ownership") {
       return json([]);
     }
+    if (method === "GET" && url.pathname === "/api/v1/admin/queues/gear-up") return json([]);
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/pitch") return json([]);
     if (method === "GET" && url.pathname === "/api/v1/admin/queues/gamer-disputes") {
       return json({ items: [] });
@@ -1173,6 +1243,7 @@ test("Control Room tools derive from one model gated by the current authority", 
   assert.deepEqual(reviewQueuesFor({ isPlatformOwner: true, managerCapabilities: [] }), [
     "places",
     "place-ownership",
+    "gear-up",
     "pitch",
   ]);
   assert.deepEqual(
