@@ -5,6 +5,7 @@ import {
   tournamentEntryDecisionSchema,
   tournamentListQuerySchema,
   tournamentMatchResultSchema,
+  tournamentResultCorrectionSchema,
   tournamentMatchScheduleSchema,
   tournamentStartSchema,
 } from "@hooma/contracts/tournaments";
@@ -115,6 +116,30 @@ export function createTournamentMemberRouter(service: TournamentService): Router
           tournamentMatchResultSchema.parse(req.body),
         ),
       ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/matches/:matchId/result/correction",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.correctResult(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+          tournamentResultCorrectionSchema.parse(req.body),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/:tournamentId/matches/:matchId/result/history",
+    asyncHandler(async (req, res) =>
+      res.json({
+        items: await service.resultHistory(
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      }),
     ),
   );
   return router;

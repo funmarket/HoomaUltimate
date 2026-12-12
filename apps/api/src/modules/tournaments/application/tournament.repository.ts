@@ -5,6 +5,8 @@ import type {
   TournamentMatch,
   TournamentMatchResult,
   TournamentMatchSchedule,
+  TournamentResultCorrection,
+  TournamentResultRevision,
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
 
@@ -56,6 +58,14 @@ export interface TournamentRepository {
     tournamentId: string,
     matchId: string,
     input: TournamentMatchResult,
+    recordedByUserId: string,
   ): Promise<TournamentMatch>;
+  correctResult(
+    tournamentId: string,
+    matchId: string,
+    input: TournamentResultCorrection,
+    recordedByUserId: string,
+  ): Promise<TournamentMatch>;
+  resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
 }

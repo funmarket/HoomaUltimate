@@ -408,6 +408,7 @@ enum UserSanctionType {
 model User {
   id                            String                         @id @default(cuid())
   organizedTournaments          Tournament[]                   @relation("TournamentOrganizer")
+  tournamentResultRevisions     TournamentMatchResultRevision[] @relation("TournamentResultRecorder")
   tournamentEntriesRegistered   TournamentEntry[]              @relation("TournamentEntryRegistrant")
   createdAt                     DateTime                       @default(now())
   updatedAt                     DateTime                       @updatedAt
