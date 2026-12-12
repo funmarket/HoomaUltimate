@@ -1,5 +1,6 @@
 import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
-import { lazy, Suspense, useMemo } from "react";
+import { Suspense, useMemo } from "react";
+import { lazyWithReload } from "@hooma/ui";
 import {
   BrowserRouter,
   Navigate,
@@ -75,29 +76,29 @@ import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
-const AuthApp = lazy(() =>
+const AuthApp = lazyWithReload(() =>
   import("../../auth/AuthApp").then((module) => ({ default: module.AuthApp })),
 );
-const TelegramAccountActivationPage = lazy(() =>
+const TelegramAccountActivationPage = lazyWithReload(() =>
   import("../../auth/TelegramAccountActivationPage").then((module) => ({
     default: module.TelegramAccountActivationPage,
   })),
 );
-const AdminApp = lazy(() =>
+const AdminApp = lazyWithReload(() =>
   import("../../admin/AdminApp").then((module) => ({ default: module.AdminApp })),
 );
-const ProfilePage = lazy(() =>
+const ProfilePage = lazyWithReload(() =>
   import("../../profile/ProfilePage").then((module) => ({ default: module.ProfilePage })),
 );
-const PublicProfilePage = lazy(() =>
+const PublicProfilePage = lazyWithReload(() =>
   import("../../profile/PublicProfilePage").then((module) => ({
     default: module.PublicProfilePage,
   })),
 );
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyWithReload(() =>
   import("../../settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
 );
-const NotFoundPage = lazy(() =>
+const NotFoundPage = lazyWithReload(() =>
   import("../../pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
 );
 

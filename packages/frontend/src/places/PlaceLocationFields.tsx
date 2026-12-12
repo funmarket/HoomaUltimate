@@ -1,13 +1,14 @@
 import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { lazyWithReload } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { createPlacesApi } from "./api";
 import { reconcilePlaceLocations } from "./place-discovery";
 import { hasMapCoordinates } from "./place-map-location";
 
-const OsmLocationPicker = lazy(() =>
+const OsmLocationPicker = lazyWithReload(() =>
   import("../maps/OsmLocationPicker").then((component) => ({
     default: component.OsmLocationPicker,
   })),
