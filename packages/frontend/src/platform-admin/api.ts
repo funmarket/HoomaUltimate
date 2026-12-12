@@ -17,7 +17,11 @@ import type {
   PlatformAuditPage,
   UserSessionRevocationInput,
 } from "@hooma/contracts/platform-admin";
-import type { GearUpReviewQueueItem } from "@hooma/contracts/gear-up";
+import type {
+  GearUpReviewQueueItem,
+  GearUpSettings,
+  GearUpSettingsUpdateInput,
+} from "@hooma/contracts/gear-up";
 import { request, requestBinary, requestBlob, type HoomaTransport } from "../http";
 import type {
   PageBannerDestination,
@@ -214,6 +218,12 @@ export function createPlatformAdminApi(
       (await request<GearUpReviewQueueItem[]>(transport, "/api/v1/admin/queues/gear-up")).map(
         gearUpQueueItem,
       ),
+    gearUpSettings: () => request<GearUpSettings>(transport, "/api/v1/admin/gear-up/settings"),
+    updateGearUpSettings: (input: GearUpSettingsUpdateInput) =>
+      request<GearUpSettings>(transport, "/api/v1/admin/gear-up/settings", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
     decideGearUp: (placeId: string, input: ModerationDecisionInput) =>
       request<{ ok: true }>(
         transport,
