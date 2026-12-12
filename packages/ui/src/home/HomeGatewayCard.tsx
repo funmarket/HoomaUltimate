@@ -22,7 +22,12 @@ function Artwork({ className, symbol }: { className: string; symbol: string }) {
   return (
     <>
       {(["dark", "light"] as const).map((theme) => (
-        <svg className={`${className} home-gateway-art--${theme}`} aria-hidden="true" focusable="false" key={theme}>
+        <svg
+          className={`${className} home-gateway-art--${theme}`}
+          aria-hidden="true"
+          focusable="false"
+          key={theme}
+        >
           <use href={`${GATEWAY_ARTWORK}#hg-${symbol}-${theme}`} />
         </svg>
       ))}
