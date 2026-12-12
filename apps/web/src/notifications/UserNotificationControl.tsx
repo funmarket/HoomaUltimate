@@ -59,6 +59,8 @@ export function UserNotificationControl({
   const [filter, setFilter] = useState<InboxFilter>("all");
   const filterRef = useRef<InboxFilter>("all");
   const [nextCursor, setNextCursor] = useState<string>();
+  const notificationListRef = useRef<HTMLDivElement>(null);
+  const [filterLoadingMinHeight, setFilterLoadingMinHeight] = useState<number>();
   const hasLoadedOlder = useRef(false);
   const readAllPending = useRef(false);
   const bulkReadRevision = useRef(0);
@@ -97,6 +99,7 @@ export function UserNotificationControl({
 
   function dismissPanel() {
     clearRecoveryDisplay();
+    setFilterLoadingMinHeight(undefined);
     const panel = popoverRef.current;
     if (panel?.matches(":popover-open")) panel.hidePopover();
     setOpen(false);
@@ -195,11 +198,13 @@ export function UserNotificationControl({
         setUnreadCount(page.unreadCount);
         setLoadError("");
         setLoadState("ready");
+        setFilterLoadingMinHeight(undefined);
       } catch (reason) {
         if (generation !== requestGeneration.current) return;
         // Keep the last known server state visible; a transient failure is not zero unread.
         setLoadError(reason instanceof Error ? reason.message : "Unable to refresh notifications.");
         setLoadState("error");
+        if (mutationAtStart === mutationGeneration.current) setFilterLoadingMinHeight(undefined);
       }
     })();
     inFlightLoad.current = { generation, promise };
@@ -225,6 +230,7 @@ export function UserNotificationControl({
     filterRef.current = "all";
     setFilter("all");
     setNextCursor(undefined);
+    setFilterLoadingMinHeight(undefined);
     hasLoadedOlder.current = false;
     readAllPending.current = false;
     setReadingAll(false);
@@ -266,6 +272,8 @@ export function UserNotificationControl({
     if (next === filterRef.current) return;
     filterRef.current = next;
     setFilter(next);
+    const currentListHeight = notificationListRef.current?.getBoundingClientRect().height ?? 0;
+    setFilterLoadingMinHeight(currentListHeight > 0 ? currentListHeight : undefined);
     setItems([]);
     setNextCursor(undefined);
     hasLoadedOlder.current = false;
@@ -473,7 +481,7 @@ export function UserNotificationControl({
             </div>
             <div className="hooma-notification-heading-actions">
               <button
-                className="hooma-inbox-action"
+                className="hooma-inbox-action hooma-inbox-read-all"
                 type="button"
                 disabled={!unreadCount || readingAll}
                 onClick={() => void readAll()}
@@ -528,7 +536,14 @@ export function UserNotificationControl({
               ))}
             </select>
           </div>
-          <div className="hooma-notification-list">
+          <div
+            className="hooma-notification-list"
+            ref={notificationListRef}
+            aria-busy={loadState === "loading"}
+            style={
+              filterLoadingMinHeight ? { minHeight: `${filterLoadingMinHeight}px` } : undefined
+            }
+          >
             {actionError ? (
               <p className="error" role="alert">
                 {actionError}

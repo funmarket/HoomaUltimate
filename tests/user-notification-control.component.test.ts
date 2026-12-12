@@ -314,7 +314,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     writable: true,
     configurable: true,
   });
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { UserNotificationControl } = await import(
     "../apps/web/src/notifications/UserNotificationControl"
@@ -322,6 +322,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
   const originalFetch = globalThis.fetch;
   let unreadCount = 5;
   const inboxQueries: URLSearchParams[] = [];
+  let resolveModeration!: (response: Response) => void;
 
   const openings: string[][] = [];
   const htmlProto = dom.window.HTMLElement.prototype as unknown as {
@@ -339,6 +340,12 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       const url = new URL(String(input));
       if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
         inboxQueries.push(url.searchParams);
+        if (url.searchParams.get("unread") === "true" && unreadCount === 0)
+          return json({ unreadCount: 0, items: [] });
+        if (url.searchParams.get("category") === "moderation")
+          return await new Promise<Response>((resolve) => {
+            resolveModeration = resolve;
+          });
         // The server total is larger than the visible list; the UI must report the server value.
         return json({
           unreadCount,
@@ -358,6 +365,10 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       if (init?.method === "POST" && url.pathname === "/api/v1/notifications/n9/read") {
         unreadCount = 4;
         return json({ ok: true });
+      }
+      if (init?.method === "POST" && url.pathname === "/api/v1/notifications/read-all") {
+        unreadCount = 0;
+        return json({ unreadCount: 0 });
       }
       return json({ error: { message: "unexpected" } }, 500);
     };
@@ -402,8 +413,26 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     ]);
 
     const category = view.getByRole("combobox", { name: "Notification category" });
+    const list = document.querySelector<HTMLElement>(".hooma-notification-list");
+    assert.ok(list);
+    list.getBoundingClientRect = () => new dom.window.DOMRect(0, 0, 374, 208);
     fireEvent.change(category, { target: { value: "moderation" } });
     await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("category"), "moderation"));
+    assert.equal(list.style.minHeight, "208px", "filter loading retains the current tray height");
+    fireEvent.change(category, { target: { value: "security" } });
+    await act(async () => {
+      resolveModeration(
+        json({
+          unreadCount,
+          items: [{
+            id: "n9", type: "MODERATION_YELLOW_CARD", actorUserId: "admin-1",
+            strikeNumber: 1, expiresAt: null, createdAt: "2026-09-19T10:00:00.000Z", readAt: null,
+          }],
+        }),
+      );
+    });
+    await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("category"), "security"));
+    await waitFor(() => assert.equal(list.style.minHeight, ""));
     fireEvent.click(view.getByRole("button", { name: "Unread", exact: true }));
     await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("unread"), "true"));
     assert.equal(inboxQueries.at(-1)?.has("category"), false);
@@ -411,6 +440,10 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     await waitFor(() =>
       assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i })),
     );
+    const readAll = view.getByRole("button", { name: "Read All" });
+    fireEvent.click(readAll);
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Marking as read…" })));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/i })));
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();

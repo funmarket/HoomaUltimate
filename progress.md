@@ -584,6 +584,11 @@ Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend
 Both API registrations are preserved and Tournament retains authority over its results.
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
+Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive migration `20261212200000_football_tournaments`): signed-in organizer creates, a Team manager requests entry, the organizer decides entries, starts (optional seed order, byes for top seeds), schedules fixtures by hand (time and free-text venue) and records authoritative results; winners advance transactionally and the final names the champion. Teams contributes only `canManageTeamEvents` and the new `publicIdentities` answer. Evidence: bracket unit tests and service integration tests (8 passing locally against PostgreSQL), typecheck, lint and the architecture check. Status at this entry: implemented locally and published in its PR; not merged, not deployed, not runtime-verified, not physically accepted. Deliberately later milestones: result correction preserving the original record and its bracket consequences, canonical Pitch/Place venue linkage (with Global Maps/Pitch owners), group and league formats, other entry mechanisms, notifications, guest reads, the Arena projection and the phone-first frontend.
+
+## Football Tournaments T3 — result correction (backend)
+
+Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212220000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Not done: the frontend action to correct a result and show history, notifications, and a hosted migration; none is published. Status: implemented locally on `local/tournament-correction`, stacked on `local/tournaments`. Review hardening: the migration backfills revision 1 for matches recorded before it (recorder NULL, never fabricated), `recordedByUserId` is nullable with `ON DELETE SET NULL` (the audit-actor precedent of sanction/join resolvers), and the downstream-block message now states that a later dependent match was played rather than implying a score correction un-plays it. Observation: a first correction on a legacy match would have violated the revision-1 CHECK without the backfill; migrations that add history tables for existing rows should backfill in the same migration.
 
 ### Global header popover first paint
 
@@ -608,6 +613,29 @@ Design references include [X's notification timeline](https://help.x.com/en/mana
 [Google AI Studio's persistent action bar](https://developers.googleblog.com/en/making-it-easier-to-build-with-the-gemini-api-in-google-ai-studio/),
 and [Material 3 list anatomy](https://m3.material.io/components/lists/overview).
 
+**Focused self-review and correction.** On current foundation `896feccf` (#740, merged after #745's
+original base), filter changes cleared the rows before a slow replacement query returned. The
+popover's list height is content-driven, so this collapsed the tray during filtering. It now holds
+the currently rendered list viewport height while the selected filter is loading, then releases it
+on the current response, a final error, or dismissal. Previous-category rows remain hidden during
+the request. Read All reserves enough inline width for its loading label so the header actions do
+not resize while that request is pending. One component test covers the retained height, a rapid
+Moderation-to-Security switch, discarding the stale result, latest-query completion, and Read All's
+loading state. The 34 notification component tests pass.
+
+The existing list lifecycle remains intact: visible-tab polling is every 30 seconds, visibility and
+window-focus refreshes coalesce with an in-flight list request, account changes remount the control
+with the canonical User key, and stale read/recovery/conversation responses are rejected. Existing
+tests cover refresh retry, cursor pagination, server unread totals, mark-read before deep-link
+navigation, and authorized Whistle conversation/reply. No new request, subscription, polling job,
+delivery path, or persistence was added.
+
+**Runtime verification limit.** The exact branch is not deployed as a candidate and the available
+local Chromium launcher points to a missing `/usr/lib/chromium/chromium` executable. I did not
+install a browser or change the hosted staging deployment. Phone-width, theme, long-label and
+Telegram rendered acceptance at 320 px and 390 px therefore remain unverified; source-level sizing
+uses the shared popover's `viewportWidth - 16px` geometry and a fixed 124 px Read All action.
+
 **Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
 current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant
 changes in `prisma-team.repository.ts`, squad and starter changes in
@@ -615,9 +643,12 @@ changes in `prisma-team.repository.ts`, squad and starter changes in
 schedule changes in `prisma-team-game-schedule.repository.ts`. The canonical Team activity and Team
 game workers resolve the eligible audience. No second producer is needed for these events.
 
-**Observation for Teams.** In `apps/worker/src/notifications/team-game-notification.ts`, the
-confirmed-schedule worker accepts any accepted proposal while the game is confirmed. A newer
-accepted proposal may supersede the time while leaving an older proposal accepted. An older
-queued intent could then deliver a redundant confirmation. The link still opens the current
-authorized match. Confirm the supersession policy with Teams before tightening the worker's
-eligibility check.
+**Observation for Teams.** In `apps/worker/src/notifications/team-game-notification.ts:96-107`, the
+confirmed-schedule worker accepts any accepted proposal while the game is confirmed. The current
+`prisma-team-game-schedule.repository.ts:70-84, 105-134` supersedes pending proposals when a new
+one is proposed, but a later accepted reschedule leaves the earlier accepted proposal unchanged.
+An older queued confirmation intent can therefore still resolve to the current match audience and
+produce a redundant generic confirmation. The notice carries no schedule details, and the link
+opens the canonical current match, so I made no delivery change. No Teams owner session is available
+for direct coordination in this workspace; confirm expected historic-versus-current confirmation
+semantics with the Teams owner before changing event eligibility.

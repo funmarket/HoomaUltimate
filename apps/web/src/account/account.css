@@ -439,6 +439,10 @@
   min-width: 44px;
   cursor: pointer;
 }
+.hooma-inbox-read-all {
+  min-width: 124px;
+  white-space: nowrap;
+}
 .hooma-inbox-action:disabled {
   color: var(--hooma-palette-muted);
   cursor: not-allowed;
