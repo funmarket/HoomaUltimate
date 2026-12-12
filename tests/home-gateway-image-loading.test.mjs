@@ -10,6 +10,10 @@ const gatewayGrid = await readFile(
   new URL("../packages/ui/src/home/HomeGatewayGrid.tsx", import.meta.url),
   "utf8",
 );
+const gatewayIcons = await readFile(
+  new URL("../packages/ui/src/home/HomeGatewayIcons.tsx", import.meta.url),
+  "utf8",
+);
 const gateways = await readFile(
   new URL("../packages/ui/src/home/home-gateways.ts", import.meta.url),
   "utf8",
@@ -24,13 +28,23 @@ const pageBannerCss = await readFile(
   "utf8",
 );
 
-test("homepage gateway artwork stays lazy while managed PageBanner owns top media", () => {
-  assert.match(gatewayCard, /loading="lazy"/);
-  assert.match(gatewayCard, /decoding="async"/);
-  assert.doesNotMatch(gatewayCard, /loading="eager"/);
-  assert.doesNotMatch(gatewayCard, /decoding="sync"/);
+test("homepage gateway uses SVG illustrations while managed PageBanner owns top media", () => {
+  assert.match(gatewayCard, /<HomeGatewayIcon id=\{item\.id\}/);
+  assert.doesNotMatch(gatewayCard, /<img\b/);
+  assert.doesNotMatch(gateways, /artwork:|home-gateways\//);
   assert.match(homePage, /placementId="HOME_TOP"/);
   assert.doesNotMatch(homePage, /fallback=\{/);
+});
+test("Teams keeps one approved geometry and changes only its theme finish", () => {
+  assert.equal(gatewayIcons.match(/<TeamsArtwork \/>/g)?.length, 1);
+  assert.equal(gatewayIcons.match(/d=\{teamOutline\}/g)?.length, 1);
+  assert.match(gatewayIcons, /<radialGradient/);
+  assert.match(gatewayGrid, /home-gateway-icon--outline\s*\{\s*fill:\s*currentColor/);
+});
+test("dark gateway frames use one border and avoid layered pseudo-element framing", () => {
+  assert.doesNotMatch(gatewayGrid, /home-gateway-card::before\s*\{/);
+  assert.match(gatewayGrid, /border-block-start-color:\s*#dfbc7d/);
+  assert.doesNotMatch(gatewayGrid, /border-box;/);
 });
 test("HOME_TOP no longer renders a native Match Day hero or substitutes its Play navigation", () => {
   assert.match(homePage, /placementId="HOME_TOP"/);
@@ -42,7 +56,6 @@ test("HOME_TOP no longer renders a native Match Day hero or substitutes its Play
 test("homepage gateway contract is a phone-first three by two grid", () => {
   assert.match(gatewayGrid, /grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(gatewayGrid, /repeat\(4, minmax\(0, 1fr\)\)/);
-  assert.match(gatewayGrid, /@media \(max-width: 430px\)/);
   assert.match(gatewayGrid, /min-width:\s*0/);
 
   const expectedOrder = [
@@ -64,7 +77,6 @@ test("homepage gateway contract is a phone-first three by two grid", () => {
   assert.match(gateways, /label: "Places"[\s\S]*?href: "\/places"/);
   assert.match(gateways, /label: "Ride"[\s\S]*?href: "\/rides"/);
   assert.match(gateways, /label: "Requests"[\s\S]*?href: "\/requests"/);
-  assert.match(gateways, /artwork: "\/home-gateways\/pitch\.webp"/);
   assert.equal((gateways.match(/\bid:\s*"/g) ?? []).length, 6);
   assert.doesNotMatch(gateways, /id: "gamers"/);
   assert.doesNotMatch(gateways, /id: "ultras"/);

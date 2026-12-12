@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { HomeGatewayIcon } from "./HomeGatewayIcons.js";
 import type { HomeGatewayItem } from "./home-gateways.js";
 import { useHoomaTranslation } from "../i18n/instance.js";
 
@@ -13,20 +14,12 @@ function useGatewaySubtitle(item: HomeGatewayItem): string {
   return t(`gateways.${item.id}`, { defaultValue: item.subtitle });
 }
 
-function GatewayContent({ item }: HomeGatewayCardProps) {
-  const subtitle = useGatewaySubtitle(item);
+function GatewayContent({ item, subtitle }: { item: HomeGatewayItem; subtitle: string }) {
   return (
     <>
-      <img
-        className="home-gateway-card__image"
-        src={item.artwork}
-        alt=""
-        width={500}
-        height={650}
-        loading="lazy"
-        decoding="async"
-      />
+      <HomeGatewayIcon id={item.id} />
       <span className="home-gateway-card__title">{item.label}</span>
+      <span className="home-gateway-card__divider" aria-hidden="true" />
       <span className="home-gateway-card__subtitle">{subtitle}</span>
     </>
   );
@@ -43,7 +36,7 @@ export function HomeGatewayCard({ item, onNavigate }: HomeGatewayCardProps) {
         aria-label={`${item.label}: ${subtitle}`}
         data-gateway={item.id}
       >
-        <GatewayContent item={item} />
+        <GatewayContent item={item} subtitle={subtitle} />
       </button>
     );
   }
@@ -70,7 +63,7 @@ export function HomeGatewayCard({ item, onNavigate }: HomeGatewayCardProps) {
         onNavigate(item.href!);
       }}
     >
-      <GatewayContent item={item} />
+      <GatewayContent item={item} subtitle={subtitle} />
     </a>
   );
 }
