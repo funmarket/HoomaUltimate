@@ -200,6 +200,8 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
                             "Fixture saved.",
                           );
                         },
+                        loadHistory: (target) =>
+                          tournaments.resultHistory(detail.id, target.id).then((r) => r.items),
                         onResult: (
                           target,
                           [homeScore, awayScore, homePenalties, awayPenalties],

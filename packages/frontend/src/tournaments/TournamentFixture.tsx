@@ -1,13 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { TeamMatchCard } from "@hooma/ui";
-import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
+import type {
+  TournamentDetail,
+  TournamentMatch,
+  TournamentResultRevision,
+} from "@hooma/contracts/tournaments";
 import { formatPitchCalendarTime, pitchCalendarClockInput } from "../pitch/pitch-calendar-time";
 import { roundLabel } from "./tournament-format";
 
-type Tool = "fixture" | "result" | null;
+type Tool = "fixture" | "result" | "history" | null;
 
 export interface FixtureHandlers {
   readonly busy: boolean;
+  readonly loadHistory: (match: TournamentMatch) => Promise<TournamentResultRevision[]>;
   readonly onSchedule: (match: TournamentMatch, localTime: string, venue: string) => void;
   readonly onResult: (
     match: TournamentMatch,
@@ -67,6 +72,8 @@ export function TournamentFixture({
   const [homePens, setHomePens] = useState(String(match.homePenalties ?? ""));
   const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
   const [reason, setReason] = useState("");
+  const [history, setHistory] = useState<TournamentResultRevision[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
 
   const side = (entryId: string | null) => {
     const team = entryId ? entries.get(entryId)?.team : undefined;
@@ -111,6 +118,13 @@ export function TournamentFixture({
     match.resultRevisions > 1
       ? [pens, `Corrected ${match.resultRevisions - 1}×`].filter(Boolean).join(" · ")
       : pens;
+
+  function toggleHistory() {
+    if (tool === "history") return setTool(null);
+    setTool("history");
+    setHistoryFailed(false);
+    handlers.loadHistory(match).then(setHistory, () => setHistoryFailed(true));
+  }
 
   function submitResult(event: FormEvent) {
     event.preventDefault();
@@ -211,6 +225,33 @@ export function TournamentFixture({
                 Record result
               </button>
             </form>
+          ) : null}
+        </>
+      ) : null}
+      {match.resultRevisions > 1 ? (
+        <>
+          <button type="button" aria-expanded={tool === "history"} onClick={toggleHistory}>
+            Result history
+          </button>
+          {tool === "history" ? (
+            <ol className="tournaments-history" aria-label="Result history">
+              {historyFailed ? <li>Could not load the history.</li> : null}
+              {!historyFailed && !history ? <li>Loading…</li> : null}
+              {(history ?? []).map((revision) => (
+                <li key={revision.revision}>
+                  <strong>
+                    {revision.homeScore}-{revision.awayScore}
+                    {revision.homePenalties !== null && revision.awayPenalties !== null
+                      ? ` (pens ${revision.homePenalties}-${revision.awayPenalties})`
+                      : ""}
+                  </strong>
+                  <span>
+                    {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
+                    {formatPitchCalendarTime(revision.recordedAt, tournament.timezone)}
+                  </span>
+                </li>
+              ))}
+            </ol>
           ) : null}
         </>
       ) : null}
