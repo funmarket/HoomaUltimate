@@ -495,6 +495,14 @@ export class RideService {
         input,
       );
       if (!participation) {
+        // REJECTED is terminal and final, so reading it after the refusal cannot race a state change.
+        const previous = await this.participations.getForPassenger(rideOfferId, passengerUserId);
+        if (previous?.status === "REJECTED") {
+          throw new RideError(
+            "RIDE_PARTICIPATION_REJECTED",
+            "The driver declined this request; it cannot be requested again for this Ride",
+          );
+        }
         throw new RideError(
           "RIDE_PARTICIPATION_NOT_AVAILABLE",
           "Ride offer is not open for participation",

@@ -605,7 +605,34 @@ export class PrismaRideOfferRepository
         where: { rideOfferId_passengerUserId: { rideOfferId, passengerUserId } },
         select: rideParticipationSelect,
       });
-      if (existing) return serializeRideParticipation(existing);
+      if (existing) {
+        // A live request (REQUESTED / ACCEPTED) is returned unchanged: duplicate requests are idempotent.
+        if (existing.status === "REQUESTED" || existing.status === "ACCEPTED") {
+          return serializeRideParticipation(existing);
+        }
+        // A cancelled seat (the passenger's own cancel, or the driver removing an accepted seat) may be
+        // requested again while the Offer is still bookable (checked above, under the Offer lock). The one
+        // row per Offer/passenger is reopened as a fresh REQUESTED, so its private traces are reset: the
+        // old meeting point and pickup confirmations belong to the previous seat. A driver rejection
+        // (REJECTED) and a completed seat are never reopened.
+        if (existing.status !== "CANCELLED") return null;
+        await tx.rideMeetingPoint.deleteMany({ where: { participationId: existing.id } });
+        const reopened = await tx.rideParticipation.update({
+          where: { id: existing.id },
+          data: {
+            status: "REQUESTED",
+            seatCount: input.seatCount,
+            requestedAt: new Date(),
+            respondedAt: null,
+            cancelledAt: null,
+            completedAt: null,
+            driverConfirmedPickupAt: null,
+            passengerConfirmedPickupAt: null,
+          },
+          select: rideParticipationSelect,
+        });
+        return serializeRideParticipation(reopened);
+      }
 
       const participation = await tx.rideParticipation.create({
         data: {
@@ -675,7 +702,14 @@ export class PrismaRideOfferRepository
       const actorIsPassenger = participation.passengerUserId === input.actorUserId;
       if (!canActorUpdateParticipation(input.status, actorIsDriver, actorIsPassenger)) return null;
 
-      assertRideParticipationStatusTransition(participation.status, input.status);
+      // A driver ending a REQUESTED seat is a rejection, whichever endpoint was used: only a passenger's own
+      // cancel, or the driver removing an accepted seat, leaves a seat that may be requested again.
+      const targetStatus: RideParticipationStatus =
+        input.status === "CANCELLED" && actorIsDriver && participation.status === "REQUESTED"
+          ? "REJECTED"
+          : input.status;
+
+      assertRideParticipationStatusTransition(participation.status, targetStatus);
 
       if (input.status === "ACCEPTED") {
         const acceptedSeats = await acceptedSeatCount(tx, input.rideOfferId, participation.id);
@@ -685,7 +719,7 @@ export class PrismaRideOfferRepository
       const now = new Date();
       const updated = await tx.rideParticipation.update({
         where: { id: participation.id },
-        data: participationStatusData(input.status, now),
+        data: participationStatusData(targetStatus, now),
         select: rideParticipationSelect,
       });
 

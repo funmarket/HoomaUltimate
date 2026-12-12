@@ -863,7 +863,8 @@ function PassengerParticipationPanel({
   readonly joinState: "ready" | "signed-out" | "unconfirmed" | "closed";
   readonly signInHref: string | null;
 }) {
-  if (myParticipation) {
+  // A cancelled seat is not a live request: the passenger may request again while the Ride is bookable.
+  if (myParticipation && myParticipation.status !== "CANCELLED") {
     return (
       <section className="ride-form panel">
         <p className="eyebrow">YOUR RIDE REQUEST</p>
