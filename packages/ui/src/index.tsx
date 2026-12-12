@@ -105,3 +105,4 @@ export function HomeGateway({ onNavigate }: HomeGatewayProps) {
   );
 }
 export * from "./i18n/index.js";
+export * from "./lazy/lazy-with-reload.js";

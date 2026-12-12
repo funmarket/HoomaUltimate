@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
+import { lazyWithReload } from "@hooma/ui";
 import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { searchLocations } from "../maps/location-api";
 import { VenueDirections } from "../maps/VenueDirections";
 
-const OsmLocationPicker = lazy(() =>
+const OsmLocationPicker = lazyWithReload(() =>
   import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
 );
 

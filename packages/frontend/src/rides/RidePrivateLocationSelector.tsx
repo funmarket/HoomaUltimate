@@ -1,9 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { lazyWithReload } from "@hooma/ui";
 import type { RidePrivateLocation } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 
-const OsmLocationPicker = lazy(() =>
+const OsmLocationPicker = lazyWithReload(() =>
   import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
 );
 
