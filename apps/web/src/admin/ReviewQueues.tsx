@@ -3,16 +3,21 @@ import type {
   AdminPlaceOwnershipReviewQueueItem,
   AdminPlaceReviewQueueItem,
 } from "@hooma/contracts/platform-admin";
+import type { AdminGearUpReviewQueueItem } from "@hooma/frontend";
 import { AdminIcon } from "./AdminIcons";
 
-type QueueName = "places" | "place-ownership" | "pitch";
+type QueueName = "places" | "place-ownership" | "gear-up" | "pitch";
 export type QueueLoadState = "loading" | "ready" | "error";
 type AdminQueueDisplayItem =
-  AdminPlaceReviewQueueItem | AdminPlaceOwnershipReviewQueueItem | AdminPitchReviewQueueItem;
+  | AdminPlaceReviewQueueItem
+  | AdminPlaceOwnershipReviewQueueItem
+  | AdminGearUpReviewQueueItem
+  | AdminPitchReviewQueueItem;
 
 export interface AdminQueues {
   places: AdminPlaceReviewQueueItem[];
   "place-ownership": AdminPlaceOwnershipReviewQueueItem[];
+  "gear-up": AdminGearUpReviewQueueItem[];
   pitch: AdminPitchReviewQueueItem[];
 }
 
@@ -64,6 +69,20 @@ function QueueSection({
                     Submitted by {item.applicant.displayName} · @{item.applicant.username}
                   </span>
                   {"summary" in item && item.summary ? <p>{item.summary}</p> : null}
+                  {item.place.images.length ? (
+                    <div className="admin-review-photos">
+                      {item.place.images.map((image) => (
+                        <a key={image.id} href={image.imageUrl} target="_blank" rel="noreferrer">
+                          <img
+                            src={image.imageUrl}
+                            alt={`${item.place.name} submitted photo`}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
                   {"evidence" in item && item.evidence ? (
                     <p className="admin-review-evidence">{item.evidence}</p>
                   ) : null}
@@ -102,6 +121,7 @@ function QueueSection({
 const QUEUE_COPY: Readonly<Record<QueueName, { eyebrow: string; title: string }>> = {
   places: { eyebrow: "PLACES", title: "Place submissions" },
   "place-ownership": { eyebrow: "OWNERSHIP", title: "Place ownership claims" },
+  "gear-up": { eyebrow: "GEAR UP", title: "Gear Up store submissions" },
   pitch: { eyebrow: "PITCH", title: "Pitch business applications" },
 };
 
