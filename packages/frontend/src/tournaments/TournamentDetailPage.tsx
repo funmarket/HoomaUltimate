@@ -90,7 +90,9 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
   const open = detail.status === "REGISTRATION_OPEN";
   const activeTab: Tab = tab ?? (rounds.length > 0 ? "fixtures" : "teams");
   const activeRound = round ?? currentRound(rounds);
-  const enteredTeamIds = new Set(detail.entries.map((entry) => entry.team.id));
+  const enteredTeamIds = new Set(
+    detail.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])),
+  );
   const enterable = myTeams.filter((team) => !enteredTeamIds.has(team.id));
   const pending = detail.entries.filter((entry) => entry.status === "PENDING");
   const champion = detail.championEntryId ? entriesById.get(detail.championEntryId) : undefined;
@@ -125,11 +127,11 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
           {champion ? (
             <p className="tournament-card__champion">
               <TeamBadge
-                name={champion.team.name}
-                src={champion.team.badgeUrl}
+                name={champion.team?.name ?? "Unavailable team"}
+                src={champion.team?.badgeUrl}
                 className="tournament-card__champion-crest"
               />
-              <span>Champion · {champion.team.name}</span>
+              <span>Champion · {champion.team?.name ?? "Unavailable team"}</span>
             </p>
           ) : null}
         </header>
@@ -270,13 +272,13 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
               {detail.entries.map((entry) => (
                 <li key={entry.id} className="panel">
                   <TeamBadge
-                    name={entry.team.name}
-                    src={entry.team.badgeUrl}
+                    name={entry.team?.name ?? "Unavailable team"}
+                    src={entry.team?.badgeUrl}
                     className="tournaments-entry-crest"
                   />
                   <span className="tournaments-entry-name">
                     {entry.seed ? `${entry.seed}. ` : ""}
-                    {entry.team.name}
+                    {entry.team?.name ?? "Unavailable team"}
                     {entry.status === "ACCEPTED" ? null : (
                       <small className="muted"> · {entry.status.toLowerCase()}</small>
                     )}

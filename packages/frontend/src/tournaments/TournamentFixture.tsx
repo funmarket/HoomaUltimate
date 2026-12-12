@@ -76,8 +76,12 @@ export function TournamentFixture({
   const [historyFailed, setHistoryFailed] = useState(false);
 
   const side = (entryId: string | null) => {
-    const team = entryId ? entries.get(entryId)?.team : undefined;
-    return team ? { id: team.id, name: team.name, badgeUrl: team.badgeUrl } : null;
+    const entry = entryId ? entries.get(entryId) : undefined;
+    if (!entryId || !entry) return null;
+    // A Team that is no longer public keeps its place; show a neutral side, never an invented identity.
+    return entry.team
+      ? { id: entry.team.id, name: entry.team.name, badgeUrl: entry.team.badgeUrl }
+      : { id: entry.id, name: "Unavailable team", badgeUrl: null };
   };
   const homeSide = side(match.homeEntryId);
   const awaySide = side(match.awayEntryId);
