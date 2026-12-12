@@ -36,6 +36,8 @@ function createFixture(request: Partial<RideRespondableRequest> = {}, communityV
         createdAt: at,
         respondedAt: null,
         meetingPointShared: false,
+        driverConfirmedPickupAt: null,
+        passengerConfirmedPickupAt: null,
       };
       stored.set(driverUserId, response);
       return response;

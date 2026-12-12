@@ -23,6 +23,9 @@ export const rideRequestResponseSchema = z.object({
    * only: never the pickup. Accepting a driver never sets it; the owner shares and revokes separately.
    */
   meetingPointShared: z.boolean(),
+  /** Pickup confirmations of the selected pair; each party owns one. Either means the passenger is on board. */
+  driverConfirmedPickupAt: z.string().datetime().nullable(),
+  passengerConfirmedPickupAt: z.string().datetime().nullable(),
 });
 
 /**

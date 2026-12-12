@@ -1236,6 +1236,83 @@ test("Active selection reads return a live accepted Ride only to its two partici
   }
 });
 
+test("Pick Me Up pickup confirmation: each party owns one write-once timestamp, only while the selection is live", async () => {
+  const [requester, selected, rival, stranger] = await Promise.all(
+    [1, 2, 3, 4].map(() => db.user.create({ data: {} })),
+  );
+  const ride = await requestRepository.create(requester.id, {
+    destination: { type: "CUSTOM", customDestinationLabel: "El Menzah Stadium" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+    note: null,
+  });
+  const confirm = (responseId: string, actorUserId: string, confirmed: boolean) =>
+    responseRepository.setPickupConfirmation({
+      rideRequestId: ride.id,
+      responseId,
+      actorUserId,
+      confirmed,
+    });
+  try {
+    await db.rideRequest.update({
+      where: { id: ride.id },
+      data: { context: "MATCHDAY", matchDayLeg: "TO_GAME" },
+    });
+    const [chosen, other] = await Promise.all(
+      [selected, rival].map((driver) =>
+        responseRepository.submit({ rideRequestId: ride.id, driverUserId: driver.id }),
+      ),
+    );
+    // A pending (not yet selected) response cannot be picked up.
+    await assert.rejects(() => confirm(chosen.id, selected.id, true), /live selection/);
+    await responseRepository.decide({
+      rideRequestId: ride.id,
+      responseId: chosen.id,
+      requesterUserId: requester.id,
+      decision: "ACCEPTED",
+    });
+
+    // Strangers and the rejected rival cannot confirm.
+    await assert.rejects(() => confirm(chosen.id, stranger.id, true), /live selection/);
+    await assert.rejects(() => confirm(chosen.id, rival.id, true), /live selection/);
+    await assert.rejects(() => confirm(other.id, rival.id, true), /live selection/);
+
+    const byOwner = await confirm(chosen.id, requester.id, true);
+    assert.ok(byOwner.passengerConfirmedPickupAt);
+    assert.equal(byOwner.driverConfirmedPickupAt, null);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(
+      (await confirm(chosen.id, requester.id, true)).passengerConfirmedPickupAt,
+      byOwner.passengerConfirmedPickupAt,
+    );
+    const byDriver = await confirm(chosen.id, selected.id, true);
+    assert.ok(byDriver.driverConfirmedPickupAt);
+    assert.equal(byDriver.passengerConfirmedPickupAt, byOwner.passengerConfirmedPickupAt);
+
+    // Each clears only their own side; clearing an unset side is a no-op.
+    const cleared = await confirm(chosen.id, requester.id, false);
+    assert.equal(cleared.passengerConfirmedPickupAt, null);
+    assert.equal(cleared.driverConfirmedPickupAt, byDriver.driverConfirmedPickupAt);
+    assert.equal((await confirm(chosen.id, requester.id, false)).passengerConfirmedPickupAt, null);
+
+    // Once the Request is cancelled the selection is no longer live: no writes, facts retained.
+    await db.rideRequest.update({ where: { id: ride.id }, data: { status: "CANCELLED" } });
+    await assert.rejects(() => confirm(chosen.id, selected.id, false), /live selection/);
+    assert.ok(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .driverConfirmedPickupAt,
+    );
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: ride.id } });
+    await db.rideRequest.deleteMany({ where: { id: ride.id } });
+    await db.user.deleteMany({
+      where: { id: { in: [requester.id, selected.id, rival.id, stranger.id] } },
+    });
+  }
+});
+
 test("A selected driver stays live past the original expiry until the owner fulfils or cancels; nothing else outlasts expiry", async () => {
   const requester = await db.user.create({ data: {} });
   const [driver, rival, stranger] = await Promise.all(
