@@ -66,7 +66,9 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
   if (loading) {
     return (
       <div className="page tournaments-page">
-        <p className="muted">Loading tournament...</p>
+        <div className="hooma-lane--content tournaments-stack">
+          <p className="muted">Loading tournament...</p>
+        </div>
       </div>
     );
   }
@@ -136,21 +138,19 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
           ) : null}
         </header>
 
-        <div className="hooma-lane--nav">
-          <nav className="teams-tabs" aria-label="Tournament sections">
-            {(["fixtures", "teams"] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={activeTab === key ? "teams-tab active" : "teams-tab"}
-                aria-pressed={activeTab === key}
-                onClick={() => setTab(key)}
-              >
-                {key === "fixtures" ? "Fixtures" : "Teams"}
-              </button>
-            ))}
-          </nav>
-        </div>
+        <nav className="teams-tabs" aria-label="Tournament sections">
+          {(["fixtures", "teams"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={activeTab === key ? "teams-tab active" : "teams-tab"}
+              aria-pressed={activeTab === key}
+              onClick={() => setTab(key)}
+            >
+              {key === "fixtures" ? "Fixtures" : "Teams"}
+            </button>
+          ))}
+        </nav>
 
         {notice ? <div className="success-box">{notice}</div> : null}
         {error ? <div className="error-box">{error}</div> : null}
