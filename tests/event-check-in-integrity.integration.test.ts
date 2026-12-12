@@ -100,6 +100,7 @@ async function createPlayEvent(base: string, cookie: string, communityId: string
       type: "PLAY",
       title: "Check-in contract",
       startsAt: startsAt.toISOString(),
+      timezone: "Africa/Tunis",
       capacity: 20,
       waitlistEnabled: true,
       entryFeeMinor: 0,
@@ -269,6 +270,7 @@ test("Event check-in integrity contract", async () => {
         type: "WATCH",
         title: "Watch check-in",
         startsAt: new Date(Date.now() + 30 * 60_000),
+        timezone: "Africa/Tunis",
       },
     });
     await db.eventRsvp.create({
@@ -288,6 +290,7 @@ test("Event check-in integrity contract", async () => {
         type: "PLAY",
         title: "Race check-in",
         startsAt: new Date(Date.now() + 30 * 60_000),
+        timezone: "Africa/Tunis",
       },
     });
     await db.playEventDetails.create({

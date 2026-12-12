@@ -15,6 +15,7 @@ async function fixture() {
       type: "PLAY",
       title: "No-show fixture",
       startsAt: new Date(Date.now() - 3 * 60 * 60_000),
+      timezone: "Africa/Tunis",
       endsAt: new Date(Date.now() - 60 * 60_000),
       playDetails: {
         create: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
