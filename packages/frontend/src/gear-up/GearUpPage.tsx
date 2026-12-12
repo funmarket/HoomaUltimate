@@ -3,38 +3,23 @@ import type { PublicGearUpShop } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { createGearUpApi } from "./api";
-import { GearUpFilters, type GearUpDiscoveryFilters } from "./GearUpFilters";
+import { GearUpFilters, NO_GEAR_UP_FILTERS, type GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
 import { GearUpShopCard } from "./GearUpShopCard";
-
-const INITIAL_FILTERS: GearUpDiscoveryFilters = {
-  query: "",
-  source: "OWNER",
-  offer: "SPORTSWEAR",
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-};
-
-const CLEARED_FILTERS: GearUpDiscoveryFilters = {
-  query: "",
-  source: null,
-  offer: null,
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-};
 
 export function GearUpPage() {
   const { transport } = useHoomaFrontend();
   const [mode, setMode] = useState<"stores" | "products">("stores");
   const api = useMemo(() => createGearUpApi(transport), [transport]);
-  const [filters, setFilters] = useState<GearUpDiscoveryFilters>(INITIAL_FILTERS);
+  const [filters, setFilters] = useState<GearUpDiscoveryFilters>(NO_GEAR_UP_FILTERS);
   const [optionSeed, setOptionSeed] = useState<PublicGearUpShop[]>([]);
   const [shops, setShops] = useState<PublicGearUpShop[]>([]);
+  const nearby = useNearbyDevicePosition("You can still search by city or area.", {
+    locateWhenGranted: true,
+  });
+  const nearbyPoint = nearby.point;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -58,17 +43,17 @@ export function GearUpPage() {
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void api
-        .listShops({
-          ...(filters.query.trim() ? { q: filters.query.trim() } : {}),
-          ...(filters.source ? { source: filters.source } : {}),
-          ...(filters.offer ? { offer: filters.offer } : {}),
-          ...(filters.sport ? { sport: filters.sport } : {}),
-          ...(filters.category ? { category: filters.category } : {}),
-          ...(filters.city ? { city: filters.city } : {}),
-          ...(filters.houma ? { houma: filters.houma } : {}),
-          limit: 100,
-        })
+      const query = {
+        ...(filters.query.trim() ? { q: filters.query.trim() } : {}),
+        ...(filters.source ? { source: filters.source } : {}),
+        ...(filters.offer ? { offer: filters.offer } : {}),
+        ...(filters.sport ? { sport: filters.sport } : {}),
+        ...(filters.category ? { category: filters.category } : {}),
+        ...(filters.city ? { city: filters.city } : {}),
+        ...(filters.houma ? { houma: filters.houma } : {}),
+        limit: 100,
+      };
+      void (nearbyPoint ? api.nearbyShops(query, nearbyPoint) : api.listShops(query))
         .then((items) => {
           if (active) setShops(items);
         })
@@ -86,7 +71,7 @@ export function GearUpPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [api, filters]);
+  }, [api, filters, nearbyPoint]);
 
   const cities = useMemo(
     () =>
@@ -117,11 +102,12 @@ export function GearUpPage() {
     <section className="gear-up-page">
       <PageBanner placementId="GEAR_UP_TOP" className="page-banner--gear-up" />
       <div className="hooma-lane--content">
-        <div className="page-banner__actions page-banner__actions--gear-up">
+        <header className="gear-up-header">
+          <h1 className="gear-up-page__title">Gear Up</h1>
           <a className="gear-up-add-store-link" href="/athletes/gear-up/add-store">
-            Add Store
+            + Add store
           </a>
-        </div>
+        </header>
       </div>
       <div className="hooma-lane--nav">
         <AthletesHubTabs active="gear-up" />
@@ -148,11 +134,26 @@ export function GearUpPage() {
         </div>
       </div>
 
-      {mode === "stores" ? (
-        <div className="hooma-lane--content">
-          <GearUpFilters value={filters} cities={cities} houmas={houmas} onChange={setFilters} />
-        </div>
-      ) : null}
+      <div className="hooma-lane--content">
+        <GearUpFilters
+          value={filters}
+          mode={mode}
+          cities={cities}
+          houmas={houmas}
+          nearbyActive={Boolean(nearbyPoint)}
+          nearbyPending={nearby.pending}
+          onNearbyToggle={() => {
+            if (nearbyPoint) nearby.clear();
+            else void nearby.locate();
+          }}
+          onChange={setFilters}
+        />
+        {nearby.error ? (
+          <p role="alert" className="gear-up-nearby-note">
+            {nearby.error}
+          </p>
+        ) : null}
+      </div>
 
       {mode === "stores" ? (
         <>
@@ -171,12 +172,12 @@ export function GearUpPage() {
             <div className="hooma-lane--content">
               <section className="gear-up-results" aria-label="Gear Up shops">
                 <div className="gear-up-results__heading">
-                  <h2>Shops</h2>
-                  <span>{shops.length} found</span>
+                  <h2>Discover stores</h2>
+                  <span>{nearbyPoint ? "Closest first" : `${shops.length} found`}</span>
                 </div>
                 <div className="gear-up-shop-list">
                   {shops.map((shop) => (
-                    <GearUpShopCard key={shop.place.id} shop={shop} />
+                    <GearUpShopCard key={shop.place.id} shop={shop} from={nearbyPoint} />
                   ))}
                 </div>
               </section>
@@ -194,7 +195,7 @@ export function GearUpPage() {
                   Try adjusting your search or filters, or help the community by adding a Store.
                 </p>
                 <div className="gear-up-empty-state__actions">
-                  <button type="button" onClick={() => setFilters(CLEARED_FILTERS)}>
+                  <button type="button" onClick={() => setFilters(NO_GEAR_UP_FILTERS)}>
                     Clear filters
                   </button>
                   <a href="/athletes/gear-up/add-store">Add Store</a>
@@ -206,14 +207,9 @@ export function GearUpPage() {
       ) : (
         <div className="hooma-lane--content">
           <GearUpProductsPane
-            cities={cities}
-            houmas={[
-              ...new Set(
-                optionSeed
-                  .map((shop) => shop.place.houma)
-                  .filter((value): value is string => Boolean(value)),
-              ),
-            ].sort()}
+            filters={filters}
+            origin={nearbyPoint}
+            onClearFilters={() => setFilters(NO_GEAR_UP_FILTERS)}
           />
         </div>
       )}

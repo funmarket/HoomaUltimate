@@ -59,7 +59,7 @@ test("Place location map treats missing coordinates as unavailable and zero as v
 });
 
 test("canonical venue matches preserve identity and nearby discovery uses valid eligible points", async () => {
-  const { matchesPlaceQuery, nearbyPlaces, reconcilePlaceLocations } =
+  const { matchesPlaceQuery, reconcilePlaceLocations } =
     await import("../packages/frontend/src/places/place-discovery.ts");
   const makePlace = (id: string, name: string, longitude: number | null) =>
     ({
@@ -97,5 +97,17 @@ test("canonical venue matches preserve identity and nearby discovery uses valid 
   const near = makePlace("near", "Another place", 10.15);
   const far = makePlace("far", "Distant place", 11);
   const unmapped = makePlace("unmapped", "Unmapped place", null);
-  assert.deepEqual(nearbyPlaces([far, near, unmapped, cafe], point), [cafe, near]);
+  const { isGeographicCoordinates } =
+    await import("../packages/contracts/src/geolocation/coordinates.ts");
+  const { withinRadiusNearestFirst } =
+    await import("../packages/contracts/src/geolocation/nearby.ts");
+  assert.deepEqual(
+    withinRadiusNearestFirst(
+      [far, near, unmapped, cafe],
+      { lat: point.latitude, lng: point.longitude },
+      25,
+      (place) => (isGeographicCoordinates(place) ? place : null),
+    ),
+    [cafe, near],
+  );
 });

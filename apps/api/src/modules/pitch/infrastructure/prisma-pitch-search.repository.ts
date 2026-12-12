@@ -3,6 +3,7 @@ import type {
   PitchRateRule,
   PitchResourceScheduleEntry,
 } from "@hooma/contracts/pitch";
+import { geographicBoundsFilter } from "@hooma/contracts/geolocation/nearby";
 import { pitchRentalCurrencySchema } from "@hooma/contracts/pitch";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { pitchDirectorySource } from "@hooma/domain/pitch";
@@ -52,28 +53,7 @@ const candidateSelect = Prisma.validator<Prisma.PitchResourceSelect>()({
 
 function locationBounds(query: PitchAvailabilitySearchQuery): Prisma.PlaceWhereInput {
   if (query.lat === undefined || query.lng === undefined || query.radiusKm === undefined) return {};
-  const latDelta = query.radiusKm / 110.574;
-  const latitude = {
-    gte: Math.max(-90, query.lat - latDelta),
-    lte: Math.min(90, query.lat + latDelta),
-  };
-  const cosine = Math.max(0.01, Math.cos((query.lat * Math.PI) / 180));
-  const longitudeDelta = Math.min(180, query.radiusKm / (111.32 * cosine));
-  const west = query.lng - longitudeDelta;
-  const east = query.lng + longitudeDelta;
-  if (west < -180) {
-    return {
-      latitude,
-      OR: [{ longitude: { gte: west + 360 } }, { longitude: { lte: east } }],
-    };
-  }
-  if (east > 180) {
-    return {
-      latitude,
-      OR: [{ longitude: { gte: west } }, { longitude: { lte: east - 360 } }],
-    };
-  }
-  return { latitude, longitude: { gte: west, lte: east } };
+  return geographicBoundsFilter({ lat: query.lat, lng: query.lng }, query.radiusKm);
 }
 
 function directorySourceWhere(

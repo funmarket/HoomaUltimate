@@ -50,7 +50,6 @@ test("public product discovery is a direct server-side query with cursor paginat
 test("Products mode is live and uses a cross-store product pane", () => {
   for (const path of [
     "packages/frontend/src/gear-up/GearUpProductsPane.tsx",
-    "packages/frontend/src/gear-up/GearUpProductFilters.tsx",
     "packages/frontend/src/gear-up/GearUpProductDetailPage.tsx",
   ]) {
     assert.equal(existsSync(new URL("../" + path, import.meta.url)), true, path + " must exist");

@@ -3,7 +3,8 @@ import {
   type GearUpProduct,
   type GearUpProductShopContext,
 } from "@hooma/contracts/gear-up";
-import { GEAR_UP_SPORT_LABELS } from "./presentation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { GEAR_UP_SPORT_LABELS, distanceLabel } from "./presentation";
 
 function priceLabel(product: GearUpProduct): string {
   if (product.price == null) return "Ask shop for current price";
@@ -20,13 +21,17 @@ export function GearUpProductPreviewCard({
   shop,
   productHref,
   shopHref,
+  from,
 }: {
   readonly product: GearUpProduct;
   readonly imageUrl: string | null;
   readonly shop?: GearUpProductShopContext;
   readonly productHref?: string;
   readonly shopHref?: string;
+  /** Device position for the display-only shop distance label. */
+  readonly from?: GeographicCoordinates | null;
 }) {
+  const distance = shop ? distanceLabel(from, shop) : null;
   return (
     <article className="gear-up-product-preview">
       <div className="gear-up-product-preview__media">
@@ -40,6 +45,7 @@ export function GearUpProductPreviewCard({
           <div className="gear-up-product-preview__shop">
             <strong>{shop.name}</strong>
             <span>{[shop.houma, shop.city].filter(Boolean).join(" · ") || shop.address}</span>
+            {distance ? <span className="gear-up-distance">{distance}</span> : null}
           </div>
         ) : null}
         {product.brand ? <p className="gear-up-product-preview__brand">{product.brand}</p> : null}

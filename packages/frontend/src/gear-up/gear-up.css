@@ -41,11 +41,11 @@
   line-height: 1.5;
 }
 
-.page-banner__actions--gear-up {
+.gear-up-header {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .gear-up-add-store-link {
@@ -114,13 +114,86 @@
 
 .gear-up-filters {
   display: grid;
-  gap: 16px;
+  gap: 10px;
 }
 
-.gear-up-filter-pair {
+.gear-up-filters__search-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.gear-up-filters__toggle {
+  min-height: var(--hooma-ui-control-min-height);
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.gear-up-filters__quick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.gear-up-quick-control {
+  min-height: var(--hooma-ui-control-min-height);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  color: var(--hooma-field-ink);
+  background: var(--hooma-field-fill);
+  font: inherit;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
+}
+
+.gear-up-quick-control select {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.gear-up-quick-control--nearby {
+  cursor: pointer;
+}
+
+.gear-up-quick-control--nearby.is-active {
+  border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
+  color: var(--hooma-ui-text-on-accent-surface);
+  background: color-mix(in srgb, var(--hooma-ui-accent) 12%, var(--hooma-ui-surface));
+}
+
+.gear-up-quick-control:focus-within {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.gear-up-filters__panel {
+  display: grid;
+  gap: 14px;
+}
+
+.gear-up-nearby-note {
+  margin: 8px 0 0;
+  color: var(--hooma-ui-text-meta);
+  font-size: var(--hooma-ui-meta);
+}
+
+.gear-up-distance {
+  color: var(--hooma-ui-text-meta);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .gear-up-filter-group {
@@ -502,7 +575,6 @@
 }
 
 @media (max-width: 760px) {
-  .gear-up-filter-pair,
   .gear-up-location-filters,
   .gear-up-shop-list {
     grid-template-columns: 1fr;
