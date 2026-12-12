@@ -517,8 +517,3 @@ A shop that has featured products leads with them, and the rest of its catalogue
 ## Drive — Ride rebooking history (RH1)
 
 When a cancelled Ride seat is reopened as a fresh request, the superseded attempt's facts (seat count, request, response and cancel times, cancel reason, both pickup confirmations) are first appended to the Ride-owned `RideParticipationAttempt` table in the same transaction (additive migration `20261212190000_ride_participation_attempt`). No location, Whistle content or scoring is stored, `AuditLog` is deliberately not used, and nothing is backfilled for attempts overwritten earlier. The table has a writer but no reader yet: it preserves facts for later Profile, journey-history and dispute use. Evidence: the rebooking repository integration test checks both preserved attempts; typecheck clean. Status: implemented locally; depends on the M2 migration (#723) and is not published, merged, deployed or physically accepted.
-
-
-## Arena — real Gamers entry point
-
-The existing `/gamers` route remains the direct Arena development entry point while global navigation stays hidden. The live Gamers experience already contains the Arena tab, accepted global Match Cards, per-game challenge lifecycle, and the EA FC match/result bridge. The disconnected static foundation preview was removed so source and tests describe the real route. Preserve the hidden navigation decision, canonical authentication and domain authorization. This correction adds no access gate, preview infrastructure, migration, or duplicate Arena model.
