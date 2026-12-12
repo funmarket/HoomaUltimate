@@ -5,14 +5,11 @@
  * stays authoritative and is never replaced from here.
  */
 
-export function isIanaTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
+
+/** The one IANA validator lives in contracts; this alias keeps the established frontend name. */
+export { isIanaTimeZone as isIanaTimezone };
+const isIanaTimezone = isIanaTimeZone;
 
 /** The device zone, or "UTC" when the runtime reports none. Use detectDeviceTimezone to tell them apart. */
 export function deviceTimezone(): string {

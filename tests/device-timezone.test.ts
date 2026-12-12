@@ -76,7 +76,7 @@ test("when the runtime cannot enumerate zones by region, no country is guessed",
 test("the shared time module has no Places contract dependency", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile("packages/frontend/src/time/device-timezone.ts", "utf8");
-  assert.doesNotMatch(source, /@hooma\/contracts/);
+  assert.doesNotMatch(source, /@hooma\/contracts\/places/);
 });
 
 test("a venue location is proposed only for a reliably detected, single-country zone", () => {

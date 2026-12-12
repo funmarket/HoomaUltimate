@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { footballFormatSchema } from "./football-format.js";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 const TOURNAMENT_MIN_TEAMS = 2;
 const TOURNAMENT_MAX_TEAMS = 64;
@@ -11,16 +12,6 @@ export const tournamentStatusSchema = z.enum([
   "CANCELLED",
 ]);
 export const tournamentEntryStatusSchema = z.enum(["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
-
-function isIanaTimeZone(value: string): boolean {
-  if (!/^[A-Za-z][A-Za-z0-9_+.-]*(?:\/[A-Za-z0-9_+.-]+)*$/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export const tournamentCreateSchema = z
   .object({

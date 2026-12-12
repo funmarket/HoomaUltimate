@@ -540,6 +540,10 @@ Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive
 
 The shared Control Room review rows now show the photographs already attached to the submitted Place (external image links stored on the canonical Place, opened without a referrer), and the Gear Up queue carries the existing product-photo-limit setting (`/api/v1/admin/gear-up/settings`) as a small control, so the App Admin can change it without calling the API directly. Frontend only; no backend, schema or contract change.
 
+### Single IANA time-zone validator
+
+Five independent copies of the IANA time-zone check existed (Places, Athletes and Tournaments contracts, the frontend device-time module and the Play event prefill), two of them with the stricter named-zone shape check and three accepting any value the runtime's `Intl` accepted, including numeric-offset forms. They now all use `isIanaTimeZone` from `@hooma/contracts/time/iana-time-zone`, the strict named-zone form already used by Places and Tournaments. The frontend keeps its established `isIanaTimezone` name as a re-export so no consumer changes; the Play prefill no longer carries its own try/catch. `canonicalTimeZone` in the domain package canonicalizes a zone rather than validating it and is intentionally unchanged. The device-time guard test now forbids the Places contract specifically instead of every contracts import. Not verified: Tournament integration tests against PostgreSQL (CI), staging or device behavior. Athletes now rejects numeric-offset zone strings it previously accepted, which no client sends.
+
 ## Arena — G02 private enrollment correction
 
 - Reconciled the correction on exact live PR #729 head `12a60739` and foundation `90b912cf`.
