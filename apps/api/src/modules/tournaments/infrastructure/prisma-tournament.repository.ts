@@ -6,6 +6,8 @@ import type {
   TournamentMatch,
   TournamentMatchResult,
   TournamentMatchSchedule,
+  TournamentResultCorrection,
+  TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import {
@@ -44,6 +46,7 @@ const matchSelect = {
   awayPenalties: true,
   winnerEntryId: true,
   completedAt: true,
+  _count: { select: { revisions: true } },
 } satisfies Prisma.TournamentMatchSelect;
 
 const tournamentSelect = {
@@ -91,9 +94,10 @@ function serializeEntry(row: EntryRow): TournamentEntryRecord {
   };
 }
 
-function serializeMatch(row: MatchRow): TournamentMatch {
+function serializeMatch({ _count, ...row }: MatchRow): TournamentMatch {
   return {
     ...row,
+    resultRevisions: _count.revisions,
     scheduledAt: row.scheduledAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
   };
@@ -116,6 +120,97 @@ async function lockTournament(
   const row = rows[0];
   if (!row) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
   return row;
+}
+
+async function findMatch(
+  db: Prisma.TransactionClient | PrismaClient,
+  tournamentId: string,
+  matchId: string,
+): Promise<MatchRow> {
+  const match = await db.tournamentMatch.findFirst({
+    where: { id: matchId, tournamentId },
+    select: matchSelect,
+  });
+  if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+  return match;
+}
+
+function sameResult(match: MatchRow, input: TournamentMatchResult): boolean {
+  return (
+    match.homeScore === input.homeScore &&
+    match.awayScore === input.awayScore &&
+    match.homePenalties === (input.homePenalties ?? null) &&
+    match.awayPenalties === (input.awayPenalties ?? null)
+  );
+}
+
+function winnerOf(match: MatchRow, input: TournamentMatchResult): string {
+  const side = decideWinner(input);
+  if (!side || !match.homeEntryId || !match.awayEntryId) {
+    throw new TournamentError(
+      "TOURNAMENT_RESULT_INVALID",
+      "A knockout match needs a winner: add distinct penalty scores for a level match, and only then",
+    );
+  }
+  return side === "home" ? match.homeEntryId : match.awayEntryId;
+}
+
+function writeResult(
+  tx: Prisma.TransactionClient,
+  matchId: string,
+  input: TournamentMatchResult,
+  winnerEntryId: string,
+  completedAt: Date,
+) {
+  return tx.tournamentMatch.update({
+    where: { id: matchId },
+    data: {
+      homeScore: input.homeScore,
+      awayScore: input.awayScore,
+      homePenalties: input.homePenalties ?? null,
+      awayPenalties: input.awayPenalties ?? null,
+      winnerEntryId,
+      completedAt,
+    },
+  });
+}
+
+function appendRevision(
+  tx: Prisma.TransactionClient,
+  matchId: string,
+  revision: number,
+  input: TournamentMatchResult,
+  winnerEntryId: string,
+  recordedByUserId: string,
+  reason: string | null,
+) {
+  return tx.tournamentMatchResultRevision.create({
+    data: {
+      matchId,
+      revision,
+      homeScore: input.homeScore,
+      awayScore: input.awayScore,
+      homePenalties: input.homePenalties ?? null,
+      awayPenalties: input.awayPenalties ?? null,
+      winnerEntryId,
+      recordedByUserId,
+      reason,
+    },
+  });
+}
+
+function placeInSlot(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  slot: { round: number; position: number; side: "home" | "away" },
+  entryId: string,
+) {
+  return tx.tournamentMatch.update({
+    where: {
+      tournamentId_round_position: { tournamentId, round: slot.round, position: slot.position },
+    },
+    data: slot.side === "home" ? { homeEntryId: entryId } : { awayEntryId: entryId },
+  });
 }
 
 function requireStatus(
@@ -397,6 +492,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
     tournamentId: string,
     matchId: string,
     input: TournamentMatchResult,
+    recordedByUserId: string,
   ): Promise<TournamentMatch> {
     return this.db.$transaction(async (tx) => {
       requireStatus(
@@ -404,72 +500,127 @@ export class PrismaTournamentRepository implements TournamentRepository {
         "IN_PROGRESS",
         "TOURNAMENT_NOT_IN_PROGRESS",
       );
-      const match = await tx.tournamentMatch.findFirst({
-        where: { id: matchId, tournamentId },
-        select: matchSelect,
-      });
-      if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+      const match = await findMatch(tx, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }
       if (match.completedAt) {
-        // A repeat of the recorded result is idempotent; a stored result is never overwritten.
-        const same =
-          match.homeScore === input.homeScore &&
-          match.awayScore === input.awayScore &&
-          match.homePenalties === (input.homePenalties ?? null) &&
-          match.awayPenalties === (input.awayPenalties ?? null);
-        if (same) return serializeMatch(match);
+        // A repeat of the recorded result is idempotent; a stored result is never overwritten here.
+        if (sameResult(match, input)) return serializeMatch(match);
         throw new TournamentError(
           "TOURNAMENT_MATCH_RESULT_RECORDED",
-          "A different result is already recorded for this match",
+          "A different result is already recorded for this match; correct it instead",
         );
       }
-      const side = decideWinner(input);
-      if (!side) {
-        throw new TournamentError(
-          "TOURNAMENT_RESULT_INVALID",
-          "A knockout match needs a winner: add distinct penalty scores for a level match, and only then",
-        );
-      }
-      const winnerEntryId = side === "home" ? match.homeEntryId : match.awayEntryId;
+      const winnerEntryId = winnerOf(match, input);
       const now = new Date();
-      const updated = await tx.tournamentMatch.update({
-        where: { id: matchId },
-        data: {
-          homeScore: input.homeScore,
-          awayScore: input.awayScore,
-          homePenalties: input.homePenalties ?? null,
-          awayPenalties: input.awayPenalties ?? null,
-          winnerEntryId,
-          completedAt: now,
-        },
-        select: matchSelect,
-      });
+      await writeResult(tx, matchId, input, winnerEntryId, now);
+      await appendRevision(tx, matchId, 1, input, winnerEntryId, recordedByUserId, null);
       const entryCount = await tx.tournamentEntry.count({
         where: { tournamentId, status: "ACCEPTED" },
       });
       const next = advancementSlot(match.round, match.position, bracketRounds(entryCount));
       if (next) {
-        await tx.tournamentMatch.update({
-          where: {
-            tournamentId_round_position: {
-              tournamentId,
-              round: next.round,
-              position: next.position,
-            },
-          },
-          data:
-            next.side === "home" ? { homeEntryId: winnerEntryId } : { awayEntryId: winnerEntryId },
-        });
+        await placeInSlot(tx, tournamentId, next, winnerEntryId);
       } else {
         await tx.tournament.update({
           where: { id: tournamentId },
           data: { status: "COMPLETED", completedAt: now, championEntryId: winnerEntryId },
         });
       }
-      return serializeMatch(updated);
+      return serializeMatch(await findMatch(tx, tournamentId, matchId));
     });
+  }
+
+  /**
+   * Replaces the current result with a corrected one and appends a revision; the original record stays in
+   * the history. A changed winner moves into the next slot (or becomes the champion for the final), but only
+   * while that next match has no result of its own: correct the later match first.
+   */
+  correctResult(
+    tournamentId: string,
+    matchId: string,
+    input: TournamentResultCorrection,
+    recordedByUserId: string,
+  ): Promise<TournamentMatch> {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      if (tournament.status !== "IN_PROGRESS" && tournament.status !== "COMPLETED") {
+        throw new TournamentError(
+          "TOURNAMENT_NOT_IN_PROGRESS",
+          "Results can be corrected only while a tournament is running or completed",
+        );
+      }
+      const match = await findMatch(tx, tournamentId, matchId);
+      if (!match.completedAt || !match.winnerEntryId) {
+        throw new TournamentError(
+          "TOURNAMENT_MATCH_NOT_COMPLETED",
+          "This match has no result to correct",
+        );
+      }
+      if (sameResult(match, input)) return serializeMatch(match);
+      const winnerEntryId = winnerOf(match, input);
+      if (winnerEntryId !== match.winnerEntryId) {
+        const entryCount = await tx.tournamentEntry.count({
+          where: { tournamentId, status: "ACCEPTED" },
+        });
+        const next = advancementSlot(match.round, match.position, bracketRounds(entryCount));
+        if (next) {
+          const downstream = await tx.tournamentMatch.findUniqueOrThrow({
+            where: {
+              tournamentId_round_position: {
+                tournamentId,
+                round: next.round,
+                position: next.position,
+              },
+            },
+            select: { completedAt: true },
+          });
+          if (downstream.completedAt) {
+            throw new TournamentError(
+              "TOURNAMENT_CORRECTION_BLOCKED",
+              "A later match that depends on this winner has already been played; changing the winner after that is not supported yet",
+            );
+          }
+          await placeInSlot(tx, tournamentId, next, winnerEntryId);
+        } else {
+          await tx.tournament.update({
+            where: { id: tournamentId },
+            data: { championEntryId: winnerEntryId },
+          });
+        }
+      }
+      await writeResult(tx, matchId, input, winnerEntryId, match.completedAt);
+      await appendRevision(
+        tx,
+        matchId,
+        match._count.revisions + 1,
+        input,
+        winnerEntryId,
+        recordedByUserId,
+        input.reason,
+      );
+      return serializeMatch(await findMatch(tx, tournamentId, matchId));
+    });
+  }
+
+  async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
+    await findMatch(this.db, tournamentId, matchId);
+    const rows = await this.db.tournamentMatchResultRevision.findMany({
+      where: { matchId },
+      orderBy: { revision: "asc" },
+      select: {
+        revision: true,
+        homeScore: true,
+        awayScore: true,
+        homePenalties: true,
+        awayPenalties: true,
+        winnerEntryId: true,
+        reason: true,
+        recordedAt: true,
+      },
+    });
+    return rows.map((row) => ({ ...row, recordedAt: row.recordedAt.toISOString() }));
   }
 
   cancel(tournamentId: string): Promise<void> {
