@@ -159,6 +159,24 @@ export class RideRequestResponseService {
     });
   }
 
+  confirmPickup(actorUserId: string, rideRequestId: string, responseId: string) {
+    return this.responses.setPickupConfirmation({
+      rideRequestId,
+      responseId,
+      actorUserId,
+      confirmed: true,
+    });
+  }
+
+  clearPickupConfirmation(actorUserId: string, rideRequestId: string, responseId: string) {
+    return this.responses.setPickupConfirmation({
+      rideRequestId,
+      responseId,
+      actorUserId,
+      confirmed: false,
+    });
+  }
+
   listMine(driverUserId: string, input: RideMineResponseQuery = {}): Promise<RideMineResponseList> {
     return this.responses.listForDriver(driverUserId, rideMineResponseQuerySchema.parse(input));
   }
