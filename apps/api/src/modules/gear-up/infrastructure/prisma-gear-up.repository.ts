@@ -32,6 +32,9 @@ const publicShopSelect = Prisma.validator<Prisma.GearUpShopSelect>()({
   moderationStatus: true,
   reviewedAt: true,
   reviewNote: true,
+  submittedBy: {
+    select: { id: true, presentation: { select: { username: true, displayName: true } } },
+  },
   place: {
     select: {
       ...canonicalPlaceSelect,
@@ -188,6 +191,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
           sports: input.shop.sports,
           categories: input.shop.categories,
           paymentMethods: input.shop.paymentMethods,
+          submittedByUserId: userId,
         },
         update: {},
         select: { moderationStatus: true },
@@ -198,7 +202,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
 
   async listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]> {
     const rows = await this.db.gearUpShop.findMany({
-      where: { place: { suggestedByUserId: userId, archivedAt: null } },
+      where: { submittedByUserId: userId, place: { archivedAt: null } },
       select: publicShopSelect,
       orderBy: [{ createdAt: "desc" }, { placeId: "asc" }],
     });
@@ -257,7 +261,14 @@ export class PrismaGearUpRepository implements GearUpRepository {
         createdAt: row.place.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reviewNote: row.reviewNote,
-        applicant: {
+        applicant: row.submittedBy?.presentation
+          ? {
+              userId: row.submittedBy.id,
+              username: row.submittedBy.presentation.username,
+              displayName: row.submittedBy.presentation.displayName,
+            }
+          : null,
+        placeSubmitter: {
           userId: row.place.suggestedBy.id,
           username: row.place.suggestedBy.presentation!.username,
           displayName: row.place.suggestedBy.presentation!.displayName,

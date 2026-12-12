@@ -110,6 +110,7 @@ test("Platform Control Room keeps visible module states independent", async () =
             reviewedAt: null,
             reviewNote: null,
             applicant: { userId: "u1", username: "owner", displayName: "Shop Owner" },
+            placeSubmitter: { userId: "u2", username: "first", displayName: "First Submitter" },
             shop: {
               place: {
                 id: "gear-place-1",

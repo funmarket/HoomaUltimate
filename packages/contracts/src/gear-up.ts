@@ -300,7 +300,10 @@ export interface GearUpReviewQueueItem {
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
-  readonly applicant: PlaceReviewApplicant;
+  /** The account that registered the Place for Gear Up; null for shops registered before it was recorded. */
+  readonly applicant: PlaceReviewApplicant | null;
+  /** The original canonical Place submitter, which is not necessarily the Gear Up applicant. */
+  readonly placeSubmitter: PlaceReviewApplicant;
   readonly shop: PublicGearUpShop;
 }
 

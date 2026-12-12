@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { suggestCanonicalPlace } from "../apps/api/src/modules/places/boundary/canonical-place.persistence.js";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaPlaceRepository } from "../apps/api/src/modules/places/infrastructure/prisma-place.repository.js";
 
@@ -203,5 +204,61 @@ test("Gear Up review preserves approved Place while approving pending shop", asy
     await db.user.deleteMany({
       where: { id: { in: [submitter.id, placeAdmin.id, gearUpAdmin.id] } },
     });
+  }
+});
+
+test("Gear Up records the real applicant, not the original Place submitter", async () => {
+  const { PrismaGearUpRepository } = await loadRepository();
+  const repository = new PrismaGearUpRepository(db, new PrismaAuditWriter(db));
+  const suffix = Date.now().toString(36);
+  const presentation = (name: string) => ({
+    create: { username: `${name}${suffix}`, displayName: `Person ${name}` },
+  });
+  const original = await db.user.create({ data: { presentation: presentation("orig") } });
+  const applicant = await db.user.create({ data: { presentation: presentation("appl") } });
+  const admin = await db.user.create({ data: {} });
+  const data = input(`Shared Place ${suffix}`, `20 Shared Street ${suffix}`);
+
+  try {
+    // Account A first submits the canonical Place elsewhere; account B then registers it for Gear Up.
+    const place = await db.$transaction((tx) =>
+      suggestCanonicalPlace(tx, original.id, data.place, "FANHUB", null),
+    );
+    const registered = await repository.suggest(applicant.id, data);
+    assert.equal(registered.outcome, "EXISTING");
+    assert.equal(registered.place.id, place.place.id);
+    const placeId = place.place.id;
+
+    assert.deepEqual(
+      (await repository.listSubmitted(applicant.id)).map((item) => item.place.id),
+      [placeId],
+    );
+    assert.equal((await repository.listSubmitted(original.id)).length, 0);
+
+    // A later duplicate registration by the original submitter must not take over the applicant.
+    await repository.suggest(original.id, data);
+    assert.equal(
+      (await db.gearUpShop.findUniqueOrThrow({ where: { placeId } })).submittedByUserId,
+      applicant.id,
+    );
+    assert.equal((await repository.listSubmitted(original.id)).length, 0);
+
+    const queued = (await repository.pending()).find((item) => item.placeId === placeId);
+    assert.equal(queued?.applicant?.userId, applicant.id);
+    assert.equal(queued?.placeSubmitter.userId, original.id);
+
+    // A shop registered before the applicant was recorded stays moderatable with an unknown applicant.
+    await db.gearUpShop.update({ where: { placeId }, data: { submittedByUserId: null } });
+    const legacy = (await repository.pending()).find((item) => item.placeId === placeId);
+    assert.equal(legacy?.applicant, null);
+    assert.equal(legacy?.placeSubmitter.userId, original.id);
+    assert.equal((await repository.listSubmitted(original.id)).length, 0);
+    assert.equal(
+      await repository.review(admin.id, placeId, { decision: "APPROVE", note: "ok" }),
+      true,
+    );
+  } finally {
+    await db.place.deleteMany({ where: { suggestedByUserId: original.id } });
+    await db.user.deleteMany({ where: { id: { in: [original.id, applicant.id, admin.id] } } });
   }
 });
