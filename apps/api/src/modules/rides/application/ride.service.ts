@@ -557,6 +557,35 @@ export class RideService {
     });
   }
 
+  confirmPickup(actorUserId: string, rideOfferId: string, participationId: string) {
+    return this.setPickupConfirmation(actorUserId, rideOfferId, participationId, true);
+  }
+
+  clearPickupConfirmation(actorUserId: string, rideOfferId: string, participationId: string) {
+    return this.setPickupConfirmation(actorUserId, rideOfferId, participationId, false);
+  }
+
+  private async setPickupConfirmation(
+    actorUserId: string,
+    rideOfferId: string,
+    participationId: string,
+    confirmed: boolean,
+  ) {
+    const participation = await this.participations.setPickupConfirmation({
+      rideOfferId,
+      participationId,
+      actorUserId,
+      confirmed,
+    });
+    if (!participation) {
+      throw new RideError(
+        "RIDE_PICKUP_NOT_AVAILABLE",
+        "Pickup can be confirmed only by the driver or passenger of a live accepted seat",
+      );
+    }
+    return participation;
+  }
+
   async upsertMeetingPoint(
     driverUserId: string,
     rideOfferId: string,

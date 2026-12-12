@@ -371,6 +371,32 @@ export function createRideMemberRouter(service: RideService): Router {
     }),
   );
 
+  router.post(
+    "/offers/:offerId/participations/:participationId/pickup",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.confirmPickup(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
+  router.delete(
+    "/offers/:offerId/participations/:participationId/pickup",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.clearPickupConfirmation(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
   router.put(
     "/offers/:offerId/participations/:participationId/meeting-point",
     asyncHandler(async (request, response) => {
