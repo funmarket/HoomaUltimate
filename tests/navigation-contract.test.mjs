@@ -74,14 +74,14 @@ test("Home gateway cards expose visible labels and disable unavailable destinati
   assert.match(grid, />\{t\("quickActions"\)\}<\/p>/);
   assert.match(grid, /home-gateway-card__title/);
   assert.match(grid, /home-gateway-card__subtitle/);
-  assert.match(grid, /object-fit: contain/);
+  assert.match(grid, /home-gateway-card__divider/);
   assert.match(uiIndex, /home-gateway-title/);
   assert.match(card, /home-gateway-card__title/);
   assert.match(card, /home-gateway-card__subtitle/);
   assert.match(card, /item\.availability === "coming-soon"/);
   assert.match(card, /disabled/);
   assert.match(card, /href=\{item\.href\}/);
-  assert.match(card, /src=\{item\.artwork\}/);
+  assert.match(card, /<HomeGatewayIcon id=\{item\.id\}/);
   assert.match(webHome, /HomeGateway/);
   assert.match(telegramPackage, /@hooma\/web/);
   assert.match(telegramPackage, /serve-static\.mjs/);

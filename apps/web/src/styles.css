@@ -125,8 +125,7 @@ body {
 }
 
 h1,
-h2,
-.gateway-card {
+h2 {
   font-family: var(--font-display);
 }
 
@@ -244,13 +243,6 @@ nav a {
 .shell-content {
   min-height: 48vh;
 }
-.home-gateway {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 24px;
-}
-.gateway-card,
 .team-card,
 .profile-links a:not(.hooma-outline-control) {
   border: 1px solid var(--app-outline);
@@ -261,13 +253,6 @@ nav a {
   box-shadow:
     var(--app-elevate),
     inset 0 0 0 1px var(--app-outline-gold);
-}
-.gateway-card {
-  min-height: 112px;
-  display: grid;
-  align-items: end;
-  font-size: var(--type-card);
-  font-weight: 600;
 }
 .panel {
   padding: 18px;
@@ -344,9 +329,6 @@ nav a {
   text-decoration: none;
 }
 @media (max-width: 700px) {
-  .home-gateway {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .team-grid {
     grid-template-columns: 1fr;
   }

@@ -147,6 +147,8 @@ or Product Owner release approval.
 
 - Permanent bottom navigation is `Home | Play | Watch | HOOMA | Athletes`.
 - Home exposes the six source-backed gateways `HOOMA | Teams | Pitch | Places | Ride | Requests`.
+- The Home gateway SVG work reduced the Web entry bundle by 21,591 gzip bytes in a controlled production build comparison. Sharing Teams contours across themes preserved player proportions while SVG fills supplied the finish. Removing superseded artwork and frame rules avoided parallel styling paths. A French subtitle exposed an icon and title overlap that outer overflow checks missed. Content-sized rows with a minimum card height allowed wrapping while preserving alignment.
+- Telegram builds and serves the Web application. Removing 20 unreferenced gateway rasters from both public directories eliminated 3,974,483 source bytes, of which 1,074,501 belonged to Web public files. These figures measure files on disk, not network savings. The shared UI grid owns tile layout, so the obsolete Web four- and two-column selectors were removed.
 - Pitch remains an independent `/pitch` product even though Athletes owns the fifth permanent navigation slot.
 - Gamers remains an independent `/gamers` route family and is not a Home gateway.
 - FundMe and Donations are represented inside the Help/Requests navigation family rather than as Home gateways.
