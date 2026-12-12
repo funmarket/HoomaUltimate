@@ -66,15 +66,20 @@ model GearUpShop {
   sports           AthletesSport[]
   categories       GearUpProductCategory[]
   paymentMethods   GearUpPaymentMethod[]    @default([])
+  // The authenticated account that registered this Place as a Gear Up store. Null for shops
+  // registered before the applicant was recorded; never inferred from Place.suggestedBy.
+  submittedByUserId String?
   reviewedByUserId String?
   reviewedAt       DateTime?
   reviewNote       String?
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
   place            Place                   @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  submittedBy      User?                   @relation("GearUpShopSubmitter", fields: [submittedByUserId], references: [id], onDelete: SetNull)
   products         GearUpProduct[]
 
   @@index([moderationStatus, updatedAt])
+  @@index([submittedByUserId, createdAt])
 }
 
 model GearUpProduct {

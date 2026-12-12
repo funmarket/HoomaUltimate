@@ -84,8 +84,11 @@ test("Gear Up Add Store handles canonical new and existing Place outcomes", () =
   const page = source("packages/frontend/src/gear-up/AddGearUpShopPage.tsx");
 
   assert.match(page, /outcome === "EXISTING"/);
-  assert.match(page, /status === "APPROVED"/);
-  assert.match(page, /status === "PENDING"/);
+  // The confirmation reports the shop's own moderation state, not only the Place's.
+  assert.match(page, /shopModerationStatus/);
+  assert.match(page, /shopStatus === "APPROVED"/);
+  assert.match(page, /shopStatus === "PENDING"/);
+  assert.match(page, /GearUpSubmissions/);
   assert.match(page, /No duplicate created/);
   assert.match(page, /App Admin/);
   assert.match(page, /href="\/athletes\/gear-up"/);

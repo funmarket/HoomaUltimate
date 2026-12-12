@@ -42,6 +42,11 @@ export class GearUpService {
     return this.repository.suggest(userId, { ...input, place });
   }
 
+  /** The applicant's own submissions with their moderation outcome (Place submitter only). */
+  async listSubmitted(userId: string) {
+    return this.repository.listSubmitted(userId);
+  }
+
   async getManaged(userId: string, placeId: string) {
     await this.requireManage(userId, placeId);
     const shop = await this.repository.getManaged(placeId);

@@ -4,11 +4,11 @@ import type {
   GearUpListQueryInput,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
+  GearUpShopSuggestionResult,
   GearUpShopUpdateInput,
   ManagedGearUpShop,
   PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
-import type { PlaceSuggestionResult } from "@hooma/contracts/places";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
@@ -32,6 +32,9 @@ const publicShopSelect = Prisma.validator<Prisma.GearUpShopSelect>()({
   moderationStatus: true,
   reviewedAt: true,
   reviewNote: true,
+  submittedBy: {
+    select: { id: true, presentation: { select: { username: true, displayName: true } } },
+  },
   place: {
     select: {
       ...canonicalPlaceSelect,
@@ -168,7 +171,10 @@ export class PrismaGearUpRepository implements GearUpRepository {
     return publicShop(row, images.get(placeId) ?? []);
   }
 
-  async suggest(userId: string, input: GearUpShopSuggestionInput): Promise<PlaceSuggestionResult> {
+  async suggest(
+    userId: string,
+    input: GearUpShopSuggestionInput,
+  ): Promise<GearUpShopSuggestionResult> {
     return this.db.$transaction(async (tx) => {
       const place = await suggestCanonicalPlace(
         tx,
@@ -177,7 +183,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
         input.place.submissionOrigin,
         "GEAR_UP",
       );
-      await tx.gearUpShop.upsert({
+      const shop = await tx.gearUpShop.upsert({
         where: { placeId: place.place.id },
         create: {
           placeId: place.place.id,
@@ -185,11 +191,28 @@ export class PrismaGearUpRepository implements GearUpRepository {
           sports: input.shop.sports,
           categories: input.shop.categories,
           paymentMethods: input.shop.paymentMethods,
+          submittedByUserId: userId,
         },
         update: {},
+        select: { moderationStatus: true },
       });
-      return place;
+      return { ...place, shopModerationStatus: shop.moderationStatus };
     });
+  }
+
+  async listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]> {
+    const rows = await this.db.gearUpShop.findMany({
+      where: { submittedByUserId: userId, place: { archivedAt: null } },
+      select: publicShopSelect,
+      orderBy: [{ createdAt: "desc" }, { placeId: "asc" }],
+    });
+    const images = await this.images(rows.map((row) => row.placeId));
+    return rows.map((row) => ({
+      ...publicShop(row, images.get(row.placeId) ?? []),
+      moderationStatus: row.moderationStatus,
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      reviewNote: row.reviewNote,
+    }));
   }
 
   async getManaged(placeId: string): Promise<ManagedGearUpShop | null> {
@@ -238,7 +261,14 @@ export class PrismaGearUpRepository implements GearUpRepository {
         createdAt: row.place.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reviewNote: row.reviewNote,
-        applicant: {
+        applicant: row.submittedBy?.presentation
+          ? {
+              userId: row.submittedBy.id,
+              username: row.submittedBy.presentation.username,
+              displayName: row.submittedBy.presentation.displayName,
+            }
+          : null,
+        placeSubmitter: {
           userId: row.place.suggestedBy.id,
           username: row.place.suggestedBy.presentation!.username,
           displayName: row.place.suggestedBy.presentation!.displayName,

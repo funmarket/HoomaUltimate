@@ -7,13 +7,15 @@ import {
   type GearUpOfferType,
   type GearUpPaymentMethod,
   type GearUpProductCategory,
+  type GearUpShopSuggestionResult,
 } from "@hooma/contracts/gear-up";
-import type { PlaceSubmissionOrigin, PlaceSuggestionResult } from "@hooma/contracts/places";
+import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
 import { sportLabel } from "../athletes/sports";
 import { useHoomaFrontend } from "../context";
 import { PlaceForm } from "../places/PlaceForm";
 import { createGearUpApi } from "./api";
+import { GearUpSubmissions } from "./GearUpSubmissions";
 
 type PlaceFormProps = Parameters<typeof PlaceForm>[0];
 type PlaceFormInput = Parameters<PlaceFormProps["onSubmit"]>[0];
@@ -64,7 +66,7 @@ export function AddGearUpShopPage() {
   const [paymentMethods, setPaymentMethods] = useState<GearUpPaymentMethod[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<PlaceSuggestionResult | null>(null);
+  const [result, setResult] = useState<GearUpShopSuggestionResult | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -179,13 +181,13 @@ export function AddGearUpShopPage() {
   if (result) {
     const placeId = result.place.id;
     const existing = result.outcome === "EXISTING";
-    const approved = result.status === "APPROVED";
-    const reviewPending = result.status === "PENDING";
-    const statusNote = reviewPending
-      ? "The canonical Place is still pending review."
-      : approved
-        ? "The canonical Place is approved; Gear Up Store moderation is still handled separately."
-        : "";
+    const shopStatus = result.shopModerationStatus;
+    const statusNote =
+      shopStatus === "PENDING"
+        ? "This Store is waiting for App Admin review. It is not public until approved."
+        : shopStatus === "APPROVED"
+          ? "This Store is already approved and live in Gear Up."
+          : "This Store was not approved. Your submissions show the review note.";
 
     return (
       <section className="gear-up-page gear-up-add-store">
@@ -199,10 +201,13 @@ export function AddGearUpShopPage() {
             <p>
               {existing
                 ? "HOOMA kept the existing canonical Place and attached the Gear Up submission to it."
-                : "Your Store is now in the Gear Up review flow."}
+                : "Your Store was saved for Gear Up."}
             </p>
-            <p>{REVIEW_NOTE}</p>
-            {statusNote ? <p className="muted">{statusNote}</p> : null}
+            <p>{statusNote}</p>
+            <p className="muted">{REVIEW_NOTE}</p>
+            <a className="gear-up-add-store-link" href="/athletes/gear-up/add-store">
+              Your submissions
+            </a>
             <a className="gear-up-add-store-link" href="/athletes/gear-up">
               Back to Gear Up
             </a>
@@ -319,6 +324,10 @@ export function AddGearUpShopPage() {
             Keep one canonical HOOMA Place while adding the Store details Gear Up needs.
           </p>
         </header>
+      </div>
+
+      <div className="hooma-lane--content">
+        <GearUpSubmissions />
       </div>
 
       <div className="hooma-lane--content">
