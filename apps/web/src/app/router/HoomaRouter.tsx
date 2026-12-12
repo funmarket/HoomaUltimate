@@ -113,6 +113,11 @@ function PublicProfileRoute() {
   return <PublicProfilePage username={requiredParam("username", username)} />;
 }
 
+function GamersRoute() {
+  const { me, loading, error } = useAccount();
+  return <GamersPage me={me} accountLoading={loading} accountError={error} />;
+}
+
 function AthletesHubRoute() {
   const navigate = useNavigate();
   const { authenticationHref } = useHoomaFrontend();
@@ -450,7 +455,7 @@ function HoomaRoutes() {
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />
-              <Route path="/gamers" element={<GamersPage />} />
+              <Route path="/gamers" element={<GamersRoute />} />
               <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

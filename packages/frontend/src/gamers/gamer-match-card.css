@@ -165,10 +165,9 @@
 }
 
 .sporting-challenge-card .gamer-match-participant-copy {
-  width: 100%;
+  justify-self: stretch;
 }
 
-.gamer-match-card.sporting-challenge-card .gamer-match-versus b {
-  display: grid;
-  place-items: center;
+.sporting-challenge-card .gamer-match-versus b {
+  text-align: center;
 }

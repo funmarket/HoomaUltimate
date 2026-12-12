@@ -23,13 +23,23 @@ function initialChallengeIntent(): { profileId: string; gameSlug: string } | nul
   return profileId && gameSlug ? { profileId, gameSlug } : null;
 }
 
-export function GamersPage() {
+type GamersAccount = {
+  readonly me: MeResponse | null;
+  readonly accountLoading: boolean;
+  readonly accountError: string;
+};
+
+export function GamersPage(account: GamersAccount) {
   const legacy = new URLSearchParams(window.location.search).get("view") === "gaming";
-  return legacy || initialChallengeIntent() ? <LegacyGamersPage /> : <SportingArenaPage />;
+  return legacy || initialChallengeIntent() ? (
+    <LegacyGamersPage key={account.me?.id} {...account} />
+  ) : (
+    <SportingArenaPage {...account} />
+  );
 }
 
-function LegacyGamersPage() {
-  const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
+function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
+  const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const gamersApi = useMemo(() => createGamersApi(transport), [transport]);
   const onboardingApi = useMemo(() => createGamerOnboardingApi(transport), [transport]);
   const [games, setGames] = useState<GamerGame[]>([]);
@@ -37,14 +47,12 @@ function LegacyGamersPage() {
   const [arenaMatches, setArenaMatches] = useState<GamerArenaMatch[]>([]);
   const [arenaNextCursor, setArenaNextCursor] = useState<string | null>(null);
   const [arenaLoadingMore, setArenaLoadingMore] = useState(false);
-  const [me, setMe] = useState<MeResponse | null>(null);
   const [identityProfile, setIdentityProfile] = useState<ProfileResponse | null>(null);
   const [activeTab, setActiveTab] = useState<GamersHomeTab>("GAMERS");
   const [challengeTarget, setChallengeTarget] = useState<GamerDiscoveryItem | null>(null);
   const [whistleProfileId, setWhistleProfileId] = useState<string | null>(null);
   const [challengeIntent, setChallengeIntent] = useState(initialChallengeIntent);
   const [loading, setLoading] = useState(true);
-  const [accountLoading, setAccountLoading] = useState(true);
   const [identityProfileLoading, setIdentityProfileLoading] = useState(false);
   const [identityProfileLoaded, setIdentityProfileLoaded] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -80,29 +88,7 @@ function LegacyGamersPage() {
 
   useEffect(() => {
     void loadPublic();
-  }, [activeTab, loadPublic]);
-
-  useEffect(() => {
-    let active = true;
-    setAccountLoading(true);
-    setMemberError("");
-    void api.identity
-      .meOptional()
-      .then((response) => {
-        if (!active) return;
-        setMe(response);
-        if (!response) setIdentityProfileLoaded(true);
-      })
-      .catch((reason) => {
-        if (active) setMemberError(errorMessage(reason));
-      })
-      .finally(() => {
-        if (active) setAccountLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
+  }, [loadPublic]);
 
   useEffect(() => {
     if (accountLoading || !me || identityProfileLoaded) return;
@@ -314,9 +300,9 @@ function LegacyGamersPage() {
           <div className="error-box">{error}</div>
         </div>
       ) : null}
-      {memberError ? (
+      {memberError || (accountError && !me) ? (
         <div className="hooma-lane--content">
-          <div className="error-box">{memberError}</div>
+          <div className="error-box">{memberError || accountError}</div>
         </div>
       ) : null}
 

@@ -1,3 +1,4 @@
+import { UserAvatar } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { ReactNode } from "react";
@@ -23,18 +24,13 @@ function MatchCardParticipant({
   readonly participant: MatchParticipant;
 }) {
   const { transport } = useHoomaFrontend();
-  const fallback = participant.displayName.slice(0, 1).toUpperCase();
   return (
     <div className="gamer-match-participant">
       <div className="gamer-match-avatar">
-        {participant.photoUrl ? (
-          <img
-            src={resolveCanonicalUserPhotoUrl(participant.photoUrl, transport.baseUrl) ?? undefined}
-            alt={`${participant.displayName} profile`}
-          />
-        ) : (
-          <span aria-hidden="true">{fallback}</span>
-        )}
+        <UserAvatar
+          src={resolveCanonicalUserPhotoUrl(participant.photoUrl, transport.baseUrl)}
+          displayName={participant.displayName}
+        />
       </div>
       <div className="gamer-match-participant-copy">
         <small>{label}</small>

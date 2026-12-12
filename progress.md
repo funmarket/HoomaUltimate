@@ -611,3 +611,8 @@ and results must come from the owning challenge data before cards are shown in A
 The sporting navigation and enrollment controls reuse the Gamers surface, outline, text and
 accent tokens. These resolve through Global Theme in light appearance. HOOMA STREAM remains
 an optional zero-budget track with no dependency on the regular sporting challenge flow.
+
+Arena enrollment keeps its draft on tab changes and releases it on account changes. The page uses
+the shell account and the shared avatar fallback. Enrollment reads are cancellable and a failed
+initial read requires a retry before edits. Private enrollment responses use `private, no-store`.
+Legacy Gamers tabs reuse the public lists already loaded for that visit.

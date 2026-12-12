@@ -16,14 +16,18 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
     read("packages/frontend/src/gamers/GamerMatchCard.tsx"),
   ]);
 
-  assert.match(router, /<Route path="\/gamers" element={<GamersPage \/>} \/>/);
+  assert.match(router, /<Route path="\/gamers" element={<GamersRoute \/>} \/>/);
   assert.doesNotMatch(home, /ArenaFoundationPreview/);
   assert.match(
-    gamers,
-    /legacy \|\| initialChallengeIntent\(\) \? <LegacyGamersPage \/> : <SportingArenaPage \/>/,
+    router,
+    /<GamersPage me=\{me\} accountLoading=\{loading\} accountError=\{error\} \/>/,
   );
+  assert.match(gamers, /legacy \|\| initialChallengeIntent\(\)/);
+  assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
   assert.match(arena, /"Gladiators", "Challengers", "Arena", "Champions Board"/);
-  assert.match(arena, /<ArenaEnrollmentPanel key=\{me.id\} presentation=\{me.presentation\} \/>/);
+  assert.match(arena, /<GladiatorEnrollment key=\{me.id\} active=\{gladiators\}/);
+  assert.match(arena, /HOOMA Arena<\/span>[\s\S]*Sports Venues<\/span>[\s\S]*HOOMA Stream<\/span>/);
+  assert.doesNotMatch(arena, /meOptional|fetch\(/);
   assert.match(arena, /authenticationHref\("\/gamers\?section=gladiators"\)/);
   assert.match(arena, /href="\/gamers\?view=gaming"/);
   assert.doesNotMatch(arena, /createGamersApi|gamersApi\./);

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { UserAvatar } from "@hooma/ui";
 import type { MeResponse } from "@hooma/contracts";
 import { ATHLETES_SPORTS, type AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
@@ -26,6 +27,7 @@ export function ArenaEnrollmentPanel({
   const [sports, setSports] = useState<AthletesSport[]>([]);
   const [nickname, setNickname] = useState("");
   const [privateConsent, setPrivateConsent] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +37,7 @@ export function ArenaEnrollmentPanel({
   const writing = useRef(false);
 
   useLayoutEffect(() => {
+    const abort = new AbortController();
     const scope = ++requestScope.current;
     const isCurrent = () => requestScope.current === scope;
     writing.current = false;
@@ -49,7 +52,7 @@ export function ArenaEnrollmentPanel({
 
     async function load() {
       try {
-        const current = await enrollmentApi.mine();
+        const current = await enrollmentApi.mine(abort.signal);
         if (!isCurrent()) return;
         setEnrollment(current);
         setSports(current.sports);
@@ -65,8 +68,9 @@ export function ArenaEnrollmentPanel({
     void load();
     return () => {
       requestScope.current++;
+      abort.abort();
     };
-  }, [enrollmentApi, protectedError]);
+  }, [enrollmentApi, loadAttempt, protectedError]);
 
   function toggleSport(sport: AthletesSport) {
     setSports((current) =>
@@ -135,21 +139,29 @@ export function ArenaEnrollmentPanel({
   }
 
   if (loading) return <p role="status">Loading your private enrollment…</p>;
+  if (enrollment === null) {
+    return (
+      <div className="state-card">
+        <p role="alert">{error}</p>
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="panel gamer-profile-editor" aria-labelledby="arena-enrollment-title">
       <div className="sporting-enrollment-identity">
         <div className="gamer-match-avatar" aria-hidden="true">
-          {presentation.photoUrl ? (
-            <img
-              src={
-                resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ?? undefined
-              }
-              alt=""
-            />
-          ) : (
-            presentation.displayName.slice(0, 1).toUpperCase()
-          )}
+          <UserAvatar
+            src={resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl)}
+            displayName={presentation.displayName}
+          />
         </div>
         <div className="gamer-card-handle-block">
           <h2 id="arena-enrollment-title" className="gamer-handle">
