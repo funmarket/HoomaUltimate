@@ -1,6 +1,0 @@
-interface:
-  display_name: NOUR Suitcase
-  short_description: Carry project context
-  default_prompt: Open the NOUR suitcase and orient me before any new work.
-policy:
-  allow_implicit_invocation: false
