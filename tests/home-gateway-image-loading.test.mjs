@@ -43,8 +43,8 @@ test("Teams keeps one approved geometry and changes only its theme finish", () =
 });
 test("dark gateway frames use one border and avoid layered pseudo-element framing", () => {
   assert.doesNotMatch(gatewayGrid, /home-gateway-card::before\s*\{/);
-  assert.match(gatewayGrid, /border-block-start-color:\s*#dfbc7d/);
-  assert.doesNotMatch(gatewayGrid, /border-box;/);
+  assert.match(gatewayGrid, /linear-gradient\(145deg,[^;]+\) border-box/);
+  assert.equal((gatewayGrid.match(/ border-box;/g) ?? []).length, 1);
 });
 test("HOME_TOP no longer renders a native Match Day hero or substitutes its Play navigation", () => {
   assert.match(homePage, /placementId="HOME_TOP"/);

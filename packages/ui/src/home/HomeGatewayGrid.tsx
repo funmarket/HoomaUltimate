@@ -34,11 +34,11 @@ const HOME_GATEWAY_STYLES = `
   min-width: 0;
   min-height: max(44px, 41.4cqw);
   padding: clamp(6px, 2cqw, 20px) 3px clamp(8px, 3cqw, 29px);
-  border: 1px solid #9c7840;
-  border-block-start-color: #dfbc7d;
-  box-shadow: inset 0 0 0 2px #090909, inset 0 0 0 3px #494740;
+  border: 1px solid transparent;
   border-radius: clamp(10px, 2vw, 20px);
-  background: radial-gradient(ellipse at 30% 4%, var(--hooma-palette-surface), color-mix(in srgb, var(--hooma-palette-surface) 30%, var(--app-bg)) 86%);
+  background: radial-gradient(ellipse at 30% 4%, var(--hooma-palette-surface), color-mix(in srgb, var(--hooma-palette-surface) 30%, var(--app-bg)) 86%) padding-box,
+    linear-gradient(145deg, #d6c19a, #4b3c28 24%, #a98a54 50%, #322a20 76%, #93754a) border-box;
+  box-shadow: inset 0 0 0 2px #0a0a0a, inset 0 0 0 3px #776e60;
   --gateway-accent: var(--hooma-palette-accent);
   --gateway-divider: #9f9c90;
   color: var(--hooma-palette-text-strong);

@@ -56,19 +56,29 @@ const artwork = {
 function TeamsArtwork() {
   const silver = useId();
   const edge = useId();
+  const ball = useId();
+  const [ballRim, ballPanels, ...players] = teamPanels;
   return (
     <>
       <defs>
         <linearGradient id={edge} x2="0" y2="1">
           <stop stopColor="#fff" />
-          <stop offset=".15" stopColor="#aaa" />
-          <stop offset=".3" stopColor="#161616" />
+          <stop offset=".11" stopColor="#e1e4e8" />
+          <stop offset=".2" stopColor="#5b6066" />
+          <stop offset=".31" stopColor="#101113" />
+          <stop offset="1" stopColor="#060607" />
         </linearGradient>
-        <radialGradient id={silver} cx=".42" cy=".35" r=".68">
+        <radialGradient id={silver} cx=".37" cy=".28" r=".74">
           <stop stopColor="#fff" />
-          <stop offset=".5" stopColor="#eee" />
-          <stop offset=".85" stopColor="#999" />
-          <stop offset="1" stopColor="#444" />
+          <stop offset=".44" stopColor="#f5f6f7" />
+          <stop offset=".66" stopColor="#c3c7cd" />
+          <stop offset=".84" stopColor="#686d75" />
+          <stop offset="1" stopColor="#25282c" />
+        </radialGradient>
+        <radialGradient id={ball} cx=".35" cy=".28" r=".78" gradientUnits="objectBoundingBox">
+          <stop stopColor="#fff" />
+          <stop offset=".54" stopColor="#e3e5e8" />
+          <stop offset="1" stopColor="#636870" />
         </radialGradient>
       </defs>
       {/* Fill the open center jersey behind the original neckline and sleeves. */}
@@ -81,13 +91,17 @@ function TeamsArtwork() {
         className="home-gateway-icon--outline"
         d={teamOutline}
         fill={`url(#${edge})`}
-        stroke="#888"
-        strokeWidth=".45"
+        stroke="#a1a5a9"
+        strokeWidth=".35"
       />
       <g className="home-gateway-icon--teams" fill={`url(#${silver})`}>
-        {teamPanels.map((d, index) => (
+        {players.map((d, index) => (
           <path d={d} key={index} />
         ))}
+        <g fill={`url(#${ball})`} className="home-gateway-icon--teams">
+          <path d={ballRim} />
+          <path d={ballPanels} />
+        </g>
       </g>
     </>
   );
@@ -95,6 +109,7 @@ function TeamsArtwork() {
 
 function GatewayArtwork({ id }: { readonly id: HomeGatewayId }) {
   const silver = useId();
+  const midtone = useId();
   if (id === "hooma")
     return (
       <>
@@ -115,9 +130,10 @@ function GatewayArtwork({ id }: { readonly id: HomeGatewayId }) {
   const gradient = (
     <linearGradient id={silver} x2="0" y2="1">
       <stop stopColor="#fff" />
-      <stop offset=".32" stopColor="#aaa" />
-      <stop offset=".5" stopColor="#fff" />
-      <stop offset="1" stopColor="#888" />
+      <stop offset=".31" stopColor="#f6f8fa" />
+      <stop offset=".47" stopColor="#d1d5da" />
+      <stop offset=".56" stopColor="#f2f4f6" />
+      <stop offset="1" stopColor="#92989f" />
     </linearGradient>
   );
   if (id === "pitch")
@@ -132,10 +148,17 @@ function GatewayArtwork({ id }: { readonly id: HomeGatewayId }) {
   const icon = artwork[id];
   return (
     <>
-      <defs>{gradient}</defs>
+      <defs>
+        {gradient}
+        <linearGradient id={midtone} x1="0" y1="0" x2=".32" y2="1">
+          <stop stopColor="#b6bac0" />
+          <stop offset=".48" stopColor="#646971" />
+          <stop offset="1" stopColor="#25282d" />
+        </linearGradient>
+      </defs>
       <g className="home-gateway-icon--dark">
-        <path fill="#404040" d={icon.shadow} />
-        <path fill="#929292" d={icon.mid} />
+        <path fill="#23262a" d={icon.shadow} />
+        <path fill={`url(#${midtone})`} d={icon.mid} />
         <path fill={metal} d={icon.body} />
         <path fill="white" d={icon.shine} />
       </g>
