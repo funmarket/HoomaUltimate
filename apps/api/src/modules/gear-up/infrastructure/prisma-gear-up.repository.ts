@@ -132,7 +132,8 @@ export class PrismaGearUpRepository implements GearUpRepository {
         .slice(0, input.limit)
         .map(({ placeId }) => placeId);
       const page = await this.db.gearUpShop.findMany({
-        where: { placeId: { in: ids } },
+        // Eligibility is re-applied: a shop that lost it between the two reads must not appear.
+        where: { ...where, placeId: { in: ids } },
         select: publicShopSelect,
       });
       const byId = new Map(page.map((row) => [row.placeId, row]));

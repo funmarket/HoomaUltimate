@@ -195,7 +195,8 @@ export class PrismaGearUpProductRepository implements GearUpProductRepository {
     });
     const ids = ordered.slice(start, start + input.limit).map(({ id }) => id);
     const rows = await this.db.gearUpProduct.findMany({
-      where: { id: { in: ids } },
+      // Eligibility is re-applied: a product or shop that lost it between the two reads must not appear.
+      where: { ...where, id: { in: ids } },
       select: productDiscoverySelect,
     });
     const byId = new Map(rows.map((row) => [row.id, row]));

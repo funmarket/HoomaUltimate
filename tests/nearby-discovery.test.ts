@@ -152,13 +152,17 @@ test("Gear Up shop distance order spans the whole eligible set before the page i
   const pageReads: unknown[] = [];
   const db = {
     gearUpShop: {
-      findMany: async (args: { where: { placeId?: { in: string[] } }; take?: number }) => {
+      findMany: async (args: {
+        where: { placeId?: { in: string[] }; moderationStatus?: string };
+        take?: number;
+      }) => {
         if (!args.where.placeId) {
           return eligible.map(({ placeId, longitude }) => ({
             placeId,
             place: { latitude: decimal(36.8), longitude: decimal(longitude) },
           }));
         }
+        assert.equal(args.where.moderationStatus, "APPROVED");
         pageReads.push(args.where.placeId.in);
         return args.where.placeId.in
           .slice()
@@ -185,13 +189,14 @@ test("Gear Up product distance order uses the shop location and an offset cursor
   const reads: string[][] = [];
   const db = {
     gearUpProduct: {
-      findMany: async (args: { where: { id?: { in: string[] } } }) => {
+      findMany: async (args: { where: { id?: { in: string[] }; archivedAt?: null } }) => {
         if (!args.where.id) {
           return eligible.map(({ id, longitude }) => ({
             id,
             shop: { place: { latitude: decimal(36.8), longitude: decimal(longitude) } },
           }));
         }
+        assert.equal(args.where.archivedAt, null);
         reads.push(args.where.id.in);
         return args.where.id.in.map((id) => ({ id }));
       },
