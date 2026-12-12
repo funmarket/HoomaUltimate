@@ -1197,6 +1197,11 @@ G3 challenge rules:
 
 ## Match Card and Arena
 
+- The new sporting Arena is a separate domain from this historical Gamers Arena projection. `/gamers` is its direct entry point and opens on sporting enrollment; the global navigation button remains hidden by product direction.
+- `ArenaEnrollment` persists only explicitly consented private sport preferences and an optional private nickname. It does not establish ATHLETE identity, public Gladiator discovery, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the private nickname and sport preferences.
+- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. Arena challenge/result records need their own rules/measure snapshot; MIZAN's Tournament facts remain read-only and Tournament-owned.
+- Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
+
 - an ACCEPTED GamerChallenge is the canonical G3 Match Card; there is deliberately no `GamerMatch` table or duplicate accepted-match identity;
 - Arena is a member projection of the current User’s GamerChallenges for the selected game, not a persistence table;
 - incoming PENDING challenges expose Accept/Reject actions to the challenged User; outgoing PENDING challenges expose Cancel to the challenger;
