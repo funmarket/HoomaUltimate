@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export const placeSubmissionOriginSchema = z.enum(["OWNER", "FANHUB"]);
 
@@ -99,16 +100,6 @@ export const placeUpdateSchema = placeSuggestionBaseSchema
     menuItems: z.array(placeMenuItemSchema).max(20).optional(),
   })
   .strict();
-
-function isIanaTimeZone(value: string): boolean {
-  if (!/^[A-Za-z][A-Za-z0-9_+.-]*(?:\/[A-Za-z0-9_+.-]+)*$/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export const placePitchListingUpdateSchema = placeUpdateSchema.omit({ menuItems: true });
 

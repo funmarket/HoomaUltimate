@@ -540,6 +540,10 @@ Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive
 
 The shared Control Room review rows now show the photographs already attached to the submitted Place (external image links stored on the canonical Place, opened without a referrer), and the Gear Up queue carries the existing product-photo-limit setting (`/api/v1/admin/gear-up/settings`) as a small control, so the App Admin can change it without calling the API directly. Frontend only; no backend, schema or contract change.
 
+### Single IANA time-zone validator
+
+Five independent copies of the IANA time-zone check existed (Places, Athletes and Tournaments contracts, the frontend device-time module and the Play event prefill), two of them with the stricter named-zone shape check and three accepting any value the runtime's `Intl` accepted, including numeric-offset forms. They now all use `isIanaTimeZone` from `@hooma/contracts/time/iana-time-zone`, the strict named-zone form already used by Places and Tournaments. The frontend keeps its established `isIanaTimezone` name as a re-export so no consumer changes; the Play prefill no longer carries its own try/catch. `canonicalTimeZone` in the domain package canonicalizes a zone rather than validating it and is intentionally unchanged. The device-time guard test now forbids the Places contract specifically instead of every contracts import. Not verified: Tournament integration tests against PostgreSQL (CI), staging or device behavior. Athletes now rejects numeric-offset zone strings it previously accepted, which no client sends.
+
 ## Arena — G02 private enrollment correction
 
 - Reconciled the correction on exact live PR #729 head `12a60739` and foundation `90b912cf`.
@@ -585,3 +589,12 @@ Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive
 ## Football Tournaments T3 — result correction (backend)
 
 Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212220000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Not done: the frontend action to correct a result and show history, notifications, and a hosted migration; none is published. Status: implemented locally on `local/tournament-correction`, stacked on `local/tournaments`.
+
+### Global header popover first paint
+
+Profile and Notifications exposed the native top layer before React committed the measured
+insets. Profile could flash its menu avatar at the unanchored position while the header trigger
+stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
+`aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
+outside the top layer. The shared overlay now positions the current element before opening and
+observes its native dismissal. The bell only uses flex layout while natively open.

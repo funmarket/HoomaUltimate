@@ -105,7 +105,7 @@ export function UserNotificationControl({
     closeConversation();
   }
 
-  const { anchorRef, popoverRef, style } = useAnchoredPopover({
+  const { anchorRef, popoverRef } = useAnchoredPopover({
     open,
     onClose: dismissPanel,
     onPointerHoverOpen: () => {
@@ -461,7 +461,6 @@ export function UserNotificationControl({
           className="hooma-notification-popover"
           aria-label="Notifications"
           popover="auto"
-          style={style}
         >
           <header>
             <strong>Notifications</strong>

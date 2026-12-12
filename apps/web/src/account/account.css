@@ -383,7 +383,6 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--hooma-palette-outline);
@@ -392,6 +391,10 @@
   color: var(--hooma-palette-text);
   box-shadow: var(--app-elevate);
 }
+.hooma-notification-popover:popover-open {
+  display: flex;
+}
+
 .hooma-notification-popover > header {
   display: flex;
   align-items: center;
