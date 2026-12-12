@@ -7,6 +7,7 @@ import {
   rideLocationSearchInputSchema,
   rideContextSchema,
   rideMineQuerySchema,
+  rideOfferCompleteSchema,
   rideOfferCreateSchema,
   rideOfferUpdateSchema,
   rideParticipationRequestSchema,
@@ -274,7 +275,11 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/complete",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.completeOffer(getAuth(request).userId, String(request.params.offerId)),
+        await service.completeOffer(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          rideOfferCompleteSchema.parse(request.body ?? {}).early === true,
+        ),
       );
     }),
   );
@@ -363,6 +368,19 @@ export function createRideMemberRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       response.json(
         await service.cancelParticipation(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    "/offers/:offerId/participations/:participationId/complete",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.completeJourney(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),

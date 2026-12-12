@@ -17,6 +17,7 @@ import type {
   RideParticipationForPassenger,
   RideParticipationForPassengerList,
   RideParticipationRequestInput,
+  RideParticipationCancelReason,
   RideParticipationStatus,
   RideRequestCommunityFeed,
   RideRequestCommunityFeedItem,
@@ -142,6 +143,8 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   originLatitude: true,
   originLongitude: true,
   driverUserId: true,
+  completedAt: true,
+  endedEarlyAt: true,
   participations: {
     orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
     select: {
@@ -153,6 +156,7 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
       requestedAt: true,
       respondedAt: true,
       cancelledAt: true,
+      cancelReason: true,
       completedAt: true,
       driverConfirmedPickupAt: true,
       passengerConfirmedPickupAt: true,
@@ -221,6 +225,7 @@ const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>
   requestedAt: true,
   respondedAt: true,
   cancelledAt: true,
+  cancelReason: true,
   completedAt: true,
   driverConfirmedPickupAt: true,
   passengerConfirmedPickupAt: true,
@@ -536,10 +541,23 @@ export class PrismaRideOfferRepository
     rideOfferId: string,
     driverUserId: string,
     status: RideOfferStatus,
+    options: { readonly endedEarly?: boolean } = {},
   ): Promise<RideOfferForOwnerRecord | null> {
     return this.db.$transaction(async (tx) => {
       const current = await lockRideOffer(tx, rideOfferId);
       if (!current || current.driverUserId !== driverUserId) return null;
+
+      // A completed Offer is terminal and its outcome is stable: a repeated completion request (normal or
+      // early) changes nothing, so completedAt and endedEarlyAt are never overwritten and a normally completed
+      // ride is never turned into an early-ended one.
+      if (status === "COMPLETED" && current.status === "COMPLETED") {
+        const settled = await tx.rideOffer.findUniqueOrThrow({
+          where: { id: rideOfferId },
+          select: ownerRideOfferSelect,
+        });
+        return serializeOwnerRideOffer(settled);
+      }
+
       // Past pickup time only an Offer that still carries an accepted seat can be confirmed as departed
       // (the Worker leaves exactly those Offers open); an abandoned Offer is left to expire.
       if (status === "DEPARTED" && current.departureAt <= new Date()) {
@@ -557,29 +575,65 @@ export class PrismaRideOfferRepository
       const firstDeparture = status === "DEPARTED" && current.status !== "DEPARTED";
       await tx.rideOffer.update({
         where: { id: rideOfferId },
-        data: firstDeparture ? { status, departedAt: now } : { status },
+        data:
+          status === "COMPLETED"
+            ? {
+                status,
+                completedAt: now,
+                ...(options.endedEarly ? { endedEarlyAt: now } : {}),
+              }
+            : firstDeparture
+              ? { status, departedAt: now }
+              : { status },
         select: ownerRideOfferSelect,
       });
 
       if (status === "CANCELLED" || status === "EXPIRED") {
         await tx.rideParticipation.updateMany({
           where: { rideOfferId, status: { in: ["REQUESTED", "ACCEPTED"] } },
-          data: participationStatusData("CANCELLED", now),
+          data: participationStatusData(
+            "CANCELLED",
+            now,
+            status === "CANCELLED" ? "DRIVER" : "EXPIRED",
+          ),
         });
       } else if (status === "DEPARTED") {
+        // Pending requests are closed when the driver departs without having accepted them.
         await tx.rideParticipation.updateMany({
           where: { rideOfferId, status: "REQUESTED" },
-          data: participationStatusData("CANCELLED", now),
+          data: participationStatusData("CANCELLED", now, "DRIVER"),
         });
       } else if (status === "COMPLETED") {
         await tx.rideParticipation.updateMany({
           where: { rideOfferId, status: "REQUESTED" },
-          data: participationStatusData("CANCELLED", now),
+          data: participationStatusData("CANCELLED", now, "RIDE_ENDED"),
         });
-        await tx.rideParticipation.updateMany({
-          where: { rideOfferId, status: "ACCEPTED" },
-          data: participationStatusData("COMPLETED", now),
-        });
+        // An Offer whose departure was recorded (every Offer departed since the instant was introduced) has
+        // pickup confirmations to read: boarded seats complete and the rest close as RIDE_ENDED. A historical
+        // Offer without a recorded departure has no boarding evidence at all, so its accepted seats complete
+        // exactly as before; nothing is inferred and nothing is cancelled on missing evidence. Seats that
+        // already completed their own journey are no longer ACCEPTED and are left untouched.
+        const boarded: Prisma.RideParticipationWhereInput = {
+          OR: [
+            { driverConfirmedPickupAt: { not: null } },
+            { passengerConfirmedPickupAt: { not: null } },
+          ],
+        };
+        if (current.departedAt) {
+          await tx.rideParticipation.updateMany({
+            where: { rideOfferId, status: "ACCEPTED", ...boarded },
+            data: participationStatusData("COMPLETED", now),
+          });
+          await tx.rideParticipation.updateMany({
+            where: { rideOfferId, status: "ACCEPTED" },
+            data: participationStatusData("CANCELLED", now, "RIDE_ENDED"),
+          });
+        } else {
+          await tx.rideParticipation.updateMany({
+            where: { rideOfferId, status: "ACCEPTED" },
+            data: participationStatusData("COMPLETED", now),
+          });
+        }
       }
 
       const final = await tx.rideOffer.findUniqueOrThrow({
@@ -625,6 +679,7 @@ export class PrismaRideOfferRepository
             requestedAt: new Date(),
             respondedAt: null,
             cancelledAt: null,
+            cancelReason: null,
             completedAt: null,
             driverConfirmedPickupAt: null,
             passengerConfirmedPickupAt: null,
@@ -702,6 +757,23 @@ export class PrismaRideOfferRepository
       const actorIsPassenger = participation.passengerUserId === input.actorUserId;
       if (!canActorUpdateParticipation(input.status, actorIsDriver, actorIsPassenger)) return null;
 
+      // A passenger's own journey completion is idempotent: a retry returns the settled seat unchanged.
+      if (input.status === "COMPLETED" && participation.status === "COMPLETED") {
+        return serializeRideParticipation(participation);
+      }
+
+      // Either pickup confirmation means the passenger is on board.
+      const boarded =
+        participation.driverConfirmedPickupAt !== null ||
+        participation.passengerConfirmedPickupAt !== null;
+      const underway =
+        offer.status === "DEPARTED" && participation.status === "ACCEPTED" && boarded;
+      // Ending a journey needs a boarded seat on a departed ride. After departure a boarded passenger ends
+      // their journey instead of cancelling it; before departure a seat can still be cancelled, even if
+      // pickup was already confirmed. The driver may still remove a seat.
+      if (input.status === "COMPLETED" && !underway) return null;
+      if (input.status === "CANCELLED" && actorIsPassenger && underway) return null;
+
       // A driver ending a REQUESTED seat is a rejection, whichever endpoint was used: only a passenger's own
       // cancel, or the driver removing an accepted seat, leaves a seat that may be requested again.
       const targetStatus: RideParticipationStatus =
@@ -719,7 +791,11 @@ export class PrismaRideOfferRepository
       const now = new Date();
       const updated = await tx.rideParticipation.update({
         where: { id: participation.id },
-        data: participationStatusData(targetStatus, now),
+        data: participationStatusData(
+          targetStatus,
+          now,
+          targetStatus === "CANCELLED" ? (actorIsDriver ? "DRIVER" : "PASSENGER") : null,
+        ),
         select: rideParticipationSelect,
       });
 
@@ -1401,6 +1477,8 @@ function serializeOwnerRideOffer(row: OwnerRideOfferRow): RideOfferForOwnerRecor
     originPlaceId: row.originPlaceId,
     originEventId: row.originEventId,
     driverUserId: row.driverUserId,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    endedEarlyAt: row.endedEarlyAt?.toISOString() ?? null,
     participations: row.participations.map(serializeRideParticipation),
   };
 }
@@ -1492,6 +1570,7 @@ function serializeRideParticipation(row: RideParticipationRow): RideParticipatio
     requestedAt: row.requestedAt.toISOString(),
     respondedAt: row.respondedAt?.toISOString() ?? null,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
+    cancelReason: row.cancelReason,
     completedAt: row.completedAt?.toISOString() ?? null,
     driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
     passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
@@ -1644,6 +1723,7 @@ async function lockRideOffer(
   readonly status: RideOfferStatus;
   readonly totalSeats: number;
   readonly departureAt: Date;
+  readonly departedAt: Date | null;
 } | null> {
   const rows = await tx.$queryRaw<
     Array<{
@@ -1652,9 +1732,10 @@ async function lockRideOffer(
       status: RideOfferStatus;
       totalSeats: number;
       departureAt: Date;
+      departedAt: Date | null;
     }>
   >(
-    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "totalSeats" AS "totalSeats", "departureAt" AS "departureAt" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "driverUserId" AS "driverUserId", status, "totalSeats" AS "totalSeats", "departureAt" AS "departureAt", "departedAt" AS "departedAt" FROM "RideOffer" WHERE id = ${rideOfferId} FOR UPDATE`,
   );
 
   return rows[0] ?? null;
@@ -1727,23 +1808,28 @@ function canActorUpdateParticipation(
   actorIsDriver: boolean,
   actorIsPassenger: boolean,
 ): boolean {
-  if (status === "ACCEPTED" || status === "REJECTED" || status === "COMPLETED") {
-    return actorIsDriver;
-  }
+  if (status === "ACCEPTED" || status === "REJECTED") return actorIsDriver;
+
+  // A boarded passenger ends their own journey; the driver completes seats only by ending the ride.
+  if (status === "COMPLETED") return actorIsPassenger;
 
   if (status === "CANCELLED") return actorIsDriver || actorIsPassenger;
 
   return false;
 }
 
-function participationStatusData(status: RideParticipationStatus, now: Date) {
+function participationStatusData(
+  status: RideParticipationStatus,
+  now: Date,
+  cancelReason: RideParticipationCancelReason | null = null,
+) {
   if (status === "ACCEPTED") {
-    return { status, respondedAt: now, cancelledAt: null, completedAt: null };
+    return { status, respondedAt: now, cancelledAt: null, cancelReason: null, completedAt: null };
   }
 
   if (status === "REJECTED") return { status, respondedAt: now };
 
-  if (status === "CANCELLED") return { status, cancelledAt: now };
+  if (status === "CANCELLED") return { status, cancelledAt: now, cancelReason };
 
   if (status === "COMPLETED") return { status, completedAt: now };
 

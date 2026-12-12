@@ -68,7 +68,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   assert.equal(participationUpdates.length, 3);
   assert.deepEqual(participationUpdates[0], {
     where: { rideOfferId: "due-open", status: { in: ["REQUESTED", "ACCEPTED"] } },
-    data: { status: "CANCELLED", cancelledAt: now },
+    data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
   });
   // Pending requests on Offers kept open by an accepted seat are closed, accepted seats are not touched.
   assert.deepEqual(participationUpdates[2], {
@@ -80,7 +80,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
         participations: { some: { status: "ACCEPTED" } },
       },
     },
-    data: { status: "CANCELLED", cancelledAt: now },
+    data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
   });
   // OPEN Requests expire on their own status, so a response accepted at that moment (which makes the
   // Request MATCHED) is never expired under the owner. A MATCHED Request expires too, except one whose

@@ -353,7 +353,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   async function setParticipationStatus(
     participation: RideParticipation,
-    action: "accept" | "reject" | "cancel" | "pickup" | "clear-pickup",
+    action: "accept" | "reject" | "cancel" | "pickup" | "clear-pickup" | "complete",
   ) {
     if (
       action === "accept" &&
@@ -372,13 +372,16 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       if (action === "cancel") await api.cancelParticipation(offerId, participation.id);
       if (action === "pickup") await api.confirmPickup(offerId, participation.id);
       if (action === "clear-pickup") await api.clearPickup(offerId, participation.id);
+      if (action === "complete") await api.completeJourney(offerId, participation.id);
       setRefreshToken((value) => value + 1);
       setNotice(
         action === "pickup"
           ? "Pickup confirmed."
           : action === "clear-pickup"
             ? "Pickup confirmation removed."
-            : `Participation ${action === "accept" ? "accepted" : action === "reject" ? "rejected" : "cancelled"}.`,
+            : action === "complete"
+              ? "Your journey has ended."
+              : `Participation ${action === "accept" ? "accepted" : action === "reject" ? "rejected" : "cancelled"}.`,
       );
     } catch (reason) {
       setMemberError(protectedError(reason, "Unable to update participation"));
@@ -459,11 +462,11 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     }
   }
 
-  async function changeOfferStatus(action: "depart" | "complete") {
+  async function changeOfferStatus(action: "depart" | "complete" | "end-early") {
     if (
       !offer ||
       (action === "depart" && !driverCanActOnOpenOffer) ||
-      (action === "complete" && (!ownerOffer || offer.status !== "DEPARTED"))
+      (action !== "depart" && (!ownerOffer || offer.status !== "DEPARTED"))
     )
       return;
     setBusy(true);
@@ -471,9 +474,15 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     setNotice("");
     try {
       if (action === "depart") await api.departOffer(offerId);
-      else await api.completeOffer(offerId);
+      else await api.completeOffer(offerId, { early: action === "end-early" });
       setRefreshToken((value) => value + 1);
-      setNotice(action === "depart" ? "Departure confirmed." : "Ride marked completed.");
+      setNotice(
+        action === "depart"
+          ? "Departure confirmed."
+          : action === "end-early"
+            ? "Ride ended early."
+            : "Ride marked completed.",
+      );
     } catch (reason) {
       setMemberError(protectedError(reason, "Unable to update Ride status"));
     } finally {
@@ -633,14 +642,27 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                 </button>
               </div>
             ) : offer.status === "DEPARTED" ? (
-              <button
-                className="ride-button ride-button--primary"
-                type="button"
-                disabled={busy}
-                onClick={() => void changeOfferStatus("complete")}
-              >
-                Mark Ride completed
-              </button>
+              <div className="ride-actions">
+                <button
+                  className="ride-button ride-button--primary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void changeOfferStatus("complete")}
+                >
+                  Mark Ride completed
+                </button>
+                <button
+                  className="ride-button"
+                  type="button"
+                  disabled={busy}
+                  data-light-action="danger"
+                  onClick={() => void changeOfferStatus("end-early")}
+                >
+                  End ride early
+                </button>
+              </div>
+            ) : offer.status === "COMPLETED" && ownerOffer.endedEarlyAt ? (
+              <p className="ride-state">This ride was ended early.</p>
             ) : null}
             <div className="ride-participations">
               <h3>Participation requests</h3>
@@ -805,8 +827,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             departureAt={offer.departureAt}
             meetingPoint={passengerMeetingPoint}
             myParticipation={myParticipation}
+            rideDeparted={offer.status === "DEPARTED"}
             onRequestSeat={requestSeat}
             onCancel={(participation) => void setParticipationStatus(participation, "cancel")}
+            onEndJourney={(participation) => void setParticipationStatus(participation, "complete")}
             onPickup={(participation) =>
               void setParticipationStatus(
                 participation,
@@ -840,8 +864,10 @@ function PassengerParticipationPanel({
   departureAt,
   meetingPoint,
   myParticipation,
+  rideDeparted,
   onRequestSeat,
   onCancel,
+  onEndJourney,
   onPickup,
   seatCount,
   setSeatCount,
@@ -853,8 +879,10 @@ function PassengerParticipationPanel({
   readonly departureAt: string;
   readonly meetingPoint: RideMeetingPoint | null;
   readonly myParticipation: RideParticipation | null;
+  readonly rideDeparted: boolean;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
   readonly onCancel: (participation: RideParticipation) => void;
+  readonly onEndJourney: (participation: RideParticipation) => void;
   readonly onPickup: (participation: RideParticipation) => void;
   readonly seatCount: string;
   readonly setSeatCount: (value: string) => void;
@@ -874,14 +902,29 @@ function PassengerParticipationPanel({
           This status is restored from your signed-in Ride participation.
         </p>
         {["REQUESTED", "ACCEPTED"].includes(myParticipation.status) ? (
-          <button
-            className="ride-button"
-            type="button"
-            disabled={busy}
-            onClick={() => onCancel(myParticipation)}
-          >
-            Cancel
-          </button>
+          // After departure a boarded passenger ends their journey instead of cancelling it.
+          myParticipation.status === "ACCEPTED" &&
+          rideDeparted &&
+          (myParticipation.driverConfirmedPickupAt ||
+            myParticipation.passengerConfirmedPickupAt) ? (
+            <button
+              className="ride-button ride-button--primary"
+              type="button"
+              disabled={busy}
+              onClick={() => onEndJourney(myParticipation)}
+            >
+              End my journey
+            </button>
+          ) : (
+            <button
+              className="ride-button"
+              type="button"
+              disabled={busy}
+              onClick={() => onCancel(myParticipation)}
+            >
+              Cancel
+            </button>
+          )
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (
           <button

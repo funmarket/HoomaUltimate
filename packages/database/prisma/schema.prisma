@@ -275,6 +275,16 @@ enum RideParticipationStatus {
   COMPLETED
 }
 
+/// Why a participation ended as CANCELLED. Neutral provenance, never a fault judgement: RIDE_ENDED is the
+/// closure of a seat that had no recorded boarding when the driver ended the ride. NULL means the cause was
+/// never recorded (history before this column) and is not inferred.
+enum RideParticipationCancelReason {
+  PASSENGER
+  DRIVER
+  RIDE_ENDED
+  EXPIRED
+}
+
 /// A driver's response to a published Ride Request. The Request owner selects at most one.
 enum RideRequestResponseStatus {
   OFFERED
@@ -1379,6 +1389,12 @@ model RideOffer {
   // and never overwritten; null for Offers that never departed and for Offers that departed before the
   // column existed (the true instant is unknown and is not reconstructed).
   departedAt             DateTime?
+  // Instant the Offer reached COMPLETED. Written once and never overwritten; null for Offers that are not
+  // completed and for Offers completed before the column existed (the true instant is unknown).
+  completedAt            DateTime?
+  // Set only by the explicit "End ride early" action, in the same write as completedAt. It is never inferred
+  // from unboarded seats and never applied to an Offer that already completed normally.
+  endedEarlyAt           DateTime?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
   driver                 User                    @relation("RideOfferDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
@@ -1518,6 +1534,7 @@ model RideParticipation {
   requestedAt     DateTime                @default(now())
   respondedAt     DateTime?
   cancelledAt     DateTime?
+  cancelReason    RideParticipationCancelReason?
   completedAt     DateTime?
   // Pickup confirmations: each party owns exactly one. Written once, cleared only by its own party while the
   // participation is live. Either one means the passenger is on board; reliability credit needs the driver's.

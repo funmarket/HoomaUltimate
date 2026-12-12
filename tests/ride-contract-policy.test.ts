@@ -36,6 +36,8 @@ test("Ride owner contract preserves the custom destination location for editing"
   const owner = {
     ...validPublicOffer(),
     driverUserId: "driver-1",
+    completedAt: null,
+    endedEarlyAt: null,
     participations: [],
     customDestinationLocation: { latitude: 36.8, longitude: 10.2 },
     originLocation: { label: "North entrance", latitude: 36.8, longitude: 10.2 },
