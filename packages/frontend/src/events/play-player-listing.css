@@ -590,23 +590,6 @@ button.play-player-card__profile-link {
   font-size: 0.95rem;
 }
 
-.play-mine-games {
-  display: grid;
-  gap: 8px;
-}
-
-.play-mine-game {
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
-  text-decoration: none;
-}
-
-.play-mine-game span,
 .play-mine-empty {
   color: var(--app-text-secondary, #c8c3b8);
   font-size: 13px;

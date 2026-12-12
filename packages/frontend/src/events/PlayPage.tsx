@@ -876,16 +876,15 @@ export function PlayPage({
                 </div>
                 <h3 className="play-mine-heading">Your games</h3>
                 {managedEvents.length ? (
-                  <div className="play-mine-games">
+                  <div className="play-match-list">
                     {managedEvents.map((managedEvent) => (
-                      <a
-                        className="play-mine-game"
-                        href={`/events/${managedEvent.id}`}
+                      <PickupMatchCard
                         key={managedEvent.id}
-                      >
-                        <strong>{managedEvent.title}</strong>
-                        <span>{formatDate(managedEvent.startsAt)} · Organizer</span>
-                      </a>
+                        title={managedEvent.title}
+                        dateLabel={formatDate(managedEvent.startsAt)}
+                        format="Organizer"
+                        href={`/events/${managedEvent.id}`}
+                      />
                     ))}
                   </div>
                 ) : (
