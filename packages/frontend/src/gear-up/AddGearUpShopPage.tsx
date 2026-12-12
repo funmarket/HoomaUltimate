@@ -225,7 +225,7 @@ export function AddGearUpShopPage() {
 
       <fieldset className="gear-up-filter-group">
         <legend>What does this Store offer?</legend>
-        <div className="gear-up-filter-row">
+        <div className="gear-up-filter-row gear-up-add-store__offers">
           {OFFER_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -235,6 +235,7 @@ export function AddGearUpShopPage() {
               onClick={() => toggleOffer(option.value)}
             >
               {option.label}
+              {offerTypes.includes(option.value) ? <span aria-hidden="true"> ✓</span> : null}
             </button>
           ))}
         </div>
@@ -313,8 +314,7 @@ export function AddGearUpShopPage() {
 
       <div className="hooma-lane--content">
         <header className="gear-up-hero">
-          <p className="gear-up-hero__eyebrow">ADD STORE</p>
-          <h1 className="gear-up-page__title">Add a Store to Gear Up.</h1>
+          <h1 className="gear-up-page__title">Add a Gear Up Store</h1>
           <p className="gear-up-hero__description">
             Keep one canonical HOOMA Place while adding the Store details Gear Up needs.
           </p>

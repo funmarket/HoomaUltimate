@@ -76,6 +76,37 @@
   gap: 8px;
 }
 
+.gear-up-filter-row.gear-up-add-store__offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gear-up-add-store__offers .gear-up-chip {
+  width: 100%;
+  min-height: var(--hooma-ui-control-min-height);
+  justify-content: center;
+}
+
+/* Long option lists scroll sideways on phones instead of stacking into a wall of chips. */
+@media (max-width: 760px) {
+  .gear-up-add-store .gear-up-filter-group {
+    min-width: 0;
+  }
+
+  .gear-up-add-store .gear-up-filter-rail,
+  .gear-up-add-store__category-grid {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+  }
+
+  .gear-up-add-store .gear-up-chip {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+}
+
 .gear-up-add-store__note {
   margin: 0;
   max-width: 68ch;
