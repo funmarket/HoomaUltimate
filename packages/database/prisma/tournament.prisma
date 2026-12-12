@@ -1,0 +1,87 @@
+// Football Tournaments: one Tournament-owned domain. Teams are referenced only by id (Teams owns the team);
+// results are authoritative here and the bracket is derived from them.
+
+enum TournamentStatus {
+  REGISTRATION_OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentEntryStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model Tournament {
+  id              String            @id @default(cuid())
+  organizerUserId String
+  name            String
+  description     String?
+  format          FootballFormat
+  maxTeams        Int
+  // Venue-local scheduling zone, chosen by the organizer; there is no implicit country default.
+  timezone        String
+  status          TournamentStatus  @default(REGISTRATION_OPEN)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  championEntryId String?           @unique
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  organizer       User              @relation("TournamentOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
+  entries         TournamentEntry[] @relation("TournamentEntries")
+  champion        TournamentEntry?  @relation("TournamentChampion", fields: [championEntryId], references: [id], onDelete: SetNull)
+  matches         TournamentMatch[]
+
+  @@index([status, createdAt])
+  @@index([organizerUserId, createdAt])
+}
+
+model TournamentEntry {
+  id                 String                @id @default(cuid())
+  tournamentId       String
+  teamId             String
+  registeredByUserId String
+  status             TournamentEntryStatus @default(PENDING)
+  // Bracket seed, assigned when the tournament starts (1 = top seed).
+  seed               Int?
+  createdAt          DateTime              @default(now())
+  decidedAt          DateTime?
+  tournament         Tournament            @relation("TournamentEntries", fields: [tournamentId], references: [id], onDelete: Cascade)
+  team               Team                  @relation("TournamentEntryTeam", fields: [teamId], references: [id], onDelete: Restrict)
+  registeredBy       User                  @relation("TournamentEntryRegistrant", fields: [registeredByUserId], references: [id], onDelete: Restrict)
+  championOf         Tournament?           @relation("TournamentChampion")
+  homeMatches        TournamentMatch[]     @relation("TournamentMatchHome")
+  awayMatches        TournamentMatch[]     @relation("TournamentMatchAway")
+  wonMatches         TournamentMatch[]     @relation("TournamentMatchWinner")
+
+  @@unique([tournamentId, teamId])
+  @@index([tournamentId, status, createdAt])
+  @@index([teamId])
+}
+
+// A single-elimination slot. Round 1 is the first round; slots are filled by the start seeding and then by winners.
+model TournamentMatch {
+  id            String           @id @default(cuid())
+  tournamentId  String
+  round         Int
+  position      Int
+  homeEntryId   String?
+  awayEntryId   String?
+  scheduledAt   DateTime?
+  venueLabel    String?
+  homeScore     Int?
+  awayScore     Int?
+  homePenalties Int?
+  awayPenalties Int?
+  winnerEntryId String?
+  completedAt   DateTime?
+  tournament    Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  home          TournamentEntry? @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
+  away          TournamentEntry? @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
+  winner        TournamentEntry? @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
+
+  @@unique([tournamentId, round, position])
+}

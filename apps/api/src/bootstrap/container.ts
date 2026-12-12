@@ -125,6 +125,8 @@ import { PrismaAuditWriter } from "../modules/audit/infrastructure/prisma-audit-
 import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-reader.js";
 import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
 import { GamerService } from "../modules/gamers/application/gamer.service.js";
+import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
+import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { PrismaGamerChallengeRepository } from "../modules/gamers/infrastructure/prisma-gamer-challenge.repository.js";
 import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructure/prisma-gamer-eligibility.repository.js";
 import { PrismaGamerGameRepository } from "../modules/gamers/infrastructure/prisma-gamer-game.repository.js";
@@ -566,6 +568,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     platformAdminService,
   );
+  const tournamentService = new TournamentService(
+    new PrismaTournamentRepository(database),
+    teamService,
+  );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(
     playRepository,
@@ -806,6 +812,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     watchMatchLogoService,
     gamerService,
     gamerMatchService,
+    tournamentService,
     playService,
     requestService,
     requestMediaService,

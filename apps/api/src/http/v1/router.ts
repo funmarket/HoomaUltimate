@@ -29,6 +29,7 @@ import { createTeamGameMatchWhistleRouter } from "../../modules/teams/http/team-
 import { createTeamGameTacticsRouter } from "../../modules/teams/http/team-game-tactics.routes.js";
 import { createEventShareMemberRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
+import { createTournamentMemberRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
@@ -173,6 +174,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/gamers",
     createGamerMemberRouter(container.gamerService, container.gamerMatchService),
   );
+  router.use("/tournaments", createTournamentMemberRouter(container.tournamentService));
   router.use("/play", createPlayMemberRouter(container.playService));
   router.use(
     "/requests",

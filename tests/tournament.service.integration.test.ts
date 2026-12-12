@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getDatabaseClient } from "@hooma/database";
+import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
+import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
+
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Tournament tests");
+
+const db = getDatabaseClient();
+
+async function fixture(teamCount: number, maxTeams = 8) {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const organizer = await db.user.create({ data: {} });
+  const outsider = await db.user.create({ data: {} });
+  const managers = await Promise.all(
+    teamCount ? Array.from({ length: teamCount }, () => db.user.create({ data: {} })) : [],
+  );
+  const teams = await Promise.all(
+    managers.map((manager, index) =>
+      db.team.create({
+        data: {
+          slug: `tour-${suffix}-${index}`,
+          name: `Team ${index + 1}`,
+          createdByUserId: manager.id,
+        },
+      }),
+    ),
+  );
+  const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]?.id as string]));
+  const service = new TournamentService(new PrismaTournamentRepository(db), {
+    canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
+    publicIdentities: async (teamIds) =>
+      teams
+        .filter((team) => teamIds.includes(team.id))
+        .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
+  });
+  const tournament = await service.create(organizer.id, {
+    name: `Cup ${suffix}`,
+    format: "FIVE_V_FIVE",
+    maxTeams,
+    timezone: "Africa/Tunis",
+  });
+  return {
+    service,
+    organizer,
+    outsider,
+    managers,
+    teams,
+    tournament,
+    async cleanup() {
+      await db.tournament.delete({ where: { id: tournament.id } });
+      await db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } });
+      await db.user.deleteMany({
+        where: { id: { in: [organizer.id, outsider.id, ...managers.map((m) => m.id)] } },
+      });
+    },
+  };
+}
+
+test("Registration is manager-only and organizer-decided; capacity and privacy hold", async () => {
+  const f = await fixture(3, 2);
+  try {
+    const [t1, t2, t3] = f.teams as [
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+    ];
+    await assert.rejects(f.service.register(f.outsider.id, f.tournament.id, t1.id), {
+      code: "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+    });
+    const e1 = await f.service.register(f.managers[0]!.id, f.tournament.id, t1.id);
+    assert.equal(e1.status, "PENDING");
+    assert.equal((await f.service.register(f.managers[0]!.id, f.tournament.id, t1.id)).id, e1.id);
+    const e2 = await f.service.register(f.managers[1]!.id, f.tournament.id, t2.id);
+    const e3 = await f.service.register(f.managers[2]!.id, f.tournament.id, t3.id);
+
+    await assert.rejects(f.service.decide(f.managers[0]!.id, f.tournament.id, e1.id, "ACCEPTED"), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    await f.service.decide(f.organizer.id, f.tournament.id, e1.id, "ACCEPTED");
+    await f.service.decide(f.organizer.id, f.tournament.id, e2.id, "ACCEPTED");
+    await assert.rejects(f.service.decide(f.organizer.id, f.tournament.id, e3.id, "ACCEPTED"), {
+      code: "TOURNAMENT_FULL",
+    });
+    await f.service.decide(f.organizer.id, f.tournament.id, e3.id, "REJECTED");
+
+    // Public view: accepted entries only. The rejected team's manager sees their own entry; the organizer sees all.
+    assert.equal((await f.service.detail(f.outsider.id, f.tournament.id)).entries.length, 2);
+    assert.equal((await f.service.detail(f.managers[2]!.id, f.tournament.id)).entries.length, 3);
+    const organizerView = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(organizerView.isOrganizer, true);
+    assert.equal(organizerView.acceptedTeams, 2);
+    await assert.rejects(f.service.register(f.managers[2]!.id, f.tournament.id, t3.id), {
+      code: "TOURNAMENT_ENTRY_EXISTS",
+    });
+
+    // A withdrawn entry may re-enter while registration is open.
+    await f.service.withdraw(f.managers[1]!.id, f.tournament.id, e2.id);
+    assert.equal(
+      (await f.service.register(f.managers[1]!.id, f.tournament.id, t2.id)).status,
+      "PENDING",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Start seeds a bracket, results advance winners, and the final names the champion", async () => {
+  const f = await fixture(3);
+  try {
+    const entries = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      entries.push(entry);
+    }
+    await assert.rejects(f.service.start(f.organizer.id, f.tournament.id, {}), {
+      code: "TOURNAMENT_PENDING_ENTRIES",
+    });
+    for (const entry of entries)
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    await assert.rejects(
+      f.service.start(f.organizer.id, f.tournament.id, { seedOrder: [entries[0]!.id] }),
+      { code: "TOURNAMENT_SEED_ORDER_INVALID" },
+    );
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {
+      seedOrder: [entries[2]!.id, entries[0]!.id, entries[1]!.id],
+    });
+    assert.equal(started.status, "IN_PROGRESS");
+    // Three teams: four slots, one bye for the top seed; two matches in round one-to-final = 3 matches.
+    assert.equal(started.matches.length, 3);
+    const semi = started.matches.find((m) => m.round === 1 && m.homeEntryId && m.awayEntryId)!;
+    const final = started.matches.find((m) => m.round === 2)!;
+    assert.equal(final.homeEntryId, entries[2]!.id, "the top seed's bye is already in the final");
+    await assert.rejects(
+      f.service.recordResult(f.organizer.id, f.tournament.id, final.id, {
+        homeScore: 1,
+        awayScore: 0,
+      }),
+      {
+        code: "TOURNAMENT_MATCH_NOT_READY",
+      },
+    );
+    await assert.rejects(
+      f.service.recordResult(f.managers[0]!.id, f.tournament.id, semi.id, {
+        homeScore: 1,
+        awayScore: 0,
+      }),
+      { code: "TOURNAMENT_FORBIDDEN" },
+    );
+    await assert.rejects(
+      f.service.recordResult(f.organizer.id, f.tournament.id, semi.id, {
+        homeScore: 2,
+        awayScore: 2,
+      }),
+      { code: "TOURNAMENT_RESULT_INVALID" },
+    );
+    const scheduled = await f.service.schedule(f.organizer.id, f.tournament.id, semi.id, {
+      scheduledAt: "2027-03-01T18:00:00.000Z",
+      venueLabel: "Field 2",
+    });
+    assert.equal(scheduled.venueLabel, "Field 2");
+
+    const done = await f.service.recordResult(f.organizer.id, f.tournament.id, semi.id, {
+      homeScore: 2,
+      awayScore: 2,
+      homePenalties: 5,
+      awayPenalties: 4,
+    });
+    assert.equal(done.winnerEntryId, semi.homeEntryId);
+    // Idempotent repeat; a different result is never accepted over a recorded one.
+    assert.equal(
+      (
+        await f.service.recordResult(f.organizer.id, f.tournament.id, semi.id, {
+          homeScore: 2,
+          awayScore: 2,
+          homePenalties: 5,
+          awayPenalties: 4,
+        })
+      ).id,
+      semi.id,
+    );
+    await assert.rejects(
+      f.service.recordResult(f.organizer.id, f.tournament.id, semi.id, {
+        homeScore: 3,
+        awayScore: 0,
+      }),
+      { code: "TOURNAMENT_MATCH_RESULT_RECORDED" },
+    );
+    await assert.rejects(
+      f.service.schedule(f.organizer.id, f.tournament.id, semi.id, { venueLabel: "x" }),
+      {
+        code: "TOURNAMENT_MATCH_RESULT_RECORDED",
+      },
+    );
+    await assert.rejects(f.service.withdraw(f.organizer.id, f.tournament.id, entries[0]!.id), {
+      code: "TOURNAMENT_NOT_OPEN",
+    });
+
+    const readyFinal = (await f.service.detail(f.organizer.id, f.tournament.id)).matches.find(
+      (m) => m.round === 2,
+    )!;
+    assert.ok(readyFinal.homeEntryId && readyFinal.awayEntryId);
+    await f.service.recordResult(f.organizer.id, f.tournament.id, final.id, {
+      homeScore: 0,
+      awayScore: 1,
+    });
+    const finished = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(finished.status, "COMPLETED");
+    assert.equal(finished.championEntryId, readyFinal.awayEntryId);
+    await assert.rejects(f.service.cancel(f.organizer.id, f.tournament.id), {
+      code: "TOURNAMENT_NOT_CANCELLABLE",
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("The organizer can cancel an open tournament and cancelling is idempotent", async () => {
+  const f = await fixture(0);
+  try {
+    await assert.rejects(f.service.cancel(f.outsider.id, f.tournament.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    await f.service.cancel(f.organizer.id, f.tournament.id);
+    await f.service.cancel(f.organizer.id, f.tournament.id);
+    assert.equal((await f.service.detail(f.outsider.id, f.tournament.id)).status, "CANCELLED");
+    await assert.rejects(f.service.start(f.organizer.id, f.tournament.id, {}), {
+      code: "TOURNAMENT_NOT_OPEN",
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
