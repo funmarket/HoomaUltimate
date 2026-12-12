@@ -322,6 +322,17 @@ test("bell reports the server unread total and the panel is a viewport-placed to
   const originalFetch = globalThis.fetch;
   let unreadCount = 5;
 
+  const openings: string[][] = [];
+  const htmlProto = dom.window.HTMLElement.prototype as unknown as {
+    showPopover: () => void;
+  };
+  const showPopover = htmlProto.showPopover;
+  htmlProto.showPopover = function (this: HTMLElement) {
+    openings.push([this.style.left, this.style.top, this.style.width]);
+    showPopover.call(this);
+  };
+  Object.defineProperty(dom.window, "innerWidth", { value: 390 });
+
   try {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
@@ -360,7 +371,11 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     await waitFor(() =>
       assert.ok(view.getByRole("button", { name: /Notifications, 5 unread/i })),
     );
-    fireEvent.click(view.getByRole("button", { name: /Notifications, 5 unread/i }));
+    const trigger = view.getByRole("button", { name: /Notifications, 5 unread/i });
+    const anchor = trigger.parentElement!;
+    anchor.getBoundingClientRect = () => new dom.window.DOMRect(274, 7, 44, 44);
+    fireEvent.click(trigger);
+    assert.deepEqual(openings, [["12px", "59px", "360px"]]);
 
     const panel = document.querySelector(".hooma-notification-popover");
     assert.ok(panel);
@@ -369,6 +384,20 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       assert.ok((panel as HTMLElement).style.maxHeight.length > 0),
     );
     assert.ok(Number.parseFloat((panel as HTMLElement).style.left) >= 0);
+
+    // Native Escape, light dismiss and opening another auto popover close before toggle fires.
+    const closed = new dom.window.Event("toggle");
+    Object.defineProperty(closed, "newState", { value: "closed" });
+    (panel as HTMLElement).hidePopover();
+    fireEvent(panel, closed);
+    assert.equal(trigger.getAttribute("aria-expanded"), "false");
+    assert.equal(document.querySelector(".hooma-notification-popover"), null);
+
+    fireEvent.click(trigger);
+    assert.deepEqual(openings, [
+      ["12px", "59px", "360px"],
+      ["12px", "59px", "360px"],
+    ]);
 
     fireEvent.click(view.getByRole("button", { name: /Yellow card warning/i }));
     await waitFor(() =>
