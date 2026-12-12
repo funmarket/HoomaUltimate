@@ -184,11 +184,7 @@ export function HoomaAccountHeader({
 }: HoomaAccountHeaderProps) {
   const { t } = useHoomaTranslation("common");
   const [open, setOpen] = useState(false);
-  const {
-    anchorRef,
-    popoverRef: menuRef,
-    style: menuStyle,
-  } = useAnchoredPopover({
+  const { anchorRef, popoverRef: menuRef } = useAnchoredPopover({
     open,
     revision: user,
     onClose: () => setOpen(false),
@@ -248,7 +244,6 @@ export function HoomaAccountHeader({
           className="hooma-account-menu"
           aria-label={t("account.menuLabel")}
           popover="auto"
-          style={menuStyle}
         >
           <button
             type="button"

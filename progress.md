@@ -588,3 +588,12 @@ the current Arena and Gamers tabs. The standalone cleanup is superseded.
 ### Events: no country default for the time zone (F4)
 
 `eventCreateSchema.timezone` silently defaulted to `Africa/Tunis` when a client omitted it, and two frontend fallbacks did the same when the device reported no zone. The create and update contracts now require an explicit, valid IANA time zone (the shared `isIanaTimeZone` primitive), and the Watch event form and the Play event prefill fall back to the shared `deviceTimezone()` (UTC when the runtime reports none) instead of a country zone. Every typed client already sent a zone, so no consumer changes. Not changed, because it needs its own reviewed migration and is not authorized: the `Event.timezone` database default of `Africa/Tunis` remains as a last-resort column default that no application path now relies on. Observation: the same schema still defaults `currency` to `TND`; it is inert while the entry fee defaults to zero and is recorded for the Events-owned currency decision rather than changed here. Not verified: PostgreSQL integration tests (CI), staging or device behavior.
+
+### Global header popover first paint
+
+Profile and Notifications exposed the native top layer before React committed the measured
+insets. Profile could flash its menu avatar at the unanchored position while the header trigger
+stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
+`aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
+outside the top layer. The shared overlay now positions the current element before opening and
+observes its native dismissal. The bell only uses flex layout while natively open.
