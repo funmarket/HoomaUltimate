@@ -547,13 +547,16 @@ export class PrismaRideOfferRepository
 
       assertRideOfferStatusTransition(current.status, status);
 
+      const now = new Date();
+      // The actual first departure is recorded once. A repeated DEPARTED request (the transition table
+      // accepts from === to) must not move the instant, and a historical Offer keeps its unknown null.
+      const firstDeparture = status === "DEPARTED" && current.status !== "DEPARTED";
       await tx.rideOffer.update({
         where: { id: rideOfferId },
-        data: { status },
+        data: firstDeparture ? { status, departedAt: now } : { status },
         select: ownerRideOfferSelect,
       });
 
-      const now = new Date();
       if (status === "CANCELLED" || status === "EXPIRED") {
         await tx.rideParticipation.updateMany({
           where: { rideOfferId, status: { in: ["REQUESTED", "ACCEPTED"] } },

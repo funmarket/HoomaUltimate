@@ -1375,6 +1375,10 @@ model RideOffer {
   vehicleYear            Int?
   note                   String?
   status                 RideOfferStatus         @default(OPEN)
+  // Instant the driver first confirmed departure. Written once with the OPEN/FULL -> DEPARTED transition
+  // and never overwritten; null for Offers that never departed and for Offers that departed before the
+  // column existed (the true instant is unknown and is not reconstructed).
+  departedAt             DateTime?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
   driver                 User                    @relation("RideOfferDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
