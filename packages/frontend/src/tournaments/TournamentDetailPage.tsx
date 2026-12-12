@@ -31,12 +31,10 @@ function MatchCard({
     scores: [number, number, number | null, number | null],
   ) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [when, setWhen] = useState(
-    match.scheduledAt
-      ? `${new Date(match.scheduledAt).toLocaleDateString("en-CA", { timeZone: tournament.timezone })}T${pitchCalendarClockInput(match.scheduledAt, tournament.timezone)}`
-      : "",
-  );
+  const savedWhen = match.scheduledAt
+    ? `${new Date(match.scheduledAt).toLocaleDateString("en-CA", { timeZone: tournament.timezone })}T${pitchCalendarClockInput(match.scheduledAt, tournament.timezone)}`
+    : "";
+  const [when, setWhen] = useState(savedWhen);
   const [venue, setVenue] = useState(match.venueLabel ?? "");
   const [home, setHome] = useState("0");
   const [away, setAway] = useState("0");
@@ -44,17 +42,21 @@ function MatchCard({
   const [awayPens, setAwayPens] = useState("");
   const ready = Boolean(match.homeEntryId && match.awayEntryId);
   const bye = Boolean(match.completedAt && match.homeScore === null);
-  const canEdit =
+  const canManage =
     tournament.isOrganizer && tournament.status === "IN_PROGRESS" && !match.completedAt;
+  const level = home === away;
+  const penaltiesValid = !level || (homePens !== "" && awayPens !== "" && homePens !== awayPens);
+  const scheduleChanged =
+    (when !== "" && when !== savedWhen) ||
+    (venue.trim() !== "" && venue.trim() !== (match.venueLabel ?? ""));
 
   function submitResult(event: FormEvent) {
     event.preventDefault();
-    const penalties = homePens !== "" && awayPens !== "";
     onResult(match, [
       Number(home),
       Number(away),
-      penalties ? Number(homePens) : null,
-      penalties ? Number(awayPens) : null,
+      level ? Number(homePens) : null,
+      level ? Number(awayPens) : null,
     ]);
   }
 
@@ -71,7 +73,7 @@ function MatchCard({
               id && id === match.winnerEntryId ? "tournaments-side is-winner" : "tournaments-side"
             }
           >
-            <span>{id ? teamName(id) : bye || !ready ? "To be decided" : "—"}</span>
+            <span>{id ? teamName(id) : "To be decided"}</span>
             <b>
               {score ?? ""}
               {pens !== null ? ` (${pens})` : ""}
@@ -89,114 +91,114 @@ function MatchCard({
           {match.venueLabel}
         </p>
       ) : null}
-      {canEdit ? (
-        <>
-          <button
-            type="button"
-            className="hooma-outline-control hooma-action"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? "Close" : "Manage match"}
-          </button>
-          {open ? (
-            <div className="tournaments-form">
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  onSchedule(match, when, venue);
-                }}
+      {canManage ? (
+        <div className="tournaments-tools">
+          <details className="tournaments-tool">
+            <summary className="hooma-outline-control hooma-action">Fixture</summary>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSchedule(match, when, venue);
+              }}
+            >
+              <label>
+                Kick-off ({tournament.timezone})
+                <input
+                  type="datetime-local"
+                  value={when}
+                  onChange={(e) => setWhen(e.target.value)}
+                />
+              </label>
+              <label>
+                Venue
+                <input value={venue} maxLength={120} onChange={(e) => setVenue(e.target.value)} />
+              </label>
+              <button
+                className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                type="submit"
+                disabled={busy || !scheduleChanged}
               >
-                <label>
-                  Kick-off ({tournament.timezone})
-                  <input
-                    type="datetime-local"
-                    value={when}
-                    onChange={(e) => setWhen(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Venue
-                  <input value={venue} maxLength={120} onChange={(e) => setVenue(e.target.value)} />
-                </label>
-                <button
-                  className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                  type="submit"
-                  disabled={busy || (!when && !venue.trim())}
-                >
-                  Save fixture
-                </button>
-              </form>
-              {ready ? (
-                <form onSubmit={submitResult}>
+                Save fixture
+              </button>
+            </form>
+          </details>
+          <details className="tournaments-tool">
+            <summary
+              className="hooma-outline-control hooma-action"
+              aria-disabled={!ready}
+              onClick={(event) => {
+                if (!ready) event.preventDefault();
+              }}
+            >
+              Result
+            </summary>
+            {ready ? (
+              <form onSubmit={submitResult}>
+                <div className="tournaments-scores">
+                  <label>
+                    {teamName(match.homeEntryId)}
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      value={home}
+                      onChange={(e) => setHome(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    {teamName(match.awayEntryId)}
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      value={away}
+                      onChange={(e) => setAway(e.target.value)}
+                      required
+                    />
+                  </label>
+                </div>
+                {level ? (
                   <div className="tournaments-scores">
                     <label>
-                      {teamName(match.homeEntryId)}
+                      Penalties
                       <input
                         type="number"
                         inputMode="numeric"
                         min={0}
                         max={99}
-                        value={home}
-                        onChange={(e) => setHome(e.target.value)}
+                        value={homePens}
+                        onChange={(e) => setHomePens(e.target.value)}
                         required
                       />
                     </label>
                     <label>
-                      {teamName(match.awayEntryId)}
+                      Penalties
                       <input
                         type="number"
                         inputMode="numeric"
                         min={0}
                         max={99}
-                        value={away}
-                        onChange={(e) => setAway(e.target.value)}
+                        value={awayPens}
+                        onChange={(e) => setAwayPens(e.target.value)}
                         required
                       />
                     </label>
                   </div>
-                  {home === away ? (
-                    <div className="tournaments-scores">
-                      <label>
-                        Penalties
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={99}
-                          value={homePens}
-                          onChange={(e) => setHomePens(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Penalties
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={99}
-                          value={awayPens}
-                          onChange={(e) => setAwayPens(e.target.value)}
-                          required
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                  <button
-                    className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                    type="submit"
-                    disabled={busy}
-                  >
-                    Record result
-                  </button>
-                </form>
-              ) : (
-                <p className="muted">The result can be recorded once both teams are known.</p>
-              )}
-            </div>
-          ) : null}
-        </>
+                ) : null}
+                <button
+                  className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                  type="submit"
+                  disabled={busy || !penaltiesValid}
+                >
+                  Record result
+                </button>
+              </form>
+            ) : null}
+          </details>
+        </div>
       ) : null}
     </li>
   );

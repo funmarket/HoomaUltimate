@@ -24,15 +24,18 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.tournaments-tool form,
 .tournaments-form,
 .tournaments-form form {
   display: grid;
   gap: 12px;
 }
+.tournaments-tool label,
 .tournaments-form label {
   display: grid;
   gap: 4px;
 }
+.tournaments-tool input,
 .tournaments-form input,
 .tournaments-form select {
   min-height: 44px;
@@ -77,4 +80,29 @@
 .tournaments-match button,
 .tournaments-actions button {
   min-height: 44px;
+}
+
+/* Fixture and Result stay one compact row; an opened tool takes the full width. */
+.tournaments-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tournaments-tool[open] {
+  grid-column: 1 / -1;
+}
+.tournaments-tool summary {
+  list-style: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.tournaments-tool summary::-webkit-details-marker {
+  display: none;
+}
+.tournaments-tool summary[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tournaments-tool form {
+  padding-top: 12px;
 }
