@@ -851,4 +851,6 @@ Profile's optional Pitch Owner presentation reuses Place business/contact data a
 
 **Reason:** a fair domain owner for a concept that belongs to neither Teams nor Events, with results authoritative in one place so later projections (Arena, profiles, statistics) read them rather than infer them.
 
-**Not in this milestone:** group/league formats, informal-group entries, Pitch booking or Place linkage, notifications, public (guest) reads, Arena projection, a frontend page, result correction.
+**Result correction (additive, 12 December 2026):** `TournamentMatchResultRevision` is an append-only history owned by Tournaments; revision 1 is the original result and every later revision is an organizer correction with a required reason. The match row holds the current result. A correction that changes the winner replaces the advanced entry in the next slot (or the champion for the final) only while the next match has no result of its own; otherwise it is refused (`TOURNAMENT_CORRECTION_BLOCKED`) and the later match is corrected first. Nothing is overwritten or deleted, so provenance for any later projection (Arena, profiles) stays reconstructible.
+
+**Not in this milestone:** group/league formats, informal-group entries, Pitch booking or Place linkage, notifications, public (guest) reads, Arena projection, a frontend page.

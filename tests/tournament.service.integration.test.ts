@@ -261,3 +261,83 @@ test("A Team that stops being public keeps its entry; any Team manager sees and 
     await f.cleanup();
   }
 });
+
+test("A result can be corrected with a reason; the original stays and downstream consequences are guarded", async () => {
+  const f = await fixture(3);
+  try {
+    const entries = [];
+    for (const [index, team] of f.teams.entries()) {
+      entries.push(await f.service.register(f.managers[index]!.id, f.tournament.id, team.id));
+    }
+    for (const entry of entries)
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {
+      seedOrder: [entries[2]!.id, entries[0]!.id, entries[1]!.id],
+    });
+    const semi = started.matches.find((m) => m.round === 1 && m.homeEntryId && m.awayEntryId)!;
+    const final = started.matches.find((m) => m.round === 2)!;
+    const win = { homeScore: 2, awayScore: 0 };
+    const correction = { homeScore: 0, awayScore: 3, reason: "Scorers were swapped" };
+
+    await assert.rejects(
+      f.service.correctResult(f.organizer.id, f.tournament.id, semi.id, correction),
+      {
+        code: "TOURNAMENT_MATCH_NOT_COMPLETED",
+      },
+    );
+    await f.service.recordResult(f.organizer.id, f.tournament.id, semi.id, win);
+    await assert.rejects(
+      f.service.correctResult(f.managers[0]!.id, f.tournament.id, semi.id, correction),
+      { code: "TOURNAMENT_FORBIDDEN" },
+    );
+
+    // Same score again is a no-op; a corrected score flips the winner and moves it into the final.
+    const same = await f.service.correctResult(f.organizer.id, f.tournament.id, semi.id, {
+      ...win,
+      reason: "Checked again",
+    });
+    assert.equal(same.resultRevisions, 1);
+    const corrected = await f.service.correctResult(
+      f.organizer.id,
+      f.tournament.id,
+      semi.id,
+      correction,
+    );
+    assert.equal(corrected.winnerEntryId, semi.awayEntryId);
+    assert.equal(corrected.resultRevisions, 2);
+    const afterFlip = (await f.service.detail(f.organizer.id, f.tournament.id)).matches.find(
+      (m) => m.id === final.id,
+    )!;
+    assert.equal(afterFlip.awayEntryId, semi.awayEntryId);
+
+    const history = await f.service.resultHistory(f.tournament.id, semi.id);
+    assert.deepEqual(
+      history.map((r) => [r.revision, r.homeScore, r.awayScore, r.reason]),
+      [
+        [1, 2, 0, null],
+        [2, 0, 3, "Scorers were swapped"],
+      ],
+    );
+
+    // Once the final has a result, flipping the semi-final winner is blocked; the final can be corrected.
+    await f.service.recordResult(f.organizer.id, f.tournament.id, final.id, win);
+    await assert.rejects(
+      f.service.correctResult(f.organizer.id, f.tournament.id, semi.id, {
+        ...win,
+        reason: "Flip back",
+      }),
+      { code: "TOURNAMENT_CORRECTION_BLOCKED" },
+    );
+    const champion = await f.service.correctResult(f.organizer.id, f.tournament.id, final.id, {
+      homeScore: 0,
+      awayScore: 1,
+      reason: "Final was won by the away side",
+    });
+    assert.equal(champion.winnerEntryId, semi.awayEntryId);
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(detail.status, "COMPLETED");
+    assert.equal(detail.championEntryId, semi.awayEntryId);
+  } finally {
+    await f.cleanup();
+  }
+});

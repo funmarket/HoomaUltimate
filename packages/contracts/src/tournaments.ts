@@ -55,18 +55,41 @@ export const tournamentMatchScheduleSchema = z
 
 const scoreSchema = z.number().int().min(0).max(99);
 
+const resultFields = {
+  homeScore: scoreSchema,
+  awayScore: scoreSchema,
+  // Only for a level match: knockout matches must produce a winner.
+  homePenalties: scoreSchema.optional(),
+  awayPenalties: scoreSchema.optional(),
+};
+
+const penaltiesPaired = (value: {
+  homePenalties?: number | undefined;
+  awayPenalties?: number | undefined;
+}) => (value.homePenalties === undefined) === (value.awayPenalties === undefined);
+
 export const tournamentMatchResultSchema = z
-  .object({
-    homeScore: scoreSchema,
-    awayScore: scoreSchema,
-    // Only for a level match: knockout matches must produce a winner.
-    homePenalties: scoreSchema.optional(),
-    awayPenalties: scoreSchema.optional(),
-  })
+  .object(resultFields)
   .strict()
-  .refine((value) => (value.homePenalties === undefined) === (value.awayPenalties === undefined), {
-    message: "Provide both penalty scores or neither",
-  });
+  .refine(penaltiesPaired, { message: "Provide both penalty scores or neither" });
+
+/** An authorized correction of a recorded result; the original record is preserved. */
+export const tournamentResultCorrectionSchema = z
+  .object({ ...resultFields, reason: z.string().trim().min(3).max(300) })
+  .strict()
+  .refine(penaltiesPaired, { message: "Provide both penalty scores or neither" });
+
+/** One entry of a match's result history; revision 1 is the original record. */
+export const tournamentResultRevisionSchema = z.object({
+  revision: z.number().int().min(1),
+  homeScore: z.number().int(),
+  awayScore: z.number().int(),
+  homePenalties: z.number().int().nullable(),
+  awayPenalties: z.number().int().nullable(),
+  winnerEntryId: z.string().min(1),
+  reason: z.string().nullable(),
+  recordedAt: z.string().datetime(),
+});
 
 export const tournamentTeamSchema = z.object({
   id: z.string().min(1),
@@ -103,6 +126,8 @@ export const tournamentMatchSchema = z.object({
   awayPenalties: z.number().int().nullable(),
   winnerEntryId: z.string().nullable(),
   completedAt: z.string().datetime().nullable(),
+  /** How many revisions of the result exist: 0 before a result, 1 original, more once corrected. */
+  resultRevisions: z.number().int().min(0),
 });
 
 export const tournamentSummarySchema = z.object({
@@ -135,6 +160,8 @@ export type TournamentEntryDecision = z.infer<typeof tournamentEntryDecisionSche
 export type TournamentStart = z.infer<typeof tournamentStartSchema>;
 export type TournamentMatchSchedule = z.infer<typeof tournamentMatchScheduleSchema>;
 export type TournamentMatchResult = z.infer<typeof tournamentMatchResultSchema>;
+export type TournamentResultCorrection = z.infer<typeof tournamentResultCorrectionSchema>;
+export type TournamentResultRevision = z.infer<typeof tournamentResultRevisionSchema>;
 export type TournamentListQuery = z.infer<typeof tournamentListQuerySchema>;
 export type TournamentEntry = z.infer<typeof tournamentEntrySchema>;
 export type TournamentEntryView = z.infer<typeof tournamentEntryViewSchema>;

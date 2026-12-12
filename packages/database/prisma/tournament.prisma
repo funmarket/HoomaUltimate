@@ -82,6 +82,28 @@ model TournamentMatch {
   home          TournamentEntry? @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
   away          TournamentEntry? @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
   winner        TournamentEntry? @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
+  revisions     TournamentMatchResultRevision[]
 
   @@unique([tournamentId, round, position])
+}
+
+// Append-only history of a match result: revision 1 is the original record, later revisions are authorized
+// corrections with a reason. The match row holds the current result; nothing here is ever updated or deleted.
+model TournamentMatchResultRevision {
+  id               String          @id @default(cuid())
+  matchId          String
+  revision         Int
+  homeScore        Int
+  awayScore        Int
+  homePenalties    Int?
+  awayPenalties    Int?
+  winnerEntryId    String
+  recordedByUserId String
+  // Null for the original record; required for every correction.
+  reason           String?
+  recordedAt       DateTime        @default(now())
+  match            TournamentMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  recordedBy       User            @relation("TournamentResultRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, revision])
 }
