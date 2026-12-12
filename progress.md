@@ -279,6 +279,10 @@ or Product Owner release approval.
 
 ---
 
+## Home gateways — one shared artwork sprite
+
+The six Home gateway cards render their frame, icon and divider from one cacheable same-origin sprite, `apps/web/public/home-gateways/home-gateways.svg` (dark and light symbols, artwork only: no links, routing, auth or text). One canonical `HomeGatewayCard` keeps the native anchor / disabled button, `onNavigate` interception, routes and translated subtitles; the registry stays the only destination source. Theme selects the artwork through the existing `:root[data-theme="light"]` rule. The inline per-icon path geometry (`HomeGatewayIcons.tsx`), CSS borders/gradients/shadows, CSS dividers/diamonds and light-theme icon overrides were removed. Verified: production build, six cards at 320-430 px in dark and light with no horizontal overflow, targeted tests. Not verified: Telegram WebView and physical devices.
+
 ## Evidence discipline
 
 A durable milestone belongs here only when it remains useful after branch heads, pull requests, CI runs and deployments change.

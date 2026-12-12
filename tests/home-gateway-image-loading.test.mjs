@@ -10,8 +10,8 @@ const gatewayGrid = await readFile(
   new URL("../packages/ui/src/home/HomeGatewayGrid.tsx", import.meta.url),
   "utf8",
 );
-const gatewayIcons = await readFile(
-  new URL("../packages/ui/src/home/HomeGatewayIcons.tsx", import.meta.url),
+const gatewaySprite = await readFile(
+  new URL("../apps/web/public/home-gateways/home-gateways.svg", import.meta.url),
   "utf8",
 );
 const gateways = await readFile(
@@ -29,22 +29,19 @@ const pageBannerCss = await readFile(
 );
 
 test("homepage gateway uses SVG illustrations while managed PageBanner owns top media", () => {
-  assert.match(gatewayCard, /<HomeGatewayIcon id=\{item\.id\}/);
+  assert.match(gatewayCard, /\/home-gateways\/home-gateways\.svg/);
   assert.doesNotMatch(gatewayCard, /<img\b/);
   assert.doesNotMatch(gateways, /artwork:|home-gateways\//);
   assert.match(homePage, /placementId="HOME_TOP"/);
   assert.doesNotMatch(homePage, /fallback=\{/);
 });
-test("Teams keeps one approved geometry and changes only its theme finish", () => {
-  assert.equal(gatewayIcons.match(/<TeamsArtwork \/>/g)?.length, 1);
-  assert.equal(gatewayIcons.match(/d=\{teamOutline\}/g)?.length, 1);
-  assert.match(gatewayIcons, /<radialGradient/);
-  assert.match(gatewayGrid, /home-gateway-icon--outline\s*\{\s*fill:\s*currentColor/);
-});
-test("dark gateway frames use one border and avoid layered pseudo-element framing", () => {
-  assert.doesNotMatch(gatewayGrid, /home-gateway-card::before\s*\{/);
-  assert.match(gatewayGrid, /border-block-start-color:\s*#dfbc7d/);
-  assert.doesNotMatch(gatewayGrid, /border-box;/);
+test("gateway artwork is one shared sprite with dark and light symbols and no inline geometry", () => {
+  for (const id of ["hooma", "teams", "pitch", "places", "ride", "requests", "frame", "divider"])
+    for (const theme of ["dark", "light"])
+      assert.match(gatewaySprite, new RegExp(`id="hg-${id}-${theme}"`));
+  assert.doesNotMatch(gatewayCard, /<path\b/);
+  assert.doesNotMatch(gatewayGrid, /<path\b|radial-gradient|box-shadow|::after/);
+  assert.doesNotMatch(gatewaySprite, /<a\b|<text\b/);
 });
 test("HOME_TOP no longer renders a native Match Day hero or substitutes its Play navigation", () => {
   assert.match(homePage, /placementId="HOME_TOP"/);
