@@ -176,11 +176,21 @@ test("Pickup confirmation: each party owns one write-once timestamp, only on a l
     await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "DEPARTED");
     assert.ok((await confirm(passenger.id, requested.id, true))?.passengerConfirmedPickupAt);
 
-    // Cancelling the seat afterwards still works and keeps the recorded facts; no further writes.
+    // After departure a boarded passenger can no longer cancel (they end their journey instead); the driver
+    // may still remove the seat, which keeps the recorded facts, and no further writes are accepted.
+    assert.equal(
+      await offerRepository.updateParticipationStatus({
+        rideOfferId: fixture.offer.id,
+        participationId: requested.id,
+        actorUserId: passenger.id,
+        status: "CANCELLED",
+      }),
+      null,
+    );
     const cancelled = await offerRepository.updateParticipationStatus({
       rideOfferId: fixture.offer.id,
       participationId: requested.id,
-      actorUserId: passenger.id,
+      actorUserId: fixture.driver.id,
       status: "CANCELLED",
     });
     assert.equal(cancelled?.status, "CANCELLED");
@@ -188,6 +198,145 @@ test("Pickup confirmation: each party owns one write-once timestamp, only on a l
     assert.equal(await confirm(fixture.driver.id, requested.id, false), null);
   } finally {
     await cleanupRideFixture(fixture);
+  }
+});
+
+test("Ride completion: boarded seats complete, unboarded close as RIDE_ENDED, journeys end individually, outcomes are stable", async () => {
+  const fixture = await createRideFixture({ totalSeats: 4, passengerCount: 4 });
+  const [own, boarded, unboarded, quitter] = fixture.passengers as [
+    (typeof fixture.passengers)[number],
+    (typeof fixture.passengers)[number],
+    (typeof fixture.passengers)[number],
+    (typeof fixture.passengers)[number],
+  ];
+  const act = (actorUserId: string, participationId: string, status: "COMPLETED" | "CANCELLED") =>
+    offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId,
+      actorUserId,
+      status,
+    });
+  const seat = async (passengerId: string) => {
+    const requested = await offerRepository.requestParticipation(fixture.offer.id, passengerId, {
+      seatCount: 1,
+    });
+    assert.ok(requested);
+    await act(fixture.driver.id, requested.id, "COMPLETED"); // a driver cannot complete a seat
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: requested.id,
+      actorUserId: fixture.driver.id,
+      status: "ACCEPTED",
+    });
+    return requested.id;
+  };
+  const confirm = (actorUserId: string, participationId: string) =>
+    offerRepository.setPickupConfirmation({
+      rideOfferId: fixture.offer.id,
+      participationId,
+      actorUserId,
+      confirmed: true,
+    });
+  try {
+    const ownId = await seat(own.id);
+    const boardedId = await seat(boarded.id);
+    const unboardedId = await seat(unboarded.id);
+    const quitterId = await seat(quitter.id);
+    await confirm(own.id, ownId);
+    await confirm(fixture.driver.id, boardedId);
+    // Before departure even a boarded seat can be cancelled; the reason records who did it.
+    const early = await act(quitter.id, quitterId, "CANCELLED");
+    assert.equal(early?.cancelReason, "PASSENGER");
+
+    await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "DEPARTED");
+    // After departure: a boarded passenger cannot cancel but ends their own journey; an unboarded one cannot.
+    assert.equal(await act(own.id, ownId, "CANCELLED"), null);
+    assert.equal(await act(unboarded.id, unboardedId, "COMPLETED"), null);
+    assert.equal(await act(boarded.id, ownId, "COMPLETED"), null); // not their seat
+    const ended = await act(own.id, ownId, "COMPLETED");
+    assert.equal(ended?.status, "COMPLETED");
+    assert.ok(ended?.completedAt);
+    assert.ok(ended?.passengerConfirmedPickupAt);
+    // A retry is idempotent and keeps the first instant.
+    assert.equal((await act(own.id, ownId, "COMPLETED"))?.completedAt, ended.completedAt);
+
+    const done = await offerRepository.updateStatus(
+      fixture.offer.id,
+      fixture.driver.id,
+      "COMPLETED",
+    );
+    assert.ok(done?.completedAt);
+    assert.equal(done.endedEarlyAt, null);
+    const byId = new Map(done.participations.map((p) => [p.id, p]));
+    assert.equal(byId.get(ownId)?.completedAt, ended.completedAt); // already completed, untouched
+    assert.equal(byId.get(boardedId)?.status, "COMPLETED");
+    assert.ok(byId.get(boardedId)?.driverConfirmedPickupAt); // facts survive the terminal transition
+    assert.equal(byId.get(unboardedId)?.status, "CANCELLED");
+    assert.equal(byId.get(unboardedId)?.cancelReason, "RIDE_ENDED");
+    assert.equal(byId.get(quitterId)?.cancelReason, "PASSENGER");
+
+    // Stable terminal outcome: neither a repeat nor an early request can change a completed ride.
+    const again = await offerRepository.updateStatus(
+      fixture.offer.id,
+      fixture.driver.id,
+      "COMPLETED",
+      {
+        endedEarly: true,
+      },
+    );
+    assert.equal(again?.completedAt, done.completedAt);
+    assert.equal(again?.endedEarlyAt, null);
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("Early termination is explicit and write-once; a ride without a recorded departure completes every seat as before", async () => {
+  const early = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
+  const historical = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
+  const accept = async (fixture: typeof early) => {
+    const requested = await offerRepository.requestParticipation(
+      fixture.offer.id,
+      fixture.passengers[0]!.id,
+      { seatCount: 1 },
+    );
+    assert.ok(requested);
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: requested.id,
+      actorUserId: fixture.driver.id,
+      status: "ACCEPTED",
+    });
+    return requested.id;
+  };
+  try {
+    await accept(early);
+    await offerRepository.updateStatus(early.offer.id, early.driver.id, "DEPARTED");
+    const ended = await offerRepository.updateStatus(early.offer.id, early.driver.id, "COMPLETED", {
+      endedEarly: true,
+    });
+    assert.ok(ended?.endedEarlyAt);
+    assert.equal(ended.endedEarlyAt, ended.completedAt);
+    // Unboarded seat on a ride with a recorded departure closes neutrally, not as a completion.
+    assert.equal(ended.participations[0]?.status, "CANCELLED");
+    assert.equal(ended.participations[0]?.cancelReason, "RIDE_ENDED");
+    const repeat = await offerRepository.updateStatus(early.offer.id, early.driver.id, "COMPLETED");
+    assert.equal(repeat?.endedEarlyAt, ended.endedEarlyAt);
+
+    // History before departures were recorded has no boarding evidence: nothing is inferred or cancelled.
+    await accept(historical);
+    await offerRepository.updateStatus(historical.offer.id, historical.driver.id, "DEPARTED");
+    await db.rideOffer.update({ where: { id: historical.offer.id }, data: { departedAt: null } });
+    const legacy = await offerRepository.updateStatus(
+      historical.offer.id,
+      historical.driver.id,
+      "COMPLETED",
+    );
+    assert.equal(legacy?.participations[0]?.status, "COMPLETED");
+    assert.equal(legacy?.participations[0]?.cancelReason, null);
+  } finally {
+    await cleanupRideFixture(early);
+    await cleanupRideFixture(historical);
   }
 });
 

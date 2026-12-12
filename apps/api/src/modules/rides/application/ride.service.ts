@@ -272,8 +272,9 @@ export class RideService {
     return this.setOfferStatus(driverUserId, rideOfferId, "DEPARTED");
   }
 
-  completeOffer(driverUserId: string, rideOfferId: string) {
-    return this.setOfferStatus(driverUserId, rideOfferId, "COMPLETED");
+  /** Ends the ride. `early` records an explicit early termination; it is never inferred from unboarded seats. */
+  completeOffer(driverUserId: string, rideOfferId: string, early = false) {
+    return this.setOfferStatus(driverUserId, rideOfferId, "COMPLETED", { endedEarly: early });
   }
 
   listPublicRequests(input: PublicRideRequestListInput = {}) {
@@ -538,13 +539,23 @@ export class RideService {
     );
   }
 
-  completeParticipation(driverUserId: string, rideOfferId: string, participationId: string) {
-    return this.driverSetParticipationStatus(
-      driverUserId,
-      rideOfferId,
-      participationId,
-      "COMPLETED",
-    );
+  /** A boarded passenger ends their own journey; it affects only that participation. */
+  async completeJourney(passengerUserId: string, rideOfferId: string, participationId: string) {
+    return this.withRidePolicy(async () => {
+      const participation = await this.participations.updateParticipationStatus({
+        rideOfferId,
+        participationId,
+        actorUserId: passengerUserId,
+        status: "COMPLETED",
+      });
+      if (!participation) {
+        throw new RideError(
+          "RIDE_JOURNEY_NOT_AVAILABLE",
+          "Only a boarded passenger can end their journey on a ride that has departed",
+        );
+      }
+      return participation;
+    });
   }
 
   async cancelParticipation(actorUserId: string, rideOfferId: string, participationId: string) {
@@ -558,7 +569,7 @@ export class RideService {
       if (!participation) {
         throw new RideError(
           "RIDE_PARTICIPATION_CANCEL_FORBIDDEN",
-          "Only the driver or passenger can cancel this participation",
+          "This participation cannot be cancelled now",
         );
       }
       return participation;
@@ -832,11 +843,16 @@ export class RideService {
     }
   }
 
-  private async setOfferStatus(driverUserId: string, rideOfferId: string, status: RideOfferStatus) {
+  private async setOfferStatus(
+    driverUserId: string,
+    rideOfferId: string,
+    status: RideOfferStatus,
+    options: { readonly endedEarly?: boolean } = {},
+  ) {
     await this.requireOfferOwner(driverUserId, rideOfferId);
 
     return this.withRidePolicy(async () => {
-      const updated = await this.offers.updateStatus(rideOfferId, driverUserId, status);
+      const updated = await this.offers.updateStatus(rideOfferId, driverUserId, status, options);
       if (!updated) {
         throw new RideError(
           "RIDE_OFFER_STATUS_NOT_CHANGED",
@@ -870,7 +886,7 @@ export class RideService {
     driverUserId: string,
     rideOfferId: string,
     participationId: string,
-    status: Extract<RideParticipationStatus, "ACCEPTED" | "REJECTED" | "COMPLETED">,
+    status: Extract<RideParticipationStatus, "ACCEPTED" | "REJECTED">,
   ) {
     await this.requireOfferOwner(driverUserId, rideOfferId);
 

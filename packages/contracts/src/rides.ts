@@ -190,6 +190,13 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
+export const rideParticipationCancelReasonSchema = z.enum([
+  "PASSENGER",
+  "DRIVER",
+  "RIDE_ENDED",
+  "EXPIRED",
+]);
+
 export const rideDestinationSchema = z
   .discriminatedUnion("type", [
     z
@@ -246,6 +253,8 @@ export const rideWaypointInputSchema = z.object({
   placeId: idSchema.optional().nullable(),
   areaLabel: areaLabelSchema,
 });
+
+export const rideOfferCompleteSchema = z.object({ early: z.boolean().optional() }).strict();
 
 export const rideOfferCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
@@ -417,6 +426,7 @@ export const rideParticipationSchema = z.object({
   requestedAt: z.string().datetime(),
   respondedAt: z.string().datetime().nullable(),
   cancelledAt: z.string().datetime().nullable(),
+  cancelReason: rideParticipationCancelReasonSchema.nullable(),
   completedAt: z.string().datetime().nullable(),
   driverConfirmedPickupAt: z.string().datetime().nullable(),
   passengerConfirmedPickupAt: z.string().datetime().nullable(),
@@ -444,6 +454,8 @@ export const rideMeetingPointSchema = z.object({
 
 export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   driverUserId: idSchema,
+  completedAt: z.string().datetime().nullable(),
+  endedEarlyAt: z.string().datetime().nullable(),
   participations: z.array(rideParticipationForDriverSchema),
   customDestinationLocation: publicRideMapLocationSchema
     .pick({ latitude: true, longitude: true })
@@ -580,6 +592,7 @@ export type RideRequestAudienceCommand = z.infer<typeof rideRequestAudienceComma
 export type RideRequestAudienceCommunity = z.infer<typeof rideRequestAudienceCommunitySchema>;
 export type RideRequestOwnerAudience = z.infer<typeof rideRequestOwnerAudienceSchema>;
 export type RideParticipationStatus = z.infer<typeof rideParticipationStatusSchema>;
+export type RideParticipationCancelReason = z.infer<typeof rideParticipationCancelReasonSchema>;
 export type RideContext = z.infer<typeof rideContextSchema>;
 export type RideCompensationBasis = z.infer<typeof rideCompensationBasisSchema>;
 export type RideOfferCompensationTerms = z.infer<typeof rideOfferCompensationTermsSchema>;
@@ -604,6 +617,7 @@ export type RideWaypoint = z.infer<typeof rideWaypointSchema>;
 export type PublicRideMapLocation = z.infer<typeof publicRideMapLocationSchema>;
 export type PublicRideOffer = z.infer<typeof publicRideOfferSchema>;
 export type RideParticipation = z.infer<typeof rideParticipationSchema>;
+export type RideOfferComplete = z.infer<typeof rideOfferCompleteSchema>;
 export type RidePassengerPresentation = z.infer<typeof ridePassengerPresentationSchema>;
 export type RideParticipationForDriver = z.infer<typeof rideParticipationForDriverSchema>;
 export type RideMeetingPoint = z.infer<typeof rideMeetingPointSchema>;

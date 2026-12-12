@@ -51,6 +51,8 @@ export interface RideOfferJourneyState {
 
 export type RideOfferForOwnerRecord = PublicRideOffer & {
   readonly driverUserId: string;
+  readonly completedAt: string | null;
+  readonly endedEarlyAt: string | null;
   readonly matchDayLeg: RideMatchDayLeg | null;
   readonly originPlaceId: string | null;
   readonly originEventId: string | null;
@@ -88,6 +90,7 @@ export interface RideOfferRepository {
     rideOfferId: string,
     driverUserId: string,
     status: RideOfferStatus,
+    options?: { readonly endedEarly?: boolean },
   ): Promise<RideOfferForOwnerRecord | null>;
 }
 

@@ -264,12 +264,13 @@ export function createRideApi(transport: HoomaTransport) {
           method: "POST",
         },
       ),
-    completeOffer: (offerId: string) =>
+    completeOffer: (offerId: string, options: { readonly early?: boolean } = {}) =>
       request<RideOfferForOwner>(
         transport,
         ridePath(`/offers/${encodeURIComponent(offerId)}/complete`),
         {
           method: "POST",
+          ...(options.early ? { body: JSON.stringify({ early: true }) } : {}),
         },
       ),
     requestParticipation: (offerId: string, input: RideParticipationRequestInput) =>
@@ -313,6 +314,16 @@ export function createRideApi(transport: HoomaTransport) {
           `/offers/${encodeURIComponent(offerId)}/participations/${encodeURIComponent(
             participationId,
           )}/cancel`,
+        ),
+        { method: "POST" },
+      ),
+    completeJourney: (offerId: string, participationId: string) =>
+      request<RideParticipation>(
+        transport,
+        ridePath(
+          `/offers/${encodeURIComponent(offerId)}/participations/${encodeURIComponent(
+            participationId,
+          )}/complete`,
         ),
         { method: "POST" },
       ),

@@ -43,7 +43,7 @@ export async function expireDueRides(
       expiredOffers++;
       await tx.rideParticipation.updateMany({
         where: { rideOfferId: id, status: { in: ["REQUESTED", "ACCEPTED"] } },
-        data: { status: "CANCELLED", cancelledAt: now },
+        data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
       });
     }
     // Past pickup time a pending request can no longer be accepted; close it on Offers kept alive above.
@@ -56,7 +56,7 @@ export async function expireDueRides(
           participations: { some: { status: "ACCEPTED" } },
         },
       },
-      data: { status: "CANCELLED", cancelledAt: now },
+      data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
     });
     // An OPEN Request expires at expiresAt. Its status is the guard, so a response accepted at the same
     // moment (which moves it to MATCHED) is never expired from under the owner.
