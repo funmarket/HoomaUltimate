@@ -489,6 +489,22 @@ export function createRideApi(transport: HoomaTransport) {
         ),
         { method: "DELETE" },
       ),
+    confirmRequestPickup: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/pickup`,
+        ),
+        { method: "POST" },
+      ),
+    clearRequestPickup: (requestId: string, responseId: string) =>
+      request<RideRequestResponse>(
+        transport,
+        ridePath(
+          `/requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/pickup`,
+        ),
+        { method: "DELETE" },
+      ),
     rejectRequestResponse: (requestId: string, responseId: string) =>
       request<RideRequestResponse>(
         transport,
