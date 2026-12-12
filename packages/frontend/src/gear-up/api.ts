@@ -10,11 +10,11 @@ import type {
   GearUpProductImage,
   GearUpProductImageDelivery,
   GearUpShopSuggestionInput,
+  GearUpShopSuggestionResult,
   PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import type { PlaceSuggestionResult } from "@hooma/contracts/places";
 import { request, requestBinary, type HoomaTransport } from "../http";
 
 export type GearUpPublicListFilters = Partial<GearUpListQueryInput>;
@@ -137,10 +137,12 @@ export function createGearUpApi(transport: HoomaTransport) {
         { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
     suggestShop: (input: GearUpShopSuggestionInput) =>
-      request<PlaceSuggestionResult>(transport, "/api/v1/gear-up/shops", {
+      request<GearUpShopSuggestionResult>(transport, "/api/v1/gear-up/shops", {
         method: "POST",
         body: JSON.stringify(input),
       }),
+    listSubmittedShops: () =>
+      request<ManagedGearUpShop[]>(transport, "/api/v1/gear-up/shops/submitted"),
     listShops: (input: GearUpPublicListFilters = {}) =>
       request<PublicGearUpShop[]>(transport, `/api/public/v1/gear-up${queryString(input)}`),
     nearbyShops: (input: GearUpPublicListFilters, point: GeographicCoordinates) =>

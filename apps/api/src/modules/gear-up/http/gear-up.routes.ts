@@ -113,6 +113,14 @@ export function createGearUpMemberRouter(
   const router = Router();
 
   router.get(
+    "/shops/submitted",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(await shops.listSubmitted(getAuth(request).userId));
+    }),
+  );
+
+  router.get(
     "/settings",
     asyncHandler(async (_request, response) => {
       response.json(await settings.get());

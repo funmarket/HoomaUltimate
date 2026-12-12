@@ -59,8 +59,18 @@ test("Gear Up repository reuses canonical Place and approves Place plus shop ato
     );
     assert.equal(first.outcome, "CREATED");
     assert.equal(first.status, "PENDING");
+    assert.equal(first.shopModerationStatus, "PENDING");
 
     const placeId = first.place.id;
+    // The applicant sees their own submission and its state; another member sees none of it.
+    assert.deepEqual(
+      (await repository.listSubmitted(submitter.id)).map((item) => [
+        item.place.id,
+        item.moderationStatus,
+      ]),
+      [[placeId, "PENDING"]],
+    );
+    assert.equal((await repository.listSubmitted(admin.id)).length, 0);
     assert.equal(await db.placeDiscovery.count({ where: { placeId, kind: "GEAR_UP" } }), 1);
     assert.equal(await db.gearUpShop.count({ where: { placeId } }), 1);
     const genericPlaces = new PrismaPlaceRepository(db, new PrismaAuditWriter(db));
@@ -96,6 +106,8 @@ test("Gear Up repository reuses canonical Place and approves Place plus shop ato
       }),
       true,
     );
+
+    assert.equal((await repository.listSubmitted(submitter.id))[0]?.moderationStatus, "APPROVED");
 
     const approvedPlace = await db.place.findUniqueOrThrow({
       where: { id: placeId },

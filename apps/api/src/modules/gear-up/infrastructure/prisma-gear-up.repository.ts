@@ -4,11 +4,11 @@ import type {
   GearUpListQueryInput,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
+  GearUpShopSuggestionResult,
   GearUpShopUpdateInput,
   ManagedGearUpShop,
   PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
-import type { PlaceSuggestionResult } from "@hooma/contracts/places";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
@@ -168,7 +168,10 @@ export class PrismaGearUpRepository implements GearUpRepository {
     return publicShop(row, images.get(placeId) ?? []);
   }
 
-  async suggest(userId: string, input: GearUpShopSuggestionInput): Promise<PlaceSuggestionResult> {
+  async suggest(
+    userId: string,
+    input: GearUpShopSuggestionInput,
+  ): Promise<GearUpShopSuggestionResult> {
     return this.db.$transaction(async (tx) => {
       const place = await suggestCanonicalPlace(
         tx,
@@ -177,7 +180,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
         input.place.submissionOrigin,
         "GEAR_UP",
       );
-      await tx.gearUpShop.upsert({
+      const shop = await tx.gearUpShop.upsert({
         where: { placeId: place.place.id },
         create: {
           placeId: place.place.id,
@@ -187,9 +190,25 @@ export class PrismaGearUpRepository implements GearUpRepository {
           paymentMethods: input.shop.paymentMethods,
         },
         update: {},
+        select: { moderationStatus: true },
       });
-      return place;
+      return { ...place, shopModerationStatus: shop.moderationStatus };
     });
+  }
+
+  async listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]> {
+    const rows = await this.db.gearUpShop.findMany({
+      where: { place: { suggestedByUserId: userId, archivedAt: null } },
+      select: publicShopSelect,
+      orderBy: [{ createdAt: "desc" }, { placeId: "asc" }],
+    });
+    const images = await this.images(rows.map((row) => row.placeId));
+    return rows.map((row) => ({
+      ...publicShop(row, images.get(row.placeId) ?? []),
+      moderationStatus: row.moderationStatus,
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      reviewNote: row.reviewNote,
+    }));
   }
 
   async getManaged(placeId: string): Promise<ManagedGearUpShop | null> {

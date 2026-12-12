@@ -6,6 +6,7 @@ import {
   placeSuggestionSchema,
   type PlaceModerationStatus,
   type PlaceReviewApplicant,
+  type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "./places.js";
 
@@ -286,6 +287,11 @@ export interface ManagedGearUpShop extends PublicGearUpShop {
   readonly moderationStatus: PlaceModerationStatus;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
+}
+
+/** A suggestion result that also reports the shop's own moderation state, not only the Place's. */
+export interface GearUpShopSuggestionResult extends PlaceSuggestionResult {
+  readonly shopModerationStatus: PlaceModerationStatus;
 }
 
 export interface GearUpReviewQueueItem {
