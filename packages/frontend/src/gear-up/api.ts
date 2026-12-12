@@ -66,6 +66,13 @@ export function createGearUpApi(transport: HoomaTransport) {
       }),
     listShops: (input: GearUpPublicListFilters = {}) =>
       request<PublicGearUpShop[]>(transport, `/api/public/v1/gear-up${queryString(input)}`),
+    nearbyShops: (input: GearUpPublicListFilters, point: GeographicCoordinates) =>
+      request<PublicGearUpShop[]>(transport, "/api/public/v1/gear-up/nearby", {
+        method: "POST",
+        body: JSON.stringify({ ...input, lat: point.latitude, lng: point.longitude }),
+        cache: "no-store",
+        headers: { "cache-control": "no-store" },
+      }),
     getShop: (placeId: string) =>
       request<PublicGearUpShop>(
         transport,
@@ -81,6 +88,18 @@ export function createGearUpApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/gear-up/products${productQueryString(input)}`,
       ),
+    nearbyProducts: (input: GearUpPublicProductFilters, point: GeographicCoordinates) =>
+      request<GearUpProductDiscoveryPage>(transport, "/api/public/v1/gear-up/products/nearby", {
+        method: "POST",
+        body: JSON.stringify({
+          ...input,
+          ...(input.featured !== undefined ? { featured: String(input.featured) } : {}),
+          lat: point.latitude,
+          lng: point.longitude,
+        }),
+        cache: "no-store",
+        headers: { "cache-control": "no-store" },
+      }),
     getProduct: (productId: string) =>
       request<GearUpProduct>(
         transport,

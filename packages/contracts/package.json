@@ -104,6 +104,10 @@
       "types": "./src/geolocation/coordinates.ts",
       "default": "./dist/geolocation/coordinates.js"
     },
+    "./geolocation/nearby": {
+      "types": "./src/geolocation/nearby.ts",
+      "default": "./dist/geolocation/nearby.js"
+    },
     "./ride-request-responses": {
       "types": "./src/ride-request-responses.ts",
       "default": "./dist/ride-request-responses.js"

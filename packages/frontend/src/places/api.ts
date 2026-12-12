@@ -56,6 +56,15 @@ export function createPlacesApi(transport: HoomaTransport) {
       (await request<PublicPlaceSummary[]>(transport, "/api/public/v1/places")).map((place) =>
         normalizePlaceMedia(transport, place),
       ),
+    nearby: async (point: GeographicCoordinates, radiusKm: number) =>
+      (
+        await request<PublicPlaceSummary[]>(transport, "/api/public/v1/places/nearby", {
+          method: "POST",
+          body: JSON.stringify({ lat: point.latitude, lng: point.longitude, radiusKm }),
+          cache: "no-store",
+          headers: { "cache-control": "no-store" },
+        })
+      ).map((place) => normalizePlaceMedia(transport, place)),
     get: async (placeId: string) =>
       normalizePlaceMedia(
         transport,

@@ -2,8 +2,10 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   gearUpListQuerySchema,
+  gearUpNearbyQuerySchema,
   gearUpProductCreateSchema,
   gearUpProductDiscoveryQuerySchema,
+  gearUpProductNearbyQuerySchema,
   gearUpProductExternalImageInputSchema,
   gearUpProductImageOrderSchema,
   gearUpProductUpdateSchema,
@@ -28,6 +30,24 @@ export function createGearUpPublicRouter(
     "/",
     asyncHandler(async (request, response) => {
       response.json(await shops.listPublic(gearUpListQuerySchema.parse(request.query)));
+    }),
+  );
+
+  router.post(
+    "/nearby",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(await shops.listPublicNearby(gearUpNearbyQuerySchema.parse(request.body)));
+    }),
+  );
+
+  router.post(
+    "/products/nearby",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(
+        await products.listPublicNearby(gearUpProductNearbyQuerySchema.parse(request.body)),
+      );
     }),
   );
 

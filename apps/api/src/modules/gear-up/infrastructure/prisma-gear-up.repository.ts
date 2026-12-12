@@ -1,3 +1,5 @@
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { nearestFirst, type GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import type {
   GearUpListQueryInput,
   GearUpReviewQueueItem,
@@ -72,42 +74,78 @@ function publicShop(
   };
 }
 
+/** Upper bound on eligible shops read to order the whole set by distance. */
+const PUBLIC_NEARBY_SCAN_LIMIT = 5000;
+
 export class PrismaGearUpRepository implements GearUpRepository {
   constructor(
     private readonly db: PrismaClient,
     private readonly auditWriter: AuditWriter,
   ) {}
 
-  async listPublic(input: GearUpListQueryInput) {
+  async listPublic(input: GearUpListQueryInput, origin?: GeographicOrigin) {
     const q = input.q?.trim();
-    const rows = await this.db.gearUpShop.findMany({
-      where: {
+    const where: Prisma.GearUpShopWhereInput = {
+      moderationStatus: "APPROVED",
+      ...(input.offer ? { offerTypes: { has: input.offer } } : {}),
+      ...(input.sport ? { sports: { has: input.sport } } : {}),
+      ...(input.category ? { categories: { has: input.category } } : {}),
+      place: {
         moderationStatus: "APPROVED",
-        ...(input.offer ? { offerTypes: { has: input.offer } } : {}),
-        ...(input.sport ? { sports: { has: input.sport } } : {}),
-        ...(input.category ? { categories: { has: input.category } } : {}),
-        place: {
-          moderationStatus: "APPROVED",
-          archivedAt: null,
-          discoveries: { some: { kind: "GEAR_UP" } },
-          ...(input.source ? { submissionOrigin: input.source } : {}),
-          ...(input.city ? { city: { equals: input.city, mode: "insensitive" } } : {}),
-          ...(input.houma ? { houma: { equals: input.houma, mode: "insensitive" } } : {}),
-          ...(q
-            ? {
-                OR: [
-                  { name: { contains: q, mode: "insensitive" } },
-                  { address: { contains: q, mode: "insensitive" } },
-                  { description: { contains: q, mode: "insensitive" } },
-                ],
-              }
-            : {}),
-        },
+        archivedAt: null,
+        discoveries: { some: { kind: "GEAR_UP" } },
+        ...(input.source ? { submissionOrigin: input.source } : {}),
+        ...(input.city ? { city: { equals: input.city, mode: "insensitive" } } : {}),
+        ...(input.houma ? { houma: { equals: input.houma, mode: "insensitive" } } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { address: { contains: q, mode: "insensitive" } },
+                { description: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
       },
-      select: publicShopSelect,
-      orderBy: [{ updatedAt: "desc" }, { placeId: "asc" }],
-      take: input.limit,
-    });
+    };
+    const orderBy: Prisma.GearUpShopOrderByWithRelationInput[] = [
+      { updatedAt: "desc" },
+      { placeId: "asc" },
+    ];
+
+    let rows: GearUpShopRow[];
+    if (origin) {
+      // Distance order is decided over the whole eligible set, then only the page is loaded in full.
+      const located = await this.db.gearUpShop.findMany({
+        where,
+        select: { placeId: true, place: { select: { latitude: true, longitude: true } } },
+        orderBy,
+        take: PUBLIC_NEARBY_SCAN_LIMIT,
+      });
+      const ids = nearestFirst(located, origin, ({ place }) => {
+        const coordinates = {
+          latitude: place.latitude?.toNumber() ?? null,
+          longitude: place.longitude?.toNumber() ?? null,
+        };
+        return isGeographicCoordinates(coordinates) ? coordinates : null;
+      })
+        .slice(0, input.limit)
+        .map(({ placeId }) => placeId);
+      const page = await this.db.gearUpShop.findMany({
+        // Eligibility is re-applied: a shop that lost it between the two reads must not appear.
+        where: { ...where, placeId: { in: ids } },
+        select: publicShopSelect,
+      });
+      const byId = new Map(page.map((row) => [row.placeId, row]));
+      rows = ids.flatMap((id) => byId.get(id) ?? []);
+    } else {
+      rows = await this.db.gearUpShop.findMany({
+        where,
+        select: publicShopSelect,
+        orderBy,
+        take: input.limit,
+      });
+    }
     const images = await this.images(rows.map((row) => row.placeId));
     return rows.map((row) => publicShop(row, images.get(row.placeId) ?? []));
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { athletesSportSchema, type AthletesSport } from "./athletes.js";
+import { geographicOriginSchema } from "./geolocation/nearby.js";
 import {
   placeSubmissionOriginSchema,
   placeSuggestionSchema,
@@ -178,6 +179,9 @@ export const gearUpListQuerySchema = z
   })
   .strict();
 
+/** Shop discovery ordered by distance from an explicit device position (private no-store body). */
+export const gearUpNearbyQuerySchema = gearUpListQuerySchema.extend(geographicOriginSchema.shape);
+
 export const gearUpProductDiscoveryQuerySchema = z
   .object({
     q: z.string().trim().max(120).optional(),
@@ -194,6 +198,14 @@ export const gearUpProductDiscoveryQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(30),
   })
   .strict();
+
+/**
+ * Product discovery ordered by the canonical shop Place's distance from an explicit device
+ * position. `cursor` is opaque; send back the previous page's `nextCursor`.
+ */
+export const gearUpProductNearbyQuerySchema = gearUpProductDiscoveryQuerySchema.extend(
+  geographicOriginSchema.shape,
+);
 
 const gearUpShopInputSchema = z
   .object({
@@ -292,6 +304,9 @@ export interface GearUpProductShopContext {
   readonly address: string;
   readonly city: string | null;
   readonly houma: string | null;
+  /** Canonical shop Place location; products are as close as the shop that carries them. */
+  readonly latitude: number | null;
+  readonly longitude: number | null;
 }
 
 export interface PublicGearUpProductListing extends GearUpProduct {
@@ -328,6 +343,8 @@ export type GearUpProductImage = z.infer<typeof gearUpProductImageSchema>;
 export type GearUpProductImageDelivery = z.infer<typeof gearUpProductImageDeliverySchema>;
 export type GearUpSettings = z.infer<typeof gearUpSettingsSchema>;
 export type GearUpListQueryInput = z.infer<typeof gearUpListQuerySchema>;
+export type GearUpNearbyQueryInput = z.infer<typeof gearUpNearbyQuerySchema>;
+export type GearUpProductNearbyQueryInput = z.infer<typeof gearUpProductNearbyQuerySchema>;
 export type GearUpProductDiscoveryQueryInput = z.infer<typeof gearUpProductDiscoveryQuerySchema>;
 export type GearUpOfferType = z.infer<typeof gearUpOfferTypeSchema>;
 export type GearUpPaymentMethod = z.infer<typeof gearUpPaymentMethodSchema>;

@@ -95,6 +95,19 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   }
   assert.match(filters, /GEAR_UP_PRODUCT_CATEGORY_LABELS/);
   assert.match(filters, /ATHLETES_SPORTS/);
+  assert.match(filters, /aria-expanded=\{open\}/);
+  assert.match(filters, /All gear/);
+  assert.match(filters, /All sports/);
+  assert.match(filters, /Nearby/);
+  assert.match(page, /\+ Add store/);
+  assert.match(page, /NO_GEAR_UP_FILTERS/);
+  assert.doesNotMatch(page, /source: "OWNER"|offer: "SPORTSWEAR"/);
+  assert.equal(
+    existsSync(
+      new URL("../packages/frontend/src/gear-up/GearUpProductFilters.tsx", import.meta.url),
+    ),
+    false,
+  );
 
   assert.match(card, /shop\.place\.imageUrl/);
   assert.match(card, /shop\.place\.name/);
@@ -105,7 +118,8 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   assert.match(card, /shop\.offerTypes/);
   assert.match(card, /View Shop/);
   assert.match(card, /\/athletes\/gear-up\/shops\/\$\{shop\.place\.id\}/);
-  assert.doesNotMatch(card, /distance|km away|nearest/i);
+  assert.match(card, /distanceLabel\(from, shop\.place\)/);
+  assert.doesNotMatch(card, /km away|nearest/i);
   assert.doesNotMatch(
     card,
     /verifiedOwner\s*=\s*.*submissionOrigin|submissionOrigin\s*===.*verified/i,
