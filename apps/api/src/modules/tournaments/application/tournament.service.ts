@@ -28,7 +28,7 @@ export interface TournamentTeams {
 
 function entryView(
   entry: TournamentEntryRecord,
-  team: { id: string; name: string; badgeUrl: string | null },
+  team: { id: string; name: string; badgeUrl: string | null } | null,
 ): TournamentEntry {
   return {
     id: entry.id,
@@ -71,16 +71,29 @@ export class TournamentService {
   }
 
   /**
-   * The organizer sees every live entry. Everyone else sees accepted entries, plus the entries they
-   * registered themselves, so a pending or declined request is never exposed to the public.
+   * The organizer sees every live entry. Everyone else sees accepted entries, plus the entries of Teams
+   * they can manage, so a pending or declined request is never exposed to the public. An entry whose
+   * Team is no longer publicly identifiable keeps its place in the bracket with `team: null`: history
+   * stays intact and no private Team information or substitute identity is shown.
    */
   async detail(userId: string, tournamentId: string): Promise<TournamentDetail> {
     const record = await this.repository.getDetail(tournamentId);
     if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
     const isOrganizer = record.organizerUserId === userId;
-    const visible = record.entries.filter(
-      (entry) => isOrganizer || entry.status === "ACCEPTED" || entry.registeredByUserId === userId,
-    );
+    const manages = new Map<string, boolean>();
+    const canManage = async (teamId: string) => {
+      const known = manages.get(teamId);
+      if (known !== undefined) return known;
+      const allowed = await this.teams.canManageTeamEvents(teamId, userId);
+      manages.set(teamId, allowed);
+      return allowed;
+    };
+    const visible: TournamentEntryRecord[] = [];
+    for (const entry of record.entries) {
+      if (isOrganizer || entry.status === "ACCEPTED" || (await canManage(entry.teamId))) {
+        visible.push(entry);
+      }
+    }
     const identities = new Map(
       (await this.teams.publicIdentities(visible.map((entry) => entry.teamId))).map((team) => [
         team.id,
@@ -89,16 +102,13 @@ export class TournamentService {
     );
     const entries: TournamentEntryView[] = [];
     for (const entry of visible) {
-      const team = identities.get(entry.teamId);
-      if (!team) continue;
       entries.push({
-        ...entryView(entry, team),
+        ...entryView(entry, identities.get(entry.teamId) ?? null),
+        // The same authority the withdraw command applies: the organizer or a current Team manager.
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
-          (isOrganizer ||
-            (entry.registeredByUserId === userId &&
-              (await this.teams.canManageTeamEvents(entry.teamId, userId)))),
+          (isOrganizer || (await canManage(entry.teamId))),
       });
     }
     return {
@@ -201,12 +211,6 @@ export class TournamentService {
 
   private async entryWithTeam(entry: TournamentEntryRecord): Promise<TournamentEntry> {
     const [team] = await this.teams.publicIdentities([entry.teamId]);
-    if (!team) {
-      throw new TournamentError(
-        "TOURNAMENT_TEAM_NOT_AVAILABLE",
-        "This team is no longer available",
-      );
-    }
-    return entryView(entry, team);
+    return entryView(entry, team ?? null);
   }
 }

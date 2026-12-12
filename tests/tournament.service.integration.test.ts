@@ -27,11 +27,12 @@ async function fixture(teamCount: number, maxTeams = 8) {
     ),
   );
   const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]?.id as string]));
+  const hidden = new Set<string>();
   const service = new TournamentService(new PrismaTournamentRepository(db), {
     canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
     publicIdentities: async (teamIds) =>
       teams
-        .filter((team) => teamIds.includes(team.id))
+        .filter((team) => teamIds.includes(team.id) && !hidden.has(team.id))
         .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
   });
   const tournament = await service.create(organizer.id, {
@@ -42,6 +43,8 @@ async function fixture(teamCount: number, maxTeams = 8) {
   });
   return {
     service,
+    hidden,
+    managerOf,
     organizer,
     outsider,
     managers,
@@ -227,6 +230,33 @@ test("The organizer can cancel an open tournament and cancelling is idempotent",
     await assert.rejects(f.service.start(f.organizer.id, f.tournament.id, {}), {
       code: "TOURNAMENT_NOT_OPEN",
     });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("A Team that stops being public keeps its entry; any Team manager sees and can withdraw it", async () => {
+  const f = await fixture(2);
+  try {
+    const [t1, t2] = f.teams as [(typeof f.teams)[number], (typeof f.teams)[number]];
+    const e1 = await f.service.register(f.managers[0]!.id, f.tournament.id, t1.id);
+    await f.service.register(f.managers[1]!.id, f.tournament.id, t2.id);
+    await f.service.decide(f.organizer.id, f.tournament.id, e1.id, "ACCEPTED");
+
+    f.hidden.add(t1.id);
+    const asOutsider = await f.service.detail(f.outsider.id, f.tournament.id);
+    const kept = asOutsider.entries.find((entry) => entry.id === e1.id);
+    assert.equal(kept?.team, null, "history survives without exposing or inventing the Team");
+    assert.equal(kept?.canWithdraw, false);
+
+    // A manager who did not register the entry still sees and may withdraw their Team's request.
+    f.managerOf.set(t2.id, f.outsider.id);
+    const other = await f.service.detail(f.outsider.id, f.tournament.id);
+    const view = other.entries.find((entry) => entry.team?.id === t2.id);
+    assert.equal(view?.status, "PENDING");
+    assert.equal(view?.canWithdraw, true);
+    const withdrawn = await f.service.withdraw(f.outsider.id, f.tournament.id, view!.id);
+    assert.equal(withdrawn.status, "WITHDRAWN");
   } finally {
     await f.cleanup();
   }

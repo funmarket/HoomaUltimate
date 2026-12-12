@@ -76,7 +76,8 @@ export const tournamentTeamSchema = z.object({
 
 export const tournamentEntrySchema = z.object({
   id: z.string().min(1),
-  team: tournamentTeamSchema,
+  /** Null when the Team is no longer publicly identifiable; the entry and its fixtures remain. */
+  team: tournamentTeamSchema.nullable(),
   status: tournamentEntryStatusSchema,
   seed: z.number().int().nullable(),
   createdAt: z.string().datetime(),
