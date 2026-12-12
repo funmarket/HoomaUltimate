@@ -11,7 +11,7 @@ import {
   isGeographicCoordinates,
   type GeographicCoordinates,
 } from "@hooma/contracts/geolocation/coordinates";
-import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
+import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { CommunityCoachAuthorizer } from "../../communities/application/community-coach.authorizer.js";
 import type { ApprovedPitchReader } from "../../pitch/application/approved-pitch.reader.js";
@@ -121,35 +121,18 @@ export class EventService {
     };
   }
 
-  async getDrivingDirections(
+  getDrivingDirections(
     userId: string,
     eventId: string,
     origin: GeographicCoordinates,
     signal: AbortSignal,
   ): Promise<DrivingDirectionsResult> {
-    const venue = await this.getDirectionsVenue(userId, eventId);
-    if (!venue || !this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
-
-    const result = await calculateDrivingRoute(
+    return calculateVenueDirections(
       this.drivingRoutes,
-      { profile: "DRIVING", points: [origin, venue.coordinates] },
-      { signal, timeoutMs: 5_000 },
+      () => this.getDirectionsVenue(userId, eventId),
+      origin,
+      signal,
     );
-    if (!result.ok) {
-      return { ok: false, reason: result.reason === "NO_ROUTE" ? "NO_ROUTE" : "UNAVAILABLE" };
-    }
-
-    // A route result must not survive a venue change or loss of access while routing.
-    const current = await this.getDirectionsVenue(userId, eventId);
-    if (
-      !current ||
-      signal.aborted ||
-      current.coordinates.latitude !== venue.coordinates.latitude ||
-      current.coordinates.longitude !== venue.coordinates.longitude
-    ) {
-      return { ok: false, reason: "UNAVAILABLE" };
-    }
-    return result;
   }
 
   async getManaged(userId: string, eventId: string) {

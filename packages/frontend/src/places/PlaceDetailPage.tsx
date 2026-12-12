@@ -27,7 +27,8 @@ import { WatchTicket } from "../watch/WatchTicket";
 import { createPlacesApi } from "./api";
 import { PlaceGallery } from "./PlaceGallery";
 import { PlaceLocationMap } from "./PlaceLocationMap";
-import { openStreetMapHref } from "./place-map-location";
+import { hasMapCoordinates, openStreetMapHref } from "./place-map-location";
+import { PlaceVenueDirections } from "./PlaceVenueDirections";
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 
@@ -596,7 +597,11 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
       </div>
 
       <div className="hooma-lane--content">
-        <PlaceLocationMap place={place} />
+        {hasMapCoordinates(place) ? (
+          <PlaceVenueDirections placeId={place.id} />
+        ) : (
+          <PlaceLocationMap place={place} />
+        )}
       </div>
 
       {canManage ? (

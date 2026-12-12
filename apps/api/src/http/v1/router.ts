@@ -11,6 +11,7 @@ import { createApiRateLimitMiddleware } from "../rate-limit/api-rate-limit.middl
 import { requireAuthentication } from "../../modules/identity/http/auth.middleware.js";
 import { createIdentityMemberRouter } from "../../modules/identity/http/identity.member.routes.js";
 import { createPlatformAdminRouter } from "../../modules/platform-admin/http/platform-admin.routes.js";
+import { createPlaceDirectionsMemberRouter } from "../../modules/places/http/place-directions.routes.js";
 import { createPlacesMemberRouter } from "../../modules/places/http/place.routes.js";
 import { createPitchMemberRouter } from "../../modules/pitch/http/pitch.routes.js";
 import { createPitchDirectionsMemberRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
@@ -78,6 +79,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesMemberRouter(container.placeService, container.placeMediaService),
   );
+  router.use("/places", createPlaceDirectionsMemberRouter(container.placeDirectionsService));
   router.use(
     "/pitch",
     createPitchMemberRouter(

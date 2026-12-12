@@ -1,6 +1,6 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
+import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -195,31 +195,19 @@ export class AthletesCalendarService {
     };
   }
 
-  async getDrivingDirections(
+  getDrivingDirections(
     userId: string,
     athletesCommunityId: string,
     entryId: string,
     origin: GeographicCoordinates,
     signal: AbortSignal,
   ): Promise<DrivingDirectionsResult> {
-    const venue = await this.getDirectionsVenue(userId, athletesCommunityId, entryId);
-    if (!venue || !this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
-    const result = await calculateDrivingRoute(
+    return calculateVenueDirections(
       this.drivingRoutes,
-      { profile: "DRIVING", points: [origin, venue.coordinates] },
-      { signal, timeoutMs: 5_000 },
+      () => this.getDirectionsVenue(userId, athletesCommunityId, entryId),
+      origin,
+      signal,
     );
-    if (!result.ok)
-      return { ok: false, reason: result.reason === "NO_ROUTE" ? "NO_ROUTE" : "UNAVAILABLE" };
-    const current = await this.getDirectionsVenue(userId, athletesCommunityId, entryId);
-    if (
-      signal.aborted ||
-      !current ||
-      current.coordinates.latitude !== venue.coordinates.latitude ||
-      current.coordinates.longitude !== venue.coordinates.longitude
-    )
-      return { ok: false, reason: "UNAVAILABLE" };
-    return result;
   }
 
   async uploadMedia(
