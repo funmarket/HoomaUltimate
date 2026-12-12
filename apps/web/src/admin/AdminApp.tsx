@@ -38,6 +38,7 @@ import {
 import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
 import { PageBannerManager, pageBannerPlacementLabel } from "./PageBannerManager";
+import { GearUpSettingsPanel } from "./GearUpSettingsPanel";
 import { ReviewQueues, type AdminQueueStates, type AdminQueues } from "./ReviewQueues";
 import "./admin.css";
 
@@ -427,6 +428,7 @@ export function AdminApp() {
   const [queues, setQueues] = useState<AdminQueues>({
     places: [],
     "place-ownership": [],
+    "gear-up": [],
     pitch: [],
   });
   const [accessState, setAccessState] = useState<LoadState>("loading");
@@ -439,6 +441,7 @@ export function AdminApp() {
   const [queueStates, setQueueStates] = useState<AdminQueueStates>({
     places: "loading",
     "place-ownership": "loading",
+    "gear-up": "loading",
     pitch: "loading",
   });
   const [gamerDisputeCount, setGamerDisputeCount] = useState<number | null>(null);
@@ -485,6 +488,9 @@ export function AdminApp() {
         } else if (queue === "place-ownership") {
           const rows = await adminApi.placeOwnershipQueue();
           setQueues((current) => ({ ...current, "place-ownership": rows }));
+        } else if (queue === "gear-up") {
+          const rows = await adminApi.gearUpQueue();
+          setQueues((current) => ({ ...current, "gear-up": rows }));
         } else {
           const rows = await adminApi.pitchQueue();
           setQueues((current) => ({ ...current, pitch: rows }));
@@ -726,7 +732,12 @@ export function AdminApp() {
     // Identity-owned endpoint still owns the query; the administrator starts it explicitly.
 
     if (currentAccess.isPlatformOwner) {
-      tasks.push(loadQueue("places"), loadQueue("place-ownership"), loadGamerDisputeCount());
+      tasks.push(
+        loadQueue("places"),
+        loadQueue("place-ownership"),
+        loadQueue("gear-up"),
+        loadGamerDisputeCount(),
+      );
     }
 
     if (allowed("REVIEW_PITCH_APPLICATIONS")) {
@@ -769,6 +780,8 @@ export function AdminApp() {
         await adminApi.decidePlace(id, input);
       } else if (queue === "place-ownership") {
         await adminApi.decidePlaceOwnership(id, input);
+      } else if (queue === "gear-up") {
+        await adminApi.decideGearUp(id, input);
       } else {
         const row = queues.pitch.find((item) => item.id === id);
         if (!row) throw new Error("Pitch review item is no longer available");
@@ -936,6 +949,7 @@ export function AdminApp() {
               path="reviews/:queue"
               element={
                 <ReviewsWorkspace
+                  adminApi={adminApi}
                   available={reviewQueues}
                   queues={queues}
                   queueStates={queueStates}
@@ -1052,12 +1066,14 @@ export function AdminApp() {
 }
 
 function ReviewsWorkspace({
+  adminApi,
   available,
   queues,
   queueStates,
   pendingDecision,
   onDecision,
 }: {
+  readonly adminApi: ReturnType<typeof createPlatformAdminApi>;
   readonly available: readonly ReviewQueueId[];
   readonly queues: AdminQueues;
   readonly queueStates: AdminQueueStates;
@@ -1096,6 +1112,7 @@ function ReviewsWorkspace({
         pendingDecision={pendingDecision}
         onDecision={onDecision}
       />
+      {current === "gear-up" ? <GearUpSettingsPanel adminApi={adminApi} /> : null}
     </ControlRoomWorkspace>
   );
 }

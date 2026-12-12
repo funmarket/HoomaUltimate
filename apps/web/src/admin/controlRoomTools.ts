@@ -10,7 +10,7 @@ import type { AdminIconName } from "./AdminIcons";
 export type ControlRoomToolId =
   "inbox" | "reviews" | "people" | "disputes" | "communities" | "banners" | "access" | "audit";
 
-export type ReviewQueueId = "places" | "place-ownership" | "pitch";
+export type ReviewQueueId = "places" | "place-ownership" | "gear-up" | "pitch";
 
 export interface ControlRoomAuthority {
   readonly isPlatformOwner: boolean;
@@ -38,7 +38,7 @@ function allows(authority: ControlRoomAuthority, capability: PlatformManagerCapa
 
 export function reviewQueuesFor(authority: ControlRoomAuthority): readonly ReviewQueueId[] {
   return [
-    ...(authority.isPlatformOwner ? (["places", "place-ownership"] as const) : []),
+    ...(authority.isPlatformOwner ? (["places", "place-ownership", "gear-up"] as const) : []),
     ...(allows(authority, "REVIEW_PITCH_APPLICATIONS") ? (["pitch"] as const) : []),
   ];
 }
@@ -46,6 +46,7 @@ export function reviewQueuesFor(authority: ControlRoomAuthority): readonly Revie
 export const REVIEW_QUEUE_LABELS: Readonly<Record<ReviewQueueId, string>> = {
   places: "Places",
   "place-ownership": "Ownership",
+  "gear-up": "Gear Up",
   pitch: "Pitch",
 };
 
@@ -53,6 +54,7 @@ export const REVIEW_QUEUE_LABELS: Readonly<Record<ReviewQueueId, string>> = {
 export const REVIEW_QUEUE_ATTENTION_LABELS: Readonly<Record<ReviewQueueId, string>> = {
   places: "Place reviews",
   "place-ownership": "Ownership claims",
+  "gear-up": "Gear Up stores",
   pitch: "Pitch reviews",
 };
 
@@ -141,6 +143,7 @@ export const LEGACY_SECTION_PATHS: Readonly<Record<string, string>> = {
   "#admin-action-inbox": "inbox",
   "#places": "reviews/places",
   "#place-ownership": "reviews/place-ownership",
+  "#gear-up": "reviews/gear-up",
   "#pitch": "reviews/pitch",
   "#user-security": "people",
   "#gamers": "disputes",

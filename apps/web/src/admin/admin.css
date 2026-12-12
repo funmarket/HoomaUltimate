@@ -1029,3 +1029,31 @@
   background: var(--hooma-palette-surface);
   color: var(--app-text-strong);
 }
+
+.admin-review-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-review-photos img {
+  width: 72px;
+  height: 72px;
+  display: block;
+  border: 1px solid var(--admin-border-soft);
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.admin-gear-up-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.admin-gear-up-settings label {
+  display: grid;
+  gap: 6px;
+}
