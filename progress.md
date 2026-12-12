@@ -584,3 +584,7 @@ Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend
 Both API registrations are preserved and Tournament retains authority over its results.
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
+
+### Events: no country default for the time zone (F4)
+
+`eventCreateSchema.timezone` silently defaulted to `Africa/Tunis` when a client omitted it, and two frontend fallbacks did the same when the device reported no zone. The create and update contracts now require an explicit, valid IANA time zone (the shared `isIanaTimeZone` primitive), and the Watch event form and the Play event prefill fall back to the shared `deviceTimezone()` (UTC when the runtime reports none) instead of a country zone. Every typed client already sent a zone, so no consumer changes. Not changed, because it needs its own reviewed migration and is not authorized: the `Event.timezone` database default of `Africa/Tunis` remains as a last-resort column default that no application path now relies on. Observation: the same schema still defaults `currency` to `TND`; it is inert while the entry fee defaults to zero and is recorded for the Events-owned currency decision rather than changed here. Not verified: PostgreSQL integration tests (CI), staging or device behavior.

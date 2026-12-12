@@ -17,6 +17,7 @@ import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
+import { deviceTimezone } from "../time/device-timezone";
 import { playEventPrefillFromSearch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
@@ -110,7 +111,7 @@ export function CreateEventPage() {
         description: value.description,
         startsAt: value.startsAt,
         endsAt: value.endsAt,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Tunis",
+        timezone: deviceTimezone(),
         venueName: null,
         address: null,
         capacity: value.capacity,

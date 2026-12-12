@@ -1,5 +1,6 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
 import { interfaceLanguageSchema } from "./interface-language.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
@@ -303,7 +304,13 @@ export const eventCreateSchema = z
     description: z.string().trim().max(1200).optional().nullable(),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().optional().nullable(),
-    timezone: z.string().trim().min(1).max(80).default("Africa/Tunis"),
+    // The client sends the zone of the venue or device; no country default is assumed.
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .refine(isIanaTimeZone, "Timezone must be a valid IANA timezone"),
     venueName: z.string().trim().max(120).optional().nullable(),
     address: z.string().trim().max(240).optional().nullable(),
     capacity: z.number().int().positive().max(1000).optional().nullable(),
@@ -412,7 +419,13 @@ export const eventUpdateSchema = z.object({
   description: z.string().trim().max(1200).optional().nullable(),
   startsAt: z.string().datetime().optional(),
   endsAt: z.string().datetime().optional().nullable(),
-  timezone: z.string().trim().min(1).max(80).optional(),
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine(isIanaTimeZone, "Timezone must be a valid IANA timezone")
+    .optional(),
   venueName: z.string().trim().max(120).optional().nullable(),
   address: z.string().trim().max(240).optional().nullable(),
   capacity: z.number().int().positive().max(1000).optional().nullable(),
