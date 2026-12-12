@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 
 /**
  * Generic anchored-overlay presentation primitive.
  *
  * One implementation of collision-aware popover geometry for anchored top-layer surfaces.
  * It knows nothing about accounts, notifications, roles, counts or APIs: a caller supplies an
- * anchor element and an open flag and receives the refs plus the inline style that keep the
+ * anchor element and an open flag. The primitive owns the inline geometry that keeps the
  * popover inside the usable viewport, above the bottom navigation, and vertically scrollable.
  */
 const DEFAULT_MARGIN = 12;
@@ -75,10 +75,7 @@ function pointerTarget(
   return fallback;
 }
 
-export function anchoredPopoverGeometry(
-  anchor: HTMLElement,
-  options: AnchoredPopoverOptions = {},
-): CSSProperties {
+export function anchoredPopoverGeometry(anchor: HTMLElement, options: AnchoredPopoverOptions = {}) {
   const margin = options.margin ?? DEFAULT_MARGIN;
   const gap = options.gap ?? DEFAULT_GAP;
   const maxWidth = options.maxWidth ?? DEFAULT_MAX_WIDTH;
@@ -116,7 +113,6 @@ export function anchoredPopoverGeometry(
 export interface AnchoredPopoverBinding {
   readonly anchorRef: RefObject<HTMLDivElement | null>;
   readonly popoverRef: RefObject<HTMLElement | null>;
-  readonly style: CSSProperties;
 }
 
 export function useAnchoredPopover({
@@ -137,7 +133,6 @@ export function useAnchoredPopover({
   }): AnchoredPopoverBinding {
   const anchorRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({});
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const onPointerHoverOpenRef = useRef(onPointerHoverOpen);
@@ -241,23 +236,11 @@ export function useAnchoredPopover({
     };
   }, [closeOnPointerLeave, open]);
 
-  useEffect(() => {
-    const popover = popoverRef.current;
-    if (!popover) return;
-
-    function onToggle(event: Event) {
-      const nextState = (event as Event & { newState?: string }).newState;
-      if (nextState === "closed") onCloseRef.current?.();
-    }
-
-    popover.addEventListener("toggle", onToggle);
-    return () => popover.removeEventListener("toggle", onToggle);
-  }, [revision]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const popover = popoverRef.current;
     const anchor = anchorRef.current;
     if (!popover || !anchor) return;
+    const popoverElement = popover;
     const anchorElement = anchor;
 
     if (!open) {
@@ -266,9 +249,28 @@ export function useAnchoredPopover({
     }
 
     function updateGeometry() {
-      setStyle(anchoredPopoverGeometry(anchorElement, geometryOptions));
+      const { top, left, width, maxHeight } = anchoredPopoverGeometry(
+        anchorElement,
+        geometryOptions,
+      );
+      // The native top layer can expose the element immediately. Apply geometry before opening,
+      // including when an existing panel reopens after its anchor or viewport moved.
+      Object.assign(popoverElement.style, {
+        top: `${top}px`,
+        left: `${left}px`,
+        width: `${width}px`,
+        maxHeight: `${maxHeight}px`,
+      });
     }
 
+    function onToggle(event: Event) {
+      const nextState = (event as Event & { newState?: string }).newState;
+      if (nextState === "closed" && !popoverElement.matches(":popover-open"))
+        onCloseRef.current?.();
+    }
+
+    // Notifications mounts the panel on demand. Observe this element before opening it.
+    popover.addEventListener("toggle", onToggle);
     updateGeometry();
     if (!popover.matches(":popover-open")) popover.showPopover();
     const frame = window.requestAnimationFrame(updateGeometry);
@@ -280,6 +282,7 @@ export function useAnchoredPopover({
     visualViewport?.addEventListener("scroll", updateGeometry);
 
     return () => {
+      popover.removeEventListener("toggle", onToggle);
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", updateGeometry);
       window.removeEventListener("scroll", updateGeometry, true);
@@ -288,5 +291,5 @@ export function useAnchoredPopover({
     };
   }, [geometryOptions, open, revision]);
 
-  return { anchorRef, popoverRef, style };
+  return { anchorRef, popoverRef };
 }

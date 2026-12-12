@@ -316,6 +316,36 @@ test("coach and platform selections reach their own destinations", async () => {
   }
 });
 
+test("Profile is positioned before native open, including after its anchor moves", async () => {
+  const context = await setup();
+  const { window } = context.dom;
+  let right = 1240;
+  const openings = [];
+  const showPopover = window.HTMLElement.prototype.showPopover;
+  window.HTMLElement.prototype.showPopover = function () {
+    openings.push([this.style.left, this.style.top, this.style.width]);
+    showPopover.call(this);
+  };
+  try {
+    const { view } = renderMenu(context, { managedTeams: false, platformAccess: false });
+    Object.defineProperty(window, "innerWidth", { value: 1280 });
+    const trigger = view.getByRole("button", { name: "Profile and account" });
+    trigger.parentElement.getBoundingClientRect = () => ({ right, bottom: 54 });
+
+    context.fireEvent.click(trigger);
+    context.fireEvent.click(trigger);
+    right = 1180;
+    context.fireEvent.click(trigger);
+    assert.deepEqual(openings, [
+      ["880px", "62px", "360px"],
+      ["820px", "62px", "360px"],
+    ]);
+  } finally {
+    context.cleanup();
+    window.close();
+  }
+});
+
 // prettier-ignore
 test("selecting a row closes the account popover", async () => {
   const context = await setup();

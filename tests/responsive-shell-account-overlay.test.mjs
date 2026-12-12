@@ -65,5 +65,7 @@ test("the notification panel shares the one anchored-overlay geometry implementa
   const notificationPopoverRule =
     account.match(/\.hooma-notification-popover\s*\{([^{}]*)\}/)?.[1] ?? "";
   assert.match(notificationPopoverRule, /position:\s*fixed/);
+  assert.doesNotMatch(notificationPopoverRule, /display:\s*flex/);
+  assert.match(account, /\.hooma-notification-popover:popover-open\s*\{\s*display:\s*flex/);
   assert.doesNotMatch(notificationPopoverRule, /z-index|right:\s*0;|inset-block-start/);
 });
