@@ -33,6 +33,22 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [canManage, setCanManage] = useState(false);
+
+  // Entry point only: the server's ownership check decides; any failure simply hides the link.
+  useEffect(() => {
+    let active = true;
+    setCanManage(false);
+    void api
+      .getManagedShop(placeId)
+      .then(() => {
+        if (active) setCanManage(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api, placeId]);
 
   useEffect(() => {
     let active = true;
@@ -193,6 +209,14 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
         <section className="gear-up-shop-detail__section">
           <div className="gear-up-shop-detail__section-heading">
             <h2>{featuredProducts.length ? "Featured Products" : "Products"}</h2>
+            {canManage ? (
+              <a
+                className="gear-up-add-store-link"
+                href={`/athletes/gear-up/shops/${shop.place.id}/manage`}
+              >
+                Manage products
+              </a>
+            ) : null}
           </div>
 
           {visibleProducts.length ? (

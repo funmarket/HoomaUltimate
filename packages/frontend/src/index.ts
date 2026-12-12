@@ -57,6 +57,7 @@ export * from "./gear-up/GearUpPage";
 export * from "./gear-up/AddGearUpShopPage";
 export * from "./gear-up/GearUpProductDetailPage";
 export * from "./gear-up/GearUpShopDetailPage";
+export * from "./gear-up/GearUpProductManagePage";
 export * from "./events/api";
 export * from "./events/PlayPage";
 export * from "./events/CreateEventPage";

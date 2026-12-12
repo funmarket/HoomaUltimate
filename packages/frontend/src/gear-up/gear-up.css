@@ -1264,3 +1264,166 @@
   color: var(--app-text);
   box-shadow: var(--app-elevate);
 }
+
+/* Owner product management */
+.gear-up-manage {
+  display: grid;
+  gap: 14px;
+}
+
+.gear-up-manage__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.gear-up-manage__header h1 {
+  margin: 0;
+  font-size: var(--hooma-ui-section-title);
+}
+
+.gear-up-manage__list,
+.gear-up-manage-photos__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gear-up-manage__row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 10px;
+  border: 1px solid var(--hooma-ui-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-ui-surface);
+}
+
+.gear-up-manage__row.is-archived {
+  opacity: 0.72;
+}
+
+.gear-up-manage__thumb {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--hooma-ui-radius-control);
+  color: var(--hooma-ui-text-meta);
+  background: var(--hooma-ui-surface-raised);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 800;
+}
+
+.gear-up-manage__thumb img,
+.gear-up-manage-photos__list img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gear-up-manage__body {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+}
+
+.gear-up-manage__body strong,
+.gear-up-manage__body small {
+  overflow-wrap: anywhere;
+}
+
+.gear-up-manage__body small,
+.gear-up-manage__meta {
+  color: var(--hooma-ui-text-meta);
+  font-size: var(--hooma-ui-meta);
+}
+
+.gear-up-manage__meta em {
+  color: var(--hooma-ui-accent);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.gear-up-manage__actions,
+.gear-up-manage-photos__actions,
+.gear-up-manage-editor__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.gear-up-chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.gear-up-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gear-up-manage-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.gear-up-manage-editor h2 {
+  margin: 0;
+  font-size: var(--hooma-ui-section-title);
+}
+
+.gear-up-manage-editor__price {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.gear-up-manage-photos {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hooma-ui-outline);
+}
+
+.gear-up-manage-photos__heading {
+  display: grid;
+  gap: 2px;
+}
+
+.gear-up-manage-photos__heading small {
+  color: var(--hooma-ui-text-meta);
+}
+
+.gear-up-manage-photos__list li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.gear-up-manage-photos__list img,
+.gear-up-manage-photos__missing {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-ui-surface-raised);
+}
+
+.gear-up-manage-photos__add {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.gear-up-manage-photos__add .hooma-field {
+  width: 100%;
+}

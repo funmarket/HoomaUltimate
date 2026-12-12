@@ -32,6 +32,7 @@ import {
   GamersPage,
   GearUpPage,
   GearUpProductDetailPage,
+  GearUpProductManagePage,
   GearUpShopDetailPage,
   HoomaDetailPage,
   HoomaEditPage,
@@ -212,6 +213,11 @@ function PlaceDetailRoute() {
 function GearUpShopDetailRoute() {
   const { placeId } = useParams();
   return <GearUpShopDetailPage placeId={requiredParam("placeId", placeId)} />;
+}
+
+function GearUpProductManageRoute() {
+  const { placeId } = useParams();
+  return <GearUpProductManagePage placeId={requiredParam("placeId", placeId)} />;
 }
 
 function GearUpProductDetailRoute() {
@@ -431,6 +437,10 @@ function HoomaRoutes() {
                 element={<GearUpProductDetailRoute />}
               />
               <Route path="/athletes/gear-up/shops/:placeId" element={<GearUpShopDetailRoute />} />
+              <Route
+                path="/athletes/gear-up/shops/:placeId/manage"
+                element={<GearUpProductManageRoute />}
+              />
               <Route path="/athletes/:athletesCommunityId" element={<AthletesDetailRoute />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/new" element={<CreateTeamPage />} />
