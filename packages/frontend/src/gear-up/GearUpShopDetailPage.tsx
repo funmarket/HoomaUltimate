@@ -34,11 +34,13 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [canManage, setCanManage] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   // Entry point only: the server's ownership check decides; any failure simply hides the link.
   useEffect(() => {
     let active = true;
     setCanManage(false);
+    setShowAll(false);
     void api
       .getManagedShop(placeId)
       .then(() => {
@@ -112,7 +114,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
     );
 
   const featuredProducts = products.filter((product) => product.featuredAt);
-  const visibleProducts = featuredProducts.length ? featuredProducts : products;
+  // Featured products lead the shop; See all reveals the rest of the same eligible list.
+  const hasMore = featuredProducts.length > 0 && products.length > featuredProducts.length;
+  const visibleProducts = featuredProducts.length && !showAll ? featuredProducts : products;
   const location = [shop.place.houma, shop.place.city].filter(Boolean).join(" · ");
   const hasGallery = shop.place.images.length > 0 || Boolean(shop.place.imageUrl);
 
@@ -208,7 +212,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       <div className="hooma-lane--content">
         <section className="gear-up-shop-detail__section">
           <div className="gear-up-shop-detail__section-heading">
-            <h2>{featuredProducts.length ? "Featured Products" : "Products"}</h2>
+            <h2>{featuredProducts.length && !showAll ? "Featured Products" : "Products"}</h2>
             {canManage ? (
               <a
                 className="gear-up-add-store-link"
@@ -220,16 +224,28 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
           </div>
 
           {visibleProducts.length ? (
-            <div className="gear-up-product-preview-rail">
-              {visibleProducts.map((product) => (
-                <GearUpProductPreviewCard
-                  key={product.id}
-                  product={product}
-                  imageUrl={imageUrls[product.id] ?? null}
-                  productHref={`/athletes/gear-up/products/${product.id}`}
-                />
-              ))}
-            </div>
+            <>
+              <div className={showAll ? "gear-up-product-grid" : "gear-up-product-preview-rail"}>
+                {visibleProducts.map((product) => (
+                  <GearUpProductPreviewCard
+                    key={product.id}
+                    product={product}
+                    imageUrl={imageUrls[product.id] ?? null}
+                    productHref={`/athletes/gear-up/products/${product.id}`}
+                  />
+                ))}
+              </div>
+              {hasMore ? (
+                <button
+                  type="button"
+                  className="gear-up-chip"
+                  aria-expanded={showAll}
+                  onClick={() => setShowAll((value) => !value)}
+                >
+                  {showAll ? "Show featured only" : `See all ${products.length} products`}
+                </button>
+              ) : null}
+            </>
           ) : (
             <div className="gear-up-shop-detail__empty-products">
               <h3>This shop hasn’t added products yet.</h3>

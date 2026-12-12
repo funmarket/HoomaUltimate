@@ -70,6 +70,9 @@ test("shop detail previews canonical products without inventing the later produc
 
   assert.match(page, /listShopProducts/);
   assert.match(page, /featuredAt/);
+  // See all reuses the already-loaded eligible list and the shared product grid; no second catalogue.
+  assert.match(page, /See all \$\{products\.length\} products/);
+  assert.match(page, /gear-up-product-grid/);
   assert.match(page, /This shop hasn’t added products yet\./);
   assert.match(page, /Call Shop|Directions/);
 
