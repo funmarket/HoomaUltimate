@@ -10,6 +10,10 @@ const gatewayGrid = await readFile(
   new URL("../packages/ui/src/home/HomeGatewayGrid.tsx", import.meta.url),
   "utf8",
 );
+const gatewayIcons = await readFile(
+  new URL("../packages/ui/src/home/HomeGatewayIcons.tsx", import.meta.url),
+  "utf8",
+);
 const gateways = await readFile(
   new URL("../packages/ui/src/home/home-gateways.ts", import.meta.url),
   "utf8",
@@ -30,6 +34,20 @@ test("homepage gateway uses SVG illustrations while managed PageBanner owns top 
   assert.doesNotMatch(gateways, /artwork:|home-gateways\//);
   assert.match(homePage, /placementId="HOME_TOP"/);
   assert.doesNotMatch(homePage, /fallback=\{/);
+});
+test("Teams keeps one approved geometry and changes only its theme finish", () => {
+  assert.doesNotMatch(gatewayIcons, /DarkTeamsArtwork/);
+  assert.match(gatewayIcons, /className="home-gateway-icon--teams"[\s\S]*?d=\{icon\.light\}/);
+  assert.match(gatewayIcons, /<linearGradient id=\{teamsGradientId\}/);
+  assert.match(
+    gatewayGrid,
+    /home-gateway-icon--teams\s*\{\s*fill:\s*currentColor;\s*stroke:\s*none;/,
+  );
+});
+test("dark gateway frames use one border and avoid layered pseudo-element framing", () => {
+  assert.doesNotMatch(gatewayGrid, /home-gateway-card::before\s*\{/);
+  assert.match(gatewayGrid, /border-block-start-color:\s*#dfbc7d/);
+  assert.doesNotMatch(gatewayGrid, /border-box;/);
 });
 test("HOME_TOP no longer renders a native Match Day hero or substitutes its Play navigation", () => {
   assert.match(homePage, /placementId="HOME_TOP"/);

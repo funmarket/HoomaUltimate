@@ -11,6 +11,8 @@ import type {
   PublicPlaceImage,
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
 
 function mediaUrl(transport: HoomaTransport, value: string | null): string | null {
@@ -38,6 +40,18 @@ function normalizeImage(transport: HoomaTransport, image: PublicPlaceImage): Pub
 
 export function createPlacesApi(transport: HoomaTransport) {
   return {
+    directionsVenue: (placeId: string, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        `/api/public/v1/places/${encodeURIComponent(placeId)}/directions-venue`,
+        { signal },
+      ),
+    drivingDirections: (placeId: string, origin: GeographicCoordinates, signal: AbortSignal) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        `/api/v1/places/${encodeURIComponent(placeId)}/driving-directions`,
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     list: async () =>
       (await request<PublicPlaceSummary[]>(transport, "/api/public/v1/places")).map((place) =>
         normalizePlaceMedia(transport, place),

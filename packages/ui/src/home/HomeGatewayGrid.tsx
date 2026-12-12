@@ -43,23 +43,11 @@ const HOME_GATEWAY_STYLES = `
   text-align: center;
   text-decoration: none;
 }
-/* Each dark tile has its own warm beveled frame. */
+/* The dark tile edge is a single warm border with a subtle raised rim. */
 :root:not([data-theme="light"]) .home-gateway-card {
-  position: relative;
-  background:
-    radial-gradient(ellipse at 30% 4%, var(--hooma-palette-surface), color-mix(in srgb, var(--hooma-palette-surface) 30%, var(--app-bg)) 86%) padding-box,
-    linear-gradient(140deg, #dfbc7d 0%, #6d5430 21%, #b69358 48%, #544227 74%, #ad7e3b 100%) border-box;
-  box-shadow: 0 0 0 2px #151410, inset 0 0 0 1px #070706;
-}
-:root:not([data-theme="light"]) .home-gateway-card::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid #baa27750;
-  border-block-start-color: #e8cf9590;
-  border-radius: max(6px, calc(clamp(10px, 2vw, 20px) - 4px));
-  box-shadow: inset 0 1px 2px #eadcbd15;
-  pointer-events: none;
+  border-color: #9c7840;
+  border-block-start-color: #dfbc7d;
+  box-shadow: 0 0 0 2px #151410;
 }
 .home-gateway-card:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
@@ -109,6 +97,10 @@ const HOME_GATEWAY_STYLES = `
 }
 :root[data-theme="light"] .home-gateway-icon--dark { display: none; }
 :root[data-theme="light"] .home-gateway-icon--light { display: inline; }
+:root[data-theme="light"] .home-gateway-icon--teams {
+  fill: currentColor;
+  stroke: none;
+}
 `;
 
 export function HomeGatewayGrid({ onNavigate }: HomeGatewayGridProps) {
