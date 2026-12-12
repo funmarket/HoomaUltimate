@@ -584,3 +584,12 @@ Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend
 Both API registrations are preserved and Tournament retains authority over its results.
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
+
+### Arena — sporting navigation and reusable match presentation
+
+The combined G02 shell exposed legacy gaming categories as primary sporting navigation. The
+`/gamers` entry now presents the blueprint's four sports sections and keeps historical gaming
+under its explicit compatibility link and existing deep links. Private enrollment uses a
+collapsed sports picker and the canonical account portrait, preserving account-scoped writes.
+The existing Gamer Match Card and the sporting variant share one VS layout. Sporting status
+and results must come from the owning challenge data before cards are shown in Arena.

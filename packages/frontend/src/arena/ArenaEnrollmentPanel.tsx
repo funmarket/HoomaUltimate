@@ -1,7 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { MeResponse } from "@hooma/contracts";
 import { ATHLETES_SPORTS, type AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../context";
+import { ChevronDownIcon } from "../ui/HoomaIcons";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createArenaEnrollmentApi } from "./arena-enrollment-api";
 
 function sportLabel(sport: AthletesSport): string {
@@ -12,7 +15,11 @@ function sportLabel(sport: AthletesSport): string {
     .join(" ");
 }
 
-export function ArenaEnrollmentPanel() {
+export function ArenaEnrollmentPanel({
+  presentation,
+}: {
+  readonly presentation: MeResponse["presentation"];
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const enrollmentApi = useMemo(() => createArenaEnrollmentApi(transport), [transport]);
   const [enrollment, setEnrollment] = useState<ArenaEnrollment | null>(null);
@@ -131,31 +138,48 @@ export function ArenaEnrollmentPanel() {
 
   return (
     <section className="panel gamer-profile-editor" aria-labelledby="arena-enrollment-title">
-      <div className="gamers-section-heading">
-        <div>
-          <span className="eyebrow">HOOMA ARENA</span>
-          <h2 id="arena-enrollment-title">Your sporting enrollment</h2>
+      <div className="sporting-enrollment-identity">
+        <div className="gamer-match-avatar" aria-hidden="true">
+          {presentation.photoUrl ? (
+            <img
+              src={
+                resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ?? undefined
+              }
+              alt=""
+            />
+          ) : (
+            presentation.displayName.slice(0, 1).toUpperCase()
+          )}
         </div>
-        {enrollment?.enrolled ? <span className="gamers-count">PRIVATE</span> : null}
+        <div className="gamer-card-handle-block">
+          <h2 id="arena-enrollment-title" className="gamer-handle">
+            {nickname.trim() || presentation.displayName}
+          </h2>
+          <span className="muted">@{presentation.username}</span>
+        </div>
       </div>
-      <p className="muted">
-        Choose sports you want to take part in. Your sports and nickname stay private to this HOOMA
-        account.
-      </p>
-      <form onSubmit={(event) => void save(event)}>
-        <fieldset className="gamers-grid" disabled={saving}>
-          <legend>My sports</legend>
-          {ATHLETES_SPORTS.map((sport) => (
-            <label className="gamer-open-toggle" key={sport}>
-              <input
-                type="checkbox"
-                checked={sports.includes(sport)}
-                onChange={() => toggleSport(sport)}
-              />
-              {sportLabel(sport)}
-            </label>
-          ))}
-        </fieldset>
+      <form className="sporting-enrollment-form" onSubmit={(event) => void save(event)}>
+        <details className="sporting-enrollment-sports">
+          <summary>
+            <span>
+              <strong>My sports</strong>
+              <small>{sports.length ? sports.map(sportLabel).join(", ") : "Choose sports"}</small>
+            </span>
+            <ChevronDownIcon size={18} aria-hidden="true" />
+          </summary>
+          <fieldset disabled={saving} aria-label="My sports">
+            {ATHLETES_SPORTS.map((sport) => (
+              <label className="gamer-open-toggle" key={sport}>
+                <input
+                  type="checkbox"
+                  checked={sports.includes(sport)}
+                  onChange={() => toggleSport(sport)}
+                />
+                {sportLabel(sport)}
+              </label>
+            ))}
+          </fieldset>
+        </details>
         <label className="field">
           <span>Arena nickname (optional)</span>
           <input
@@ -166,9 +190,6 @@ export function ArenaEnrollmentPanel() {
             disabled={saving}
           />
         </label>
-        <p className="muted">
-          This nickname is private to your enrollment. You can change it later.
-        </p>
         <label className="gamer-open-toggle">
           <input
             type="checkbox"
@@ -176,12 +197,9 @@ export function ArenaEnrollmentPanel() {
             onChange={(event) => setPrivateConsent(event.target.checked)}
             disabled={saving}
           />
-          I agree to save these sports privately for participation in Arena.
+          I agree to save my sports and nickname privately.
         </label>
-        <p className="muted">
-          Enrollment does not create a public Gladiator profile, sporting affiliation, eligibility,
-          or results. Saving these preferences does not make you publicly discoverable.
-        </p>
+        <p className="muted">Your enrollment stays private and does not make you discoverable.</p>
         <button
           className="button"
           type="submit"
