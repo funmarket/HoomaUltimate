@@ -372,6 +372,11 @@ export class TeamService {
     return this.repository.isActiveMember(teamId, userId);
   }
 
+  /** Narrow answer for other domains (for example Tournaments): name and crest of publicly visible Teams. */
+  publicIdentities(teamIds: readonly string[]) {
+    return this.repository.getPublicIdentities(teamIds);
+  }
+
   /** Narrow answer for other domains (for example pinning Pitch games on the Team page). */
   canManageTeamEvents(teamId: string, userId: string): Promise<boolean> {
     return this.hasCapability(userId, teamId, "MANAGE_TEAM_EVENTS");

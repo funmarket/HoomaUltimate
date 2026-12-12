@@ -1,0 +1,121 @@
+import { Router } from "express";
+import {
+  tournamentCreateSchema,
+  tournamentEntryCreateSchema,
+  tournamentEntryDecisionSchema,
+  tournamentListQuerySchema,
+  tournamentMatchResultSchema,
+  tournamentMatchScheduleSchema,
+  tournamentStartSchema,
+} from "@hooma/contracts/tournaments";
+import { asyncHandler } from "../../../http/middleware/async-handler.js";
+import { getAuth } from "../../identity/http/auth-request.js";
+import type { TournamentService } from "../application/tournament.service.js";
+
+export function createTournamentMemberRouter(service: TournamentService): Router {
+  const router = Router();
+  const param = (value: unknown): string => String(value);
+
+  router.get(
+    "/",
+    asyncHandler(async (req, res) =>
+      res.json(await service.list(tournamentListQuerySchema.parse(req.query))),
+    ),
+  );
+  router.post(
+    "/",
+    asyncHandler(async (req, res) => {
+      const tournament = await service.create(
+        getAuth(req).userId,
+        tournamentCreateSchema.parse(req.body),
+      );
+      res.status(201).json(tournament);
+    }),
+  );
+  router.get(
+    "/:tournamentId",
+    asyncHandler(async (req, res) =>
+      res.json(await service.detail(getAuth(req).userId, param(req.params.tournamentId))),
+    ),
+  );
+  router.post(
+    "/:tournamentId/entries",
+    asyncHandler(async (req, res) => {
+      const { teamId } = tournamentEntryCreateSchema.parse(req.body);
+      res
+        .status(201)
+        .json(await service.register(getAuth(req).userId, param(req.params.tournamentId), teamId));
+    }),
+  );
+  router.post(
+    "/:tournamentId/entries/:entryId/decision",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.decide(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.entryId),
+          tournamentEntryDecisionSchema.parse(req.body).decision,
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/entries/:entryId/withdraw",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.withdraw(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.entryId),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/start",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.start(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          tournamentStartSchema.parse(req.body ?? {}),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/cancel",
+    asyncHandler(async (req, res) => {
+      await service.cancel(getAuth(req).userId, param(req.params.tournamentId));
+      res.status(204).end();
+    }),
+  );
+  router.patch(
+    "/:tournamentId/matches/:matchId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.schedule(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+          tournamentMatchScheduleSchema.parse(req.body),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/matches/:matchId/result",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.recordResult(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+          tournamentMatchResultSchema.parse(req.body),
+        ),
+      ),
+    ),
+  );
+  return router;
+}

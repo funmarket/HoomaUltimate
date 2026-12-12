@@ -112,6 +112,10 @@
       "types": "./src/ride-request-responses.ts",
       "default": "./dist/ride-request-responses.js"
     },
+    "./tournaments": {
+      "types": "./src/tournaments.ts",
+      "default": "./dist/tournaments.js"
+    },
     "./rides": {
       "types": "./src/rides.ts",
       "default": "./dist/rides.js"
