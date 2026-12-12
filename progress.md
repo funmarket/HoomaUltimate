@@ -598,3 +598,10 @@ stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
 `aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
 outside the top layer. The shared overlay now positions the current element before opening and
 observes its native dismissal. The bell only uses flex layout while natively open.
+
+## Gear Up: stable results while filters change
+
+- Root cause of the reported flicker: `GearUpPage` and `GearUpProductsPane` unmounted the whole result list for a one-line "Loading…" status on every filter change, so the document height collapsed (measured 6907 → 851 px at 390 px width), the browser clamped the scroll position to the top and the shell's scroll-driven chrome toggled, then everything re-expanded. Previous results now stay mounted (`aria-busy`, dimmed) and only the first load shows a status.
+- Products no longer clear resolved cover URLs on each refresh (images vanished and were re-requested); each cover is requested once, late responses after unmount or after a newer query are discarded, and "Load more" results of an older query are dropped.
+- The stores page no longer issues a second 100-shop request just to build the City/Houma options; they come from the first unfiltered load.
+- Regression: `tests/gear-up-public-discovery.test.mjs`.

@@ -154,3 +154,22 @@ test("Gear Up discovery uses the canonical HOOMA structural tokens instead of a 
   assert.doesNotMatch(css, /border:\s*[2-9]px/);
   assert.doesNotMatch(css, /background:\s*var\(--hooma-ui-accent\)/);
 });
+
+test("Gear Up filter changes keep the previous results mounted while the next ones load", () => {
+  const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
+  const pane = source("packages/frontend/src/gear-up/GearUpProductsPane.tsx");
+
+  // Unmounting the list for a one-line status collapsed the document height, clamped the scroll
+  // position and toggled the shell chrome (page flicker). Only the first load may show a status.
+  assert.match(page, /loading && !shops\.length/);
+  assert.match(page, /aria-busy=\{loading\}/);
+  assert.doesNotMatch(page, /!loading && !error && shops\.length/);
+  assert.match(pane, /loading && !items\.length/);
+  assert.match(pane, /aria-busy=\{loading\}/);
+  assert.doesNotMatch(pane, /!loading && !error && items\.length/);
+
+  // Cover URLs survive a refresh and are never requested twice; one list request per mount.
+  assert.doesNotMatch(pane, /setImageUrls\(\{\}\)/);
+  assert.match(pane, /requestedImages/);
+  assert.doesNotMatch(page, /listShops\(\{ limit: 100 \}\)/);
+});

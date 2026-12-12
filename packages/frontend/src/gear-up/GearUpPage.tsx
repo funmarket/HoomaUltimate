@@ -5,7 +5,12 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
 import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { createGearUpApi } from "./api";
-import { GearUpFilters, NO_GEAR_UP_FILTERS, type GearUpDiscoveryFilters } from "./GearUpFilters";
+import {
+  GearUpFilters,
+  NO_GEAR_UP_FILTERS,
+  hasDiscoveryFilters,
+  type GearUpDiscoveryFilters,
+} from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
 import { GearUpShopCard } from "./GearUpShopCard";
 
@@ -25,21 +30,6 @@ export function GearUpPage() {
 
   useEffect(() => {
     let active = true;
-    void api
-      .listShops({ limit: 100 })
-      .then((items) => {
-        if (active) setOptionSeed(items);
-      })
-      .catch(() => {
-        if (active) setOptionSeed([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
-
-  useEffect(() => {
-    let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
@@ -55,7 +45,12 @@ export function GearUpPage() {
       };
       void (nearbyPoint ? api.nearbyShops(query, nearbyPoint) : api.listShops(query))
         .then((items) => {
-          if (active) setShops(items);
+          if (!active) return;
+          setShops(items);
+          // City/Houma options come from the first unfiltered load; later filtered loads must
+          // not shrink the choices the person is still allowed to pick.
+          if (!hasDiscoveryFilters(filters))
+            setOptionSeed((current) => (current.length ? current : items));
         })
         .catch((reason) => {
           if (!active) return;
@@ -162,15 +157,15 @@ export function GearUpPage() {
               <p className="error">{error}</p>
             </div>
           ) : null}
-          {loading ? (
+          {loading && !shops.length ? (
             <div className="hooma-lane--content">
               <p className="status">Loading Gear Up shops…</p>
             </div>
           ) : null}
 
-          {!loading && !error && shops.length ? (
+          {!error && shops.length ? (
             <div className="hooma-lane--content">
-              <section className="gear-up-results" aria-label="Gear Up shops">
+              <section className="gear-up-results" aria-label="Gear Up shops" aria-busy={loading}>
                 <div className="gear-up-results__heading">
                   <h2>Discover stores</h2>
                   <span>{nearbyPoint ? "Closest first" : `${shops.length} found`}</span>

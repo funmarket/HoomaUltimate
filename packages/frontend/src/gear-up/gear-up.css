@@ -349,6 +349,11 @@
   gap: 14px;
 }
 
+.gear-up-results[aria-busy="true"] .gear-up-shop-list,
+.gear-up-results[aria-busy="true"] .gear-up-product-grid {
+  opacity: 0.55;
+}
+
 .gear-up-results__heading {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicGearUpProductListing } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { createGearUpApi } from "./api";
@@ -27,18 +27,37 @@ export function GearUpProductsPane({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
+  // Cover URLs already resolved (or being resolved) are never requested again when the same
+  // product reappears after a filter change.
+  const requestedImages = useRef(new Set<string>());
+  const mounted = useRef(true);
+  // Bumped on every new query so a late "load more" page of an older query is discarded.
+  const generation = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function hydrateImages(products: readonly PublicGearUpProductListing[]) {
+    const pending = products.filter(
+      (product) => product.coverImageId && !requestedImages.current.has(product.id),
+    );
+    for (const product of pending) requestedImages.current.add(product.id);
     const entries = await Promise.all(
-      products.map(async (product) => {
+      pending.map(async (product) => {
         if (!product.coverImageId) return [product.id, ""] as const;
         try {
           const image = await api.productImageDelivery(product.id, product.coverImageId);
           return [product.id, image.contentUrl] as const;
         } catch {
+          requestedImages.current.delete(product.id);
           return [product.id, ""] as const;
         }
       }),
     );
+    if (!mounted.current) return;
     setImageUrls((current) => ({
       ...current,
       ...Object.fromEntries(entries.filter((entry) => Boolean(entry[1]))),
@@ -65,6 +84,8 @@ export function GearUpProductsPane({
 
   useEffect(() => {
     let active = true;
+    generation.current += 1;
+    setLoadingMore(false);
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
@@ -73,7 +94,6 @@ export function GearUpProductsPane({
           if (!active) return;
           setItems([...page.items]);
           setNextCursor(page.nextCursor);
-          setImageUrls({});
           void hydrateImages(page.items);
         })
         .catch((reason) => {
@@ -95,27 +115,30 @@ export function GearUpProductsPane({
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
+    const issued = generation.current;
     setLoadingMore(true);
     setError("");
     try {
       const page = await listPage(nextCursor);
+      if (issued !== generation.current) return;
       setItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
       await hydrateImages(page.items);
     } catch (reason) {
+      if (issued !== generation.current) return;
       setError(reason instanceof Error ? reason.message : "Unable to load more products");
     } finally {
-      setLoadingMore(false);
+      if (issued === generation.current) setLoadingMore(false);
     }
   }
 
   return (
     <section className="gear-up-products-pane">
       {error ? <p className="error">{error}</p> : null}
-      {loading ? <p className="status">Loading products…</p> : null}
+      {loading && !items.length ? <p className="status">Loading products…</p> : null}
 
-      {!loading && !error && items.length ? (
-        <section className="gear-up-results" aria-label="Gear Up products">
+      {!error && items.length ? (
+        <section className="gear-up-results" aria-label="Gear Up products" aria-busy={loading}>
           <div className="gear-up-results__heading">
             <h2>Discover products</h2>
             <span>{origin ? "Closest first" : `${items.length} shown`}</span>
