@@ -15,6 +15,7 @@ import {
   createIdentityPublicRouter,
 } from "../../modules/identity/http/identity.public.routes.js";
 import { createPasswordRecoveryPublicRouter } from "../../modules/identity/http/password-recovery.public.routes.js";
+import { createPlaceDirectionsPublicRouter } from "../../modules/places/http/place-directions.routes.js";
 import { createPlacesPublicRouter } from "../../modules/places/http/place.routes.js";
 import {
   createPitchPublicRouter,
@@ -63,6 +64,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesPublicRouter(container.placeService, container.placeMediaService),
   );
+  router.use("/places", createPlaceDirectionsPublicRouter(container.placeDirectionsService));
   router.use("/pitch", createPitchSharePublicRouter(container.pitchBookingShareService));
   router.use(
     "/pitch",
