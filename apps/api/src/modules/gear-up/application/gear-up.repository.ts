@@ -3,11 +3,11 @@ import type {
   GearUpListQueryInput,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
+  GearUpShopSuggestionResult,
   GearUpShopUpdateInput,
   ManagedGearUpShop,
   PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
-import type { PlaceSuggestionResult } from "@hooma/contracts/places";
 
 export interface GearUpModerationDecision {
   readonly decision: "APPROVE" | "REJECT";
@@ -20,7 +20,8 @@ export interface GearUpRepository {
     origin?: GeographicOrigin,
   ): Promise<readonly PublicGearUpShop[]>;
   getPublic(placeId: string): Promise<PublicGearUpShop | null>;
-  suggest(userId: string, input: GearUpShopSuggestionInput): Promise<PlaceSuggestionResult>;
+  suggest(userId: string, input: GearUpShopSuggestionInput): Promise<GearUpShopSuggestionResult>;
+  listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]>;
   getManaged(placeId: string): Promise<ManagedGearUpShop | null>;
   updateShop(placeId: string, input: GearUpShopUpdateInput): Promise<ManagedGearUpShop | null>;
   pending(): Promise<readonly GearUpReviewQueueItem[]>;

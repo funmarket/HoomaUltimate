@@ -66,7 +66,10 @@ function QueueSection({
                   <strong>{item.place.name}</strong>
                   <span>{item.place.houma || item.place.city || item.place.address}</span>
                   <span>
-                    Submitted by {item.applicant.displayName} · @{item.applicant.username}
+                    {"applicantRecorded" in item && !item.applicantRecorded
+                      ? "Registrant not recorded · Place first submitted by "
+                      : "Submitted by "}
+                    {item.applicant.displayName} · @{item.applicant.username}
                   </span>
                   {"summary" in item && item.summary ? <p>{item.summary}</p> : null}
                   {item.place.images.length ? (

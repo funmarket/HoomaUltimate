@@ -481,6 +481,7 @@ model User {
   gamerProfiles                 GamerProfile[]
   playPlayerListings            PlayPlayerListing[]
   placesSuggested               Place[]                        @relation("PlaceSuggester")
+  gearUpShopsSubmitted          GearUpShop[]                   @relation("GearUpShopSubmitter")
   placeOwnershipClaims          PlaceOwnershipClaim[]          @relation("PlaceClaimant")
   placeOwnerships               PlaceOwnership[]               @relation("PlaceOwner")
   placeCapabilityApplications   PlaceCapabilityApplication[]   @relation("PlaceCapabilityApplicant")

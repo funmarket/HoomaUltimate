@@ -33,6 +33,8 @@ import type {
 /** A Gear Up review shown in the shared Control Room queue list; the decision is keyed by Place id. */
 export interface AdminGearUpReviewQueueItem extends AdminPlaceReviewQueueItem {
   readonly summary: string;
+  /** False when the registrant was not recorded; `applicant` is then the original Place submitter. */
+  readonly applicantRecorded: boolean;
 }
 
 function gearUpQueueItem(item: GearUpReviewQueueItem): AdminGearUpReviewQueueItem {
@@ -51,7 +53,8 @@ function gearUpQueueItem(item: GearUpReviewQueueItem): AdminGearUpReviewQueueIte
     createdAt: item.createdAt,
     reviewedAt: item.reviewedAt,
     reviewNote: item.reviewNote,
-    applicant: item.applicant,
+    applicant: item.applicant ?? item.placeSubmitter,
+    applicantRecorded: item.applicant !== null,
     place: shop.place,
     summary: details.join(" · "),
   };
