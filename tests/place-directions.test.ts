@@ -6,9 +6,9 @@ import express from "express";
 import { AppError } from "../apps/api/src/http/errors/app-error.js";
 import { PlaceDirectionsService } from "../apps/api/src/modules/places/application/place-directions.service.js";
 import {
-  createPlaceDirectionsMemberRouter,
-  createPlaceDirectionsPublicRouter,
-} from "../apps/api/src/modules/places/http/place-directions.routes.js";
+  createVenueDirectionsMemberRouter,
+  createVenueDirectionsPublicRouter,
+} from "../apps/api/src/modules/routing/http/venue-directions.routes.js";
 
 type Place = { name: string; address: string; latitude: number | null; longitude: number | null };
 
@@ -106,8 +106,8 @@ test("routes: public venue read, member route validates input and is never cache
   const service = new PlaceDirectionsService(places({ place }), { calculate: async () => route });
   const app = express();
   app.use(express.json());
-  app.use("/public", createPlaceDirectionsPublicRouter(service));
-  app.use("/member", createPlaceDirectionsMemberRouter(service));
+  app.use("/public", createVenueDirectionsPublicRouter(service, "placeId"));
+  app.use("/member", createVenueDirectionsMemberRouter(service, "placeId"));
   app.use(
     (
       error: unknown,

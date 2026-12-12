@@ -15,13 +15,12 @@ import {
   createIdentityPublicRouter,
 } from "../../modules/identity/http/identity.public.routes.js";
 import { createPasswordRecoveryPublicRouter } from "../../modules/identity/http/password-recovery.public.routes.js";
-import { createPlaceDirectionsPublicRouter } from "../../modules/places/http/place-directions.routes.js";
+import { createVenueDirectionsPublicRouter } from "../../modules/routing/http/venue-directions.routes.js";
 import { createPlacesPublicRouter } from "../../modules/places/http/place.routes.js";
 import {
   createPitchPublicRouter,
   createPitchSharePublicRouter,
 } from "../../modules/pitch/http/pitch.routes.js";
-import { createPitchDirectionsPublicRouter } from "../../modules/pitch/http/pitch-directions.routes.js";
 import { createPlayPublicRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
@@ -64,7 +63,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/places",
     createPlacesPublicRouter(container.placeService, container.placeMediaService),
   );
-  router.use("/places", createPlaceDirectionsPublicRouter(container.placeDirectionsService));
+  router.use(
+    "/places",
+    createVenueDirectionsPublicRouter(container.placeDirectionsService, "placeId"),
+  );
   router.use("/pitch", createPitchSharePublicRouter(container.pitchBookingShareService));
   router.use(
     "/pitch",
@@ -75,7 +77,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       container.pitchCalendarService,
     ),
   );
-  router.use("/pitch", createPitchDirectionsPublicRouter(container.pitchDirectionsService));
+  router.use(
+    "/pitch",
+    createVenueDirectionsPublicRouter(container.pitchDirectionsService, "placeId"),
+  );
   router.use(createPageBannerPublicRouter(container.pageBannerService));
   router.use(
     "/gear-up",
@@ -84,6 +89,10 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       container.gearUpProductService,
       container.gearUpProductMediaService,
     ),
+  );
+  router.use(
+    "/gear-up/shops",
+    createVenueDirectionsPublicRouter(container.gearUpDirectionsService, "placeId"),
   );
   router.use(
     "/communities",

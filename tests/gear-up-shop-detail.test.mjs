@@ -54,6 +54,7 @@ test("Gear Up shop detail renders only canonical fields supported by live contra
     assert.match(page, new RegExp(term));
   }
   assert.match(page, /PlaceGallery/);
+  assert.match(page, /<GearUpShopVenueDirections placeId=\{shop\.place\.id\}/);
   assert.match(page, /<PlaceLocationMap place=\{shop\.place\} onDemand/);
   assert.match(page, /openStreetMapHref\(shop\.place\)/);
   assert.match(page, /shop\.place\.images/);

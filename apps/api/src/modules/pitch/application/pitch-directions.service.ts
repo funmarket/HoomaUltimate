@@ -1,9 +1,9 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import {
-  isGeographicCoordinates,
-  type GeographicCoordinates,
-} from "@hooma/contracts/geolocation/coordinates";
-import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
+  calculateVenueDirections,
+  directionsVenueFromPlace,
+} from "../../routing/application/calculate-venue-directions.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { ApprovedPitchReader } from "./approved-pitch.reader.js";
 
@@ -22,13 +22,7 @@ export class PitchDirectionsService {
   /** The venue's saved location, or null when the Place has no valid coordinates. 404 if not an approved Pitch. */
   async getVenue(placeId: string): Promise<DirectionsVenue | null> {
     const { place } = await this.approvedPitches.getApproved(placeId);
-    if (!isGeographicCoordinates(place)) return null;
-    return {
-      coordinates: { latitude: place.latitude, longitude: place.longitude },
-      label: place.name,
-      address: place.address,
-      routingAvailable: this.drivingRoutes !== undefined,
-    };
+    return directionsVenueFromPlace(place, this.drivingRoutes !== undefined);
   }
 
   getDrivingDirections(
