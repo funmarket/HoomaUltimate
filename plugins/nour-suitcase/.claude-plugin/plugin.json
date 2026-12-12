@@ -1,0 +1,7 @@
+{
+  "name": "nour-suitcase",
+  "version": "1.0.3",
+  "description": "A portable NOUR collaboration playbook and evidence-first project handoff.",
+  "author": { "name": "FUN MARKET" },
+  "keywords": ["handoff", "collaboration", "checkpoint", "playbook"]
+}
