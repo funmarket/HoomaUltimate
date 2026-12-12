@@ -52,6 +52,10 @@
       "types": "./src/help.ts",
       "default": "./dist/help.js"
     },
+    "./time/iana-time-zone": {
+      "types": "./src/time/iana-time-zone.ts",
+      "default": "./dist/time/iana-time-zone.js"
+    },
     "./money": {
       "types": "./src/money.ts",
       "default": "./dist/money.js"

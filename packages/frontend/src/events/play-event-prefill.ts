@@ -1,3 +1,5 @@
+import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
+
 function datetimeLocalValue(value: string | null): string {
   if (!value) return "";
   const date = new Date(value);
@@ -7,14 +9,8 @@ function datetimeLocalValue(value: string | null): string {
 }
 
 function validEventTimeZone(value: string | null, fallback: string): string {
-  if (value) {
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: value });
-      return value;
-    } catch {
-      // Ignore invalid URL parameters and keep the ordinary device-timezone behavior.
-    }
-  }
+  // An invalid URL parameter is ignored in favour of the ordinary device-timezone behavior.
+  if (value && isIanaTimeZone(value)) return value;
   return fallback || "Africa/Tunis";
 }
 
