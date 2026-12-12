@@ -57,6 +57,7 @@ test("Platform Control Room keeps visible module states independent", async () =
     id: "place-review-1",
     place: {
       name: "Ready Place",
+      images: [{ id: "img-1", imageUrl: "https://img.test/a.jpg", sortOrder: 0 }],
       houma: null,
       city: "Tunis",
       address: "1 Test Street",
@@ -89,6 +90,7 @@ test("Platform Control Room keeps visible module states independent", async () =
     );
 
     assert.ok(queueView.getByText("Ready Place"));
+    assert.ok(queueView.getByAltText("Ready Place submitted photo"));
     assert.ok(queueView.getByText("This queue is unavailable."));
     assert.ok(queueView.getByText("Loading queue…"));
     assert.equal(queueView.getAllByText("—").length, 2);
@@ -111,6 +113,7 @@ test("Platform Control Room keeps visible module states independent", async () =
             shop: {
               place: {
                 id: "gear-place-1",
+                images: [],
                 name: "Submitted Store",
                 city: "Tunis",
                 address: "2 Test Street",
@@ -318,6 +321,7 @@ test("Platform Control Room refreshes only the resource changed by an admin writ
   const placeReview = {
     id: "place-review-1",
     place: {
+      images: [],
       name: "Ready Place",
       houma: null,
       city: "Tunis",

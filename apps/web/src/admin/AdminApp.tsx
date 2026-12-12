@@ -38,6 +38,7 @@ import {
 import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
 import { PageBannerManager, pageBannerPlacementLabel } from "./PageBannerManager";
+import { GearUpSettingsPanel } from "./GearUpSettingsPanel";
 import { ReviewQueues, type AdminQueueStates, type AdminQueues } from "./ReviewQueues";
 import "./admin.css";
 
@@ -948,6 +949,7 @@ export function AdminApp() {
               path="reviews/:queue"
               element={
                 <ReviewsWorkspace
+                  adminApi={adminApi}
                   available={reviewQueues}
                   queues={queues}
                   queueStates={queueStates}
@@ -1064,12 +1066,14 @@ export function AdminApp() {
 }
 
 function ReviewsWorkspace({
+  adminApi,
   available,
   queues,
   queueStates,
   pendingDecision,
   onDecision,
 }: {
+  readonly adminApi: ReturnType<typeof createPlatformAdminApi>;
   readonly available: readonly ReviewQueueId[];
   readonly queues: AdminQueues;
   readonly queueStates: AdminQueueStates;
@@ -1108,6 +1112,7 @@ function ReviewsWorkspace({
         pendingDecision={pendingDecision}
         onDecision={onDecision}
       />
+      {current === "gear-up" ? <GearUpSettingsPanel adminApi={adminApi} /> : null}
     </ControlRoomWorkspace>
   );
 }

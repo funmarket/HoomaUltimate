@@ -521,3 +521,7 @@ A submitted Gear Up store persisted as a pending shop on its canonical Place and
 ## Drive — Ride rebooking history (RH1)
 
 When a cancelled Ride seat is reopened as a fresh request, the superseded attempt's facts (seat count, request, response and cancel times, cancel reason, both pickup confirmations) are first appended to the Ride-owned `RideParticipationAttempt` table in the same transaction (additive migration `20261212190000_ride_participation_attempt`). No location, Whistle content or scoring is stored, `AuditLog` is deliberately not used, and nothing is backfilled for attempts overwritten earlier. The table has a writer but no reader yet: it preserves facts for later Profile, journey-history and dispute use. Evidence: the rebooking repository integration test checks both preserved attempts; typecheck clean. Status: implemented locally; depends on the M2 migration (#723) and is not published, merged, deployed or physically accepted.
+
+### Gear Up Control Room: submitted photos and photo-limit setting
+
+The shared Control Room review rows now show the photographs already attached to the submitted Place (external image links stored on the canonical Place, opened without a referrer), and the Gear Up queue carries the existing product-photo-limit setting (`/api/v1/admin/gear-up/settings`) as a small control, so the App Admin can change it without calling the API directly. Frontend only; no backend, schema or contract change.

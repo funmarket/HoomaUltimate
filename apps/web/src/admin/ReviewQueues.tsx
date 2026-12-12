@@ -69,6 +69,20 @@ function QueueSection({
                     Submitted by {item.applicant.displayName} · @{item.applicant.username}
                   </span>
                   {"summary" in item && item.summary ? <p>{item.summary}</p> : null}
+                  {item.place.images.length ? (
+                    <div className="admin-review-photos">
+                      {item.place.images.map((image) => (
+                        <a key={image.id} href={image.imageUrl} target="_blank" rel="noreferrer">
+                          <img
+                            src={image.imageUrl}
+                            alt={`${item.place.name} submitted photo`}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
                   {"evidence" in item && item.evidence ? (
                     <p className="admin-review-evidence">{item.evidence}</p>
                   ) : null}
