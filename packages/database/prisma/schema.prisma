@@ -479,6 +479,7 @@ model User {
   notificationsActed            UserNotification[]            @relation("UserNotificationActor")
   gamerGamesCreated             GamerGame[]                    @relation("GamerGameCreator")
   gamerProfiles                 GamerProfile[]
+  arenaEnrollment               ArenaEnrollment?
   playPlayerListings            PlayPlayerListing[]
   placesSuggested               Place[]                        @relation("PlaceSuggester")
   gearUpShopsSubmitted          GearUpShop[]                   @relation("GearUpShopSubmitter")
