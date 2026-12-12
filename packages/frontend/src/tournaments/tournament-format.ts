@@ -14,7 +14,12 @@ export function statusLabel(status: TournamentSummary["status"]): string {
   }[status];
 }
 
-/** "Final", "Semi-final", "Quarter-final", then "Round n" counted from the first round. */
+export function statusTone(status: TournamentSummary["status"]): "accent" | "gold" | "neutral" {
+  if (status === "REGISTRATION_OPEN") return "accent";
+  return status === "IN_PROGRESS" ? "gold" : "neutral";
+}
+
+/** "Final", "Semi-finals", "Quarter-finals", then "Round n" counted from the first round. */
 export function roundLabel(round: number, totalRounds: number): string {
   const fromEnd = totalRounds - round;
   if (fromEnd === 0) return "Final";
@@ -27,4 +32,10 @@ export function groupRounds(matches: TournamentDetail["matches"]) {
   const rounds = new Map<number, TournamentDetail["matches"]>();
   for (const match of matches) rounds.set(match.round, [...(rounds.get(match.round) ?? []), match]);
   return [...rounds.entries()].sort(([a], [b]) => a - b);
+}
+
+/** The round to show first: the earliest with a match still to play, otherwise the last. */
+export function currentRound(rounds: ReturnType<typeof groupRounds>): number {
+  const open = rounds.find(([, matches]) => matches.some((match) => !match.completedAt));
+  return open ? open[0] : (rounds.at(-1)?.[0] ?? 1);
 }

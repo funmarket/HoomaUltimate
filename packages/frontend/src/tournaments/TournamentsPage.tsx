@@ -4,7 +4,7 @@ import type { TournamentCreate, TournamentSummary } from "@hooma/contracts/tourn
 import { useHoomaFrontend } from "../context";
 import { deviceTimezone } from "../time/device-timezone";
 import { createTournamentsApi } from "./api";
-import { formatLabel, statusLabel } from "./tournament-format";
+import { TournamentCard } from "./TournamentCard";
 import "./tournaments.css";
 
 type Filter = "OPEN" | "RUNNING" | "DONE";
@@ -152,16 +152,10 @@ export function TournamentsPage() {
         <ul className="tournaments-list">
           {items.map((item) => (
             <li key={item.id}>
-              <a
-                className="panel tournaments-card"
+              <TournamentCard
+                tournament={item}
                 href={`/tournaments/${encodeURIComponent(item.id)}`}
-              >
-                <strong>{item.name}</strong>
-                <span className="muted">
-                  {formatLabel(item.format)} · {item.acceptedTeams}/{item.maxTeams} teams
-                </span>
-                <span className="tournaments-status">{statusLabel(item.status)}</span>
-              </a>
+              />
             </li>
           ))}
         </ul>

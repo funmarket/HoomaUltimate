@@ -86,3 +86,22 @@ test("Match card shows each side's games played, Coach and Community only when g
   );
   assert.doesNotMatch(plain, /GM:|team-match-card__coach|team-match-card__community/);
 });
+
+test("An undecided side shows its label without an invented crest, and a score can replace VS", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(TeamMatchCard, {
+      home: sides.home,
+      away: null,
+      openLabel: "Bye",
+      centerLabel: "2-1",
+      statusLabel: "Bye",
+      dateLabel: "Advances to the next round",
+    }),
+  );
+  assert.match(html, /team-match-card__side--open/);
+  assert.match(html, /<strong>Bye<\/strong>/);
+  assert.match(html, />2-1</);
+  assert.doesNotMatch(html, />VS</);
+  assert.doesNotMatch(html, /alt="Bye crest"/);
+  assert.match(html, /aria-label|Raiders/);
+});
