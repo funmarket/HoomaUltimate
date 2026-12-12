@@ -270,26 +270,44 @@ export function RideRequestResponsePanel({
                 counterpartLabel="Your driver"
                 counterpartName={driverLabel(response)}
                 controls={
-                  <button
-                    className="ride-button"
-                    type="button"
-                    disabled={busy || !loaded}
-                    onClick={() =>
-                      void run(
-                        () =>
+                  <>
+                    <button
+                      className="ride-button"
+                      type="button"
+                      disabled={busy || !loaded}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            response.meetingPointShared
+                              ? api.revokeRequestMeetingPoint(requestId, response.id)
+                              : api.shareRequestMeetingPoint(requestId, response.id),
                           response.meetingPointShared
-                            ? api.revokeRequestMeetingPoint(requestId, response.id)
-                            : api.shareRequestMeetingPoint(requestId, response.id),
-                        response.meetingPointShared
-                          ? "Unable to stop sharing your pickup"
-                          : "Unable to share your pickup",
-                      )
-                    }
-                  >
-                    {response.meetingPointShared
-                      ? "Stop sharing my pickup"
-                      : "Share my pickup with this driver"}
-                  </button>
+                            ? "Unable to stop sharing your pickup"
+                            : "Unable to share your pickup",
+                        )
+                      }
+                    >
+                      {response.meetingPointShared
+                        ? "Stop sharing my pickup"
+                        : "Share my pickup with this driver"}
+                    </button>
+                    <button
+                      className="ride-button"
+                      type="button"
+                      disabled={busy || !loaded}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            response.passengerConfirmedPickupAt
+                              ? api.clearRequestPickup(requestId, response.id)
+                              : api.confirmRequestPickup(requestId, response.id),
+                          "Unable to update your pickup confirmation",
+                        )
+                      }
+                    >
+                      {response.passengerConfirmedPickupAt ? "Undo picked up" : "I was picked up"}
+                    </button>
+                  </>
                 }
                 whistle={<RideRequestResponseWhistleBoard responseId={response.id} />}
               />
@@ -359,6 +377,26 @@ export function RideRequestResponsePanel({
                   }}
                 />
               ) : undefined
+            }
+            controls={
+              <button
+                className="ride-button"
+                type="button"
+                disabled={busy || !loaded}
+                onClick={() => {
+                  const mine = driverState.response;
+                  if (!mine) return;
+                  void run(
+                    () =>
+                      mine.driverConfirmedPickupAt
+                        ? api.clearRequestPickup(requestId, mine.id)
+                        : api.confirmRequestPickup(requestId, mine.id),
+                    "Unable to update your pickup confirmation",
+                  );
+                }}
+              >
+                {driverState.response.driverConfirmedPickupAt ? "Undo picked up" : "Picked up"}
+              </button>
             }
             whistle={<RideRequestResponseWhistleBoard responseId={driverState.response.id} />}
           />

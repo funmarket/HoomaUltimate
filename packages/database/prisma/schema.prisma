@@ -1497,6 +1497,10 @@ model RideRequestDriverResponse {
   respondedAt   DateTime?
   /// Owner's explicit consent to show the saved private pickup to this selected driver. Null = not shared.
   meetingPointSharedAt DateTime?
+  /// Pickup confirmations of the selected pair (Request owner = passenger, responder = driver). Each party writes
+  /// only its own, once, and clears only its own while the selection is live. Either one means on board.
+  driverConfirmedPickupAt    DateTime?
+  passengerConfirmedPickupAt DateTime?
   rideRequest   RideRequest               @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
   driver        User                      @relation("RideRequestDriverResponseDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
 

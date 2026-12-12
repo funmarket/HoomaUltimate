@@ -87,6 +87,17 @@ export interface RideRequestResponseRepository {
     readonly shared: boolean;
   }): Promise<RideRequestResponse>;
   /**
+   * Under the Request lock, only while the selection is live (response ACCEPTED on a MATCHED Request): the
+   * selected driver or the Request owner sets or clears their own pickup confirmation. A set never
+   * overwrites the party's first instant; a clear touches only the caller's side. Otherwise refused.
+   */
+  setPickupConfirmation(input: {
+    readonly rideRequestId: string;
+    readonly responseId: string;
+    readonly actorUserId: string;
+    readonly confirmed: boolean;
+  }): Promise<RideRequestResponse>;
+  /**
    * The saved pickup for the selected driver, in one consistent snapshot, only while the response is
    * ACCEPTED, the Request is MATCHED and the owner's share is live. Otherwise null.
    */

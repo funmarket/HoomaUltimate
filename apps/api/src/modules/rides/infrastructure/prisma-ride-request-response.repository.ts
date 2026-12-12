@@ -38,6 +38,8 @@ const responseSelect = {
   createdAt: true,
   respondedAt: true,
   meetingPointSharedAt: true,
+  driverConfirmedPickupAt: true,
+  passengerConfirmedPickupAt: true,
 } as const;
 
 type ResponseRow = {
@@ -48,6 +50,8 @@ type ResponseRow = {
   readonly createdAt: Date;
   readonly respondedAt: Date | null;
   readonly meetingPointSharedAt: Date | null;
+  readonly driverConfirmedPickupAt: Date | null;
+  readonly passengerConfirmedPickupAt: Date | null;
 };
 
 function serializeResponse(row: ResponseRow): RideRequestResponse {
@@ -58,6 +62,8 @@ function serializeResponse(row: ResponseRow): RideRequestResponse {
     createdAt: row.createdAt.toISOString(),
     respondedAt: row.respondedAt?.toISOString() ?? null,
     meetingPointShared: row.meetingPointSharedAt !== null,
+    driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
+    passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
   };
 }
 
@@ -369,6 +375,56 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         data: {
           meetingPointSharedAt: input.shared ? (response.meetingPointSharedAt ?? new Date()) : null,
         },
+        select: responseSelect,
+      });
+      return serializeResponse(updated);
+    });
+  }
+
+  async setPickupConfirmation(input: {
+    readonly rideRequestId: string;
+    readonly responseId: string;
+    readonly actorUserId: string;
+    readonly confirmed: boolean;
+  }): Promise<RideRequestResponse> {
+    return this.db.$transaction(async (tx) => {
+      // The Request lock is the one lifecycle lock for selection, cancel, completion and pickup edits.
+      const request = await lockRideRequest(tx, input.rideRequestId);
+      const response = request
+        ? await tx.rideRequestDriverResponse.findFirst({
+            where: { id: input.responseId, rideRequestId: input.rideRequestId },
+            select: responseSelect,
+          })
+        : null;
+      const side =
+        request && response
+          ? response.driverUserId === input.actorUserId
+            ? "driverConfirmedPickupAt"
+            : request.requesterUserId === input.actorUserId
+              ? "passengerConfirmedPickupAt"
+              : null
+          : null;
+      if (
+        !request ||
+        !response ||
+        !side ||
+        !isSelectedResponseLive({
+          responseStatus: response.status,
+          requestStatus: request.status,
+        })
+      ) {
+        throw new RideError(
+          "RIDE_PICKUP_NOT_AVAILABLE",
+          "Pickup can be confirmed only by the driver or passenger of a live selection",
+        );
+      }
+      const current = response[side];
+      if (input.confirmed ? current !== null : current === null) {
+        return serializeResponse(response);
+      }
+      const updated = await tx.rideRequestDriverResponse.update({
+        where: { id: response.id },
+        data: { [side]: input.confirmed ? new Date() : null },
         select: responseSelect,
       });
       return serializeResponse(updated);
