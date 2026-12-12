@@ -3,7 +3,7 @@ import {
   isGeographicCoordinates,
   type GeographicCoordinates,
 } from "@hooma/contracts/geolocation/coordinates";
-import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
+import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import type { ApprovedPitchReader } from "./approved-pitch.reader.js";
 
@@ -31,33 +31,18 @@ export class PitchDirectionsService {
     };
   }
 
-  async getDrivingDirections(
+  getDrivingDirections(
     placeId: string,
     origin: GeographicCoordinates,
     signal: AbortSignal,
   ): Promise<DrivingDirectionsResult> {
-    const venue = await this.getVenue(placeId);
-    if (!venue || !this.drivingRoutes) return { ok: false, reason: "UNAVAILABLE" };
-
-    const result = await calculateDrivingRoute(
+    return calculateVenueDirections(
       this.drivingRoutes,
-      { profile: "DRIVING", points: [origin, venue.coordinates] },
-      { signal, timeoutMs: 5_000 },
+      () => this.getVenue(placeId),
+      origin,
+      signal,
+      // The venue is public data: losing approval while routing is "unavailable", not an error.
+      () => this.getVenue(placeId).catch(() => null),
     );
-    if (!result.ok) {
-      return { ok: false, reason: result.reason === "NO_ROUTE" ? "NO_ROUTE" : "UNAVAILABLE" };
-    }
-
-    // A route must not outlive the venue it was calculated for: recheck approval and location.
-    const current = await this.getVenue(placeId).catch(() => null);
-    if (
-      !current ||
-      signal.aborted ||
-      current.coordinates.latitude !== venue.coordinates.latitude ||
-      current.coordinates.longitude !== venue.coordinates.longitude
-    ) {
-      return { ok: false, reason: "UNAVAILABLE" };
-    }
-    return result;
   }
 }
