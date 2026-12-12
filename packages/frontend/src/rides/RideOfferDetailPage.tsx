@@ -353,7 +353,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
 
   async function setParticipationStatus(
     participation: RideParticipation,
-    action: "accept" | "reject" | "cancel",
+    action: "accept" | "reject" | "cancel" | "pickup" | "clear-pickup",
   ) {
     if (
       action === "accept" &&
@@ -370,9 +370,15 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       if (action === "accept") await api.acceptParticipation(offerId, participation.id);
       if (action === "reject") await api.rejectParticipation(offerId, participation.id);
       if (action === "cancel") await api.cancelParticipation(offerId, participation.id);
+      if (action === "pickup") await api.confirmPickup(offerId, participation.id);
+      if (action === "clear-pickup") await api.clearPickup(offerId, participation.id);
       setRefreshToken((value) => value + 1);
       setNotice(
-        `Participation ${action === "accept" ? "accepted" : action === "reject" ? "rejected" : "cancelled"}.`,
+        action === "pickup"
+          ? "Pickup confirmed."
+          : action === "clear-pickup"
+            ? "Pickup confirmation removed."
+            : `Participation ${action === "accept" ? "accepted" : action === "reject" ? "rejected" : "cancelled"}.`,
       );
     } catch (reason) {
       setMemberError(protectedError(reason, "Unable to update participation"));
@@ -672,15 +678,30 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                         </button>
                       </>
                     ) : participation.status === "ACCEPTED" ? (
-                      <button
-                        className="ride-button"
-                        type="button"
-                        disabled={busy}
-                        data-light-action="danger"
-                        onClick={() => void setParticipationStatus(participation, "cancel")}
-                      >
-                        Remove
-                      </button>
+                      <>
+                        <button
+                          className="ride-button"
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void setParticipationStatus(
+                              participation,
+                              participation.driverConfirmedPickupAt ? "clear-pickup" : "pickup",
+                            )
+                          }
+                        >
+                          {participation.driverConfirmedPickupAt ? "Undo picked up" : "Picked up"}
+                        </button>
+                        <button
+                          className="ride-button"
+                          type="button"
+                          disabled={busy}
+                          data-light-action="danger"
+                          onClick={() => void setParticipationStatus(participation, "cancel")}
+                        >
+                          Remove
+                        </button>
+                      </>
                     ) : null}
                   </div>
                   {participation.status === "ACCEPTED" ? (
@@ -786,6 +807,12 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             myParticipation={myParticipation}
             onRequestSeat={requestSeat}
             onCancel={(participation) => void setParticipationStatus(participation, "cancel")}
+            onPickup={(participation) =>
+              void setParticipationStatus(
+                participation,
+                participation.passengerConfirmedPickupAt ? "clear-pickup" : "pickup",
+              )
+            }
             seatCount={seatCount}
             setSeatCount={setSeatCount}
             availableSeats={offer.availableSeats}
@@ -815,6 +842,7 @@ function PassengerParticipationPanel({
   myParticipation,
   onRequestSeat,
   onCancel,
+  onPickup,
   seatCount,
   setSeatCount,
   availableSeats,
@@ -827,6 +855,7 @@ function PassengerParticipationPanel({
   readonly myParticipation: RideParticipation | null;
   readonly onRequestSeat: (event: FormEvent<HTMLFormElement>) => void;
   readonly onCancel: (participation: RideParticipation) => void;
+  readonly onPickup: (participation: RideParticipation) => void;
   readonly seatCount: string;
   readonly setSeatCount: (value: string) => void;
   readonly availableSeats: number;
@@ -851,6 +880,16 @@ function PassengerParticipationPanel({
             onClick={() => onCancel(myParticipation)}
           >
             Cancel
+          </button>
+        ) : null}
+        {myParticipation.status === "ACCEPTED" ? (
+          <button
+            className="ride-button"
+            type="button"
+            disabled={busy}
+            onClick={() => onPickup(myParticipation)}
+          >
+            {myParticipation.passengerConfirmedPickupAt ? "Undo picked up" : "I was picked up"}
           </button>
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (

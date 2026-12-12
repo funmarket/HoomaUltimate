@@ -316,6 +316,26 @@ export function createRideApi(transport: HoomaTransport) {
         ),
         { method: "POST" },
       ),
+    confirmPickup: (offerId: string, participationId: string) =>
+      request<RideParticipation>(
+        transport,
+        ridePath(
+          `/offers/${encodeURIComponent(offerId)}/participations/${encodeURIComponent(
+            participationId,
+          )}/pickup`,
+        ),
+        { method: "POST" },
+      ),
+    clearPickup: (offerId: string, participationId: string) =>
+      request<RideParticipation>(
+        transport,
+        ridePath(
+          `/offers/${encodeURIComponent(offerId)}/participations/${encodeURIComponent(
+            participationId,
+          )}/pickup`,
+        ),
+        { method: "DELETE" },
+      ),
     setMeetingPoint: (offerId: string, participationId: string, input: RideMeetingPointInput) =>
       request<RideMeetingPoint>(
         transport,

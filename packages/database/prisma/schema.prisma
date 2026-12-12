@@ -1515,6 +1515,10 @@ model RideParticipation {
   respondedAt     DateTime?
   cancelledAt     DateTime?
   completedAt     DateTime?
+  // Pickup confirmations: each party owns exactly one. Written once, cleared only by its own party while the
+  // participation is live. Either one means the passenger is on board; reliability credit needs the driver's.
+  driverConfirmedPickupAt    DateTime?
+  passengerConfirmedPickupAt DateTime?
   rideOffer       RideOffer               @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
   passenger       User                    @relation("RideParticipationPassenger", fields: [passengerUserId], references: [id], onDelete: Cascade)
   meetingPoint    RideMeetingPoint?
