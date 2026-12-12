@@ -40,6 +40,10 @@ test("Gear Up owner product management consumes the existing management API with
   // Stale-response guard, visible refresh failure, supported-currency select and a safe price label.
   assert.match(page, /generation\.current/);
   assert.match(page, /could not be refreshed/);
+  // Callbacks from an editor opened in an earlier context are ignored; busy state resets per context.
+  assert.match(page, /editing\.generation !== generation\.current/);
+  assert.match(page, /refreshAfterPhotoChange\(editing\.generation\)/);
+  assert.match(page, /setBusyId\(""\);\s*setLoading\(true\)/);
   assert.match(
     source("packages/frontend/src/gear-up/GearUpProductEditor.tsx"),
     /SUPPORTED_CASH_CURRENCIES/,

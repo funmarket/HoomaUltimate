@@ -10,7 +10,8 @@ import { createGearUpApi } from "./api";
 import { GearUpProductEditor } from "./GearUpProductEditor";
 import { GEAR_UP_SPORT_LABELS, priceLabel } from "./presentation";
 
-type Editing = { readonly product: GearUpProduct | null } | null;
+// `generation` is the page context the editor was opened in; later callbacks from it are checked.
+type Editing = { readonly product: GearUpProduct | null; readonly generation: number } | null;
 
 /** Owner product management; the server's `canManage` check is the only authority. */
 export function GearUpProductManagePage({ placeId }: { readonly placeId: string }) {
@@ -50,14 +51,19 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
 
   // After a photo change the list is refreshed; a failure must be visible, and covers that may be
   // outdated are not shown as if current.
-  const refreshAfterPhotoChange = useCallback(() => {
-    const current = generation.current;
-    void loadProducts().catch(() => {
-      if (current !== generation.current) return;
-      setCovers({});
-      setError("Photos were saved, but the product list could not be refreshed. Reload to see it.");
-    });
-  }, [loadProducts]);
+  const refreshAfterPhotoChange = useCallback(
+    (origin: number) => {
+      if (origin !== generation.current) return;
+      void loadProducts().catch(() => {
+        if (origin !== generation.current) return;
+        setCovers({});
+        setError(
+          "Photos were saved, but the product list could not be refreshed. Reload to see it.",
+        );
+      });
+    },
+    [loadProducts],
+  );
 
   useEffect(() => {
     generation.current += 1;
@@ -67,6 +73,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
     setProducts([]);
     setCovers({});
     setEditing(null);
+    setBusyId("");
     setLoading(true);
     setError("");
     setDenied(false);
@@ -152,7 +159,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
             <button
               type="button"
               className="gear-up-chip is-active"
-              onClick={() => setEditing({ product: null })}
+              onClick={() => setEditing({ product: null, generation: generation.current })}
             >
               Add product
             </button>
@@ -171,14 +178,15 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
             placeId={placeId}
             product={editing.product}
             imageLimit={imageLimit}
-            onSaved={(saved) =>
+            onSaved={(saved) => {
+              if (editing.generation !== generation.current) return;
               setProducts((current) =>
                 current.some((item) => item.id === saved.id)
                   ? current.map((item) => (item.id === saved.id ? saved : item))
                   : [saved, ...current],
-              )
-            }
-            onPhotosChanged={refreshAfterPhotoChange}
+              );
+            }}
+            onPhotosChanged={() => refreshAfterPhotoChange(editing.generation)}
             onClose={() => setEditing(null)}
           />
         ) : products.length ? (
@@ -220,7 +228,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                       type="button"
                       className="gear-up-chip"
                       disabled={busy}
-                      onClick={() => setEditing({ product })}
+                      onClick={() => setEditing({ product, generation: generation.current })}
                     >
                       Edit
                     </button>
