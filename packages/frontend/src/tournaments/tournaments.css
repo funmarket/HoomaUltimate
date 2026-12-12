@@ -1,0 +1,80 @@
+/* Phone-first: a single column of cards; nothing depends on a wide viewport. */
+.tournaments-stack {
+  display: grid;
+  gap: 16px;
+}
+.tournaments-list,
+.tournaments-matches,
+.tournaments-entries {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tournaments-card {
+  display: grid;
+  gap: 4px;
+  text-decoration: none;
+  color: inherit;
+}
+.tournaments-status {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tournaments-form,
+.tournaments-form form {
+  display: grid;
+  gap: 12px;
+}
+.tournaments-form label {
+  display: grid;
+  gap: 4px;
+}
+.tournaments-form input,
+.tournaments-form select {
+  min-height: 44px;
+  font: inherit;
+}
+.tournaments-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tournaments-match {
+  display: grid;
+  gap: 8px;
+}
+.tournaments-side {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.tournaments-side span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tournaments-side.is-winner {
+  font-weight: 800;
+}
+.tournaments-entries li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tournaments-actions {
+  display: flex;
+  gap: 8px;
+}
+.tournaments-champion {
+  font-weight: 800;
+}
+.tournaments-entries button,
+.tournaments-match button,
+.tournaments-actions button {
+  min-height: 44px;
+}
