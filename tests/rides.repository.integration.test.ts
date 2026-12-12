@@ -67,6 +67,63 @@ test("departed and cutoff-past Offers remain history but leave public detail and
   }
 });
 
+test("departedAt records the first departure once and is never moved by a repeat, completion or historical rows", async () => {
+  const fresh = await createRideFixture({ totalSeats: 2, passengerCount: 0 });
+  const cancelled = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
+  const historical = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
+  const departedAtOf = async (rideOfferId: string) =>
+    (await db.rideOffer.findUniqueOrThrow({ where: { id: rideOfferId } })).departedAt;
+  try {
+    assert.equal(await departedAtOf(fresh.offer.id), null);
+
+    const before = Date.now();
+    assert.equal(
+      (await offerRepository.updateStatus(fresh.offer.id, fresh.driver.id, "DEPARTED"))?.status,
+      "DEPARTED",
+    );
+    const first = await departedAtOf(fresh.offer.id);
+    assert.ok(first);
+    assert.ok(first.getTime() >= before - 1000 && first.getTime() <= Date.now() + 1000);
+
+    // The transition table accepts from === to, so a repeated request reaches the same code path.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(
+      (await offerRepository.updateStatus(fresh.offer.id, fresh.driver.id, "DEPARTED"))?.status,
+      "DEPARTED",
+    );
+    assert.equal((await departedAtOf(fresh.offer.id))?.getTime(), first.getTime());
+
+    assert.equal(
+      (await offerRepository.updateStatus(fresh.offer.id, fresh.driver.id, "COMPLETED"))?.status,
+      "COMPLETED",
+    );
+    assert.equal((await departedAtOf(fresh.offer.id))?.getTime(), first.getTime());
+
+    // An Offer that never departed carries no instant.
+    await offerRepository.updateStatus(cancelled.offer.id, cancelled.driver.id, "CANCELLED");
+    assert.equal(await departedAtOf(cancelled.offer.id), null);
+
+    // A row that departed before the column existed has an unknown instant; touching it must not invent one.
+    await db.rideOffer.update({ where: { id: historical.offer.id }, data: { status: "DEPARTED" } });
+    await offerRepository.updateStatus(historical.offer.id, historical.driver.id, "DEPARTED");
+    assert.equal(await departedAtOf(historical.offer.id), null);
+    await offerRepository.updateStatus(historical.offer.id, historical.driver.id, "COMPLETED");
+    assert.equal(await departedAtOf(historical.offer.id), null);
+
+    // The database refuses an instant on an Offer that cannot have departed.
+    await assert.rejects(
+      db.rideOffer.update({
+        where: { id: cancelled.offer.id },
+        data: { departedAt: new Date() },
+      }),
+    );
+  } finally {
+    await cleanupRideFixture(fresh);
+    await cleanupRideFixture(cancelled);
+    await cleanupRideFixture(historical);
+  }
+});
+
 test("Ride request owner retains destination coordinates while public projection omits them", async () => {
   const requester = await db.user.create({ data: {} });
   const request = await requestRepository.create(requester.id, {
