@@ -5,6 +5,8 @@ import {
   type PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
+import { hasMapCoordinates } from "../places/place-map-location";
+import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
 import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
@@ -105,6 +107,11 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
                 <span>HOOMA</span>
               )}
               {product.featuredAt ? <strong>Featured</strong> : null}
+              {imageUrls.length > 1 ? (
+                <span className="gear-up-product-detail__counter">
+                  {activeImage + 1} / {imageUrls.length}
+                </span>
+              ) : null}
             </div>
             {imageUrls.length > 1 ? (
               <div className="gear-up-product-detail__thumbs">
@@ -124,16 +131,15 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
           </section>
 
           <section className="gear-up-product-detail__info">
-            <div className="gear-up-product-detail__shop">
-              <strong>{shop.place.name}</strong>
-              <span>{location || shop.place.address}</span>
+            <div className="gear-up-product-detail__heading">
+              <div>
+                {product.brand ? (
+                  <p className="gear-up-product-detail__brand">{product.brand}</p>
+                ) : null}
+                <h1>{product.title}</h1>
+              </div>
+              <strong className="gear-up-product-detail__price">{priceLabel(product)}</strong>
             </div>
-
-            {product.brand ? (
-              <p className="gear-up-product-detail__brand">{product.brand}</p>
-            ) : null}
-            <h1>{product.title}</h1>
-            <strong className="gear-up-product-detail__price">{priceLabel(product)}</strong>
 
             <div className="gear-up-product-detail__tags">
               {product.sports.map((sport) => (
@@ -144,9 +150,35 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
 
             <p className="gear-up-product-detail__description">{product.description}</p>
 
+            <a
+              className="gear-up-product-detail__shop"
+              href={`/athletes/gear-up/shops/${shop.place.id}`}
+            >
+              {shop.place.imageUrl ? <img src={shop.place.imageUrl} alt="" /> : null}
+              <span>
+                <small>Available at</small>
+                <strong>{shop.place.name}</strong>
+                <em>
+                  <PinIcon size={16} />
+                  {location || shop.place.address}
+                </em>
+              </span>
+              {shop.verifiedOwner ? <b>Verified Owner</b> : null}
+            </a>
+
             <div className="gear-up-product-detail__actions">
+              {shop.place.phone ? (
+                <a href={`tel:${shop.place.phone}`}>
+                  <PhoneIcon size={18} />
+                  Call Shop
+                </a>
+              ) : null}
+              {hasMapCoordinates(shop.place) ? (
+                <a href={`/athletes/gear-up/shops/${shop.place.id}#gear-up-shop-directions`}>
+                  Directions
+                </a>
+              ) : null}
               <a href={`/athletes/gear-up/shops/${shop.place.id}`}>View Shop</a>
-              {shop.place.phone ? <a href={`tel:${shop.place.phone}`}>Call Shop</a> : null}
             </div>
           </section>
         </div>
