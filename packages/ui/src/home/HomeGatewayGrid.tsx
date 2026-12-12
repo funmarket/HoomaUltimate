@@ -18,7 +18,8 @@ const HOME_GATEWAY_STYLES = `
 .home-gateway-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(6px, 1.65vw, 19px);
+  --gateway-gap: clamp(6px, 1.65vw, 19px);
+  gap: var(--gateway-gap);
   container-type: inline-size;
   width: 100%;
   margin-top: 10px;
@@ -42,6 +43,27 @@ const HOME_GATEWAY_STYLES = `
   font: inherit;
   text-align: center;
   text-decoration: none;
+}
+/* One fading seam in each dark grid gutter. */
+:root:not([data-theme="light"]) .home-gateway-card { position: relative; }
+:root:not([data-theme="light"]) .home-gateway-card:not(:nth-child(3n))::after,
+:root:not([data-theme="light"]) .home-gateway-card:nth-child(-n+3)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 3px rgb(219 207 167 / 8%);
+}
+:root:not([data-theme="light"]) .home-gateway-card:not(:nth-child(3n))::after {
+  inset-block: 7%;
+  inset-inline-start: calc(100% + var(--gateway-gap) / 2);
+  inline-size: 1px;
+  background: linear-gradient(transparent, #bfb7a33b 51%, #e0d4a530 75%, transparent);
+}
+:root:not([data-theme="light"]) .home-gateway-card:nth-child(-n+3)::before {
+  inset-inline: 6%;
+  inset-block-start: calc(100% + var(--gateway-gap) / 2);
+  block-size: 1px;
+  background: linear-gradient(90deg, transparent, #ddd4aa42 51%, transparent);
 }
 .home-gateway-card:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
