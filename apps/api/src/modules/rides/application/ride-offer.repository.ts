@@ -108,6 +108,12 @@ export interface RideParticipationRepository {
     readonly actorUserId: string;
     readonly status: RideParticipationStatus;
   }): Promise<RideParticipation | null>;
+  setPickupConfirmation(input: {
+    readonly rideOfferId: string;
+    readonly participationId: string;
+    readonly actorUserId: string;
+    readonly confirmed: boolean;
+  }): Promise<RideParticipation | null>;
 }
 
 export interface RideMeetingPointRepository {

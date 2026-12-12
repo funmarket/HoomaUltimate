@@ -418,6 +418,8 @@ export const rideParticipationSchema = z.object({
   respondedAt: z.string().datetime().nullable(),
   cancelledAt: z.string().datetime().nullable(),
   completedAt: z.string().datetime().nullable(),
+  driverConfirmedPickupAt: z.string().datetime().nullable(),
+  passengerConfirmedPickupAt: z.string().datetime().nullable(),
 });
 
 export const ridePassengerPresentationSchema = z.object({

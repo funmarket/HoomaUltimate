@@ -154,6 +154,8 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
       respondedAt: true,
       cancelledAt: true,
       completedAt: true,
+      driverConfirmedPickupAt: true,
+      passengerConfirmedPickupAt: true,
     },
   },
 });
@@ -220,6 +222,8 @@ const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>
   respondedAt: true,
   cancelledAt: true,
   completedAt: true,
+  driverConfirmedPickupAt: true,
+  passengerConfirmedPickupAt: true,
 });
 
 const rideParticipationWithOfferSelect = Prisma.validator<Prisma.RideParticipationSelect>()({
@@ -689,6 +693,54 @@ export class PrismaRideOfferRepository
         await refreshRideOfferCapacityStatus(tx, input.rideOfferId);
       }
 
+      return serializeRideParticipation(updated);
+    });
+  }
+
+  /**
+   * Pickup confirmation. Each party writes only its own timestamp: a repeat never overwrites it, and clearing
+   * touches only the caller's own side. Allowed only while the accepted participation is live (ACCEPTED on an
+   * OPEN, FULL or DEPARTED Offer), under the same Offer lock as acceptance, departure and completion.
+   */
+  async setPickupConfirmation(input: {
+    readonly rideOfferId: string;
+    readonly participationId: string;
+    readonly actorUserId: string;
+    readonly confirmed: boolean;
+  }): Promise<RideParticipation | null> {
+    return this.db.$transaction(async (tx) => {
+      const offer = await lockRideOffer(tx, input.rideOfferId);
+      if (!offer) return null;
+      const participation = await tx.rideParticipation.findFirst({
+        where: { id: input.participationId, rideOfferId: input.rideOfferId },
+        select: rideParticipationSelect,
+      });
+      if (!participation) return null;
+      if (
+        !isAcceptedParticipationLive({
+          participationStatus: participation.status,
+          offerStatus: offer.status,
+        })
+      )
+        return null;
+
+      const side =
+        offer.driverUserId === input.actorUserId
+          ? "driverConfirmedPickupAt"
+          : participation.passengerUserId === input.actorUserId
+            ? "passengerConfirmedPickupAt"
+            : null;
+      if (!side) return null;
+
+      const current = participation[side];
+      if (input.confirmed ? current !== null : current === null) {
+        return serializeRideParticipation(participation);
+      }
+      const updated = await tx.rideParticipation.update({
+        where: { id: participation.id },
+        data: { [side]: input.confirmed ? new Date() : null },
+        select: rideParticipationSelect,
+      });
       return serializeRideParticipation(updated);
     });
   }
@@ -1407,6 +1459,8 @@ function serializeRideParticipation(row: RideParticipationRow): RideParticipatio
     respondedAt: row.respondedAt?.toISOString() ?? null,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
+    driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
+    passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
   };
 }
 

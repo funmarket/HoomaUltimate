@@ -124,6 +124,73 @@ test("departedAt records the first departure once and is never moved by a repeat
   }
 });
 
+test("Pickup confirmation: each party owns one write-once timestamp, only on a live accepted seat", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 2 });
+  const [passenger, other] = [fixture.passengers[0]!, fixture.passengers[1]!];
+  const confirm = (actorUserId: string, participationId: string, confirmed: boolean) =>
+    offerRepository.setPickupConfirmation({
+      rideOfferId: fixture.offer.id,
+      participationId,
+      actorUserId,
+      confirmed,
+    });
+  try {
+    const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
+      seatCount: 1,
+    });
+    assert.ok(requested);
+    // A requested (not yet accepted) seat cannot be picked up.
+    assert.equal(await confirm(passenger.id, requested.id, true), null);
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: requested.id,
+      actorUserId: fixture.driver.id,
+      status: "ACCEPTED",
+    });
+
+    // Strangers cannot confirm; boarding before departure is allowed for the passenger.
+    assert.equal(await confirm(other.id, requested.id, true), null);
+    const byPassenger = await confirm(passenger.id, requested.id, true);
+    assert.ok(byPassenger?.passengerConfirmedPickupAt);
+    assert.equal(byPassenger.driverConfirmedPickupAt, null);
+
+    // A repeat keeps the first instant; the driver's own side is independent and unaffected.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const repeat = await confirm(passenger.id, requested.id, true);
+    assert.equal(repeat?.passengerConfirmedPickupAt, byPassenger.passengerConfirmedPickupAt);
+    const byDriver = await confirm(fixture.driver.id, requested.id, true);
+    assert.ok(byDriver?.driverConfirmedPickupAt);
+    assert.equal(byDriver.passengerConfirmedPickupAt, byPassenger.passengerConfirmedPickupAt);
+
+    // Each party clears only its own confirmation; the other side stays.
+    const cleared = await confirm(passenger.id, requested.id, false);
+    assert.equal(cleared?.passengerConfirmedPickupAt, null);
+    assert.equal(cleared?.driverConfirmedPickupAt, byDriver.driverConfirmedPickupAt);
+    // Clearing an unset side is a harmless no-op.
+    assert.equal(
+      (await confirm(passenger.id, requested.id, false))?.passengerConfirmedPickupAt,
+      null,
+    );
+
+    // Still allowed once departed, and the departure keeps the confirmation.
+    await offerRepository.updateStatus(fixture.offer.id, fixture.driver.id, "DEPARTED");
+    assert.ok((await confirm(passenger.id, requested.id, true))?.passengerConfirmedPickupAt);
+
+    // Cancelling the seat afterwards still works and keeps the recorded facts; no further writes.
+    const cancelled = await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: requested.id,
+      actorUserId: passenger.id,
+      status: "CANCELLED",
+    });
+    assert.equal(cancelled?.status, "CANCELLED");
+    assert.ok(cancelled?.driverConfirmedPickupAt);
+    assert.equal(await confirm(fixture.driver.id, requested.id, false), null);
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
 test("Ride request owner retains destination coordinates while public projection omits them", async () => {
   const requester = await db.user.create({ data: {} });
   const request = await requestRepository.create(requester.id, {
