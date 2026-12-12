@@ -685,7 +685,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   </div>
                   {participation.status === "ACCEPTED" ? (
                     <RideCoordinationCard
-                      product="Offer Seats"
+                      product="Share a Seat"
                       viewer="Driver"
                       statusLabel="Accepted"
                       timeLabel="Pickup time"
@@ -855,7 +855,7 @@ function PassengerParticipationPanel({
         ) : null}
         {myParticipation.status === "ACCEPTED" ? (
           <RideCoordinationCard
-            product="Offer Seats"
+            product="Share a Seat"
             viewer="Passenger"
             statusLabel="Accepted"
             timeLabel="Pickup time"

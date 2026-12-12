@@ -45,9 +45,9 @@ const OFFER_SHORTCUT_COPY = new Map<
     },
   ],
 ]);
-/** The ordinary driver offer (Offer Seats). */
+/** The ordinary driver offer (Share a Seat). */
 const ORDINARY_OFFER_COPY = {
-  title: "Offer Seats",
+  title: "Share a Seat",
   eyebrow: "DRIVER OFFER",
   purpose:
     "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",

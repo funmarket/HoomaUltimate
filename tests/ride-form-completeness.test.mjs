@@ -123,9 +123,9 @@ test("Ride context journey is explicit; create forms show no Matchday/Anywhere s
   assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
   // The banner no longer offers Request a Ride: the five-card grid is the journey-selection entry.
   assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
-  // Offer Seats moved from the banner actions into the shortcut grid; it keeps the same
+  // Share a Seat (the ordinary offer) lives in the Share a Ride panel; it keeps the same
   // context-scoped navigation and the gateway passes its context into the grid.
-  assert.match(featureGrid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
+  assert.match(featureGrid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
   assert.match(featureGrid, /contextQuery\(context\)/);
   assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
   assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
@@ -199,7 +199,7 @@ test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Ser
   assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
   assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.match(offerCreatePage, /<RideCompensationFields\s+mode="offer"/);
-  // The Split the cost preset is form-only and offered on a new Offer Seats form alone.
+  // The Split the cost preset is form-only and offered on a new Share a Seat form alone.
   assert.match(offerCreatePage, /splitTotal=\{!editing && shortcut === ""\}/);
   // Retired shortcuts leave no card, role switch, preset, copy or prompt behind in either form.
   for (const source of [featureGrid, offerCreatePage, requestCreatePage]) {

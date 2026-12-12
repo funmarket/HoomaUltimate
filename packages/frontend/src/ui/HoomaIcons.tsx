@@ -216,20 +216,6 @@ export function HandRaiseIcon(props: IconProps) {
   );
 }
 
-export function SeatIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path
-        d="m13.2 6.8.7-2.9a1 1 0 0 1 1.2-.75l1.5.35a1 1 0 0 1 .75 1.2l-.7 2.9ZM4 16.3h5.5l2.7-7.7a1.9 1.9 0 0 1 2.2-1.2l1.4.35a1.7 1.7 0 0 1 1.1 2.2l-3.4 9.1a1.8 1.8 0 0 1-1.7 1.15H4.7l-2-1.2a1.45 1.45 0 0 1 1.3-2.7ZM9.5 16.3l4.35 1.2M20.2 11.7v5.2m-2.6-2.6h5.2"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </SvgIcon>
-  );
-}
-
 export function FuelIcon(props: IconProps) {
   return (
     <SvgIcon {...props}>

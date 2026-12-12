@@ -178,7 +178,7 @@ async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[
   return writes.find((write) => write.method === "POST")?.body;
 }
 
-test("Offer Seats offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
+test("Share a Seat offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
   await withOfferCreatePage("", async (view) => {
     for (const name of ["Free", "Split Gas", "Cash Offer"]) view.getByRole("button", { name });
     assert.equal(view.queryByRole("button", { name: "Free ride" }), null);
@@ -317,7 +317,7 @@ test("a saved offer reopens with its exact cash terms, and an unrelated edit kee
   }
 });
 
-test("a retired Split Gas or Ride Services link opens the ordinary Offer Seats form", async () => {
+test("a retired Split Gas or Ride Services link opens the ordinary Share a Seat form", async () => {
   for (const shortcut of ["split-gas", "ride-services"]) {
     const writes: OfferWrite[] = [];
     await withOfferCreatePage(

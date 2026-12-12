@@ -2072,7 +2072,7 @@ test("an accepted seat opens its own private Whistle card for the driver and the
     await waitFor(() => assert.deepEqual([...new Set(whistleReads)], [participation.id]));
     // The shared card holds the Whistle and the meeting-point state: not shared yet, then authorized.
     const card = () => view.container.querySelector(".ride-coordination");
-    assert.ok(card()?.textContent?.includes("Offer Seats · Passenger view"));
+    assert.ok(card()?.textContent?.includes("Share a Seat · Passenger view"));
     assert.ok(card()?.textContent?.includes("RIDE · PRIVATE"));
     await waitFor(() =>
       assert.ok(
