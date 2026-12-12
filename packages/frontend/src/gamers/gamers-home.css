@@ -168,9 +168,9 @@
   display: grid;
   gap: 12px;
   padding: clamp(8px, 2vw, 20px);
-  border: 1px solid var(--gamers-line, #344239);
+  border: 1px solid var(--gamers-line);
   border-radius: 16px;
-  background: var(--gamers-panel, #111915);
+  background: var(--gamers-panel);
 }
 
 .sporting-arena-primary,
@@ -194,7 +194,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 5px 2px;
-  color: var(--gamers-text, #e5ebe5);
+  color: var(--gamers-text);
   font: inherit;
   font-size: clamp(10px, 2.8vw, 17px);
   font-weight: 800;
@@ -206,13 +206,13 @@
 
 .sporting-arena-primary button {
   border: 0;
-  border-bottom: 2px solid var(--gamers-line, #344239);
+  border-bottom: 2px solid var(--gamers-line);
   background: none;
   cursor: pointer;
 }
 
 .sporting-arena-secondary span {
-  border: 1px solid var(--gamers-line, #344239);
+  border: 1px solid var(--gamers-line);
   border-radius: 12px;
 }
 
@@ -242,7 +242,7 @@
 }
 
 .sporting-enrollment-sports {
-  border: 1px solid var(--gamers-line, #344239);
+  border: 1px solid var(--gamers-line);
   border-radius: 12px;
 }
 
@@ -280,7 +280,7 @@
   margin: 0;
   padding: 8px 12px;
   border: 0;
-  border-top: 1px solid var(--gamers-line, #344239);
+  border-top: 1px solid var(--gamers-line);
 }
 
 .sporting-enrollment-sports label {

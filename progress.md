@@ -585,6 +585,15 @@ Both API registrations are preserved and Tournament retains authority over its r
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
 
+### Global header popover first paint
+
+Profile and Notifications exposed the native top layer before React committed the measured
+insets. Profile could flash its menu avatar at the unanchored position while the header trigger
+stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
+`aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
+outside the top layer. The shared overlay now positions the current element before opening and
+observes its native dismissal. The bell only uses flex layout while natively open.
+
 ### Arena — sporting navigation and reusable match presentation
 
 The combined G02 shell exposed legacy gaming categories as primary sporting navigation. The
@@ -593,3 +602,7 @@ under its explicit compatibility link and existing deep links. Private enrollmen
 collapsed sports picker and the canonical account portrait, preserving account-scoped writes.
 The existing Gamer Match Card and the sporting variant share one VS layout. Sporting status
 and results must come from the owning challenge data before cards are shown in Arena.
+
+The sporting navigation and enrollment controls reuse the Gamers surface, outline, text and
+accent tokens. These resolve through Global Theme in light appearance. HOOMA STREAM remains
+an optional zero-budget track with no dependency on the regular sporting challenge flow.
