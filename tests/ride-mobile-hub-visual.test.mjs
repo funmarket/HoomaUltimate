@@ -96,30 +96,47 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.doesNotMatch(css, /background:\s*var\(--app-accent\);\s*\n\s*color:\s*#111/);
 });
 
-test("Ride hub has five shortcut cards in the approved order and compact real-data sections", () => {
+test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and On My Way in the approved order", () => {
   const gateway = rideSources();
   const css = source("packages/frontend/src/rides/rides.css");
   const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
 
-  const order = ["Match Day Ride", "HOOMA Places", "Pick Me Up", "Offer Seats", "On My Way"];
+  const order = ["Match Day Ride", "HOOMA Places", "Pick Me Up", "On My Way"];
   const positions = order.map((label) => grid.indexOf(`title: "${label}"`));
   assert.ok(
     positions.every((position) => position >= 0),
-    "all five cards exist",
+    "all four shortcut cards exist",
   );
+  // The Share a Ride panel renders between Pick Me Up and On My Way and replaces the Offer Seats card.
+  const panelAt = grid.indexOf("<ShareARidePanel");
+  const onMyWayAt = grid.indexOf("onmyway!");
+  assert.ok(
+    grid.indexOf("pickmeup") < panelAt && panelAt < onMyWayAt,
+    "panel sits above On My Way",
+  );
+  assert.doesNotMatch(grid, /Offer Seats/, "no Offer Seats card remains");
+  assert.match(grid, /title: "Share a Ride"/);
+  assert.match(grid, /title: "Share a Seat"/);
+  assert.match(grid, /title: "Request a Ride"/);
   assert.deepEqual(
     positions,
     [...positions].sort((a, b) => a - b),
     "cards follow the approved row-major order",
   );
   assert.doesNotMatch(grid, /ANYWHERE RIDE/);
-  assert.equal(grid.match(/title: "/g)?.length, 5, "exactly five cards");
-  assert.doesNotMatch(grid, /title: "(Request a Ride|Split Gas|Offer Ride Services)"/);
-  assert.match(css, /\.ride-feature-card--matchday\s*\{[^}]*grid-column:\s*1 \/ -1;/);
+  assert.equal(grid.match(/\n\s+id: "/g)?.length, 4, "exactly four shortcut cards");
+  assert.doesNotMatch(grid, /title: "(Split Gas|Offer Ride Services)"/);
+  assert.match(
+    css,
+    /\.ride-feature-card--matchday,\s*\.ride-feature-card--onmyway\s*\{[^}]*grid-column:\s*1 \/ -1;/,
+  );
+  assert.match(css, /\.ride-share-panel\s*\{[^}]*grid-column:\s*1 \/ -1;/);
 
   // Live shortcuts link into existing canonical workflows only.
   assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
-  assert.match(grid, /href: `\/rides\/offers\/new\$\{scopedQuery\}`/);
+  assert.match(grid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  // Request a Ride is the ordinary request form, carrying the same scope.
+  assert.match(grid, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
   // On My Way is the only GENERAL offer preset on the hub.
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
@@ -130,7 +147,14 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   assert.match(grid, /Coming soon/);
 
   // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
-  for (const icon of ["FootballIcon", "PinIcon", "SeatIcon", "NavigationIcon", "CrosshairIcon"]) {
+  for (const icon of [
+    "FootballIcon",
+    "PinIcon",
+    "CarIcon",
+    "HandRaiseIcon",
+    "NavigationIcon",
+    "CrosshairIcon",
+  ]) {
     assert.match(grid, new RegExp(`<${icon} />`));
   }
   assert.doesNotMatch(grid, /rideIconAsset|RideStadiumIcon|RideMapPinPlusIcon|RideCarPlusIcon/);
@@ -141,14 +165,15 @@ test("Ride hub has five shortcut cards in the approved order and compact real-da
   assert.match(gateway, /No public Ride offers are available yet\./);
   assert.match(gateway, /No public Ride requests yet\./);
 
-  for (const subtitle of [
-    "To the Game",
-    "Your local spots",
-    "I need a lift",
-    "Room for one more?",
-    "Going that way?",
-  ]) {
+  for (const subtitle of ["To the Game", "Your local spots", "I need a lift", "Going that way?"]) {
     assert.ok(grid.includes(`copy: "${subtitle}"`), `approved card copy: ${subtitle}`);
+  }
+  for (const copy of [
+    "Travel together. Share the journey.",
+    "I'm driving and have space for others.",
+    "I'm looking for someone to travel with.",
+  ]) {
+    assert.ok(grid.includes(copy), `approved panel copy: ${copy}`);
   }
   assert.match(
     grid,

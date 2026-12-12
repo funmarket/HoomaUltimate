@@ -5,7 +5,7 @@ import { RideLockIcon, RideRouteIcon } from "./RideIcons";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 
 /**
- * The one private coordination card of a Ride, for Offer Seats and Pick Me Up and for both roles. It
+ * The one private coordination card of a Ride, for Share a Seat and Pick Me Up and for both roles. It
  * composes only: the Ride domain decides who may see it, the Whistle owns the conversation and the
  * Global Maps layer owns the route. Every section below the header is optional, so a section a
  * participant is not entitled to, or that has no genuine data, renders nothing at all.
@@ -23,7 +23,7 @@ export function RideCoordinationCard({
   controls,
   whistle,
 }: {
-  /** The journey's own label: "Offer Seats", or the Request's `rideDirectionLabel`. */
+  /** The journey's own label: "Share a Seat", or the Request's `rideDirectionLabel`. */
   readonly product: string;
   readonly viewer: "Driver" | "Passenger";
   /** The Ride's current status as the caller already presents it (for example "Accepted"). */

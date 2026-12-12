@@ -138,7 +138,6 @@
 .ride-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
   gap: 10px;
 }
 
@@ -167,8 +166,9 @@
     background 160ms ease;
 }
 
-/* Match Day Ride is the one full-width shortcut; the rest pair in two columns below it. */
-.ride-feature-card--matchday {
+/* Match Day Ride, the Share a Ride panel and On My Way are full width; the rest pair in two columns. */
+.ride-feature-card--matchday,
+.ride-feature-card--onmyway {
   --ride-card-icon-size: 2.5rem;
   --ride-card-title-size: 1.25rem;
   grid-column: 1 / -1;
@@ -202,12 +202,126 @@
   color: var(--hooma-palette-info);
 }
 
-.ride-feature-card--offer .ride-feature-card__icon {
-  color: var(--app-gold);
-}
-
 .ride-feature-card--pickmeup .ride-feature-card__icon {
   color: var(--hooma-palette-rose);
+}
+
+/* Share a Ride: one full-width panel holding the two ordinary-form entries. */
+.ride-share-panel {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 18px;
+  background: var(--ride-surface);
+  padding: 14px;
+}
+
+.ride-share-panel__header {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+.ride-share-panel__title {
+  margin: 0;
+  color: var(--ride-text-strong);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ride-share-panel__tagline {
+  margin: 0;
+  color: var(--ride-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Two options side by side while each keeps a readable width; they stack on the narrowest phones. */
+.ride-share-panel__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.ride-share-option {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 6.5rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-raised);
+  color: inherit;
+  padding: 12px;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.ride-share-option:hover {
+  border-color: var(--hooma-palette-focus);
+}
+
+.ride-share-option:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ride-lime) 78%, transparent);
+  outline-offset: 3px;
+}
+
+.ride-share-option:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.ride-share-option__icon {
+  width: 1.875rem;
+  aspect-ratio: 1;
+}
+
+.ride-share-option__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ride-share-option--seat .ride-share-option__icon {
+  color: var(--hooma-palette-accent);
+}
+
+.ride-share-option--request .ride-share-option__icon {
+  color: var(--hooma-palette-violet);
+}
+
+.ride-share-option__text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ride-share-option__title {
+  color: var(--ride-text-strong);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ride-share-option__copy {
+  color: var(--ride-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .ride-feature-card__text {
@@ -891,7 +1005,7 @@
   font-size: 0.8rem;
 }
 
-/* One private coordination card for Offer Seats and Pick Me Up (RideCoordinationCard). */
+/* One private coordination card for Share a Seat and Pick Me Up (RideCoordinationCard). */
 .ride-coordination {
   display: grid;
   gap: 12px;

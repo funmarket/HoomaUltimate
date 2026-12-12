@@ -68,7 +68,7 @@ type RideCompensationFieldsProps = {
   readonly mode: "offer" | "request";
   readonly value: RideCompensationFormState;
   readonly onChange: (value: RideCompensationFormState) => void;
-  /** Offer Seats only: offers the Split Gas preset beside Free and Cash. */
+  /** Share a Seat only: offers the Split Gas preset beside Free and Cash. */
   readonly splitTotal?: boolean;
 };
 
