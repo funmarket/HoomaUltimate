@@ -44,7 +44,7 @@ test("Platform Control Room keeps visible module states independent", async () =
     writable: true,
     configurable: true,
   });
-  const { cleanup, render } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render } = await import("@testing-library/react");
   const { ReviewQueues } = await import("../apps/web/src/admin/ReviewQueues");
   const { AccessManagers } = await import("../apps/web/src/admin/AccessManagers");
   const { ManagedEntities } = await import("../apps/web/src/admin/ManagedEntities");
@@ -93,6 +93,69 @@ test("Platform Control Room keeps visible module states independent", async () =
     assert.ok(queueView.getByText("Loading queue…"));
     assert.equal(queueView.getAllByText("—").length, 2);
     queueView.unmount();
+
+    // A populated Gear Up submission: the API maps the shop review to the shared queue row, the
+    // row shows the submitted store, and Approve reports the Place id the decision endpoint needs.
+    const { createPlatformAdminApi } = await import("../packages/frontend/src/platform-admin/api");
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            placeId: "gear-place-1",
+            status: "PENDING",
+            createdAt: "2026-12-12T10:00:00.000Z",
+            reviewedAt: null,
+            reviewNote: null,
+            applicant: { userId: "u1", username: "owner", displayName: "Shop Owner" },
+            shop: {
+              place: {
+                id: "gear-place-1",
+                name: "Submitted Store",
+                city: "Tunis",
+                address: "2 Test Street",
+                houma: null,
+                phone: "+21600000000",
+                websiteUrl: null,
+              },
+              offerTypes: ["OWNER"],
+              sports: ["FOOTBALL", "RUNNING"],
+              categories: ["JERSEYS_KITS"],
+              paymentMethods: ["CASH"],
+              verifiedOwner: false,
+            },
+          },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )) as typeof fetch;
+    let gearRows;
+    try {
+      gearRows = await createPlatformAdminApi({ baseUrl: "http://api.test" }).gearUpQueue();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.equal(gearRows[0]?.id, "gear-place-1");
+    const decisions: string[] = [];
+    const gearView = render(
+      React.createElement(ReviewQueues, {
+        queues: { places: [], "place-ownership": [], "gear-up": gearRows, pitch: [] },
+        queueStates: {
+          places: "ready",
+          "place-ownership": "ready",
+          "gear-up": "ready",
+          pitch: "ready",
+        },
+        visibleQueues: ["gear-up"],
+        pendingDecision: null,
+        onDecision: (queue: string, id: string, decision: string) =>
+          decisions.push(`${queue}:${id}:${decision}`),
+      }),
+    );
+    assert.ok(gearView.getByText("Submitted Store"));
+    assert.ok(gearView.getByText(/2 sports/));
+    fireEvent.click(gearView.getByRole("button", { name: "Approve" }));
+    assert.deepEqual(decisions, ["gear-up:gear-place-1:APPROVE"]);
+    gearView.unmount();
 
     const managerView = render(
       React.createElement(AccessManagers, {
