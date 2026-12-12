@@ -1,4 +1,5 @@
 import { FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
+import { deviceTimezone } from "../time/device-timezone";
 import type { TournamentDetail, TournamentSummary } from "@hooma/contracts/tournaments";
 
 export function formatLabel(format: TournamentSummary["format"]): string {
@@ -38,4 +39,25 @@ export function groupRounds(matches: TournamentDetail["matches"]) {
 export function currentRound(rounds: ReturnType<typeof groupRounds>): number {
   const open = rounds.find(([, matches]) => matches.some((match) => !match.completedAt));
   return open ? open[0] : (rounds.at(-1)?.[0] ?? 1);
+}
+
+function stamp(iso: string, timeZone: string, withDate: boolean): string {
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone,
+    ...(withDate ? { weekday: "short", day: "numeric", month: "short" } : {}),
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+/**
+ * A stored instant as the viewer's own clock shows it. When the tournament's scheduled-event zone gives a
+ * different wall time, that event time is appended so neither reading replaces the other.
+ */
+export function formatKickoff(iso: string, eventTimeZone: string): string {
+  const local = stamp(iso, deviceTimezone(), true);
+  const event = stamp(iso, eventTimeZone, true);
+  return local === event
+    ? local
+    : `${local} · ${stamp(iso, eventTimeZone, false)} ${eventTimeZone}`;
 }

@@ -283,6 +283,10 @@ or Product Owner release approval.
 
 The six Home gateway cards render their frame, icon and divider from one cacheable same-origin sprite, `apps/web/public/home-gateways/home-gateways.svg` (dark and light symbols, artwork only: no links, routing, auth or text). One canonical `HomeGatewayCard` keeps the native anchor / disabled button, `onNavigate` interception, routes and translated subtitles; the registry stays the only destination source. Theme selects the artwork through the existing `:root[data-theme="light"]` rule. The inline per-icon path geometry (`HomeGatewayIcons.tsx`), CSS borders/gradients/shadows, CSS dividers/diamonds and light-theme icon overrides were removed. Verified: production build, six cards at 320-430 px in dark and light with no horizontal overflow, targeted tests. Not verified: Telegram WebView and physical devices.
 
+## Football Tournaments T4 — phone-first tournament UI
+
+Tournaments list, detail (Fixtures/Teams, round-by-round bracket), organizer entry decisions, fixture scheduling, result recording, authorized correction with reason and compact result history, built on the canonical Teams match card (`@hooma/ui` `TeamMatchCard`, extended additively for open slots). Kick-off and history times show the viewer's own device clock with the tournament's event-time zone appended when it differs; stored instants stay server-authoritative. An entry whose Team is no longer public shows a neutral "Unavailable team", never an invented identity. Verified in a real browser at 320 and 390 px, dark and light, with contract-shaped mocks. Not verified: Telegram WebView, physical devices, real signed-in sessions. Observation: `formatPitchCalendarTime` shows a clock time without a date, so multi-day schedules need a dated formatter; Tournaments uses its own until a shared neutral one exists.
+
 ## Evidence discipline
 
 A durable milestone belongs here only when it remains useful after branch heads, pull requests, CI runs and deployments change.

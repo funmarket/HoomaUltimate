@@ -5,8 +5,8 @@ import type {
   TournamentMatch,
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
-import { formatPitchCalendarTime, pitchCalendarClockInput } from "../pitch/pitch-calendar-time";
-import { roundLabel } from "./tournament-format";
+import { pitchCalendarClockInput } from "../pitch/pitch-calendar-time";
+import { formatKickoff, roundLabel } from "./tournament-format";
 
 type Tool = "fixture" | "result" | "history" | null;
 
@@ -157,7 +157,7 @@ export function TournamentFixture({
         bye
           ? "Advances to the next round"
           : match.scheduledAt
-            ? formatPitchCalendarTime(match.scheduledAt, tournament.timezone)
+            ? formatKickoff(match.scheduledAt, tournament.timezone)
             : "Kick-off not set"
       }
       venue={match.venueLabel}
@@ -251,7 +251,7 @@ export function TournamentFixture({
                   </strong>
                   <span>
                     {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
-                    {formatPitchCalendarTime(revision.recordedAt, tournament.timezone)}
+                    {formatKickoff(revision.recordedAt, tournament.timezone)}
                   </span>
                 </li>
               ))}
