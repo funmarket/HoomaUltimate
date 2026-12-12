@@ -141,9 +141,13 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
                 Call Shop
               </a>
             ) : null}
-            <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
-              View on OpenStreetMap
-            </a>
+            {hasMapCoordinates(shop.place) ? (
+              <a href="#gear-up-shop-directions">Directions</a>
+            ) : (
+              <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
+                OpenStreetMap
+              </a>
+            )}
             {shop.place.websiteUrl ? (
               <a href={shop.place.websiteUrl} target="_blank" rel="noreferrer">
                 Website
@@ -153,7 +157,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
         </header>
       </div>
 
-      <div className="hooma-lane--content">
+      <div className="hooma-lane--content" id="gear-up-shop-directions">
         {hasMapCoordinates(shop.place) ? (
           <GearUpShopVenueDirections placeId={shop.place.id} />
         ) : (
@@ -198,6 +202,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
                   key={product.id}
                   product={product}
                   imageUrl={imageUrls[product.id] ?? null}
+                  productHref={`/athletes/gear-up/products/${product.id}`}
                 />
               ))}
             </div>

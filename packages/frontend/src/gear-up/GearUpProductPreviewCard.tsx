@@ -42,11 +42,15 @@ export function GearUpProductPreviewCard({
       </div>
       <div className="gear-up-product-preview__body">
         {shop ? (
-          <div className="gear-up-product-preview__shop">
+          <a
+            className="gear-up-product-preview__shop"
+            href={shopHref}
+            aria-label={shopHref ? `View Shop ${shop.name}` : undefined}
+          >
             <strong>{shop.name}</strong>
             <span>{[shop.houma, shop.city].filter(Boolean).join(" · ") || shop.address}</span>
             {distance ? <span className="gear-up-distance">{distance}</span> : null}
-          </div>
+          </a>
         ) : null}
         {product.brand ? <p className="gear-up-product-preview__brand">{product.brand}</p> : null}
         <h3>{product.title}</h3>
@@ -57,10 +61,9 @@ export function GearUpProductPreviewCard({
           <span>{GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category]}</span>
         </div>
         <strong className="gear-up-product-preview__price">{priceLabel(product)}</strong>
-        {productHref || shopHref ? (
+        {productHref ? (
           <div className="gear-up-product-preview__actions">
-            {productHref ? <a href={productHref}>View Product</a> : null}
-            {shopHref ? <a href={shopHref}>View Shop</a> : null}
+            <a href={productHref}>View Product</a>
           </div>
         ) : null}
       </div>
