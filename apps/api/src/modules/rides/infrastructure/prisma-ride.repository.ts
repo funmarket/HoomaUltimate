@@ -671,6 +671,21 @@ export class PrismaRideOfferRepository
         // (REJECTED) and a completed seat are never reopened.
         if (existing.status !== "CANCELLED") return null;
         await tx.rideMeetingPoint.deleteMany({ where: { participationId: existing.id } });
+        // The reopen reuses this row, so the superseded attempt's facts are preserved first (same transaction).
+        // Location is deliberately not archived: the meeting point stays private to the seat it belonged to.
+        await tx.rideParticipationAttempt.create({
+          data: {
+            participationId: existing.id,
+            passengerUserId: existing.passengerUserId,
+            seatCount: existing.seatCount,
+            requestedAt: existing.requestedAt,
+            respondedAt: existing.respondedAt,
+            cancelledAt: existing.cancelledAt,
+            cancelReason: existing.cancelReason,
+            driverConfirmedPickupAt: existing.driverConfirmedPickupAt,
+            passengerConfirmedPickupAt: existing.passengerConfirmedPickupAt,
+          },
+        });
         const reopened = await tx.rideParticipation.update({
           where: { id: existing.id },
           data: {
