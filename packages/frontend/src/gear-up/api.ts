@@ -8,6 +8,8 @@ import type {
   GearUpShopSuggestionInput,
   PublicGearUpShop,
 } from "@hooma/contracts/gear-up";
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { PlaceSuggestionResult } from "@hooma/contracts/places";
 import { request, type HoomaTransport } from "../http";
 
@@ -45,6 +47,18 @@ function queryString(input: GearUpPublicListFilters): string {
 
 export function createGearUpApi(transport: HoomaTransport) {
   return {
+    directionsVenue: (placeId: string, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        `/api/public/v1/gear-up/shops/${encodeURIComponent(placeId)}/directions-venue`,
+        { signal },
+      ),
+    drivingDirections: (placeId: string, origin: GeographicCoordinates, signal: AbortSignal) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        `/api/v1/gear-up/shops/${encodeURIComponent(placeId)}/driving-directions`,
+        { method: "POST", body: JSON.stringify({ origin }), signal },
+      ),
     suggestShop: (input: GearUpShopSuggestionInput) =>
       request<PlaceSuggestionResult>(transport, "/api/v1/gear-up/shops", {
         method: "POST",

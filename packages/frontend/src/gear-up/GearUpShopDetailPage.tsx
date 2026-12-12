@@ -8,7 +8,8 @@ import {
 import { useHoomaFrontend } from "../context";
 import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
-import { openStreetMapHref } from "../places/place-map-location";
+import { GearUpShopVenueDirections } from "./GearUpShopVenueDirections";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
@@ -153,7 +154,11 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       </div>
 
       <div className="hooma-lane--content">
-        <PlaceLocationMap place={shop.place} onDemand />
+        {hasMapCoordinates(shop.place) ? (
+          <GearUpShopVenueDirections placeId={shop.place.id} />
+        ) : (
+          <PlaceLocationMap place={shop.place} onDemand />
+        )}
       </div>
 
       {shop.paymentMethods.length ? (
