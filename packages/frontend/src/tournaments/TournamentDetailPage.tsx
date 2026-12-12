@@ -200,18 +200,29 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
                             "Fixture saved.",
                           );
                         },
-                        onResult: (target, [homeScore, awayScore, homePenalties, awayPenalties]) =>
+                        onResult: (
+                          target,
+                          [homeScore, awayScore, homePenalties, awayPenalties],
+                          reason,
+                        ) => {
+                          const result = {
+                            homeScore,
+                            awayScore,
+                            ...(homePenalties !== null && awayPenalties !== null
+                              ? { homePenalties, awayPenalties }
+                              : {}),
+                          };
                           void act(
                             () =>
-                              tournaments.recordResult(detail.id, target.id, {
-                                homeScore,
-                                awayScore,
-                                ...(homePenalties !== null && awayPenalties !== null
-                                  ? { homePenalties, awayPenalties }
-                                  : {}),
-                              }),
-                            "Result recorded.",
-                          ),
+                              reason === null
+                                ? tournaments.recordResult(detail.id, target.id, result)
+                                : tournaments.correctResult(detail.id, target.id, {
+                                    ...result,
+                                    reason,
+                                  }),
+                            reason === null ? "Result recorded." : "Result corrected.",
+                          );
+                        },
                       }}
                     />
                   </li>

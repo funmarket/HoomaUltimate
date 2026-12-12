@@ -12,6 +12,8 @@ export interface FixtureHandlers {
   readonly onResult: (
     match: TournamentMatch,
     scores: [number, number, number | null, number | null],
+    /** Null records a first result; a reason corrects the recorded one. */
+    reason: string | null,
   ) => void;
 }
 
@@ -60,10 +62,11 @@ export function TournamentFixture({
     : "";
   const [when, setWhen] = useState(savedWhen);
   const [venue, setVenue] = useState(match.venueLabel ?? "");
-  const [home, setHome] = useState("0");
-  const [away, setAway] = useState("0");
-  const [homePens, setHomePens] = useState("");
-  const [awayPens, setAwayPens] = useState("");
+  const [home, setHome] = useState(String(match.homeScore ?? 0));
+  const [away, setAway] = useState(String(match.awayScore ?? 0));
+  const [homePens, setHomePens] = useState(String(match.homePenalties ?? ""));
+  const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
+  const [reason, setReason] = useState("");
 
   const side = (entryId: string | null) => {
     const team = entryId ? entries.get(entryId)?.team : undefined;
@@ -76,8 +79,17 @@ export function TournamentFixture({
   const ready = Boolean(homeSide && awaySide);
   const canManage =
     tournament.isOrganizer && tournament.status === "IN_PROGRESS" && !match.completedAt;
+  const canCorrect =
+    tournament.isOrganizer &&
+    (tournament.status === "IN_PROGRESS" || tournament.status === "COMPLETED") &&
+    played;
   const level = home === away;
   const penaltiesValid = !level || (homePens !== "" && awayPens !== "" && homePens !== awayPens);
+  const resultChanged =
+    home !== String(match.homeScore) ||
+    away !== String(match.awayScore) ||
+    (level ? homePens : "") !== String(match.homePenalties ?? "") ||
+    (level ? awayPens : "") !== String(match.awayPenalties ?? "");
   const scheduleChanged =
     (when !== "" && when !== savedWhen) ||
     (venue.trim() !== "" && venue.trim() !== (match.venueLabel ?? ""));
@@ -95,15 +107,23 @@ export function TournamentFixture({
     match.homePenalties !== null && match.awayPenalties !== null
       ? `Penalties ${match.homePenalties}-${match.awayPenalties}`
       : null;
+  const message =
+    match.resultRevisions > 1
+      ? [pens, `Corrected ${match.resultRevisions - 1}×`].filter(Boolean).join(" · ")
+      : pens;
 
   function submitResult(event: FormEvent) {
     event.preventDefault();
-    handlers.onResult(match, [
-      Number(home),
-      Number(away),
-      level ? Number(homePens) : null,
-      level ? Number(awayPens) : null,
-    ]);
+    handlers.onResult(
+      match,
+      [
+        Number(home),
+        Number(away),
+        level ? Number(homePens) : null,
+        level ? Number(awayPens) : null,
+      ],
+      canCorrect ? reason.trim() : null,
+    );
   }
 
   return (
@@ -123,7 +143,7 @@ export function TournamentFixture({
             : "Kick-off not set"
       }
       venue={match.venueLabel}
-      message={pens}
+      message={message}
     >
       {canManage ? (
         <>
@@ -189,6 +209,49 @@ export function TournamentFixture({
               ) : null}
               <button className="primary" type="submit" disabled={handlers.busy || !penaltiesValid}>
                 Record result
+              </button>
+            </form>
+          ) : null}
+        </>
+      ) : null}
+      {canCorrect ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={tool === "result"}
+            onClick={() => setTool(tool === "result" ? null : "result")}
+          >
+            Correct result
+          </button>
+          {tool === "result" ? (
+            <form className="tournaments-tool" onSubmit={submitResult}>
+              <div className="tournaments-scores">
+                <ScoreField label={homeSide?.name ?? ""} value={home} onChange={setHome} />
+                <ScoreField label={awaySide?.name ?? ""} value={away} onChange={setAway} />
+              </div>
+              {level ? (
+                <div className="tournaments-scores">
+                  <ScoreField label="Penalties" value={homePens} onChange={setHomePens} />
+                  <ScoreField label="Penalties" value={awayPens} onChange={setAwayPens} />
+                </div>
+              ) : null}
+              <label className="tournaments-field">
+                <span>Reason for the correction</span>
+                <input
+                  value={reason}
+                  maxLength={300}
+                  required
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+              <button
+                className="primary"
+                type="submit"
+                disabled={
+                  handlers.busy || !penaltiesValid || !resultChanged || reason.trim().length < 3
+                }
+              >
+                Save correction
               </button>
             </form>
           ) : null}

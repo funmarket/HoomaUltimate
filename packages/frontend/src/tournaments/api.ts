@@ -6,6 +6,7 @@ import type {
   TournamentMatch,
   TournamentMatchResult,
   TournamentMatchSchedule,
+  TournamentResultCorrection,
   TournamentStart,
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
@@ -64,6 +65,12 @@ export function createTournamentsApi(transport: HoomaTransport) {
       request<TournamentMatch>(
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
+        json("POST", input),
+      ),
+    correctResult: (tournamentId: string, matchId: string, input: TournamentResultCorrection) =>
+      request<TournamentMatch>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result/correction`,
         json("POST", input),
       ),
   };
