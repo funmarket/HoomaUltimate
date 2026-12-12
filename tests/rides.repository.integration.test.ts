@@ -389,6 +389,20 @@ test("Rebooking: a cancelled seat may be requested again, a driver rejection nev
     assert.equal(rebooked?.status, "REQUESTED");
     assert.equal(rebooked?.passengerConfirmedPickupAt, null);
     assert.equal(await db.rideMeetingPoint.count({ where: { participationId: seat.id } }), 0);
+    // The superseded attempts are preserved (facts only, no location), one per reopen.
+    const previous = await db.rideParticipationAttempt.findMany({
+      where: { participationId: seat.id },
+    });
+    assert.equal(previous.length, 1);
+    assert.equal(previous[0]?.cancelReason, "DRIVER");
+    assert.ok(previous[0]?.passengerConfirmedPickupAt);
+    assert.equal(previous[0]?.passengerUserId, removed.id);
+    const firstAttempt = await db.rideParticipationAttempt.findMany({
+      where: { participationId: first.id },
+    });
+    assert.equal(firstAttempt.length, 1);
+    assert.equal(firstAttempt[0]?.cancelReason, "PASSENGER");
+    assert.equal(firstAttempt[0]?.seatCount, 1);
 
     // Explicit rejection, and a driver "cancel" of a pending request, are final.
     const declined = await book(rejected.id);

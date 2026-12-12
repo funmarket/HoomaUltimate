@@ -1543,10 +1543,32 @@ model RideParticipation {
   rideOffer       RideOffer               @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
   passenger       User                    @relation("RideParticipationPassenger", fields: [passengerUserId], references: [id], onDelete: Cascade)
   meetingPoint    RideMeetingPoint?
+  attempts        RideParticipationAttempt[]
 
   @@unique([rideOfferId, passengerUserId])
   @@index([rideOfferId, status, requestedAt])
   @@index([passengerUserId, status, requestedAt])
+}
+
+// One superseded seat attempt, written in the same transaction that reopens a CANCELLED participation as a fresh
+// REQUESTED (the one row per Offer/passenger is reused, so the earlier attempt's facts would otherwise be lost).
+// Append-only Ride history: no location data, no message content, no scoring or judgement.
+model RideParticipationAttempt {
+  id                         String                         @id @default(cuid())
+  participationId            String
+  passengerUserId            String
+  seatCount                  Int
+  requestedAt                DateTime
+  respondedAt                DateTime?
+  cancelledAt                DateTime?
+  cancelReason               RideParticipationCancelReason?
+  driverConfirmedPickupAt    DateTime?
+  passengerConfirmedPickupAt DateTime?
+  supersededAt               DateTime                       @default(now())
+  participation              RideParticipation              @relation(fields: [participationId], references: [id], onDelete: Cascade)
+
+  @@index([participationId, requestedAt])
+  @@index([passengerUserId, requestedAt])
 }
 
 model RideMeetingPoint {
