@@ -321,6 +321,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
   );
   const originalFetch = globalThis.fetch;
   let unreadCount = 5;
+  const inboxQueries: URLSearchParams[] = [];
 
   const openings: string[][] = [];
   const htmlProto = dom.window.HTMLElement.prototype as unknown as {
@@ -337,6 +338,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if ((init?.method ?? "GET") === "GET" && url.pathname === "/api/v1/notifications") {
+        inboxQueries.push(url.searchParams);
         // The server total is larger than the visible list; the UI must report the server value.
         return json({
           unreadCount,
@@ -375,7 +377,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     const anchor = trigger.parentElement!;
     anchor.getBoundingClientRect = () => new dom.window.DOMRect(274, 7, 44, 44);
     fireEvent.click(trigger);
-    assert.deepEqual(openings, [["12px", "59px", "360px"]]);
+    assert.deepEqual(openings, [["8px", "59px", "374px"]]);
 
     const panel = document.querySelector(".hooma-notification-popover");
     assert.ok(panel);
@@ -395,10 +397,16 @@ test("bell reports the server unread total and the panel is a viewport-placed to
 
     fireEvent.click(trigger);
     assert.deepEqual(openings, [
-      ["12px", "59px", "360px"],
-      ["12px", "59px", "360px"],
+      ["8px", "59px", "374px"],
+      ["8px", "59px", "374px"],
     ]);
 
+    const category = view.getByRole("combobox", { name: "Notification category" });
+    fireEvent.change(category, { target: { value: "moderation" } });
+    await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("category"), "moderation"));
+    fireEvent.click(view.getByRole("button", { name: "Unread", exact: true }));
+    await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("unread"), "true"));
+    assert.equal(inboxQueries.at(-1)?.has("category"), false);
     fireEvent.click(view.getByRole("button", { name: /Yellow card warning/i }));
     await waitFor(() =>
       assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i })),
@@ -842,7 +850,7 @@ test("opening refreshes the inbox and a stale list cannot undo a successful read
     }] })));
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 0 unread/i })));
     assert.equal(listCalls, 3);
-    assert.equal(view.getByRole("button", { name: /Yellow card warning/i }).getAttribute("data-unread"), "false");
+    assert.equal(view.getByRole("button", { name: /Yellow card warning/i }).closest("article")?.getAttribute("data-unread"), "false");
     fireEvent.click(view.getByRole("button", { name: /Yellow card warning/i }));
     await waitFor(() => assert.equal(readCalls, 1));
   } finally {

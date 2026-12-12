@@ -593,3 +593,31 @@ stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
 `aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
 outside the top layer. The shared overlay now positions the current element before opening and
 observes its native dismissal. The bell only uses flex layout while natively open.
+
+### Mobile Notifications inbox presentation
+
+The bell now uses a wider phone tray through the existing anchored popover options, a compact
+All/Unread filter with a native category picker, and a flat notification list with an unread marker,
+relative timestamp, quiet actions, and a persistent My Whistle Board shortcut. The hosted baseline
+reserved 15 px for the list scrollbar in a 360 px tray. The list now requests a thin themed native
+scrollbar and remains the single scroll area. The inbox client still uses the same read, filter,
+cursor, navigation, recovery, and authorized Whistle room paths.
+
+Design references include [X's notification timeline](https://help.x.com/en/managing-your-account/understanding-the-notifications-timeline),
+[Meta's mobile inbox reference](https://about.fb.com/news/2015/10/a-more-useful-notifications-tab-on-mobile/),
+[Google AI Studio's persistent action bar](https://developers.googleblog.com/en/making-it-easier-to-build-with-the-gemini-api-in-google-ai-studio/),
+and [Material 3 list anatomy](https://m3.material.io/components/lists/overview).
+
+**Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
+current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant
+changes in `prisma-team.repository.ts`, squad and starter changes in
+`prisma-team-game-squad.repository.ts` and `prisma-team-game-tactics.repository.ts`, and accepted
+schedule changes in `prisma-team-game-schedule.repository.ts`. The canonical Team activity and Team
+game workers resolve the eligible audience. No second producer is needed for these events.
+
+**Observation for Teams.** In `apps/worker/src/notifications/team-game-notification.ts`, the
+confirmed-schedule worker accepts any accepted proposal while the game is confirmed. A newer
+accepted proposal may supersede the time while leaving an older proposal accepted. An older
+queued intent could then deliver a redundant confirmation. The link still opens the current
+authorized match. Confirm the supersession policy with Teams before tightening the worker's
+eligibility check.

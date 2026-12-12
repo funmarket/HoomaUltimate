@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
 import type { UserNotificationItem } from "@hooma/frontend";
 import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui";
@@ -61,7 +62,7 @@ function notificationDetail(
   recovery: PasswordRecoveryCodeResponse | undefined,
   telegramRuntime: boolean,
   recoveryResolved: boolean,
-): string {
+): string | undefined {
   if (item.type === "PASSWORD_RECOVERY") {
     if (telegramRuntime && recovery && Date.parse(recovery.expiresAt) > Date.now()) {
       return `Recovery code: ${recovery.code} · Expires ${new Date(
@@ -137,7 +138,7 @@ function notificationDetail(
   if (item.type === "MODERATION_YELLOW_CARD") return "First strike";
   if (item.type === "MODERATION_SECOND_YELLOW_CARD") return "Second strike";
   if (item.type === "MODERATION_RED_CARD_BAN") return "Third strike";
-  return new Date(item.createdAt).toLocaleString();
+  return undefined;
 }
 
 export function NotificationCard({
@@ -159,93 +160,95 @@ export function NotificationCard({
   const pitch = item.type.startsWith("PITCH_");
   const unread = item.readAt === null;
   const details = whistle
-    ? "You have a new Whistle."
+    ? item.type === "RIDE_WHISTLE"
+      ? "Ride request"
+      : "Direct conversation"
     : notificationDetail(item, recovery, telegramRuntime, recoveryResolved);
+  const title = notificationTitle(item);
+  const descriptionId = useId();
   return (
     <article className="hooma-notification-card" data-unread={unread ? "true" : "false"}>
       <button
         className="hooma-notification-item"
         type="button"
         onClick={whistle ? onOpen : onSelect}
-        data-unread={unread ? "true" : "false"}
+        aria-label={unread ? `${title}, unread` : title}
+        aria-describedby={descriptionId}
       >
-        <strong>
-          <span className="hooma-notification-card-icon">
-            {whistle ? (
-              <AccountMenuWhistleIcon />
-            ) : pitch ? (
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <rect x="4" y="6" width="16" height="15" rx="2" />
-                <path d="M8 3v6m8-6v6M4 11h16" />
-              </svg>
-            ) : (
-              <AccountMenuShieldIcon />
-            )}
+        <span className="hooma-notification-card-icon" aria-hidden="true">
+          {whistle ? (
+            <AccountMenuWhistleIcon />
+          ) : pitch ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="4" y="6" width="16" height="15" rx="2" />
+              <path d="M8 3v6m8-6v6M4 11h16" />
+            </svg>
+          ) : (
+            <AccountMenuShieldIcon />
+          )}
+        </span>
+        <span className="hooma-notification-copy">
+          <strong>{title}</strong>
+          <span className="hooma-notification-meta" id={descriptionId}>
+            {details ? <span>{details}</span> : null}
+            <ActivityTime dateTime={item.createdAt} />
           </span>
-          {notificationTitle(item)}
-        </strong>
-        {whistle ? (
-          <span>{item.type === "RIDE_WHISTLE" ? "Ride request" : "Direct conversation"}</span>
-        ) : null}
-        {pitch ? <span>Pitch</span> : null}
-        {(!whistle && !pitch) || details !== new Date(item.createdAt).toLocaleString() ? (
-          <span>{details}</span>
-        ) : null}
+        </span>
       </button>
-      <div className="hooma-notification-card-footer">
-        <ActivityTime dateTime={item.createdAt} />
-        <span>{unread ? "Unread" : "Read"}</span>
-        {whistle ? (
-          <button className="hooma-notification-refresh" type="button" onClick={onOpen}>
-            Open Whistle
-          </button>
-        ) : null}
-        {item.actionHref ? (
-          <button className="hooma-notification-refresh" type="button" onClick={onSelect}>
-            {item.type.startsWith("TEAM_CHALLENGE_")
-              ? "View challenge"
-              : item.type === "TEAM_MEMBERSHIP_REMOVED"
-                ? "View Teams"
-                : item.type === "TEAM_OFFER_RECEIVED"
-                  ? "View invitations"
-                  : item.type === "PITCH_SLOT_AVAILABLE"
-                    ? "View Pitch"
-                    : item.type === "PITCH_APPLICATION_APPROVED"
+      {whistle || item.actionHref ? (
+        <div className="hooma-notification-card-actions">
+          {whistle ? (
+            <button className="hooma-inbox-action" type="button" onClick={onOpen}>
+              Open Whistle
+            </button>
+          ) : null}
+          {item.actionHref ? (
+            <button className="hooma-inbox-action" type="button" onClick={onSelect}>
+              {item.type.startsWith("TEAM_CHALLENGE_")
+                ? "View challenge"
+                : item.type === "TEAM_MEMBERSHIP_REMOVED"
+                  ? "View Teams"
+                  : item.type === "TEAM_OFFER_RECEIVED"
+                    ? "View invitations"
+                    : item.type === "PITCH_SLOT_AVAILABLE"
                       ? "View Pitch"
-                      : item.type === "PITCH_UPDATE_REJECTED"
-                        ? "Manage Pitch"
-                        : item.type === "PITCH_GAME_SHARED"
-                          ? "View group"
-                          : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
-                              item.type === "EVENT_CANCELLED" ||
-                              item.type === "EVENT_WAITLIST_PROMOTED" ||
-                              item.type === "EVENT_INVITATION_RECEIVED"
-                            ? "View game"
-                            : item.type === "TEAM_GAME_GUEST_INVITED" ||
-                                item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                                item.type === "TEAM_GAME_CANCELLED" ||
-                                item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
-                                item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
-                                item.type === "TEAM_GAME_SQUAD_SELECTED" ||
-                                item.type === "TEAM_GAME_SQUAD_REMOVED" ||
-                                item.type === "TEAM_GAME_FORMATION_STARTER"
-                              ? "View match"
-                              : item.type === "TEAM_PLAYER_ADDED" ||
-                                  item.type === "TEAM_ASSISTANT_ASSIGNED" ||
-                                  item.type === "TEAM_ASSISTANT_REVOKED" ||
-                                  item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
-                                  item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
-                                  item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
-                                  item.type === "TEAM_YELLOW_CARD_ISSUED" ||
-                                  item.type === "TEAM_RED_CARD_ISSUED" ||
-                                  item.type === "TEAM_CARD_VOIDED"
-                                ? "View Team"
-                                : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                                  ? "Check in"
-                                  : "View booking"}
-          </button>
-        ) : null}
-      </div>
+                      : item.type === "PITCH_APPLICATION_APPROVED"
+                        ? "View Pitch"
+                        : item.type === "PITCH_UPDATE_REJECTED"
+                          ? "Manage Pitch"
+                          : item.type === "PITCH_GAME_SHARED"
+                            ? "View group"
+                            : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
+                                item.type === "EVENT_CANCELLED" ||
+                                item.type === "EVENT_WAITLIST_PROMOTED" ||
+                                item.type === "EVENT_INVITATION_RECEIVED"
+                              ? "View game"
+                              : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                                  item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                                  item.type === "TEAM_GAME_CANCELLED" ||
+                                  item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
+                                  item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
+                                  item.type === "TEAM_GAME_SQUAD_SELECTED" ||
+                                  item.type === "TEAM_GAME_SQUAD_REMOVED" ||
+                                  item.type === "TEAM_GAME_FORMATION_STARTER"
+                                ? "View match"
+                                : item.type === "TEAM_PLAYER_ADDED" ||
+                                    item.type === "TEAM_ASSISTANT_ASSIGNED" ||
+                                    item.type === "TEAM_ASSISTANT_REVOKED" ||
+                                    item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
+                                    item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
+                                    item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
+                                    item.type === "TEAM_YELLOW_CARD_ISSUED" ||
+                                    item.type === "TEAM_RED_CARD_ISSUED" ||
+                                    item.type === "TEAM_CARD_VOIDED"
+                                  ? "View Team"
+                                  : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                                    ? "Check in"
+                                    : "View booking"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 }

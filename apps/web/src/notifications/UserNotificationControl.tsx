@@ -3,20 +3,22 @@ import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
 import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend";
-import { useAnchoredPopover } from "@hooma/ui";
+import { AccountMenuWhistleIcon, useAnchoredPopover } from "@hooma/ui";
 import { NotificationCard } from "./NotificationCard";
 import { NotificationWhistleRoom } from "./NotificationWhistleRoom";
 
-const inboxFilters = [
+const inboxStatusFilters = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
+] as const;
+const inboxCategories = [
   { key: "whistle", label: "Whistle" },
   { key: "bookings", label: "Bookings" },
   { key: "moderation", label: "Moderation" },
   { key: "security", label: "Security" },
 ] as const;
 
-type InboxFilter = (typeof inboxFilters)[number]["key"];
+type InboxFilter = (typeof inboxStatusFilters | typeof inboxCategories)[number]["key"];
 function queryForFilter(filter: InboxFilter): NotificationListQuery {
   if (filter === "all") return {};
   if (filter === "unread") return { unread: "true" };
@@ -107,6 +109,8 @@ export function UserNotificationControl({
 
   const { anchorRef, popoverRef } = useAnchoredPopover({
     open,
+    margin: 8,
+    maxWidth: 400,
     onClose: dismissPanel,
     onPointerHoverOpen: () => {
       setOpen(true);
@@ -462,35 +466,41 @@ export function UserNotificationControl({
           aria-label="Notifications"
           popover="auto"
         >
-          <header>
-            <strong>Notifications</strong>
-            <span>{unreadCount} unread</span>
-            <button
-              type="button"
-              className="hooma-notification-refresh"
-              aria-label="Refresh notifications"
-              disabled={loadState === "loading"}
-              onClick={() => void load()}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none">
-                <path
-                  d="M20 7v5h-5M4 17v-5h5m10-1a7 7 0 0 0-12.2-4.6L4 8m16 8-2.8 2.6A7 7 0 0 1 4.8 14"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+          <header className="hooma-notification-heading">
+            <div>
+              <strong>Notifications</strong>
+              <span>{unreadCount} unread</span>
+            </div>
+            <div className="hooma-notification-heading-actions">
+              <button
+                className="hooma-inbox-action"
+                type="button"
+                disabled={!unreadCount || readingAll}
+                onClick={() => void readAll()}
+              >
+                {readingAll ? "Marking as read…" : "Read All"}
+              </button>
+              <button
+                className="hooma-inbox-action hooma-inbox-icon-action"
+                type="button"
+                aria-label="Refresh notifications"
+                disabled={loadState === "loading"}
+                onClick={() => void load()}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 7v5h-5m-11 5v-5h5m10-1a7 7 0 0 0-12.2-4.6L4 8m16 8-2.8 2.6A7 7 0 0 1 4.8 14" />
+                </svg>
+              </button>
+            </div>
           </header>
           <div
             className="hooma-notification-filters"
             role="group"
             aria-label="Notification filters"
           >
-            {inboxFilters.map(({ key, label }) => (
+            {inboxStatusFilters.map(({ key, label }) => (
               <button
-                className="hooma-notification-refresh"
+                className="hooma-inbox-action hooma-inbox-filter"
                 key={key}
                 type="button"
                 aria-pressed={filter === key}
@@ -499,42 +509,39 @@ export function UserNotificationControl({
                 {label}
               </button>
             ))}
-          </div>
-          <div className="hooma-notification-tools">
-            <button
-              className="hooma-notification-refresh"
-              type="button"
-              disabled={!unreadCount || readingAll}
-              onClick={() => void readAll()}
-            >
-              {readingAll ? "Marking as read…" : "Read All"}
-            </button>
-            <button
-              className="hooma-notification-refresh"
-              type="button"
-              onClick={() => {
-                closePanel();
-                if (onNavigate) onNavigate("/whistle");
-                else window.location.assign("/whistle");
+            <select
+              className="hooma-inbox-category"
+              aria-label="Notification category"
+              value={filter === "unread" ? "all" : filter}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                const category = inboxCategories.find(({ key }) => key === value);
+                if (category) selectFilter(category.key);
+                else if (value === "all") selectFilter("all");
               }}
             >
-              My Whistle Board
-            </button>
+              <option value="all">All categories</option>
+              {inboxCategories.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
-          {actionError ? (
-            <p className="error" role="alert">
-              {actionError}
-            </p>
-          ) : null}
-          {loadError ? (
-            <p className="error" role="alert">
-              Notifications could not be refreshed. {loadError}{" "}
-              <button type="button" onClick={() => void load()}>
-                Retry
-              </button>
-            </p>
-          ) : null}
           <div className="hooma-notification-list">
+            {actionError ? (
+              <p className="error" role="alert">
+                {actionError}
+              </p>
+            ) : null}
+            {loadError ? (
+              <p className="error" role="alert">
+                Notifications could not be refreshed. {loadError}{" "}
+                <button type="button" onClick={() => void load()}>
+                  Retry
+                </button>
+              </p>
+            ) : null}
             {items.length ? (
               items.map((item) => (
                 <NotificationCard
@@ -558,7 +565,7 @@ export function UserNotificationControl({
             )}
             {nextCursor ? (
               <button
-                className="hooma-notification-refresh"
+                className="hooma-inbox-action"
                 type="button"
                 onClick={() => void load(requestGeneration.current, nextCursor)}
               >
@@ -566,6 +573,20 @@ export function UserNotificationControl({
               </button>
             ) : null}
           </div>
+          <footer className="hooma-notification-board-shortcut">
+            <button
+              className="hooma-inbox-action"
+              type="button"
+              onClick={() => {
+                closePanel();
+                if (onNavigate) onNavigate("/whistle");
+                else window.location.assign("/whistle");
+              }}
+            >
+              <AccountMenuWhistleIcon />
+              My Whistle Board
+            </button>
+          </footer>
         </section>
       ) : null}
       {conversation ? (
