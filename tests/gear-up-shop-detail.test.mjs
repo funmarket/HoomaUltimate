@@ -76,8 +76,11 @@ test("shop detail previews canonical products without inventing the later produc
   assert.match(card, /product\.title/);
   assert.match(card, /product\.brand/);
   assert.match(card, /product\.category/);
-  assert.match(card, /product\.price/);
-  assert.match(card, /Ask shop for current price/);
+  assert.match(card, /priceLabel\(product\)/);
+  assert.match(
+    source("packages/frontend/src/gear-up/presentation.ts"),
+    /product\.price[\s\S]*Ask shop for current price/,
+  );
   assert.match(card, /imageUrl/);
   assert.doesNotMatch(card, /gear-up\/products|Buy Now|Add to Cart/i);
 });
