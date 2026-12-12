@@ -18,8 +18,7 @@ const HOME_GATEWAY_STYLES = `
 .home-gateway-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  --gateway-gap: clamp(6px, 1.65vw, 19px);
-  gap: var(--gateway-gap);
+  gap: clamp(6px, 1.65vw, 19px);
   container-type: inline-size;
   width: 100%;
   margin-top: 10px;
@@ -44,26 +43,23 @@ const HOME_GATEWAY_STYLES = `
   text-align: center;
   text-decoration: none;
 }
-/* One fading seam in each dark grid gutter. */
-:root:not([data-theme="light"]) .home-gateway-card { position: relative; }
-:root:not([data-theme="light"]) .home-gateway-card:not(:nth-child(3n))::after,
-:root:not([data-theme="light"]) .home-gateway-card:nth-child(-n+3)::before {
+/* Each dark tile has its own warm beveled frame. */
+:root:not([data-theme="light"]) .home-gateway-card {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 30% 4%, var(--hooma-palette-surface), color-mix(in srgb, var(--hooma-palette-surface) 30%, var(--app-bg)) 86%) padding-box,
+    linear-gradient(140deg, #dfbc7d 0%, #6d5430 21%, #b69358 48%, #544227 74%, #ad7e3b 100%) border-box;
+  box-shadow: 0 0 0 2px #151410, inset 0 0 0 1px #070706;
+}
+:root:not([data-theme="light"]) .home-gateway-card::before {
   content: "";
   position: absolute;
+  inset: 3px;
+  border: 1px solid #baa27750;
+  border-block-start-color: #e8cf9590;
+  border-radius: max(6px, calc(clamp(10px, 2vw, 20px) - 4px));
+  box-shadow: inset 0 1px 2px #eadcbd15;
   pointer-events: none;
-  box-shadow: 0 0 3px rgb(219 207 167 / 8%);
-}
-:root:not([data-theme="light"]) .home-gateway-card:not(:nth-child(3n))::after {
-  inset-block: 7%;
-  inset-inline-start: calc(100% + var(--gateway-gap) / 2);
-  inline-size: 1px;
-  background: linear-gradient(transparent, #bfb7a33b 51%, #e0d4a530 75%, transparent);
-}
-:root:not([data-theme="light"]) .home-gateway-card:nth-child(-n+3)::before {
-  inset-inline: 6%;
-  inset-block-start: calc(100% + var(--gateway-gap) / 2);
-  block-size: 1px;
-  background: linear-gradient(90deg, transparent, #ddd4aa42 51%, transparent);
 }
 .home-gateway-card:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
