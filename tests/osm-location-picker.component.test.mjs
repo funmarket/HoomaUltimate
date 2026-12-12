@@ -1221,8 +1221,10 @@ test("Ride detail driver actions match status, cutoff, and available seat capaci
     assert.ok(view.getByText("Test destination"));
     await waitFor(() => assert.ok(view.getByText("Authorized meeting point")));
     fireEvent.click(view.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => assert.ok(view.getByText("CANCELLED")));
-    assert.equal(view.queryByText("Authorized meeting point") === null, true);
+    // A cancelled seat is no longer a live request (O38): the passenger gets the notice, not a CANCELLED panel.
+    await waitFor(() => assert.ok(view.getByText("Participation cancelled.")));
+    await waitFor(() => assert.ok(view.queryByText("Authorized meeting point") === null));
+    assert.equal(view.queryByText("CANCELLED") === null, true);
     assert.equal(view.queryByRole("button", { name: "Cancel" }) === null, true);
     assert.equal(calls, 2);
   } finally {
