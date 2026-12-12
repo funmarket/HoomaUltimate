@@ -33,6 +33,12 @@ test("Pitch uses the shared on-demand directions below the contact card and befo
   assert.doesNotMatch(directions, /google/i);
 });
 
+test("Team match details reuse the approved Pitch directions for the game's own Pitch", () => {
+  const page = source("packages/frontend/src/teams/TeamGamePage.tsx");
+  assert.match(page, /game\.place \? <PitchVenueDirections placeId=\{game\.place\.id\} \/> : null/);
+  assert.ok(page.indexOf("<PitchVenueDirections") < page.indexOf("<TeamGameTacticsPanel"));
+});
+
 test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   const index = source("packages/frontend/src/index.ts");
   assert.match(index, /maps\/osm-raster-map\.css/);

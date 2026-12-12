@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HoomaApiError } from "../api";
 import type { TeamChallengeMessageView, TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
+import { PitchVenueDirections } from "../pitch/PitchVenueDirections";
 import { friendlyDate } from "./team-format";
 import { TeamGameMatchWhistlePanel } from "./TeamGameMatchWhistlePanel";
 import { TeamGameTacticsPanel } from "./TeamGameTacticsPanel";
@@ -90,6 +91,7 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           ) : null}
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
+        {game.place ? <PitchVenueDirections placeId={game.place.id} /> : null}
         <TeamGameTacticsPanel key={game.id} gameId={game.id} scheduledAt={game.scheduledAt} />
         <TeamGameMatchWhistlePanel key={`${game.id}-whistle`} gameId={game.id} />
         {game.challenge ? (
