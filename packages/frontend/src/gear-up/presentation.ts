@@ -26,9 +26,14 @@ export function distanceLabel(
 
 export function priceLabel(product: Pick<GearUpProduct, "price" | "currency">): string {
   if (product.price == null) return "Ask shop for current price";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: product.currency,
-    maximumFractionDigits: 2,
-  }).format(product.price);
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: product.currency,
+      maximumFractionDigits: 2,
+    }).format(product.price);
+  } catch {
+    // A stored code the runtime does not recognise must not break the page.
+    return `${product.price} ${product.currency}`;
+  }
 }

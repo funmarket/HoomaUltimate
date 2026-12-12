@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
   type GearUpProduct,
@@ -25,9 +25,13 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
   const [denied, setDenied] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  // Bumped whenever the shop or the authorization context changes; older responses are dropped.
+  const generation = useRef(0);
 
   const loadProducts = useCallback(async () => {
+    const current = generation.current;
     const list = await api.listManagedProducts(placeId);
+    if (current !== generation.current) return;
     setProducts(list);
     const delivered = await Promise.all(
       list.map(async (product) => {
@@ -40,23 +44,41 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
         }
       }),
     );
+    if (current !== generation.current) return;
     setCovers(Object.fromEntries(delivered.filter((entry) => entry[1])));
   }, [api, placeId]);
 
+  // After a photo change the list is refreshed; a failure must be visible, and covers that may be
+  // outdated are not shown as if current.
+  const refreshAfterPhotoChange = useCallback(() => {
+    const current = generation.current;
+    void loadProducts().catch(() => {
+      if (current !== generation.current) return;
+      setCovers({});
+      setError("Photos were saved, but the product list could not be refreshed. Reload to see it.");
+    });
+  }, [loadProducts]);
+
   useEffect(() => {
-    let active = true;
+    generation.current += 1;
+    const current = generation.current;
+    const active = () => current === generation.current;
+    setShop(null);
+    setProducts([]);
+    setCovers({});
+    setEditing(null);
     setLoading(true);
     setError("");
     setDenied(false);
     void Promise.all([api.getManagedShop(placeId), api.settings()])
       .then(async ([managed, settings]) => {
-        if (!active) return;
+        if (!active()) return;
         setShop(managed);
         setImageLimit(settings.productImageLimit);
         await loadProducts();
       })
       .catch((reason) => {
-        if (!active) return;
+        if (!active()) return;
         if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
           setDenied(true);
         } else {
@@ -64,23 +86,26 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active()) setLoading(false);
       });
     return () => {
-      active = false;
+      generation.current += 1;
     };
   }, [api, loadProducts, placeId, protectedError]);
 
   async function act(product: GearUpProduct, action: () => Promise<GearUpProduct>) {
+    const current = generation.current;
     setBusyId(product.id);
     setError("");
     try {
       const updated = await action();
+      if (current !== generation.current) return;
       setProducts((current) => current.map((item) => (item.id === updated.id ? updated : item)));
     } catch (reason) {
-      setError(protectedError(reason, "Unable to update product"));
+      if (current === generation.current)
+        setError(protectedError(reason, "Unable to update product"));
     } finally {
-      setBusyId("");
+      if (current === generation.current) setBusyId("");
     }
   }
 
@@ -153,7 +178,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                   : [saved, ...current],
               )
             }
-            onPhotosChanged={() => void loadProducts()}
+            onPhotosChanged={refreshAfterPhotoChange}
             onClose={() => setEditing(null)}
           />
         ) : products.length ? (

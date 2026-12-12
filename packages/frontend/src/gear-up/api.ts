@@ -69,7 +69,10 @@ export function createGearUpApi(transport: HoomaTransport) {
       ),
     listManagedProducts: (placeId: string) =>
       request<GearUpProduct[]>(transport, `${managedProductPath(placeId)}/manage`),
-    createProduct: (placeId: string, input: GearUpProductCreateInput) =>
+    createProduct: (
+      placeId: string,
+      input: Omit<GearUpProductCreateInput, "currency"> & { currency?: string },
+    ) =>
       request<GearUpProduct>(transport, managedProductPath(placeId), {
         method: "POST",
         body: JSON.stringify(input),

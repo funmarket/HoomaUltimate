@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ATHLETES_SPORTS, type AthletesSport } from "@hooma/contracts/athletes";
+import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
 import {
   GEAR_UP_PRODUCT_CATEGORIES,
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
@@ -12,6 +13,8 @@ import { GearUpProductPhotos } from "./GearUpProductPhotos";
 import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
 type GearUpApi = ReturnType<typeof createGearUpApi>;
+// Currency is optional: an unpriced product needs none and the contract supplies its own default.
+type ProductInput = Omit<GearUpProductCreateInput, "currency"> & { currency?: string };
 
 /** Add (product = null) or edit one product; photos unlock once the product exists. */
 export function GearUpProductEditor(props: {
@@ -35,7 +38,7 @@ export function GearUpProductEditor(props: {
   const [price, setPrice] = useState(
     props.product?.price != null ? String(props.product.price) : "",
   );
-  const [currency, setCurrency] = useState(props.product?.currency ?? "TND");
+  const [currency, setCurrency] = useState(props.product?.currency ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,14 +59,18 @@ export function GearUpProductEditor(props: {
       setError("Enter a valid price or leave it empty.");
       return;
     }
-    const input: GearUpProductCreateInput = {
+    if (parsedPrice !== null && !currency) {
+      setError("Choose the currency for the price.");
+      return;
+    }
+    const input: ProductInput = {
       title: title.trim(),
       brand: brand.trim() || null,
       description: description.trim(),
       sports,
       category,
       price: parsedPrice,
-      currency: currency.trim().toUpperCase(),
+      ...(currency ? { currency } : {}),
     };
     setBusy(true);
     setError("");
@@ -144,13 +151,18 @@ export function GearUpProductEditor(props: {
         </label>
         <label className="hooma-field">
           <span>Currency</span>
-          <input
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            minLength={3}
-            maxLength={3}
-            required
-          />
+          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            <option value="">{price.trim() ? "Select" : "—"}</option>
+            {/* A currency stored before this list existed stays selectable and unchanged. */}
+            {currency && !(SUPPORTED_CASH_CURRENCIES as readonly string[]).includes(currency) ? (
+              <option value={currency}>{currency}</option>
+            ) : null}
+            {SUPPORTED_CASH_CURRENCIES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
         </label>
       </div>
       {error ? (

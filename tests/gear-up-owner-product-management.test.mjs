@@ -37,5 +37,14 @@ test("Gear Up owner product management consumes the existing management API with
   assert.match(photos, /api\.uploadImage/);
   assert.match(photos, /api\.reorderImages/);
 
+  // Stale-response guard, visible refresh failure, supported-currency select and a safe price label.
+  assert.match(page, /generation\.current/);
+  assert.match(page, /could not be refreshed/);
+  assert.match(
+    source("packages/frontend/src/gear-up/GearUpProductEditor.tsx"),
+    /SUPPORTED_CASH_CURRENCIES/,
+  );
+  assert.match(source("packages/frontend/src/gear-up/presentation.ts"), /catch \{/);
+
   assert.match(router, /\/athletes\/gear-up\/shops\/:placeId\/manage/);
 });
