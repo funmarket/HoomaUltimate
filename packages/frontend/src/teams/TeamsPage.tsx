@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
@@ -239,9 +240,9 @@ export function TeamsPage() {
           >
             Games
           </button>
-          <a className="teams-tab" href="/tournaments">
+          <Link className="teams-tab" to="/tournaments">
             Tournaments
-          </a>
+          </Link>
         </nav>
       </div>
 

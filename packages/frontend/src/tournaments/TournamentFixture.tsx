@@ -1,28 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TeamMatchCard } from "@hooma/ui";
 import type {
   TournamentDetail,
   TournamentMatch,
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
-import { pitchCalendarClockInput } from "../pitch/pitch-calendar-time";
+import { instantToZonedInput } from "../time/zoned-wall-time";
 import { formatKickoff, roundLabel } from "./tournament-format";
 
 type Tool = "fixture" | "result" | "history" | null;
+type Scores = [number, number, number | null, number | null];
+type Side = { id: string; name: string; badgeUrl: string | null } | null;
 
-export interface FixtureHandlers {
-  readonly busy: boolean;
-  readonly loadHistory: (match: TournamentMatch) => Promise<TournamentResultRevision[]>;
-  readonly onSchedule: (match: TournamentMatch, localTime: string, venue: string) => void;
-  readonly onResult: (
-    match: TournamentMatch,
-    scores: [number, number, number | null, number | null],
-    /** Null records a first result; a reason corrects the recorded one. */
-    reason: string | null,
-  ) => void;
-}
-
-function ScoreField({
+function NumberField({
   label,
   value,
   onChange,
@@ -39,11 +29,196 @@ function ScoreField({
         inputMode="numeric"
         min={0}
         max={99}
+        step={1}
         value={value}
         required
         onChange={(event) => onChange(event.target.value)}
       />
     </label>
+  );
+}
+
+/** Opened fresh from the saved fixture each time, so it never carries values from an earlier edit. */
+function ScheduleForm({
+  match,
+  timeZone,
+  busy,
+  error,
+  onSave,
+}: {
+  match: TournamentMatch;
+  timeZone: string;
+  busy: boolean;
+  error: string;
+  onSave: (localTime: string, venue: string) => Promise<boolean>;
+}) {
+  const saved = match.scheduledAt ? instantToZonedInput(match.scheduledAt, timeZone) : "";
+  const [when, setWhen] = useState(saved);
+  const [venue, setVenue] = useState(match.venueLabel ?? "");
+  const changed =
+    (when !== "" && when !== saved) ||
+    (venue.trim() !== "" && venue.trim() !== (match.venueLabel ?? ""));
+  return (
+    <form
+      className="tournaments-tool"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(when, venue);
+      }}
+    >
+      <label className="tournaments-field">
+        <span>Kick-off ({timeZone.replace(/_/g, " ")} time)</span>
+        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+      </label>
+      <label className="tournaments-field">
+        <span>Venue</span>
+        <input value={venue} maxLength={120} onChange={(e) => setVenue(e.target.value)} />
+      </label>
+      {error ? (
+        <p className="error-box" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button className="primary" type="submit" disabled={busy || !changed}>
+        Save fixture
+      </button>
+    </form>
+  );
+}
+
+/** Records a first result, or (with `correcting`) an authorized correction that needs a reason. */
+function ResultForm({
+  match,
+  home,
+  away,
+  correcting,
+  busy,
+  error,
+  onSave,
+}: {
+  match: TournamentMatch;
+  home: Side;
+  away: Side;
+  correcting: boolean;
+  busy: boolean;
+  error: string;
+  onSave: (scores: Scores, reason: string | null) => Promise<boolean>;
+}) {
+  const [homeScore, setHomeScore] = useState(String(match.homeScore ?? 0));
+  const [awayScore, setAwayScore] = useState(String(match.awayScore ?? 0));
+  const [homePens, setHomePens] = useState(String(match.homePenalties ?? ""));
+  const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
+  const [reason, setReason] = useState("");
+  const level = homeScore === awayScore && homeScore !== "";
+  const penaltiesValid =
+    !level || (homePens !== "" && awayPens !== "" && Number(homePens) !== Number(awayPens));
+  const changed =
+    Number(homeScore) !== match.homeScore ||
+    Number(awayScore) !== match.awayScore ||
+    (level &&
+      (Number(homePens) !== match.homePenalties || Number(awayPens) !== match.awayPenalties)) ||
+    (!level && match.homePenalties !== null);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void onSave(
+      [
+        Number(homeScore),
+        Number(awayScore),
+        level ? Number(homePens) : null,
+        level ? Number(awayPens) : null,
+      ],
+      correcting ? reason.trim() : null,
+    );
+  }
+  return (
+    <form className="tournaments-tool" onSubmit={submit}>
+      <div className="tournaments-scores">
+        <NumberField label={home?.name ?? ""} value={homeScore} onChange={setHomeScore} />
+        <NumberField label={away?.name ?? ""} value={awayScore} onChange={setAwayScore} />
+      </div>
+      {level ? (
+        <div className="tournaments-scores">
+          <NumberField
+            label={`${home?.name ?? ""} penalties`}
+            value={homePens}
+            onChange={setHomePens}
+          />
+          <NumberField
+            label={`${away?.name ?? ""} penalties`}
+            value={awayPens}
+            onChange={setAwayPens}
+          />
+        </div>
+      ) : null}
+      {correcting ? (
+        <label className="tournaments-field">
+          <span>Reason for the correction</span>
+          <input
+            value={reason}
+            maxLength={300}
+            required
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+      ) : null}
+      {error ? (
+        <p className="error-box" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button
+        className="primary"
+        type="submit"
+        disabled={busy || !penaltiesValid || (correcting && (!changed || reason.trim().length < 3))}
+      >
+        {correcting ? "Save correction" : "Record result"}
+      </button>
+    </form>
+  );
+}
+
+/** Reads the history when opened and again whenever the match is corrected; superseded reads are discarded. */
+function ResultHistory({
+  revisions,
+  timeZone,
+  load,
+}: {
+  revisions: number;
+  timeZone: string;
+  load: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
+}) {
+  const [history, setHistory] = useState<TournamentResultRevision[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const read = useRef(load);
+  read.current = load;
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    read.current(controller.signal).then(
+      (items) => !controller.signal.aborted && setHistory(items),
+      () => !controller.signal.aborted && setFailed(true),
+    );
+    return () => controller.abort();
+  }, [revisions]);
+  if (failed) return <p className="muted">Could not load the history.</p>;
+  if (!history) return <p className="muted">Loading…</p>;
+  return (
+    <ol className="tournaments-history" aria-label="Result history">
+      {history.map((revision) => (
+        <li key={revision.revision}>
+          <strong>
+            {revision.homeScore}-{revision.awayScore}
+            {revision.homePenalties !== null && revision.awayPenalties !== null
+              ? ` (pens ${revision.homePenalties}-${revision.awayPenalties})`
+              : ""}
+          </strong>
+          <span>
+            {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
+            {formatKickoff(revision.recordedAt, timeZone)}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -53,66 +228,57 @@ export function TournamentFixture({
   tournament,
   totalRounds,
   entries,
-  handlers,
+  busy,
+  error,
+  loadHistory,
+  onSchedule,
+  onResult,
 }: {
   match: TournamentMatch;
   tournament: TournamentDetail;
   totalRounds: number;
   entries: ReadonlyMap<string, TournamentDetail["entries"][number]>;
-  handlers: FixtureHandlers;
+  busy: boolean;
+  /** Why the last save on this fixture failed; shown beside the editor that caused it. */
+  error: string;
+  loadHistory: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
+  /** Resolves true once saved, so the editor can close; false keeps it open for another attempt. */
+  onSchedule: (localTime: string, venue: string) => Promise<boolean>;
+  /** A null reason records a first result; a reason corrects the recorded one. */
+  onResult: (scores: Scores, reason: string | null) => Promise<boolean>;
 }) {
   const [tool, setTool] = useState<Tool>(null);
-  const savedWhen = match.scheduledAt
-    ? `${new Date(match.scheduledAt).toLocaleDateString("en-CA", { timeZone: tournament.timezone })}T${pitchCalendarClockInput(match.scheduledAt, tournament.timezone)}`
-    : "";
-  const [when, setWhen] = useState(savedWhen);
-  const [venue, setVenue] = useState(match.venueLabel ?? "");
-  const [home, setHome] = useState(String(match.homeScore ?? 0));
-  const [away, setAway] = useState(String(match.awayScore ?? 0));
-  const [homePens, setHomePens] = useState(String(match.homePenalties ?? ""));
-  const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
-  const [reason, setReason] = useState("");
-  const [history, setHistory] = useState<TournamentResultRevision[] | null>(null);
-  const [historyFailed, setHistoryFailed] = useState(false);
-
-  const side = (entryId: string | null) => {
+  const side = (entryId: string | null): Side => {
     const entry = entryId ? entries.get(entryId) : undefined;
-    if (!entryId || !entry) return null;
+    if (!entry) return null;
     // A Team that is no longer public keeps its place; show a neutral side, never an invented identity.
     return entry.team
       ? { id: entry.team.id, name: entry.team.name, badgeUrl: entry.team.badgeUrl }
       : { id: entry.id, name: "Unavailable team", badgeUrl: null };
   };
-  const homeSide = side(match.homeEntryId);
-  const awaySide = side(match.awayEntryId);
+  const home = side(match.homeEntryId);
+  const away = side(match.awayEntryId);
   const played = match.homeScore !== null && match.awayScore !== null;
   const bye = Boolean(match.completedAt) && !played;
-  const ready = Boolean(homeSide && awaySide);
-  const canManage =
-    tournament.isOrganizer && tournament.status === "IN_PROGRESS" && !match.completedAt;
+  const ready = Boolean(home && away);
+  const running = tournament.status === "IN_PROGRESS";
+  const canManage = tournament.isOrganizer && running && !match.completedAt;
   const canCorrect =
-    tournament.isOrganizer &&
-    (tournament.status === "IN_PROGRESS" || tournament.status === "COMPLETED") &&
-    played;
-  const level = home === away;
-  const penaltiesValid = !level || (homePens !== "" && awayPens !== "" && homePens !== awayPens);
-  const resultChanged =
-    home !== String(match.homeScore) ||
-    away !== String(match.awayScore) ||
-    (level ? homePens : "") !== String(match.homePenalties ?? "") ||
-    (level ? awayPens : "") !== String(match.awayPenalties ?? "");
-  const scheduleChanged =
-    (when !== "" && when !== savedWhen) ||
-    (venue.trim() !== "" && venue.trim() !== (match.venueLabel ?? ""));
+    tournament.isOrganizer && (running || tournament.status === "COMPLETED") && played;
+  // Saved data is the key: if the server's copy changes, an open editor restarts from it.
+  const saved = [
+    match.scheduledAt,
+    match.venueLabel,
+    match.completedAt,
+    match.resultRevisions,
+  ].join("|");
 
   const status = bye
     ? { label: "Bye", tone: "neutral" as const }
     : played
       ? { label: "Full time", tone: "accent" as const }
       : ready
-        ? match.scheduledAt
-          ? { label: "Scheduled", tone: "gold" as const }
-          : { label: "To schedule", tone: "gold" as const }
+        ? { label: match.scheduledAt ? "Scheduled" : "To schedule", tone: "gold" as const }
         : { label: "Awaiting teams", tone: "neutral" as const };
   const pens =
     match.homePenalties !== null && match.awayPenalties !== null
@@ -122,35 +288,20 @@ export function TournamentFixture({
     match.resultRevisions > 1
       ? [pens, `Corrected ${match.resultRevisions - 1}×`].filter(Boolean).join(" · ")
       : pens;
-
-  function toggleHistory() {
-    if (tool === "history") return setTool(null);
-    setTool("history");
-    setHistoryFailed(false);
-    handlers.loadHistory(match).then(setHistory, () => setHistoryFailed(true));
-  }
-
-  function submitResult(event: FormEvent) {
-    event.preventDefault();
-    handlers.onResult(
-      match,
-      [
-        Number(home),
-        Number(away),
-        level ? Number(homePens) : null,
-        level ? Number(awayPens) : null,
-      ],
-      canCorrect ? reason.trim() : null,
-    );
-  }
+  const toggle = (next: Exclude<Tool, null>) => setTool((now) => (now === next ? null : next));
+  const closeWhen = (done: Promise<boolean>) =>
+    done.then((ok) => {
+      if (ok) setTool(null);
+      return ok;
+    });
 
   return (
     <TeamMatchCard
       eyebrow={`${roundLabel(match.round, totalRounds)} · ${match.position}`}
       statusLabel={status.label}
       statusTone={status.tone}
-      home={homeSide}
-      away={awaySide}
+      home={home}
+      away={away}
       openLabel={bye ? "Bye" : "To be decided"}
       centerLabel={played ? `${match.homeScore}-${match.awayScore}` : bye ? "—" : "VS"}
       dateLabel={
@@ -168,7 +319,7 @@ export function TournamentFixture({
           <button
             type="button"
             aria-expanded={tool === "fixture"}
-            onClick={() => setTool(tool === "fixture" ? null : "fixture")}
+            onClick={() => toggle("fixture")}
           >
             Fixture
           </button>
@@ -176,131 +327,50 @@ export function TournamentFixture({
             type="button"
             aria-expanded={tool === "result"}
             disabled={!ready}
-            onClick={() => setTool(tool === "result" ? null : "result")}
+            onClick={() => toggle("result")}
           >
             Result
           </button>
-          {tool === "fixture" ? (
-            <form
-              className="tournaments-tool"
-              onSubmit={(event) => {
-                event.preventDefault();
-                handlers.onSchedule(match, when, venue);
-              }}
-            >
-              <label className="tournaments-field">
-                <span>Kick-off ({tournament.timezone})</span>
-                <input
-                  type="datetime-local"
-                  value={when}
-                  onChange={(event) => setWhen(event.target.value)}
-                />
-              </label>
-              <label className="tournaments-field">
-                <span>Venue</span>
-                <input
-                  value={venue}
-                  maxLength={120}
-                  onChange={(event) => setVenue(event.target.value)}
-                />
-              </label>
-              <button
-                className="primary"
-                type="submit"
-                disabled={handlers.busy || !scheduleChanged}
-              >
-                Save fixture
-              </button>
-            </form>
-          ) : null}
-          {tool === "result" && ready ? (
-            <form className="tournaments-tool" onSubmit={submitResult}>
-              <div className="tournaments-scores">
-                <ScoreField label={homeSide?.name ?? ""} value={home} onChange={setHome} />
-                <ScoreField label={awaySide?.name ?? ""} value={away} onChange={setAway} />
-              </div>
-              {level ? (
-                <div className="tournaments-scores">
-                  <ScoreField label="Penalties" value={homePens} onChange={setHomePens} />
-                  <ScoreField label="Penalties" value={awayPens} onChange={setAwayPens} />
-                </div>
-              ) : null}
-              <button className="primary" type="submit" disabled={handlers.busy || !penaltiesValid}>
-                Record result
-              </button>
-            </form>
-          ) : null}
         </>
       ) : null}
       {match.resultRevisions > 1 ? (
-        <>
-          <button type="button" aria-expanded={tool === "history"} onClick={toggleHistory}>
-            Result history
-          </button>
-          {tool === "history" ? (
-            <ol className="tournaments-history" aria-label="Result history">
-              {historyFailed ? <li>Could not load the history.</li> : null}
-              {!historyFailed && !history ? <li>Loading…</li> : null}
-              {(history ?? []).map((revision) => (
-                <li key={revision.revision}>
-                  <strong>
-                    {revision.homeScore}-{revision.awayScore}
-                    {revision.homePenalties !== null && revision.awayPenalties !== null
-                      ? ` (pens ${revision.homePenalties}-${revision.awayPenalties})`
-                      : ""}
-                  </strong>
-                  <span>
-                    {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
-                    {formatKickoff(revision.recordedAt, tournament.timezone)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </>
+        <button type="button" aria-expanded={tool === "history"} onClick={() => toggle("history")}>
+          Result history
+        </button>
       ) : null}
       {canCorrect ? (
-        <>
-          <button
-            type="button"
-            aria-expanded={tool === "result"}
-            onClick={() => setTool(tool === "result" ? null : "result")}
-          >
-            Correct result
-          </button>
-          {tool === "result" ? (
-            <form className="tournaments-tool" onSubmit={submitResult}>
-              <div className="tournaments-scores">
-                <ScoreField label={homeSide?.name ?? ""} value={home} onChange={setHome} />
-                <ScoreField label={awaySide?.name ?? ""} value={away} onChange={setAway} />
-              </div>
-              {level ? (
-                <div className="tournaments-scores">
-                  <ScoreField label="Penalties" value={homePens} onChange={setHomePens} />
-                  <ScoreField label="Penalties" value={awayPens} onChange={setAwayPens} />
-                </div>
-              ) : null}
-              <label className="tournaments-field">
-                <span>Reason for the correction</span>
-                <input
-                  value={reason}
-                  maxLength={300}
-                  required
-                  onChange={(event) => setReason(event.target.value)}
-                />
-              </label>
-              <button
-                className="primary"
-                type="submit"
-                disabled={
-                  handlers.busy || !penaltiesValid || !resultChanged || reason.trim().length < 3
-                }
-              >
-                Save correction
-              </button>
-            </form>
-          ) : null}
-        </>
+        <button type="button" aria-expanded={tool === "result"} onClick={() => toggle("result")}>
+          Correct result
+        </button>
+      ) : null}
+      {tool === "fixture" && canManage ? (
+        <ScheduleForm
+          key={saved}
+          match={match}
+          timeZone={tournament.timezone}
+          busy={busy}
+          error={error}
+          onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
+        />
+      ) : null}
+      {tool === "result" && (canCorrect || (canManage && ready)) ? (
+        <ResultForm
+          key={saved}
+          match={match}
+          home={home}
+          away={away}
+          correcting={canCorrect}
+          busy={busy}
+          error={error}
+          onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
+        />
+      ) : null}
+      {tool === "history" && match.resultRevisions > 1 ? (
+        <ResultHistory
+          revisions={match.resultRevisions}
+          timeZone={tournament.timezone}
+          load={loadHistory}
+        />
       ) : null}
     </TeamMatchCard>
   );

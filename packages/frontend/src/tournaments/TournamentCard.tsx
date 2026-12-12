@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { TeamPeopleIcon } from "@hooma/ui";
 import type { TournamentSummary } from "@hooma/contracts/tournaments";
 import { formatLabel, statusLabel, statusTone } from "./tournament-format";
@@ -5,17 +6,15 @@ import { formatLabel, statusLabel, statusTone } from "./tournament-format";
 /** A tournament on the shared football artwork, in the same card frame as the Teams match card. */
 export function TournamentCard({
   tournament,
-  href,
+  to,
 }: {
   readonly tournament: TournamentSummary;
-  readonly href?: string;
+  readonly to: string;
 }) {
   const filled = Math.min(100, Math.round((tournament.acceptedTeams / tournament.maxTeams) * 100));
   return (
     <article className="team-match-card tournament-card">
-      {href ? (
-        <a className="team-match-card__link" href={href} aria-label={tournament.name} />
-      ) : null}
+      <Link className="team-match-card__link" to={to} aria-label={tournament.name} />
       <div className="team-match-card__top">
         <span className="team-match-card__eyebrow">
           {formatLabel(tournament.format)} · Knockout

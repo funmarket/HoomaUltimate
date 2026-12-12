@@ -22,14 +22,19 @@ function json(method: string, body?: unknown): RequestInit {
 export function createTournamentsApi(transport: HoomaTransport) {
   const path = (tournamentId: string) => `${base}/${encodeURIComponent(tournamentId)}`;
   return {
-    list: (status?: TournamentSummary["status"]) =>
-      request<{ items: TournamentSummary[]; nextCursor: string | null }>(
+    list: (status: TournamentSummary["status"], cursor?: string, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ status });
+      if (cursor) query.set("cursor", cursor);
+      return request<{ items: TournamentSummary[]; nextCursor: string | null }>(
         transport,
-        status ? `${base}?status=${status}` : base,
-      ),
+        `${base}?${query}`,
+        signal ? { signal } : undefined,
+      );
+    },
     create: (input: TournamentCreate) =>
       request<TournamentSummary>(transport, base, json("POST", input)),
-    detail: (tournamentId: string) => request<TournamentDetail>(transport, path(tournamentId)),
+    detail: (tournamentId: string, signal?: AbortSignal) =>
+      request<TournamentDetail>(transport, path(tournamentId), signal ? { signal } : undefined),
     register: (tournamentId: string, teamId: string) =>
       request<TournamentEntry>(
         transport,
@@ -68,10 +73,11 @@ export function createTournamentsApi(transport: HoomaTransport) {
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
       ),
-    resultHistory: (tournamentId: string, matchId: string) =>
+    resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<{ items: TournamentResultRevision[] }>(
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result/history`,
+        signal ? { signal } : undefined,
       ),
     correctResult: (tournamentId: string, matchId: string, input: TournamentResultCorrection) =>
       request<TournamentMatch>(

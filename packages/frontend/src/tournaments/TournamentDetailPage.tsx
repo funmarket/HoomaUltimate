@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
-import type { TournamentDetail } from "@hooma/contracts/tournaments";
-import type { ManagedTeam } from "../api";
 import { useHoomaFrontend } from "../context";
-import { pitchVenueLocalDateTimeToIso } from "../pitch/pitch-calendar-time";
+import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { createTournamentsApi } from "./api";
+import { TournamentEntries } from "./TournamentEntries";
 import { TournamentFixture } from "./TournamentFixture";
 import {
   currentRound,
@@ -14,74 +14,46 @@ import {
   statusLabel,
   statusTone,
 } from "./tournament-format";
+import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
 type Tab = "fixtures" | "teams";
 
+/** Keyed by tournament, so opening another tournament starts with fresh tabs, rounds, forms and requests. */
 export function TournamentDetailPage({ tournamentId }: { tournamentId: string }) {
-  const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
+  return <TournamentDetail key={tournamentId} tournamentId={tournamentId} />;
+}
+
+function TournamentDetail({ tournamentId }: { tournamentId: string }) {
+  const { api, transport, authenticationHref } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
-  const [detail, setDetail] = useState<TournamentDetail | null>(null);
-  const [myTeams, setMyTeams] = useState<ManagedTeam[]>([]);
-  const [teamId, setTeamId] = useState("");
+  const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
+  const { detail, error, errorScope, notice, busy, run, fail } = useTournamentDetail(
+    tournaments,
+    tournamentId,
+  );
   const [tab, setTab] = useState<Tab | null>(null);
   const [round, setRound] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const signInHref = authenticationHref(`/tournaments/${encodeURIComponent(tournamentId)}`);
 
-  const load = useCallback(async () => {
-    try {
-      setDetail(await tournaments.detail(tournamentId));
-      setError("");
-    } catch (reason) {
-      setError(protectedError(reason, "The tournament could not be loaded"));
-    } finally {
-      setLoading(false);
-    }
-  }, [tournaments, tournamentId, protectedError]);
-
-  useEffect(() => {
-    void load();
-    void api.teams.managed().then(setMyTeams, () => setMyTeams([]));
-  }, [load, api]);
-
-  async function act(action: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await action();
-      setNotice(done);
-      await load();
-    } catch (reason) {
-      setError(protectedError(reason, "That could not be completed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="page tournaments-page">
-        <div className="hooma-lane--content tournaments-stack">
-          <p className="muted">Loading tournament...</p>
-        </div>
-      </div>
-    );
-  }
   if (!detail) {
+    const signInHref = authenticationHref(`/tournaments/${encodeURIComponent(tournamentId)}`);
     return (
       <div className="page tournaments-page">
-        <div className="hooma-lane--content tournaments-stack">
-          <div className="error-box">{error || "Tournament not found"}</div>
-          {signInHref ? (
-            <a className="hooma-outline-control hooma-action" href={signInHref}>
-              Sign in
-            </a>
-          ) : null}
+        <div className="hooma-lane--content tournaments-stack" aria-busy={!error}>
+          {error ? (
+            <>
+              <div className="error-box" role="alert">
+                {error}
+              </div>
+              {signInHref ? (
+                <a className="hooma-outline-control hooma-action" href={signInHref}>
+                  Sign in
+                </a>
+              ) : null}
+            </>
+          ) : (
+            <div className="tournaments-skeleton" aria-hidden="true" />
+          )}
         </div>
       </div>
     );
@@ -92,10 +64,6 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
   const open = detail.status === "REGISTRATION_OPEN";
   const activeTab: Tab = tab ?? (rounds.length > 0 ? "fixtures" : "teams");
   const activeRound = round ?? currentRound(rounds);
-  const enteredTeamIds = new Set(
-    detail.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])),
-  );
-  const enterable = myTeams.filter((team) => !enteredTeamIds.has(team.id));
   const pending = detail.entries.filter((entry) => entry.status === "PENDING");
   const champion = detail.championEntryId ? entriesById.get(detail.championEntryId) : undefined;
   const shownMatches = rounds.find(([number]) => number === activeRound)?.[1] ?? [];
@@ -106,7 +74,7 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
         <header className="team-match-card tournament-card">
           <div className="team-match-card__top">
             <span className="team-match-card__eyebrow">
-              <a href="/tournaments">Tournaments</a> · {formatLabel(detail.format)} · Knockout
+              <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
             </span>
             <span
               className={`team-match-card__status team-match-card__status--${statusTone(detail.status)}`}
@@ -152,8 +120,10 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
           ))}
         </nav>
 
-        {notice ? <div className="success-box">{notice}</div> : null}
-        {error ? <div className="error-box">{error}</div> : null}
+        <div aria-live="polite">
+          {notice ? <div className="success-box">{notice}</div> : null}
+          {error && errorScope === null ? <div className="error-box">{error}</div> : null}
+        </div>
 
         {activeTab === "fixtures" ? (
           rounds.length === 0 ? (
@@ -183,50 +153,52 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
                       tournament={detail}
                       totalRounds={rounds.length}
                       entries={entriesById}
-                      handlers={{
-                        busy,
-                        onSchedule: (target, localTime, venue) => {
-                          const converted = localTime
-                            ? pitchVenueLocalDateTimeToIso(localTime, detail.timezone)
-                            : null;
-                          if (converted && converted.kind !== "OK") {
-                            setError("Choose a valid kick-off time for the tournament time zone.");
-                            return;
-                          }
-                          void act(
-                            () =>
-                              tournaments.schedule(detail.id, target.id, {
-                                ...(converted ? { scheduledAt: converted.iso } : {}),
-                                ...(venue.trim() ? { venueLabel: venue.trim() } : {}),
-                              }),
-                            "Fixture saved.",
+                      busy={busy}
+                      error={errorScope === match.id ? error : ""}
+                      loadHistory={(signal) =>
+                        tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
+                      }
+                      onSchedule={(localTime, venue) => {
+                        const converted = localTime
+                          ? zonedInputToInstant(localTime, detail.timezone)
+                          : null;
+                        if (converted && converted.kind !== "OK") {
+                          fail(
+                            "Choose a valid kick-off time for the tournament time zone.",
+                            match.id,
                           );
-                        },
-                        loadHistory: (target) =>
-                          tournaments.resultHistory(detail.id, target.id).then((r) => r.items),
-                        onResult: (
-                          target,
-                          [homeScore, awayScore, homePenalties, awayPenalties],
-                          reason,
-                        ) => {
-                          const result = {
-                            homeScore,
-                            awayScore,
-                            ...(homePenalties !== null && awayPenalties !== null
-                              ? { homePenalties, awayPenalties }
-                              : {}),
-                          };
-                          void act(
-                            () =>
-                              reason === null
-                                ? tournaments.recordResult(detail.id, target.id, result)
-                                : tournaments.correctResult(detail.id, target.id, {
-                                    ...result,
-                                    reason,
-                                  }),
-                            reason === null ? "Result recorded." : "Result corrected.",
-                          );
-                        },
+                          return Promise.resolve(false);
+                        }
+                        return run(
+                          () =>
+                            tournaments.schedule(detail.id, match.id, {
+                              ...(converted ? { scheduledAt: converted.iso } : {}),
+                              ...(venue.trim() ? { venueLabel: venue.trim() } : {}),
+                            }),
+                          "Fixture saved.",
+                          match.id,
+                        );
+                      }}
+                      onResult={(scores, reason) => {
+                        const [homeScore, awayScore, homePenalties, awayPenalties] = scores;
+                        const result = {
+                          homeScore,
+                          awayScore,
+                          ...(homePenalties !== null && awayPenalties !== null
+                            ? { homePenalties, awayPenalties }
+                            : {}),
+                        };
+                        return run(
+                          () =>
+                            reason === null
+                              ? tournaments.recordResult(detail.id, match.id, result)
+                              : tournaments.correctResult(detail.id, match.id, {
+                                  ...result,
+                                  reason,
+                                }),
+                          reason === null ? "Result recorded." : "Result corrected.",
+                          match.id,
+                        );
                       }}
                     />
                   </li>
@@ -235,105 +207,13 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
             </>
           )
         ) : (
-          <>
-            {open && enterable.length > 0 ? (
-              <form
-                className="panel tournaments-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void act(
-                    () => tournaments.register(detail.id, teamId),
-                    "Entry requested. The organizer will decide.",
-                  );
-                }}
-              >
-                <label className="tournaments-field">
-                  <span>Enter a team you manage</span>
-                  <select value={teamId} required onChange={(e) => setTeamId(e.target.value)}>
-                    <option value="">Choose a team</option>
-                    {enterable.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                  type="submit"
-                  disabled={busy || !teamId}
-                >
-                  Request entry
-                </button>
-              </form>
-            ) : null}
-            {detail.entries.length === 0 ? <p className="muted">No teams yet.</p> : null}
-            <ul className="tournaments-entries">
-              {detail.entries.map((entry) => (
-                <li key={entry.id} className="panel">
-                  <TeamBadge
-                    name={entry.team?.name ?? "Unavailable team"}
-                    src={entry.team?.badgeUrl}
-                    className="tournaments-entry-crest"
-                  />
-                  <span className="tournaments-entry-name">
-                    {entry.seed ? `${entry.seed}. ` : ""}
-                    {entry.team?.name ?? "Unavailable team"}
-                    {entry.status === "ACCEPTED" ? null : (
-                      <small className="muted"> · {entry.status.toLowerCase()}</small>
-                    )}
-                  </span>
-                  <span className="tournaments-actions">
-                    {detail.isOrganizer && entry.status === "PENDING" && open ? (
-                      <>
-                        <button
-                          type="button"
-                          className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              () => tournaments.decide(detail.id, entry.id, "ACCEPTED"),
-                              "Team accepted.",
-                            )
-                          }
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="hooma-outline-control hooma-action hooma-outline-control--danger"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              () => tournaments.decide(detail.id, entry.id, "REJECTED"),
-                              "Entry declined.",
-                            )
-                          }
-                        >
-                          Decline
-                        </button>
-                      </>
-                    ) : null}
-                    {entry.canWithdraw ? (
-                      <button
-                        type="button"
-                        className="hooma-outline-control hooma-action"
-                        disabled={busy}
-                        onClick={() =>
-                          void act(
-                            () => tournaments.withdraw(detail.id, entry.id),
-                            "Entry withdrawn.",
-                          )
-                        }
-                      >
-                        Withdraw
-                      </button>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <TournamentEntries
+            detail={detail}
+            tournaments={tournaments}
+            loadManagedTeams={loadManagedTeams}
+            busy={busy}
+            run={run}
+          />
         )}
 
         {detail.isOrganizer && open ? (
@@ -348,7 +228,7 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
               className="hooma-outline-control hooma-action hooma-outline-control--primary"
               disabled={busy || pending.length > 0 || detail.acceptedTeams < 2}
               onClick={() =>
-                void act(() => tournaments.start(detail.id), "The tournament has started.")
+                void run(() => tournaments.start(detail.id), "The tournament has started.")
               }
             >
               Start tournament
@@ -362,7 +242,7 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
             disabled={busy}
             onClick={() => {
               if (window.confirm("Cancel this tournament?")) {
-                void act(() => tournaments.cancel(detail.id), "The tournament was cancelled.");
+                void run(() => tournaments.cancel(detail.id), "The tournament was cancelled.");
               }
             }}
           >

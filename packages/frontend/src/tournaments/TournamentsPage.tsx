@@ -1,60 +1,115 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { FOOTBALL_FORMATS, FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
 import type { TournamentCreate, TournamentSummary } from "@hooma/contracts/tournaments";
+import { HoomaApiError } from "../http";
 import { useHoomaFrontend } from "../context";
-import { deviceTimezone } from "../time/device-timezone";
+import { deviceTimezone, isIanaTimezone } from "../time/device-timezone";
+import { TimeZoneField } from "../time/TimeZoneField";
 import { createTournamentsApi } from "./api";
 import { TournamentCard } from "./TournamentCard";
 import "./tournaments.css";
 
 type Filter = "OPEN" | "RUNNING" | "DONE";
 
-const FILTER_STATUS: Record<Filter, TournamentSummary["status"]> = {
-  OPEN: "REGISTRATION_OPEN",
-  RUNNING: "IN_PROGRESS",
-  DONE: "COMPLETED",
-};
+const FILTERS: ReadonlyArray<{ key: Filter; label: string; status: TournamentSummary["status"] }> =
+  [
+    { key: "OPEN", label: "Open", status: "REGISTRATION_OPEN" },
+    { key: "RUNNING", label: "Live", status: "IN_PROGRESS" },
+    { key: "DONE", label: "Finished", status: "COMPLETED" },
+  ];
+
+interface Listing {
+  readonly items: TournamentSummary[];
+  readonly nextCursor: string | null;
+}
 
 export function TournamentsPage() {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
+  const navigate = useNavigate();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
+  const errorText = useRef(protectedError);
+  errorText.current = protectedError;
   const [filter, setFilter] = useState<Filter>("OPEN");
-  const [items, setItems] = useState<TournamentSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
-  const [maxTeams, setMaxTeams] = useState(8);
+  const [maxTeams, setMaxTeams] = useState("8");
   const [timezone, setTimezone] = useState(deviceTimezone);
   const signInHref = authenticationHref("/tournaments");
+  const status = FILTERS.find((item) => item.key === filter)!.status;
+  const page = useRef<AbortController | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setItems((await tournaments.list(FILTER_STATUS[filter])).items);
-    } catch (reason) {
-      setError(protectedError(reason, "Tournaments could not be loaded"));
-    } finally {
-      setLoading(false);
-    }
-  }, [tournaments, filter, protectedError]);
+  function read(reason: unknown, fallback: string) {
+    setNeedsSignIn(reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED");
+    setError(errorText.current(reason, fallback));
+  }
 
+  // One live read per filter: switching filters cancels the previous read, so a slow response can never replace
+  // the list the viewer is looking at.
   useEffect(() => {
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    page.current = controller;
+    setListing(null);
+    setError("");
+    tournaments.list(status, undefined, controller.signal).then(
+      (next) => {
+        if (!controller.signal.aborted) setListing(next);
+      },
+      (reason) => {
+        if (!controller.signal.aborted) read(reason, "Tournaments could not be loaded");
+      },
+    );
+    return () => controller.abort();
+  }, [tournaments, status]);
+
+  async function loadMore() {
+    const controller = page.current;
+    if (!listing?.nextCursor || !controller || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = await tournaments.list(status, listing.nextCursor, controller.signal);
+      if (controller.signal.aborted) return;
+      setListing((current) =>
+        current
+          ? {
+              items: [
+                ...current.items,
+                ...next.items.filter(
+                  (item) => !current.items.some((known) => known.id === item.id),
+                ),
+              ],
+              nextCursor: next.nextCursor,
+            }
+          : next,
+      );
+    } catch (reason) {
+      if (!controller.signal.aborted) read(reason, "More tournaments could not be loaded");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError("");
     try {
-      const created = await tournaments.create({ name: name.trim(), format, maxTeams, timezone });
-      window.location.assign(`/tournaments/${encodeURIComponent(created.id)}`);
+      const created = await tournaments.create({
+        name: name.trim(),
+        format,
+        maxTeams: Number(maxTeams),
+        timezone,
+      });
+      navigate(`/tournaments/${encodeURIComponent(created.id)}`);
     } catch (reason) {
-      setError(protectedError(reason, "The tournament could not be created"));
+      read(reason, "The tournament could not be created");
       setSaving(false);
     }
   }
@@ -62,25 +117,25 @@ export function TournamentsPage() {
   return (
     <div className="page tournaments-page">
       <div className="hooma-lane--nav">
-        <nav className="teams-tabs" aria-label="Tournament sections">
-          {(Object.keys(FILTER_STATUS) as Filter[]).map((key) => (
+        <nav className="teams-tabs" aria-label="Tournament status">
+          {FILTERS.map((item) => (
             <button
-              key={key}
+              key={item.key}
               type="button"
-              className={filter === key ? "teams-tab active" : "teams-tab"}
-              aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
+              className={filter === item.key ? "teams-tab active" : "teams-tab"}
+              aria-pressed={filter === item.key}
+              onClick={() => setFilter(item.key)}
             >
-              {key === "OPEN" ? "Open" : key === "RUNNING" ? "Live" : "Finished"}
+              {item.label}
             </button>
           ))}
         </nav>
       </div>
       <div className="hooma-lane--content tournaments-stack">
         {error ? (
-          <div className="error-box">
+          <div className="error-box" role="alert">
             {error}{" "}
-            {signInHref ? (
+            {needsSignIn && signInHref ? (
               <a className="hooma-outline-control hooma-action" href={signInHref}>
                 Sign in
               </a>
@@ -97,8 +152,8 @@ export function TournamentsPage() {
         </button>
         {creating ? (
           <form className="panel tournaments-form" onSubmit={create}>
-            <label>
-              Name
+            <label className="tournaments-field">
+              <span>Name</span>
               <input
                 value={name}
                 minLength={3}
@@ -107,8 +162,8 @@ export function TournamentsPage() {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            <label>
-              Format
+            <label className="tournaments-field">
+              <span>Format</span>
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as TournamentCreate["format"])}
@@ -120,45 +175,53 @@ export function TournamentsPage() {
                 ))}
               </select>
             </label>
-            <label>
-              Teams (2-64)
+            <label className="tournaments-field">
+              <span>Teams (2-64)</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={2}
                 max={64}
+                step={1}
                 value={maxTeams}
                 required
-                onChange={(e) => setMaxTeams(Number(e.target.value))}
+                onChange={(e) => setMaxTeams(e.target.value)}
               />
             </label>
-            <label>
-              Time zone
-              <input value={timezone} required onChange={(e) => setTimezone(e.target.value)} />
-            </label>
+            <TimeZoneField label="Scheduling time zone" value={timezone} onChange={setTimezone} />
             <button
               className="hooma-outline-control hooma-action hooma-outline-control--primary"
               type="submit"
-              disabled={saving}
+              disabled={saving || !isIanaTimezone(timezone)}
             >
               {saving ? "Creating..." : "Create tournament"}
             </button>
           </form>
         ) : null}
-        {loading ? <p className="muted">Loading tournaments...</p> : null}
-        {!loading && !error && items.length === 0 ? (
-          <p className="muted">No tournaments here yet.</p>
-        ) : null}
-        <ul className="tournaments-list">
-          {items.map((item) => (
+        <ul className="tournaments-list" aria-busy={!listing && !error}>
+          {!listing && !error ? <li className="tournaments-skeleton" aria-hidden="true" /> : null}
+          {listing?.items.map((item) => (
             <li key={item.id}>
               <TournamentCard
                 tournament={item}
-                href={`/tournaments/${encodeURIComponent(item.id)}`}
+                to={`/tournaments/${encodeURIComponent(item.id)}`}
               />
             </li>
           ))}
         </ul>
+        {listing && listing.items.length === 0 && !error ? (
+          <p className="muted">No tournaments here yet.</p>
+        ) : null}
+        {listing?.nextCursor ? (
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? "Loading..." : "Show more"}
+          </button>
+        ) : null}
       </div>
     </div>
   );
