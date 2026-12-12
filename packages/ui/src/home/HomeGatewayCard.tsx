@@ -1,11 +1,33 @@
 import type { MouseEvent } from "react";
-import { HomeGatewayIcon } from "./HomeGatewayIcons.js";
-import type { HomeGatewayItem } from "./home-gateways.js";
+import type { HomeGatewayId, HomeGatewayItem } from "./home-gateways.js";
 import { useHoomaTranslation } from "../i18n/instance.js";
 
 export interface HomeGatewayCardProps {
   readonly item: HomeGatewayItem;
   readonly onNavigate?: (href: string) => void;
+}
+
+/** One cacheable same-origin sprite (apps/web/public); artwork only, never links or text. */
+const GATEWAY_ARTWORK = "/home-gateways/home-gateways.svg";
+const GATEWAY_SYMBOL: Record<HomeGatewayId, string> = {
+  hooma: "hooma",
+  teams: "teams",
+  pitch: "pitch",
+  spots: "places",
+  ride: "ride",
+  requests: "requests",
+};
+
+function Artwork({ className, symbol }: { className: string; symbol: string }) {
+  return (
+    <>
+      {(["dark", "light"] as const).map((theme) => (
+        <svg className={`${className} home-gateway-art--${theme}`} aria-hidden="true" focusable="false" key={theme}>
+          <use href={`${GATEWAY_ARTWORK}#hg-${symbol}-${theme}`} />
+        </svg>
+      ))}
+    </>
+  );
 }
 
 /** The feature name (label) is a product name and stays as written; the subtitle is translated. */
@@ -17,9 +39,10 @@ function useGatewaySubtitle(item: HomeGatewayItem): string {
 function GatewayContent({ item, subtitle }: { item: HomeGatewayItem; subtitle: string }) {
   return (
     <>
-      <HomeGatewayIcon id={item.id} />
+      <Artwork className="home-gateway-card__frame" symbol="frame" />
+      <Artwork className="home-gateway-card__icon" symbol={GATEWAY_SYMBOL[item.id]} />
       <span className="home-gateway-card__title">{item.label}</span>
-      <span className="home-gateway-card__divider" aria-hidden="true" />
+      <Artwork className="home-gateway-card__divider" symbol="divider" />
       <span className="home-gateway-card__subtitle">{subtitle}</span>
     </>
   );
