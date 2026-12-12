@@ -535,3 +535,44 @@ Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive
 ### Gear Up Control Room: submitted photos and photo-limit setting
 
 The shared Control Room review rows now show the photographs already attached to the submitted Place (external image links stored on the canonical Place, opened without a referrer), and the Gear Up queue carries the existing product-photo-limit setting (`/api/v1/admin/gear-up/settings`) as a small control, so the App Admin can change it without calling the API directly. Frontend only; no backend, schema or contract change.
+
+## Arena — G02 private enrollment correction
+
+- Reconciled the correction on exact live PR #729 head `12a60739` and foundation `90b912cf`.
+- `/gamers` remains directly accessible and now opens on the actual sporting Arena tab. Sign-in
+  returns to `/gamers`; existing Gamer challenge deep links still open the Gamer flow.
+- The enrollment panel stores selected sports and an optional nickname privately on the canonical
+  User account. It does not create a public Gladiator profile, ATHLETE identity, affiliation,
+  eligibility or sporting result. The form supports editing and withdrawal.
+- Historical Gamer discovery, challenges, Match Cards and EA SPORTS FC Mobile results stay in
+  their existing domain and are separated under GAMERS / CHALLENGERS / MATCHES / GAME CATALOG.
+  Arena entry no longer fetches the Gamers catalog or public Gamer profile.
+- Kept the accepted static-preview cleanup in this candidate; the focused route regression test
+  records that `/gamers` is registered, Arena is the landing experience, and historic Gamer
+  capabilities remain available. The same bounded preview deletion overlaps draft PR #736; no
+  second cleanup implementation is being added.
+- The pending enrollment migration is timestamped after the foundation's Ride participation
+  migration; the private nickname column is part of the same unmerged migration, so no extra
+  migration is needed. No hosted migration has run.
+- Focused verification: route and service tests pass (4/4), `prisma validate` passes, and
+  `git diff --check` is clean. Normal CI remains the exact-head gate.
+- Reviewed MIZAN #734 at `f08b55cfb7466cc4fecbea7b09e8d2b19f7eadc0`: Tournament owns brackets,
+  fixtures, scores and champions. Arena will consume eligible results read-only. Coordination uses
+  the PR and NOUR handoff; no direct agent contact is claimed.
+- The next sporting challenge/result slice must be separate from Gamer results. Public participant
+  presentation requires an Identity-owned server-side visibility contract; the current public
+  profile reader does not enforce a profile-wide visibility preference. Initial result templates
+  still await product-owner selection. All 37 G00 milestones remain unchanged; no merge, hosted
+  migration or navigation exposure is authorized here.
+
+### G02 review corrections
+
+The submit handler checks private consent before saving. Arena uses the shell's canonical account
+scope to reset its form on account changes, and ignores stale load, save and withdrawal responses.
+The HTTP isolation test uses two independently authenticated users and verifies that withdrawing
+one account leaves the other's nickname and sports intact.
+
+Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend (#734).
+Both API registrations are preserved and Tournament retains authority over its results.
+PR #729 includes the three preview deletions and replaces #736's route check with coverage of
+the current Arena and Gamers tabs. The standalone cleanup is superseded.

@@ -1,0 +1,22 @@
+// Arena-owned participation enrollment. Sport choices are private preferences, not public identity.
+model ArenaEnrollment {
+  id          String                  @id @default(cuid())
+  userId      String                  @unique
+  nickname    String?
+  consentedAt DateTime                @default(now())
+  withdrawnAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sports      ArenaEnrollmentSport[]
+}
+
+model ArenaEnrollmentSport {
+  id           String          @id @default(cuid())
+  enrollmentId String
+  sport        AthletesSport
+  createdAt    DateTime        @default(now())
+  enrollment   ArenaEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, sport])
+}

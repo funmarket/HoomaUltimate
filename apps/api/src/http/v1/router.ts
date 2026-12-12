@@ -31,6 +31,7 @@ import { createEventShareMemberRouter } from "../../modules/events/http/event-sh
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
 import { createTournamentMemberRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
+import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
 import { createRideCommunityInteractionRouter } from "../../modules/rides/http/ride-community-interaction.routes.js";
@@ -175,6 +176,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     createGamerMemberRouter(container.gamerService, container.gamerMatchService),
   );
   router.use("/tournaments", createTournamentMemberRouter(container.tournamentService));
+  router.use("/arena", createArenaEnrollmentRouter(container.arenaEnrollmentService));
   router.use("/play", createPlayMemberRouter(container.playService));
   router.use(
     "/requests",

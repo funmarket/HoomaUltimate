@@ -29,6 +29,10 @@
       "types": "./src/gamers/onboarding.ts",
       "default": "./dist/gamers/onboarding.js"
     },
+    "./arena-enrollment": {
+      "types": "./src/arena/ArenaEnrollmentPanel.tsx",
+      "default": "./dist/arena/ArenaEnrollmentPanel.js"
+    },
     "./communities.css": "./src/communities/communities.css",
     "./teams.css": "./src/teams/teams.css",
     "./play.css": "./src/events/play.css",

@@ -132,6 +132,8 @@ import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructu
 import { PrismaGamerGameRepository } from "../modules/gamers/infrastructure/prisma-gamer-game.repository.js";
 import { PrismaGamerMatchRepository } from "../modules/gamers/infrastructure/prisma-gamer-match.repository.js";
 import { PrismaGamerProfileRepository } from "../modules/gamers/infrastructure/prisma-gamer-profile.repository.js";
+import { ArenaEnrollmentService } from "../modules/arena/application/arena-enrollment.service.js";
+import { PrismaArenaEnrollmentRepository } from "../modules/arena/infrastructure/prisma-arena-enrollment.repository.js";
 import { PlayService } from "../modules/play/application/play.service.js";
 import { PrismaPlayPlayerListingRepository } from "../modules/play/infrastructure/prisma-play.repository.js";
 import { RequestMediaService } from "../modules/requests/application/request-media.service.js";
@@ -561,6 +563,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerChallengeRepository,
     gamerEligibilityRepository,
   );
+  const arenaEnrollmentService = new ArenaEnrollmentService(
+    new PrismaArenaEnrollmentRepository(database),
+  );
   const gamerMatchService = new GamerMatchService(
     gamerGameRepository,
     gamerChallengeRepository,
@@ -813,6 +818,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerService,
     gamerMatchService,
     tournamentService,
+    arenaEnrollmentService,
     playService,
     requestService,
     requestMediaService,

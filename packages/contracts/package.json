@@ -32,6 +32,10 @@
       "types": "./src/athletes.ts",
       "default": "./dist/athletes.js"
     },
+    "./arena": {
+      "types": "./src/arena.ts",
+      "default": "./dist/arena.js"
+    },
     "./communities": {
       "types": "./src/communities.ts",
       "default": "./dist/communities.js"
