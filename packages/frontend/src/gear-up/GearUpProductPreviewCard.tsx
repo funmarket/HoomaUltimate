@@ -4,16 +4,7 @@ import {
   type GearUpProductShopContext,
 } from "@hooma/contracts/gear-up";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { GEAR_UP_SPORT_LABELS, distanceLabel } from "./presentation";
-
-function priceLabel(product: GearUpProduct): string {
-  if (product.price == null) return "Ask shop for current price";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: product.currency,
-    maximumFractionDigits: 2,
-  }).format(product.price);
-}
+import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation";
 
 export function GearUpProductPreviewCard({
   product,

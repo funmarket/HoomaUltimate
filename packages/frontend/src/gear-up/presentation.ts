@@ -1,3 +1,4 @@
+import type { GearUpProduct } from "@hooma/contracts/gear-up";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { geographicDistanceKm } from "@hooma/contracts/geolocation/coordinates";
 
@@ -21,4 +22,18 @@ export function distanceLabel(
   if (!from || to.latitude == null || to.longitude == null) return null;
   const km = geographicDistanceKm(from, { latitude: to.latitude, longitude: to.longitude });
   return km < 100 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+}
+
+export function priceLabel(product: Pick<GearUpProduct, "price" | "currency">): string {
+  if (product.price == null) return "Ask shop for current price";
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: product.currency,
+      maximumFractionDigits: 2,
+    }).format(product.price);
+  } catch {
+    // A stored code the runtime does not recognise must not break the page.
+    return `${product.price} ${product.currency}`;
+  }
 }

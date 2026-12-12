@@ -8,16 +8,7 @@ import { useHoomaFrontend } from "../context";
 import { hasMapCoordinates } from "../places/place-map-location";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
-import { GEAR_UP_SPORT_LABELS } from "./presentation";
-
-function priceLabel(product: GearUpProduct): string {
-  if (product.price == null) return "Ask shop for current price";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: product.currency,
-    maximumFractionDigits: 2,
-  }).format(product.price);
-}
+import { GEAR_UP_SPORT_LABELS, priceLabel } from "./presentation";
 
 export function GearUpProductDetailPage({ productId }: { readonly productId: string }) {
   const { transport } = useHoomaFrontend();

@@ -1,6 +1,10 @@
 import type {
   GearUpListQueryInput,
   GearUpProduct,
+  GearUpProductCreateInput,
+  GearUpProductUpdateInput,
+  GearUpSettings,
+  ManagedGearUpShop,
   GearUpProductDiscoveryPage,
   GearUpProductDiscoveryQueryInput,
   GearUpProductImage,
@@ -11,7 +15,7 @@ import type {
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { PlaceSuggestionResult } from "@hooma/contracts/places";
-import { request, type HoomaTransport } from "../http";
+import { request, requestBinary, type HoomaTransport } from "../http";
 
 export type GearUpPublicListFilters = Partial<GearUpListQueryInput>;
 export type GearUpPublicProductFilters = Partial<GearUpProductDiscoveryQueryInput>;
@@ -45,8 +49,81 @@ function queryString(input: GearUpPublicListFilters): string {
   return value ? `?${value}` : "";
 }
 
+function managedProductPath(placeId: string, productId?: string): string {
+  const base = `/api/v1/gear-up/shops/${encodeURIComponent(placeId)}/products`;
+  return productId ? `${base}/${encodeURIComponent(productId)}` : base;
+}
+
 export function createGearUpApi(transport: HoomaTransport) {
+  const productAction = (placeId: string, productId: string, action: string) =>
+    request<GearUpProduct>(transport, `${managedProductPath(placeId, productId)}/${action}`, {
+      method: "POST",
+    });
   return {
+    // Owner product management: server-side `canManage` is the only authority.
+    settings: () => request<GearUpSettings>(transport, "/api/v1/gear-up/settings"),
+    getManagedShop: (placeId: string) =>
+      request<ManagedGearUpShop>(
+        transport,
+        `/api/v1/gear-up/shops/${encodeURIComponent(placeId)}/manage`,
+      ),
+    listManagedProducts: (placeId: string) =>
+      request<GearUpProduct[]>(transport, `${managedProductPath(placeId)}/manage`),
+    createProduct: (
+      placeId: string,
+      input: Omit<GearUpProductCreateInput, "currency"> & { currency?: string },
+    ) =>
+      request<GearUpProduct>(transport, managedProductPath(placeId), {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    updateProduct: (placeId: string, productId: string, input: GearUpProductUpdateInput) =>
+      request<GearUpProduct>(transport, managedProductPath(placeId, productId), {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    featureProduct: (placeId: string, productId: string) =>
+      productAction(placeId, productId, "feature"),
+    unfeatureProduct: (placeId: string, productId: string) =>
+      productAction(placeId, productId, "unfeature"),
+    archiveProduct: (placeId: string, productId: string) =>
+      productAction(placeId, productId, "archive"),
+    restoreProduct: (placeId: string, productId: string) =>
+      productAction(placeId, productId, "restore"),
+    listManagedImages: (placeId: string, productId: string) =>
+      request<GearUpProductImage[]>(transport, `${managedProductPath(placeId, productId)}/images`),
+    managedImageDelivery: (placeId: string, productId: string, imageId: string) =>
+      request<GearUpProductImageDelivery>(
+        transport,
+        `${managedProductPath(placeId, productId)}/images/${encodeURIComponent(imageId)}/delivery`,
+      ),
+    addExternalImage: (placeId: string, productId: string, url: string) =>
+      request<GearUpProductImage>(
+        transport,
+        `${managedProductPath(placeId, productId)}/images/external`,
+        { method: "POST", body: JSON.stringify({ url }) },
+      ),
+    uploadImage: (placeId: string, productId: string, file: File) =>
+      requestBinary<GearUpProductImage>(
+        transport,
+        `${managedProductPath(placeId, productId)}/images/upload`,
+        file,
+        file.type,
+        { method: "POST" },
+      ),
+    reorderImages: (placeId: string, productId: string, imageIds: readonly string[]) =>
+      request<GearUpProductImage[]>(
+        transport,
+        `${managedProductPath(placeId, productId)}/images/order`,
+        { method: "PUT", body: JSON.stringify({ imageIds }) },
+      ),
+    deleteImage: (placeId: string, productId: string, imageId: string) =>
+      request<{ ok: true }>(
+        transport,
+        `${managedProductPath(placeId, productId)}/images/${encodeURIComponent(imageId)}`,
+        { method: "DELETE" },
+      ),
+
     directionsVenue: (placeId: string, signal: AbortSignal) =>
       request<DirectionsVenue | null>(
         transport,

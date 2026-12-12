@@ -74,7 +74,11 @@ test("cross-store product cards retain originating shop identity and both naviga
   assert.match(card, /View Shop/);
   assert.match(pane, /\/athletes\/gear-up\/products\//);
   assert.match(pane, /\/athletes\/gear-up\/shops\//);
-  assert.match(card, /Ask shop for current price/);
+  assert.match(card, /priceLabel\(product\)/);
+  assert.match(
+    source("packages/frontend/src/gear-up/presentation.ts"),
+    /Ask shop for current price/,
+  );
   assert.doesNotMatch(card, /Buy Now|Add to Cart|stock|shipping/i);
 });
 
@@ -88,7 +92,7 @@ test("Product Detail uses the existing canonical product shop and image APIs", (
   assert.match(page, /listProductImages/);
   assert.match(page, /productImageDelivery/);
   assert.match(page, /View Shop/);
-  assert.match(page, /Ask shop for current price/);
+  assert.match(page, /priceLabel\(product\)/);
   assert.match(api, /listProducts/);
   assert.match(api, /getProduct/);
   assert.match(api, /listProductImages/);
