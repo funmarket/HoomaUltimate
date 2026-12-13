@@ -158,18 +158,33 @@ test("Gear Up discovery uses the canonical HOOMA structural tokens instead of a 
 test("Gear Up filter changes keep the previous results mounted while the next ones load", () => {
   const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
   const pane = source("packages/frontend/src/gear-up/GearUpProductsPane.tsx");
+  const covers = source("packages/frontend/src/gear-up/useGearUpCoverUrls.ts");
 
   // Unmounting the list for a one-line status collapsed the document height, clamped the scroll
-  // position and toggled the shell chrome (page flicker). Only the first load may show a status.
+  // position and toggled the shell chrome (page flicker). Only the first load may show a status,
+  // and a failed refresh keeps the previous results visible next to a Retry.
   assert.match(page, /loading && !shops\.length/);
   assert.match(page, /aria-busy=\{loading\}/);
   assert.doesNotMatch(page, /!loading && !error && shops\.length/);
+  assert.doesNotMatch(page, /setShops\(\[\]\)/);
   assert.match(pane, /loading && !items\.length/);
   assert.match(pane, /aria-busy=\{loading\}/);
   assert.doesNotMatch(pane, /!loading && !error && items\.length/);
+  assert.doesNotMatch(pane, /setItems\(\[\]\)/);
 
-  // Cover URLs survive a refresh and are never requested twice; one list request per mount.
-  assert.doesNotMatch(pane, /setImageUrls\(\{\}\)/);
-  assert.match(pane, /requestedImages/);
-  assert.doesNotMatch(page, /listShops\(\{ limit: 100 \}\)/);
+  // Superseded requests are aborted; hidden Stores are not refetched while Products is active;
+  // a pagination cursor is only used for the query that produced it.
+  assert.match(page, /AbortController/);
+  assert.match(page, /mode !== "stores"\) return/);
+  assert.match(pane, /page\.queryKey !== queryKey/);
+
+  // Cover URLs are keyed by cover image identity, bounded, and refreshed on expiry or failure.
+  assert.match(covers, /product\.coverImageId/);
+  assert.match(covers, /MAX_COVER_URLS/);
+  assert.match(covers, /expiresAt/);
+  assert.doesNotMatch(pane, /setImageUrls/);
+
+  // City/Houma choices come from the dedicated locations read, not from a result page.
+  assert.match(page, /api\s*\.locationOptions/);
+  assert.doesNotMatch(page, /optionSeed/);
 });

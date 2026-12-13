@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PublicGearUpShop } from "@hooma/contracts/gear-up";
+import type { GearUpLocationOption, PublicGearUpShop } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
 import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { createGearUpApi } from "./api";
-import {
-  GearUpFilters,
-  NO_GEAR_UP_FILTERS,
-  hasDiscoveryFilters,
-  type GearUpDiscoveryFilters,
-} from "./GearUpFilters";
+import { GearUpFilters, NO_GEAR_UP_FILTERS, type GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
 import { GearUpShopCard } from "./GearUpShopCard";
 
@@ -19,7 +14,7 @@ export function GearUpPage() {
   const [mode, setMode] = useState<"stores" | "products">("stores");
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [filters, setFilters] = useState<GearUpDiscoveryFilters>(NO_GEAR_UP_FILTERS);
-  const [optionSeed, setOptionSeed] = useState<PublicGearUpShop[]>([]);
+  const [locations, setLocations] = useState<readonly GearUpLocationOption[]>([]);
   const [shops, setShops] = useState<PublicGearUpShop[]>([]);
   const nearby = useNearbyDevicePosition("You can still search by city or area.", {
     locateWhenGranted: true,
@@ -27,9 +22,23 @@ export function GearUpPage() {
   const nearbyPoint = nearby.point;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    void api
+      .locationOptions(controller.signal)
+      .then((options) => {
+        if (!controller.signal.aborted) setLocations(options);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [api]);
+
+  useEffect(() => {
+    // Products have their own query; the store list is not requested while it is hidden.
+    if (mode !== "stores") return;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
@@ -43,54 +52,39 @@ export function GearUpPage() {
         ...(filters.houma ? { houma: filters.houma } : {}),
         limit: 100,
       };
-      void (nearbyPoint ? api.nearbyShops(query, nearbyPoint) : api.listShops(query))
+      void (
+        nearbyPoint
+          ? api.nearbyShops(query, nearbyPoint, controller.signal)
+          : api.listShops(query, controller.signal)
+      )
         .then((items) => {
-          if (!active) return;
+          if (controller.signal.aborted) return;
           setShops(items);
-          // City/Houma options come from the first unfiltered load; later filtered loads must
-          // not shrink the choices the person is still allowed to pick.
-          if (!hasDiscoveryFilters(filters))
-            setOptionSeed((current) => (current.length ? current : items));
         })
         .catch((reason) => {
-          if (!active) return;
-          setShops([]);
+          if (controller.signal.aborted) return;
+          // Previous results stay visible so a failed refresh does not collapse the page.
           setError(reason instanceof Error ? reason.message : "Unable to load Gear Up shops");
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
 
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [api, filters, nearbyPoint]);
+  }, [api, filters, nearbyPoint, mode, reloads]);
 
-  const cities = useMemo(
-    () =>
-      [
-        ...new Set(
-          optionSeed
-            .map((shop) => shop.place.city)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ].sort(),
-    [optionSeed],
-  );
-
+  const cities = useMemo(() => locations.map((option) => option.city), [locations]);
   const houmas = useMemo(
     () =>
-      [
-        ...new Set(
-          optionSeed
-            .filter((shop) => !filters.city || shop.place.city === filters.city)
-            .map((shop) => shop.place.houma)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ].sort(),
-    [filters.city, optionSeed],
+      filters.city
+        ? (locations.find((option) => option.city.toLowerCase() === filters.city.toLowerCase())
+            ?.houmas ?? [])
+        : [...new Set(locations.flatMap((option) => option.houmas))].sort(),
+    [filters.city, locations],
   );
 
   return (
@@ -154,7 +148,17 @@ export function GearUpPage() {
         <>
           {error ? (
             <div className="hooma-lane--content">
-              <p className="error">{error}</p>
+              <p className="error" role="alert">
+                {error}
+                {shops.length ? " Showing the previous results. " : " "}
+                <button
+                  type="button"
+                  className="gear-up-retry"
+                  onClick={() => setReloads((n) => n + 1)}
+                >
+                  Retry
+                </button>
+              </p>
             </div>
           ) : null}
           {loading && !shops.length ? (
@@ -163,7 +167,7 @@ export function GearUpPage() {
             </div>
           ) : null}
 
-          {!error && shops.length ? (
+          {shops.length ? (
             <div className="hooma-lane--content">
               <section className="gear-up-results" aria-label="Gear Up shops" aria-busy={loading}>
                 <div className="gear-up-results__heading">

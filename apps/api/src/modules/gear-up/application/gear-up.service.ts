@@ -25,6 +25,11 @@ export class GearUpService {
     return this.repository.listPublic(input);
   }
 
+  /** Cities and Houmas of every approved shop, independent of any result page size. */
+  locationOptions() {
+    return this.repository.locationOptions();
+  }
+
   /** Approved shops ordered by distance from an explicit device position, across the whole set. */
   listPublicNearby(input: GearUpNearbyQueryInput) {
     const { lat, lng, ...filters } = input;

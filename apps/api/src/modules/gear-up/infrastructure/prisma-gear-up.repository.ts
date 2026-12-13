@@ -2,6 +2,7 @@ import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinate
 import { nearestFirst, type GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import type {
   GearUpListQueryInput,
+  GearUpLocationOption,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
   GearUpShopSuggestionResult,
@@ -23,34 +24,47 @@ import {
 } from "../../places/boundary/canonical-place.persistence.js";
 import { reviewPendingPlace } from "../../places/boundary/place-moderation.persistence.js";
 
+/** What every public read needs; no applicant, submitter or review data. */
 const publicShopSelect = Prisma.validator<Prisma.GearUpShopSelect>()({
   placeId: true,
   offerTypes: true,
   sports: true,
   categories: true,
   paymentMethods: true,
+  place: {
+    select: {
+      ...canonicalPlaceSelect,
+      ownerships: {
+        where: { revokedAt: null },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  },
+});
+
+/** Applicant-facing and moderation reads add status, review outcome and the people involved. */
+const managedShopSelect = Prisma.validator<Prisma.GearUpShopSelect>()({
+  ...publicShopSelect,
   moderationStatus: true,
   reviewedAt: true,
   reviewNote: true,
+});
+
+const reviewShopSelect = Prisma.validator<Prisma.GearUpShopSelect>()({
+  ...managedShopSelect,
   submittedBy: {
     select: { id: true, presentation: { select: { username: true, displayName: true } } },
   },
   place: {
     select: {
-      ...canonicalPlaceSelect,
-      moderationStatus: true,
-      archivedAt: true,
+      ...publicShopSelect.place.select,
       createdAt: true,
       suggestedBy: {
         select: {
           id: true,
           presentation: { select: { username: true, displayName: true } },
         },
-      },
-      ownerships: {
-        where: { revokedAt: null },
-        select: { id: true },
-        take: 1,
       },
     },
   },
@@ -76,6 +90,9 @@ function publicShop(
     verifiedOwner: row.place.ownerships.length > 0,
   };
 }
+
+/** Upper bound on distinct city/Houma pairs offered as discovery filter choices. */
+const PUBLIC_LOCATION_OPTION_LIMIT = 1000;
 
 /** Upper bound on eligible shops read to order the whole set by distance. */
 const PUBLIC_NEARBY_SCAN_LIMIT = 5000;
@@ -153,6 +170,36 @@ export class PrismaGearUpRepository implements GearUpRepository {
     return rows.map((row) => publicShop(row, images.get(row.placeId) ?? []));
   }
 
+  async locationOptions(): Promise<readonly GearUpLocationOption[]> {
+    const rows = await this.db.place.findMany({
+      where: {
+        moderationStatus: "APPROVED",
+        archivedAt: null,
+        discoveries: { some: { kind: "GEAR_UP" } },
+        gearUpShop: { is: { moderationStatus: "APPROVED" } },
+        city: { not: null },
+      },
+      distinct: ["city", "houma"],
+      select: { city: true, houma: true },
+      orderBy: [{ city: "asc" }, { houma: "asc" }],
+      take: PUBLIC_LOCATION_OPTION_LIMIT,
+    });
+    // Filters match city/houma case-insensitively, so the options are de-duplicated the same way.
+    const byCity = new Map<string, { city: string; houmas: Map<string, string> }>();
+    for (const { city, houma } of rows) {
+      const name = city?.trim();
+      if (!name) continue;
+      const entry = byCity.get(name.toLowerCase()) ?? { city: name, houmas: new Map() };
+      const area = houma?.trim();
+      if (area && !entry.houmas.has(area.toLowerCase())) entry.houmas.set(area.toLowerCase(), area);
+      byCity.set(name.toLowerCase(), entry);
+    }
+    return [...byCity.values()].map(({ city, houmas }) => ({
+      city,
+      houmas: [...houmas.values()].sort((a, b) => a.localeCompare(b)),
+    }));
+  }
+
   async getPublic(placeId: string) {
     const row = await this.db.gearUpShop.findFirst({
       where: {
@@ -203,7 +250,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
   async listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]> {
     const rows = await this.db.gearUpShop.findMany({
       where: { submittedByUserId: userId, place: { archivedAt: null } },
-      select: publicShopSelect,
+      select: managedShopSelect,
       orderBy: [{ createdAt: "desc" }, { placeId: "asc" }],
     });
     const images = await this.images(rows.map((row) => row.placeId));
@@ -218,7 +265,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
   async getManaged(placeId: string): Promise<ManagedGearUpShop | null> {
     const row = await this.db.gearUpShop.findUnique({
       where: { placeId },
-      select: publicShopSelect,
+      select: managedShopSelect,
     });
     if (!row) return null;
     const images = await this.images([placeId]);
@@ -249,7 +296,7 @@ export class PrismaGearUpRepository implements GearUpRepository {
         moderationStatus: "PENDING",
         place: { archivedAt: null },
       },
-      select: publicShopSelect,
+      select: reviewShopSelect,
       orderBy: [{ createdAt: "asc" }, { placeId: "asc" }],
     });
     const images = await this.images(rows.map((row) => row.placeId));

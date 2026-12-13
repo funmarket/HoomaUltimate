@@ -349,6 +349,12 @@ export type GearUpProductImageSource = z.infer<typeof gearUpProductImageSourceSc
 export type GearUpProductExternalImageInput = z.infer<typeof gearUpProductExternalImageInputSchema>;
 export type GearUpProductImageOrderInput = z.infer<typeof gearUpProductImageOrderSchema>;
 export type GearUpProductImage = z.infer<typeof gearUpProductImageSchema>;
+/** Cities (with their Houmas) that have at least one approved Gear Up shop, for discovery filters. */
+export interface GearUpLocationOption {
+  readonly city: string;
+  readonly houmas: readonly string[];
+}
+
 export type GearUpProductImageDelivery = z.infer<typeof gearUpProductImageDeliverySchema>;
 export type GearUpSettings = z.infer<typeof gearUpSettingsSchema>;
 export type GearUpListQueryInput = z.infer<typeof gearUpListQuerySchema>;

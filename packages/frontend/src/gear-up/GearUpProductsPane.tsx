@@ -5,6 +5,7 @@ import { createGearUpApi } from "./api";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
+import { useGearUpCoverUrls } from "./useGearUpCoverUrls";
 
 const PAGE_SIZE = 24;
 
@@ -21,48 +22,20 @@ export function GearUpProductsPane({
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [items, setItems] = useState<PublicGearUpProductListing[]>([]);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // A cursor is only valid for the query that produced it.
+  const [page, setPage] = useState<{ cursor: string | null; queryKey: string }>({
+    cursor: null,
+    queryKey: "",
+  });
+  const [reloads, setReloads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
-  // Cover URLs already resolved (or being resolved) are never requested again when the same
-  // product reappears after a filter change.
-  const requestedImages = useRef(new Set<string>());
-  const mounted = useRef(true);
+  const covers = useGearUpCoverUrls(api);
   // Bumped on every new query so a late "load more" page of an older query is discarded.
   const generation = useRef(0);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  async function hydrateImages(products: readonly PublicGearUpProductListing[]) {
-    const pending = products.filter(
-      (product) => product.coverImageId && !requestedImages.current.has(product.id),
-    );
-    for (const product of pending) requestedImages.current.add(product.id);
-    const entries = await Promise.all(
-      pending.map(async (product) => {
-        if (!product.coverImageId) return [product.id, ""] as const;
-        try {
-          const image = await api.productImageDelivery(product.id, product.coverImageId);
-          return [product.id, image.contentUrl] as const;
-        } catch {
-          requestedImages.current.delete(product.id);
-          return [product.id, ""] as const;
-        }
-      }),
-    );
-    if (!mounted.current) return;
-    setImageUrls((current) => ({
-      ...current,
-      ...Object.fromEntries(entries.filter((entry) => Boolean(entry[1]))),
-    }));
-  }
+  const moreRequest = useRef<AbortController | null>(null);
 
   function query(cursor?: string) {
     return {
@@ -78,52 +51,59 @@ export function GearUpProductsPane({
     };
   }
 
-  function listPage(cursor?: string) {
-    return origin ? api.nearbyProducts(query(cursor), origin) : api.listProducts(query(cursor));
+  // Identifies the query a cursor belongs to (filters + whether results are distance ordered).
+  const queryKey = JSON.stringify([query(), origin !== null]);
+
+  function listPage(cursor: string | undefined, signal: AbortSignal) {
+    return origin
+      ? api.nearbyProducts(query(cursor), origin, signal)
+      : api.listProducts(query(cursor), signal);
   }
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     generation.current += 1;
+    moreRequest.current?.abort();
     setLoadingMore(false);
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void listPage()
-        .then((page) => {
-          if (!active) return;
-          setItems([...page.items]);
-          setNextCursor(page.nextCursor);
-          void hydrateImages(page.items);
+      void listPage(undefined, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setItems([...result.items]);
+          setPage({ cursor: result.nextCursor, queryKey });
+          void covers.hydrate(result.items);
         })
         .catch((reason) => {
-          if (!active) return;
-          setItems([]);
-          setNextCursor(null);
+          if (controller.signal.aborted) return;
+          // Previous results stay visible so a failed refresh does not collapse the page.
           setError(reason instanceof Error ? reason.message : "Unable to load Gear Up products");
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
 
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [api, filters, origin]);
+  }, [api, queryKey, reloads]);
 
   async function loadMore() {
-    if (!nextCursor || loadingMore) return;
+    if (!page.cursor || page.queryKey !== queryKey || loadingMore) return;
     const issued = generation.current;
+    const controller = new AbortController();
+    moreRequest.current = controller;
     setLoadingMore(true);
     setError("");
     try {
-      const page = await listPage(nextCursor);
+      const result = await listPage(page.cursor, controller.signal);
       if (issued !== generation.current) return;
-      setItems((current) => [...current, ...page.items]);
-      setNextCursor(page.nextCursor);
-      await hydrateImages(page.items);
+      setItems((current) => [...current, ...result.items]);
+      setPage({ cursor: result.nextCursor, queryKey });
+      await covers.hydrate(result.items);
     } catch (reason) {
       if (issued !== generation.current) return;
       setError(reason instanceof Error ? reason.message : "Unable to load more products");
@@ -132,12 +112,22 @@ export function GearUpProductsPane({
     }
   }
 
+  const canLoadMore = page.cursor !== null && page.queryKey === queryKey && !loading;
+
   return (
     <section className="gear-up-products-pane">
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+          {items.length ? " Showing the previous results. " : " "}
+          <button type="button" className="gear-up-retry" onClick={() => setReloads((n) => n + 1)}>
+            Retry
+          </button>
+        </p>
+      ) : null}
       {loading && !items.length ? <p className="status">Loading products…</p> : null}
 
-      {!error && items.length ? (
+      {items.length ? (
         <section className="gear-up-results" aria-label="Gear Up products" aria-busy={loading}>
           <div className="gear-up-results__heading">
             <h2>Discover products</h2>
@@ -148,7 +138,8 @@ export function GearUpProductsPane({
               <GearUpProductPreviewCard
                 key={product.id}
                 product={product}
-                imageUrl={imageUrls[product.id] ?? null}
+                imageUrl={covers.urlFor(product)}
+                onImageError={() => covers.refresh(product)}
                 shop={product.shop}
                 productHref={`/athletes/gear-up/products/${product.id}`}
                 from={origin}
@@ -156,7 +147,7 @@ export function GearUpProductsPane({
               />
             ))}
           </div>
-          {nextCursor ? (
+          {canLoadMore ? (
             <button
               type="button"
               className="gear-up-products-pane__load-more"

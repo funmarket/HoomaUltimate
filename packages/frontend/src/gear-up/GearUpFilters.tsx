@@ -34,20 +34,6 @@ export const NO_GEAR_UP_FILTERS: GearUpDiscoveryFilters = {
   featured: false,
 };
 
-/** True when any discovery filter narrows the result set. */
-export function hasDiscoveryFilters(value: GearUpDiscoveryFilters): boolean {
-  return (
-    value.query.trim() !== "" ||
-    value.source !== null ||
-    value.offer !== null ||
-    value.sport !== null ||
-    value.category !== null ||
-    value.city !== "" ||
-    value.houma !== "" ||
-    value.featured
-  );
-}
-
 function categoriesForOffer(offer: GearUpOfferType | null): readonly GearUpProductCategory[] {
   if (offer === "SPORTSWEAR") return GEAR_UP_SPORTSWEAR_CATEGORIES;
   if (offer === "GEAR") return GEAR_UP_GEAR_CATEGORIES;

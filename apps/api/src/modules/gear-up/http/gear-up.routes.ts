@@ -33,6 +33,13 @@ export function createGearUpPublicRouter(
     }),
   );
 
+  router.get(
+    "/locations",
+    asyncHandler(async (_request, response) => {
+      response.json(await shops.locationOptions());
+    }),
+  );
+
   router.post(
     "/nearby",
     asyncHandler(async (request, response) => {

@@ -9,6 +9,7 @@ import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation"
 export function GearUpProductPreviewCard({
   product,
   imageUrl,
+  onImageError,
   shop,
   productHref,
   shopHref,
@@ -16,6 +17,8 @@ export function GearUpProductPreviewCard({
 }: {
   readonly product: GearUpProduct;
   readonly imageUrl: string | null;
+  /** Called when the cover fails to load so an expired delivery URL can be resolved again. */
+  readonly onImageError?: () => void;
   readonly shop?: GearUpProductShopContext;
   readonly productHref?: string;
   readonly shopHref?: string;
@@ -26,7 +29,11 @@ export function GearUpProductPreviewCard({
   return (
     <article className="gear-up-product-preview">
       <div className="gear-up-product-preview__media">
-        {imageUrl ? <img src={imageUrl} alt="" /> : <span>HOOMA</span>}
+        {imageUrl ? (
+          <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={onImageError} />
+        ) : (
+          <span>HOOMA</span>
+        )}
         {product.featuredAt ? (
           <strong className="gear-up-product-preview__featured">Featured</strong>
         ) : null}

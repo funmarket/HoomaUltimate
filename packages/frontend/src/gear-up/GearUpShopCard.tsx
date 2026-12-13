@@ -39,7 +39,7 @@ export function GearUpShopCard({
     <article className="gear-up-shop-card">
       <div className="gear-up-shop-card__media">
         {shop.place.imageUrl ? (
-          <img src={shop.place.imageUrl} alt="" />
+          <img src={shop.place.imageUrl} alt="" loading="lazy" decoding="async" />
         ) : (
           <span className="gear-up-shop-card__placeholder">HOOMA</span>
         )}

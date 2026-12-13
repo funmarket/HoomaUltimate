@@ -18,6 +18,9 @@
 .gear-up-empty-state h2,
 .gear-up-empty-state p {
   margin: 0;
+  max-width: 38ch;
+  color: var(--hooma-ui-text-description);
+  font-size: var(--hooma-ui-body);
 }
 
 .page-banner__eyebrow {
@@ -246,9 +249,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.gear-up-filter-rail {
   overflow-x: auto;
   padding-bottom: 3px;
   scrollbar-width: thin;
@@ -306,8 +306,14 @@
 
 .gear-up-location-filters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
+}
+
+@media (min-width: 431px) {
+  .gear-up-location-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .gear-up-location-filters label {
@@ -373,8 +379,14 @@
 
 .gear-up-shop-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: var(--hooma-ui-card-gap);
+}
+
+@media (min-width: 761px) {
+  .gear-up-shop-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .gear-up-shop-card {
@@ -387,9 +399,10 @@
   background: var(--hooma-ui-surface);
 }
 
+/* The ratio reserves the cover's space before the image loads, so cards never resize on load. */
 .gear-up-shop-card__media {
   position: relative;
-  min-height: 220px;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -398,10 +411,10 @@
 }
 
 .gear-up-shop-card__media img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  min-height: 220px;
-  max-height: 340px;
   display: block;
   object-fit: cover;
 }
@@ -528,11 +541,6 @@
   text-decoration: none;
 }
 
-.gear-up-shop-card__status {
-  color: var(--hooma-ui-accent);
-  font-weight: 800;
-}
-
 .gear-up-empty-state {
   min-height: 260px;
   display: grid;
@@ -564,12 +572,6 @@
   font-size: var(--hooma-ui-section-title);
 }
 
-.gear-up-empty-state p {
-  max-width: 38ch;
-  color: var(--hooma-ui-text-description);
-  font-size: var(--hooma-ui-body);
-}
-
 .gear-up-empty-state__actions {
   display: flex;
   flex-wrap: wrap;
@@ -593,9 +595,6 @@
   font-weight: 800;
   text-decoration: none;
   cursor: pointer;
-}
-
-.gear-up-empty-state a {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
   color: var(--hooma-ui-accent);
 }
@@ -610,28 +609,9 @@
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
-  .gear-up-location-filters,
-  .gear-up-shop-list {
-    grid-template-columns: 1fr;
-  }
-
-  .gear-up-shop-card__media,
-  .gear-up-shop-card__media img {
-    min-height: 160px;
-    max-height: 190px;
-  }
-}
-
 @media (max-width: 430px) {
   .gear-up-page {
     gap: 18px;
-  }
-
-  .gear-up-shop-card__media,
-  .gear-up-shop-card__media img {
-    min-height: 150px;
-    max-height: 170px;
   }
 
   .gear-up-shop-card__body {
@@ -661,6 +641,8 @@
 .gear-up-shop-detail__section {
   display: grid;
   gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hooma-ui-outline);
 }
 
 .gear-up-shop-detail__heading {
@@ -676,6 +658,9 @@
 .gear-up-product-preview p,
 .gear-up-product-preview h3 {
   margin: 0;
+  color: var(--hooma-ui-text);
+  font-size: var(--hooma-ui-card-title);
+  line-height: 1.2;
 }
 
 .gear-up-shop-detail__eyebrow {
@@ -778,11 +763,6 @@
   color: var(--hooma-ui-accent);
 }
 
-.gear-up-shop-detail__section {
-  padding-top: 18px;
-  border-top: 1px solid var(--hooma-ui-outline);
-}
-
 .gear-up-shop-detail__section h2 {
   margin: 0;
   color: var(--hooma-ui-text);
@@ -867,15 +847,6 @@
 .gear-up-product-preview__meta {
   color: var(--hooma-ui-text-meta);
   font-size: var(--hooma-ui-meta);
-}
-
-.gear-up-product-preview h3 {
-  color: var(--hooma-ui-text);
-  font-size: var(--hooma-ui-card-title);
-  line-height: 1.2;
-}
-
-.gear-up-product-preview__meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -905,17 +876,14 @@
 .gear-up-shop-detail__empty-products h3,
 .gear-up-shop-detail__empty-products p {
   margin: 0;
+  color: var(--hooma-ui-text-description);
+  font-size: var(--hooma-ui-body);
+  line-height: 1.5;
 }
 
 .gear-up-shop-detail__empty-products h3 {
   color: var(--hooma-ui-text);
   font-size: var(--hooma-ui-card-title);
-}
-
-.gear-up-shop-detail__empty-products p {
-  color: var(--hooma-ui-text-description);
-  font-size: var(--hooma-ui-body);
-  line-height: 1.5;
 }
 
 .gear-up-shop-detail__empty-products > div {
@@ -947,8 +915,14 @@
 
 .gear-up-product-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--hooma-ui-card-gap);
+}
+
+@media (min-width: 901px) {
+  .gear-up-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .gear-up-product-preview__shop {
@@ -990,17 +964,14 @@
   font-size: var(--hooma-ui-meta);
   font-weight: 800;
   text-decoration: none;
+  width: fit-content;
+  justify-self: center;
+  cursor: pointer;
 }
 
 .gear-up-product-preview__actions a:first-child {
   border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
   color: var(--hooma-ui-accent);
-}
-
-.gear-up-products-pane__load-more {
-  width: fit-content;
-  justify-self: center;
-  cursor: pointer;
 }
 
 .gear-up-product-detail {
@@ -1099,9 +1070,6 @@
 .gear-up-product-detail__description,
 .gear-up-product-detail h1 {
   margin: 0;
-}
-
-.gear-up-product-detail h1 {
   color: var(--hooma-ui-text);
   font-size: var(--hooma-ui-page-title);
   line-height: 1.08;
@@ -1236,10 +1204,6 @@
 }
 
 @media (max-width: 900px) {
-  .gear-up-product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .gear-up-product-detail__layout {
     grid-template-columns: 1fr;
   }
@@ -1257,17 +1221,6 @@
   .gear-up-product-preview__actions {
     grid-template-columns: 1fr;
   }
-}
-
-/* Theme colors for this component’s existing surfaces and states. */
-
-:root[data-theme="light"]
-  .gear-up-page
-  :is(.panel, .gear-up-card, .gear-up-product-card, .gear-up-shop-card, .gear-up-form) {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
 }
 
 /* Owner product management */
