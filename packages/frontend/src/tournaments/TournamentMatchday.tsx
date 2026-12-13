@@ -1,24 +1,42 @@
 import { useMemo } from "react";
+import { TeamMatchCard } from "@hooma/ui";
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
-import { viewerTimeZone } from "./tournament-format";
+import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
 
 /** A bye advances without a played score: it is not a fixture a spectator can attend. */
 function isBye(match: TournamentMatch): boolean {
   return match.winnerEntryId !== null && match.homeScore === null;
 }
 
+type Side = { id: string; name: string; badgeUrl: string | null } | null;
+
 /**
- * The spectator's matchday: scheduled fixtures grouped by the viewer's own local day. Only official facts appear:
- * a played fixture shows its recorded score, and nothing is estimated or shown live.
+ * The spectator's matchday: scheduled fixtures grouped by the viewer's own local day, shown as the shared match
+ * cards. Only official facts appear: a played fixture shows its recorded score, and nothing is estimated or live.
+ * Opening a card goes to the canonical fixture page through `onOpen`, which owns the return state.
  */
-export function TournamentMatchday({ detail }: { detail: TournamentDetail }) {
+export function TournamentMatchday({
+  detail,
+  onOpen,
+}: {
+  detail: TournamentDetail;
+  onOpen: (match: TournamentMatch) => void;
+}) {
   const viewer = viewerTimeZone();
   const zoneSuffix = viewer.known ? "" : " UTC";
-  const names = useMemo(
+  const sides = useMemo(
     () =>
-      new Map(detail.entries.map((entry) => [entry.id, entry.team?.name ?? "Unavailable team"])),
+      new Map(
+        detail.entries.map((entry) => [
+          entry.id,
+          entry.team
+            ? { id: entry.team.id, name: entry.team.name, badgeUrl: entry.team.badgeUrl }
+            : { id: entry.id, name: "Unavailable team", badgeUrl: null },
+        ]),
+      ),
     [detail.entries],
   );
+  const totalRounds = Math.max(1, ...detail.matches.map((match) => match.round));
   const fixtures = detail.matches.filter((match) => !isBye(match));
   const dated = fixtures
     .filter((match) => match.scheduledAt !== null)
@@ -28,7 +46,9 @@ export function TournamentMatchday({ detail }: { detail: TournamentDetail }) {
         a.round - b.round ||
         a.position - b.position,
     );
-  const undated = fixtures.filter((match) => match.scheduledAt === null);
+  const undated = fixtures
+    .filter((match) => match.scheduledAt === null)
+    .sort((a, b) => a.round - b.round || a.position - b.position);
 
   const days = new Map<string, { label: string; matches: TournamentMatch[] }>();
   for (const match of dated) {
@@ -48,8 +68,36 @@ export function TournamentMatchday({ detail }: { detail: TournamentDetail }) {
     days.set(key, day);
   }
 
-  const side = (entryId: string | null) =>
-    entryId ? (names.get(entryId) ?? "Unavailable team") : "To be decided";
+  const side = (entryId: string | null): Side =>
+    entryId
+      ? (sides.get(entryId) ?? { id: entryId, name: "Unavailable team", badgeUrl: null })
+      : null;
+
+  const card = (match: TournamentMatch) => {
+    const played = match.homeScore !== null && match.awayScore !== null;
+    return (
+      <TeamMatchCard
+        key={match.id}
+        eyebrow={`${roundLabel(match.round, totalRounds)} · ${match.position}`}
+        statusLabel={played ? "Final" : match.scheduledAt ? "To play" : "Kick-off not set"}
+        statusTone={played ? "accent" : "neutral"}
+        home={side(match.homeEntryId)}
+        away={side(match.awayEntryId)}
+        openLabel="To be decided"
+        centerLabel={played ? `${match.homeScore}-${match.awayScore}` : "VS"}
+        dateLabel={match.scheduledAt ? formatKickoff(match.scheduledAt) : "Kick-off not set"}
+        venue={match.venueLabel}
+      >
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action"
+          onClick={() => onOpen(match)}
+        >
+          Open fixture
+        </button>
+      </TeamMatchCard>
+    );
+  };
 
   if (fixtures.length === 0) {
     return <p className="muted">Fixtures appear here once the organizer starts the tournament.</p>;
@@ -60,36 +108,13 @@ export function TournamentMatchday({ detail }: { detail: TournamentDetail }) {
       {[...days.entries()].map(([key, day]) => (
         <section key={key} aria-label={day.label}>
           <h3>{day.label}</h3>
-          <ul className="tournaments-history">
-            {day.matches.map((match) => {
-              const played = match.homeScore !== null && match.awayScore !== null;
-              return (
-                <li key={match.id}>
-                  <strong>
-                    {new Intl.DateTimeFormat(undefined, {
-                      timeZone: viewer.zone,
-                      hour: "numeric",
-                      minute: "2-digit",
-                    }).format(new Date(match.scheduledAt!))}
-                    {zoneSuffix} · {side(match.homeEntryId)} vs {side(match.awayEntryId)}
-                  </strong>
-                  <span>
-                    {played ? `Final ${match.homeScore}–${match.awayScore}` : "To play"}
-                    {match.venueLabel ? ` · ${match.venueLabel}` : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          {day.matches.map(card)}
         </section>
       ))}
       {undated.length > 0 ? (
         <section aria-label="Kick-off not set">
           <h3>Kick-off not set</h3>
-          <p className="muted">
-            {undated.length} {undated.length === 1 ? "fixture has" : "fixtures have"} no kick-off
-            yet.
-          </p>
+          {undated.map(card)}
         </section>
       ) : null}
     </div>

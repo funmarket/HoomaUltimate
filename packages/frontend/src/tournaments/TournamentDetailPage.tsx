@@ -293,7 +293,16 @@ function TournamentDetail({
             onOpenFixture={openFixture}
           />
         ) : activeTab === "matchday" ? (
-          <TournamentMatchday detail={detail} />
+          <TournamentMatchday
+            detail={detail}
+            onOpen={(match) =>
+              openFixture({
+                to: `${detailHref}/matches/${encodeURIComponent(match.id)}`,
+                returnTo: detailHref,
+                returnState: { tab: "matchday", scrollY: window.scrollY },
+              })
+            }
+          />
         ) : activeTab === "fixtures" ? (
           rounds.length === 0 ? (
             <p className="muted">Fixtures are created when the organizer starts the tournament.</p>

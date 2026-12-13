@@ -74,7 +74,9 @@ const detail = {
 
 function render(zone: string): string {
   process.env.TZ = zone;
-  return renderToStaticMarkup(React.createElement(TournamentMatchday, { detail }));
+  return renderToStaticMarkup(
+    React.createElement(TournamentMatchday, { detail, onOpen: () => {} }),
+  );
 }
 
 test("the same fixture reads at each viewer's own local clock and day", () => {
@@ -89,8 +91,35 @@ test("the same fixture reads at each viewer's own local clock and day", () => {
 
 test("only official facts are listed: played scores appear, byes do not", () => {
   const markup = render("UTC");
-  assert.match(markup, /Final 2–1/, "a played fixture shows its recorded score");
+  assert.match(markup, />Final</, "a played fixture is marked Final");
+  assert.match(markup, />2-1</, "a played fixture shows its recorded score");
   assert.match(markup, /Pitch 3/, "the venue is shown when one is set");
-  assert.equal((markup.match(/vs/g) ?? []).length, 2, "exactly the two real fixtures are listed");
+  assert.equal(
+    (markup.match(/class="team-match-card"/g) ?? []).length,
+    2,
+    "exactly the two real fixtures are listed as match cards",
+  );
+  assert.equal((markup.match(/Open fixture/g) ?? []).length, 2, "each card opens its fixture");
   delete process.env.TZ;
+});
+
+test("an undated fixture is listed as a card, not only counted", () => {
+  const withUndated = {
+    ...detail,
+    matches: [
+      ...detail.matches,
+      match({ id: "later", round: 2, position: 2, homeEntryId: "a", awayEntryId: "b" }),
+    ],
+  } as unknown as TournamentDetail;
+  const markup = renderToStaticMarkup(
+    React.createElement(TournamentMatchday, { detail: withUndated, onOpen: () => {} }),
+  );
+  assert.match(markup, /aria-label="Kick-off not set"/, "the undated section is present");
+  assert.equal(
+    (markup.match(/class="team-match-card"/g) ?? []).length,
+    3,
+    "the undated fixture is rendered as its own card with both teams",
+  );
+  assert.match(markup, /Atlas/);
+  assert.match(markup, /Harbour/);
 });
