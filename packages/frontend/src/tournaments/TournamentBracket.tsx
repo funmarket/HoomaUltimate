@@ -271,7 +271,7 @@ export function RoundCard({
         kind === "bye"
           ? "No match is played"
           : match.scheduledAt
-            ? formatKickoff(match.scheduledAt, detail.timezone)
+            ? formatKickoff(match.scheduledAt)
             : "Kick-off not set"
       }
       venue={match.venueLabel}
