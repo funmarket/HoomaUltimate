@@ -1,0 +1,182 @@
+import { z } from "zod";
+
+// Referee Board contracts. The owning fixture (TournamentMatch) keeps identity and result authority; these
+// schemas describe officiating commands and the authoritative state a viewer is allowed to read.
+
+const id = z.string().min(1).max(64);
+const revision = z.number().int().min(0);
+const commandKey = z.string().trim().min(8).max(64);
+
+export const officiatingPhaseSchema = z.enum([
+  "READY",
+  "FIRST_HALF",
+  "HALF_TIME",
+  "SECOND_HALF",
+  "FULL_TIME",
+]);
+export const officiatingSideSchema = z.enum(["HOME", "AWAY"]);
+export const officiatingEventKindSchema = z.enum(["GOAL", "FOUL", "CARD", "SUB"]);
+export const officiatingCardKindSchema = z.enum(["WARNING", "YELLOW", "RED"]);
+export const officiatingAssignmentStatusSchema = z.enum([
+  "PENDING",
+  "ACTIVE",
+  "DECLINED",
+  "REVOKED",
+]);
+
+/** Organizer switch before kickoff. Disabling removes any open appointment and leaves manual results untouched. */
+export const officiatingActivationSchema = z
+  .object({ enabled: z.boolean(), expectedRevision: revision })
+  .strict();
+
+/** The organizer officiates the game themself, or appoints an existing HOOMA user (acceptance is required). */
+export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("SELF"), expectedRevision: revision }).strict(),
+  z.object({ mode: z.literal("APPOINT"), officialUserId: id, expectedRevision: revision }).strict(),
+]);
+
+export const officiatingResponseSchema = z
+  .object({ decision: z.enum(["ACCEPT", "DECLINE"]), expectedRevision: revision })
+  .strict();
+
+export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
+
+/** Period and whistle commands. Full time never happens automatically; the official sends it. */
+export const officiatingPeriodSchema = z
+  .object({
+    command: z.enum(["KICKOFF", "END_FIRST_PERIOD", "START_SECOND_HALF", "FULL_TIME"]),
+    expectedRevision: revision,
+  })
+  .strict();
+
+export const officiatingStoppageSchema = z
+  .object({ command: z.enum(["START", "END"]), expectedRevision: revision })
+  .strict();
+
+/** The official's announced minimum added time for the current half, in whole minutes. */
+export const officiatingAddedTimeSchema = z
+  .object({ minutes: z.number().int().min(0).max(30), expectedRevision: revision })
+  .strict();
+
+const eventBase = {
+  commandKey,
+  expectedRevision: revision,
+};
+
+export const officiatingEventSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      ...eventBase,
+      kind: z.literal("GOAL"),
+      side: officiatingSideSchema,
+      /** Null when the scorer is unknown; attribution is never invented. */
+      playerUserId: id.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      ...eventBase,
+      kind: z.literal("FOUL"),
+      side: officiatingSideSchema,
+      playerUserId: id.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      ...eventBase,
+      kind: z.literal("CARD"),
+      side: officiatingSideSchema,
+      cardKind: officiatingCardKindSchema,
+      playerUserId: id.nullable(),
+      /** The FOUL event this card belongs to, so one foul counts once. */
+      foulEventId: id.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      ...eventBase,
+      kind: z.literal("SUB"),
+      side: officiatingSideSchema,
+      playerUserId: id,
+      incomingUserId: id,
+    })
+    .strict()
+    .refine((value) => value.playerUserId !== value.incomingUserId, {
+      message: "The outgoing and incoming player must differ",
+      path: ["incomingUserId"],
+    }),
+]);
+
+export const officiatingTimelineEventSchema = z.object({
+  id: z.string(),
+  kind: officiatingEventKindSchema,
+  side: officiatingSideSchema.nullable(),
+  cardKind: officiatingCardKindSchema.nullable(),
+  periodNumber: z.number().int().min(1).max(2),
+  clockSeconds: z.number().int().min(0),
+  revision: z.number().int().min(1),
+  playerName: z.string().nullable(),
+  incomingName: z.string().nullable(),
+  foulEventId: z.string().nullable(),
+  recordedAt: z.string().datetime(),
+});
+
+export const officiatingViewerRoleSchema = z.enum([
+  "ORGANIZER",
+  "OFFICIAL",
+  "PENDING_OFFICIAL",
+  "VIEWER",
+]);
+
+export const officiatingStateSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  tournamentStatus: z.enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
+  fixture: z.object({
+    home: z.object({ name: z.string().nullable(), entryId: z.string().nullable() }),
+    away: z.object({ name: z.string().nullable(), entryId: z.string().nullable() }),
+    scheduledAt: z.string().datetime().nullable(),
+    venueLabel: z.string().nullable(),
+    completed: z.boolean(),
+  }),
+  enabled: z.boolean(),
+  phase: officiatingPhaseSchema,
+  periodNumber: z.number().int().min(1).max(2),
+  /** The server anchor. The client interpolates the displayed clock from these values, not from a timer. */
+  clockSeconds: z.number().int().min(0),
+  clockRunning: z.boolean(),
+  clockAnchorAt: z.string().datetime().nullable(),
+  kickedOffAt: z.string().datetime().nullable(),
+  stoppage: z
+    .object({ startedAt: z.string().datetime(), accumulatedSeconds: z.number().int().min(0) })
+    .nullable(),
+  announcedAddedMinutes: z.number().int().min(0),
+  score: z.object({ home: z.number().int().min(0), away: z.number().int().min(0) }),
+  revision: revision,
+  assignment: z
+    .object({
+      id: z.string(),
+      status: officiatingAssignmentStatusSchema,
+      officialUserId: z.string(),
+      officialName: z.string().nullable(),
+    })
+    .nullable(),
+  viewer: z.object({
+    role: officiatingViewerRoleSchema,
+    canControl: z.boolean(),
+    canManage: z.boolean(),
+  }),
+  timeline: z.array(officiatingTimelineEventSchema),
+});
+
+export type OfficiatingPhase = z.infer<typeof officiatingPhaseSchema>;
+export type OfficiatingActivation = z.infer<typeof officiatingActivationSchema>;
+export type OfficiatingAppointment = z.infer<typeof officiatingAppointmentSchema>;
+export type OfficiatingResponse = z.infer<typeof officiatingResponseSchema>;
+export type OfficiatingRevoke = z.infer<typeof officiatingRevokeSchema>;
+export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
+export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
+export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;
+export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
+export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
+export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;

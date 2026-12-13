@@ -26,6 +26,10 @@ import {
   TournamentError,
   type TournamentErrorCode,
 } from "../../modules/tournaments/domain/tournament-error.js";
+import {
+  OfficiatingError,
+  type OfficiatingErrorCode,
+} from "../../modules/officiating/domain/officiating-error.js";
 import { GearUpError, type GearUpErrorCode } from "../../modules/gear-up/domain/gear-up-error.js";
 import {
   PlaceMediaError,
@@ -129,6 +133,21 @@ const ATHLETES_STATUS: Record<AthletesErrorCode, number> = {
   ATHLETES_CALENDAR_MEDIA_STORAGE_NOT_CONFIGURED: 503,
   ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED: 503,
   ATHLETES_CALENDAR_MEDIA_UNAVAILABLE: 503,
+};
+
+const OFFICIATING_STATUS: Record<OfficiatingErrorCode, number> = {
+  OFFICIATING_FIXTURE_NOT_FOUND: 404,
+  OFFICIATING_OFFICIAL_NOT_FOUND: 404,
+  OFFICIATING_FORBIDDEN: 403,
+  OFFICIATING_NOT_ENABLED: 409,
+  OFFICIATING_NOT_READY: 409,
+  OFFICIATING_REVISION_CONFLICT: 409,
+  OFFICIATING_INVALID_TRANSITION: 409,
+  OFFICIATING_STOPPAGE_CONFLICT: 409,
+  OFFICIATING_EVENT_NOT_ALLOWED: 409,
+  OFFICIATING_PARTICIPANT_INVALID: 422,
+  OFFICIATING_ASSIGNMENT_CONFLICT: 409,
+  OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE: 409,
 };
 
 const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
@@ -316,6 +335,12 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   if (error instanceof AthletesError) {
     response
       .status(ATHLETES_STATUS[error.code])
+      .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof OfficiatingError) {
+    response
+      .status(OFFICIATING_STATUS[error.code])
       .json({ error: { code: error.code, message: error.message } });
     return;
   }

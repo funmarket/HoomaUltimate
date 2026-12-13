@@ -83,6 +83,8 @@ model TournamentMatch {
   away          TournamentEntry?                @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
   winner        TournamentEntry?                @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
   revisions     TournamentMatchResultRevision[]
+  // Referee Board state for this fixture (officiating.prisma). The fixture and result stay owned here.
+  officiating   OfficiatingMatch?
 
   @@unique([tournamentId, round, position])
 }

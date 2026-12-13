@@ -124,6 +124,10 @@
       "types": "./src/tournaments.ts",
       "default": "./dist/tournaments.js"
     },
+    "./officiating": {
+      "types": "./src/officiating.ts",
+      "default": "./dist/officiating.js"
+    },
     "./rides": {
       "types": "./src/rides.ts",
       "default": "./dist/rides.js"
