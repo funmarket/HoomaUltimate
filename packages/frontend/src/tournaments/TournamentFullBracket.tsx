@@ -106,7 +106,11 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
   const [fitted, setFitted] = useState(false);
   const [overview, setOverview] = useState<number>(BRACKET_SCALE.min);
   const restored = useRef(false);
-  const layout = useMemo(() => (detail ? bracketLayout(detail.matches) : null), [detail]);
+  // No fixtures yet (registration): there is no diagram to draw, so the page shows the registration status.
+  const layout = useMemo(
+    () => (detail && detail.matches.length > 0 ? bracketLayout(detail.matches) : null),
+    [detail],
+  );
 
   // The round the viewer had open: from the navigation that opened this view, else from memory, else the
   // round that needs attention, as on the tournament page.
@@ -380,7 +384,15 @@ function BracketNode({
         : kind === "bye"
           ? ""
           : "–";
-    return { side, entry, name, placeholder: text.placeholder, score };
+    // Shootout score (the regulation score stays separate), and the canonical winner of this match.
+    const pens =
+      kind === "played" && match.homePenalties !== null && match.awayPenalties !== null
+        ? side === "home"
+          ? match.homePenalties
+          : match.awayPenalties
+        : null;
+    const won = entryId !== null && match.winnerEntryId === entryId;
+    return { side, entry, name, placeholder: text.placeholder, score, pens, won };
   });
   const label = rows.map((row) => row.name ?? row.placeholder).join(" vs ");
   return (
@@ -398,7 +410,10 @@ function BracketNode({
     >
       <span className="tournament-node__status">{status.label}</span>
       {rows.map((row) => (
-        <span key={row.side} className="tournament-node__side">
+        <span
+          key={row.side}
+          className={row.won ? "tournament-node__side is-winner" : "tournament-node__side"}
+        >
           {row.entry ? (
             <TeamBadge
               name={row.name ?? ""}
@@ -416,7 +431,12 @@ function BracketNode({
           <span className={row.name ? "tournament-node__name" : "tournament-node__name is-open"}>
             {row.name ?? row.placeholder}
           </span>
-          <b className="tournament-node__score">{row.score}</b>
+          <b className="tournament-node__score">
+            {row.score}
+            {row.pens !== null ? (
+              <small className="tournament-node__pens"> ({row.pens})</small>
+            ) : null}
+          </b>
         </span>
       ))}
     </Link>

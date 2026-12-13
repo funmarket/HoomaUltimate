@@ -699,3 +699,12 @@
   align-items: center;
   min-height: 48px;
 }
+.tournament-node__pens {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--teams-muted);
+}
+.tournament-node__side.is-winner .tournament-node__name,
+.tournament-node__side.is-winner .tournament-node__score {
+  color: var(--teams-accent);
+}
