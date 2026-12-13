@@ -13,6 +13,7 @@ import {
 } from "../referee/RefereeRoomCard";
 import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
+import { useIdentityScope } from "../identity-scope";
 import { useRefereeBoard, type BoardCommandOutcome } from "./use-referee-board";
 import "./referee-board-panel.css";
 
@@ -20,8 +21,6 @@ export interface RefereeBoardPanelProps {
   readonly api: RefereeBoardApi;
   readonly tournamentId: string;
   readonly matchId: string;
-  /** Identifies the signed-in viewer; a change discards every pending selection and command key. */
-  readonly scopeKey?: string;
 }
 
 const MATCH_STATE: Record<OfficiatingPhase, RefereeMatchState> = {
@@ -43,14 +42,10 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
-export function RefereeBoardPanel({
-  api,
-  tournamentId,
-  matchId,
-  scopeKey = "",
-}: RefereeBoardPanelProps) {
-  const contextKey = `${scopeKey}|${tournamentId}|${matchId}`;
-  const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId, scopeKey);
+export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPanelProps) {
+  const account = useIdentityScope();
+  const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
+  const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [outgoing, setOutgoing] = useState<string | null>(null);
@@ -58,6 +53,8 @@ export function RefereeBoardPanel({
   const [addedOpen, setAddedOpen] = useState(false);
   const [addedMinutes, setAddedMinutes] = useState("1");
   const [periodOpen, setPeriodOpen] = useState(false);
+  // The command key of the last command this viewer sent; the receipt is read back from the server timeline by key.
+  const [receiptKey, setReceiptKey] = useState<string | null>(null);
   // The pending event whose command key is reused until the server confirms or refuses it. It belongs to one context.
   const pendingEvent = useRef<{ context: string; key: string; signature: string } | null>(null);
 
@@ -70,6 +67,7 @@ export function RefereeBoardPanel({
     setCardKind("YELLOW");
     setAddedOpen(false);
     setPeriodOpen(false);
+    setReceiptKey(null);
   }, [contextKey]);
 
   // The clock is the server's reading plus the time since that reading was received: no API call per second.
@@ -85,6 +83,8 @@ export function RefereeBoardPanel({
   const liveExtra = Math.max(0, Math.floor((nowMs - receivedAt) / 1000));
   const model = useMemo(() => (state ? toCardModel(state, liveExtra) : null), [state, liveExtra]);
 
+  // Signed out: no account-private Board state is requested or shown.
+  if (account === null) return null;
   if (!state || !model) {
     return (
       <section className="referee-board-panel" aria-live="polite">
@@ -124,11 +124,24 @@ export function RefereeBoardPanel({
   const sideLineup: OfficiatingSideLineup = state.lineup[sheetSide === "HOME" ? "home" : "away"];
   const onField = sideLineup.players.filter((player) => player.onField);
   const bench = sideLineup.players.filter((player) => !player.onField);
+  // A yellow or red card links to one foul on the same side that has no card yet, against the foul's player.
+  const carded = new Set(
+    state.timeline.filter((e) => e.kind === "CARD" && e.foulEventId).map((e) => e.foulEventId),
+  );
+  const linkableFouls = state.timeline.filter(
+    (e) =>
+      e.kind === "FOUL" && e.side === sheetSide && e.playerUserId !== null && !carded.has(e.id),
+  );
+  // The receipt is the stored event the server returned for this viewer's last command, found by its command key.
+  const receipt = receiptKey
+    ? (state.timeline.find((e) => e.commandKey === receiptKey) ?? null)
+    : null;
 
   const recordWithKey = (input: {
     kind: RefereeEventKind;
     playerUserId: string | null;
     incomingUserId?: string | null;
+    foulEventId?: string | null;
   }) => {
     // A retry of the same event (same content) reuses its command key, so an ambiguous network failure cannot record
     // it twice. The key is released only when the server confirms the event, so the next identical action is new.
@@ -138,11 +151,13 @@ export function RefereeBoardPanel({
       cardKind,
       input.playerUserId,
       input.incomingUserId ?? null,
+      input.foulEventId ?? null,
     ]);
     const pending = pendingEvent.current;
     const reusable = pending && pending.context === contextKey && pending.signature === signature;
     const commandKey = reusable ? pending.key : `ref-${crypto.randomUUID()}`;
     pendingEvent.current = { context: contextKey, key: commandKey, signature };
+    setReceiptKey(commandKey);
     return run(
       (expectedRevision) =>
         api.recordEvent(tournamentId, matchId, {
@@ -157,7 +172,10 @@ export function RefereeBoardPanel({
       },
     ).then((outcome) => {
       // A refusal releases the key, so the next action is a new event. An unknown outcome keeps the key for the retry.
-      if (outcome === "refused") pendingEvent.current = null;
+      if (outcome === "refused") {
+        pendingEvent.current = null;
+        setReceiptKey(null);
+      }
       return outcome;
     });
   };
@@ -240,6 +258,16 @@ export function RefereeBoardPanel({
             Decline
           </button>
         </div>
+      ) : null}
+
+      {receiptKey ? (
+        <p className="referee-board-panel__status" role="status">
+          {receipt
+            ? `Recorded: ${receipt.kind.toLowerCase()}${receipt.playerName ? ` ${receipt.playerName}` : ""} at ${Math.floor(receipt.clockSeconds / 60)}′, revision ${receipt.revision}.`
+            : busy
+              ? "Recording…"
+              : "Not confirmed by the server yet. Choose the same event again to retry it."}
+        </p>
       ) : null}
 
       <RefereeRoomCard
@@ -432,37 +460,69 @@ export function RefereeBoardPanel({
           {sheet === "SUB" && !outgoing ? (
             <p className="referee-board-panel__status">Choose the player coming off.</p>
           ) : null}
-          <ul className="referee-board-panel__players">
-            {(sheet === "SUB" && !outgoing
-              ? onField
-              : sheet === "SUB"
-                ? bench
-                : sideLineup.players
-            ).map((player) => (
-              <li key={player.userId}>
-                <button
-                  type="button"
-                  className="referee-board-panel__action"
-                  disabled={busy}
-                  onClick={() => {
-                    if (sheet === "SUB") {
-                      if (!outgoing) setOutgoing(player.userId);
-                      else
+          {sheet === "CARD" && cardKind !== "WARNING" ? (
+            <div className="referee-board-panel__fouls" role="group" aria-label="Linked foul">
+              {linkableFouls.length === 0 ? (
+                <p className="referee-board-panel__status">
+                  No unlinked foul on this side. Record the foul first, then the card.
+                </p>
+              ) : (
+                <p className="referee-board-panel__status">Choose the foul this card belongs to.</p>
+              )}
+              <ul className="referee-board-panel__players">
+                {linkableFouls.map((foul) => (
+                  <li key={foul.id}>
+                    <button
+                      type="button"
+                      className="referee-board-panel__action"
+                      disabled={busy}
+                      onClick={() =>
                         void recordWithKey({
-                          kind: "SUB",
-                          playerUserId: outgoing,
-                          incomingUserId: player.userId,
-                        });
-                    } else {
-                      void recordWithKey({ kind: sheet, playerUserId: player.userId });
-                    }
-                  }}
-                >
-                  {player.name ?? "Player"}
-                </button>
-              </li>
-            ))}
-          </ul>
+                          kind: "CARD",
+                          playerUserId: foul.playerUserId,
+                          foulEventId: foul.id,
+                        })
+                      }
+                    >
+                      {`${foul.playerName ?? "Player"} · ${foul.periodNumber === 1 ? "1st" : "2nd"} half ${Math.floor(foul.clockSeconds / 60)}′`}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <ul className="referee-board-panel__players">
+              {(sheet === "SUB" && !outgoing
+                ? onField
+                : sheet === "SUB"
+                  ? bench
+                  : sideLineup.players
+              ).map((player) => (
+                <li key={player.userId}>
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() => {
+                      if (sheet === "SUB") {
+                        if (!outgoing) setOutgoing(player.userId);
+                        else
+                          void recordWithKey({
+                            kind: "SUB",
+                            playerUserId: outgoing,
+                            incomingUserId: player.userId,
+                          });
+                      } else {
+                        void recordWithKey({ kind: sheet, playerUserId: player.userId });
+                      }
+                    }}
+                  >
+                    {player.name ?? "Player"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <button
             type="button"
             className="referee-board-panel__action"
@@ -486,7 +546,12 @@ export function RefereeBoardPanel({
 }
 
 function eventPayload(
-  input: { kind: RefereeEventKind; playerUserId: string | null; incomingUserId?: string | null },
+  input: {
+    kind: RefereeEventKind;
+    playerUserId: string | null;
+    incomingUserId?: string | null;
+    foulEventId?: string | null;
+  },
   side: "HOME" | "AWAY",
   cardKind: CardKind,
 ) {
@@ -504,7 +569,7 @@ function eventPayload(
       side,
       cardKind,
       playerUserId: input.playerUserId,
-      foulEventId: null,
+      foulEventId: input.foulEventId ?? null,
     };
   }
   return { kind: input.kind, side, playerUserId: input.playerUserId };

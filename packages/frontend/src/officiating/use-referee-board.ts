@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OfficiatingState } from "@hooma/contracts/officiating";
 import { HoomaApiError } from "../http";
+import { useIdentityScope } from "../identity-scope";
 import type { RefereeBoardApi } from "./api";
 
 /**
@@ -14,13 +15,11 @@ export type BoardCommandOutcome = "applied" | "refused" | "ambiguous" | "stale";
  * The Board's server state for one fixture and one viewer scope. Responses are applied only while they still belong
  * to the current fixture and scope, and never replace a newer revision with an older one.
  */
-export function useRefereeBoard(
-  api: RefereeBoardApi,
-  tournamentId: string,
-  matchId: string,
-  scopeKey: string,
-) {
-  const contextKey = `${scopeKey}|${tournamentId}|${matchId}`;
+export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matchId: string) {
+  // The canonical signed-in account (provided by the application shell). A change of account discards the
+  // previous account's Board state, even when the fixture is the same.
+  const account = useIdentityScope();
+  const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const [state, setState] = useState<OfficiatingState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

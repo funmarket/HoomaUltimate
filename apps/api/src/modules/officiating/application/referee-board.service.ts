@@ -517,6 +517,9 @@ export class RefereeBoardService {
         revision: event.revision,
         playerName: event.playerUserId ? (names.get(event.playerUserId) ?? null) : null,
         incomingName: event.incomingUserId ? (names.get(event.incomingUserId) ?? null) : null,
+        playerUserId: privileged ? event.playerUserId : null,
+        incomingUserId: privileged ? event.incomingUserId : null,
+        commandKey: privileged ? event.commandKey : null,
         foulEventId: privileged ? event.foulEventId : null,
         recordedAt: event.recordedAt.toISOString(),
       }));

@@ -117,6 +117,10 @@ export const officiatingTimelineEventSchema = z.object({
   revision: z.number().int().min(1),
   playerName: z.string().nullable(),
   incomingName: z.string().nullable(),
+  /** Canonical identities and the command key are shown to privileged viewers only (null otherwise). */
+  playerUserId: z.string().nullable(),
+  incomingUserId: z.string().nullable(),
+  commandKey: z.string().nullable(),
   foulEventId: z.string().nullable(),
   recordedAt: z.string().datetime(),
 });

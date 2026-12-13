@@ -473,6 +473,18 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     assert.deepEqual(viewer.score, { home: 1, away: 0 });
     assert.ok(viewer.timeline.every((event) => event.kind === "GOAL" || event.kind === "SUB"));
     assert.ok(viewer.timeline.every((event) => event.foulEventId === null));
+    assert.ok(
+      viewer.timeline.every((event) => event.playerUserId === null && event.commandKey === null),
+      "a viewer sees no canonical player identity or command key",
+    );
+    const official = await service.state(f.official.id, t, m);
+    const goalRow = official.timeline.find((event) => event.kind === "GOAL");
+    assert.equal(goalRow?.playerUserId, f.players.home1.id, "an official sees the scorer identity");
+    assert.equal(
+      goalRow?.commandKey,
+      "goal-home-000001",
+      "an official sees the command key for receipts",
+    );
 
     // Provisional score comes from goals only; nothing has been written to the fixture row.
     assert.deepEqual(state.score, { home: 1, away: 0 });
