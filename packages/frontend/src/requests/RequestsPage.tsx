@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
 import { DonationIcon, PlusIcon } from "../help/HelpIcons";
 import { createRequestsApi, type RequestsListQuery } from "./api";
@@ -17,6 +18,16 @@ export type RequestsPageTab = "requests" | "donations";
  * their own focused units; the backend stays authoritative for visibility.
  */
 export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPageTab }) {
+  const identity = useIdentityScope();
+  return (
+    <RequestsPageContent
+      key={identity === undefined ? "unscoped" : identity === null ? "guest" : `user:${identity}`}
+      tab={tab}
+    />
+  );
+}
+
+function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPageTab }) {
   const { api, transport, protectedError } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [items, setItems] = useState<HelpRequest[]>([]);
@@ -30,6 +41,7 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
   const [loading, setLoading] = useState(tab === "requests");
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const listGeneration = useRef(0);
 
   const effectiveFilters = useMemo<RequestsListQuery>(
     () => ({
@@ -106,7 +118,9 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
   useEffect(() => {
     if (tab !== "requests" || memberViewer === null) return;
     let active = true;
+    listGeneration.current += 1;
     setLoading(true);
+    setLoadingMore(false);
     setError("");
     setNextCursor(null);
     void (async () => {
@@ -126,11 +140,13 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
     })();
     return () => {
       active = false;
+      listGeneration.current += 1;
     };
   }, [effectiveFilters, memberViewer, protectedError, requestsApi, tab]);
 
   async function loadMore() {
     if (!nextCursor || memberViewer === null || loadingMore) return;
+    const generation = listGeneration.current;
     setLoadingMore(true);
     setError("");
     try {
@@ -138,15 +154,17 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
       const result = memberViewer
         ? await requestsApi.memberList(input)
         : await requestsApi.publicList(input);
+      if (generation !== listGeneration.current) return;
       setItems((current) => [
         ...current,
         ...result.items.filter((item) => !current.some((existing) => existing.id === item.id)),
       ]);
       setNextCursor(result.nextCursor);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load more Requests"));
+      if (generation === listGeneration.current)
+        setError(protectedError(reason, "Unable to load more Requests"));
     } finally {
-      setLoadingMore(false);
+      if (generation === listGeneration.current) setLoadingMore(false);
     }
   }
 
@@ -207,7 +225,12 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
         <>
           {taxonomy ? (
             <div className="hooma-lane--content">
-              <RequestTaxonomyFilters taxonomy={taxonomy} value={filters} onChange={setFilters} />
+              <RequestTaxonomyFilters
+                taxonomy={taxonomy}
+                value={filters}
+                onChange={setFilters}
+                collapsible
+              />
             </div>
           ) : null}
           <div className="hooma-lane--content">

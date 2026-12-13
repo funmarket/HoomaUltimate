@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import {
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
@@ -43,6 +44,7 @@ export function GearUpShopCard({
   readonly onSelectSport?: (sport: AthletesSport) => void;
   readonly onSelectCategory?: (category: GearUpProductCategory) => void;
 }) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   const distance = distanceLabel(from, shop.place);
   const tags = [
     ...shop.sports.map((sport) => ({
@@ -60,18 +62,24 @@ export function GearUpShopCard({
   return (
     <article className="gear-up-shop-card">
       <div className="gear-up-shop-card__media">
-        {shop.place.imageUrl ? (
-          <img src={shop.place.imageUrl} alt="" loading="lazy" decoding="async" />
+        {shop.place.imageUrl && shop.place.imageUrl !== failedImage ? (
+          <img
+            src={shop.place.imageUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedImage(shop.place.imageUrl)}
+          />
         ) : (
           <span className="gear-up-shop-card__placeholder">HOOMA</span>
         )}
       </div>
 
       <div className="gear-up-shop-card__body">
-        <p className="gear-up-shop-card__eyebrow">{offerLabel(shop)}</p>
         <h2 className="gear-up-shop-card__title">
           <a href={`/athletes/gear-up/shops/${shop.place.id}`}>{shop.place.name}</a>
         </h2>
+        <p className="gear-up-shop-card__eyebrow">{offerLabel(shop)}</p>
         <p className="gear-up-shop-card__location">
           <PinIcon size={14} />
           <span>{locationLabel(shop)}</span>

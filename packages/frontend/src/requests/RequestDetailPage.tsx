@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { HelpRequest, HelpRequestResponse } from "@hooma/contracts/requests";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { HoomaApiError } from "../http";
 import { ChevronRightIcon } from "../help/HelpIcons";
 import { createRequestsApi } from "./api";
@@ -56,6 +57,16 @@ function canManage(me: MeResponse | null, item: HelpRequest | null): boolean {
 }
 
 export function RequestDetailPage({ requestId }: { readonly requestId: string }) {
+  const identity = useIdentityScope();
+  return (
+    <RequestDetailPageContent
+      key={identity === undefined ? "unscoped" : identity === null ? "guest" : `user:${identity}`}
+      requestId={requestId}
+    />
+  );
+}
+
+function RequestDetailPageContent({ requestId }: { readonly requestId: string }) {
   const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [me, setMe] = useState<MeResponse | null>(null);
