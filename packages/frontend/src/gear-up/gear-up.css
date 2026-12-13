@@ -121,23 +121,25 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  border-bottom: 1px solid var(--hooma-ui-outline);
 }
 
 .gear-up-discovery-mode__option {
   min-height: var(--hooma-ui-control-min-height);
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  color: var(--hooma-field-ink);
-  background: var(--hooma-field-fill);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--hooma-ui-text-meta);
+  background: transparent;
   font: inherit;
   font-size: var(--hooma-ui-body);
   font-weight: 800;
 }
 
 .gear-up-discovery-mode__option.is-active {
-  border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
-  color: var(--hooma-ui-text-on-accent-surface);
-  background: color-mix(in srgb, var(--hooma-ui-accent) 6%, var(--hooma-ui-surface));
+  border-bottom-color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-accent);
+  background: transparent;
 }
 
 .gear-up-discovery-mode__option:disabled {
@@ -1168,8 +1170,8 @@ a.gear-up-chip {
 .gear-up-product-card__title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--hooma-ui-meta);
-  font-weight: 600;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   line-height: 1.3;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1233,7 +1235,7 @@ a.gear-up-chip {
   margin: 0;
   overflow: hidden;
   color: var(--hooma-ui-accent);
-  font-size: var(--hooma-ui-body);
+  font-size: var(--hooma-ui-card-title);
   font-weight: 800;
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -82,7 +82,7 @@ export function GearUpFilters({
   const panelId = useId();
   const categories = categoriesForOffer(value.offer);
   const advancedCount =
-    (value.source ? 1 : 0) +
+    (mode === "stores" && value.source ? 1 : 0) +
     (value.city ? 1 : 0) +
     (value.houma ? 1 : 0) +
     (value.category ? 1 : 0) +
