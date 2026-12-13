@@ -6,7 +6,7 @@ import type {
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { instantToZonedInput } from "../time/zoned-wall-time";
-import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
+import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
@@ -101,6 +101,7 @@ function ResultForm({
   match,
   home,
   away,
+  league,
   correcting,
   busy,
   error,
@@ -109,6 +110,8 @@ function ResultForm({
   match: TournamentMatch;
   home: Side;
   away: Side;
+  /** A league has no shootout: a level score is a confirmed draw with no winner. */
+  league: boolean;
   correcting: boolean;
   busy: boolean;
   error: string;
@@ -120,22 +123,24 @@ function ResultForm({
   const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
   const [reason, setReason] = useState("");
   const level = homeScore === awayScore && homeScore !== "";
+  // Penalties exist only in a knockout; a league draw is recorded as a level score.
+  const shootout = level && !league;
   const penaltiesValid =
-    !level || (homePens !== "" && awayPens !== "" && Number(homePens) !== Number(awayPens));
+    !shootout || (homePens !== "" && awayPens !== "" && Number(homePens) !== Number(awayPens));
   const changed =
     Number(homeScore) !== match.homeScore ||
     Number(awayScore) !== match.awayScore ||
-    (level &&
+    (shootout &&
       (Number(homePens) !== match.homePenalties || Number(awayPens) !== match.awayPenalties)) ||
-    (!level && match.homePenalties !== null);
+    (!shootout && match.homePenalties !== null);
   function submit(event: FormEvent) {
     event.preventDefault();
     void onSave(
       [
         Number(homeScore),
         Number(awayScore),
-        level ? Number(homePens) : null,
-        level ? Number(awayPens) : null,
+        shootout ? Number(homePens) : null,
+        shootout ? Number(awayPens) : null,
       ],
       correcting ? reason.trim() : null,
     );
@@ -146,7 +151,7 @@ function ResultForm({
         <NumberField label={home?.name ?? ""} value={homeScore} onChange={setHomeScore} />
         <NumberField label={away?.name ?? ""} value={awayScore} onChange={setAwayScore} />
       </div>
-      {level ? (
+      {shootout ? (
         <div className="tournaments-scores">
           <NumberField
             label={`${home?.name ?? ""} penalties`}
@@ -299,7 +304,7 @@ export function TournamentFixture({
 
   return (
     <TeamMatchCard
-      eyebrow={`${roundLabel(match.round, totalRounds)} · ${match.position}`}
+      eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
       statusLabel={status.label}
       statusTone={status.tone}
       home={home}
@@ -360,6 +365,7 @@ export function TournamentFixture({
           match={match}
           home={home}
           away={away}
+          league={tournament.competition === "LEAGUE"}
           correcting={canCorrect}
           busy={busy}
           error={error}

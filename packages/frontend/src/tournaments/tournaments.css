@@ -839,3 +839,54 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.tournaments-standings__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.tournaments-standings__row details {
+  border: 1px solid var(--teams-outline, currentColor);
+  border-radius: 12px;
+  padding: 0 12px;
+}
+.tournaments-standings__row summary {
+  display: grid;
+  grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+.tournaments-standings__rank {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.tournaments-standings__crest {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.tournaments-standings__name {
+  overflow-wrap: anywhere;
+}
+.tournaments-standings__points {
+  font-weight: 700;
+}
+.tournaments-standings__record {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  text-align: center;
+}
+.tournaments-standings__record dt {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.tournaments-standings__record dd {
+  margin: 0;
+  font-weight: 700;
+}

@@ -41,7 +41,10 @@ export function TournamentsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
+  const [competition, setCompetition] = useState<TournamentCreate["competition"]>("KNOCKOUT");
   const [maxTeams, setMaxTeams] = useState("8");
+  // The initial League cap (owner-approved): a single round robin of at most 16 Teams.
+  const maxTeamsCap = competition === "LEAGUE" ? 16 : 64;
   const signInHref = authenticationHref("/tournaments");
   const status = FILTERS.find((item) => item.key === filter)!.status;
   const page = useRef<AbortController | null>(null);
@@ -120,6 +123,7 @@ export function TournamentsPage() {
         name: name.trim(),
         ...(trimmed ? { description: trimmed } : {}),
         format,
+        competition,
         maxTeams: Number(maxTeams),
         timezone: device.timezone,
       });
@@ -212,12 +216,27 @@ export function TournamentsPage() {
               </select>
             </label>
             <label className="hooma-field">
-              <span>Teams (2-64)</span>
+              <span>Competition</span>
+              <select
+                value={competition}
+                onChange={(e) => {
+                  const next = e.target.value as TournamentCreate["competition"];
+                  setCompetition(next);
+                  // A league holds at most 16 Teams; keep the entered number inside the cap.
+                  if (next === "LEAGUE" && Number(maxTeams) > 16) setMaxTeams("16");
+                }}
+              >
+                <option value="KNOCKOUT">Knockout bracket</option>
+                <option value="LEAGUE">League (round robin, up to 16 Teams)</option>
+              </select>
+            </label>
+            <label className="hooma-field">
+              <span>{`Teams (2-${maxTeamsCap})`}</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={2}
-                max={64}
+                max={maxTeamsCap}
                 step={1}
                 value={maxTeams}
                 required

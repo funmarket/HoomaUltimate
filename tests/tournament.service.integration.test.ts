@@ -9,7 +9,11 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Tou
 
 const db = getDatabaseClient();
 
-async function fixture(teamCount: number, maxTeams = 8) {
+async function fixture(
+  teamCount: number,
+  maxTeams = 8,
+  competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT",
+) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const outsider = await db.user.create({ data: {} });
@@ -39,6 +43,7 @@ async function fixture(teamCount: number, maxTeams = 8) {
   const tournament = await service.create(organizer.id, {
     name: `Cup ${suffix}`,
     format: "FIVE_V_FIVE",
+    competition,
     maxTeams,
     timezone: "Africa/Tunis",
   });
@@ -597,6 +602,114 @@ test("A Team's competition archive is coach-only and counts only its own officia
       archive.items.some((entry) => entry.entryId === e2.id),
       false,
     );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("A League is a round robin with official draws, a derived table and a champion only when it is clear", async () => {
+  const f = await fixture(4, 4, "LEAGUE");
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    const preview = await f.service.drawPreview(f.organizer.id, f.tournament.id, {});
+    assert.equal(preview.playedMatches, 6, "four Teams play six fixtures");
+    assert.equal(preview.rounds, 3, "over three matchdays");
+    assert.equal(preview.byes, 0, "a round robin has no byes");
+
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    let detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(detail.competition, "LEAGUE");
+    assert.equal(detail.matches.length, 6);
+    assert.deepEqual(
+      [...new Set(detail.matches.map((m) => m.round))].sort(),
+      [1, 2, 3],
+      "matchdays are the rounds",
+    );
+    assert.equal(detail.standings.length, 4, "every Team has a table row before any result");
+    assert.ok(detail.matches.every((m) => m.winnerEntryId === null && m.completedAt === null));
+
+    // A level score is a confirmed draw; a league has no shootout to decide it.
+    const first = detail.matches[0]!;
+    await assert.rejects(
+      f.service.recordResult(f.organizer.id, f.tournament.id, first.id, {
+        homeScore: 1,
+        awayScore: 1,
+        homePenalties: 3,
+        awayPenalties: 2,
+      }),
+      { code: "TOURNAMENT_RESULT_INVALID" },
+    );
+    const draw = await f.service.recordResult(f.organizer.id, f.tournament.id, first.id, {
+      homeScore: 1,
+      awayScore: 1,
+    });
+    assert.equal(draw.winnerEntryId, null, "the draw has no winner");
+    assert.notEqual(draw.completedAt, null, "and it is an official result");
+
+    // The leader wins every fixture it plays; every other fixture is a goalless draw.
+    const leaderEntry = entryIds[0]!;
+    for (const m of detail.matches.slice(1)) {
+      const home = m.homeEntryId === leaderEntry ? 1 : 0;
+      const away = m.awayEntryId === leaderEntry ? 1 : 0;
+      await f.service.recordResult(f.organizer.id, f.tournament.id, m.id, {
+        homeScore: home,
+        awayScore: away,
+      });
+    }
+    detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(detail.status, "COMPLETED", "every fixture has a result");
+
+    // Points are recomputed from the official matches, not trusted from the table.
+    const pointsOf = (matches: typeof detail.matches, entryId: string) =>
+      matches.reduce((pts, m) => {
+        if (!m.completedAt || m.homeScore === null || m.awayScore === null) return pts;
+        const home = m.homeEntryId === entryId;
+        if (!home && m.awayEntryId !== entryId) return pts;
+        const mine = home ? m.homeScore : m.awayScore;
+        const theirs = home ? m.awayScore : m.homeScore;
+        return pts + (mine > theirs ? 3 : mine === theirs ? 1 : 0);
+      }, 0);
+    for (const row of detail.standings) {
+      assert.equal(
+        row.points,
+        pointsOf(detail.matches, row.entryId),
+        "points come from official results",
+      );
+    }
+    assert.equal(detail.standings[0]!.entryId, leaderEntry, "the leader ranks first");
+    assert.equal(detail.standings[0]!.rank, 1);
+    assert.equal(detail.championEntryId, leaderEntry, "one Team stands alone at the top");
+
+    // A correction recomputes the table once, keeps the revision history, and records the reason.
+    const leaderWin = detail.matches.find(
+      (m) => m.completedAt !== null && m.winnerEntryId === leaderEntry,
+    )!;
+    const corrected = await f.service.correctResult(f.organizer.id, f.tournament.id, leaderWin.id, {
+      homeScore: 0,
+      awayScore: 0,
+      reason: "Goalless after review",
+    });
+    assert.equal(corrected.winnerEntryId, null, "the corrected fixture is a draw");
+    assert.equal(corrected.resultRevisions, 2);
+    const after = await f.service.detail(f.organizer.id, f.tournament.id);
+    const leaderRow = after.standings.find((row) => row.entryId === leaderEntry)!;
+    assert.equal(leaderRow.points, pointsOf(after.matches, leaderEntry));
+    assert.equal(after.championEntryId, leaderEntry, "the leader still stands alone");
+
+    // A knockout keeps its bracket and has no table.
+    const knockout = await fixture(2, 2);
+    try {
+      const k = await knockout.service.detail(knockout.organizer.id, knockout.tournament.id);
+      assert.deepEqual(k.standings, []);
+      assert.equal(k.competition, "KNOCKOUT");
+    } finally {
+      await knockout.cleanup();
+    }
   } finally {
     await f.cleanup();
   }
