@@ -246,6 +246,7 @@ export const officiatingStateSchema = z.object({
     canManage: z.boolean(),
     /** True only when the server has report confirmation enabled and this viewer organizes the fixture. */
     canReviewReport: z.boolean(),
+    canActivate: z.boolean(),
   }),
   report: officiatingReportSchema.nullable(),
   timeline: z.array(officiatingTimelineEventSchema),

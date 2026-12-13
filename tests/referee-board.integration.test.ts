@@ -101,6 +101,7 @@ async function setup() {
       new PrismaRefereeBoardStore(db),
       tournamentRefereeFixturePort(tournaments),
       now,
+      { enabled: true, results: tournamentOfficialResultWriter(tournaments) },
     );
   return {
     tournaments,
@@ -745,6 +746,7 @@ test("Winner-changing correction is refused once the next fixture is officiated;
       new PrismaRefereeBoardStore(db),
       tournamentRefereeFixturePort(tournaments),
       () => new Date("2026-12-13T18:00:00Z"),
+      { enabled: true, results: tournamentOfficialResultWriter(tournaments) },
     );
     await board.setActivation(organizer.id, tournament.id, final.id, {
       enabled: true,
@@ -811,6 +813,34 @@ test("A manual result is refused through the officiation port once the Board has
     await assert.rejects(f.tournaments.cancel(f.organizer.id, t), {
       code: "TOURNAMENT_FIXTURE_OFFICIATED",
     });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("With official confirmation off, tracked activation is refused and the manual result path stays open", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    // The default service has confirmation off: no fixture can be officiated, so no official result can be stranded.
+    const service = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    await assert.rejects(
+      service.setActivation(f.organizer.id, t, m, { enabled: true, expectedRevision: 0 }),
+      { code: "OFFICIATING_CONFIRMATION_NOT_ENABLED" },
+    );
+    const state = await service.state(f.organizer.id, t, m);
+    assert.equal(state.enabled, false);
+    assert.equal(state.viewer.canActivate, false);
+    const recorded = await f.tournaments.recordResult(f.organizer.id, t, m, {
+      homeScore: 1,
+      awayScore: 0,
+    });
+    assert.equal(recorded.homeScore, 1);
   } finally {
     await f.cleanup();
   }
@@ -884,7 +914,11 @@ test("Report confirmation is off by default: review commands are refused and the
     const t = f.tournament.id;
     const m = f.match.id;
     const full = await reachFullTime(f);
-    const service = f.board();
+    const service = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
     const submitted = await service.submitReport(f.official.id, t, m, {
       expectedRevision: full.revision,
     });

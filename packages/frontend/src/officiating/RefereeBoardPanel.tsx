@@ -201,7 +201,8 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
               ? `Referee: ${assignment.officialName ?? "Official"} · ${assignment.status === "ACTIVE" ? "accepted" : "awaiting acceptance"}`
               : "No referee appointed for this fixture."}
           </p>
-          {phase === "READY" ? (
+          {/* Tracked mode is offered only where official confirmation is enabled; a Board already on can always be managed. */}
+          {phase === "READY" && (state.enabled || state.viewer.canActivate) ? (
             <div className="referee-board-panel__row">
               <button
                 type="button"

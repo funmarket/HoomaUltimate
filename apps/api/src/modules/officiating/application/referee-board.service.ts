@@ -94,6 +94,14 @@ export class RefereeBoardService {
     input: OfficiatingActivation,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    // Tracked mode needs the official result path. Without it an officiated fixture would refuse manual results and
+    // never reach an official result, so activation stays refused while confirmation is off.
+    if (input.enabled && !this.confirmation.enabled) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Tracked officiating is unavailable until official result confirmation is enabled",
+      );
+    }
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
@@ -820,6 +828,7 @@ export class RefereeBoardService {
         canManage: fixture.isOrganizer,
         // Confirmation is off until the server enables it; the board shows its controls only when this is true.
         canReviewReport: fixture.isOrganizer && this.confirmation.enabled,
+        canActivate: fixture.isOrganizer && this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.
       report:
