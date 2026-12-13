@@ -11,7 +11,7 @@
   /* A restrained hairline derived from the shared outline, so surfaces separate without a heavy border. */
   --referee-line: color-mix(in srgb, var(--hooma-ui-outline) 40%, transparent);
   display: grid;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -115,8 +115,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: baseline;
-  gap: 8px;
-  padding: 10px var(--hooma-ui-card-padding) 12px;
+  gap: 6px;
+  padding: 8px var(--hooma-ui-card-padding) 10px;
 }
 
 .referee-room__name {
@@ -284,9 +284,8 @@
 }
 
 .referee-room__row {
-  border-color: transparent; /* lightweight secondary row: no outline, 48px target kept */
-  background: transparent;
-  box-shadow: none;
+  border-color: var(--referee-line);
+  background: var(--hooma-ui-surface);
   font-family: var(--referee-display);
   font-size: var(--hooma-ui-card-title);
   gap: 10px;
@@ -324,8 +323,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px var(--hooma-ui-card-padding);
+  gap: 10px;
+  padding: 10px var(--hooma-ui-card-padding);
 }
 
 .referee-activation__card--stack {
