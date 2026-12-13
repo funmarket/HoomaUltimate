@@ -14,7 +14,7 @@ registerHooks({
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
-test("Discover keeps search visible and preserves secondary filters until cleared", async () => {
+async function renderDiscover(list: (params: URLSearchParams) => Response | Promise<Response>) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -33,12 +33,10 @@ test("Discover keeps search visible and preserves secondary filters until cleare
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
   const { TeamsPage } = await import("../packages/frontend/src/teams/TeamsPage.js");
 
-  const searches: URLSearchParams[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/teams")) {
-      searches.push(url.searchParams);
-      return json({ items: [], nextCursor: null });
+      return list(url.searchParams);
     }
     return json({ error: { message: "unauthenticated" } }, 401);
   }) as typeof fetch;
@@ -54,6 +52,15 @@ test("Discover keeps search visible and preserves secondary filters until cleare
       ),
     ),
   );
+  return { rtl, view };
+}
+
+test("Discover keeps search visible and preserves secondary filters until cleared", async () => {
+  const searches: URLSearchParams[] = [];
+  const { rtl, view } = await renderDiscover((params) => {
+    searches.push(params);
+    return json({ items: [], nextCursor: null });
+  });
   const search = view.getByRole("searchbox", { name: "Search teams" }) as HTMLInputElement;
   assert.equal(search.placeholder, "Find your next team...");
   const toggle = view.getByRole("button", { name: "Team filters" });
@@ -83,4 +90,66 @@ test("Discover keeps search visible and preserves secondary filters until cleare
   await rtl.waitFor(() => assert.equal(searches.at(-1)?.toString(), "limit=30"));
   assert.equal(view.getByRole("link", { name: "Create team" }).getAttribute("href"), "/teams/new");
   rtl.cleanup();
+});
+
+function team(id: string) {
+  return { id, name: id, _count: { players: 5 }, memberPreview: [] };
+}
+
+function deferredPage() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+test("an old page cannot append Teams or replace the new search cursor", async (t) => {
+  const stale = deferredPage();
+  const { rtl, view } = await renderDiscover((params) => {
+    if (params.get("cursor") === "old") return stale.promise;
+    if (params.get("cursor") === "fresh")
+      return json({ items: [team("Next team")], nextCursor: null });
+    const filtered = params.has("search");
+    return json({
+      items: [team(filtered ? "Current team" : "Original team")],
+      nextCursor: filtered ? "fresh" : "old",
+    });
+  });
+  t.after(rtl.cleanup);
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Load more Teams" }));
+  rtl.fireEvent.change(view.getByRole("searchbox"), { target: { value: "Current" } });
+  await view.findByText("Current team");
+  await rtl.act(async () => {
+    stale.resolve(json({ items: [team("Stale team")], nextCursor: null }));
+  });
+  assert.ok(!view.queryByText("Stale team"));
+  rtl.fireEvent.click(view.getByRole("button", { name: "Load more Teams" }));
+  await view.findByText("Next team");
+  assert.ok(view.getByText("Current team"));
+  assert.equal(view.queryByRole("button", { name: "Load more Teams" }), null);
+});
+
+test("a late pagination failure cannot interrupt a pending City query or leak its cursor", async (t) => {
+  const stale = deferredPage();
+  const current = deferredPage();
+  const { rtl, view } = await renderDiscover((params) => {
+    if (params.has("cursor")) return stale.promise;
+    if (params.has("city")) return current.promise;
+    return json({ items: [team("Original team")], nextCursor: "old" });
+  });
+  t.after(rtl.cleanup);
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Load more Teams" }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "Team filters" }));
+  rtl.fireEvent.change(view.getByLabelText("City"), { target: { value: "Tunis" } });
+  await rtl.act(async () => {
+    stale.resolve(json({ error: { message: "Old page failed" } }, 500));
+  });
+  assert.ok(!view.container.querySelector(".error-box"));
+  assert.equal(view.queryByRole("button", { name: "Load more Teams" }), null);
+  await rtl.act(async () => {
+    current.resolve(json({ error: { message: "Current query failed" } }, 500));
+  });
+  assert.ok(view.container.querySelector(".error-box"));
+  assert.equal(view.queryByRole("button", { name: "Load more Teams" }), null);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -59,6 +59,7 @@ export function TeamsPage() {
   const [tab, setTab] = useState<TeamsTab>("discover");
   const [teams, setTeams] = useState<PublicTeamSummary[]>([]);
   const [myTeams, setMyTeams] = useState<PublicTeamSummary[]>([]);
+  const discoveryGeneration = useRef(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
   const [incoming, setIncoming] = useState<TeamChallengeSummary[]>([]);
@@ -115,24 +116,26 @@ export function TeamsPage() {
   }, [api]);
 
   useEffect(() => {
-    let active = true;
+    // A cursor and all its pending pages belong to this query, even if filters later repeat.
+    const generation = discoveryGeneration.current;
+    setNextCursor(null);
     setLoading(true);
     setError("");
     void api.teams
       .publicList({ search, city, houma, limit: 30 })
       .then((response) => {
-        if (!active) return;
+        if (generation !== discoveryGeneration.current) return;
         setTeams(response.items);
         setNextCursor(response.nextCursor);
       })
       .catch((reason) => {
-        if (active) setError(report(reason));
+        if (generation === discoveryGeneration.current) setError(report(reason));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (generation === discoveryGeneration.current) setLoading(false);
       });
     return () => {
-      active = false;
+      discoveryGeneration.current += 1;
     };
   }, [api, search, city, houma]);
 
@@ -179,6 +182,7 @@ export function TeamsPage() {
 
   async function loadMore() {
     if (!nextCursor || loading) return;
+    const generation = discoveryGeneration.current;
     setLoading(true);
     setError("");
     try {
@@ -189,12 +193,13 @@ export function TeamsPage() {
         cursor: nextCursor,
         limit: 30,
       });
+      if (generation !== discoveryGeneration.current) return;
       setTeams((current) => [...current, ...response.items]);
       setNextCursor(response.nextCursor);
     } catch (reason) {
-      setError(report(reason));
+      if (generation === discoveryGeneration.current) setError(report(reason));
     } finally {
-      setLoading(false);
+      if (generation === discoveryGeneration.current) setLoading(false);
     }
   }
 
