@@ -791,3 +791,7 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+.tournament-draw__rounds {
+  display: grid;
+  gap: 16px;
+}

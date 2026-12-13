@@ -744,6 +744,7 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - Each preview carries a field fingerprint over the tournament, the accepted field and the seed order. Start accepts it as `fieldFingerprint`, and refuses with `TOURNAMENT_DRAW_STALE` when the field or seeding has changed since the preview. The check runs under the tournament lock.
 - Seed-order validation and the accepted-field rule moved to `domain/draw.ts`, so preview and start share one rule. The knockout generator is unchanged.
 - Compact creation gains an optional description, and the organizer's start control is replaced by the preview-then-start step.
-- Not built: a duration estimate (no approved period policy for tournament fixtures, T07 pending); League and Training controls (T04 policy pending); My Tournaments (policy hold); UX01 Saira and shared Light canvas.
+- Duration is not estimated: V6 p.26 leaves period, interval and turnover rules to the owner, so the preview states this instead of inventing a rule.
+- Not built: League and Training controls (T04 policy pending); My Tournaments (policy hold); UX01 Saira and shared Light canvas.
 - Observation: the existing integration test "Results recorded before revisions keep their original" fails on the untouched base at `2847ecfd` (a raw SQL fixture inserts revision 1 for a match that already has one). It is pre-existing and outside T03; it is recorded here rather than changed.
-- Observation: the preview uses plain rows rather than the stadium matchup cards. The V6 design contract asks for stadium cards on matchup presentation, so this is a known gap to resolve with the design owner.
+- The preview uses the existing stadium matchup card (TeamMatchCard) with placeholders for undecided sides and byes, matching the bracket.

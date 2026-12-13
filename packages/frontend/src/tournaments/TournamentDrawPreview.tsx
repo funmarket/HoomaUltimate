@@ -5,6 +5,7 @@ import {
   type TournamentDrawPreview,
 } from "@hooma/contracts/tournaments";
 import type { createTournamentsApi } from "./api";
+import { TeamMatchCard } from "@hooma/ui";
 import { roundLabel } from "./tournament-format";
 
 type Api = ReturnType<typeof createTournamentsApi>;
@@ -38,9 +39,6 @@ export function TournamentDrawPreview({
     .join(",")}`;
   useEffect(() => setPreview(null), [fieldKey]);
 
-  const names = new Map(
-    (preview?.seeds ?? []).map((seed) => [seed.entryId, seed.team?.name ?? UNAVAILABLE]),
-  );
   const rounds = preview?.rounds ?? 0;
 
   async function showPreview() {
@@ -53,6 +51,11 @@ export function TournamentDrawPreview({
       setPreviewing(false);
     }
   }
+
+  const openLabel = (round: number, position: number, which: "home" | "away") => {
+    const feeder = knockoutFeeder(round, position, which);
+    return feeder ? `Winner of ${roundLabel(feeder.round, rounds)} ${feeder.position}` : "Bye";
+  };
 
   async function start() {
     if (!preview) return;
@@ -67,17 +70,6 @@ export function TournamentDrawPreview({
     // A refused start means the field changed: the old preview must not stay on screen.
     if (!started) setPreview(null);
   }
-
-  const side = (
-    round: number,
-    position: number,
-    which: "home" | "away",
-    entryId: string | null,
-  ) => {
-    if (entryId) return names.get(entryId) ?? UNAVAILABLE;
-    const feeder = knockoutFeeder(round, position, which);
-    return feeder ? `Winner of ${roundLabel(feeder.round, rounds)} ${feeder.position}` : "Bye";
-  };
 
   return (
     <div className="tournament-draw">
@@ -105,26 +97,46 @@ export function TournamentDrawPreview({
               ))}
             </ol>
           </section>
-          <section aria-label="Draw">
+          <section aria-label="Draw" className="tournament-draw__rounds">
             {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
               <div key={round} className="tournament-draw__round">
                 <h3>{roundLabel(round, rounds)}</h3>
-                <ul>
-                  {preview.matches
-                    .filter((match) => match.round === round)
-                    .map((match) => (
-                      <li
+                {preview.matches
+                  .filter((match) => match.round === round)
+                  .map((match) => {
+                    const sideOf = (entryId: string | null) => {
+                      const seed = entryId
+                        ? preview.seeds.find((s) => s.entryId === entryId)
+                        : undefined;
+                      return seed
+                        ? {
+                            id: seed.entryId,
+                            name: seed.team?.name ?? UNAVAILABLE,
+                            badgeUrl: seed.team?.badgeUrl ?? null,
+                          }
+                        : null;
+                    };
+                    const isBye = match.winnerEntryId !== null;
+                    return (
+                      <TeamMatchCard
                         key={`${match.round}-${match.position}`}
-                        className="tournament-draw__match"
-                      >
-                        <span>{side(match.round, match.position, "home", match.homeEntryId)}</span>
-                        <span className="muted">vs</span>
-                        <span>{side(match.round, match.position, "away", match.awayEntryId)}</span>
-                      </li>
-                    ))}
-                </ul>
+                        eyebrow={`${roundLabel(match.round, rounds)} · ${match.position}`}
+                        statusLabel={isBye ? "Bye" : "Not scheduled"}
+                        statusTone="neutral"
+                        home={sideOf(match.homeEntryId)}
+                        away={sideOf(match.awayEntryId)}
+                        homeOpenLabel={openLabel(match.round, match.position, "home")}
+                        awayOpenLabel={openLabel(match.round, match.position, "away")}
+                        dateLabel={isBye ? "No match is played" : "Kick-off not set"}
+                      />
+                    );
+                  })}
               </div>
             ))}
+            <p className="muted">
+              Duration is not estimated: the period and interval rules for tournament fixtures await
+              the owner's approval.
+            </p>
           </section>
           <div className="tournament-draw__actions">
             <button
