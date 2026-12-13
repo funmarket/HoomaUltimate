@@ -3,7 +3,7 @@
 
 .requests-page {
   display: grid;
-  gap: 24px;
+  gap: 16px;
   padding-bottom: 40px;
   color: var(--hooma-paper-text, var(--hooma-ui-text));
   font-family: var(--font-ui), Inter, ui-sans-serif, system-ui, sans-serif;
@@ -156,8 +156,40 @@
 }
 
 .request-search-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.request-search-row .request-search {
+  flex: 1 1 auto;
+}
+
+.request-filter-toggle {
+  min-height: var(--hooma-ui-control-min-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  padding: 0 6px;
+  color: var(--hooma-ui-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.request-filter-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+.request-filter-toggle:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+.request-filters[hidden] {
+  display: none;
 }
 
 .request-search {
@@ -207,6 +239,11 @@
 .request-filters {
   display: grid;
   gap: 16px;
+}
+
+.request-filters--collapsible {
+  display: block;
+  min-width: 0;
 }
 
 .request-filters__heading {
@@ -828,7 +865,7 @@
 
 .request-detail p,
 .request-response p {
-  color: #f7f7f7;
+  color: var(--hooma-ui-text-description);
   font-size: var(--hooma-ui-body);
   line-height: 1.55;
 }
@@ -853,7 +890,7 @@
 
 .request-detail__facts dd {
   overflow-wrap: anywhere;
-  color: #f7f7f7;
+  color: var(--hooma-ui-text);
   font-size: var(--hooma-ui-body);
   font-weight: 650;
   line-height: 1.45;
@@ -950,7 +987,7 @@
   border: 1px solid var(--hooma-ui-outline);
   border-radius: var(--hooma-ui-radius-control);
   padding: 14px 16px;
-  background: #090a08;
+  background: var(--hooma-ui-surface-raised);
 }
 
 .request-create-context strong {
@@ -1161,4 +1198,71 @@
 
 :root[data-theme="light"] .request-create-context span {
   color: var(--app-text-secondary);
+}
+
+/* Requests discovery keeps its selection lightweight without changing shared Help tabs. */
+.requests-page .request-root-switch {
+  gap: 4px;
+  border-bottom: 1px solid var(--hooma-ui-outline);
+}
+.requests-page .request-root-switch button {
+  min-height: var(--hooma-ui-control-min-height);
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: var(--hooma-ui-meta);
+}
+.requests-page .request-root-switch button[aria-pressed="true"] {
+  color: var(--hooma-ui-accent);
+  border-bottom-color: var(--hooma-ui-accent);
+  background: transparent;
+  text-decoration: none;
+}
+.requests-page .request-quick-rail button {
+  padding-inline: 10px;
+  font-size: var(--hooma-ui-meta);
+}
+
+/* Browse-first Requests presentation, scoped to the standalone Help surface. */
+.requests-page .request-discovery {
+  gap: 10px;
+}
+.requests-page .request-card {
+  gap: 8px 12px;
+  padding: 14px;
+  box-shadow: none;
+}
+.requests-page .request-card__body {
+  order: -1;
+}
+.requests-page .request-card__body > span {
+  color: var(--hooma-ui-text-description);
+  font-size: var(--hooma-ui-body);
+  -webkit-line-clamp: 2;
+}
+.requests-page .request-card__meta {
+  color: var(--hooma-ui-text-meta);
+  font-size: var(--hooma-ui-meta);
+}
+.requests-page .request-card__image {
+  border: 0;
+}
+.requests-page .request-card__requester {
+  padding-top: 4px;
+  border-top: 0;
+}
+.requests-page .request-card__details .help-action {
+  width: fit-content;
+}
+.requests-page .request-form__section {
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--hooma-ui-outline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.request-detail__image {
+  aspect-ratio: 16 / 9;
 }
