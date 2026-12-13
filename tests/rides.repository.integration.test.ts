@@ -137,6 +137,7 @@ test("Pickup confirmation: each party owns one write-once timestamp, only on a l
   try {
     const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
       seatCount: 1,
+      termsVersion: 1,
     });
     assert.ok(requested);
     // A requested (not yet accepted) seat cannot be picked up.
@@ -219,6 +220,7 @@ test("Ride completion: boarded seats complete, unboarded close as RIDE_ENDED, jo
   const seat = async (passengerId: string) => {
     const requested = await offerRepository.requestParticipation(fixture.offer.id, passengerId, {
       seatCount: 1,
+      termsVersion: 1,
     });
     assert.ok(requested);
     await act(fixture.driver.id, requested.id, "COMPLETED"); // a driver cannot complete a seat
@@ -298,7 +300,7 @@ test("Early termination is explicit and write-once; a ride without a recorded de
     const requested = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[0]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(requested);
     await offerRepository.updateParticipationStatus({
@@ -348,7 +350,10 @@ test("Rebooking: a cancelled seat may be requested again, a driver rejection nev
     (typeof fixture.passengers)[number],
   ];
   const book = (passengerId: string, seatCount = 1) =>
-    offerRepository.requestParticipation(fixture.offer.id, passengerId, { seatCount });
+    offerRepository.requestParticipation(fixture.offer.id, passengerId, {
+      seatCount,
+      termsVersion: 1,
+    });
   const update = (
     participationId: string,
     actorUserId: string,
@@ -480,9 +485,11 @@ test("Ride participation acceptance serializes final-seat capacity and cannot ov
     const [firstRequest, secondRequest] = await Promise.all([
       offerRepository.requestParticipation(fixture.offer.id, fixture.passengers[0]!.id, {
         seatCount: 1,
+        termsVersion: 1,
       }),
       offerRepository.requestParticipation(fixture.offer.id, fixture.passengers[1]!.id, {
         seatCount: 1,
+        termsVersion: 1,
       }),
     ]);
     assert.ok(firstRequest);
@@ -537,9 +544,11 @@ test("Ride participation request is idempotent per offer/passenger identity", as
     const attempts = await Promise.allSettled([
       offerRepository.requestParticipation(fixture.offer.id, fixture.passengers[0]!.id, {
         seatCount: 1,
+        termsVersion: 1,
       }),
       offerRepository.requestParticipation(fixture.offer.id, fixture.passengers[0]!.id, {
         seatCount: 1,
+        termsVersion: 1,
       }),
     ]);
 
@@ -574,7 +583,7 @@ test("Ride participation cancellation releases capacity according to policy", as
     const firstRequest = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[0]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(firstRequest);
 
@@ -605,7 +614,7 @@ test("Ride participation cancellation releases capacity according to policy", as
     const secondRequest = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[1]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(secondRequest);
 
@@ -674,7 +683,7 @@ test("Ride expiry Worker and owner lifecycle transitions serialize on PostgreSQL
     const participation = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[0]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(participation);
     const cutoff = new Date(Date.now() - 1_000);
@@ -721,7 +730,7 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     const request = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[0]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(request);
 
@@ -814,6 +823,7 @@ test("A meeting point is not readable once its participation is cancelled or its
     for (const passenger of fixture.passengers) {
       const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
         seatCount: 1,
+        termsVersion: 1,
       });
       assert.ok(requested);
       assert.equal(
@@ -878,7 +888,7 @@ test("Accepted seats keep private coordination past pickup until completion or c
     const requested = await offerRepository.requestParticipation(
       fixture.offer.id,
       fixture.passengers[passenger]!.id,
-      { seatCount: 1 },
+      { seatCount: 1, termsVersion: 1 },
     );
     assert.ok(requested);
     return requested.id;
@@ -943,7 +953,10 @@ test("Accepted seats keep private coordination past pickup until completion or c
 
     // Pickup time closes new bookings and pending decisions...
     assert.equal(
-      await offerRepository.requestParticipation(completeFlow.offer.id, late.id, { seatCount: 1 }),
+      await offerRepository.requestParticipation(completeFlow.offer.id, late.id, {
+        seatCount: 1,
+        termsVersion: 1,
+      }),
       null,
     );
     assert.equal(
@@ -1690,6 +1703,183 @@ interface RideFixture {
   readonly offer: { readonly id: string };
   readonly extraUserIds?: readonly string[];
 }
+
+test("booked seats protect agreed terms; harmless edits and appended stops stay allowed", async () => {
+  const fixture = await createRideFixture({ totalSeats: 3, passengerCount: 1 });
+  try {
+    const passenger = fixture.passengers[0]!;
+    const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
+      seatCount: 1,
+      termsVersion: fixture.offer.termsVersion,
+    });
+    assert.ok(requested);
+    const stops = [
+      { sequence: 0, areaLabel: "Aouina", placeId: null },
+      { sequence: 1, areaLabel: "Charguia", placeId: null },
+    ];
+    // The edit form resubmits every field: unchanged values are not a change and do not bump the version.
+    const same = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
+      waypoints: stops,
+      departureAt: fixture.offer.departureAt,
+      originAreaLabel: "Lac 2",
+      vehicleMake: "Dacia",
+      note: "Bring a small bag",
+    });
+    assert.equal(same?.termsVersion, fixture.offer.termsVersion);
+    for (const change of [
+      { departureAt: futureDate(120).toISOString() },
+      { originAreaLabel: "La Marsa" },
+      { vehicleModel: "Duster" },
+      { compensationTerms: { type: "CASH", amountMinor: 500, currency: "TND", basis: "PER_SEAT" } },
+      { destination: { type: "CUSTOM", customDestinationLabel: "Sousse" } },
+      { waypoints: [stops[0]!] },
+      { waypoints: [{ ...stops[0]!, areaLabel: "Ariana" }, stops[1]!] },
+      { waypoints: [stops[0]!, { ...stops[1]!, latitude: 36.8, longitude: 10.2 }] },
+    ] as const) {
+      await assert.rejects(
+        () => offerRepository.update(fixture.offer.id, fixture.driver.id, change as never),
+        { code: "RIDE_OFFER_TERMS_LOCKED" },
+      );
+    }
+    // Appending a stop after the existing ones does not alter any agreed stop, but moves the version.
+    const appended = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
+      waypoints: [...stops, { sequence: 2, areaLabel: "Bardo", placeId: null }],
+    });
+    assert.equal(appended?.termsVersion, fixture.offer.termsVersion + 1);
+    assert.equal(appended?.waypoints.length, 3);
+    // Without live seats, the terms may change.
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: requested.id,
+      actorUserId: passenger.id,
+      status: "CANCELLED",
+    });
+    const moved = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
+      originAreaLabel: "La Marsa",
+    });
+    assert.equal(moved?.originAreaLabel, "La Marsa");
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("a seat request agrees to the terms it was shown, snapshots the drop-off and keeps attempts apart", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 2 });
+  try {
+    const [first, second] = fixture.passengers;
+    const version = fixture.offer.termsVersion;
+    await offerRepository.update(fixture.offer.id, fixture.driver.id, {
+      waypoints: [
+        { sequence: 0, areaLabel: "Aouina", placeId: null, latitude: 36.85, longitude: 10.27 },
+        { sequence: 1, areaLabel: "Charguia", placeId: null },
+      ],
+    });
+    // A view from before the edit cannot agree to the edited terms.
+    await assert.rejects(
+      () =>
+        offerRepository.requestParticipation(fixture.offer.id, first!.id, {
+          seatCount: 1,
+          termsVersion: version,
+        }),
+      { code: "RIDE_OFFER_TERMS_CHANGED" },
+    );
+    await assert.rejects(
+      () =>
+        offerRepository.requestParticipation(fixture.offer.id, first!.id, {
+          seatCount: 1,
+          termsVersion: version + 1,
+          dropoffSequence: 9,
+        }),
+      { code: "RIDE_DROPOFF_INVALID" },
+    );
+    const stop = await offerRepository.requestParticipation(fixture.offer.id, first!.id, {
+      seatCount: 1,
+      termsVersion: version + 1,
+      dropoffSequence: 0,
+    });
+    assert.deepEqual(stop?.dropoff, { label: "Aouina" });
+    // No stop chosen: the Offer destination is recorded as the agreed drop-off, not left to be inferred later.
+    const destination = await offerRepository.requestParticipation(fixture.offer.id, second!.id, {
+      seatCount: 1,
+      termsVersion: version + 1,
+    });
+    assert.deepEqual(destination?.dropoff, {
+      label: "Stade Olympique de Rades",
+    });
+
+    // Cancel and book again with a different stop: the earlier attempt keeps its label only.
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: stop!.id,
+      actorUserId: first!.id,
+      status: "CANCELLED",
+    });
+    const rebooked = await offerRepository.requestParticipation(fixture.offer.id, first!.id, {
+      seatCount: 1,
+      termsVersion: version + 1,
+      dropoffSequence: 1,
+    });
+    assert.deepEqual(rebooked?.dropoff, { label: "Charguia" });
+    const row = await db.rideParticipation.findUniqueOrThrow({
+      where: { id: stop!.id },
+      include: { attempts: true },
+    });
+    assert.equal(row.attemptNumber, 2);
+    assert.deepEqual(
+      row.attempts.map((attempt) => [attempt.attemptNumber, attempt.dropoffLabel]),
+      [[1, "Aouina"]],
+    );
+    assert.equal(row.dropoffLatitude, null);
+
+    // Stop points: the driver and an accepted seat see them; a pending seat, a stranger and the public do not.
+    assert.equal(
+      (await offerRepository.listStopsForViewer(fixture.offer.id, fixture.driver.id))?.[0]
+        ?.latitude,
+      36.85,
+    );
+    assert.equal(await offerRepository.listStopsForViewer(fixture.offer.id, first!.id), null);
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: stop!.id,
+      actorUserId: fixture.driver.id,
+      status: "ACCEPTED",
+    });
+    assert.equal(
+      (await offerRepository.listStopsForViewer(fixture.offer.id, first!.id))?.length,
+      2,
+    );
+    assert.equal(await offerRepository.listStopsForViewer(fixture.offer.id, second!.id), null);
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("seats booked before drop-offs were recorded stay unknown, and recorded attempts are numbered from the old rows", async () => {
+  const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
+  try {
+    const passenger = fixture.passengers[0]!;
+    const seat = await db.rideParticipation.create({
+      data: { rideOfferId: fixture.offer.id, passengerUserId: passenger.id, seatCount: 1 },
+    });
+    assert.equal(seat.dropoffLabel, null);
+    const view = await offerRepository.getForPassenger(fixture.offer.id, passenger.id);
+    assert.equal(view?.dropoff, null);
+    await assert.rejects(
+      () => db.rideParticipation.update({ where: { id: seat.id }, data: { dropoffLabel: "  " } }),
+      /dropoff_label_check/,
+    );
+    await assert.rejects(
+      () =>
+        db.rideParticipation.update({
+          where: { id: seat.id },
+          data: { dropoffLabel: "X", dropoffLatitude: 91, dropoffLongitude: 10 },
+        }),
+      /dropoff_range_check/,
+    );
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
 
 async function createRideFixture(input: {
   readonly totalSeats: number;

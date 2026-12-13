@@ -19,6 +19,7 @@ import type {
   RideOfferUpdateInput,
   RideParticipation,
   RideParticipationRequestInput,
+  RideStop,
   RideRequestCommunityFeed,
   RideRequestCreateInput,
   RideRequestForOwner,
@@ -272,6 +273,13 @@ export function createRideApi(transport: HoomaTransport) {
           method: "POST",
           ...(options.early ? { body: JSON.stringify({ early: true }) } : {}),
         },
+      ),
+    /** The Offer's stops with their points: the driver and accepted passengers only. */
+    offerStops: (offerId: string, signal?: AbortSignal) =>
+      request<{ items: RideStop[] }>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/stops`),
+        signal ? { signal } : undefined,
       ),
     requestParticipation: (offerId: string, input: RideParticipationRequestInput) =>
       request<RideParticipation>(

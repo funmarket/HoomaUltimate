@@ -13,6 +13,7 @@ import type {
   RideMeetingPointInput,
   RideOfferCreateInput,
   RideOfferStatus,
+  RideStop,
   RideParticipation,
   RideParticipationForPassenger,
   RideParticipationForPassengerList,
@@ -66,6 +67,11 @@ import {
   isAcceptedParticipationLive,
 } from "../domain/ride-policy.js";
 import { RideError } from "../domain/ride-error.js";
+import {
+  readOfferDestinationDropoff,
+  readOfferStops,
+  type AgreedDropoff,
+} from "./ride-agreed-dropoff.js";
 
 const publicRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   id: true,
@@ -86,6 +92,7 @@ const publicRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   vehicleColor: true,
   vehicleYear: true,
   note: true,
+  termsVersion: true,
   createdAt: true,
   updatedAt: true,
   destinationEvent: { select: { id: true, title: true, startsAt: true } },
@@ -120,6 +127,7 @@ const mineRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
   vehicleColor: true,
   vehicleYear: true,
   note: true,
+  termsVersion: true,
   createdAt: true,
   updatedAt: true,
   destinationEvent: { select: { id: true, title: true, startsAt: true } },
@@ -160,6 +168,7 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
       completedAt: true,
       driverConfirmedPickupAt: true,
       passengerConfirmedPickupAt: true,
+      dropoffLabel: true,
     },
   },
 });
@@ -229,6 +238,7 @@ const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>
   completedAt: true,
   driverConfirmedPickupAt: true,
   passengerConfirmedPickupAt: true,
+  dropoffLabel: true,
 });
 
 const rideParticipationWithOfferSelect = Prisma.validator<Prisma.RideParticipationSelect>()({
@@ -367,6 +377,32 @@ export class PrismaRideOfferRepository
     return row ? serializeOwnerRideOffer(row) : null;
   }
 
+  async listStopsForViewer(
+    rideOfferId: string,
+    viewerUserId: string,
+  ): Promise<readonly RideStop[] | null> {
+    // One snapshot for the permission fact and the stops it authorizes.
+    return this.db.$transaction(
+      async (tx) => {
+        const offer = await tx.rideOffer.findUnique({
+          where: { id: rideOfferId },
+          select: {
+            driverUserId: true,
+            participations: {
+              where: { passengerUserId: viewerUserId, status: { in: ["ACCEPTED", "COMPLETED"] } },
+              select: { id: true },
+              take: 1,
+            },
+          },
+        });
+        if (!offer) return null;
+        if (offer.driverUserId !== viewerUserId && offer.participations.length === 0) return null;
+        return readOfferStops(tx, rideOfferId);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
   async getPrivateOriginForViewer(rideOfferId: string, viewerUserId: string) {
     const row = await this.db.rideOffer.findFirst({
       where: {
@@ -487,6 +523,22 @@ export class PrismaRideOfferRepository
         if (input.totalSeats < acceptedSeats) return null;
       }
 
+      // Booking terms: once a seat is requested or accepted, the origin, destination, departure, stops (beyond
+      // appending), compensation and vehicle cannot change under it. Anything that does change the terms bumps
+      // the version, so a request prepared against the old terms is refused instead of silently agreeing to new ones.
+      const termsChanged = await offerTermsChange(tx, rideOfferId, input);
+      if (termsChanged) {
+        const live = await tx.rideParticipation.count({
+          where: { rideOfferId, status: { in: ["REQUESTED", "ACCEPTED"] } },
+        });
+        if (live > 0 && termsChanged.locked) {
+          throw new RideError(
+            "RIDE_OFFER_TERMS_LOCKED",
+            "This Ride has booked or requested seats: its origin, destination, time, stops, price and vehicle cannot change. Cancel those seats first, or add stops after the existing ones.",
+          );
+        }
+      }
+
       if (input.waypoints !== undefined) {
         await tx.rideOfferWaypoint.deleteMany({ where: { rideOfferId } });
       }
@@ -494,6 +546,7 @@ export class PrismaRideOfferRepository
       await tx.rideOffer.update({
         where: { id: rideOfferId },
         data: {
+          ...(termsChanged ? { termsVersion: { increment: 1 } } : {}),
           ...(input.destination ? rideDestinationData(input.destination) : {}),
           ...(input.originLocation !== undefined
             ? {
@@ -655,9 +708,20 @@ export class PrismaRideOfferRepository
 
       assertDriverCanReceivePassenger(offer.driverUserId, passengerUserId);
 
+      const existingForTerms = await tx.rideParticipation.findUnique({
+        where: { rideOfferId_passengerUserId: { rideOfferId, passengerUserId } },
+        select: { status: true },
+      });
+      // Only a new seat, or a cancelled one requested again, agrees to terms. A repeat request on a live seat is
+      // idempotent, and a rejected or completed seat is refused below, so neither is checked against the terms.
+      const dropoff =
+        !existingForTerms || existingForTerms.status === "CANCELLED"
+          ? await agreeDropoff(tx, rideOfferId, input)
+          : null;
+
       const existing = await tx.rideParticipation.findUnique({
         where: { rideOfferId_passengerUserId: { rideOfferId, passengerUserId } },
-        select: rideParticipationSelect,
+        select: { ...rideParticipationSelect, attemptNumber: true },
       });
       if (existing) {
         // A live request (REQUESTED / ACCEPTED) is returned unchanged: duplicate requests are idempotent.
@@ -677,6 +741,8 @@ export class PrismaRideOfferRepository
           data: {
             participationId: existing.id,
             passengerUserId: existing.passengerUserId,
+            attemptNumber: existing.attemptNumber,
+            dropoffLabel: existing.dropoffLabel,
             seatCount: existing.seatCount,
             requestedAt: existing.requestedAt,
             respondedAt: existing.respondedAt,
@@ -691,6 +757,8 @@ export class PrismaRideOfferRepository
           data: {
             status: "REQUESTED",
             seatCount: input.seatCount,
+            attemptNumber: { increment: 1 },
+            ...dropoffWriteData(dropoff),
             requestedAt: new Date(),
             respondedAt: null,
             cancelledAt: null,
@@ -709,6 +777,7 @@ export class PrismaRideOfferRepository
           rideOfferId,
           passengerUserId,
           seatCount: input.seatCount,
+          ...dropoffWriteData(dropoff),
         },
         select: rideParticipationSelect,
       });
@@ -1424,11 +1493,15 @@ function waypointCreateData(waypoints: NonNullable<RideOfferCreateInput["waypoin
   readonly sequence: number;
   readonly placeId: string | null;
   readonly areaLabel: string;
+  readonly latitude: number | null;
+  readonly longitude: number | null;
 }> {
   return waypoints.map((waypoint) => ({
     sequence: waypoint.sequence,
     placeId: waypoint.placeId ?? null,
     areaLabel: waypoint.areaLabel,
+    latitude: waypoint.latitude ?? null,
+    longitude: waypoint.longitude ?? null,
   }));
 }
 
@@ -1450,6 +1523,7 @@ function serializePublicRideOffer(row: PublicRideOfferRow): PublicRideOffer {
     note: row.note,
     hasVehiclePhoto: row.vehiclePhoto !== null,
     waypoints: row.waypoints.map(serializeRideWaypoint),
+    termsVersion: row.termsVersion,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -1473,6 +1547,7 @@ function serializeMineRideOffer(row: MineRideOfferRow, acceptedSeats: number): R
     note: row.note,
     hasVehiclePhoto: row.vehiclePhoto !== null,
     waypoints: row.waypoints.map(serializeRideWaypoint),
+    termsVersion: row.termsVersion,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     participationCount: row._count.participations,
@@ -1589,6 +1664,7 @@ function serializeRideParticipation(row: RideParticipationRow): RideParticipatio
     completedAt: row.completedAt?.toISOString() ?? null,
     driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
     passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
+    dropoff: row.dropoffLabel ? { label: row.dropoffLabel } : null,
   };
 }
 
@@ -1727,6 +1803,194 @@ function availableSeats(
     0,
   );
   return Math.max(totalSeats - acceptedSeats, 0);
+}
+
+type OfferTermsInput = Pick<
+  RideOfferUpdateRecord,
+  | "destination"
+  | "originLocation"
+  | "originAreaLabel"
+  | "originPlaceId"
+  | "originEventId"
+  | "departureAt"
+  | "context"
+  | "compensationTerms"
+  | "vehicleMake"
+  | "vehicleModel"
+  | "vehicleColor"
+  | "vehicleYear"
+  | "waypoints"
+>;
+
+const coordinateKey = (value: Prisma.Decimal | number | null | undefined): string =>
+  value === null || value === undefined ? "" : Number(value).toFixed(7);
+
+/**
+ * Whether an update changes the agreed booking terms, and whether that change is one a booked seat is protected
+ * from. Only a genuinely different value counts: the edit form resubmits every field, so an unchanged value is
+ * not a change. Appending stops after the existing ones changes the terms (the version moves) but does not alter
+ * any stop a seat could have agreed to, so it stays allowed. Runs inside the Offer lock.
+ */
+async function offerTermsChange(
+  tx: Prisma.TransactionClient,
+  rideOfferId: string,
+  input: OfferTermsInput,
+): Promise<{ readonly locked: boolean } | null> {
+  const current = await tx.rideOffer.findUniqueOrThrow({
+    where: { id: rideOfferId },
+    select: {
+      context: true,
+      eventId: true,
+      destinationPlaceId: true,
+      customDestinationLabel: true,
+      customDestinationLatitude: true,
+      customDestinationLongitude: true,
+      originAreaLabel: true,
+      originLocationLabel: true,
+      originLatitude: true,
+      originLongitude: true,
+      originPlaceId: true,
+      originEventId: true,
+      departureAt: true,
+      compensationType: true,
+      compensationAmountMinor: true,
+      compensationCurrency: true,
+      compensationBasis: true,
+      vehicleMake: true,
+      vehicleModel: true,
+      vehicleColor: true,
+      vehicleYear: true,
+      waypoints: {
+        orderBy: [{ sequence: "asc" }, { id: "asc" }],
+        select: {
+          sequence: true,
+          placeId: true,
+          areaLabel: true,
+          latitude: true,
+          longitude: true,
+        },
+      },
+    },
+  });
+  let locked = false;
+  const differs = (changed: boolean) => {
+    if (changed) locked = true;
+  };
+
+  if (input.destination) {
+    const next = rideDestinationData(input.destination);
+    differs(
+      next.eventId !== current.eventId ||
+        next.destinationPlaceId !== current.destinationPlaceId ||
+        next.customDestinationLabel !== current.customDestinationLabel ||
+        coordinateKey(next.customDestinationLatitude) !==
+          coordinateKey(current.customDestinationLatitude) ||
+        coordinateKey(next.customDestinationLongitude) !==
+          coordinateKey(current.customDestinationLongitude),
+    );
+  }
+  if (input.originLocation !== undefined) {
+    differs(
+      (input.originLocation?.label ?? null) !== current.originLocationLabel ||
+        coordinateKey(input.originLocation?.latitude) !== coordinateKey(current.originLatitude) ||
+        coordinateKey(input.originLocation?.longitude) !== coordinateKey(current.originLongitude) ||
+        (input.originPlaceId ?? null) !== current.originPlaceId ||
+        (input.originEventId ?? null) !== current.originEventId,
+    );
+  }
+  if (input.originAreaLabel !== undefined) {
+    differs(input.originAreaLabel !== current.originAreaLabel);
+  }
+  if (input.departureAt !== undefined) {
+    differs(new Date(input.departureAt).getTime() !== current.departureAt.getTime());
+  }
+  if (input.context !== undefined) differs(input.context !== current.context);
+  if (input.compensationTerms !== undefined) {
+    const next = offerCompensationData(input.compensationTerms);
+    differs(
+      next.compensationType !== current.compensationType ||
+        next.compensationAmountMinor !== current.compensationAmountMinor ||
+        next.compensationCurrency !== current.compensationCurrency ||
+        next.compensationBasis !== current.compensationBasis,
+    );
+  }
+  for (const key of ["vehicleMake", "vehicleModel", "vehicleColor", "vehicleYear"] as const) {
+    if (input[key] !== undefined) differs((input[key] ?? null) !== current[key]);
+  }
+
+  let appended = false;
+  if (input.waypoints !== undefined) {
+    const stopKey = (stop: {
+      sequence: number;
+      placeId?: string | null | undefined;
+      areaLabel: string;
+      latitude?: Prisma.Decimal | number | null | undefined;
+      longitude?: Prisma.Decimal | number | null | undefined;
+    }) =>
+      [
+        stop.sequence,
+        stop.placeId ?? "",
+        stop.areaLabel,
+        coordinateKey(stop.latitude),
+        coordinateKey(stop.longitude),
+      ].join("|");
+    const before = current.waypoints.map(stopKey);
+    const after = [...input.waypoints]
+      .sort((left, right) => left.sequence - right.sequence)
+      .map(stopKey);
+    const unchanged = before.length === after.length && before.every((key, i) => key === after[i]);
+    const onlyAppended =
+      after.length > before.length && before.every((key, index) => key === after[index]);
+    if (onlyAppended) appended = true;
+    else differs(!unchanged);
+  }
+  return locked || appended ? { locked } : null;
+}
+
+/** The agreed drop-off for a new seat, validated against the version the passenger saw. Runs inside the Offer lock. */
+async function agreeDropoff(
+  tx: Prisma.TransactionClient,
+  rideOfferId: string,
+  input: RideParticipationRequestInput,
+): Promise<AgreedDropoff> {
+  const offer = await tx.rideOffer.findUniqueOrThrow({
+    where: { id: rideOfferId },
+    select: { termsVersion: true },
+  });
+  if (offer.termsVersion !== input.termsVersion) {
+    throw new RideError(
+      "RIDE_OFFER_TERMS_CHANGED",
+      "This Ride changed after you opened it. Review the updated details and request again.",
+    );
+  }
+  if (input.dropoffSequence === undefined) {
+    const destination = await readOfferDestinationDropoff(tx, rideOfferId);
+    if (!destination) {
+      throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    }
+    return destination;
+  }
+  const stop = (await readOfferStops(tx, rideOfferId)).find(
+    (candidate) => candidate.sequence === input.dropoffSequence,
+  );
+  if (!stop) {
+    throw new RideError("RIDE_DROPOFF_INVALID", "That stop is not on this Ride");
+  }
+  return {
+    label: stop.areaLabel,
+    latitude: stop.latitude,
+    longitude: stop.longitude,
+    placeId: stop.placeId,
+  };
+}
+
+function dropoffWriteData(dropoff: AgreedDropoff | null) {
+  return {
+    dropoffLabel: dropoff?.label ?? null,
+    dropoffLatitude: dropoff?.latitude ?? null,
+    dropoffLongitude: dropoff?.longitude ?? null,
+    dropoffPlaceId: dropoff?.placeId ?? null,
+  };
 }
 
 async function lockRideOffer(

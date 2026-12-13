@@ -1390,6 +1390,10 @@ model RideOffer {
   vehicleColor           String?
   vehicleYear            Int?
   note                   String?
+  // Version of the booking terms (origin, destination, departure, stops, compensation, vehicle). Bumped by the
+  // locked Offer update that changes any of them; a seat request names the version it was shown, so a stale
+  // view can never agree to terms that have since changed.
+  termsVersion           Int                     @default(1)
   status                 RideOfferStatus         @default(OPEN)
   // Instant the driver first confirmed departure. Written once with the OPEN/FULL -> DEPARTED transition
   // and never overwritten; null for Offers that never departed and for Offers that departed before the
@@ -1542,6 +1546,15 @@ model RideParticipation {
   cancelledAt     DateTime?
   cancelReason    RideParticipationCancelReason?
   completedAt     DateTime?
+  // Which booking attempt this row currently holds: 1 for the first, +1 each time a cancelled seat is requested
+  // again. A later safety share is scoped to (participation, attemptNumber), so an old link never reads a new attempt.
+  attemptNumber   Int                     @default(1)
+  // The drop-off agreed when the seat was requested: the chosen declared stop, or the Offer destination when none
+  // was chosen. A snapshot, never recomputed. Null on seats booked before this existed (agreed drop-off unknown).
+  dropoffLabel     String?
+  dropoffLatitude  Decimal?               @db.Decimal(10, 7)
+  dropoffLongitude Decimal?               @db.Decimal(10, 7)
+  dropoffPlaceId   String?
   // Pickup confirmations: each party owns exactly one. Written once, cleared only by its own party while the
   // participation is live. Either one means the passenger is on board; reliability credit needs the driver's.
   driverConfirmedPickupAt    DateTime?
@@ -1563,6 +1576,9 @@ model RideParticipationAttempt {
   id                         String                         @id @default(cuid())
   participationId            String
   passengerUserId            String
+  attemptNumber              Int
+  // Label only: the attempt's private coordinates are not archived.
+  dropoffLabel               String?
   seatCount                  Int
   requestedAt                DateTime
   respondedAt                DateTime?
@@ -1594,6 +1610,9 @@ model RideOfferWaypoint {
   sequence    Int
   placeId     String?
   areaLabel   String
+  // A custom stop's own point; a Place stop takes its coordinates from the Place and stores none here.
+  latitude    Decimal?  @db.Decimal(10, 7)
+  longitude   Decimal?  @db.Decimal(10, 7)
   rideOffer   RideOffer @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
   place       Place?    @relation("RideOfferWaypointPlace", fields: [placeId], references: [id], onDelete: Restrict)
 
