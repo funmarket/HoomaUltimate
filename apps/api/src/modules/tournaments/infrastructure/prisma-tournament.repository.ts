@@ -10,6 +10,7 @@ import type {
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
+import type { FixtureOfficiationGuard } from "../application/fixture-officiation-guard.js";
 import { assertDrawCurrent, validateSeedOrder } from "../domain/draw.js";
 import {
   advancementSlot,
@@ -260,7 +261,14 @@ function requireStatus(
 }
 
 export class PrismaTournamentRepository implements TournamentRepository {
-  constructor(private readonly db: PrismaClient) {}
+  /**
+   * `guard` is Officiating's implementation of the consumer-owned port. Lock order inside every transaction here:
+   * the Tournament row (lockTournament) first, then the guard reads OfficiatingMatch rows without locking them.
+   */
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly guard: FixtureOfficiationGuard,
+  ) {}
 
   async create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord> {
     const row = await this.db.tournament.create({
@@ -530,7 +538,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         "TOURNAMENT_NOT_IN_PROGRESS",
       );
       const match = await findMatch(tx, tournamentId, matchId);
-      await assertNotOfficiated(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }
@@ -619,7 +627,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         );
       }
       const match = await findMatch(tx, tournamentId, matchId);
-      await assertNotOfficiated(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.completedAt || !match.winnerEntryId) {
         throw new TournamentError(
           "TOURNAMENT_MATCH_NOT_COMPLETED",
@@ -650,7 +658,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
               "A later match that depends on this winner has already been played; changing the winner after that is not supported yet",
             );
           }
-          await assertDownstreamUnprotected(tx, downstream.id);
+          await assertDownstreamUnprotected(tx, this.guard, downstream.id);
           await placeInSlot(tx, tournamentId, next, winnerEntryId);
         } else {
           await tx.tournament.update({
@@ -722,7 +730,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "A completed tournament cannot be cancelled",
         );
       }
-      await assertNotOfficiated(tx, tournamentId);
+      await assertNotOfficiated(tx, this.guard, tournamentId);
       await tx.tournament.update({ where: { id: tournamentId }, data: { status: "CANCELLED" } });
     });
   }
@@ -778,16 +786,12 @@ export class PrismaTournamentRepository implements TournamentRepository {
  */
 async function assertDownstreamUnprotected(
   tx: Prisma.TransactionClient,
+  guard: FixtureOfficiationGuard,
   downstreamMatchId: string,
 ): Promise<void> {
-  const officiated = await tx.officiatingMatch.count({
-    where: {
-      tournamentMatchId: downstreamMatchId,
-      OR: [{ enabled: true }, { kickedOffAt: { not: null } }],
-    },
-  });
+  const officiated = await guard.officiatedMatchIds(tx, [downstreamMatchId]);
   const frozen = await tx.tournamentMatchLineup.count({ where: { matchId: downstreamMatchId } });
-  if (officiated > 0 || frozen > 0) {
+  if (officiated.length > 0 || frozen > 0) {
     throw new TournamentError(
       "TOURNAMENT_CORRECTION_BLOCKED",
       "A later match that depends on this winner is already officiated or has a frozen lineup; changing the winner is not supported",
@@ -798,16 +802,20 @@ async function assertDownstreamUnprotected(
 /** Manual result writes and cancellation stop at a fixture the Referee Board is officiating. The check runs under the tournament lock. */
 async function assertNotOfficiated(
   tx: Prisma.TransactionClient,
+  guard: FixtureOfficiationGuard,
   tournamentId: string,
   matchId?: string,
 ): Promise<void> {
-  const officiated = await tx.officiatingMatch.count({
-    where: {
-      enabled: true,
-      match: { tournamentId, ...(matchId ? { id: matchId } : {}) },
-    },
-  });
-  if (officiated > 0) {
+  const ids = matchId
+    ? [matchId]
+    : (
+        await tx.tournamentMatch.findMany({
+          where: { tournamentId },
+          select: { id: true },
+        })
+      ).map((match) => match.id);
+  const officiated = await guard.officiatedMatchIds(tx, ids);
+  if (officiated.length > 0) {
     throw new TournamentError(
       "TOURNAMENT_FIXTURE_OFFICIATED",
       "This fixture is officiated on the Referee Board; its result is not recorded manually",

@@ -9,6 +9,7 @@ import {
 } from "../apps/api/src/bootstrap/referee-board-ports.js";
 import { tournamentTeamsPort } from "../apps/api/src/bootstrap/tournament-teams.js";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
+import { PrismaFixtureOfficiationGuard } from "../apps/api/src/modules/officiating/infrastructure/prisma-fixture-officiation-guard.js";
 import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Referee Board tests");
@@ -66,7 +67,7 @@ async function setup() {
     [away!.id, awayManager.id],
   ]);
   const tournaments = new TournamentService(
-    new PrismaTournamentRepository(db),
+    new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
     tournamentTeamsPort(
       {
         canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
@@ -704,7 +705,7 @@ test("Winner-changing correction is refused once the next fixture is officiated;
   );
   const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]!.id]));
   const tournaments = new TournamentService(
-    new PrismaTournamentRepository(db),
+    new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
     tournamentTeamsPort(
       {
         canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
@@ -782,6 +783,39 @@ test("Winner-changing correction is refused once the next fixture is officiated;
  * Drives a fixture to full time with a separate official (never the organizer), so confirmation is always reviewed
  * by someone other than the person who submitted the report. Returns the revision the board is at.
  */
+test("A manual result is refused through the officiation port once the Board has the fixture officiated", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = f.board();
+    let state = await service.setActivation(f.organizer.id, t, m, {
+      enabled: true,
+      expectedRevision: 0,
+    });
+    state = await service.appoint(f.organizer.id, t, m, {
+      mode: "APPOINT",
+      officialUserId: f.official.id,
+      expectedRevision: state.revision,
+    });
+    await service.respond(f.official.id, t, m, {
+      decision: "ACCEPT",
+      expectedRevision: state.revision,
+    });
+    // Tournament asks Officiating through the port; the manual path is refused while the fixture is officiated.
+    await assert.rejects(
+      f.tournaments.recordResult(f.organizer.id, t, m, { homeScore: 1, awayScore: 0 }),
+      { code: "TOURNAMENT_FIXTURE_OFFICIATED" },
+    );
+    // A cancellation of the whole tournament is refused the same way.
+    await assert.rejects(f.tournaments.cancel(f.organizer.id, t), {
+      code: "TOURNAMENT_FIXTURE_OFFICIATED",
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
 async function reachFullTime(f: Awaited<ReturnType<typeof setup>>) {
   const t = f.tournament.id;
   const m = f.match.id;

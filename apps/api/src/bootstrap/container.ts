@@ -131,6 +131,7 @@ import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/p
 import {
   tournamentOfficialResultWriter,
   tournamentRefereeFixturePort,
+  fixtureOfficiationGuard,
 } from "./referee-board-ports.js";
 import { tournamentTeamsPort } from "./tournament-teams.js";
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
@@ -581,7 +582,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const tournamentService = new TournamentService(
-    new PrismaTournamentRepository(database),
+    new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
     tournamentTeamsPort(teamService, database),
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.

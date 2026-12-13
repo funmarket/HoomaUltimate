@@ -5,6 +5,12 @@ import type {
 import type { OfficialResultWriter } from "../modules/officiating/application/official-result-writer.js";
 import type { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 import { TournamentError } from "../modules/tournaments/domain/tournament-error.js";
+import { PrismaFixtureOfficiationGuard } from "../modules/officiating/infrastructure/prisma-fixture-officiation-guard.js";
+
+/** Composition only: Tournament's port, implemented by Officiating's infrastructure. */
+export function fixtureOfficiationGuard(): PrismaFixtureOfficiationGuard {
+  return new PrismaFixtureOfficiationGuard();
+}
 
 /**
  * Composition only: Officiating writes a confirmed result into Tournament through the Tournament service. Tournament

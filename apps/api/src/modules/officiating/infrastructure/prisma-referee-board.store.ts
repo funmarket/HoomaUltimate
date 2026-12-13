@@ -250,7 +250,7 @@ function toReport(record: {
 function fixtureTx(tx: Tx): FixtureTx {
   return {
     async lockBoard(tournamentId, tournamentMatchId) {
-      // Tournament row first, the same order Tournament's writes use, so the two domains never deadlock.
+      // Tournament row first, the same order Tournament's writes use (lockTournament, then the FixtureOfficiationGuard reads), so the two domains never deadlock.
       await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
       const created = await tx.officiatingMatch.upsert({
         where: { tournamentMatchId },
