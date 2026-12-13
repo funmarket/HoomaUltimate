@@ -306,8 +306,9 @@ test("quota migration preserves existing-user usage and historical expiry; probe
     await execute(process.execPath, [guardPath, "--check"], {
       env: {
         ...guardedEnv,
-        HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota",
-        HOOMA_RIDE_M4_CUTOVER_ACK: "20261213010000_ride_agreed_dropoff",
+        NODE_ENV: "test",
+        CI: "true",
+        GITHUB_ACTIONS: "true",
       },
     });
     assert.equal(
@@ -317,7 +318,7 @@ test("quota migration preserves existing-user usage and historical expiry; probe
         )
       )[0]!.name,
       null,
-      "read-only check must not apply migrations even with acknowledgement",
+      "read-only check must not apply migrations under the isolated test exception",
     );
     const migrationPath =
       "packages/database/prisma/migrations/20261209000001_whistle_local_quota/migration.sql";
