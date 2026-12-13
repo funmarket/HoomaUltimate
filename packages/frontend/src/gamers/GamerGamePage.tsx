@@ -295,7 +295,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     <div className="page gamers-page gamer-game-page">
       <div className="hooma-lane--media">
         <header className="gamer-game-hero panel">
-          <a className="gamer-back-link" href="/gamers?view=gaming">
+          <a className="gamer-back-link" href="/gamers">
             ← Gamers
           </a>
           <span className="eyebrow">GAME HUB</span>
@@ -368,7 +368,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                   <span className="muted">
                     Join once on your canonical HOOMA identity, then add game-specific handles here.
                   </span>
-                  <a className="button secondary" href="/gamers?view=gaming">
+                  <a className="button secondary" href="/gamers">
                     Go to Gamers
                   </a>
                 </div>

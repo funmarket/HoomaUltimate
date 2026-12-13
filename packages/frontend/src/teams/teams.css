@@ -959,14 +959,22 @@
   margin-top: 20px; /* centres the circle on the 84px crest */
   display: grid;
   place-items: center;
-  width: 44px;
+  min-width: 44px;
+  padding: 0 6px; /* a score such as 12-3 widens the circle into a pill */
+  white-space: nowrap;
   height: 44px;
   border: 2px solid var(--teams-gold);
-  border-radius: 50%;
+  border-radius: 999px;
   background: rgba(0, 0, 0, 0.7);
   font-size: 14px;
   font-weight: 950;
   letter-spacing: 0.04em;
+}
+.team-match-card__open-crest {
+  /* An undecided side keeps the crest slot but is visibly not a team. */
+  border-style: dashed;
+  color: var(--hooma-on-artwork);
+  opacity: 0.7;
 }
 .team-match-card__meta {
   display: grid;

@@ -1,0 +1,124 @@
+/* Phone-first. Tournament cards reuse the Teams match-card frame and artwork (/teams/lineup-stadium.webp);
+   this file only adds what Tournaments needs on top, and the Teams tokens the shared card expects. */
+.tournaments-page {
+  --teams-text: var(--hooma-palette-text);
+  --teams-muted: var(--hooma-palette-muted);
+  --teams-line: var(--hooma-palette-outline);
+  --teams-panel: var(--hooma-palette-surface);
+  --teams-gold: var(--app-gold);
+  --teams-accent: var(--hooma-palette-accent);
+  display: grid;
+  gap: 20px;
+}
+.tournaments-stack {
+  display: grid;
+  gap: 16px;
+}
+.tournaments-list,
+.tournaments-matches,
+.tournaments-entries {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tournament-card :is(h1, h3, a) {
+  color: inherit; /* the artwork is dark in every theme, so headings follow the card's on-artwork ink */
+}
+.tournament-card__name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tournament-card__capacity {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.tournament-card__capacity span {
+  display: block;
+  height: 100%;
+  background: var(--teams-accent);
+}
+.tournament-card__champion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 900;
+}
+.tournament-card__champion-crest {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+.tournaments-form,
+.tournaments-tool {
+  display: grid;
+  gap: 12px;
+}
+.tournaments-tool {
+  grid-column: 1 / -1;
+}
+/* Holds a card's space while a list or tournament loads, so content never jumps in above or below it. */
+.tournaments-skeleton {
+  min-height: 150px;
+  border-radius: 20px;
+  background: var(--hooma-palette-surface);
+}
+.tournaments-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tournaments-entries li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.tournaments-entry-crest {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.tournaments-entry-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tournaments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tournaments-history {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournaments-history li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--teams-line);
+  border-radius: 12px;
+  font-size: 0.82rem;
+}
+
+.tournaments-history span {
+  color: var(--teams-muted);
+}
+.tournaments-list--refreshing {
+  opacity: 0.5;
+  pointer-events: none;
+}

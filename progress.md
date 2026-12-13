@@ -283,6 +283,10 @@ or Product Owner release approval.
 
 The six Home gateway cards render their frame, icon and divider from one cacheable same-origin sprite, `apps/web/public/home-gateways/home-gateways.svg` (dark and light symbols, artwork only: no links, routing, auth or text). One canonical `HomeGatewayCard` keeps the native anchor / disabled button, `onNavigate` interception, routes and translated subtitles; the registry stays the only destination source. Theme selects the artwork through the existing `:root[data-theme="light"]` rule. The inline per-icon path geometry (`HomeGatewayIcons.tsx`), CSS borders/gradients/shadows, CSS dividers/diamonds and light-theme icon overrides were removed. Verified: production build, six cards at 320-430 px in dark and light with no horizontal overflow, targeted tests. Not verified: Telegram WebView and physical devices.
 
+## Football Tournaments T4 — phone-first tournament UI
+
+Tournaments list, detail (Fixtures/Teams, round-by-round bracket), organizer entry decisions, fixture scheduling, result recording, authorized correction with reason and compact result history, built on the canonical Teams match card (`@hooma/ui` `TeamMatchCard`, extended additively for open slots). Kick-off and history times show the viewer's own device clock with the tournament's event-time zone appended when it differs; stored instants stay server-authoritative. An entry whose Team is no longer public shows a neutral "Unavailable team", never an invented identity. Verified in a real browser at 320 and 390 px, dark and light, with contract-shaped mocks. Not verified: Telegram WebView, physical devices, real signed-in sessions. Observation: `formatPitchCalendarTime` shows a clock time without a date, so multi-day schedules need a dated formatter; Tournaments uses its own until a shared neutral one exists. Self-review hardening (real API + PostgreSQL + browser, organizer, managers and a plain member): list and detail reads are cancelled when superseded; the list pages with `nextCursor`; the page is keyed by tournament so tabs, rounds and forms never leak between tournaments; actions run one at a time, refresh before reporting success and report a server rejection beside the editor that caused it; fixture editors open fresh from the saved fixture; result history refetches after each correction; the zone is chosen by name (device zone by default); the wall-time/instant conversion moved from Pitch into the neutral `time/zoned-wall-time.ts` (Pitch re-exports it unchanged). Incidental observations: managed Teams are read separately by AccountProvider, TeamsPage, CoachControlRoomPage and Tournaments (one canonical read in the frontend context would remove the duplicates); `CreateEventPage` falls back to "Africa/Tunis" when the device reports no zone (an inappropriate country default); Tournaments list and detail are member-only (`createTournamentMemberRouter`), so signed-out visitors cannot browse them; `detail` asks Teams `canManageTeamEvents` once per hidden entry, up to 64 per request. Final corrections: an accepted action whose follow-up read fails is reported as accepted with a stale-screen notice, locks further actions and offers Reload (no resubmission); a failed first load shows Sign in only for `AUTH_REQUIRED` (the canonical redirect handles the rest) and otherwise a Try again for network/server failures; creation uses a synchronous submission guard; changing the list filter keeps the previous list inert and dimmed instead of collapsing the document (measured: a scrolled long list clamped scroll to 0 and moved the filter bar 198 px) and a cursor is never replayed against another filter; the shared time-zone field uses the governed `hooma-field` instead of a Tournament class, and Tournament fields now use `hooma-field` too. Managed-Teams read sources: `api.teams.managed()` (`GET /api/v1/teams/managed`) is called by AccountProvider, TeamsPage, TeamDetailPage, CoachControlRoomPage and Tournament detail (registration only); impact is one small read per page, with AccountProvider's result discarded by the others; the recommended resolution is one canonical read held by AccountProvider and shared through the frontend context, not a new cache. Server-side, `TournamentService` asks `TournamentTeams.canManageTeamEvents` per hidden entry in the detail view (up to 64 sequential Team authority lookups per request); the recommended resolution is a batched `managedTeamIds(userId)` port on Teams, owned by Teams.
+
 ## Evidence discipline
 
 A durable milestone belongs here only when it remains useful after branch heads, pull requests, CI runs and deployments change.
@@ -599,20 +603,82 @@ stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
 outside the top layer. The shared overlay now positions the current element before opening and
 observes its native dismissal. The bell only uses flex layout while natively open.
 
-### Arena — sporting navigation and reusable match presentation
+### Mobile Notifications inbox presentation
 
-The combined G02 shell exposed legacy gaming categories as primary sporting navigation. The
-`/gamers` entry now presents the blueprint's four sports sections and keeps historical gaming
-under its explicit compatibility link and existing deep links. Private enrollment uses a
-collapsed sports picker and the canonical account portrait, preserving account-scoped writes.
-The existing Gamer Match Card and the sporting variant share one VS layout. Sporting status
-and results must come from the owning challenge data before cards are shown in Arena.
+The bell now uses a wider phone tray through the existing anchored popover options, a compact
+All/Unread filter with a native category picker, and a flat notification list with an unread marker,
+relative timestamp, quiet actions, and a persistent My Whistle Board shortcut. The hosted baseline
+reserved 15 px for the list scrollbar in a 360 px tray. The list now requests a thin themed native
+scrollbar and remains the single scroll area. The inbox client still uses the same read, filter,
+cursor, navigation, recovery, and authorized Whistle room paths.
 
-The sporting navigation and enrollment controls reuse the Gamers surface, outline, text and
-accent tokens. These resolve through Global Theme in light appearance. HOOMA STREAM remains
-an optional zero-budget track with no dependency on the regular sporting challenge flow.
+Design references include [X's notification timeline](https://help.x.com/en/managing-your-account/understanding-the-notifications-timeline),
+[Meta's mobile inbox reference](https://about.fb.com/news/2015/10/a-more-useful-notifications-tab-on-mobile/),
+[Google AI Studio's persistent action bar](https://developers.googleblog.com/en/making-it-easier-to-build-with-the-gemini-api-in-google-ai-studio/),
+and [Material 3 list anatomy](https://m3.material.io/components/lists/overview).
 
-Arena enrollment keeps its draft on tab changes and releases it on account changes. The page uses
-the shell account and the shared avatar fallback. Enrollment reads are cancellable and a failed
-initial read requires a retry before edits. Private enrollment responses use `private, no-store`.
-Legacy Gamers tabs reuse the public lists already loaded for that visit.
+**Focused self-review and correction.** On current foundation `896feccf` (#740, merged after #745's
+original base), filter changes cleared the rows before a slow replacement query returned. The
+popover's list height was content-driven, so this collapsed the tray during filtering. The existing
+single list now has a bounded viewport-based block size, so row replacement does not change its
+geometry and the shared popover remains the only owner of anchored positioning. Previous-category
+rows stay hidden during the request. Read All reserves enough inline width for its loading label so
+the header actions do not resize while that request is pending. Component coverage checks busy
+state, a rapid Moderation-to-Security switch, discarding the stale result, latest-query completion,
+and Read All's loading state. A focused responsive-shell assertion protects the bounded list viewport.
+The 34 notification component tests pass.
+
+The existing list lifecycle remains intact: visible-tab polling is every 30 seconds, visibility and
+window-focus refreshes coalesce with an in-flight list request, account changes remount the control
+with the canonical User key, and stale read/recovery/conversation responses are rejected. Existing
+tests cover refresh retry, cursor pagination, server unread totals, mark-read before deep-link
+navigation, and authorized Whistle conversation/reply. No new request, subscription, polling job,
+delivery path, or persistence was added.
+
+**Runtime verification limit.** The exact branch is not deployed as a candidate and the available
+local Chromium launcher points to a missing `/usr/lib/chromium/chromium` executable. I did not
+install a browser or change the hosted staging deployment. Phone-width, theme, long-label and
+Telegram rendered acceptance at 320 px and 390 px therefore remain unverified; source-level sizing
+uses the shared popover's `viewportWidth - 16px` geometry, a `clamp(144px, 30dvh, 320px)` list
+viewport, and an in-flow hidden loading label that reserves only the actual loading text width for
+Read All.
+
+**Final presentation reconciliation.** Replaced the remaining outlined conversation action styling
+with the existing text-action treatment, changed status filters to accent text plus a restrained
+underline, made the native category selector visually transparent with a chevron, and aligned My
+Whistle Board as a compact footer shortcut. Read All now reserves its longer loading label through
+an invisible in-flow text span instead of a 124 px minimum width. Destination notifications use one
+text action rather than duplicating the same navigation on both the row and action; rows without a
+destination keep their existing mark-read or recovery action. No authorization, routing, message,
+delivery or polling behavior changed.
+
+Localization ownership remains the shared `packages/ui/src/i18n` mechanism. It currently exposes
+`common` and `home` namespaces and lists Home plus the account menu as translated surfaces;
+notification copy remains English and is not represented in catalogs. Record Notifications as a
+future surface in that same localization roadmap, with notification-specific UI strings translated
+there and server-provided notification payloads left untouched. No parallel translation layer was
+added. The root layout remains LTR; Arabic text is handled by the existing language direction policy.
+
+**Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
+current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant
+changes in `prisma-team.repository.ts`, squad and starter changes in
+`prisma-team-game-squad.repository.ts` and `prisma-team-game-tactics.repository.ts`, and accepted
+schedule changes in `prisma-team-game-schedule.repository.ts`. The canonical Team activity and Team
+game workers resolve the eligible audience. No second producer is needed for these events.
+
+**Observation for Teams.** In `apps/worker/src/notifications/team-game-notification.ts:96-107`, the
+confirmed-schedule worker accepts any accepted proposal while the game is confirmed. The current
+`prisma-team-game-schedule.repository.ts:70-84, 105-134` supersedes pending proposals when a new
+one is proposed, but a later accepted reschedule leaves the earlier accepted proposal unchanged.
+An older queued confirmation intent can therefore still resolve to the current match audience and
+produce a redundant generic confirmation. The notice carries no schedule details, and the link
+opens the canonical current match, so I made no delivery change. No Teams owner session is available
+for direct coordination in this workspace; confirm expected historic-versus-current confirmation
+semantics with the Teams owner before changing event eligibility.
+Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Not done: the frontend action to correct a result and show history, notifications, and a hosted migration; none is published. Status: implemented locally on `local/tournament-correction`, stacked on `local/tournaments`.
+Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Frontend: organizers get a compact "Correct result" action on a played fixture (scores, penalties for a level score and a required reason; disabled until something changed), and a corrected fixture shows "Corrected n×"; the history endpoint exists but no history viewer is built yet. Not done: that viewer, notifications and a hosted migration; none is published and the correction UI is typechecked and linted but not browser-rendered. Status: implemented locally on `local/tournament-correction` (backend, stacked on `local/tournaments`) and `local/tournaments-ui` (frontend, rebased onto it).
+Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Frontend: organizers get a compact "Correct result" action on a played fixture (scores, penalties for a level score and a required reason; disabled until something changed), and a corrected fixture shows "Corrected n×"; a "Result history" toggle on a corrected fixture lists the revisions (score, penalties, reason, time in the tournament zone) from the history endpoint, inside the same card. Not done: notifications and a hosted migration; none is published and the correction UI is typechecked and linted but not browser-rendered. Status: implemented locally on `local/tournament-correction` (backend, stacked on `local/tournaments`) and `local/tournaments-ui` (frontend, rebased onto it).
+
+## Football Tournaments T2 — phone-first frontend
+
+`/tournaments` (Open / Live / Finished lists and "Organize a tournament") and `/tournaments/:tournamentId` (teams and entry requests, organizer accept/decline, start, rounds as phone-width cards, kick-off in the tournament time zone, free-text venue, result entry with penalties only for a level score, cancel), using the governed global controls and the Teams tab bar as its entry link; no new visual system. Evidence: Chromium renders at 320, 360, 390, 430, 820 and 1280 px with mocked API responses showed no horizontal overflow, no touch target under 44 px and wrapped long team names; typecheck and lint clean. Review follow-up: match cards stay compact (two team rows, one meta line; Fixture and Result were collapsible `<details>` tools, superseded by the compact card actions described below; both stay disabled until there is something valid to save). The "Cannot read properties of undefined (reading 'length')" box seen in the first screenshots was a test-mock gap, not application behavior: `AccountProvider` reads `platformAccess.managerCapabilities.length` and the mocked `/api/v1/admin/access` returned `{}`; with a contract-shaped response the box is absent. The apparent header/bottom-navigation overlap was a full-page capture artifact: at real scroll positions the fixed header ends above the first content and the last card ends above the bottom navigation. Open observations for one coordinated consolidation with Global Maps/Pitch (not changed here): the Pitch-owned `pitchVenueLocalDateTimeToIso` and clock helpers are imported by Tournaments as the only venue-local time conversion, and IANA validators exist in Places, Athletes, Pitch/time and the Tournament contract. Visual refinement (owner direction): tournaments now use the Teams identity directly. A tournament is a card on the shared `/teams/lineup-stadium.webp` artwork in the Teams match-card frame (format, status chip, teams confirmed with capacity bar); fixtures are the shared `TeamMatchCard` with real crests and names, the score in place of VS, penalties, kick-off in the tournament time zone, venue and status (Scheduled, To schedule, Full time, Bye, Awaiting teams); undecided sides and byes show a dashed open crest and label instead of an invented team. Fixtures and Teams are the established Teams tab pattern with a round tab row; Fixture and Result are two compact card actions that open a small inline form only on demand. One additive shared change: `TeamMatchCard` accepts a `null` side with `openLabel` and an optional `centerLabel`, with matching `teams.css` rules (the VS circle becomes a pill for scores); existing card behavior and tests are unchanged. Verified in Chromium with contract-shaped mocks at 360 and 320 px in the dark and light appearances (no overflow, no touch target under 44 px); not verified: a real session, Telegram WebView or physical devices. Not verified: a real organizer/registrant session against a deployed API, Telegram WebView, and guest (signed-out) reading, which the member-only API does not yet allow. Status: implemented locally; not published, merged, deployed or physically accepted.

@@ -71,7 +71,7 @@ export function NotificationWhistleRoom({
       <header className="hooma-notification-conversation-header">
         <button
           type="button"
-          className="hooma-notification-refresh"
+          className="hooma-inbox-action hooma-inbox-icon-action"
           aria-label="Close conversation"
           onClick={onClose}
         >
@@ -99,7 +99,7 @@ export function NotificationWhistleRoom({
       ) : null}
       {error ? (
         <button
-          className="hooma-notification-refresh"
+          className="hooma-inbox-action"
           type="button"
           disabled={loading}
           onClick={() => void load()}

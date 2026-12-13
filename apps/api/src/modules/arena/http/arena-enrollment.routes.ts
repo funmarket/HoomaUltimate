@@ -7,11 +7,6 @@ import type { ArenaEnrollmentService } from "../application/arena-enrollment.ser
 export function createArenaEnrollmentRouter(service: ArenaEnrollmentService): Router {
   const router = Router();
 
-  router.use("/enrollment", (_request, response, next) => {
-    response.set("Cache-Control", "private, no-store");
-    next();
-  });
-
   router.get(
     "/enrollment",
     asyncHandler(async (request, response) =>

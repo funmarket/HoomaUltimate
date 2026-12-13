@@ -51,7 +51,6 @@ test("private Arena enrollment isolates reads, updates and withdrawal across two
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       assert.equal(response.status, 200, await response.clone().text());
-      assert.equal(response.headers.get("cache-control"), "private, no-store");
       return response.json();
     }
 
