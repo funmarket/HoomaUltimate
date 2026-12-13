@@ -1,0 +1,177 @@
+/* Referee control card. Phone first: one column, 48px minimum targets, no fixed widths. Colours come
+   only from the shared Global Theme tokens so both appearances follow the same hierarchy. */
+.referee-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.referee-card__scoreboard {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+}
+
+.referee-card__state {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hooma-palette-accent);
+}
+
+.referee-card__score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: center;
+}
+
+.referee-card__score strong {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--hooma-palette-text);
+}
+
+.referee-card__team {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  color: var(--hooma-palette-text);
+}
+
+.referee-card__clock,
+.referee-card__muted {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--hooma-palette-muted);
+  overflow-wrap: anywhere;
+}
+
+.referee-card__title {
+  margin: 0;
+  font-weight: 800;
+  color: var(--hooma-palette-text);
+}
+
+.referee-card__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+}
+
+.referee-card__block {
+  display: grid;
+  gap: 10px;
+}
+
+.referee-card__switch,
+.referee-card__event,
+.referee-card__secondary,
+.referee-card__primary {
+  min-height: 48px;
+  min-width: 48px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.referee-card__switch {
+  border: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  padding: 0 16px;
+}
+
+.referee-card__switch[aria-checked="true"] {
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-accent);
+}
+
+.referee-card__primary {
+  border: 0;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-canvas);
+  min-height: 52px;
+}
+
+.referee-card__secondary,
+.referee-card__event {
+  border: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.referee-card__events {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.referee-card__event {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 0.8125rem;
+}
+
+.referee-card__links {
+  display: grid;
+  gap: 8px;
+}
+
+.referee-card__timeline {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referee-card__timeline li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.referee-card__timeline li > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.referee-card__minute {
+  font-weight: 800;
+  color: var(--hooma-palette-muted);
+}
+
+.referee-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.referee-card button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+/* 320 CSS px: the four event buttons stay on one row; labels are short and wrap safely. */
+@media (max-width: 340px) {
+  .referee-card__events {
+    gap: 6px;
+  }
+  .referee-card__score strong {
+    font-size: 1.5rem;
+  }
+}

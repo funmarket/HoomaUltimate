@@ -42,6 +42,7 @@ export * from "./communities/HoomaPage";
 export * from "./communities/HoomaEditPage";
 export * from "./teams/TeamsPage";
 export * from "./teams/CreateTeamPage";
+export * from "./referee/RefereeControlCard";
 export * from "./teams/TeamDetailPage";
 export * from "./teams/CoachControlRoomPage";
 export * from "./teams/TeamEditPage";
