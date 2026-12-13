@@ -40,6 +40,17 @@ function categoriesForOffer(offer: GearUpOfferType | null): readonly GearUpProdu
   return GEAR_UP_PRODUCT_CATEGORIES;
 }
 
+/** Sport label tapped on a card: the same single-sport filter the sport selector sets. */
+export function filterBySport(value: GearUpDiscoveryFilters, sport: AthletesSport) {
+  return { ...value, sport } satisfies GearUpDiscoveryFilters;
+}
+
+/** Category label tapped on a card; an offer filter that cannot contain it is released. */
+export function filterByCategory(value: GearUpDiscoveryFilters, category: GearUpProductCategory) {
+  const offer = categoriesForOffer(value.offer).includes(category) ? value.offer : null;
+  return { ...value, category, offer } satisfies GearUpDiscoveryFilters;
+}
+
 function chipClass(selected: boolean): string {
   return selected ? "gear-up-chip is-active" : "gear-up-chip";
 }

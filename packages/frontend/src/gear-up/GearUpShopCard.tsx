@@ -1,7 +1,13 @@
-import { GEAR_UP_PRODUCT_CATEGORY_LABELS, type PublicGearUpShop } from "@hooma/contracts/gear-up";
+import type { AthletesSport } from "@hooma/contracts/athletes";
+import {
+  GEAR_UP_PRODUCT_CATEGORY_LABELS,
+  type GearUpProductCategory,
+  type PublicGearUpShop,
+} from "@hooma/contracts/gear-up";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { PinIcon } from "../ui/HoomaIcons";
 import { GEAR_UP_SPORT_LABELS, distanceLabel } from "./presentation";
+import { GearUpTagText } from "./GearUpTagText";
 
 function locationLabel(shop: PublicGearUpShop): string {
   return [shop.place.houma, shop.place.city].filter(Boolean).join(" · ") || shop.place.address;
@@ -22,22 +28,34 @@ function offerLabel(shop: PublicGearUpShop): string {
 }
 
 /**
- * A store listing. The whole card opens the shop through one stretched link on its name; the
- * sports and categories are descriptive text, not controls.
+ * A store listing. The whole card opens the shop through one stretched link on its name; sports
+ * and categories are compact filter text that reuses the page's discovery filter.
  */
 export function GearUpShopCard({
   shop,
   from,
+  onSelectSport,
+  onSelectCategory,
 }: {
   readonly shop: PublicGearUpShop;
   /** Device position for the display-only distance label. */
   readonly from?: GeographicCoordinates | null;
+  readonly onSelectSport?: (sport: AthletesSport) => void;
+  readonly onSelectCategory?: (category: GearUpProductCategory) => void;
 }) {
   const distance = distanceLabel(from, shop.place);
   const tags = [
-    ...shop.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]),
-    ...shop.categories.map((category) => GEAR_UP_PRODUCT_CATEGORY_LABELS[category]),
-  ].join(" · ");
+    ...shop.sports.map((sport) => ({
+      key: sport,
+      label: GEAR_UP_SPORT_LABELS[sport],
+      select: onSelectSport ? () => onSelectSport(sport) : undefined,
+    })),
+    ...shop.categories.map((category) => ({
+      key: category,
+      label: GEAR_UP_PRODUCT_CATEGORY_LABELS[category],
+      select: onSelectCategory ? () => onSelectCategory(category) : undefined,
+    })),
+  ];
 
   return (
     <article className="gear-up-shop-card">
@@ -59,7 +77,11 @@ export function GearUpShopCard({
           <span>{locationLabel(shop)}</span>
           {distance ? <span className="gear-up-distance"> · {distance}</span> : null}
         </p>
-        {tags ? <p className="gear-up-shop-card__tags">{tags}</p> : null}
+        {tags.length ? (
+          <p className="gear-up-shop-card__tags">
+            <GearUpTagText tags={tags} />
+          </p>
+        ) : null}
         {shop.place.description ? (
           <p className="gear-up-shop-card__description">{shop.place.description}</p>
         ) : null}

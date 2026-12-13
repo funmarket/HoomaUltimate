@@ -2,10 +2,13 @@ import { useEffect, useRef } from "react";
 import {
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
   type GearUpProduct,
+  type GearUpProductCategory,
   type GearUpProductShopContext,
 } from "@hooma/contracts/gear-up";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import type { AthletesSport } from "@hooma/contracts/athletes";
 import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation";
+import { GearUpTagText } from "./GearUpTagText";
 
 /**
  * A compact product tile. The whole tile opens the product through one stretched link on the
@@ -20,6 +23,8 @@ export function GearUpProductPreviewCard({
   productHref,
   shopHref,
   from,
+  onSelectSport,
+  onSelectCategory,
 }: {
   readonly product: GearUpProduct;
   readonly imageUrl: string | null;
@@ -32,6 +37,9 @@ export function GearUpProductPreviewCard({
   readonly shopHref?: string;
   /** Device position for the display-only shop distance label. */
   readonly from?: GeographicCoordinates | null;
+  /** When the surrounding page owns a discovery filter, sport and category become filter text. */
+  readonly onSelectSport?: (sport: AthletesSport) => void;
+  readonly onSelectCategory?: (category: GearUpProductCategory) => void;
 }) {
   const tileRef = useRef<HTMLElement | null>(null);
   const nearViewport = useRef(onNearViewport);
@@ -55,13 +63,19 @@ export function GearUpProductPreviewCard({
   }, []);
 
   const distance = shop ? distanceLabel(from, shop) : null;
-  const meta = [
-    product.brand,
-    ...product.sports.slice(0, 2).map((sport) => GEAR_UP_SPORT_LABELS[sport]),
-    GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const sports = product.sports.slice(0, 2);
+  const tags = [
+    ...sports.map((sport) => ({
+      key: sport,
+      label: GEAR_UP_SPORT_LABELS[sport],
+      select: onSelectSport ? () => onSelectSport(sport) : undefined,
+    })),
+    {
+      key: product.category,
+      label: GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
+      select: onSelectCategory ? () => onSelectCategory(product.category) : undefined,
+    },
+  ];
 
   return (
     <article className="gear-up-product-card" ref={tileRef}>
@@ -78,7 +92,10 @@ export function GearUpProductPreviewCard({
         <h3 className="gear-up-product-card__title">
           {productHref ? <a href={productHref}>{product.title}</a> : product.title}
         </h3>
-        {meta ? <p className="gear-up-product-card__meta">{meta}</p> : null}
+        <p className="gear-up-product-card__meta">
+          {product.brand ? <span>{product.brand}</span> : null}
+          <GearUpTagText tags={tags} leading={Boolean(product.brand)} />
+        </p>
         {shop ? (
           <p className="gear-up-product-card__store">
             {shopHref ? <a href={shopHref}>{shop.name}</a> : <span>{shop.name}</span>}

@@ -5,7 +5,13 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
 import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { createGearUpApi } from "./api";
-import { GearUpFilters, NO_GEAR_UP_FILTERS, type GearUpDiscoveryFilters } from "./GearUpFilters";
+import {
+  GearUpFilters,
+  NO_GEAR_UP_FILTERS,
+  filterByCategory,
+  filterBySport,
+  type GearUpDiscoveryFilters,
+} from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
 import { nearbyPositionKey } from "./presentation";
 import { GearUpShopCard } from "./GearUpShopCard";
@@ -195,7 +201,15 @@ export function GearUpPage() {
                 </div>
                 <div className="gear-up-shop-list">
                   {shops.map((shop) => (
-                    <GearUpShopCard key={shop.place.id} shop={shop} from={nearbyPoint} />
+                    <GearUpShopCard
+                      key={shop.place.id}
+                      shop={shop}
+                      from={nearbyPoint}
+                      onSelectSport={(sport) => setFilters(filterBySport(filters, sport))}
+                      onSelectCategory={(category) =>
+                        setFilters(filterByCategory(filters, category))
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -227,6 +241,7 @@ export function GearUpPage() {
           <GearUpProductsPane
             filters={filters}
             origin={nearbyPoint}
+            onFiltersChange={setFilters}
             onClearFilters={() => setFilters(NO_GEAR_UP_FILTERS)}
           />
         </div>

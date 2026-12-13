@@ -1239,6 +1239,11 @@ a.gear-up-chip {
   text-overflow: ellipsis;
 }
 
+.gear-up-product-card__meta {
+  /* Wraps instead of truncating so every sport and category stays visible and tappable. */
+  overflow-wrap: anywhere;
+}
+
 .gear-up-product-card__meta,
 .gear-up-product-card__store {
   margin: 0;
@@ -1248,6 +1253,10 @@ a.gear-up-chip {
   line-height: 1.35;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.gear-up-product-card__meta {
+  white-space: normal;
 }
 
 .gear-up-product-card__store a {
@@ -1311,4 +1320,22 @@ a.gear-up-chip {
   color: var(--hooma-ui-muted);
   font-size: 0.85rem;
   text-align: center;
+}
+
+/* Sports and categories that apply the discovery filter: coloured inline text, not a control box. */
+.gear-up-tag-action {
+  position: relative;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  color: var(--hooma-ui-accent);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gear-up-tag-action:focus-visible {
+  outline: 2px solid var(--hooma-ui-accent);
+  outline-offset: 2px;
 }
