@@ -176,8 +176,8 @@ test("Teams menu uses its responsive approved artwork while filter fields keep t
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
-  assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 2048 \/ 682;/);
-  assert.match(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
+  assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 1970 \/ 376;/);
+  assert.doesNotMatch(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
   assert.match(css, /\.teams-menu__hit:focus-visible/);
   assert.match(
     css,

@@ -8,18 +8,16 @@ import { useHoomaFrontend } from "../context";
 import { useManagedTeamImages } from "./use-managed-team-images";
 import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
+import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
 
-const teamsMenuArtwork = "/teams/hooma-teams-menu.svg";
-
-type TeamsTab = "discover" | "mine" | "requests" | "games";
-
-const TEAMS_MENU_VIEWBOX = { width: 2048, height: 682 } as const;
+// SVG dividers define the five columns. Only the trophy extends above the side rails.
+const TEAMS_MENU_VIEWBOX = { width: 1970, height: 376 } as const;
 const TEAMS_MENU_HOTSPOTS = {
-  discover: { x: 0, y: 211, width: 458, height: 325 },
-  mine: { x: 458, y: 211, width: 355, height: 325 },
-  tournaments: { x: 813, y: 111, width: 442, height: 425 },
-  games: { x: 1255, y: 211, width: 347, height: 325 },
-  requests: { x: 1602, y: 211, width: 446, height: 325 },
+  discover: { x: 0, y: 105, width: 414, height: 271 },
+  mine: { x: 414, y: 105, width: 356, height: 271 },
+  tournaments: { x: 770, y: 0, width: 430, height: 376 },
+  games: { x: 1200, y: 105, width: 356, height: 271 },
+  requests: { x: 1556, y: 105, width: 414, height: 271 },
 } as const;
 
 function teamsMenuHotspotStyle(name: keyof typeof TEAMS_MENU_HOTSPOTS): CSSProperties {
@@ -68,6 +66,7 @@ export function TeamsPage() {
   const [resolvedSession, setResolvedSession] = useState<{
     api: typeof api;
     user: MeResponse | null;
+    isCurrent: () => boolean;
   } | null>(null);
   const session = resolvedSession?.api === api ? resolvedSession : null;
   const me = session?.user ?? null;
@@ -104,7 +103,7 @@ export function TeamsPage() {
     void api.identity
       .meOptional()
       .then((response) => {
-        if (active) setResolvedSession({ api, user: response });
+        if (active) setResolvedSession({ api, user: response, isCurrent: () => active });
       })
       .catch((reason) => {
         if (active) setMemberError(report(reason));
@@ -144,13 +143,14 @@ export function TeamsPage() {
       setOutgoing([]);
       setGames([]);
       setMemberStateSession(null);
+      setMemberLoading(false);
       return;
     }
     void reloadMemberState();
   }, [session]);
 
   async function reloadMemberState() {
-    if (!session?.user) return;
+    if (!session?.user || !session.isCurrent()) return;
     setMemberLoading(true);
     setMemberError("");
     try {
@@ -161,6 +161,8 @@ export function TeamsPage() {
         api.teams.outgoingChallenges(),
         api.teams.games(),
       ]);
+      // A previous account may finish reading after the current one.
+      if (!session.isCurrent()) return;
       setMyTeams(mine);
       setManagedTeams(managed);
       setIncoming(incomingRows);
@@ -168,9 +170,9 @@ export function TeamsPage() {
       setGames(gameRows);
       setMemberStateSession(session);
     } catch (reason) {
-      setMemberError(report(reason));
+      if (session.isCurrent()) setMemberError(report(reason));
     } finally {
-      setMemberLoading(false);
+      if (session.isCurrent()) setMemberLoading(false);
     }
   }
 
@@ -235,55 +237,57 @@ export function TeamsPage() {
 
   return (
     <div className="page teams-page">
-      <PageBanner placementId="TEAMS_TOP" className="page-banner--teams" />
-      <div className="hooma-lane--nav">
-        <nav className="teams-menu" aria-label="Teams sections">
-          <img className="teams-menu__artwork" src={teamsMenuArtwork} alt="" aria-hidden="true" />
-          <button
-            className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("discover")}
-            aria-label="Discover"
-            aria-pressed={tab === "discover"}
-            type="button"
-            onClick={() => setTab("discover")}
-          />
-          <button
-            className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("mine")}
-            aria-label="My Teams"
-            aria-pressed={tab === "mine"}
-            type="button"
-            onClick={() => setTab("mine")}
-          />
-          <Link
-            className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("tournaments")}
-            aria-label="Tournaments"
-            to="/tournaments"
-          />
-          <button
-            className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("games")}
-            aria-label="Games"
-            aria-pressed={tab === "games"}
-            type="button"
-            onClick={() => setTab("games")}
-          />
-          <button
-            className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("requests")}
-            aria-label={pendingIncomingCount ? `Requests ${pendingIncomingCount}` : "Requests"}
-            aria-pressed={tab === "requests"}
-            type="button"
-            onClick={() => setTab("requests")}
-          >
-            {pendingIncomingCount ? (
-              <span className="teams-menu__badge" aria-hidden="true">
-                {pendingIncomingCount}
-              </span>
-            ) : null}
-          </button>
-        </nav>
+      <div className="teams-navigation">
+        <PageBanner placementId="TEAMS_TOP" className="page-banner--teams" />
+        <div className="hooma-lane--nav">
+          <nav className="teams-menu" aria-label="Teams sections">
+            <TeamsMenuArtwork selected={tab} />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("discover")}
+              aria-label="Discover"
+              aria-pressed={tab === "discover"}
+              type="button"
+              onClick={() => setTab("discover")}
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("mine")}
+              aria-label="My Teams"
+              aria-pressed={tab === "mine"}
+              type="button"
+              onClick={() => setTab("mine")}
+            />
+            <Link
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("tournaments")}
+              aria-label="Tournaments"
+              to="/tournaments"
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("games")}
+              aria-label="Games"
+              aria-pressed={tab === "games"}
+              type="button"
+              onClick={() => setTab("games")}
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("requests")}
+              aria-label={pendingIncomingCount ? `Requests ${pendingIncomingCount}` : "Requests"}
+              aria-pressed={tab === "requests"}
+              type="button"
+              onClick={() => setTab("requests")}
+            >
+              {pendingIncomingCount ? (
+                <span className="teams-menu__badge" aria-hidden="true">
+                  {pendingIncomingCount}
+                </span>
+              ) : null}
+            </button>
+          </nav>
+        </div>
       </div>
 
       {notice ? (

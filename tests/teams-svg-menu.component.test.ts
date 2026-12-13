@@ -75,6 +75,10 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     ["account-b", []],
   ]);
   const requests: string[] = [];
+  let finishPreviousRead!: (value: Response) => void;
+  const previousRead = new Promise<Response>((resolve) => {
+    finishPreviousRead = resolve;
+  });
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -95,7 +99,8 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     if (url.pathname === "/api/v1/teams/mine") return json([]);
     if (url.pathname === "/api/v1/teams/managed")
       return json([{ id: "team-a", name: "Alpha", slug: "alpha", badgeUrl: null }]);
-    if (url.pathname === "/api/v1/teams/challenges/incoming") return json(accounts.get(account));
+    if (url.pathname === "/api/v1/teams/challenges/incoming")
+      return account === "slow" ? previousRead : json(accounts.get(account));
     if (url.pathname === "/api/v1/teams/challenges/outgoing") return json([]);
     if (url.pathname === "/api/v1/teams/games") return json([]);
     if (url.pathname.startsWith("/api/v1/teams/challenges/") && url.pathname.endsWith("/accept")) {
@@ -155,9 +160,16 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     assert.ok(view.getByRole("button", { name: "Requests 12" }));
   });
 
-  const artwork = menu.querySelector("img");
-  assert.equal(artwork?.getAttribute("src"), "/teams/hooma-teams-menu.svg");
-  assert.equal(artwork?.getAttribute("alt"), "");
+  const artwork = menu.querySelector("svg");
+  assert.equal(artwork?.getAttribute("viewBox"), "0 0 1970 376");
+  assert.equal(artwork?.getAttribute("aria-hidden"), "true");
+  assert.equal(artwork?.querySelector("image"), null);
+  function selectedIcon() {
+    return Array.from(menu.querySelectorAll("[data-icon][stroke]"), (node) =>
+      node.getAttribute("data-icon"),
+    );
+  }
+  assert.deepEqual(selectedIcon(), ["discover"]);
   assert.equal(menu.querySelectorAll("button").length, 4);
   assert.equal(menu.querySelectorAll("a").length, 1);
   assert.deepEqual(
@@ -166,24 +178,22 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
   );
   const requestsButton = view.getByRole("button", { name: "Requests 12" });
   assert.equal(requestsButton.querySelector(".teams-menu__badge")?.textContent, "12");
-  const svg = readFileSync(
-    new URL("../apps/web/public/teams/hooma-teams-menu.svg", import.meta.url),
-    "utf8",
-  );
-  assert.match(svg, /viewBox="0 0 2048 682"/);
-  assert.match(svg, /id="request-badge-mask"/);
-  for (const hotspot of ["discover", "my-teams", "tournaments", "games", "requests"])
-    assert.match(svg, new RegExp(`<a id="${hotspot}" href="#${hotspot}"`));
   assert.match(
     readFileSync(new URL("../packages/frontend/src/teams/teams.css", import.meta.url), "utf8"),
     /\.teams-menu__badge\s*\{[^}]*pointer-events:\s*none;/,
   );
 
-  for (const name of ["My Teams", "Games", "Requests 12", "Discover"]) {
+  for (const [name, icon] of [
+    ["My Teams", "mine"],
+    ["Games", "games"],
+    ["Requests 12", "requests"],
+    ["Discover", "discover"],
+  ] as const) {
     const control = view.getByRole("button", { name });
     control.focus();
     assert.equal(dom.window.document.activeElement, control);
     testing.fireEvent.click(control);
+    assert.deepEqual(selectedIcon(), [icon]);
     assert.equal(control.getAttribute("aria-pressed"), "true");
     for (const peer of menu.querySelectorAll<HTMLButtonElement>("button")) {
       if (peer !== control) assert.equal(peer.getAttribute("aria-pressed"), "false");
@@ -223,6 +233,19 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
   testing.fireEvent.click(view.getByRole("button", { name: "Back" }));
   await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Requests" })));
   assert.equal(view.container.querySelector(".teams-menu__badge"), null);
+
+  // A late member read must not replace a newer account's already displayed count.
+  view.rerender(makeTree("slow"));
+  await testing.waitFor(() =>
+    assert.ok(requests.includes("slow GET /api/v1/teams/challenges/incoming")),
+  );
+  view.rerender(makeTree("account-a"));
+  await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Requests 11" })));
+  await testing.act(async () => {
+    finishPreviousRead(json([makeChallenge("previous")]));
+    await previousRead;
+  });
+  assert.equal(view.container.querySelector(".teams-menu__badge")?.textContent, "11");
 
   testing.cleanup();
 });
