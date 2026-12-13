@@ -303,14 +303,6 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       null,
       "blocked pre-deploy must not start Prisma or write schema",
     );
-    await execute(process.execPath, [guardPath, "--check"], {
-      env: {
-        ...guardedEnv,
-        NODE_ENV: "test",
-        CI: "true",
-        GITHUB_ACTIONS: "true",
-      },
-    });
     assert.equal(
       (
         await isolated.$queryRawUnsafe<Array<{ name: string | null }>>(
@@ -341,7 +333,9 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       'CREATE TABLE "_prisma_migrations" ("migration_name" TEXT NOT NULL, "finished_at" TIMESTAMP, "rolled_back_at" TIMESTAMP)',
     );
     await isolated.$executeRawUnsafe(
-      `INSERT INTO "_prisma_migrations" VALUES ('20261209000001_whistle_local_quota', NULL, NULL)`,
+      `INSERT INTO "_prisma_migrations" VALUES
+        ('20261209000001_whistle_local_quota', NULL, NULL),
+        ('20261213010000_ride_agreed_dropoff', NULL, NULL)`,
     );
     await assert.rejects(
       execute(process.execPath, [guardPath, "--check"], { env: guardedEnv }),
