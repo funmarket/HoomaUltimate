@@ -9,6 +9,7 @@ import { instantToZonedInput } from "../time/zoned-wall-time";
 import { formatKickoff, roundLabel } from "./tournament-format";
 import { RefereeBoardPanel } from "../officiating/RefereeBoardPanel";
 import type { RefereeBoardApi } from "../officiating/api";
+import { TournamentLineupFreeze, type LineupFreezeApi } from "./TournamentLineupFreeze";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
@@ -237,6 +238,7 @@ export function TournamentFixture({
   onSchedule,
   onResult,
   referee,
+  lineup,
 }: {
   match: TournamentMatch;
   tournament: TournamentDetail;
@@ -252,6 +254,8 @@ export function TournamentFixture({
   onResult: (scores: Scores, reason: string | null) => Promise<boolean>;
   /** The Referee Board client; the Board shows for a running fixture whose two sides are decided. */
   referee?: RefereeBoardApi | undefined;
+  /** Lineup commands for the Team managers of this fixture's sides; shown only where the server grants it. */
+  lineup?: LineupFreezeApi | undefined;
 }) {
   const [tool, setTool] = useState<Tool>(null);
   const side = (entryId: string | null): Side => {
@@ -372,6 +376,23 @@ export function TournamentFixture({
           load={loadHistory}
         />
       ) : null}
+      {lineup && tournament.status === "IN_PROGRESS" && !match.completedAt
+        ? [match.homeEntryId, match.awayEntryId].map((entryId) => {
+            const entry = entryId ? entries.get(entryId) : undefined;
+            if (!entryId || !entry?.canManageLineup || !entry.team) return null;
+            return (
+              <TournamentLineupFreeze
+                key={entryId}
+                api={lineup}
+                tournamentId={tournament.id}
+                matchId={match.id}
+                entryId={entryId}
+                teamId={entry.team.id}
+                teamName={entry.team.name}
+              />
+            );
+          })
+        : null}
       {/* Unfinished Board: organizer-only until the complete match lifecycle (kickoff, events, report) is operational. */}
       {referee &&
       tournament.isOrganizer &&

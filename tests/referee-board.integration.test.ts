@@ -568,6 +568,12 @@ test("Referee Board off keeps the manual result path; appointments stay refused"
       reason: "score typo fix",
     });
     assert.equal(corrected.homeScore, 3);
+    // Lineup authority is server-derived: only the Team's own manager is offered the freeze.
+    const asHome = await f.tournaments.detail(f.homeManager.id, t);
+    const asOutsider = await f.tournaments.detail(f.outsider.id, t);
+    assert.equal(asHome.entries.find((entry) => entry.team?.id === f.teams.home.id)?.canManageLineup, true);
+    assert.equal(asHome.entries.find((entry) => entry.team?.id === f.teams.away.id)?.canManageLineup, false);
+    assert.ok(asOutsider.entries.every((entry) => entry.canManageLineup === false));
     const state = await service.state(f.organizer.id, t, m);
     assert.equal(state.enabled, false);
     assert.equal(state.phase, "READY");

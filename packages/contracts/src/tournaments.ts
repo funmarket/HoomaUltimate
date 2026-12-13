@@ -101,6 +101,8 @@ export const tournamentEntrySchema = z.object({
 export const tournamentEntryViewSchema = tournamentEntrySchema.extend({
   /** Whether the viewer may withdraw this entry (their Team's manager, or the organizer). */
   canWithdraw: z.boolean(),
+  /** The viewer manages this Team and may freeze its lineup for a fixture (server-derived; not a client role). */
+  canManageLineup: z.boolean(),
 });
 
 export const tournamentMatchSchema = z.object({

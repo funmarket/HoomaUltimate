@@ -150,6 +150,7 @@ function TournamentDetail({
     <TournamentFixture
       match={match}
       referee={referee}
+      lineup={tournaments}
       tournament={detail}
       totalRounds={rounds.length}
       entries={entriesById}

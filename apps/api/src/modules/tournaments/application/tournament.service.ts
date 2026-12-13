@@ -110,6 +110,7 @@ export class TournamentService {
       entries.push({
         ...entryView(entry, identities.get(entry.teamId) ?? null),
         // The same authority the withdraw command applies: the organizer or a current Team manager.
+        canManageLineup: await canManage(entry.teamId),
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
