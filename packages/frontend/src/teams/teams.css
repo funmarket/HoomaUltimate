@@ -166,7 +166,6 @@
   gap: 6px;
 }
 .teams-menu {
-  --teams-menu-selected: var(--hooma-palette-accent);
   container-type: inline-size;
   position: relative;
   display: block;
@@ -199,14 +198,6 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-}
-/* The artwork stays dark on paper. Lift the paper accent for contrast. */
-:root[data-theme="light"] .teams-menu {
-  --teams-menu-selected: color-mix(
-    in srgb,
-    var(--hooma-palette-accent) 55%,
-    var(--hooma-on-artwork)
-  );
 }
 .teams-menu__hit:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);

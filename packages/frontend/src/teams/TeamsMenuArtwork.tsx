@@ -68,19 +68,19 @@ export function TeamsMenuArtwork({ selected }: { selected: TeamsTab }) {
         />
         <g
           data-icon="discover"
-          stroke={selected === "discover" ? "var(--teams-menu-selected)" : undefined}
+          stroke={selected === "discover" ? "var(--hooma-accent-on-artwork)" : undefined}
           transform="translate(222 191)"
         >
           <path d="M-12 -42H-21Q-43 -42 -43 -19V20Q-43 43 -20 43H20Q43 43 43 20V-19C43 -44 14 -50 9 -35L-2 -3Q-4 5 7 2M-22 11Q0 33 22 11M17 -14V-9" />
           <path
-            fill={selected === "discover" ? "var(--teams-menu-selected)" : "#b08aff"}
+            fill={selected === "discover" ? "var(--hooma-accent-on-artwork)" : "#b08aff"}
             stroke="none"
             d="M-20 -27Q-17 -16 -8 -14Q-17 -11 -20 -1Q-23 -11 -33 -14Q-23 -17 -20 -27"
           />
         </g>
         <g
           data-icon="mine"
-          stroke={selected === "mine" ? "var(--teams-menu-selected)" : undefined}
+          stroke={selected === "mine" ? "var(--hooma-accent-on-artwork)" : undefined}
           transform="translate(592 192)"
         >
           <circle cy="-19" r="17" />
@@ -98,7 +98,7 @@ export function TeamsMenuArtwork({ selected }: { selected: TeamsTab }) {
         <use href="#teams-menu-laurel" transform="translate(1970) scale(-1 1)" />
         <g
           data-icon="games"
-          stroke={selected === "games" ? "var(--teams-menu-selected)" : undefined}
+          stroke={selected === "games" ? "var(--hooma-accent-on-artwork)" : undefined}
           transform="translate(1378 201)"
         >
           <path d="M-48 -40H48A40 40 0 1 1 16 24Q12 19 6 19H-6Q-12 19 -16 24A40 40 0 1 1 -48 -40ZM0 -40Q-3 -65 19 -61T43 -71" />
@@ -106,7 +106,7 @@ export function TeamsMenuArtwork({ selected }: { selected: TeamsTab }) {
         </g>
         <path
           data-icon="requests"
-          stroke={selected === "requests" ? "var(--teams-menu-selected)" : undefined}
+          stroke={selected === "requests" ? "var(--hooma-accent-on-artwork)" : undefined}
           d="M1747 216H1823C1802 193 1827 163 1791 156Q1785 139 1779 156C1743 163 1768 193 1747 216ZM1775 228Q1785 242 1795 228"
         />
       </g>
