@@ -1,6 +1,6 @@
 import type {
   GearUpListQueryInput,
-  GearUpLocationOption,
+  GearUpLocationOptions,
   GearUpProduct,
   GearUpProductCreateInput,
   GearUpProductUpdateInput,
@@ -144,10 +144,12 @@ export function createGearUpApi(transport: HoomaTransport) {
       }),
     listSubmittedShops: () =>
       request<ManagedGearUpShop[]>(transport, "/api/v1/gear-up/shops/submitted"),
-    locationOptions: (signal?: AbortSignal) =>
-      request<GearUpLocationOption[]>(transport, "/api/public/v1/gear-up/locations", {
-        ...(signal ? { signal } : {}),
-      }),
+    locationOptions: (city: string, signal?: AbortSignal) =>
+      request<GearUpLocationOptions>(
+        transport,
+        `/api/public/v1/gear-up/locations${city ? `?city=${encodeURIComponent(city)}` : ""}`,
+        { ...(signal ? { signal } : {}) },
+      ),
     listShops: (input: GearUpPublicListFilters = {}, signal?: AbortSignal) =>
       request<PublicGearUpShop[]>(transport, `/api/public/v1/gear-up${queryString(input)}`, {
         ...(signal ? { signal } : {}),
@@ -207,10 +209,11 @@ export function createGearUpApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/gear-up/products/${encodeURIComponent(productId)}/images`,
       ),
-    productImageDelivery: (productId: string, imageId: string) =>
+    productImageDelivery: (productId: string, imageId: string, signal?: AbortSignal) =>
       request<GearUpProductImageDelivery>(
         transport,
         `/api/public/v1/gear-up/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}/delivery`,
+        { ...(signal ? { signal } : {}) },
       ),
   };
 }

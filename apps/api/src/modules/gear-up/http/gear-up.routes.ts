@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   gearUpListQuerySchema,
+  gearUpLocationQuerySchema,
   gearUpNearbyQuerySchema,
   gearUpProductCreateSchema,
   gearUpProductDiscoveryQuerySchema,
@@ -35,8 +36,8 @@ export function createGearUpPublicRouter(
 
   router.get(
     "/locations",
-    asyncHandler(async (_request, response) => {
-      response.json(await shops.locationOptions());
+    asyncHandler(async (request, response) => {
+      response.json(await shops.locationOptions(gearUpLocationQuerySchema.parse(request.query)));
     }),
   );
 

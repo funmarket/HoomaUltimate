@@ -1,7 +1,8 @@
 import type { GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import type {
   GearUpListQueryInput,
-  GearUpLocationOption,
+  GearUpLocationOptions,
+  GearUpLocationQueryInput,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
   GearUpShopSuggestionResult,
@@ -20,7 +21,7 @@ export interface GearUpRepository {
     input: GearUpListQueryInput,
     origin?: GeographicOrigin,
   ): Promise<readonly PublicGearUpShop[]>;
-  locationOptions(): Promise<readonly GearUpLocationOption[]>;
+  locationOptions(input: GearUpLocationQueryInput): Promise<GearUpLocationOptions>;
   getPublic(placeId: string): Promise<PublicGearUpShop | null>;
   suggest(userId: string, input: GearUpShopSuggestionInput): Promise<GearUpShopSuggestionResult>;
   listSubmitted(userId: string): Promise<readonly ManagedGearUpShop[]>;

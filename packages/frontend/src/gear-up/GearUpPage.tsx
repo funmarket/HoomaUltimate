@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { GearUpLocationOption, PublicGearUpShop } from "@hooma/contracts/gear-up";
+import type { GearUpLocationOptions, PublicGearUpShop } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
@@ -7,6 +7,7 @@ import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition"
 import { createGearUpApi } from "./api";
 import { GearUpFilters, NO_GEAR_UP_FILTERS, type GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
+import { nearbyPositionKey } from "./presentation";
 import { GearUpShopCard } from "./GearUpShopCard";
 
 export function GearUpPage() {
@@ -14,12 +15,20 @@ export function GearUpPage() {
   const [mode, setMode] = useState<"stores" | "products">("stores");
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [filters, setFilters] = useState<GearUpDiscoveryFilters>(NO_GEAR_UP_FILTERS);
-  const [locations, setLocations] = useState<readonly GearUpLocationOption[]>([]);
+  const [locations, setLocations] = useState<GearUpLocationOptions>({
+    cities: [],
+    houmas: [],
+    truncated: false,
+  });
+  const [locationsFailed, setLocationsFailed] = useState(false);
+  const [locationReloads, setLocationReloads] = useState(0);
   const [shops, setShops] = useState<PublicGearUpShop[]>([]);
   const nearby = useNearbyDevicePosition("You can still search by city or area.", {
     locateWhenGranted: true,
   });
   const nearbyPoint = nearby.point;
+  // A meaningful new accepted position starts a new query; jitter inside ~110 m does not.
+  const nearbyKey = nearbyPositionKey(nearbyPoint);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloads, setReloads] = useState(0);
@@ -27,13 +36,17 @@ export function GearUpPage() {
   useEffect(() => {
     const controller = new AbortController();
     void api
-      .locationOptions(controller.signal)
+      .locationOptions(filters.city, controller.signal)
       .then((options) => {
-        if (!controller.signal.aborted) setLocations(options);
+        if (controller.signal.aborted) return;
+        setLocations(options);
+        setLocationsFailed(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setLocationsFailed(true);
+      });
     return () => controller.abort();
-  }, [api]);
+  }, [api, filters.city, locationReloads]);
 
   useEffect(() => {
     // Products have their own query; the store list is not requested while it is hidden.
@@ -75,17 +88,7 @@ export function GearUpPage() {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [api, filters, nearbyPoint, mode, reloads]);
-
-  const cities = useMemo(() => locations.map((option) => option.city), [locations]);
-  const houmas = useMemo(
-    () =>
-      filters.city
-        ? (locations.find((option) => option.city.toLowerCase() === filters.city.toLowerCase())
-            ?.houmas ?? [])
-        : [...new Set(locations.flatMap((option) => option.houmas))].sort(),
-    [filters.city, locations],
-  );
+  }, [api, filters, nearbyKey, mode, reloads]);
 
   return (
     <section className="gear-up-page">
@@ -127,8 +130,8 @@ export function GearUpPage() {
         <GearUpFilters
           value={filters}
           mode={mode}
-          cities={cities}
-          houmas={houmas}
+          cities={locations.cities}
+          houmas={locations.houmas}
           nearbyActive={Boolean(nearbyPoint)}
           nearbyPending={nearby.pending}
           onNearbyToggle={() => {
@@ -137,6 +140,22 @@ export function GearUpPage() {
           }}
           onChange={setFilters}
         />
+        {locationsFailed ? (
+          <p role="alert" className="gear-up-nearby-note">
+            City and area filters could not load.{" "}
+            <button
+              type="button"
+              className="gear-up-text-action"
+              onClick={() => setLocationReloads((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </p>
+        ) : locations.truncated ? (
+          <p className="gear-up-nearby-note">
+            Only the first cities and areas are listed. Search to narrow the results.
+          </p>
+        ) : null}
         {nearby.error ? (
           <p role="alert" className="gear-up-nearby-note">
             {nearby.error}

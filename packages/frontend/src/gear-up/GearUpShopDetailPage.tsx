@@ -13,6 +13,7 @@ import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-locati
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
+import { useGearUpCoverUrls } from "./useGearUpCoverUrls";
 import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
 const PAYMENT_LABELS: Record<GearUpPaymentMethod, string> = {
@@ -30,7 +31,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [shop, setShop] = useState<PublicGearUpShop | null>(null);
   const [products, setProducts] = useState<GearUpProduct[]>([]);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const covers = useGearUpCoverUrls(api);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [canManage, setCanManage] = useState(false);
@@ -57,30 +58,10 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
     setLoading(true);
     setError("");
     void Promise.all([api.getShop(placeId), api.listShopProducts(placeId)])
-      .then(async ([shopResult, productResult]) => {
+      .then(([shopResult, productResult]) => {
         if (!active) return;
         setShop(shopResult);
         setProducts(productResult);
-
-        const delivered = await Promise.all(
-          productResult.map(async (product) => {
-            if (!product.coverImageId) return [product.id, ""] as const;
-            try {
-              const image = await api.productImageDelivery(product.id, product.coverImageId);
-              return [product.id, image.contentUrl] as const;
-            } catch {
-              return [product.id, ""] as const;
-            }
-          }),
-        );
-        if (active) {
-          setImageUrls(
-            Object.fromEntries(delivered.filter((entry) => Boolean(entry[1]))) as Record<
-              string,
-              string
-            >,
-          );
-        }
       })
       .catch((reason) => {
         if (active)
@@ -226,7 +207,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
                   <GearUpProductPreviewCard
                     key={product.id}
                     product={product}
-                    imageUrl={imageUrls[product.id] ?? null}
+                    imageUrl={covers.urlFor(product)}
+                    onNearViewport={() => covers.resolve(product)}
+                    onImageError={() => covers.imageFailed(product)}
                     productHref={`/athletes/gear-up/products/${product.id}`}
                   />
                 ))}

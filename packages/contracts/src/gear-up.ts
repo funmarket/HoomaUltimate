@@ -183,6 +183,12 @@ export const gearUpListQuerySchema = z
 /** Shop discovery ordered by distance from an explicit device position (private no-store body). */
 export const gearUpNearbyQuerySchema = gearUpListQuerySchema.extend(geographicOriginSchema.shape);
 
+export const gearUpLocationQuerySchema = z
+  .object({ city: z.string().trim().max(100).optional() })
+  .strict();
+
+export type GearUpLocationQueryInput = z.infer<typeof gearUpLocationQuerySchema>;
+
 export const gearUpProductDiscoveryQuerySchema = z
   .object({
     q: z.string().trim().max(120).optional(),
@@ -349,10 +355,15 @@ export type GearUpProductImageSource = z.infer<typeof gearUpProductImageSourceSc
 export type GearUpProductExternalImageInput = z.infer<typeof gearUpProductExternalImageInputSchema>;
 export type GearUpProductImageOrderInput = z.infer<typeof gearUpProductImageOrderSchema>;
 export type GearUpProductImage = z.infer<typeof gearUpProductImageSchema>;
-/** Cities (with their Houmas) that have at least one approved Gear Up shop, for discovery filters. */
-export interface GearUpLocationOption {
-  readonly city: string;
+/**
+ * Distinct city and Houma names of approved shops, for discovery filters. Each list is bounded;
+ * `truncated` says a bound was reached so the client can offer search instead of pretending the
+ * list is complete. `houmas` are limited to `city` when one was requested.
+ */
+export interface GearUpLocationOptions {
+  readonly cities: readonly string[];
   readonly houmas: readonly string[];
+  readonly truncated: boolean;
 }
 
 export type GearUpProductImageDelivery = z.infer<typeof gearUpProductImageDeliverySchema>;

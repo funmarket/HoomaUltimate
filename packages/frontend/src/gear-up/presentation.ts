@@ -37,3 +37,14 @@ export function priceLabel(product: Pick<GearUpProduct, "price" | "currency">): 
     return `${product.price} ${product.currency}`;
   }
 }
+
+/**
+ * Identity of a nearby search position: coordinates rounded to about 110 m. A new accepted
+ * position beyond that starts a new distance-ordered query (and a new cursor); a jitter inside it
+ * does not. Kept in memory only; it is never logged, stored or put in a URL.
+ */
+export function nearbyPositionKey(
+  point: { readonly latitude: number; readonly longitude: number } | null,
+): string {
+  return point ? `${point.latitude.toFixed(3)},${point.longitude.toFixed(3)}` : "";
+}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
   type GearUpProduct,
@@ -13,6 +14,7 @@ import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation"
 export function GearUpProductPreviewCard({
   product,
   imageUrl,
+  onNearViewport,
   onImageError,
   shop,
   productHref,
@@ -21,6 +23,8 @@ export function GearUpProductPreviewCard({
 }: {
   readonly product: GearUpProduct;
   readonly imageUrl: string | null;
+  /** Called once when the tile nears the viewport, so covers are only resolved for tiles reached. */
+  readonly onNearViewport?: () => void;
   /** Called when the cover fails to load so an expired delivery URL can be resolved again. */
   readonly onImageError?: () => void;
   readonly shop?: GearUpProductShopContext;
@@ -29,6 +33,27 @@ export function GearUpProductPreviewCard({
   /** Device position for the display-only shop distance label. */
   readonly from?: GeographicCoordinates | null;
 }) {
+  const tileRef = useRef<HTMLElement | null>(null);
+  const nearViewport = useRef(onNearViewport);
+  nearViewport.current = onNearViewport;
+  useEffect(() => {
+    if (!nearViewport.current) return;
+    if (typeof IntersectionObserver === "undefined" || !tileRef.current) {
+      nearViewport.current();
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        nearViewport.current?.();
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(tileRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   const distance = shop ? distanceLabel(from, shop) : null;
   const meta = [
     product.brand,
@@ -39,7 +64,7 @@ export function GearUpProductPreviewCard({
     .join(" · ");
 
   return (
-    <article className="gear-up-product-card">
+    <article className="gear-up-product-card" ref={tileRef}>
       <div className="gear-up-product-card__media">
         {imageUrl ? (
           <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={onImageError} />

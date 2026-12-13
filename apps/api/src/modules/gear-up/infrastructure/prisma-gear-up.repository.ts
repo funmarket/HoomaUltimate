@@ -2,7 +2,8 @@ import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinate
 import { nearestFirst, type GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import type {
   GearUpListQueryInput,
-  GearUpLocationOption,
+  GearUpLocationOptions,
+  GearUpLocationQueryInput,
   GearUpReviewQueueItem,
   GearUpShopSuggestionInput,
   GearUpShopSuggestionResult,
@@ -91,8 +92,8 @@ function publicShop(
   };
 }
 
-/** Upper bound on distinct city/Houma pairs offered as discovery filter choices. */
-const PUBLIC_LOCATION_OPTION_LIMIT = 1000;
+/** Upper bound on distinct city names, and on Houma names, offered as discovery filter choices. */
+const PUBLIC_LOCATION_OPTION_LIMIT = 500;
 
 /** Upper bound on eligible shops read to order the whole set by distance. */
 const PUBLIC_NEARBY_SCAN_LIMIT = 5000;
@@ -170,34 +171,51 @@ export class PrismaGearUpRepository implements GearUpRepository {
     return rows.map((row) => publicShop(row, images.get(row.placeId) ?? []));
   }
 
-  async locationOptions(): Promise<readonly GearUpLocationOption[]> {
-    const rows = await this.db.place.findMany({
-      where: {
-        moderationStatus: "APPROVED",
-        archivedAt: null,
-        discoveries: { some: { kind: "GEAR_UP" } },
-        gearUpShop: { is: { moderationStatus: "APPROVED" } },
-        city: { not: null },
-      },
-      distinct: ["city", "houma"],
-      select: { city: true, houma: true },
-      orderBy: [{ city: "asc" }, { houma: "asc" }],
-      take: PUBLIC_LOCATION_OPTION_LIMIT,
-    });
-    // Filters match city/houma case-insensitively, so the options are de-duplicated the same way.
-    const byCity = new Map<string, { city: string; houmas: Map<string, string> }>();
-    for (const { city, houma } of rows) {
-      const name = city?.trim();
-      if (!name) continue;
-      const entry = byCity.get(name.toLowerCase()) ?? { city: name, houmas: new Map() };
-      const area = houma?.trim();
-      if (area && !entry.houmas.has(area.toLowerCase())) entry.houmas.set(area.toLowerCase(), area);
-      byCity.set(name.toLowerCase(), entry);
-    }
-    return [...byCity.values()].map(({ city, houmas }) => ({
-      city,
-      houmas: [...houmas.values()].sort((a, b) => a.localeCompare(b)),
-    }));
+  async locationOptions(input: GearUpLocationQueryInput): Promise<GearUpLocationOptions> {
+    const eligible: Prisma.PlaceWhereInput = {
+      moderationStatus: "APPROVED",
+      archivedAt: null,
+      discoveries: { some: { kind: "GEAR_UP" } },
+      gearUpShop: { is: { moderationStatus: "APPROVED" } },
+    };
+    const city = input.city?.trim();
+    // One extra row per list reveals whether the bound cut it off.
+    const [cityRows, houmaRows] = await Promise.all([
+      this.db.place.findMany({
+        where: { ...eligible, city: { not: null } },
+        distinct: ["city"],
+        select: { city: true },
+        orderBy: { city: "asc" },
+        take: PUBLIC_LOCATION_OPTION_LIMIT + 1,
+      }),
+      this.db.place.findMany({
+        where: {
+          ...eligible,
+          houma: { not: null },
+          ...(city ? { city: { equals: city, mode: "insensitive" } } : {}),
+        },
+        distinct: ["houma"],
+        select: { houma: true },
+        orderBy: { houma: "asc" },
+        take: PUBLIC_LOCATION_OPTION_LIMIT + 1,
+      }),
+    ]);
+    // Filters match case-insensitively, so the options are de-duplicated the same way.
+    const names = (values: readonly (string | null)[]) => {
+      const unique = new Map<string, string>();
+      for (const value of values.slice(0, PUBLIC_LOCATION_OPTION_LIMIT)) {
+        const name = value?.trim();
+        if (name && !unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+      }
+      return [...unique.values()];
+    };
+    return {
+      cities: names(cityRows.map((row) => row.city)),
+      houmas: names(houmaRows.map((row) => row.houma)),
+      truncated:
+        cityRows.length > PUBLIC_LOCATION_OPTION_LIMIT ||
+        houmaRows.length > PUBLIC_LOCATION_OPTION_LIMIT,
+    };
   }
 
   async getPublic(placeId: string) {

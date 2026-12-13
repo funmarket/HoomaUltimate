@@ -125,9 +125,11 @@ test("Gear Up repository reuses canonical Place and approves Place plus shop ato
       true,
     );
 
-    const locations = await repository.locationOptions();
-    const tunis = locations.find((option: { city: string }) => option.city === "Tunis");
-    assert.ok(tunis?.houmas.includes("Centre"), "Approved shop city/Houma is offered as a filter");
+    const locations = await repository.locationOptions({});
+    assert.ok(locations.cities.includes("Tunis"), "Approved shop city is offered as a filter");
+    const tunisAreas = await repository.locationOptions({ city: "tunis" });
+    assert.ok(tunisAreas.houmas.includes("Centre"), "Houmas narrow case-insensitively by city");
+    assert.equal(typeof locations.truncated, "boolean");
     const publicShop = (await repository.listPublic({})).find((item) => item.place.id === placeId);
     assert.equal(
       Object.keys(publicShop ?? {}).some((key) => /submit|review|applicant/i.test(key)),

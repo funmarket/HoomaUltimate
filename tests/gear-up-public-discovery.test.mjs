@@ -182,8 +182,17 @@ test("Gear Up filter changes keep the previous results mounted while the next on
 
   // Cover URLs are keyed by cover image identity, bounded, and refreshed on expiry or failure.
   assert.match(covers, /product\.coverImageId/);
-  assert.match(covers, /MAX_COVER_URLS/);
   assert.match(covers, /expiresAt/);
+  // Covers are fetched only when a tile nears the viewport and are dropped with their product.
+  assert.match(covers, /retainOnly/);
+  assert.match(covers, /failures/);
+  assert.match(pane, /onNearViewport/);
+  assert.match(pane, /covers\.retainOnly\(items\)/);
+  assert.match(pane, /MAX_LISTED/);
+  assert.doesNotMatch(covers, /Promise\.all/);
+  // Distance-ordered pages are bound to the accepted position, not just to "has a position".
+  assert.match(pane, /nearbyPositionKey\(origin\)/);
+  assert.doesNotMatch(pane, /origin !== null\]/);
   assert.doesNotMatch(pane, /setImageUrls/);
 
   // City/Houma choices come from the dedicated locations read, not from a result page.

@@ -1280,8 +1280,11 @@ a.gear-up-chip {
 /* Plain text action: keeps a 44px touch area without an outlined box. */
 .gear-up-text-action {
   min-height: var(--hooma-ui-control-min-height);
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
-  padding: 0;
+  padding: 0 4px;
+  text-decoration: none;
   border: 0;
   color: var(--hooma-ui-accent);
   background: none;
@@ -1291,9 +1294,21 @@ a.gear-up-chip {
   cursor: pointer;
 }
 
+.gear-up-text-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .gear-up-shop-card__title a:focus-visible,
 .gear-up-product-card__title a:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+.gear-up-results__limit {
+  margin: 8px 0 0;
+  color: var(--hooma-ui-muted);
+  font-size: 0.85rem;
+  text-align: center;
 }

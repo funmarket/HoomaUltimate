@@ -5,9 +5,12 @@ import { createGearUpApi } from "./api";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
+import { nearbyPositionKey } from "./presentation";
 import { useGearUpCoverUrls } from "./useGearUpCoverUrls";
 
 const PAGE_SIZE = 24;
+/** Hard bound on one browsing session's list (ten pages); narrower filters reveal the rest. */
+const MAX_LISTED = PAGE_SIZE * 10;
 
 export function GearUpProductsPane({
   filters,
@@ -22,11 +25,12 @@ export function GearUpProductsPane({
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [items, setItems] = useState<PublicGearUpProductListing[]>([]);
-  // A cursor is only valid for the query that produced it.
-  const [page, setPage] = useState<{ cursor: string | null; queryKey: string }>({
-    cursor: null,
-    queryKey: "",
-  });
+  // A cursor is only valid for the query, and the device position, that produced it.
+  const [page, setPage] = useState<{
+    cursor: string | null;
+    queryKey: string;
+    origin: GeographicCoordinates | null;
+  }>({ cursor: null, queryKey: "", origin: null });
   const [reloads, setReloads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -51,12 +55,16 @@ export function GearUpProductsPane({
     };
   }
 
-  // Identifies the query a cursor belongs to (filters + whether results are distance ordered).
-  const queryKey = JSON.stringify([query(), origin !== null]);
+  // Identifies the query a cursor belongs to: the filters and the distance-ordering position.
+  const queryKey = JSON.stringify([query(), nearbyPositionKey(origin)]);
 
-  function listPage(cursor: string | undefined, signal: AbortSignal) {
-    return origin
-      ? api.nearbyProducts(query(cursor), origin, signal)
+  function listPage(
+    cursor: string | undefined,
+    position: GeographicCoordinates | null,
+    signal: AbortSignal,
+  ) {
+    return position
+      ? api.nearbyProducts(query(cursor), position, signal)
       : api.listProducts(query(cursor), signal);
   }
 
@@ -68,12 +76,11 @@ export function GearUpProductsPane({
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void listPage(undefined, controller.signal)
+      void listPage(undefined, origin, controller.signal)
         .then((result) => {
           if (controller.signal.aborted) return;
           setItems([...result.items]);
-          setPage({ cursor: result.nextCursor, queryKey });
-          void covers.hydrate(result.items);
+          setPage({ cursor: result.nextCursor, queryKey, origin });
         })
         .catch((reason) => {
           if (controller.signal.aborted) return;
@@ -99,11 +106,11 @@ export function GearUpProductsPane({
     setLoadingMore(true);
     setError("");
     try {
-      const result = await listPage(page.cursor, controller.signal);
+      // The cursor continues the ordering of the position that produced it.
+      const result = await listPage(page.cursor, page.origin, controller.signal);
       if (issued !== generation.current) return;
-      setItems((current) => [...current, ...result.items]);
-      setPage({ cursor: result.nextCursor, queryKey });
-      await covers.hydrate(result.items);
+      setItems((current) => [...current, ...result.items].slice(0, MAX_LISTED));
+      setPage({ cursor: result.nextCursor, queryKey, origin: page.origin });
     } catch (reason) {
       if (issued !== generation.current) return;
       setError(reason instanceof Error ? reason.message : "Unable to load more products");
@@ -112,7 +119,13 @@ export function GearUpProductsPane({
     }
   }
 
-  const canLoadMore = page.cursor !== null && page.queryKey === queryKey && !loading;
+  // Cover URLs, failure marks and pending cover requests follow the products actually listed.
+  useEffect(() => {
+    covers.retainOnly(items);
+  }, [items, covers.retainOnly]);
+
+  const hasMore = page.cursor !== null && page.queryKey === queryKey && !loading;
+  const canLoadMore = hasMore && items.length < MAX_LISTED;
 
   return (
     <section className="gear-up-products-pane">
@@ -139,7 +152,8 @@ export function GearUpProductsPane({
                 key={product.id}
                 product={product}
                 imageUrl={covers.urlFor(product)}
-                onImageError={() => covers.refresh(product)}
+                onNearViewport={() => covers.resolve(product)}
+                onImageError={() => covers.imageFailed(product)}
                 shop={product.shop}
                 productHref={`/athletes/gear-up/products/${product.id}`}
                 from={origin}
@@ -147,6 +161,11 @@ export function GearUpProductsPane({
               />
             ))}
           </div>
+          {hasMore && !canLoadMore ? (
+            <p className="gear-up-results__limit">
+              Showing the first {MAX_LISTED} products. Narrow your search to see more.
+            </p>
+          ) : null}
           {canLoadMore ? (
             <button
               type="button"
