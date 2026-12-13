@@ -732,3 +732,66 @@
   flex: none;
   font-weight: 800;
 }
+
+/* T03 draw preview: a read-only bracket list the organizer checks before starting. Phone-first rows, 48px controls. */
+.tournament-draw {
+  display: grid;
+  gap: 12px;
+}
+.tournament-draw h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--teams-muted);
+}
+.tournament-draw ol,
+.tournament-draw ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tournament-draw__seeds ol {
+  counter-reset: seed;
+}
+.tournament-draw__seeds li {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--teams-line);
+  color: var(--teams-text);
+  font-weight: 700;
+}
+.tournament-draw__seeds li::before {
+  counter-increment: seed;
+  content: counter(seed);
+  color: var(--teams-accent);
+  font-weight: 800;
+  min-width: 1.5em;
+}
+.tournament-draw__round {
+  display: grid;
+  gap: 4px;
+}
+.tournament-draw__match {
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--teams-line);
+  color: var(--teams-text);
+  overflow-wrap: anywhere;
+}
+.tournament-draw__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tournament-draw__rounds {
+  display: grid;
+  gap: 16px;
+}

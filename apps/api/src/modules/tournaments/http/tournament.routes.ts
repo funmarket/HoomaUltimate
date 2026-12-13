@@ -7,6 +7,7 @@ import {
   tournamentMatchResultSchema,
   tournamentResultCorrectionSchema,
   tournamentMatchScheduleSchema,
+  tournamentDrawPreviewSchema,
   tournamentStartSchema,
   tournamentLineupFreezeSchema,
 } from "@hooma/contracts/tournaments";
@@ -70,6 +71,18 @@ export function createTournamentMemberRouter(service: TournamentService): Router
           getAuth(req).userId,
           param(req.params.tournamentId),
           param(req.params.entryId),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/:tournamentId/draw-preview",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.drawPreview(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          tournamentDrawPreviewSchema.parse(req.body ?? {}),
         ),
       ),
     ),

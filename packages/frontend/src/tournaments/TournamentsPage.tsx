@@ -40,6 +40,7 @@ export function TournamentsPage() {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [maxTeams, setMaxTeams] = useState("8");
   const [timezone, setTimezone] = useState(deviceTimezone);
@@ -110,8 +111,10 @@ export function TournamentsPage() {
     setSaving(true);
     setError("");
     try {
+      const trimmed = description.trim();
       const created = await tournaments.create({
         name: name.trim(),
+        ...(trimmed ? { description: trimmed } : {}),
         format,
         maxTeams: Number(maxTeams),
         timezone,
@@ -180,6 +183,15 @@ export function TournamentsPage() {
                 maxLength={100}
                 required
                 onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="hooma-field">
+              <span>Description (optional)</span>
+              <textarea
+                value={description}
+                maxLength={1000}
+                rows={3}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </label>
             <label className="hooma-field">

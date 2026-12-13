@@ -31,6 +31,18 @@ export const tournamentEntryDecisionSchema = z
 
 /** Optional organizer seeding: the accepted entries in seed order. Defaults to registration order. */
 export const tournamentStartSchema = z
+  .object({
+    seedOrder: z.array(z.string().min(1)).max(TOURNAMENT_MAX_TEAMS).optional(),
+    /** The fingerprint of the draw the organizer previewed; start refuses if the field has since changed. */
+    fieldFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .strict();
+
+/** A read-only draw preview. Nothing is written; the same seed order and field are what start will draw. */
+export const tournamentDrawPreviewSchema = z
   .object({ seedOrder: z.array(z.string().min(1)).max(TOURNAMENT_MAX_TEAMS).optional() })
   .strict();
 
@@ -123,6 +135,35 @@ export const tournamentMatchSchema = z.object({
   resultRevisions: z.number().int().min(0),
 });
 
+export const tournamentDrawPreviewViewSchema = z.object({
+  fieldFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  /** Accepted entries in the seed order start would use: index 0 is seed 1. */
+  seeds: z.array(
+    z.object({
+      entryId: z.string().min(1),
+      seed: z.number().int().min(1),
+      team: tournamentTeamSchema.nullable(),
+    }),
+  ),
+  /** The bracket as start would create it; a first-round bye has `winnerEntryId` set and no match is played. */
+  rounds: z.number().int().min(1),
+  matches: z.array(
+    z.object({
+      round: z.number().int().min(1),
+      position: z.number().int().min(1),
+      homeEntryId: z.string().nullable(),
+      awayEntryId: z.string().nullable(),
+      winnerEntryId: z.string().nullable(),
+    }),
+  ),
+  /** Matches that will actually be played: always one fewer than the accepted teams, byes excluded. */
+  playedMatches: z.number().int().min(0),
+  byes: z.number().int().min(0),
+  /** Entries still awaiting a decision; start refuses until none remain. */
+  pendingEntries: z.number().int().min(0),
+  canStart: z.boolean(),
+});
+
 export const tournamentSummarySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -151,6 +192,8 @@ export const tournamentListQuerySchema = z.object({
 export type TournamentCreate = z.infer<typeof tournamentCreateSchema>;
 export type TournamentEntryDecision = z.infer<typeof tournamentEntryDecisionSchema>;
 export type TournamentStart = z.infer<typeof tournamentStartSchema>;
+export type TournamentDrawPreviewInput = z.infer<typeof tournamentDrawPreviewSchema>;
+export type TournamentDrawPreview = z.infer<typeof tournamentDrawPreviewViewSchema>;
 export type TournamentMatchSchedule = z.infer<typeof tournamentMatchScheduleSchema>;
 export type TournamentMatchResult = z.infer<typeof tournamentMatchResultSchema>;
 export type TournamentResultCorrection = z.infer<typeof tournamentResultCorrectionSchema>;

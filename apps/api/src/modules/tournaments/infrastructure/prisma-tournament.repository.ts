@@ -10,6 +10,7 @@ import type {
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
+import { assertDrawCurrent, validateSeedOrder } from "../domain/draw.js";
 import {
   advancementSlot,
   bracketRounds,
@@ -397,7 +398,11 @@ export class PrismaTournamentRepository implements TournamentRepository {
     });
   }
 
-  start(tournamentId: string, seedOrder: readonly string[] | undefined): Promise<void> {
+  start(
+    tournamentId: string,
+    seedOrder: readonly string[] | undefined,
+    fieldFingerprint?: string,
+  ): Promise<void> {
     return this.db.$transaction(async (tx) => {
       requireStatus(
         await lockTournament(tx, tournamentId),
@@ -420,16 +425,10 @@ export class PrismaTournamentRepository implements TournamentRepository {
         throw new TournamentError("TOURNAMENT_NOT_ENOUGH_TEAMS", "At least two teams are required");
       }
       const order = seedOrder ?? accepted;
-      if (
-        order.length !== accepted.length ||
-        new Set(order).size !== order.length ||
-        !accepted.every((id) => order.includes(id))
-      ) {
-        throw new TournamentError(
-          "TOURNAMENT_SEED_ORDER_INVALID",
-          "The seed order must list every accepted entry exactly once",
-        );
-      }
+      // Revalidated under the tournament lock: the field and seeding that start draws are the ones previewed.
+      // Checked before the seed order: a field that changed since the preview is "stale", whatever its seeding.
+      assertDrawCurrent(tournamentId, accepted, order, fieldFingerprint);
+      validateSeedOrder(accepted, order);
       const now = new Date();
       for (const [index, entryId] of order.entries()) {
         await tx.tournamentEntry.update({ where: { id: entryId }, data: { seed: index + 1 } });
