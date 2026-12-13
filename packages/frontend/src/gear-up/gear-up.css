@@ -121,23 +121,25 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  border-bottom: 1px solid var(--hooma-ui-outline);
 }
 
 .gear-up-discovery-mode__option {
   min-height: var(--hooma-ui-control-min-height);
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  color: var(--hooma-field-ink);
-  background: var(--hooma-field-fill);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--hooma-ui-text-meta);
+  background: transparent;
   font: inherit;
   font-size: var(--hooma-ui-body);
   font-weight: 800;
 }
 
 .gear-up-discovery-mode__option.is-active {
-  border-color: color-mix(in srgb, var(--hooma-ui-accent) 65%, transparent);
-  color: var(--hooma-ui-text-on-accent-surface);
-  background: color-mix(in srgb, var(--hooma-ui-accent) 6%, var(--hooma-ui-surface));
+  border-bottom-color: var(--hooma-ui-accent);
+  color: var(--hooma-ui-accent);
+  background: transparent;
 }
 
 .gear-up-discovery-mode__option:disabled {
@@ -157,12 +159,23 @@
 }
 
 .gear-up-filters__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: var(--hooma-ui-control-min-height);
   padding: 0 14px;
   font: inherit;
   font-size: var(--hooma-ui-meta);
   font-weight: 800;
   white-space: nowrap;
+}
+
+.gear-up-filters__toggle svg,
+.gear-up-search__icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
 }
 
 .gear-up-filters__quick {
@@ -282,9 +295,11 @@
   min-height: var(--hooma-ui-control-min-height);
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 12px;
   border: 1px solid var(--hooma-field-outline);
   border-radius: var(--hooma-ui-radius-control);
+  color: var(--hooma-ui-text-meta);
   background: var(--hooma-field-fill);
 }
 
@@ -761,8 +776,11 @@
 .gear-up-product-detail h1 {
   margin: 0;
   color: var(--hooma-ui-text);
-  font-size: var(--hooma-ui-page-title);
   line-height: 1.08;
+}
+
+.gear-up-product-detail h1 {
+  font-size: var(--hooma-ui-page-title);
 }
 
 .gear-up-product-detail__heading {
@@ -793,20 +811,19 @@
 
 .gear-up-product-detail__shop {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-card);
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-block: 1px solid var(--hooma-ui-outline);
   color: inherit;
   background: var(--hooma-ui-surface);
   text-decoration: none;
 }
 
 .gear-up-product-detail__shop img {
-  width: 88px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   border-radius: var(--hooma-ui-radius-control);
   object-fit: cover;
 }
@@ -1013,6 +1030,24 @@ a.gear-up-chip {
   font-size: var(--hooma-ui-section-title);
 }
 
+.gear-up-manage-editor__optional {
+  display: grid;
+  border-block: 1px solid var(--hooma-ui-outline);
+}
+
+.gear-up-manage-editor__optional summary {
+  min-height: var(--hooma-ui-control-min-height);
+  display: flex;
+  align-items: center;
+  color: var(--hooma-ui-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gear-up-manage-editor__optional[open] > :not(summary) {
+  margin-bottom: 12px;
+}
+
 .gear-up-manage-editor__price {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -1112,7 +1147,7 @@ a.gear-up-chip {
 }
 
 .gear-up-shop-card__media {
-  aspect-ratio: 5 / 2;
+  aspect-ratio: 16 / 9;
 }
 
 .gear-up-product-card__media {
@@ -1168,8 +1203,8 @@ a.gear-up-chip {
 .gear-up-product-card__title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--hooma-ui-meta);
-  font-weight: 600;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   line-height: 1.3;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1233,7 +1268,7 @@ a.gear-up-chip {
   margin: 0;
   overflow: hidden;
   color: var(--hooma-ui-accent);
-  font-size: var(--hooma-ui-body);
+  font-size: var(--hooma-ui-card-title);
   font-weight: 800;
   white-space: nowrap;
   text-overflow: ellipsis;
