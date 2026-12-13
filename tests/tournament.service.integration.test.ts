@@ -399,3 +399,85 @@ test("Results recorded before revisions keep their original, with no invented re
     await f.cleanup();
   }
 });
+
+test("A draw is previewed read-only; start refuses a field that changed after the preview and draws the current one once", async () => {
+  const f = await fixture(4);
+  try {
+    const entries = [];
+    for (const [index, team] of f.teams.entries()) {
+      entries.push(await f.service.register(f.managers[index]!.id, f.tournament.id, team.id));
+    }
+    const [e1, e2, e3, e4] = entries as [
+      (typeof entries)[number],
+      (typeof entries)[number],
+      (typeof entries)[number],
+      (typeof entries)[number],
+    ];
+    await assert.rejects(f.service.drawPreview(f.managers[0]!.id, f.tournament.id, {}), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    for (const entry of [e1, e2, e3]) {
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    }
+    // One entry is still pending: the preview shows the draw, but start stays blocked.
+    const withPending = await f.service.drawPreview(f.organizer.id, f.tournament.id, {});
+    assert.equal(withPending.canStart, false);
+    assert.equal(withPending.pendingEntries, 1);
+    assert.equal(withPending.seeds.length, 3);
+    assert.equal(withPending.playedMatches, 2, "three teams play two matches");
+    assert.equal(withPending.byes, 1, "the top seed has the bye");
+    await assert.rejects(
+      f.service.drawPreview(f.organizer.id, f.tournament.id, { seedOrder: [e1.id, e2.id] }),
+      { code: "TOURNAMENT_SEED_ORDER_INVALID" },
+    );
+    // Preview writes nothing: no fixtures and no seeds yet.
+    const beforeStart = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(beforeStart.status, "REGISTRATION_OPEN");
+    assert.equal(beforeStart.matches.length, 0);
+    assert.ok(beforeStart.entries.every((entry) => entry.seed === null));
+
+    await f.service.decide(f.organizer.id, f.tournament.id, e4.id, "ACCEPTED");
+    const previewed = await f.service.drawPreview(f.organizer.id, f.tournament.id, {});
+    assert.equal(previewed.canStart, true);
+    assert.equal(previewed.playedMatches, 3, "four teams play three matches");
+    assert.equal(previewed.byes, 0);
+    assert.deepEqual(
+      previewed.seeds.map((seed) => seed.entryId),
+      [e1.id, e2.id, e3.id, e4.id],
+      "unseeded preview follows registration order, as start does",
+    );
+
+    // The field changes after the preview: a withdrawal is refused with the stale code, and nothing starts.
+    await f.service.withdraw(f.managers[3]!.id, f.tournament.id, e4.id);
+    await assert.rejects(
+      f.service.start(f.organizer.id, f.tournament.id, {
+        seedOrder: previewed.seeds.map((seed) => seed.entryId),
+        fieldFingerprint: previewed.fieldFingerprint,
+      }),
+      { code: "TOURNAMENT_DRAW_STALE" },
+    );
+    const stillOpen = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(stillOpen.status, "REGISTRATION_OPEN");
+    assert.equal(stillOpen.matches.length, 0);
+
+    // A fresh preview of the current field starts exactly that draw, once.
+    const fresh = await f.service.drawPreview(f.organizer.id, f.tournament.id, {});
+    assert.notEqual(fresh.fieldFingerprint, previewed.fieldFingerprint);
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {
+      seedOrder: fresh.seeds.map((seed) => seed.entryId),
+      fieldFingerprint: fresh.fieldFingerprint,
+    });
+    assert.equal(started.status, "IN_PROGRESS");
+    assert.equal(started.matches.length, 3);
+    await assert.rejects(f.service.start(f.organizer.id, f.tournament.id, {}), {
+      code: "TOURNAMENT_NOT_OPEN",
+    });
+    await assert.rejects(f.service.drawPreview(f.organizer.id, f.tournament.id, {}), {
+      code: "TOURNAMENT_NOT_OPEN",
+    });
+    const after = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(after.matches.length, 3, "a retried start does not duplicate the draw");
+  } finally {
+    await f.cleanup();
+  }
+});
