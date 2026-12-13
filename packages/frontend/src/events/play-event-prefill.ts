@@ -1,5 +1,20 @@
 import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { deviceTimezone } from "../time/device-timezone";
+import { zonedInputToInstant, type ZonedInputResult } from "../time/zoned-wall-time";
+
+export function resolvePlayScheduleTime(
+  value: string,
+  deviceZone: string,
+  prefilledValue: string,
+  originalInstant: string | null,
+): ZonedInputResult {
+  // Preserve the handoff instant when its wall clock is left alone, even if that clock repeats.
+  if (value && value === prefilledValue && originalInstant) {
+    const original = new Date(originalInstant);
+    if (Number.isFinite(original.getTime())) return { kind: "OK", iso: original.toISOString() };
+  }
+  return zonedInputToInstant(value, deviceZone);
+}
 
 function datetimeLocalValue(value: string | null): string {
   if (!value) return "";

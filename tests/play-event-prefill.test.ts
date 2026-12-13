@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   playAgainHref,
   playEventPrefillFromSearch,
+  resolvePlayScheduleTime,
 } from "../packages/frontend/src/events/play-event-prefill.js";
 
 function localValue(instant: string): string {
@@ -89,4 +90,27 @@ test("Play again carries the game one week forward and round-trips through the p
   assert.equal(prefill.description, "");
   assert.equal(prefill.startsAt, localValue("2026-12-17T18:00:00.000Z"));
   assert.equal(prefill.endsAt, localValue("2026-12-17T19:00:00.000Z"));
+});
+
+test("Play input rejects shifted or repeated device-local times but preserves a booked instant", () => {
+  const zone = "Europe/Paris";
+  assert.deepEqual(resolvePlayScheduleTime("2027-03-28T02:30", zone, "", null), {
+    kind: "NONEXISTENT",
+  });
+  assert.deepEqual(resolvePlayScheduleTime("2027-10-31T02:30", zone, "", null), {
+    kind: "AMBIGUOUS",
+  });
+  assert.deepEqual(
+    resolvePlayScheduleTime(
+      "2027-10-31T02:30",
+      zone,
+      "2027-10-31T02:30",
+      "2027-10-31T01:30:00.000Z",
+    ),
+    { kind: "OK", iso: "2027-10-31T01:30:00.000Z" },
+  );
+  assert.deepEqual(resolvePlayScheduleTime("2027-10-31T04:00", zone, "", null), {
+    kind: "OK",
+    iso: "2027-10-31T03:00:00.000Z",
+  });
 });
