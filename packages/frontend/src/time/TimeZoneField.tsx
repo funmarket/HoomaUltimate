@@ -21,7 +21,7 @@ export function TimeZoneField({
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <div className="tournaments-field">
+      <div className="hooma-field">
         <span>{label}</span>
         <button
           type="button"
@@ -34,7 +34,7 @@ export function TimeZoneField({
     );
   }
   return (
-    <label className="tournaments-field">
+    <label className="hooma-field">
       <span>{label}</span>
       <input
         list={listId}

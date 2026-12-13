@@ -28,15 +28,26 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
   const { api, transport, authenticationHref } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
-  const { detail, error, errorScope, notice, busy, run, fail } = useTournamentDetail(
-    tournaments,
-    tournamentId,
-  );
+  const {
+    detail,
+    error,
+    errorScope,
+    notice,
+    busy,
+    stale,
+    signInRequired,
+    retryable,
+    reload,
+    run,
+    fail,
+  } = useTournamentDetail(tournaments, tournamentId);
   const [tab, setTab] = useState<Tab | null>(null);
   const [round, setRound] = useState<number | null>(null);
 
   if (!detail) {
-    const signInHref = authenticationHref(`/tournaments/${encodeURIComponent(tournamentId)}`);
+    const signInHref = signInRequired
+      ? authenticationHref(`/tournaments/${encodeURIComponent(tournamentId)}`)
+      : null;
     return (
       <div className="page tournaments-page">
         <div className="hooma-lane--content tournaments-stack" aria-busy={!error}>
@@ -49,6 +60,14 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
                 <a className="hooma-outline-control hooma-action" href={signInHref}>
                   Sign in
                 </a>
+              ) : retryable && !signInRequired ? (
+                <button
+                  type="button"
+                  className="hooma-outline-control hooma-action"
+                  onClick={reload}
+                >
+                  Try again
+                </button>
               ) : null}
             </>
           ) : (
@@ -123,6 +142,11 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
         <div aria-live="polite">
           {notice ? <div className="success-box">{notice}</div> : null}
           {error && errorScope === null ? <div className="error-box">{error}</div> : null}
+          {stale ? (
+            <button type="button" className="hooma-outline-control hooma-action" onClick={reload}>
+              Reload
+            </button>
+          ) : null}
         </div>
 
         {activeTab === "fixtures" ? (

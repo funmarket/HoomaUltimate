@@ -22,7 +22,7 @@ function NumberField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="tournaments-field">
+    <label className="hooma-field">
       <span>{label}</span>
       <input
         type="number"
@@ -66,11 +66,11 @@ function ScheduleForm({
         void onSave(when, venue);
       }}
     >
-      <label className="tournaments-field">
+      <label className="hooma-field">
         <span>Kick-off ({timeZone.replace(/_/g, " ")} time)</span>
         <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
       </label>
-      <label className="tournaments-field">
+      <label className="hooma-field">
         <span>Venue</span>
         <input value={venue} maxLength={120} onChange={(e) => setVenue(e.target.value)} />
       </label>
@@ -151,7 +151,7 @@ function ResultForm({
         </div>
       ) : null}
       {correcting ? (
-        <label className="tournaments-field">
+        <label className="hooma-field">
           <span>Reason for the correction</span>
           <input
             value={reason}

@@ -20,6 +20,8 @@ const FILTERS: ReadonlyArray<{ key: Filter; label: string; status: TournamentSum
   ];
 
 interface Listing {
+  /** The filter these items belong to, so a cursor is never replayed against another filter. */
+  readonly status: TournamentSummary["status"];
   readonly items: TournamentSummary[];
   readonly nextCursor: string | null;
 }
@@ -44,6 +46,8 @@ export function TournamentsPage() {
   const signInHref = authenticationHref("/tournaments");
   const status = FILTERS.find((item) => item.key === filter)!.status;
   const page = useRef<AbortController | null>(null);
+  // Set synchronously: two taps can land before React commits `saving`.
+  const submitting = useRef(false);
 
   function read(reason: unknown, fallback: string) {
     setNeedsSignIn(reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED");
@@ -55,14 +59,17 @@ export function TournamentsPage() {
   useEffect(() => {
     const controller = new AbortController();
     page.current = controller;
-    setListing(null);
     setError("");
+    // The previous list stays (inert and dimmed) until this filter's page arrives, so the document keeps its
+    // height and the filter bar the viewer just tapped does not jump when a scrolled list would collapse.
     tournaments.list(status, undefined, controller.signal).then(
       (next) => {
-        if (!controller.signal.aborted) setListing(next);
+        if (!controller.signal.aborted) setListing({ status, ...next });
       },
       (reason) => {
-        if (!controller.signal.aborted) read(reason, "Tournaments could not be loaded");
+        if (controller.signal.aborted) return;
+        setListing(null);
+        read(reason, "Tournaments could not be loaded");
       },
     );
     return () => controller.abort();
@@ -70,7 +77,7 @@ export function TournamentsPage() {
 
   async function loadMore() {
     const controller = page.current;
-    if (!listing?.nextCursor || !controller || loadingMore) return;
+    if (!listing?.nextCursor || listing.status !== status || !controller || loadingMore) return;
     setLoadingMore(true);
     try {
       const next = await tournaments.list(status, listing.nextCursor, controller.signal);
@@ -78,6 +85,7 @@ export function TournamentsPage() {
       setListing((current) =>
         current
           ? {
+              status: current.status,
               items: [
                 ...current.items,
                 ...next.items.filter(
@@ -86,7 +94,7 @@ export function TournamentsPage() {
               ],
               nextCursor: next.nextCursor,
             }
-          : next,
+          : { status, ...next },
       );
     } catch (reason) {
       if (!controller.signal.aborted) read(reason, "More tournaments could not be loaded");
@@ -97,7 +105,8 @@ export function TournamentsPage() {
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setSaving(true);
     setError("");
     try {
@@ -110,9 +119,13 @@ export function TournamentsPage() {
       navigate(`/tournaments/${encodeURIComponent(created.id)}`);
     } catch (reason) {
       read(reason, "The tournament could not be created");
+      submitting.current = false;
       setSaving(false);
     }
   }
+
+  const settled = listing?.status === status;
+  const refreshing = listing !== null && !settled;
 
   return (
     <div className="page tournaments-page">
@@ -152,7 +165,7 @@ export function TournamentsPage() {
         </button>
         {creating ? (
           <form className="panel tournaments-form" onSubmit={create}>
-            <label className="tournaments-field">
+            <label className="hooma-field">
               <span>Name</span>
               <input
                 value={name}
@@ -162,7 +175,7 @@ export function TournamentsPage() {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            <label className="tournaments-field">
+            <label className="hooma-field">
               <span>Format</span>
               <select
                 value={format}
@@ -175,7 +188,7 @@ export function TournamentsPage() {
                 ))}
               </select>
             </label>
-            <label className="tournaments-field">
+            <label className="hooma-field">
               <span>Teams (2-64)</span>
               <input
                 type="number"
@@ -198,7 +211,12 @@ export function TournamentsPage() {
             </button>
           </form>
         ) : null}
-        <ul className="tournaments-list" aria-busy={!listing && !error}>
+        <ul
+          className={
+            refreshing ? "tournaments-list tournaments-list--refreshing" : "tournaments-list"
+          }
+          aria-busy={!settled && !error}
+        >
           {!listing && !error ? <li className="tournaments-skeleton" aria-hidden="true" /> : null}
           {listing?.items.map((item) => (
             <li key={item.id}>
@@ -209,10 +227,10 @@ export function TournamentsPage() {
             </li>
           ))}
         </ul>
-        {listing && listing.items.length === 0 && !error ? (
+        {settled && listing.items.length === 0 && !error ? (
           <p className="muted">No tournaments here yet.</p>
         ) : null}
-        {listing?.nextCursor ? (
+        {settled && listing.nextCursor ? (
           <button
             type="button"
             className="hooma-outline-control hooma-action"

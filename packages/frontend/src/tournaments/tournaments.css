@@ -65,20 +65,11 @@
 .tournaments-tool {
   grid-column: 1 / -1;
 }
-.tournaments-field {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
 /* Holds a card's space while a list or tournament loads, so content never jumps in above or below it. */
 .tournaments-skeleton {
   min-height: 150px;
   border-radius: 20px;
   background: var(--hooma-palette-surface);
-}
-.tournaments-field :is(input, select, button) {
-  min-height: 44px;
-  font: inherit;
 }
 .tournaments-scores {
   display: grid;
@@ -126,4 +117,8 @@
 
 .tournaments-history span {
   color: var(--teams-muted);
+}
+.tournaments-list--refreshing {
+  opacity: 0.5;
+  pointer-events: none;
 }

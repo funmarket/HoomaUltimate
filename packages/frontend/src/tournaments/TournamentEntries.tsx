@@ -57,7 +57,7 @@ export function TournamentEntries({
             ).then((ok) => ok && setTeamId(""));
           }}
         >
-          <label className="tournaments-field">
+          <label className="hooma-field">
             <span>Enter a team you manage</span>
             <select value={choice} required onChange={(e) => setTeamId(e.target.value)}>
               <option value="">Choose a team</option>
