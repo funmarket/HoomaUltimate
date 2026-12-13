@@ -54,3 +54,12 @@ export function TeamCalendarIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Four corner brackets: "open full view". */
+export function TeamExpandIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+    </Icon>
+  );
+}

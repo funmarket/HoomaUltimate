@@ -69,6 +69,7 @@ import {
   TeamLineupPage,
   TeamsPage,
   TournamentDetailPage,
+  TournamentFullBracketPage,
   TournamentsPage,
   useHoomaFrontend,
   WatchPage,
@@ -185,6 +186,21 @@ function TeamDetailRoute() {
 function TournamentDetailRoute() {
   const { tournamentId } = useParams();
   return <TournamentDetailPage tournamentId={requiredParam("tournamentId", tournamentId)} />;
+}
+
+function TournamentFixtureRoute() {
+  const { tournamentId, matchId } = useParams();
+  return (
+    <TournamentDetailPage
+      tournamentId={requiredParam("tournamentId", tournamentId)}
+      matchId={requiredParam("matchId", matchId)}
+    />
+  );
+}
+
+function TournamentFullBracketRoute() {
+  const { tournamentId } = useParams();
+  return <TournamentFullBracketPage tournamentId={requiredParam("tournamentId", tournamentId)} />;
 }
 
 function TeamEditRoute() {
@@ -464,6 +480,14 @@ function HoomaRoutes() {
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />
               <Route path="/tournaments" element={<TournamentsPage />} />
               <Route path="/tournaments/:tournamentId" element={<TournamentDetailRoute />} />
+              <Route
+                path="/tournaments/:tournamentId/bracket"
+                element={<TournamentFullBracketRoute />}
+              />
+              <Route
+                path="/tournaments/:tournamentId/matches/:matchId"
+                element={<TournamentFixtureRoute />}
+              />
               <Route path="/gamers" element={<GamersRoute />} />
               <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
               <Route path="*" element={<NotFoundPage />} />

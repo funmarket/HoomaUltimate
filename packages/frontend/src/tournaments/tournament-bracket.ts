@@ -1,0 +1,166 @@
+import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
+import { roundLabel } from "./tournament-format";
+
+/**
+ * Presentation of the knockout bracket. The topology is the server's own: a winner of (round, n) moves to
+ * (round + 1, ceil(n / 2)), on the home side when n is odd. Nothing here decides a winner; an advancement is
+ * shown only when the server has recorded `winnerEntryId` (a bye has one, and it is not a played match).
+ */
+
+export type Entries = ReadonlyMap<string, TournamentDetail["entries"][number]>;
+export type Side = "home" | "away";
+export type MatchKind = "bye" | "played" | "ready" | "awaiting";
+
+export const CARD_WIDTH = 136;
+export const CARD_HEIGHT = 66;
+const COLUMN_GAP = 36;
+const SLOT_GAP = 18;
+const SLOT_HEIGHT = CARD_HEIGHT + SLOT_GAP;
+
+export function totalRoundsOf(matches: readonly TournamentMatch[]): number {
+  return matches.reduce((most, match) => Math.max(most, match.round), 0);
+}
+
+export function nextRoundOf(round: number, totalRounds: number): number | null {
+  return round < totalRounds ? round + 1 : null;
+}
+
+/** A bye is completed without a score; a played match has both scores; "ready" has both entries. */
+export function matchKind(match: TournamentMatch): MatchKind {
+  if (match.homeScore !== null && match.awayScore !== null) return "played";
+  if (match.completedAt !== null && match.winnerEntryId !== null) return "bye";
+  if (match.homeEntryId !== null && match.awayEntryId !== null) return "ready";
+  return "awaiting";
+}
+
+export function matchStatus(
+  match: TournamentMatch,
+  kind: MatchKind,
+): { label: string; tone: "accent" | "gold" | "neutral" } {
+  if (kind === "bye") return { label: "Bye", tone: "neutral" };
+  if (kind === "played") return { label: "Full time", tone: "accent" };
+  if (kind === "ready") {
+    return match.scheduledAt
+      ? { label: "Scheduled", tone: "gold" }
+      : { label: "To schedule", tone: "gold" };
+  }
+  return { label: "Awaiting teams", tone: "neutral" };
+}
+
+/** The match feeding a side of this match, or null for a first-round match. */
+export function feederOf(
+  match: TournamentMatch,
+  side: Side,
+): { round: number; position: number } | null {
+  if (match.round <= 1) return null;
+  return {
+    round: match.round - 1,
+    position: side === "home" ? match.position * 2 - 1 : match.position * 2,
+  };
+}
+
+/** The team name shown for a side, or the placeholder that says where it will come from. */
+export function sideText(
+  match: TournamentMatch,
+  side: Side,
+  entries: Entries,
+  totalRounds: number,
+): { name: string | null; placeholder: string } {
+  const entryId = side === "home" ? match.homeEntryId : match.awayEntryId;
+  const entry = entryId ? entries.get(entryId) : undefined;
+  if (entry) {
+    return { name: entry.team?.name ?? "Unavailable team", placeholder: "" };
+  }
+  const feeder = feederOf(match, side);
+  if (feeder) {
+    return {
+      name: null,
+      placeholder: `Winner of ${roundLabel(feeder.round, totalRounds)} ${feeder.position}`,
+    };
+  }
+  return { name: null, placeholder: "Bye" };
+}
+
+export interface BracketCard {
+  readonly match: TournamentMatch;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface BracketLink {
+  readonly key: string;
+  readonly path: string;
+  /** Mint when the feeding match has a recorded winner; subdued while it is unresolved. */
+  readonly confirmed: boolean;
+}
+
+export interface BracketLayout {
+  readonly width: number;
+  readonly height: number;
+  readonly cards: readonly BracketCard[];
+  readonly links: readonly BracketLink[];
+}
+
+/** Columns for rounds, rows for slots; each later match sits midway between the two it is fed by. */
+export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayout {
+  const totalRounds = totalRoundsOf(matches);
+  const byKey = new Map(matches.map((match) => [`${match.round}:${match.position}`, match]));
+  const tops = new Map<string, number>();
+  const topOf = (match: TournamentMatch): number => {
+    const key = `${match.round}:${match.position}`;
+    const known = tops.get(key);
+    if (known !== undefined) return known;
+    let top: number;
+    if (match.round === 1) {
+      top = (match.position - 1) * SLOT_HEIGHT;
+    } else {
+      const home = byKey.get(`${match.round - 1}:${match.position * 2 - 1}`);
+      const away = byKey.get(`${match.round - 1}:${match.position * 2}`);
+      const feedTops = [home, away]
+        .filter((feeder): feeder is TournamentMatch => feeder !== undefined)
+        .map(topOf);
+      top =
+        feedTops.length === 0
+          ? 0
+          : feedTops.reduce((sum, value) => sum + value, 0) / feedTops.length;
+    }
+    tops.set(key, top);
+    return top;
+  };
+  const columnX = (round: number) => (round - 1) * (CARD_WIDTH + COLUMN_GAP);
+  const cards = matches.map((match) => ({ match, x: columnX(match.round), y: topOf(match) }));
+  const links: BracketLink[] = [];
+  for (const match of matches) {
+    if (match.round <= 1) continue;
+    const target = { x: columnX(match.round), y: topOf(match) + CARD_HEIGHT / 2 };
+    for (const side of ["home", "away"] as const) {
+      const feeder = feederOf(match, side);
+      const source = feeder ? byKey.get(`${feeder.round}:${feeder.position}`) : undefined;
+      if (!source) continue;
+      const startX = columnX(source.round) + CARD_WIDTH;
+      const startY = topOf(source) + CARD_HEIGHT / 2;
+      const elbowX = startX + COLUMN_GAP / 2;
+      links.push({
+        key: `${source.round}:${source.position}->${match.round}:${match.position}`,
+        path: `M${startX} ${startY}H${elbowX}V${target.y}H${target.x}`,
+        confirmed: source.winnerEntryId !== null,
+      });
+    }
+  }
+  const height = cards.reduce((most, card) => Math.max(most, card.y + CARD_HEIGHT), 0);
+  const width = totalRounds * CARD_WIDTH + Math.max(0, totalRounds - 1) * COLUMN_GAP;
+  return { width, height, cards, links };
+}
+
+export const BRACKET_SCALE = { min: 0.7, max: 1.6, step: 0.15 } as const;
+
+/** Fit the full width when that stays readable; never below the readable minimum. */
+export function fitScale(layoutWidth: number, viewportWidth: number): number {
+  if (layoutWidth <= 0 || viewportWidth <= 0) return 1;
+  const fit = viewportWidth / layoutWidth;
+  return Math.min(1, Math.max(BRACKET_SCALE.min, fit));
+}
+
+export function clampScale(scale: number): number {
+  return Math.min(BRACKET_SCALE.max, Math.max(BRACKET_SCALE.min, scale));
+}

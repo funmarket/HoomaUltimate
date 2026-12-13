@@ -15,7 +15,7 @@ type Filter = "OPEN" | "RUNNING" | "DONE";
 const FILTERS: ReadonlyArray<{ key: Filter; label: string; status: TournamentSummary["status"] }> =
   [
     { key: "OPEN", label: "Open", status: "REGISTRATION_OPEN" },
-    { key: "RUNNING", label: "Live", status: "IN_PROGRESS" },
+    { key: "RUNNING", label: "In progress", status: "IN_PROGRESS" },
     { key: "DONE", label: "Finished", status: "COMPLETED" },
   ];
 
