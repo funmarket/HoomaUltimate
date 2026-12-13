@@ -8,3 +8,7 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+
+# Local Redis snapshots (written when a developer runs redis-server from the repository root)
+*.rdb
+dump.rdb

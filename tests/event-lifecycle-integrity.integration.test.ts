@@ -96,6 +96,7 @@ async function createPlayEvent(base: string, cookie: string, communityId: string
       type: "PLAY",
       title,
       startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+      timezone: "Africa/Tunis",
       entryFeeMinor: 0,
       play: {
         pitchType: "FIVE_A_SIDE",
@@ -282,7 +283,10 @@ test("player invitations serialize with event closure and never remain pending",
         select: { status: true },
       });
       if (inviteResponse.status === 201) {
-        assert.deepEqual(storedInvites.map((invite) => invite.status), ["CANCELLED"]);
+        assert.deepEqual(
+          storedInvites.map((invite) => invite.status),
+          ["CANCELLED"],
+        );
       } else {
         assert.deepEqual(storedInvites, []);
       }

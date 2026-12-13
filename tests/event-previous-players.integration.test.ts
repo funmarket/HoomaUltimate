@@ -26,6 +26,7 @@ test("an organiser invites only players from their own earlier games, once, with
         type: "PLAY",
         title,
         startsAt: new Date(Date.now() + startsInDays * DAY),
+        timezone: "Africa/Tunis",
         playDetails: {
           create: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
         },

@@ -416,3 +416,53 @@ test("completed customer booking can rebook and cannot be shared", async () => {
     environment.restore();
   }
 });
+
+test("a live customer reservation offers in-app venue directions when the venue has coordinates", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  const withCoordinates = (status: string) => {
+    const item = booking("CUSTOMER", status);
+    return { ...item, place: { ...item.place, latitude: 36.8, longitude: 10.18 } };
+  };
+  let current = withCoordinates("ACTIVE");
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(current), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const mount = () =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    let view = mount();
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.ok(view.getByText("Venue map and directions"));
+    assert.equal(view.queryByRole("link", { name: /Directions to North Pitch/ }), null);
+    cleanup();
+
+    current = withCoordinates("CANCELLED");
+    view = mount();
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.equal(view.queryByText("Venue map and directions"), null);
+    assert.ok(view.getByRole("link", { name: /Directions to North Pitch/ }));
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});

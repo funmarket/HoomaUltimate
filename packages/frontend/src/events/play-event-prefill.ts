@@ -1,4 +1,5 @@
 import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
+import { deviceTimezone } from "../time/device-timezone";
 
 function datetimeLocalValue(value: string | null): string {
   if (!value) return "";
@@ -11,13 +12,13 @@ function datetimeLocalValue(value: string | null): string {
 function validEventTimeZone(value: string | null, fallback: string): string {
   // An invalid URL parameter is ignored in favour of the ordinary device-timezone behavior.
   if (value && isIanaTimeZone(value)) return value;
-  return fallback || "Africa/Tunis";
+  return fallback;
 }
 
 export function playEventPrefillFromSearch(
   searchParams: URLSearchParams,
   watchMode: boolean,
-  deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Tunis",
+  deviceTimeZone = deviceTimezone(),
 ) {
   const text = (key: string) => (watchMode ? "" : (searchParams.get(key) ?? ""));
   return {

@@ -20,6 +20,7 @@ test("a weekly Play game is created as independent games with their own chat and
     communityId: community.id,
     title: "Thursday five-a-side",
     startsAt: "2026-12-17T18:00:00.000Z",
+    timezone: "Africa/Tunis",
     endsAt: "2026-12-17T19:00:00.000Z",
     repeatWeeks: 2,
     play: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE", reconfirmationEnabled: true },

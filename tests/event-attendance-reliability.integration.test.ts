@@ -23,6 +23,7 @@ test("tallies count only recorded Play outcomes per user", async () => {
         type,
         title: "Reliability fixture",
         startsAt: new Date(Date.now() - 3 * 60 * 60_000),
+        timezone: "Africa/Tunis",
         endsAt: new Date(Date.now() - 60 * 60_000),
         ...(type === "PLAY"
           ? {

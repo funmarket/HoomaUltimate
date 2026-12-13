@@ -138,6 +138,7 @@ test("Formation preserves Event-owned integrity", async () => {
         type: "PLAY",
         title: "Private Five",
         startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
         entryFeeMinor: 0,
         play: {
           pitchType: "FIVE_A_SIDE",

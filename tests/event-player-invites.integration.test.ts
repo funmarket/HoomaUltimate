@@ -81,6 +81,7 @@ test("Play game invitations stay Events-owned and accept through canonical RSVP 
           type: "PLAY",
           title,
           startsAt: startsAt.toISOString(),
+          timezone: "Africa/Tunis",
           endsAt: new Date(startsAt.getTime() + 2 * 60 * 60_000).toISOString(),
           capacity,
           waitlistEnabled,
