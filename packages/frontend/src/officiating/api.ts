@@ -4,6 +4,7 @@ import type {
   OfficiatingAppointment,
   OfficiatingEvent,
   OfficiatingPeriod,
+  OfficiatingReportSubmit,
   OfficiatingResponse,
   OfficiatingRevoke,
   OfficiatingState,
@@ -68,6 +69,12 @@ export function createRefereeBoardApi(transport: HoomaTransport) {
       request<OfficiatingState>(
         transport,
         `${board(tournamentId, matchId)}/added-time`,
+        json("POST", input),
+      ),
+    submitReport: (tournamentId: string, matchId: string, input: OfficiatingReportSubmit) =>
+      request<OfficiatingState>(
+        transport,
+        `${board(tournamentId, matchId)}/report`,
         json("POST", input),
       ),
     recordEvent: (tournamentId: string, matchId: string, input: OfficiatingEvent) =>

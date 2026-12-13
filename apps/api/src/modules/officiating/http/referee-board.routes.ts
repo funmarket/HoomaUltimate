@@ -6,6 +6,7 @@ import {
   officiatingEventSchema,
   officiatingPeriodSchema,
   officiatingResponseSchema,
+  officiatingReportSubmitSchema,
   officiatingRevokeSchema,
   officiatingStoppageSchema,
 } from "@hooma/contracts/officiating";
@@ -56,6 +57,21 @@ export function createRefereeBoardRouter(service: RefereeBoardService): Router {
           tournamentId,
           tournamentMatchId,
           officiatingAppointmentSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    `${base}/report`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.submitReport(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingReportSubmitSchema.parse(req.body),
         ),
       );
     }),

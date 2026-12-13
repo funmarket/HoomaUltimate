@@ -33,6 +33,19 @@ export interface EventRow {
   readonly recordedAt: Date;
 }
 
+/** The submitted official report for a fixture, as stored. */
+export interface ReportRow {
+  readonly submittedByUserId: string;
+  readonly submittedAt: Date;
+  readonly boardRevision: number;
+  readonly homeScore: number;
+  readonly awayScore: number;
+  readonly firstHalfStoppageSeconds: number;
+  readonly secondHalfStoppageSeconds: number;
+  readonly eventCount: number;
+  readonly factsDigest: string;
+}
+
 export interface NewEvent {
   readonly commandKey: string;
   readonly kind: EventRow["kind"];
@@ -88,6 +101,8 @@ export interface FixtureTx {
   findEvent(boardId: string, eventId: string): Promise<EventRow | null>;
   insertEvent(boardId: string, event: NewEvent): Promise<EventRow>;
   listEvents(boardId: string): Promise<EventRow[]>;
+  findReport(boardId: string): Promise<ReportRow | null>;
+  insertReport(boardId: string, report: ReportRow): Promise<ReportRow>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
@@ -100,6 +115,7 @@ export interface RefereeBoardStore {
     open: AssignmentRow | null;
     events: EventRow[];
     lineup: LineupRow[];
+    report: ReportRow | null;
   }>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }

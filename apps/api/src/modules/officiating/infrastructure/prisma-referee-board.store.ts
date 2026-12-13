@@ -7,6 +7,7 @@ import type {
   FixtureTx,
   NewEvent,
   RefereeBoardStore,
+  ReportRow,
 } from "../application/referee-board.store.js";
 
 type Db = PrismaClient;
@@ -128,8 +129,8 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       where: { matchId: tournamentMatchId },
       select: { userId: true, entryId: true, role: true },
     });
-    if (!record) return { board: null, open: null, events: [], lineup };
-    const [assignment, events] = await Promise.all([
+    if (!record) return { board: null, open: null, events: [], lineup, report: null };
+    const [assignment, events, report] = await Promise.all([
       this.db.officiatingAssignment.findFirst({
         where: { officiatingMatchId: record.id, status: { in: OPEN_STATUSES } },
         select: { id: true, officialUserId: true, appointedByUserId: true, status: true },
@@ -139,12 +140,14 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         orderBy: { revision: "asc" },
         select: EVENT_SELECT,
       }),
+      this.db.officiatingReport.findUnique({ where: { officiatingMatchId: record.id } }),
     ]);
     return {
       board: toBoard(record),
       open: assignment ? toAssignment(assignment) : null,
       events: events.map(toEvent),
       lineup,
+      report: report ? toReport(report) : null,
     };
   }
 
@@ -164,6 +167,30 @@ async function displayNamesWith(
     select: { userId: true, displayName: true },
   });
   return new Map(rows.map((row) => [row.userId, row.displayName]));
+}
+
+function toReport(record: {
+  submittedByUserId: string;
+  submittedAt: Date;
+  boardRevision: number;
+  homeScore: number;
+  awayScore: number;
+  firstHalfStoppageSeconds: number;
+  secondHalfStoppageSeconds: number;
+  eventCount: number;
+  factsDigest: string;
+}): ReportRow {
+  return {
+    submittedByUserId: record.submittedByUserId,
+    submittedAt: record.submittedAt,
+    boardRevision: record.boardRevision,
+    homeScore: record.homeScore,
+    awayScore: record.awayScore,
+    firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
+    secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
+    eventCount: record.eventCount,
+    factsDigest: record.factsDigest,
+  };
 }
 
 function fixtureTx(tx: Tx): FixtureTx {
@@ -265,6 +292,18 @@ function fixtureTx(tx: Tx): FixtureTx {
         select: EVENT_SELECT,
       });
       return toEvent(record);
+    },
+    async findReport(boardId) {
+      const record = await tx.officiatingReport.findUnique({
+        where: { officiatingMatchId: boardId },
+      });
+      return record ? toReport(record) : null;
+    },
+    async insertReport(boardId, report) {
+      const record = await tx.officiatingReport.create({
+        data: { officiatingMatchId: boardId, ...report },
+      });
+      return toReport(record);
     },
     async listEvents(boardId) {
       const records = await tx.officiatingEvent.findMany({

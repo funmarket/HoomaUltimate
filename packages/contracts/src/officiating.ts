@@ -40,6 +40,20 @@ export const officiatingResponseSchema = z
   .strict();
 
 export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
+export const officiatingReportSubmitSchema = z.object({ expectedRevision: revision }).strict();
+
+/** The official report as stored. Shown to the people running the board only. */
+export const officiatingReportSchema = z.object({
+  submittedAt: z.string().datetime(),
+  submittedByName: z.string().nullable(),
+  boardRevision: z.number().int().min(1),
+  homeScore: z.number().int().min(0),
+  awayScore: z.number().int().min(0),
+  firstHalfStoppageSeconds: z.number().int().min(0),
+  secondHalfStoppageSeconds: z.number().int().min(0),
+  eventCount: z.number().int().min(0),
+  factsDigest: z.string().regex(/^[0-9a-f]{64}$/),
+});
 
 /** Period and whistle commands. Full time never happens automatically; the official sends it. */
 export const officiatingPeriodSchema = z
@@ -200,6 +214,7 @@ export const officiatingStateSchema = z.object({
     canControl: z.boolean(),
     canManage: z.boolean(),
   }),
+  report: officiatingReportSchema.nullable(),
   timeline: z.array(officiatingTimelineEventSchema),
 });
 
@@ -208,6 +223,7 @@ export type OfficiatingActivation = z.infer<typeof officiatingActivationSchema>;
 export type OfficiatingAppointment = z.infer<typeof officiatingAppointmentSchema>;
 export type OfficiatingResponse = z.infer<typeof officiatingResponseSchema>;
 export type OfficiatingRevoke = z.infer<typeof officiatingRevokeSchema>;
+export type OfficiatingReportSubmit = z.infer<typeof officiatingReportSubmitSchema>;
 export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
 export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
 export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;

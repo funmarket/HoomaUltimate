@@ -61,6 +61,27 @@ model OfficiatingMatch {
   match               TournamentMatch    @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
   assignments         OfficiatingAssignment[]
   events              OfficiatingEvent[]
+  report              OfficiatingReport?
+}
+
+// The official report: one submitted record per fixture, taken at full time from the Board's own event log. It stores
+// the facts it was taken from (the board revision, the scores, the per-half stoppage totals, the event count) and a
+// digest of the event log, so readback can prove the log was not changed. It never writes the Tournament result; result
+// application waits for the confirmation policy.
+model OfficiatingReport {
+  id                        String           @id @default(cuid())
+  officiatingMatchId        String           @unique
+  submittedByUserId         String
+  submittedAt               DateTime         @default(now())
+  boardRevision             Int
+  homeScore                 Int
+  awayScore                 Int
+  firstHalfStoppageSeconds  Int
+  secondHalfStoppageSeconds Int
+  eventCount                Int
+  factsDigest               String
+  officiatingMatch          OfficiatingMatch @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  submittedBy               User             @relation("OfficiatingReportSubmitter", fields: [submittedByUserId], references: [id], onDelete: Restrict)
 }
 
 // Only one assignment per fixture may be PENDING or ACTIVE (enforced by a partial unique index in the migration).

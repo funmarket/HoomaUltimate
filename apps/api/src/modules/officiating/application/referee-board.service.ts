@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import type {
   OfficiatingActivation,
   OfficiatingAddedTime,
   OfficiatingAppointment,
   OfficiatingEvent,
   OfficiatingPeriod,
+  OfficiatingReportSubmit,
   OfficiatingResponse,
   OfficiatingRevoke,
   OfficiatingState,
@@ -296,6 +298,47 @@ export class RefereeBoardService {
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
+  /**
+   * The active official submits the report at full time, once. The facts are taken from the board's own event log and
+   * stored with a digest of that log. A retry after an unknown outcome finds the stored report and writes nothing more.
+   * Result application is not part of this command: it waits for the confirmation policy.
+   */
+  async submitReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportSubmit,
+  ): Promise<OfficiatingState> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+      if (await tx.findReport(board.id)) return;
+      if (board.phase !== "FULL_TIME") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "The official report opens at full time",
+        );
+      }
+      this.requireRevision(board, input.expectedRevision);
+      const events = await tx.listEvents(board.id);
+      const score = goalsFor(events);
+      await tx.insertReport(board.id, {
+        submittedByUserId: actorUserId,
+        submittedAt: now,
+        boardRevision: board.revision,
+        homeScore: score.home,
+        awayScore: score.away,
+        firstHalfStoppageSeconds: board.firstHalfStoppageSeconds,
+        secondHalfStoppageSeconds: board.secondHalfStoppageSeconds,
+        eventCount: events.length,
+        factsDigest: eventLogDigest(events),
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
   async recordEvent(
     actorUserId: string,
     tournamentId: string,
@@ -474,7 +517,7 @@ export class RefereeBoardService {
     snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
   ): Promise<OfficiatingState> {
-    const { board, open, events, lineup } = snapshot;
+    const { board, open, events, lineup, report } = snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
     const enabled = board?.enabled ?? false;
     const frozen = toFrozen(lineup, fixture);
@@ -580,12 +623,44 @@ export class RefereeBoardService {
         canControl: role === "OFFICIAL" && enabled,
         canManage: fixture.isOrganizer,
       },
+      // The report is an official record: only the people running the board see it.
+      report:
+        privileged && report
+          ? {
+              submittedAt: report.submittedAt.toISOString(),
+              submittedByName: names.get(report.submittedByUserId) ?? null,
+              boardRevision: report.boardRevision,
+              homeScore: report.homeScore,
+              awayScore: report.awayScore,
+              firstHalfStoppageSeconds: report.firstHalfStoppageSeconds,
+              secondHalfStoppageSeconds: report.secondHalfStoppageSeconds,
+              eventCount: report.eventCount,
+              factsDigest: report.factsDigest,
+            }
+          : null,
       timeline,
     };
   }
 }
 
 // ----- helpers ----------------------------------------------------------------------------------------------------
+
+/** A digest of the event log as stored: any later change to a recorded event changes it. */
+function eventLogDigest(events: ReadonlyArray<EventRow>): string {
+  const canonical = events.map((event) => [
+    event.revision,
+    event.commandKey,
+    event.kind,
+    event.side,
+    event.playerUserId,
+    event.incomingUserId,
+    event.cardKind,
+    event.foulEventId,
+    event.periodNumber,
+    event.clockSeconds,
+  ]);
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+}
 
 function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMatchId">> {
   return {

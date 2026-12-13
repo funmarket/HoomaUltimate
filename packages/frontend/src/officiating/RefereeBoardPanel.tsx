@@ -318,9 +318,29 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
             >
               Start second half
             </button>
+          ) : phase === "FULL_TIME" && canControl && !state.report ? (
+            <div className="referee-board-panel__row">
+              <p className="referee-board-panel__status">
+                Full time. Submit the official report for this fixture.
+              </p>
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy}
+                onClick={() =>
+                  run((revision) =>
+                    api.submitReport(tournamentId, matchId, { expectedRevision: revision }),
+                  )
+                }
+              >
+                Submit official report
+              </button>
+            </div>
           ) : phase === "FULL_TIME" ? (
-            <p className="referee-board-panel__status">
-              Full time. The official report is not open yet.
+            <p className="referee-board-panel__status" role="status">
+              {state.report
+                ? `Official report submitted${state.report.submittedByName ? ` by ${state.report.submittedByName}` : ""}. Final score ${state.report.homeScore} : ${state.report.awayScore}, ${state.report.eventCount} events recorded.`
+                : "Full time."}
             </p>
           ) : null
         }

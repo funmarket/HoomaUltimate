@@ -528,6 +528,12 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     f.clock.advance(600);
     state = await service.state(f.official.id, t, m);
     assert.equal(state.phase, "SECOND_HALF", "time passing does not finish the match");
+    // The official report does not open while play continues.
+    await assert.rejects(
+      service.submitReport(f.official.id, t, m, { expectedRevision: state.revision }),
+      { code: "OFFICIATING_INVALID_TRANSITION" },
+      "the report opens at full time",
+    );
 
     // A second-half stoppage is booked to the second half; the first-half total is unchanged.
     state = await service.stoppage(f.official.id, t, m, {
@@ -560,6 +566,33 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
         expectedRevision: state.revision,
       }),
       { code: "OFFICIATING_EVENT_NOT_ALLOWED" },
+    );
+
+    // Official report: a stranger cannot submit; the active official submits once; a retry with a stale revision after
+    // an unknown outcome finds the stored report and stores nothing new; a viewer never sees the report.
+    const finalScore = { ...state.score };
+    const staleRevision = state.revision;
+    await assert.rejects(
+      service.submitReport(f.outsider.id, t, m, { expectedRevision: staleRevision }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const submitted = await service.submitReport(f.official.id, t, m, {
+      expectedRevision: staleRevision,
+    });
+    assert.ok(submitted.report, "the report is stored");
+    assert.equal(submitted.report.homeScore, finalScore.home);
+    assert.equal(submitted.report.awayScore, finalScore.away);
+    assert.equal(submitted.report.eventCount, submitted.timeline.length);
+    assert.equal(submitted.report.boardRevision, staleRevision);
+    assert.match(submitted.report.factsDigest, /^[0-9a-f]{64}$/);
+    const reportRetry = await service.submitReport(f.official.id, t, m, {
+      expectedRevision: staleRevision,
+    });
+    assert.deepEqual(reportRetry.report, submitted.report, "a retry stores nothing new");
+    assert.equal(
+      (await service.state(f.outsider.id, t, m)).report,
+      null,
+      "a viewer sees no report",
     );
   } finally {
     await f.cleanup();
