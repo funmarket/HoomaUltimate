@@ -239,6 +239,9 @@ export function TeamsPage() {
           >
             Games
           </button>
+          <a className="teams-tab" href="/tournaments">
+            Tournaments
+          </a>
         </nav>
       </div>
 
