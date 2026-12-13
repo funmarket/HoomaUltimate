@@ -116,8 +116,10 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   assert.match(card, /shop\.sports/);
   assert.match(card, /shop\.categories/);
   assert.match(card, /shop\.offerTypes/);
-  assert.match(card, /View Shop/);
+  // The store card opens the shop through a stretched link on its name, not an outlined button.
+  assert.doesNotMatch(card, /View Shop/);
   assert.match(card, /\/athletes\/gear-up\/shops\/\$\{shop\.place\.id\}/);
+  assert.match(card, /gear-up-shop-card__title/);
   assert.match(card, /distanceLabel\(from, shop\.place\)/);
   assert.doesNotMatch(card, /km away|nearest/i);
   assert.doesNotMatch(

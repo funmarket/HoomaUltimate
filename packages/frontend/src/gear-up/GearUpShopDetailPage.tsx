@@ -146,11 +146,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
               <PinIcon size={18} />
               {location || shop.place.address}
             </p>
-            <div className="gear-up-shop-detail__tags">
-              {shop.sports.map((sport) => (
-                <span key={sport}>{GEAR_UP_SPORT_LABELS[sport]}</span>
-              ))}
-            </div>
+            <p className="gear-up-shop-detail__inline-list">
+              {shop.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]).join(" · ")}
+            </p>
             <p className="gear-up-shop-detail__source">{provenanceLabel(shop)}</p>
           </div>
 
@@ -189,11 +187,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
         <div className="hooma-lane--content">
           <section className="gear-up-shop-detail__section">
             <h2>Payment accepted</h2>
-            <div className="gear-up-shop-detail__payment-list">
-              {shop.paymentMethods.map((method) => (
-                <span key={method}>{PAYMENT_LABELS[method]}</span>
-              ))}
-            </div>
+            <p className="gear-up-shop-detail__inline-list">
+              {shop.paymentMethods.map((method) => PAYMENT_LABELS[method]).join(" · ")}
+            </p>
           </section>
         </div>
       ) : null}
@@ -201,11 +197,11 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       <div className="hooma-lane--content">
         <section className="gear-up-shop-detail__section">
           <h2>What you’ll find</h2>
-          <div className="gear-up-shop-detail__tags">
-            {shop.categories.map((category) => (
-              <span key={category}>{GEAR_UP_PRODUCT_CATEGORY_LABELS[category]}</span>
-            ))}
-          </div>
+          <p className="gear-up-shop-detail__inline-list">
+            {shop.categories
+              .map((category) => GEAR_UP_PRODUCT_CATEGORY_LABELS[category])
+              .join(" · ")}
+          </p>
         </section>
       </div>
 
@@ -225,7 +221,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
 
           {visibleProducts.length ? (
             <>
-              <div className={showAll ? "gear-up-product-grid" : "gear-up-product-preview-rail"}>
+              <div className={showAll ? "gear-up-product-grid" : "gear-up-product-rail"}>
                 {visibleProducts.map((product) => (
                   <GearUpProductPreviewCard
                     key={product.id}
@@ -238,7 +234,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
               {hasMore ? (
                 <button
                   type="button"
-                  className="gear-up-chip"
+                  className="gear-up-text-action"
                   aria-expanded={showAll}
                   onClick={() => setShowAll((value) => !value)}
                 >

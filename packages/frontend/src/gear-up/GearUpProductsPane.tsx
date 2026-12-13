@@ -150,7 +150,7 @@ export function GearUpProductsPane({
           {canLoadMore ? (
             <button
               type="button"
-              className="gear-up-products-pane__load-more"
+              className="gear-up-text-action"
               disabled={loadingMore}
               onClick={() => void loadMore()}
             >

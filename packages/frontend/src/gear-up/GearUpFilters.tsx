@@ -86,7 +86,7 @@ export function GearUpFilters({
             type="search"
             value={value.query}
             onChange={(event) => onChange({ ...value, query: event.target.value })}
-            placeholder={mode === "stores" ? "Search stores" : "Search products, brands or shops"}
+            placeholder={mode === "stores" ? "Search stores" : "Search products or shops"}
           />
         </label>
         <button

@@ -6,6 +6,10 @@ import {
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation";
 
+/**
+ * A compact product tile. The whole tile opens the product through one stretched link on the
+ * title, so there is no separate button; the store name stays its own link above that layer.
+ */
 export function GearUpProductPreviewCard({
   product,
   imageUrl,
@@ -26,43 +30,35 @@ export function GearUpProductPreviewCard({
   readonly from?: GeographicCoordinates | null;
 }) {
   const distance = shop ? distanceLabel(from, shop) : null;
+  const meta = [
+    product.brand,
+    ...product.sports.slice(0, 2).map((sport) => GEAR_UP_SPORT_LABELS[sport]),
+    GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <article className="gear-up-product-preview">
-      <div className="gear-up-product-preview__media">
+    <article className="gear-up-product-card">
+      <div className="gear-up-product-card__media">
         {imageUrl ? (
           <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={onImageError} />
         ) : (
-          <span>HOOMA</span>
+          <span className="gear-up-product-card__placeholder">HOOMA</span>
         )}
-        {product.featuredAt ? (
-          <strong className="gear-up-product-preview__featured">Featured</strong>
-        ) : null}
       </div>
-      <div className="gear-up-product-preview__body">
+      <div className="gear-up-product-card__body">
+        {product.featuredAt ? <p className="gear-up-product-card__featured">Featured</p> : null}
+        <p className="gear-up-product-card__price">{priceLabel(product)}</p>
+        <h3 className="gear-up-product-card__title">
+          {productHref ? <a href={productHref}>{product.title}</a> : product.title}
+        </h3>
+        {meta ? <p className="gear-up-product-card__meta">{meta}</p> : null}
         {shop ? (
-          <a
-            className="gear-up-product-preview__shop"
-            href={shopHref}
-            aria-label={shopHref ? `View Shop ${shop.name}` : undefined}
-          >
-            <strong>{shop.name}</strong>
-            <span>{[shop.houma, shop.city].filter(Boolean).join(" · ") || shop.address}</span>
-            {distance ? <span className="gear-up-distance">{distance}</span> : null}
-          </a>
-        ) : null}
-        {product.brand ? <p className="gear-up-product-preview__brand">{product.brand}</p> : null}
-        <h3>{product.title}</h3>
-        <div className="gear-up-product-preview__meta">
-          {product.sports.slice(0, 2).map((sport) => (
-            <span key={sport}>{GEAR_UP_SPORT_LABELS[sport]}</span>
-          ))}
-          <span>{GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category]}</span>
-        </div>
-        <strong className="gear-up-product-preview__price">{priceLabel(product)}</strong>
-        {productHref ? (
-          <div className="gear-up-product-preview__actions">
-            <a href={productHref}>View Product</a>
-          </div>
+          <p className="gear-up-product-card__store">
+            {shopHref ? <a href={shopHref}>{shop.name}</a> : <span>{shop.name}</span>}
+            {distance ? <span className="gear-up-distance"> · {distance}</span> : null}
+          </p>
         ) : null}
       </div>
     </article>

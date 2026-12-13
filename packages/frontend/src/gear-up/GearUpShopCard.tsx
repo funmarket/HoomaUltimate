@@ -8,19 +8,23 @@ function locationLabel(shop: PublicGearUpShop): string {
 }
 
 function sourceLabel(shop: PublicGearUpShop): string {
-  return shop.place.submissionOrigin === "OWNER"
-    ? "By Owner"
-    : "FanHub — Added by the HOOMA community";
+  const origin =
+    shop.place.submissionOrigin === "OWNER" ? "By Owner" : "FanHub — Added by the HOOMA community";
+  return shop.verifiedOwner ? `Verified owner · ${origin}` : origin;
 }
 
 function offerLabel(shop: PublicGearUpShop): string {
   const hasSportswear = shop.offerTypes.includes("SPORTSWEAR");
   const hasGear = shop.offerTypes.includes("GEAR");
-  if (hasSportswear && hasGear) return "SPORTSWEAR · GEAR";
-  if (hasGear) return "GEAR";
-  return "SPORTSWEAR";
+  if (hasSportswear && hasGear) return "Sportswear · Gear";
+  if (hasGear) return "Gear";
+  return "Sportswear";
 }
 
+/**
+ * A store listing. The whole card opens the shop through one stretched link on its name; the
+ * sports and categories are descriptive text, not controls.
+ */
 export function GearUpShopCard({
   shop,
   from,
@@ -33,7 +37,7 @@ export function GearUpShopCard({
   const tags = [
     ...shop.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]),
     ...shop.categories.map((category) => GEAR_UP_PRODUCT_CATEGORY_LABELS[category]),
-  ].slice(0, 4);
+  ].join(" · ");
 
   return (
     <article className="gear-up-shop-card">
@@ -43,42 +47,23 @@ export function GearUpShopCard({
         ) : (
           <span className="gear-up-shop-card__placeholder">HOOMA</span>
         )}
-        {shop.verifiedOwner ? (
-          <span className="gear-up-shop-card__verified">Verified Owner</span>
-        ) : null}
       </div>
 
       <div className="gear-up-shop-card__body">
-        <div className="gear-up-shop-card__heading">
-          <div>
-            <p className="gear-up-shop-card__eyebrow">{offerLabel(shop)}</p>
-            <h2>{shop.place.name}</h2>
-          </div>
-          <p className="gear-up-shop-card__location">
-            <PinIcon size={18} />
-            <span>{locationLabel(shop)}</span>
-            {distance ? <strong className="gear-up-distance">{distance}</strong> : null}
-          </p>
-        </div>
-
-        {tags.length ? (
-          <div className="gear-up-shop-card__tags" aria-label="Sports and categories">
-            {tags.map((tag, index) => (
-              <span key={`${tag}:${index}`}>{tag}</span>
-            ))}
-          </div>
-        ) : null}
-
+        <p className="gear-up-shop-card__eyebrow">{offerLabel(shop)}</p>
+        <h2 className="gear-up-shop-card__title">
+          <a href={`/athletes/gear-up/shops/${shop.place.id}`}>{shop.place.name}</a>
+        </h2>
+        <p className="gear-up-shop-card__location">
+          <PinIcon size={14} />
+          <span>{locationLabel(shop)}</span>
+          {distance ? <span className="gear-up-distance"> · {distance}</span> : null}
+        </p>
+        {tags ? <p className="gear-up-shop-card__tags">{tags}</p> : null}
         {shop.place.description ? (
           <p className="gear-up-shop-card__description">{shop.place.description}</p>
         ) : null}
-
-        <div className="gear-up-shop-card__source">
-          <span>{sourceLabel(shop)}</span>
-          <a className="gear-up-shop-card__link" href={`/athletes/gear-up/shops/${shop.place.id}`}>
-            View Shop
-          </a>
-        </div>
+        <p className="gear-up-shop-card__source">{sourceLabel(shop)}</p>
       </div>
     </article>
   );
