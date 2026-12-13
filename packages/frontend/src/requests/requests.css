@@ -209,10 +209,31 @@
   gap: 16px;
 }
 
+.request-filters--collapsible {
+  display: block;
+  min-width: 0;
+}
+
 .request-filters__heading {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.request-filters--collapsible .request-filters__heading {
+  min-height: var(--hooma-ui-control-min-height);
+  color: var(--hooma-ui-text);
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+
+.request-filters__heading::-webkit-details-marker {
+  display: none;
+}
+
+.request-filters--collapsible[open] .request-filters__fields {
+  padding-top: 12px;
 }
 
 .request-filters__heading svg {

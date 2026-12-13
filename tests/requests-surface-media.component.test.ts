@@ -149,3 +149,30 @@ test("Athletes resolves member card media while preserving its constrained proje
     page.close();
   }
 });
+
+test("a resolved card image disappears when its delivery context changes", async () => {
+  const dom = installDom("http://localhost/requests");
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { cleanup, render } = await import("@testing-library/react");
+  const { RequestCard } = await import("../packages/frontend/src/requests/RequestCard.js");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
+  const privateLoader = async () => "https://cdn.example.test/private.webp";
+  const publicLoader = () => new Promise<string>(() => {});
+  const card = (loadImage: typeof privateLoader) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(RequestCard, { item: requestWithImage as never, loadImage }),
+    );
+  const view = render(card(privateLoader));
+  try {
+    const image = await view.findByRole("img", { name: /Need training shoes/i });
+    assert.equal(image.getAttribute("src"), "https://cdn.example.test/private.webp");
+    view.rerender(card(publicLoader));
+    assert.equal(view.queryByRole("img", { name: /Need training shoes/i }), null);
+  } finally {
+    cleanup();
+    dom.window.close();
+  }
+});

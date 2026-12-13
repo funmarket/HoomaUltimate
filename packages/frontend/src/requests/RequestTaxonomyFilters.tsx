@@ -9,11 +9,13 @@ export function RequestTaxonomyFilters({
   value,
   onChange,
   sportOnly = false,
+  collapsible = false,
 }: {
   readonly taxonomy: HelpTaxonomyResponse;
   readonly value: RequestsListQuery;
   readonly onChange: (next: RequestsListQuery) => void;
   readonly sportOnly?: boolean;
+  readonly collapsible?: boolean;
 }) {
   const root = sportOnly ? "SPORT" : value.requestType;
   const selectedSport =
@@ -56,6 +58,9 @@ export function RequestTaxonomyFilters({
       : taxonomy.community.subcategories.map((entry) => ({ id: entry.id, label: entry.label }))
     : [];
   const quickValue = root === "SPORT" ? value.sport : value.subcategoryId;
+  const advancedCount = [value.subcategoryId, value.needId, value.city, value.houma].filter(
+    Boolean,
+  ).length;
 
   return (
     <section className="request-discovery" aria-label="Request discovery">
@@ -118,11 +123,22 @@ export function RequestTaxonomyFilters({
         </div>
       ) : null}
 
-      <div className="request-filters panel" aria-label="Request filters">
-        <div className="request-filters__heading">
+      <details
+        className={`request-filters${collapsible ? " request-filters--collapsible" : " panel"}`}
+        aria-label="Request filters"
+        open={collapsible ? undefined : true}
+      >
+        <summary
+          className="request-filters__heading"
+          onClick={collapsible ? undefined : (event) => event.preventDefault()}
+        >
           <FilterIcon />
-          <h2>Find a need</h2>
-        </div>
+          {collapsible ? (
+            <>Filters{advancedCount ? ` (${advancedCount})` : ""}</>
+          ) : (
+            <h2>Find a need</h2>
+          )}
+        </summary>
         <div className="request-filters__fields">
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-subcategory">
@@ -187,7 +203,7 @@ export function RequestTaxonomyFilters({
             />
           </div>
         </div>
-      </div>
+      </details>
     </section>
   );
 }

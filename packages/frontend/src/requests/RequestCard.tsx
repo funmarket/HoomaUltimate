@@ -20,7 +20,18 @@ export function RequestCard({
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
+  const [resolvedImage, setResolvedImage] = useState<{
+    id: string;
+    image: HelpRequest["image"];
+    loader: typeof loadImage;
+    url: string;
+  } | null>(null);
+  const imageUrl =
+    resolvedImage?.id === item.id &&
+    resolvedImage.image === item.image &&
+    resolvedImage.loader === loadImage
+      ? resolvedImage.url
+      : "";
   const place = [item.houma, item.city].filter(Boolean).join(", ");
   const detailsId = `request-card-details-${item.id}`;
   const taxonomySummary = item.taxonomy
@@ -47,7 +58,7 @@ export function RequestCard({
     const resolveImage = async () => {
       try {
         const url = await loadImage(item.id);
-        if (active) setImageUrl(url);
+        if (active) setResolvedImage({ id: item.id, image: item.image, loader: loadImage, url });
       } catch {
         // Media is optional; the Request remains usable if delivery fails.
       }
