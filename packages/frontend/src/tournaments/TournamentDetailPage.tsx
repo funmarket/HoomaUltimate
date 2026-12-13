@@ -24,6 +24,7 @@ import {
   type FixtureNavigation,
   type TournamentTab,
 } from "./tournament-navigation";
+import { TournamentMatchday } from "./TournamentMatchday";
 import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
@@ -245,7 +246,7 @@ function TournamentDetail({
           </>
         ) : (
           <nav className="teams-tabs" aria-label="Tournament sections">
-            {(["bracket", "fixtures", "teams"] as const).map((key) => (
+            {(["bracket", "matchday", "fixtures", "teams"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -253,7 +254,13 @@ function TournamentDetail({
                 aria-pressed={activeTab === key}
                 onClick={() => setTab(key)}
               >
-                {key === "bracket" ? "Bracket" : key === "fixtures" ? "Fixtures" : "Teams"}
+                {key === "bracket"
+                  ? "Bracket"
+                  : key === "matchday"
+                    ? "Matchday"
+                    : key === "fixtures"
+                      ? "Fixtures"
+                      : "Teams"}
               </button>
             ))}
           </nav>
@@ -285,6 +292,8 @@ function TournamentDetail({
             onOpenFull={openFullBracket}
             onOpenFixture={openFixture}
           />
+        ) : activeTab === "matchday" ? (
+          <TournamentMatchday detail={detail} />
         ) : activeTab === "fixtures" ? (
           rounds.length === 0 ? (
             <p className="muted">Fixtures are created when the organizer starts the tournament.</p>

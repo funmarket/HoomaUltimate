@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam } from "../api";
@@ -123,6 +124,14 @@ export function TournamentEntries({
                     Decline
                   </button>
                 </>
+              ) : null}
+              {entry.canCoach ? (
+                <Link
+                  className="hooma-outline-control hooma-action"
+                  to={`/tournaments/${encodeURIComponent(detail.id)}/entries/${encodeURIComponent(entry.id)}/coaching`}
+                >
+                  Coaching board
+                </Link>
               ) : null}
               {entry.canWithdraw ? (
                 <button
