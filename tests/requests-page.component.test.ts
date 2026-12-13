@@ -627,9 +627,12 @@ test("advanced filters are available through disclosure", async () => {
     assert.ok(page.view.getByLabelText("Specific need"));
     assert.ok(page.view.getByLabelText("City"));
     assert.ok(page.view.getByLabelText("Houma"));
-    assert.ok(page.view.getByText("Filters"));
+    const filterButton = page.view.getByRole("button", { name: "Filters" });
+    assert.equal(filterButton.getAttribute("aria-expanded"), "false");
+    page.fireEvent.click(filterButton);
+    assert.equal(filterButton.getAttribute("aria-expanded"), "true");
     assert.equal(page.view.queryByLabelText("Status"), null);
-    assert.equal(page.view.queryByRole("button", { name: "Filters" }), null);
+    assert.ok(page.view.getByRole("button", { name: "Filters" }));
     assert.equal(page.view.queryByRole("button", { name: "Apply" }), null);
     assert.equal(page.view.queryByRole("button", { name: "Reset" }), null);
   } finally {

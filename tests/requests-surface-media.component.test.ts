@@ -176,3 +176,46 @@ test("a resolved card image disappears when its delivery context changes", async
     dom.window.close();
   }
 });
+
+test("switching the canonical account removes the prior account's Request media", async () => {
+  const dom = installDom("http://localhost/requests");
+  const originalFetch = globalThis.fetch;
+  let account: string | null = "member-a";
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/api/public/v1/auth/session")
+      return json(account ? { id: account } : null);
+    if (url.pathname === "/api/public/v1/help/taxonomy") return json(requestsTaxonomy);
+    if (url.pathname === "/api/v1/requests")
+      return json({ items: [requestWithImage], nextCursor: null });
+    if (url.pathname === "/api/public/v1/requests") return json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/image/delivery"))
+      return json({ contentUrl: "https://cdn.example.test/member-a.webp" });
+    return json({});
+  }) as typeof fetch;
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope.js");
+  const { RequestsPage } = await import("../packages/frontend/src/requests/RequestsPage.js");
+  const transport = { baseUrl: "http://api.test" };
+  const surface = (id: string | null) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport },
+      React.createElement(HoomaIdentityScope, { accountId: id }, React.createElement(RequestsPage)),
+    );
+  const view = render(surface(account));
+  try {
+    await view.findByRole("img", { name: /Need training shoes/i });
+    account = null;
+    view.rerender(surface(account));
+    assert.equal(view.queryByRole("img", { name: /Need training shoes/i }), null);
+    await waitFor(() => assert.ok(view.getByText("No Requests are listed yet.")));
+  } finally {
+    globalThis.fetch = originalFetch;
+    cleanup();
+    dom.window.close();
+  }
+});

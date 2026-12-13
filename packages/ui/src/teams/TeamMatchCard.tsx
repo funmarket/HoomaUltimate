@@ -24,6 +24,9 @@ export interface TeamMatchCardProps {
   readonly away: TeamMatchCardSide | null;
   /** Text for a `null` side, e.g. "To be decided" or "Bye". */
   readonly openLabel?: string;
+  /** Per-side text for a `null` side, e.g. "Winner of Semi-final 2"; falls back to `openLabel`. */
+  readonly homeOpenLabel?: string;
+  readonly awayOpenLabel?: string;
   /** Replaces "VS" between the crests, e.g. the score of a played match. */
   readonly centerLabel?: string;
   readonly dateLabel: string;
@@ -92,6 +95,8 @@ export function TeamMatchCard({
   home,
   away,
   openLabel = "To be decided",
+  homeOpenLabel = openLabel,
+  awayOpenLabel = openLabel,
   centerLabel = "VS",
   dateLabel,
   formatLabel,
@@ -116,9 +121,9 @@ export function TeamMatchCard({
         </span>
       </div>
       <div className="team-match-card__teams">
-        <Side team={home} openLabel={openLabel} />
+        <Side team={home} openLabel={homeOpenLabel} />
         <span className="team-match-card__vs">{centerLabel}</span>
-        <Side team={away} openLabel={openLabel} />
+        <Side team={away} openLabel={awayOpenLabel} />
       </div>
       <ul className="team-match-card__meta">
         <li>

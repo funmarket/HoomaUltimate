@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
 import { DonationIcon, PlusIcon } from "../help/HelpIcons";
 import { createRequestsApi, type RequestsListQuery } from "./api";
@@ -17,6 +18,16 @@ export type RequestsPageTab = "requests" | "donations";
  * their own focused units; the backend stays authoritative for visibility.
  */
 export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPageTab }) {
+  const identity = useIdentityScope();
+  return (
+    <RequestsPageContent
+      key={identity === undefined ? "unscoped" : identity === null ? "guest" : `user:${identity}`}
+      tab={tab}
+    />
+  );
+}
+
+function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPageTab }) {
   const { api, transport, protectedError } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [items, setItems] = useState<HelpRequest[]>([]);

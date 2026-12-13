@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import { FilterIcon, SearchIcon } from "../help/HelpIcons";
 import type { RequestsListQuery } from "./api";
@@ -17,6 +18,8 @@ export function RequestTaxonomyFilters({
   readonly sportOnly?: boolean;
   readonly collapsible?: boolean;
 }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const root = sportOnly ? "SPORT" : value.requestType;
   const selectedSport =
     root === "SPORT" ? taxonomy.sports.find((entry) => entry.sport === value.sport) : undefined;
@@ -94,6 +97,17 @@ export function RequestTaxonomyFilters({
             onChange={(event) => patch({ q: event.target.value || undefined })}
           />
         </label>
+        {collapsible ? (
+          <button
+            type="button"
+            className="request-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filterPanelId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <FilterIcon /> Filters{advancedCount ? ` (${advancedCount})` : ""}
+          </button>
+        ) : null}
       </div>
 
       {root ? (
@@ -123,22 +137,18 @@ export function RequestTaxonomyFilters({
         </div>
       ) : null}
 
-      <details
+      <div
+        id={filterPanelId}
         className={`request-filters${collapsible ? " request-filters--collapsible" : " panel"}`}
         aria-label="Request filters"
-        open={collapsible ? undefined : true}
+        hidden={collapsible && !filtersOpen}
       >
-        <summary
-          className="request-filters__heading"
-          onClick={collapsible ? undefined : (event) => event.preventDefault()}
-        >
-          <FilterIcon />
-          {collapsible ? (
-            <>Filters{advancedCount ? ` (${advancedCount})` : ""}</>
-          ) : (
+        {!collapsible ? (
+          <div className="request-filters__heading">
+            <FilterIcon />
             <h2>Find a need</h2>
-          )}
-        </summary>
+          </div>
+        ) : null}
         <div className="request-filters__fields">
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-subcategory">
@@ -203,7 +213,7 @@ export function RequestTaxonomyFilters({
             />
           </div>
         </div>
-      </details>
+      </div>
     </section>
   );
 }
