@@ -201,8 +201,11 @@ function TournamentFixtureRoute() {
 
 function TournamentCoachingBoardRoute() {
   const { tournamentId, entryId } = useParams();
+  const { me } = useAccount();
+  // A new or signed-out account remounts the board, so no earlier viewer's data stays on screen.
   return (
     <TournamentCoachingBoardPage
+      key={me?.id ?? "signed-out"}
       tournamentId={requiredParam("tournamentId", tournamentId)}
       entryId={requiredParam("entryId", entryId)}
     />

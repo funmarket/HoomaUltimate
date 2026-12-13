@@ -87,6 +87,16 @@ export function TournamentCoachingBoardPage({
     </button>
   );
 
+  // The fixture page returns here: its route carries the coaching context so the back control names it.
+  const coachingHref = `/tournaments/${encodeURIComponent(tournamentId)}/entries/${encodeURIComponent(entryId)}/coaching`;
+  const openFixture = (matchId: string) =>
+    navigate(
+      `/tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}`,
+      {
+        state: { returnTo: coachingHref },
+      },
+    );
+
   if (error) {
     return (
       <div className="page tournaments-page coaching-board">
@@ -143,7 +153,15 @@ export function TournamentCoachingBoardPage({
               centerLabel="VS"
               dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Kick-off not set"}
               venue={next.venueLabel}
-            />
+            >
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                onClick={() => openFixture(next.matchId)}
+              >
+                Open fixture
+              </button>
+            </TeamMatchCard>
           ) : (
             <p className="muted">No fixture remains for this team in this tournament.</p>
           )}
@@ -165,6 +183,13 @@ export function TournamentCoachingBoardPage({
                     {fixture.opponent?.name ?? "Opponent to be decided"}
                   </span>
                   {fixture.scheduledAt ? <span>{formatKickoff(fixture.scheduledAt)}</span> : null}
+                  <button
+                    type="button"
+                    className="hooma-outline-control hooma-action"
+                    onClick={() => openFixture(fixture.matchId)}
+                  >
+                    Open fixture
+                  </button>
                 </li>
               ))}
             </ol>

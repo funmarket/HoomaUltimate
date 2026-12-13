@@ -136,13 +136,15 @@ function TournamentDetail({
   const back = fixtureBack ?? { returnTo: detailHref, returnState: { tab: "bracket" as const } };
   const backLabel = back.returnTo.endsWith("/bracket")
     ? "full bracket"
-    : back.returnState.tab === "matchday"
-      ? "matchday"
-      : back.returnState.tab === "fixtures"
-        ? "fixtures"
-        : back.returnState.tab === "teams"
-          ? "teams"
-          : "bracket";
+    : back.returnTo.includes("/entries/")
+      ? "coaching board"
+      : back.returnState.tab === "matchday"
+        ? "matchday"
+        : back.returnState.tab === "fixtures"
+          ? "fixtures"
+          : back.returnState.tab === "teams"
+            ? "teams"
+            : "bracket";
 
   function openFixture(navigation: FixtureNavigation) {
     navigate(navigation.to, {
