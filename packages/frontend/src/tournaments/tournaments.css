@@ -626,3 +626,11 @@
   min-height: 18px;
   line-height: 1.1;
 }
+.tournament-next__match {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--teams-accent);
+  font-weight: 700;
+  text-decoration: none;
+}

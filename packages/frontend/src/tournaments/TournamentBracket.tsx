@@ -156,9 +156,20 @@ export function TournamentBracket({
                   View ›
                 </button>
               </div>
-              <ul>
+              <ul onClick={openCard}>
                 {nextMatches.map((match) => (
-                  <li key={match.id}>{fixtureLine(match, entries, totalRounds)}</li>
+                  <li key={match.id}>
+                    {match.homeEntryId && match.awayEntryId ? (
+                      <a
+                        className="tournament-next__match"
+                        href={`/tournaments/${encodeURIComponent(detail.id)}/matches/${encodeURIComponent(match.id)}`}
+                      >
+                        {fixtureLine(match, entries, totalRounds)}
+                      </a>
+                    ) : (
+                      fixtureLine(match, entries, totalRounds)
+                    )}
+                  </li>
                 ))}
               </ul>
             </section>
