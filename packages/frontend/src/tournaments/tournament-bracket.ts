@@ -150,7 +150,7 @@ export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayou
 }
 
 /** `min` is the smallest overview; readable detail comes from zooming in, not from shrinking the type. */
-export const BRACKET_SCALE = { min: 0.3, max: 1.6, step: 0.15 } as const;
+export const BRACKET_SCALE = { min: 0.12, max: 1.6, step: 0.15 } as const;
 
 /** The scale at which the whole diagram fits the viewport, never above natural size. */
 export function fitScale(

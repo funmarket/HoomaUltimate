@@ -149,14 +149,14 @@ test("the connecting lines of a larger draw follow the same topology in every ro
 });
 
 test("zoom and fit stay within the readable range", () => {
-  assert.equal(clampScale(0.1), 0.3);
+  assert.equal(clampScale(0.05), 0.12);
   assert.equal(clampScale(3), 1.6);
   assert.equal(fitScale(160, 320), 1);
   assert.equal(fitScale(352, 320), 320 / 352);
   // A large draw does not shrink below the readable minimum; it scrolls inside the viewport instead.
   assert.equal(fitScale(900, 320), 320 / 900);
   assert.equal(fitScale(100, 320, 800, 400), 0.5);
-  assert.equal(fitScale(9000, 320), 0.3);
+  assert.equal(fitScale(9000, 320), 0.12);
   assert.equal(fitScale(0, 320), 1);
 });
 
@@ -195,4 +195,11 @@ test("client feeder lookups invert the server's advancement rule for every slot"
       assert.deepEqual(knockoutFeeder(next.round, next.position, next.side), { round, position });
     }
   }
+});
+
+test("a 64-team draw fits as a complete overview", () => {
+  // 32 first-round slots: the fit scale must show the whole diagram in a phone-height viewport.
+  const scale = fitScale(6 * 172, 286, 32 * 96 + 30, 480);
+  assert.ok(scale >= 0.12 && scale < 0.2, String(scale));
+  assert.ok((32 * 96 + 30) * scale <= 480 + 1);
 });

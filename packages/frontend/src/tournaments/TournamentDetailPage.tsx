@@ -198,29 +198,22 @@ function TournamentDetail({
   return (
     <div className="page tournaments-page">
       <div className="hooma-lane--content tournaments-stack">
-        <header className="team-match-card tournament-card">
-          <div className="team-match-card__top">
-            <span className="team-match-card__eyebrow">
-              <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
-            </span>
+        <header className="tournament-head">
+          <p className="tournaments-eyebrow">
+            <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
+          </p>
+          <h1>{detail.name}</h1>
+          <p className="tournament-head__meta">
             <span
-              className={`team-match-card__status team-match-card__status--${statusTone(detail.status)}`}
+              className={`tournament-head__status tournament-head__status--${statusTone(detail.status)}`}
             >
               {statusLabel(detail.status)}
             </span>
-          </div>
-          <h1 className="tournament-card__name">{detail.name}</h1>
-          <ul className="team-match-card__meta">
-            <li>
-              <TeamPeopleIcon />
-              <span>
-                {detail.acceptedTeams} of {detail.maxTeams} teams
-              </span>
-            </li>
-          </ul>
-          {detail.description ? (
-            <p className="team-match-card__message">{detail.description}</p>
-          ) : null}
+            <span>
+              <TeamPeopleIcon /> {detail.acceptedTeams} of {detail.maxTeams} teams
+            </span>
+          </p>
+          {detail.description ? <p className="muted">{detail.description}</p> : null}
           {champion ? (
             <p className="tournament-card__champion">
               <TeamBadge
