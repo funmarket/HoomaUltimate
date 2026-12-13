@@ -42,3 +42,9 @@ test("The panel wires the Board card to the server handlers and no superseded ca
   assert.match(panel, /command: "KICKOFF"/);
   assert.match(panel, /command: "START_SECOND_HALF"/);
 });
+
+test("The official can resubmit a returned report: the FULL_TIME block is not hidden once a report exists", () => {
+  assert.match(panel, /\(!state\.report \|\| state\.report\.status === "RETURNED"\)/);
+  assert.match(panel, /Resubmit official report/);
+  assert.match(panel, /Returned by the organizer\$\{/);
+});

@@ -342,10 +342,14 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
               >
                 Start second half
               </button>
-            ) : phase === "FULL_TIME" && canControl && !state.report ? (
+            ) : phase === "FULL_TIME" &&
+              canControl &&
+              (!state.report || state.report.status === "RETURNED") ? (
               <div className="referee-board-panel__row">
-                <p className="referee-board-panel__status">
-                  Full time. Submit the official report for this fixture.
+                <p className="referee-board-panel__status" role="status">
+                  {state.report
+                    ? `Returned by the organizer${state.report.returnReason ? `: ${state.report.returnReason}` : ""}. Correct the record, then resubmit.`
+                    : "Full time. Submit the official report for this fixture."}
                 </p>
                 <button
                   type="button"
@@ -357,7 +361,7 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
                     )
                   }
                 >
-                  Submit official report
+                  {state.report ? "Resubmit official report" : "Submit official report"}
                 </button>
               </div>
             ) : phase === "FULL_TIME" ? (

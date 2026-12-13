@@ -37,6 +37,7 @@
 
 .referee-board-card__title h2 {
   margin: 0;
+  font-family: var(--font-ui, system-ui, sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
