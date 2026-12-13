@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
+import { viewerTimeZone } from "./tournament-format";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
 import { TournamentEntries } from "./TournamentEntries";
@@ -157,9 +158,18 @@ function TournamentDetail({
         tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
       }
       onSchedule={(localTime, venue) => {
-        const converted = localTime ? zonedInputToInstant(localTime, detail.timezone) : null;
+        // Entered in the scheduling user's device zone; the stored instant is UTC and is the only thing saved.
+        const viewer = viewerTimeZone();
+        if (localTime && !viewer.known) {
+          fail(
+            "This device does not report a time zone, so kick-off cannot be set here.",
+            match.id,
+          );
+          return Promise.resolve(false);
+        }
+        const converted = localTime ? zonedInputToInstant(localTime, viewer.zone) : null;
         if (converted && converted.kind !== "OK") {
-          fail("Choose a valid kick-off time for the tournament time zone.", match.id);
+          fail("Choose a valid kick-off time.", match.id);
           return Promise.resolve(false);
         }
         return run(

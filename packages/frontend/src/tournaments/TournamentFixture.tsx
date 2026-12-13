@@ -6,7 +6,7 @@ import type {
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { instantToZonedInput } from "../time/zoned-wall-time";
-import { formatKickoff, roundLabel } from "./tournament-format";
+import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
@@ -42,18 +42,17 @@ function NumberField({
 /** Opened fresh from the saved fixture each time, so it never carries values from an earlier edit. */
 function ScheduleForm({
   match,
-  timeZone,
   busy,
   error,
   onSave,
 }: {
   match: TournamentMatch;
-  timeZone: string;
   busy: boolean;
   error: string;
   onSave: (localTime: string, venue: string) => Promise<boolean>;
 }) {
-  const saved = match.scheduledAt ? instantToZonedInput(match.scheduledAt, timeZone) : "";
+  const viewer = viewerTimeZone();
+  const saved = match.scheduledAt ? instantToZonedInput(match.scheduledAt, viewer.zone) : "";
   const [when, setWhen] = useState(saved);
   const [venue, setVenue] = useState(match.venueLabel ?? "");
   const changed =
@@ -68,8 +67,13 @@ function ScheduleForm({
       }}
     >
       <label className="hooma-field">
-        <span>Kick-off ({timeZone.replace(/_/g, " ")} time)</span>
-        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+        <span>Kick-off</span>
+        <input
+          type="datetime-local"
+          value={when}
+          disabled={!viewer.known}
+          onChange={(e) => setWhen(e.target.value)}
+        />
       </label>
       <label className="hooma-field">
         <span>Venue</span>
@@ -78,6 +82,11 @@ function ScheduleForm({
       {error ? (
         <p className="error-box" role="alert">
           {error}
+        </p>
+      ) : null}
+      {!viewer.known ? (
+        <p className="muted">
+          This device does not report a time zone, so kick-off cannot be set here.
         </p>
       ) : null}
       <button className="primary" type="submit" disabled={busy || !changed}>
@@ -181,11 +190,9 @@ function ResultForm({
 /** Reads the history when opened and again whenever the match is corrected; superseded reads are discarded. */
 function ResultHistory({
   revisions,
-  timeZone,
   load,
 }: {
   revisions: number;
-  timeZone: string;
   load: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
 }) {
   const [history, setHistory] = useState<TournamentResultRevision[] | null>(null);
@@ -215,7 +222,7 @@ function ResultHistory({
           </strong>
           <span>
             {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
-            {formatKickoff(revision.recordedAt, timeZone)}
+            {formatKickoff(revision.recordedAt)}
           </span>
         </li>
       ))}
@@ -303,7 +310,7 @@ export function TournamentFixture({
         bye
           ? "Advances to the next round"
           : match.scheduledAt
-            ? formatKickoff(match.scheduledAt, tournament.timezone)
+            ? formatKickoff(match.scheduledAt)
             : "Kick-off not set"
       }
       venue={match.venueLabel}
@@ -342,7 +349,6 @@ export function TournamentFixture({
         <ScheduleForm
           key={saved}
           match={match}
-          timeZone={tournament.timezone}
           busy={busy}
           error={error}
           onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
@@ -361,11 +367,7 @@ export function TournamentFixture({
         />
       ) : null}
       {tool === "history" && match.resultRevisions > 1 ? (
-        <ResultHistory
-          revisions={match.resultRevisions}
-          timeZone={tournament.timezone}
-          load={loadHistory}
-        />
+        <ResultHistory revisions={match.resultRevisions} load={loadHistory} />
       ) : null}
     </TeamMatchCard>
   );

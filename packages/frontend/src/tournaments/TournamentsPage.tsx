@@ -4,8 +4,7 @@ import { FOOTBALL_FORMATS, FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contract
 import type { TournamentCreate, TournamentSummary } from "@hooma/contracts/tournaments";
 import { HoomaApiError } from "../http";
 import { useHoomaFrontend } from "../context";
-import { deviceTimezone, isIanaTimezone } from "../time/device-timezone";
-import { TimeZoneField } from "../time/TimeZoneField";
+import { detectDeviceTimezone } from "../time/device-timezone";
 import { createTournamentsApi } from "./api";
 import { TournamentCard } from "./TournamentCard";
 import "./tournaments.css";
@@ -43,7 +42,6 @@ export function TournamentsPage() {
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [maxTeams, setMaxTeams] = useState("8");
-  const [timezone, setTimezone] = useState(deviceTimezone);
   const signInHref = authenticationHref("/tournaments");
   const status = FILTERS.find((item) => item.key === filter)!.status;
   const page = useRef<AbortController | null>(null);
@@ -107,6 +105,12 @@ export function TournamentsPage() {
   async function create(event: FormEvent) {
     event.preventDefault();
     if (submitting.current) return;
+    // The creator's device zone is recorded automatically; no zone is ever asked for.
+    const device = detectDeviceTimezone();
+    if (device.kind === "unavailable") {
+      setError("This device does not report a time zone, so the tournament cannot be created.");
+      return;
+    }
     submitting.current = true;
     setSaving(true);
     setError("");
@@ -117,7 +121,7 @@ export function TournamentsPage() {
         ...(trimmed ? { description: trimmed } : {}),
         format,
         maxTeams: Number(maxTeams),
-        timezone,
+        timezone: device.timezone,
       });
       navigate(`/tournaments/${encodeURIComponent(created.id)}`);
     } catch (reason) {
@@ -220,11 +224,10 @@ export function TournamentsPage() {
                 onChange={(e) => setMaxTeams(e.target.value)}
               />
             </label>
-            <TimeZoneField label="Scheduling time zone" value={timezone} onChange={setTimezone} />
             <button
               className="hooma-outline-control hooma-action hooma-outline-control--primary"
               type="submit"
-              disabled={saving || !isIanaTimezone(timezone)}
+              disabled={saving}
             >
               {saving ? "Creating..." : "Create tournament"}
             </button>

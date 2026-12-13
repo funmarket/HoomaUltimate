@@ -276,12 +276,23 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       GITHUB_ACTIONS: "",
     };
     delete guardedEnv.HOOMA_WHISTLE_CUTOVER_ACK;
+    delete guardedEnv.HOOMA_RIDE_M4_CUTOVER_ACK;
     const execute = promisify(execFile);
     await assert.rejects(
       execute(process.execPath, [guardPath], { env: guardedEnv }),
       (error: unknown) =>
         error instanceof Error &&
         /coordinated cutover/.test(String((error as Error & { stderr?: string }).stderr)),
+    );
+    await assert.rejects(
+      execute(process.execPath, [guardPath], {
+        env: { ...guardedEnv, HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota" },
+      }),
+      (error: unknown) =>
+        error instanceof Error &&
+        /20261213010000_ride_agreed_dropoff/.test(
+          String((error as Error & { stderr?: string }).stderr),
+        ),
     );
     assert.equal(
       (
@@ -293,7 +304,11 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       "blocked pre-deploy must not start Prisma or write schema",
     );
     await execute(process.execPath, [guardPath, "--check"], {
-      env: { ...guardedEnv, HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota" },
+      env: {
+        ...guardedEnv,
+        HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota",
+        HOOMA_RIDE_M4_CUTOVER_ACK: "20261213010000_ride_agreed_dropoff",
+      },
     });
     assert.equal(
       (

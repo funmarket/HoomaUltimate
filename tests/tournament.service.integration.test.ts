@@ -368,7 +368,15 @@ test("Results recorded before revisions keep their original, with no invented re
       ),
       "utf8",
     );
-    await db.$executeRawUnsafe(migration.slice(migration.indexOf("INSERT INTO")));
+    // Replay the backfill for this one match only: the migration runs once on pre-revision data, and other matches
+    // in this fixture already have their revision 1.
+    const backfill = migration
+      .slice(migration.indexOf("INSERT INTO"))
+      .replace(
+        'WHERE "winnerEntryId" IS NOT NULL',
+        `WHERE "id" = '${final.id}' AND "winnerEntryId" IS NOT NULL`,
+      );
+    await db.$executeRawUnsafe(backfill);
     const [original] = await db.tournamentMatchResultRevision.findMany({
       where: { matchId: final.id },
     });

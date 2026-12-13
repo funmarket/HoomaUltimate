@@ -4,9 +4,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PrismaClient } from "@prisma/client";
 
 export const WHISTLE_CUTOVER_MIGRATION = "20261209000001_whistle_local_quota";
+export const RIDE_M4_CUTOVER_MIGRATION = "20261213010000_ride_agreed_dropoff";
 
-/** Release acknowledgement only: never a quota rule or proof that old processes have drained. */
-export function requireWhistleCutoverAcknowledgement(pending, databaseUrl, env) {
+/** Release acknowledgement only: never a proof that older processes have drained. */
+export function requireCutoverAcknowledgement(
+  pending,
+  databaseUrl,
+  env,
+  migration,
+  acknowledgement,
+) {
   if (!pending) return;
   let loopback = false;
   try {
@@ -29,23 +36,47 @@ export function requireWhistleCutoverAcknowledgement(pending, databaseUrl, env) 
     env.GITHUB_ACTIONS === "true" &&
     loopback &&
     !railway;
-  if (isolatedGithubTest || env.HOOMA_WHISTLE_CUTOVER_ACK === WHISTLE_CUTOVER_MIGRATION) return;
+  if (isolatedGithubTest || env[acknowledgement] === migration) return;
   throw new Error(
-    `Whistle migration requires a coordinated cutover. No migrations started. ` +
-      `After authorized writer/Worker draining, set HOOMA_WHISTLE_CUTOVER_ACK=${WHISTLE_CUTOVER_MIGRATION} ` +
-      `for the migration-owning API services. Acknowledgement does not verify draining.`,
+    `${migration} requires a coordinated cutover acknowledgement. No migrations started. ` +
+      `After the release operator coordinates the required service transition, set ${acknowledgement}=${migration} ` +
+      `for the migration-owning services. This acknowledgement records authorization only; it does not check or prove that older writers have drained.`,
   );
 }
 
-export async function whistleMigrationPending(database) {
+export function requireWhistleCutoverAcknowledgement(pending, databaseUrl, env) {
+  requireCutoverAcknowledgement(
+    pending,
+    databaseUrl,
+    env,
+    WHISTLE_CUTOVER_MIGRATION,
+    "HOOMA_WHISTLE_CUTOVER_ACK",
+  );
+}
+
+export function requireRideM4CutoverAcknowledgement(pending, databaseUrl, env) {
+  requireCutoverAcknowledgement(
+    pending,
+    databaseUrl,
+    env,
+    RIDE_M4_CUTOVER_MIGRATION,
+    "HOOMA_RIDE_M4_CUTOVER_ACK",
+  );
+}
+
+export async function coordinatedMigrationPending(database, migration) {
   const tables = await database.$queryRaw`SELECT to_regclass('"_prisma_migrations"')::text AS name`;
   if (!tables[0]?.name) return true;
   const applied = await database.$queryRaw`
     SELECT 1 FROM "_prisma_migrations"
-    WHERE "migration_name" = ${WHISTLE_CUTOVER_MIGRATION}
+    WHERE "migration_name" = ${migration}
       AND "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL LIMIT 1
   `;
   return applied.length === 0;
+}
+
+export function whistleMigrationPending(database) {
+  return coordinatedMigrationPending(database, WHISTLE_CUTOVER_MIGRATION);
 }
 
 async function main() {
@@ -58,9 +89,13 @@ async function main() {
     return 1;
   }
   const database = new PrismaClient();
-  let pending;
+  let whistlePending;
+  let rideM4Pending;
   try {
-    pending = await whistleMigrationPending(database);
+    [whistlePending, rideM4Pending] = await Promise.all([
+      coordinatedMigrationPending(database, WHISTLE_CUTOVER_MIGRATION),
+      coordinatedMigrationPending(database, RIDE_M4_CUTOVER_MIGRATION),
+    ]);
   } catch {
     console.error("Cannot verify migration history; no migrations started.");
     return 1;
@@ -68,15 +103,16 @@ async function main() {
     await database.$disconnect();
   }
   try {
-    requireWhistleCutoverAcknowledgement(pending, process.env.DATABASE_URL, process.env);
+    requireWhistleCutoverAcknowledgement(whistlePending, process.env.DATABASE_URL, process.env);
+    requireRideM4CutoverAcknowledgement(rideM4Pending, process.env.DATABASE_URL, process.env);
   } catch (error) {
     console.error(error.message);
     return 1;
   }
   console.log(
-    pending
-      ? "Whistle migration entry permitted; operator owns writer/Worker draining and release verification."
-      : "Whistle transition already recorded; normal migration deploy permitted.",
+    whistlePending || rideM4Pending
+      ? "Coordinated migration entries permitted; acknowledgements do not verify service draining."
+      : "Coordinated migrations already recorded; normal migration deploy permitted.",
   );
   if (process.argv.includes("--check")) return 0;
   const require = createRequire(import.meta.url);
