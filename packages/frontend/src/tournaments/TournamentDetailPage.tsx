@@ -134,6 +134,15 @@ function TournamentDetail({
   const focused = matchId ? detail.matches.find((match) => match.id === matchId) : undefined;
   const detailHref = `/tournaments/${encodeURIComponent(tournamentId)}`;
   const back = fixtureBack ?? { returnTo: detailHref, returnState: { tab: "bracket" as const } };
+  const backLabel = back.returnTo.endsWith("/bracket")
+    ? "full bracket"
+    : back.returnState.tab === "matchday"
+      ? "matchday"
+      : back.returnState.tab === "fixtures"
+        ? "fixtures"
+        : back.returnState.tab === "teams"
+          ? "teams"
+          : "bracket";
 
   function openFixture(navigation: FixtureNavigation) {
     navigate(navigation.to, {
@@ -241,7 +250,7 @@ function TournamentDetail({
         {focused ? (
           <>
             <Link className="tournament-back" to={back.returnTo} state={back.returnState}>
-              ‹ Back to {back.returnTo.endsWith("/bracket") ? "full bracket" : "bracket"}
+              ‹ Back to {backLabel}
             </Link>
           </>
         ) : (
