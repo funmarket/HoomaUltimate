@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam } from "../api";
@@ -24,6 +24,7 @@ export function TournamentEntries({
   busy: boolean;
   run: Run;
 }) {
+  const navigate = useNavigate();
   const open = detail.status === "REGISTRATION_OPEN";
   const [managed, setManaged] = useState<ManagedTeam[]>([]);
   const [teamId, setTeamId] = useState("");
@@ -126,12 +127,17 @@ export function TournamentEntries({
                 </>
               ) : null}
               {entry.canCoach ? (
-                <Link
+                <button
+                  type="button"
                   className="hooma-outline-control hooma-action"
-                  to={`/tournaments/${encodeURIComponent(detail.id)}/entries/${encodeURIComponent(entry.id)}/coaching`}
+                  onClick={() =>
+                    navigate(
+                      `/tournaments/${encodeURIComponent(detail.id)}/entries/${encodeURIComponent(entry.id)}/coaching`,
+                    )
+                  }
                 >
                   Coaching board
-                </Link>
+                </button>
               ) : null}
               {entry.canWithdraw ? (
                 <button

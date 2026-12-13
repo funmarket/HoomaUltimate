@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { TeamMatchCard } from "@hooma/ui";
 import type {
   TournamentCoachingBoard,
@@ -32,6 +32,7 @@ export function TournamentCoachingBoardPage({
   tournamentId: string;
   entryId: string;
 }) {
+  const navigate = useNavigate();
   const { transport, protectedError } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const [board, setBoard] = useState<TournamentCoachingBoard | null>(null);
@@ -75,32 +76,38 @@ export function TournamentCoachingBoardPage({
   }, [tournaments, teamId, protectedError]);
 
   const back = (
-    <Link
+    <button
+      type="button"
       className="hooma-outline-control hooma-action"
-      to={`/tournaments/${encodeURIComponent(tournamentId)}`}
-      state={{ tab: "teams" }}
+      onClick={() =>
+        navigate(`/tournaments/${encodeURIComponent(tournamentId)}`, { state: { tab: "teams" } })
+      }
     >
       Back to tournament
-    </Link>
+    </button>
   );
 
   if (error) {
     return (
       <div className="page tournaments-page coaching-board">
-        {back}
-        <p className="error-box" role="alert">
-          {error}
-        </p>
+        <div className="hooma-lane--content coaching-board__stack">
+          {back}
+          <p className="error-box" role="alert">
+            {error}
+          </p>
+        </div>
       </div>
     );
   }
   if (!board) {
     return (
       <div className="page tournaments-page coaching-board">
-        {back}
-        <p className="muted" role="status">
-          Loading the coaching board…
-        </p>
+        <div className="hooma-lane--content coaching-board__stack">
+          {back}
+          <p className="muted" role="status">
+            Loading the coaching board…
+          </p>
+        </div>
       </div>
     );
   }
@@ -114,84 +121,92 @@ export function TournamentCoachingBoardPage({
 
   return (
     <div className="page tournaments-page coaching-board">
-      <header className="coaching-board__head">
-        {back}
-        <h1>{team.name}</h1>
-        <p className="muted">
-          {board.tournament.name} · {statusLabel(board.tournament.status)}
-        </p>
-      </header>
-
-      <section aria-labelledby="coaching-next">
-        <h2 id="coaching-next">Next fixture</h2>
-        {next ? (
-          <TeamMatchCard
-            eyebrow={`${roundLabel(next.round, board.totalRounds)} · ${next.position}`}
-            statusLabel="Scheduled"
-            statusTone="accent"
-            home={team}
-            away={next.opponent}
-            openLabel="To be decided"
-            centerLabel="VS"
-            dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Kick-off not set"}
-            venue={next.venueLabel}
-          />
-        ) : (
-          <p className="muted">No fixture remains for this team in this tournament.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="coaching-results">
-        <h2 id="coaching-results">Official results</h2>
-        {board.results.length === 0 ? (
-          <p className="muted">No official result yet.</p>
-        ) : (
-          <ol className="tournaments-history" aria-label="Official results">
-            {board.results.map((fixture) => (
-              <li key={fixture.matchId}>
-                <strong>
-                  {fixture.outcome === "WON" ? "Won" : "Lost"} {scoreText(fixture)}
-                </strong>
-                <span>
-                  {roundLabel(fixture.round, board.totalRounds)} · vs{" "}
-                  {fixture.opponent?.name ?? "Opponent to be decided"}
-                </span>
-                {fixture.scheduledAt ? <span>{formatKickoff(fixture.scheduledAt)}</span> : null}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <section aria-labelledby="coaching-archive">
-        <h2 id="coaching-archive">Competition archive</h2>
-        {archiveError ? (
-          <p className="error-box" role="alert">
-            {archiveError}
+      <div className="hooma-lane--content coaching-board__stack">
+        <header className="coaching-board__head">
+          {back}
+          <h1>{team.name}</h1>
+          <p className="muted">
+            {board.tournament.name} · {statusLabel(board.tournament.status)}
           </p>
-        ) : !archive ? (
-          <p className="muted" role="status">
-            Loading the archive…
-          </p>
-        ) : archive.items.length === 0 ? (
-          <p className="muted">This team has no accepted competition yet.</p>
-        ) : (
-          <ol className="tournaments-history" aria-label="Competition archive">
-            {archive.items.map((item) => (
-              <li key={item.entryId}>
-                <strong>
-                  <Link to={`/tournaments/${encodeURIComponent(item.tournamentId)}`}>
-                    {item.name}
-                  </Link>
-                </strong>
-                <span>
-                  {statusLabel(item.status)} · {item.wins} won from {item.played} played
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+        </header>
+
+        <section aria-labelledby="coaching-next">
+          <h2 id="coaching-next">Next fixture</h2>
+          {next ? (
+            <TeamMatchCard
+              eyebrow={`${roundLabel(next.round, board.totalRounds)} · ${next.position}`}
+              statusLabel="Scheduled"
+              statusTone="accent"
+              home={team}
+              away={next.opponent}
+              openLabel="To be decided"
+              centerLabel="VS"
+              dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Kick-off not set"}
+              venue={next.venueLabel}
+            />
+          ) : (
+            <p className="muted">No fixture remains for this team in this tournament.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="coaching-results">
+          <h2 id="coaching-results">Official results</h2>
+          {board.results.length === 0 ? (
+            <p className="muted">No official result yet.</p>
+          ) : (
+            <ol className="tournaments-history" aria-label="Official results">
+              {board.results.map((fixture) => (
+                <li key={fixture.matchId}>
+                  <strong>
+                    {fixture.outcome === "WON" ? "Won" : "Lost"} {scoreText(fixture)}
+                  </strong>
+                  <span>
+                    {roundLabel(fixture.round, board.totalRounds)} · vs{" "}
+                    {fixture.opponent?.name ?? "Opponent to be decided"}
+                  </span>
+                  {fixture.scheduledAt ? <span>{formatKickoff(fixture.scheduledAt)}</span> : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        <section aria-labelledby="coaching-archive">
+          <h2 id="coaching-archive">Competition archive</h2>
+          {archiveError ? (
+            <p className="error-box" role="alert">
+              {archiveError}
+            </p>
+          ) : !archive ? (
+            <p className="muted" role="status">
+              Loading the archive…
+            </p>
+          ) : archive.items.length === 0 ? (
+            <p className="muted">This team has no accepted competition yet.</p>
+          ) : (
+            <ol className="tournaments-history" aria-label="Competition archive">
+              {archive.items.map((item) => (
+                <li key={item.entryId}>
+                  <strong>
+                    <button
+                      type="button"
+                      className="coaching-board__link"
+                      onClick={() =>
+                        navigate(`/tournaments/${encodeURIComponent(item.tournamentId)}`)
+                      }
+                    >
+                      {item.name}
+                    </button>
+                  </strong>
+                  <span>
+                    {statusLabel(item.status)} · {item.wins} won from {item.played} played
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
