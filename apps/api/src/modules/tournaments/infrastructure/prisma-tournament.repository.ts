@@ -576,7 +576,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
                 position: next.position,
               },
             },
-            select: { completedAt: true },
+            select: { id: true, completedAt: true },
           });
           if (downstream.completedAt) {
             throw new TournamentError(
@@ -584,6 +584,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
               "A later match that depends on this winner has already been played; changing the winner after that is not supported yet",
             );
           }
+          await assertDownstreamUnprotected(tx, downstream.id);
           await placeInSlot(tx, tournamentId, next, winnerEntryId);
         } else {
           await tx.tournament.update({
@@ -646,6 +647,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
     entryId: string,
     players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
     frozenByUserId: string,
+    verifySide: () => Promise<void>,
   ): Promise<void> {
     return this.db.$transaction(async (tx) => {
       requireStatus(
@@ -669,6 +671,8 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "This side's lineup is already frozen",
         );
       }
+      // Membership is validated after the tournament lock, so it is checked in the same serialized section as the insert.
+      await verifySide();
       await tx.tournamentMatchLineup.createMany({
         data: players.map((player) => ({
           matchId,
@@ -679,6 +683,26 @@ export class PrismaTournamentRepository implements TournamentRepository {
         })),
       });
     });
+  }
+}
+
+/**
+ * A later fixture that depends on a winner is protected once it is officiated, has kicked off, or has a frozen
+ * lineup: changing its participants would rewrite officiated or prepared history. Completion alone is not enough.
+ */
+async function assertDownstreamUnprotected(
+  tx: Prisma.TransactionClient,
+  downstreamMatchId: string,
+): Promise<void> {
+  const officiated = await tx.officiatingMatch.count({
+    where: { tournamentMatchId: downstreamMatchId, OR: [{ enabled: true }, { kickedOffAt: { not: null } }] },
+  });
+  const frozen = await tx.tournamentMatchLineup.count({ where: { matchId: downstreamMatchId } });
+  if (officiated > 0 || frozen > 0) {
+    throw new TournamentError(
+      "TOURNAMENT_CORRECTION_BLOCKED",
+      "A later match that depends on this winner is already officiated or has a frozen lineup; changing the winner is not supported",
+    );
   }
 }
 

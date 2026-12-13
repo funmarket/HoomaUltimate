@@ -75,5 +75,6 @@ export interface TournamentRepository {
     entryId: string,
     players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
     frozenByUserId: string,
+    verifySide: () => Promise<void>,
   ): Promise<void>;
 }

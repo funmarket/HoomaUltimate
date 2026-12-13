@@ -614,3 +614,87 @@ test("Concurrent commands on one revision: exactly one is recorded, the other is
     await f.cleanup();
   }
 });
+
+test("Winner-changing correction is refused once the next fixture is officiated; a score-only correction still works", async () => {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const organizer = await db.user.create({ data: {} });
+  const managers = await Promise.all([0, 1, 2, 3].map(() => db.user.create({ data: {} })));
+  const teams = await Promise.all(
+    managers.map((manager, index) =>
+      db.team.create({
+        data: { slug: `ref4-${suffix}-${index}`, name: `Team ${index}`, createdByUserId: manager.id },
+      }),
+    ),
+  );
+  const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]!.id]));
+  const tournaments = new TournamentService(
+    new PrismaTournamentRepository(db),
+    tournamentTeamsPort(
+      {
+        canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
+        publicIdentities: async (teamIds) =>
+          teams
+            .filter((team) => teamIds.includes(team.id))
+            .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
+      },
+      db,
+    ),
+  );
+  const tournament = await tournaments.create(organizer.id, {
+    name: `Bracket ${suffix}`,
+    format: "FIVE_V_FIVE",
+    maxTeams: 4,
+    timezone: "Africa/Tunis",
+  });
+  try {
+    for (const [index, team] of teams.entries()) {
+      await tournaments.register(managers[index]!.id, tournament.id, team.id);
+    }
+    const detail = await tournaments.detail(organizer.id, tournament.id);
+    for (const entry of detail.entries) {
+      await tournaments.decide(organizer.id, tournament.id, entry.id, "ACCEPTED");
+    }
+    await tournaments.start(organizer.id, tournament.id, {});
+    const started = await tournaments.detail(organizer.id, tournament.id);
+    const semi = started.matches.find((match) => match.round === 1 && match.position === 1)!;
+    const final = started.matches.find((match) => match.round === 2)!;
+    assert.ok(semi && final, "a four-team bracket has a semifinal and a final");
+
+    await tournaments.recordResult(organizer.id, tournament.id, semi.id, { homeScore: 2, awayScore: 1 });
+    const board = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(tournaments),
+      () => new Date("2026-12-13T18:00:00Z"),
+    );
+    await board.setActivation(organizer.id, tournament.id, final.id, {
+      enabled: true,
+      expectedRevision: 0,
+    });
+
+    // The final is officiated: flipping the semifinal winner would rewrite an officiated fixture.
+    await assert.rejects(
+      tournaments.correctResult(organizer.id, tournament.id, semi.id, {
+        homeScore: 1,
+        awayScore: 2,
+        reason: "flip winner",
+      }),
+      { code: "TOURNAMENT_CORRECTION_BLOCKED" },
+    );
+    const stored = await db.tournamentMatch.findUniqueOrThrow({ where: { id: semi.id } });
+    assert.equal(stored.winnerEntryId, semi.homeEntryId, "the refused correction changed nothing");
+
+    // Same winner, corrected score: the downstream fixture is not touched, so the correction is accepted.
+    const kept = await tournaments.correctResult(organizer.id, tournament.id, semi.id, {
+      homeScore: 3,
+      awayScore: 1,
+      reason: "score typo",
+    });
+    assert.equal(kept.homeScore, 3);
+  } finally {
+    await db.tournament.delete({ where: { id: tournament.id } }).catch(() => undefined);
+    await db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } });
+    await db.user.deleteMany({
+      where: { id: { in: [organizer.id, ...managers.map((manager) => manager.id)] } },
+    });
+  }
+});
