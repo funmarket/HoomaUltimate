@@ -97,6 +97,29 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
 
   // Every command is based on the revision of the state it is applied to, not on the render that created it.
+  // Organizer review of the official report. Shown only when the server reports confirmation enabled for this viewer.
+  const reviewReport = state.report;
+  const reviewBlock =
+    state.viewer.canReviewReport && reviewReport && phase === "FULL_TIME" ? (
+      <ReportReview
+        report={reviewReport}
+        busy={busy}
+        onConfirm={() =>
+          run(() =>
+            api.confirmReport(tournamentId, matchId, { factsDigest: reviewReport.factsDigest }),
+          )
+        }
+        onReturn={(reason) =>
+          run(() =>
+            api.returnReport(tournamentId, matchId, {
+              factsDigest: reviewReport.factsDigest,
+              reason,
+            }),
+          )
+        }
+      />
+    ) : null;
+
   const run = (
     command: (revision: number) => Promise<OfficiatingState>,
     done?: () => void,
@@ -283,9 +306,27 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
         }))}
         pending={busy}
         outOfPlay={
-          phase === "READY" && canControl ? (
-            <div className="referee-board-panel__row">
-              <p className="referee-board-panel__status">{model.kickoffLabel}</p>
+          <>
+            {phase === "READY" && canControl ? (
+              <div className="referee-board-panel__row">
+                <p className="referee-board-panel__status">{model.kickoffLabel}</p>
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                  onClick={() =>
+                    run((revision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "KICKOFF",
+                        expectedRevision: revision,
+                      }),
+                    )
+                  }
+                >
+                  Kick off
+                </button>
+              </div>
+            ) : phase === "HALF_TIME" && canControl ? (
               <button
                 type="button"
                 className="referee-board-panel__action"
@@ -293,63 +334,48 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
                 onClick={() =>
                   run((revision) =>
                     api.period(tournamentId, matchId, {
-                      command: "KICKOFF",
+                      command: "START_SECOND_HALF",
                       expectedRevision: revision,
                     }),
                   )
                 }
               >
-                Kick off
+                Start second half
               </button>
-            </div>
-          ) : phase === "HALF_TIME" && canControl ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() =>
-                run((revision) =>
-                  api.period(tournamentId, matchId, {
-                    command: "START_SECOND_HALF",
-                    expectedRevision: revision,
-                  }),
-                )
-              }
-            >
-              Start second half
-            </button>
-          ) : phase === "FULL_TIME" && canControl && !state.report ? (
-            <div className="referee-board-panel__row">
-              <p className="referee-board-panel__status">
-                Full time. Submit the official report for this fixture.
+            ) : phase === "FULL_TIME" && canControl && !state.report ? (
+              <div className="referee-board-panel__row">
+                <p className="referee-board-panel__status">
+                  Full time. Submit the official report for this fixture.
+                </p>
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                  onClick={() =>
+                    run((revision) =>
+                      api.submitReport(tournamentId, matchId, { expectedRevision: revision }),
+                    )
+                  }
+                >
+                  Submit official report
+                </button>
+              </div>
+            ) : phase === "FULL_TIME" ? (
+              <p className="referee-board-panel__status" role="status">
+                {state.report ? (
+                  <>
+                    <span>Official report submitted</span>
+                    <span>
+                      {` · ${state.report.submittedByName ? `by ${state.report.submittedByName} · ` : ""}final score ${state.report.homeScore} : ${state.report.awayScore} · ${state.report.eventCount} events`}
+                    </span>
+                  </>
+                ) : (
+                  "Full time."
+                )}
               </p>
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy}
-                onClick={() =>
-                  run((revision) =>
-                    api.submitReport(tournamentId, matchId, { expectedRevision: revision }),
-                  )
-                }
-              >
-                Submit official report
-              </button>
-            </div>
-          ) : phase === "FULL_TIME" ? (
-            <p className="referee-board-panel__status" role="status">
-              {state.report ? (
-                <>
-                  <span>Official report submitted</span>
-                  <span>
-                    {` · ${state.report.submittedByName ? `by ${state.report.submittedByName} · ` : ""}final score ${state.report.homeScore} : ${state.report.awayScore} · ${state.report.eventCount} events`}
-                  </span>
-                </>
-              ) : (
-                "Full time."
-              )}
-            </p>
-          ) : null
+            ) : null}
+            {reviewBlock}
+          </>
         }
         onRecordEvent={
           canControl && (phase === "FIRST_HALF" || phase === "SECOND_HALF")
@@ -671,4 +697,88 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
       kind: event.kind,
     })),
   };
+}
+
+type ReviewReport = NonNullable<OfficiatingState["report"]>;
+
+const REVIEW_STATUS: Record<ReviewReport["status"], string> = {
+  SUBMITTED: "Awaiting your review",
+  RETURNED: "Returned to the official",
+  CONFIRMING: "Confirmation did not finish. Retry to apply the result.",
+  CONFIRMED: "Confirmed",
+};
+
+/** The organizer's decision on a submitted report: return it with a reason, or confirm the result it states. */
+function ReportReview({
+  report,
+  busy,
+  onConfirm,
+  onReturn,
+}: {
+  report: ReviewReport;
+  busy: boolean;
+  onConfirm: () => unknown;
+  onReturn: (reason: string) => unknown;
+}) {
+  const [reason, setReason] = useState("");
+  const trimmed = reason.trim();
+  return (
+    <section className="referee-board-panel__review" aria-label="Official report review">
+      <p className="referee-board-panel__status" role="status">
+        {REVIEW_STATUS[report.status]}
+        {report.status === "RETURNED" && report.returnReason ? `: ${report.returnReason}` : ""}
+        {report.status === "CONFIRMED" && report.confirmedByName
+          ? ` by ${report.confirmedByName}`
+          : ""}
+      </p>
+      {report.status === "SUBMITTED" ? (
+        <>
+          <label className="referee-board-panel__field">
+            <span>Return reason</span>
+            <textarea
+              maxLength={300}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+          <div className="referee-board-panel__row">
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              disabled={busy || trimmed.length < 3}
+              onClick={() => onReturn(trimmed)}
+            >
+              Return report
+            </button>
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              disabled={busy}
+              onClick={() => onConfirm()}
+            >
+              Confirm result
+            </button>
+          </div>
+        </>
+      ) : report.status === "CONFIRMING" ? (
+        <button
+          type="button"
+          className="referee-board-panel__action"
+          disabled={busy}
+          onClick={() => onConfirm()}
+        >
+          Retry confirmation
+        </button>
+      ) : null}
+      {report.history.length > 0 ? (
+        <ol className="referee-board-panel__history" aria-label="Report history">
+          {report.history.map((step) => (
+            <li key={`${step.createdAt}-${step.action}`}>
+              {`${step.action.toLowerCase()} · ${step.actorName ?? "Unnamed"}${step.reason ? ` · ${step.reason}` : ""}`}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </section>
+  );
 }

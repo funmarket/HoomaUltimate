@@ -2,8 +2,30 @@ import type {
   RefereeFixture,
   RefereeFixturePort,
 } from "../modules/officiating/application/referee-board.store.js";
+import type { OfficialResultWriter } from "../modules/officiating/application/official-result-writer.js";
 import type { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 import { TournamentError } from "../modules/tournaments/domain/tournament-error.js";
+
+/**
+ * Composition only: Officiating writes a confirmed result into Tournament through the Tournament service. Tournament
+ * applies the result, advances the bracket and projects the confirmed facts in its own transaction.
+ */
+export function tournamentOfficialResultWriter(
+  tournaments: TournamentService,
+): OfficialResultWriter {
+  return {
+    async apply(input) {
+      await tournaments.applyOfficialResult({
+        tournamentId: input.tournamentId,
+        matchId: input.tournamentMatchId,
+        result: { homeScore: input.homeScore, awayScore: input.awayScore },
+        reportRef: input.reportRef,
+        recordedByUserId: input.recordedByUserId,
+        facts: input.facts,
+      });
+    },
+  };
+}
 
 /**
  * Composition only: connects the Referee Board to Tournament's own fixture read. Tournament keeps identity,

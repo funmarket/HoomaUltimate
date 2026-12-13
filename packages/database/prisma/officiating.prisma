@@ -68,9 +68,25 @@ model OfficiatingMatch {
 // the facts it was taken from (the board revision, the scores, the per-half stoppage totals, the event count) and a
 // digest of the event log, so readback can prove the log was not changed. It never writes the Tournament result; result
 // application waits for the confirmation policy.
+enum OfficiatingReportStatus {
+  SUBMITTED
+  RETURNED
+  CONFIRMING
+  CONFIRMED
+}
+
+enum OfficiatingReportActionKind {
+  SUBMITTED
+  RETURNED
+  RESUBMITTED
+  CONFIRMING
+  CONFIRMED
+}
+
 model OfficiatingReport {
   id                        String           @id @default(cuid())
   officiatingMatchId        String           @unique
+  status                    OfficiatingReportStatus @default(SUBMITTED)
   submittedByUserId         String
   submittedAt               DateTime         @default(now())
   boardRevision             Int
@@ -80,8 +96,33 @@ model OfficiatingReport {
   secondHalfStoppageSeconds Int
   eventCount                Int
   factsDigest               String
+  // The latest return reason (set while RETURNED) and the organizer confirmation. Null until those steps happen.
+  returnReason              String?
+  returnedByUserId          String?
+  returnedAt                DateTime?
+  confirmedByUserId         String?
+  confirmedAt               DateTime?
   officiatingMatch          OfficiatingMatch @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
   submittedBy               User             @relation("OfficiatingReportSubmitter", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  returnedBy                User?            @relation("OfficiatingReportReturner", fields: [returnedByUserId], references: [id], onDelete: Restrict)
+  confirmedBy               User?            @relation("OfficiatingReportConfirmer", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  actions                   OfficiatingReportAction[]
+}
+
+// Append-only history of the report: every submission, return, resubmission and confirmation step, with its actor.
+model OfficiatingReportAction {
+  id                 String                  @id @default(cuid())
+  reportId           String
+  action             OfficiatingReportActionKind
+  actorUserId        String
+  reason             String?
+  boardRevision      Int
+  factsDigest        String
+  createdAt          DateTime                @default(now())
+  report             OfficiatingReport       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor              User                    @relation("OfficiatingReportActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
 }
 
 // Only one assignment per fixture may be PENDING or ACTIVE (enforced by a partial unique index in the migration).

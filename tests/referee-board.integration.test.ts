@@ -3,7 +3,10 @@ import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
-import { tournamentRefereeFixturePort } from "../apps/api/src/bootstrap/referee-board-ports.js";
+import {
+  tournamentOfficialResultWriter,
+  tournamentRefereeFixturePort,
+} from "../apps/api/src/bootstrap/referee-board-ports.js";
 import { tournamentTeamsPort } from "../apps/api/src/bootstrap/tournament-teams.js";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
 import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
@@ -772,5 +775,245 @@ test("Winner-changing correction is refused once the next fixture is officiated;
     await db.user.deleteMany({
       where: { id: { in: [organizer.id, ...managers.map((manager) => manager.id)] } },
     });
+  }
+});
+
+/**
+ * Drives a fixture to full time with a separate official (never the organizer), so confirmation is always reviewed
+ * by someone other than the person who submitted the report. Returns the revision the board is at.
+ */
+async function reachFullTime(f: Awaited<ReturnType<typeof setup>>) {
+  const t = f.tournament.id;
+  const m = f.match.id;
+  const service = f.board();
+  let state = await service.setActivation(f.organizer.id, t, m, {
+    enabled: true,
+    expectedRevision: 0,
+  });
+  state = await service.appoint(f.organizer.id, t, m, {
+    mode: "APPOINT",
+    officialUserId: f.official.id,
+    expectedRevision: state.revision,
+  });
+  state = await service.respond(f.official.id, t, m, {
+    decision: "ACCEPT",
+    expectedRevision: state.revision,
+  });
+  await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
+    starterUserIds: [f.players.home1.id],
+    benchUserIds: [],
+  });
+  await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
+    starterUserIds: [f.players.away1.id],
+    benchUserIds: [],
+  });
+  state = await service.period(f.official.id, t, m, {
+    command: "KICKOFF",
+    expectedRevision: state.revision,
+  });
+  state = await service.recordEvent(f.official.id, t, m, {
+    kind: "GOAL",
+    commandKey: "confirm-goal-0001",
+    side: "HOME",
+    playerUserId: f.players.home1.id,
+    expectedRevision: state.revision,
+  });
+  state = await service.period(f.official.id, t, m, {
+    command: "END_FIRST_PERIOD",
+    expectedRevision: state.revision,
+  });
+  state = await service.period(f.official.id, t, m, {
+    command: "START_SECOND_HALF",
+    expectedRevision: state.revision,
+  });
+  state = await service.period(f.official.id, t, m, {
+    command: "FULL_TIME",
+    expectedRevision: state.revision,
+  });
+  assert.equal(state.phase, "FULL_TIME");
+  return state;
+}
+
+/** The board with report confirmation switched on, writing into the real Tournament service. */
+function confirmingBoard(f: Awaited<ReturnType<typeof setup>>, enabled = true) {
+  return new RefereeBoardService(
+    new PrismaRefereeBoardStore(db),
+    tournamentRefereeFixturePort(f.tournaments),
+    f.clock.now,
+    { enabled, results: tournamentOfficialResultWriter(f.tournaments) },
+  );
+}
+
+test("Report confirmation is off by default: review commands are refused and the viewer is not offered them", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const full = await reachFullTime(f);
+    const service = f.board();
+    const submitted = await service.submitReport(f.official.id, t, m, {
+      expectedRevision: full.revision,
+    });
+    const digest = submitted.report!.factsDigest;
+
+    assert.equal(submitted.viewer.canReviewReport, false);
+    await assert.rejects(
+      service.returnReport(f.organizer.id, t, m, { factsDigest: digest, reason: "Score mismatch" }),
+      { code: "OFFICIATING_CONFIRMATION_NOT_ENABLED" },
+    );
+    await assert.rejects(service.confirmReport(f.organizer.id, t, m, { factsDigest: digest }), {
+      code: "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+    });
+    // Nothing was confirmed: the report stays submitted and Tournament keeps no official result.
+    const stored = await db.officiatingReport.findFirst({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+      select: { status: true },
+    });
+    assert.equal(stored?.status, "SUBMITTED");
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      0,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Return, resubmit and confirm: the organizer applies the official result once, with facts and history", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const full = await reachFullTime(f);
+    const reporter = f.board();
+    const board = confirmingBoard(f);
+
+    const submitted = await reporter.submitReport(f.official.id, t, m, {
+      expectedRevision: full.revision,
+    });
+    const firstDigest = submitted.report!.factsDigest;
+
+    // Only the organizer reviews. An official cannot return or confirm their own report.
+    await assert.rejects(
+      board.returnReport(f.official.id, t, m, { factsDigest: firstDigest, reason: "Looks wrong" }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+
+    const returned = await board.returnReport(f.organizer.id, t, m, {
+      factsDigest: firstDigest,
+      reason: "Recheck the first goal",
+    });
+    assert.equal(returned.report?.status, "RETURNED");
+    assert.equal(returned.report?.returnReason, "Recheck the first goal");
+    assert.equal(returned.viewer.canReviewReport, true);
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, { factsDigest: firstDigest }), {
+      code: "OFFICIATING_INVALID_TRANSITION",
+    });
+
+    // The official resubmits in place, against the current board revision. The reason clears; history keeps it.
+    const resubmitted = await reporter.submitReport(f.official.id, t, m, {
+      expectedRevision: returned.revision,
+    });
+    assert.equal(resubmitted.report?.status, "SUBMITTED");
+    assert.equal(resubmitted.report?.returnReason, null);
+    assert.deepEqual(
+      resubmitted.report?.history.map((step) => step.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED"],
+    );
+    const digest = resubmitted.report!.factsDigest;
+
+    // A confirmation that names a digest the organizer did not review is refused and changes nothing.
+    await assert.rejects(
+      board.confirmReport(f.organizer.id, t, m, { factsDigest: "0".repeat(64) }),
+      { code: "OFFICIATING_REVISION_CONFLICT" },
+    );
+
+    const confirmed = await board.confirmReport(f.organizer.id, t, m, { factsDigest: digest });
+    assert.equal(confirmed.report?.status, "CONFIRMED");
+    assert.ok(confirmed.report?.confirmedAt, "the confirmation time is recorded");
+    assert.equal(confirmed.report?.history.at(-1)?.action, "CONFIRMED");
+
+    // Replaying the confirmation is harmless: no second result, no second fact set.
+    const replay = await board.confirmReport(f.organizer.id, t, m, { factsDigest: digest });
+    assert.equal(replay.report?.status, "CONFIRMED");
+
+    const detail = await f.tournaments.detail(f.organizer.id, t);
+    const match = detail.matches.find((candidate) => candidate.id === m)!;
+    assert.equal(match.homeScore, 1);
+    assert.equal(match.awayScore, 0);
+    assert.equal(match.winnerEntryId, f.match.homeEntryId);
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      1,
+      "one official revision",
+    );
+
+    // Facts: each lineup player once, and the referee once with no player facts.
+    const facts = await db.tournamentConfirmedFact.findMany({ where: { tournamentMatchId: m } });
+    assert.equal(facts.length, 3);
+    const scorer = facts.find((fact) => fact.userId === f.players.home1.id)!;
+    assert.equal(scorer.role, "PLAYER");
+    assert.equal(scorer.goals, 1);
+    assert.equal(scorer.appearance, true);
+    assert.ok(facts.some((fact) => fact.userId === f.official.id && fact.role === "REFEREE"));
+
+    // The official result is Tournament's own: a manual correction is refused while the Board is enabled.
+    await assert.rejects(
+      f.tournaments.correctResult(f.organizer.id, t, m, {
+        homeScore: 0,
+        awayScore: 1,
+        reason: "manual correction",
+      }),
+      { code: "TOURNAMENT_FIXTURE_OFFICIATED" },
+    );
+
+    // Projection reads are self-only.
+    await assert.rejects(f.tournaments.confirmedFactsForUser(f.players.home1.id, f.outsider.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    const mine = await f.tournaments.confirmedFactsForUser(f.players.home1.id, f.players.home1.id);
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0]!.goals, 1);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("A replayed official apply adds no second result or fact set", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const full = await reachFullTime(f);
+    const submitted = await f
+      .board()
+      .submitReport(f.official.id, t, m, { expectedRevision: full.revision });
+    await confirmingBoard(f).confirmReport(f.organizer.id, t, m, {
+      factsDigest: submitted.report!.factsDigest,
+    });
+    const reportRef = (await db.officiatingReport.findFirst({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+      select: { id: true },
+    }))!.id;
+
+    const before = await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } });
+    await f.tournaments.applyOfficialResult({
+      tournamentId: t,
+      matchId: m,
+      result: { homeScore: 1, awayScore: 0 },
+      reportRef,
+      recordedByUserId: f.organizer.id,
+      facts: [],
+    });
+    assert.equal(
+      await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }),
+      before,
+    );
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      1,
+    );
+  } finally {
+    await f.cleanup();
   }
 });

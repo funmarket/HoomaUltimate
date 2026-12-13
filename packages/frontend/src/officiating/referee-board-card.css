@@ -12,7 +12,7 @@
   box-sizing: border-box;
   border: 1px solid var(--rb-line);
   border-radius: 18px;
-  background: var(--hooma-palette-surface, #0b1714);
+  background: var(--hooma-palette-surface, transparent);
   color: var(--hooma-palette-text, inherit);
 }
 
@@ -81,10 +81,15 @@
   gap: 6px;
   padding: 16px 8px 14px;
   border-radius: 14px;
+  /* Governed tokens only: the hero follows the Light and Dark appearance, never a fixed dark surface. */
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(61, 220, 122, 0.22), transparent 60%),
-    linear-gradient(180deg, #0c2a1c 0%, #06140e 100%);
-  color: #f4fff8;
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--hooma-palette-accent, currentColor) 22%, transparent),
+      transparent 60%
+    ),
+    var(--hooma-palette-raised, transparent);
+  color: var(--hooma-palette-text-strong, inherit);
   overflow: hidden;
 }
 

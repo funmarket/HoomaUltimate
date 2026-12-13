@@ -7,6 +7,7 @@ import type {
   FixtureTx,
   NewEvent,
   RefereeBoardStore,
+  ReportActionRow,
   ReportRow,
 } from "../application/referee-board.store.js";
 
@@ -129,7 +130,9 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       where: { matchId: tournamentMatchId },
       select: { userId: true, entryId: true, role: true },
     });
-    if (!record) return { board: null, open: null, events: [], lineup, report: null };
+    if (!record) {
+      return { board: null, open: null, events: [], lineup, report: null, reportActions: [] };
+    }
     const [assignment, events, report] = await Promise.all([
       this.db.officiatingAssignment.findFirst({
         where: { officiatingMatchId: record.id, status: { in: OPEN_STATUSES } },
@@ -148,12 +151,49 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       events: events.map(toEvent),
       lineup,
       report: report ? toReport(report) : null,
+      reportActions: report ? await this.reportActions(report.id) : [],
     };
   }
 
   async displayNames(userIds: readonly string[]): Promise<Map<string, string>> {
     return displayNamesWith(this.db, userIds);
   }
+
+  private async reportActions(reportId: string) {
+    const records = await this.db.officiatingReportAction.findMany({
+      where: { reportId },
+      orderBy: { createdAt: "asc" },
+      select: REPORT_ACTION_SELECT,
+    });
+    return records.map(toReportAction);
+  }
+}
+
+const REPORT_ACTION_SELECT = {
+  action: true,
+  actorUserId: true,
+  reason: true,
+  boardRevision: true,
+  factsDigest: true,
+  createdAt: true,
+} as const;
+
+function toReportAction(record: {
+  action: ReportActionRow["action"];
+  actorUserId: string;
+  reason: string | null;
+  boardRevision: number;
+  factsDigest: string;
+  createdAt: Date;
+}): ReportActionRow {
+  return {
+    action: record.action,
+    actorUserId: record.actorUserId,
+    reason: record.reason,
+    boardRevision: record.boardRevision,
+    factsDigest: record.factsDigest,
+    createdAt: record.createdAt,
+  };
 }
 
 async function displayNamesWith(
@@ -170,6 +210,13 @@ async function displayNamesWith(
 }
 
 function toReport(record: {
+  id: string;
+  status: ReportRow["status"];
+  returnReason: string | null;
+  returnedByUserId: string | null;
+  returnedAt: Date | null;
+  confirmedByUserId: string | null;
+  confirmedAt: Date | null;
   submittedByUserId: string;
   submittedAt: Date;
   boardRevision: number;
@@ -181,6 +228,13 @@ function toReport(record: {
   factsDigest: string;
 }): ReportRow {
   return {
+    id: record.id,
+    status: record.status,
+    returnReason: record.returnReason,
+    returnedByUserId: record.returnedByUserId,
+    returnedAt: record.returnedAt,
+    confirmedByUserId: record.confirmedByUserId,
+    confirmedAt: record.confirmedAt,
     submittedByUserId: record.submittedByUserId,
     submittedAt: record.submittedAt,
     boardRevision: record.boardRevision,
@@ -301,9 +355,25 @@ function fixtureTx(tx: Tx): FixtureTx {
     },
     async insertReport(boardId, report) {
       const record = await tx.officiatingReport.create({
-        data: { officiatingMatchId: boardId, ...report },
+        data: { officiatingMatchId: boardId, status: "SUBMITTED", ...report },
       });
       return toReport(record);
+    },
+    async updateReport(reportId, patch) {
+      const record = await tx.officiatingReport.update({ where: { id: reportId }, data: patch });
+      return toReport(record);
+    },
+    async insertReportAction(reportId, action) {
+      await tx.officiatingReportAction.create({
+        data: {
+          reportId,
+          action: action.action,
+          actorUserId: action.actorUserId,
+          reason: action.reason,
+          boardRevision: action.boardRevision,
+          factsDigest: action.factsDigest,
+        },
+      });
     },
     async listEvents(boardId) {
       const records = await tx.officiatingEvent.findMany({

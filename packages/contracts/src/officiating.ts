@@ -42,6 +42,32 @@ export const officiatingResponseSchema = z
 export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
 export const officiatingReportSubmitSchema = z.object({ expectedRevision: revision }).strict();
 
+const factsDigest = z.string().regex(/^[0-9a-f]{64}$/);
+/** The organizer reviews the report by its facts digest; a changed report is refused as stale. */
+export const officiatingReportReturnSchema = z
+  .object({
+    factsDigest,
+    reason: z.string().trim().min(3).max(300),
+  })
+  .strict();
+export const officiatingReportConfirmSchema = z.object({ factsDigest }).strict();
+
+export const officiatingReportStatusSchema = z.enum([
+  "SUBMITTED",
+  "RETURNED",
+  "CONFIRMING",
+  "CONFIRMED",
+]);
+
+/** One step of the report workflow, in order. Shown to the people running the board only. */
+export const officiatingReportActionSchema = z.object({
+  action: z.enum(["SUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMING", "CONFIRMED"]),
+  actorName: z.string().nullable(),
+  reason: z.string().nullable(),
+  boardRevision: z.number().int().min(1),
+  createdAt: z.string().datetime(),
+});
+
 /** The official report as stored. Shown to the people running the board only. */
 export const officiatingReportSchema = z.object({
   submittedAt: z.string().datetime(),
@@ -52,7 +78,12 @@ export const officiatingReportSchema = z.object({
   firstHalfStoppageSeconds: z.number().int().min(0),
   secondHalfStoppageSeconds: z.number().int().min(0),
   eventCount: z.number().int().min(0),
-  factsDigest: z.string().regex(/^[0-9a-f]{64}$/),
+  factsDigest,
+  status: officiatingReportStatusSchema,
+  returnReason: z.string().nullable(),
+  confirmedByName: z.string().nullable(),
+  confirmedAt: z.string().datetime().nullable(),
+  history: z.array(officiatingReportActionSchema),
 });
 
 /** Period and whistle commands. Full time never happens automatically; the official sends it. */
@@ -213,6 +244,8 @@ export const officiatingStateSchema = z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
     canManage: z.boolean(),
+    /** True only when the server has report confirmation enabled and this viewer organizes the fixture. */
+    canReviewReport: z.boolean(),
   }),
   report: officiatingReportSchema.nullable(),
   timeline: z.array(officiatingTimelineEventSchema),
@@ -231,3 +264,5 @@ export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
 export type OfficiatingSideLineup = z.infer<typeof officiatingSideLineupSchema>;
 export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
 export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;
+export type OfficiatingReportReturn = z.infer<typeof officiatingReportReturnSchema>;
+export type OfficiatingReportConfirm = z.infer<typeof officiatingReportConfirmSchema>;

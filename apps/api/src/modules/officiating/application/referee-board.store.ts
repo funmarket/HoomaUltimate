@@ -33,8 +33,12 @@ export interface EventRow {
   readonly recordedAt: Date;
 }
 
-/** The submitted official report for a fixture, as stored. */
+export type ReportStatus = "SUBMITTED" | "RETURNED" | "CONFIRMING" | "CONFIRMED";
+
+/** The official report for a fixture, as stored. Its facts are fixed at submission; status moves through confirmation. */
 export interface ReportRow {
+  readonly id: string;
+  readonly status: ReportStatus;
   readonly submittedByUserId: string;
   readonly submittedAt: Date;
   readonly boardRevision: number;
@@ -44,6 +48,36 @@ export interface ReportRow {
   readonly secondHalfStoppageSeconds: number;
   readonly eventCount: number;
   readonly factsDigest: string;
+  /** The latest return reason; set while the report is RETURNED. */
+  readonly returnReason: string | null;
+  readonly returnedByUserId: string | null;
+  readonly returnedAt: Date | null;
+  readonly confirmedByUserId: string | null;
+  readonly confirmedAt: Date | null;
+}
+
+/** The facts an official submits; status and confirmation fields are set by the report workflow. */
+export type NewReport = Omit<
+  ReportRow,
+  | "id"
+  | "status"
+  | "returnReason"
+  | "returnedByUserId"
+  | "returnedAt"
+  | "confirmedByUserId"
+  | "confirmedAt"
+>;
+
+export type ReportAction = "SUBMITTED" | "RETURNED" | "RESUBMITTED" | "CONFIRMING" | "CONFIRMED";
+
+/** One append-only step of the report workflow, with its actor. */
+export interface ReportActionRow {
+  readonly action: ReportAction;
+  readonly actorUserId: string;
+  readonly reason: string | null;
+  readonly boardRevision: number;
+  readonly factsDigest: string;
+  readonly createdAt: Date;
 }
 
 export interface NewEvent {
@@ -102,7 +136,9 @@ export interface FixtureTx {
   insertEvent(boardId: string, event: NewEvent): Promise<EventRow>;
   listEvents(boardId: string): Promise<EventRow[]>;
   findReport(boardId: string): Promise<ReportRow | null>;
-  insertReport(boardId: string, report: ReportRow): Promise<ReportRow>;
+  insertReport(boardId: string, report: NewReport): Promise<ReportRow>;
+  updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
+  insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
@@ -116,6 +152,7 @@ export interface RefereeBoardStore {
     events: EventRow[];
     lineup: LineupRow[];
     report: ReportRow | null;
+    reportActions: ReportActionRow[];
   }>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }

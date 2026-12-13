@@ -227,6 +227,22 @@ export const tournamentLineupFreezeSchema = z
 
 export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
 
+/** A fact confirmed from an official report, projected to the person it belongs to (T08). */
+export const confirmedFactSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  round: z.number().int().min(1),
+  role: z.enum(["PLAYER", "REFEREE"]),
+  teamEntryId: z.string().nullable(),
+  appearance: z.boolean(),
+  goals: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  confirmedAt: z.coerce.date(),
+});
+export type ConfirmedFact = z.infer<typeof confirmedFactSchema>;
+export const confirmedFactListSchema = z.object({ items: z.array(confirmedFactSchema) });
+
 /**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the
  * connections). The winner of (round, position) goes to (round + 1, ceil(position / 2)), as the home side when the

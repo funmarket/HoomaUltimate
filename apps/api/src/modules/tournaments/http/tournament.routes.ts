@@ -169,5 +169,12 @@ export function createTournamentMemberRouter(service: TournamentService): Router
       }),
     ),
   );
+  router.get(
+    "/confirmed-facts/me",
+    asyncHandler(async (req, res) => {
+      const userId = getAuth(req).userId;
+      res.json({ items: await service.confirmedFactsForUser(userId, userId) });
+    }),
+  );
   return router;
 }

@@ -29,6 +29,42 @@ export interface TournamentDetailRecord extends TournamentRecord {
   readonly matches: readonly TournamentMatch[];
 }
 
+/** A projected fact as a person sees it: the fixture it belongs to and the facts themselves. */
+export interface ConfirmedFactView {
+  readonly tournamentId: string;
+  readonly tournamentMatchId: string;
+  readonly round: number;
+  readonly role: "PLAYER" | "REFEREE";
+  readonly teamEntryId: string | null;
+  readonly appearance: boolean;
+  readonly goals: number;
+  readonly yellowCards: number;
+  readonly redCards: number;
+  readonly confirmedAt: Date;
+}
+
+/** One confirmed fact about a person in a fixture, as written to the T08 projection. */
+export interface ConfirmedFactRecord {
+  readonly userId: string;
+  readonly role: "PLAYER" | "REFEREE";
+  readonly teamEntryId: string | null;
+  readonly appearance: boolean;
+  readonly goals: number;
+  readonly yellowCards: number;
+  readonly redCards: number;
+}
+
+/** A result confirmed from an official report, applied by Tournament in one transaction. */
+export interface OfficialResultRecord {
+  readonly tournamentId: string;
+  readonly matchId: string;
+  readonly result: TournamentMatchResult;
+  /** Opaque reference to the confirmed report; a replay with the same reference applies nothing new. */
+  readonly reportRef: string;
+  readonly recordedByUserId: string;
+  readonly facts: ReadonlyArray<ConfirmedFactRecord>;
+}
+
 /**
  * Persistence port of the Tournament domain. Every mutation locks the Tournament row, so concurrent
  * registrations, decisions, results and cancellations serialize; state violations throw TournamentError.
@@ -70,6 +106,9 @@ export interface TournamentRepository {
     input: TournamentResultCorrection,
     recordedByUserId: string,
   ): Promise<TournamentMatch>;
+  recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch>;
+  /** The confirmed facts about one canonical person, newest fixture first. Self-only is enforced by the caller. */
+  confirmedFactsForUser(userId: string): Promise<ConfirmedFactView[]>;
   resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
   /** Writes a side's frozen lineup once, before the match completes. Rows are never edited afterwards. */

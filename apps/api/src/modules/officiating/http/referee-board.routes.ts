@@ -6,6 +6,8 @@ import {
   officiatingEventSchema,
   officiatingPeriodSchema,
   officiatingResponseSchema,
+  officiatingReportConfirmSchema,
+  officiatingReportReturnSchema,
   officiatingReportSubmitSchema,
   officiatingRevokeSchema,
   officiatingStoppageSchema,
@@ -72,6 +74,34 @@ export function createRefereeBoardRouter(service: RefereeBoardService): Router {
           tournamentId,
           tournamentMatchId,
           officiatingReportSubmitSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+  router.post(
+    `${base}/report/return`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.returnReport(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingReportReturnSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+  router.post(
+    `${base}/report/confirm`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.confirmReport(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingReportConfirmSchema.parse(req.body),
         ),
       );
     }),

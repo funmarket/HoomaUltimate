@@ -5,6 +5,8 @@ import type {
   OfficiatingAppointment,
   OfficiatingEvent,
   OfficiatingPeriod,
+  OfficiatingReportConfirm,
+  OfficiatingReportReturn,
   OfficiatingReportSubmit,
   OfficiatingResponse,
   OfficiatingRevoke,
@@ -40,12 +42,22 @@ import type {
   EventRow,
   FixtureTx,
   LineupRow,
+  NewReport,
   RefereeBoardStore,
   RefereeFixture,
   RefereeFixturePort,
+  ReportRow,
 } from "./referee-board.store.js";
+import type { OfficialResultWriter } from "./official-result-writer.js";
+import { officialFacts } from "../domain/official-facts.js";
 
 type Clock = () => Date;
+
+/** Report confirmation is off unless the bootstrap enables it; `results` is Tournament's writer for confirmed results. */
+export interface ReportConfirmation {
+  readonly enabled: boolean;
+  readonly results: OfficialResultWriter | null;
+}
 
 /**
  * The Referee Board. Tournament keeps fixture identity, the frozen lineup and result authority; this service owns only
@@ -60,6 +72,7 @@ export class RefereeBoardService {
     private readonly store: RefereeBoardStore,
     private readonly fixtures: RefereeFixturePort,
     private readonly now: Clock = () => new Date(),
+    private readonly confirmation: ReportConfirmation = { enabled: false, results: null },
   ) {}
 
   async state(
@@ -314,7 +327,9 @@ export class RefereeBoardService {
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       await this.requireActiveOfficial(tx, board, actorUserId);
-      if (await tx.findReport(board.id)) return;
+      const existing = await tx.findReport(board.id);
+      // Only a returned report can change. Submitted, confirming and confirmed reports are returned as they are.
+      if (existing && existing.status !== "RETURNED") return;
       if (board.phase !== "FULL_TIME") {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",
@@ -324,7 +339,7 @@ export class RefereeBoardService {
       this.requireRevision(board, input.expectedRevision);
       const events = await tx.listEvents(board.id);
       const score = goalsFor(events);
-      await tx.insertReport(board.id, {
+      const facts: NewReport = {
         submittedByUserId: actorUserId,
         submittedAt: now,
         boardRevision: board.revision,
@@ -334,9 +349,182 @@ export class RefereeBoardService {
         secondHalfStoppageSeconds: board.secondHalfStoppageSeconds,
         eventCount: events.length,
         factsDigest: eventLogDigest(events),
+      };
+      const action = {
+        boardRevision: board.revision,
+        factsDigest: facts.factsDigest,
+        createdAt: now,
+      };
+      if (existing) {
+        // The return reason is cleared on resubmission; the return's actor and time stay as the last return record.
+        await tx.updateReport(existing.id, { ...facts, status: "SUBMITTED", returnReason: null });
+        await tx.insertReportAction(existing.id, {
+          ...action,
+          action: "RESUBMITTED",
+          actorUserId,
+          reason: null,
+        });
+        return;
+      }
+      const report = await tx.insertReport(board.id, facts);
+      await tx.insertReportAction(report.id, {
+        ...action,
+        action: "SUBMITTED",
+        actorUserId,
+        reason: null,
       });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /** The organizer returns a submitted report with a reason. The official may then resubmit it. */
+  async returnReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportReturn,
+  ): Promise<OfficiatingState> {
+    await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    this.requireConfirmationEnabled();
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      if (report.status !== "SUBMITTED") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only a submitted report can be returned",
+        );
+      }
+      await tx.updateReport(report.id, {
+        status: "RETURNED",
+        returnReason: input.reason,
+        returnedByUserId: actorUserId,
+        returnedAt: now,
+      });
+      await tx.insertReportAction(report.id, {
+        action: "RETURNED",
+        actorUserId,
+        reason: input.reason,
+        boardRevision: report.boardRevision,
+        factsDigest: report.factsDigest,
+        createdAt: now,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /**
+   * The organizer confirms the report they reviewed (matched by its facts digest). Three steps, so a failure never
+   * leaves a half-written result: reserve CONFIRMING under the locks; Tournament applies the result and projects the
+   * facts in its own transaction (idempotent by report reference); then mark CONFIRMED. A retry from CONFIRMING
+   * re-applies harmlessly.
+   */
+  async confirmReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportConfirm,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    const results = this.requireConfirmationEnabled();
+    const now = this.now();
+
+    const reserved = await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      if (report.status === "CONFIRMED") return null;
+      if (report.status !== "SUBMITTED" && report.status !== "CONFIRMING") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only a submitted report can be confirmed",
+        );
+      }
+      const events = await tx.listEvents(board.id);
+      if (eventLogDigest(events) !== report.factsDigest) {
+        throw new OfficiatingError(
+          "OFFICIATING_REVISION_CONFLICT",
+          "The board changed after the report was submitted",
+        );
+      }
+      if (report.status === "SUBMITTED") {
+        await tx.updateReport(report.id, { status: "CONFIRMING" });
+        await tx.insertReportAction(report.id, {
+          action: "CONFIRMING",
+          actorUserId,
+          reason: null,
+          boardRevision: report.boardRevision,
+          factsDigest: report.factsDigest,
+          createdAt: now,
+        });
+      }
+      const lineup = await tx.frozenLineup(tournamentMatchId);
+      return { report, events, lineup };
+    });
+    if (!reserved) return this.state(actorUserId, tournamentId, tournamentMatchId);
+
+    const { report, events, lineup } = reserved;
+    await results.apply({
+      tournamentId,
+      tournamentMatchId: fixture.tournamentMatchId,
+      homeScore: report.homeScore,
+      awayScore: report.awayScore,
+      reportRef: report.id,
+      recordedByUserId: actorUserId,
+      facts: officialFacts({ lineup, events, refereeUserId: report.submittedByUserId }),
+    });
+
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const current = await tx.findReport(board.id);
+      if (!current || current.status !== "CONFIRMING") return;
+      await tx.updateReport(current.id, {
+        status: "CONFIRMED",
+        confirmedByUserId: actorUserId,
+        confirmedAt: now,
+      });
+      await tx.insertReportAction(current.id, {
+        action: "CONFIRMED",
+        actorUserId,
+        reason: null,
+        boardRevision: current.boardRevision,
+        factsDigest: current.factsDigest,
+        createdAt: now,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  private requireConfirmationEnabled(): OfficialResultWriter {
+    if (!this.confirmation.enabled || !this.confirmation.results) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Official report confirmation is not enabled",
+      );
+    }
+    return this.confirmation.results;
+  }
+
+  /** The report the reviewer saw: it must still exist and carry the same facts digest. */
+  private async reviewedReport(
+    tx: FixtureTx,
+    board: BoardRow,
+    factsDigest: string,
+  ): Promise<ReportRow> {
+    const report = await tx.findReport(board.id);
+    if (!report) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        "There is no official report to review",
+      );
+    }
+    if (report.factsDigest !== factsDigest) {
+      throw new OfficiatingError(
+        "OFFICIATING_REVISION_CONFLICT",
+        "The report changed since it was reviewed",
+      );
+    }
+    return report;
   }
 
   async recordEvent(
@@ -517,7 +705,7 @@ export class RefereeBoardService {
     snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
   ): Promise<OfficiatingState> {
-    const { board, open, events, lineup, report } = snapshot;
+    const { board, open, events, lineup, report, reportActions } = snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
     const enabled = board?.enabled ?? false;
     const frozen = toFrozen(lineup, fixture);
@@ -540,6 +728,14 @@ export class RefereeBoardService {
         ...(privileged && open ? [open.officialUserId] : []),
         ...events.flatMap((event) => [event.playerUserId, event.incomingUserId]),
         ...lineup.map((row) => row.userId),
+        ...(privileged && report
+          ? [
+              report.submittedByUserId,
+              report.returnedByUserId,
+              report.confirmedByUserId,
+              ...reportActions.map((action) => action.actorUserId),
+            ]
+          : []),
       ].filter((value): value is string => Boolean(value)),
     );
 
@@ -622,6 +818,8 @@ export class RefereeBoardService {
         role,
         canControl: role === "OFFICIAL" && enabled,
         canManage: fixture.isOrganizer,
+        // Confirmation is off until the server enables it; the board shows its controls only when this is true.
+        canReviewReport: fixture.isOrganizer && this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.
       report:
@@ -636,6 +834,19 @@ export class RefereeBoardService {
               secondHalfStoppageSeconds: report.secondHalfStoppageSeconds,
               eventCount: report.eventCount,
               factsDigest: report.factsDigest,
+              status: report.status,
+              returnReason: report.returnReason,
+              confirmedByName: report.confirmedByUserId
+                ? (names.get(report.confirmedByUserId) ?? null)
+                : null,
+              confirmedAt: report.confirmedAt?.toISOString() ?? null,
+              history: reportActions.map((action) => ({
+                action: action.action,
+                actorName: names.get(action.actorUserId) ?? null,
+                reason: action.reason,
+                boardRevision: action.boardRevision,
+                createdAt: action.createdAt.toISOString(),
+              })),
             }
           : null,
       timeline,

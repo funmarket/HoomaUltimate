@@ -20,6 +20,8 @@ import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
 import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
 import type {
+  ConfirmedFactView,
+  OfficialResultRecord,
   TournamentEntryRecord,
   TournamentRecord,
   TournamentRepository,
@@ -269,6 +271,26 @@ export class TournamentService {
   ): Promise<TournamentMatch> {
     await this.requireOrganizer(userId, tournamentId);
     return this.repository.correctResult(tournamentId, matchId, input, userId);
+  }
+
+  /**
+   * Internal, not an HTTP entry point: the officiating confirmation saga calls this through a bootstrap port.
+   * Tournament authorizes nothing here; the officiating organizer check happens before the call.
+   * Replaying the same reportRef applies nothing new.
+   */
+  async applyOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
+    return this.repository.recordOfficialResult(record);
+  }
+
+  /** Self-only: a person reads the confirmed facts about their own canonical User ID. */
+  async confirmedFactsForUser(userId: string, requesterId: string): Promise<ConfirmedFactView[]> {
+    if (userId !== requesterId) {
+      throw new TournamentError(
+        "TOURNAMENT_FORBIDDEN",
+        "Confirmed facts are visible to their owner only",
+      );
+    }
+    return this.repository.confirmedFactsForUser(userId);
   }
 
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
