@@ -12,6 +12,8 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const requestId = useRef(0);
+  // A synchronous guard: two clicks before a re-render must not start two commands.
+  const inFlight = useRef(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -28,15 +30,33 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   );
 
   useEffect(() => {
+    // A new fixture or account must never show the previous Board's state while its own state loads.
+    setState(null);
+    setError("");
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
 
+  // Resume and reconnection re-read the persisted state once. Nothing polls per second.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const onOnline = () => void load();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [load]);
+
   /** Runs one command at a time; a refused command keeps the last good state and shows the refusal. */
   const act = useCallback(
     async (command: (current: OfficiatingState) => Promise<OfficiatingState>) => {
-      if (!state || busy) return;
+      if (!state || inFlight.current) return;
+      inFlight.current = true;
       setBusy(true);
       setError("");
       try {
@@ -45,10 +65,11 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         setError(messageOf(cause));
         await load();
       } finally {
+        inFlight.current = false;
         setBusy(false);
       }
     },
-    [state, busy, load],
+    [state, load],
   );
 
   return { state, error, busy, act, reload: () => load() };

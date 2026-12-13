@@ -396,10 +396,7 @@ export function TournamentFixture({
           })
         : null}
       {/* The Board decides its own visibility from server roles; this mounts it for running fixtures only. */}
-      {referee &&
-      tournament.status === "IN_PROGRESS" &&
-      match.homeEntryId &&
-      match.awayEntryId ? (
+      {referee && tournament.status === "IN_PROGRESS" && match.homeEntryId && match.awayEntryId ? (
         <RefereeBoardPanel api={referee} tournamentId={tournament.id} matchId={match.id} />
       ) : null}
     </TeamMatchCard>

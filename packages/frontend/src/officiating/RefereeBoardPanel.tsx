@@ -50,11 +50,14 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const [addedOpen, setAddedOpen] = useState(false);
   const [addedMinutes, setAddedMinutes] = useState("1");
   const [periodOpen, setPeriodOpen] = useState(false);
+  // The pending event whose command key is reused until the server confirms it.
+  const pendingEvent = useRef<{ key: string; signature: string } | null>(null);
 
   // The clock is the server's reading plus the time since that reading was received: no API call per second.
   const receivedAt = useMemo(() => Date.now(), [state]);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const running = state?.clockRunning ?? false;
+  // The ticker runs while the match clock or the stoppage stopwatch runs; both are derived from server readings.
+  const running = (state?.clockRunning ?? false) || (state?.stoppage ?? null) !== null;
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -88,8 +91,6 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
 
   const commandRevision = state.revision;
-  // The pending event whose command key is reused until the server confirms it.
-  const pendingEvent = useRef<{ key: string; signature: string } | null>(null);
   const run = (command: (revision: number) => Promise<OfficiatingState>, done?: () => void) =>
     act(async () => {
       const next = await command(commandRevision);
@@ -109,7 +110,13 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   }) => {
     // A retry of the same event (same content) reuses its command key, so an ambiguous network failure cannot record
     // it twice. The key is released only when the server confirms the event, so the next identical action is new.
-    const signature = JSON.stringify([input.kind, sheetSide, cardKind, input.playerUserId, input.incomingUserId ?? null]);
+    const signature = JSON.stringify([
+      input.kind,
+      sheetSide,
+      cardKind,
+      input.playerUserId,
+      input.incomingUserId ?? null,
+    ]);
     const pending = pendingEvent.current;
     const commandKey =
       pending && pending.signature === signature ? pending.key : `ref-${crypto.randomUUID()}`;
@@ -508,7 +515,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
     kickoffLabel,
     stoppage: state.stoppage
       ? {
-          elapsedLabel: `${Math.floor(state.stoppage.elapsedSeconds / 60)}:${String(state.stoppage.elapsedSeconds % 60).padStart(2, "0")}`,
+          elapsedLabel: `${Math.floor((state.stoppage.elapsedSeconds + liveExtraSeconds) / 60)}:${String((state.stoppage.elapsedSeconds + liveExtraSeconds) % 60).padStart(2, "0")}`,
         }
       : null,
     timeline: state.timeline.map((event): RefereeTimelineItem => ({

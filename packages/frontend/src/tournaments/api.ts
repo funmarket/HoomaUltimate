@@ -95,11 +95,9 @@ export function createTournamentsApi(transport: HoomaTransport) {
       ),
     /** The Team's own roster, the canonical source for lineup choices (read from the Team owner). */
     teamRoster: (teamId: string, signal?: AbortSignal) =>
-      request<{ players: { userId: string; user: { presentation: { displayName: string } | null } }[] }>(
-        transport,
-        `/api/v1/teams/${encodeURIComponent(teamId)}`,
-        signal ? { signal } : undefined,
-      ),
+      request<{
+        players: { userId: string; user: { presentation: { displayName: string } | null } }[];
+      }>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, signal ? { signal } : undefined),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<{ items: TournamentResultRevision[] }>(
         transport,

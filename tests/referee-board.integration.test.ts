@@ -235,7 +235,11 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
       { code: "OFFICIATING_NOT_READY" },
     );
     assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
-    assert.equal((await service.state(f.official.id, t, m)).rules, null, "no rule snapshot before kickoff");
+    assert.equal(
+      (await service.state(f.official.id, t, m)).rules,
+      null,
+      "no rule snapshot before kickoff",
+    );
 
     // Lineups are frozen by Tournament, per side, by that Team's manager, from active members only.
     await assert.rejects(
@@ -292,7 +296,8 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     // The rule set is frozen with the kickoff anchor, in the same transaction and under the same lock.
     assert.deepEqual(state.rules, { revision: 1, periodSeconds: 2700 });
     assert.deepEqual(
-      (await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } })).rulesRevision,
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } }))
+        .rulesRevision,
       1,
     );
     await assert.rejects(
@@ -571,8 +576,14 @@ test("Referee Board off keeps the manual result path; appointments stay refused"
     // Lineup authority is server-derived: only the Team's own manager is offered the freeze.
     const asHome = await f.tournaments.detail(f.homeManager.id, t);
     const asOutsider = await f.tournaments.detail(f.outsider.id, t);
-    assert.equal(asHome.entries.find((entry) => entry.team?.id === f.teams.home.id)?.canManageLineup, true);
-    assert.equal(asHome.entries.find((entry) => entry.team?.id === f.teams.away.id)?.canManageLineup, false);
+    assert.equal(
+      asHome.entries.find((entry) => entry.team?.id === f.teams.home.id)?.canManageLineup,
+      true,
+    );
+    assert.equal(
+      asHome.entries.find((entry) => entry.team?.id === f.teams.away.id)?.canManageLineup,
+      false,
+    );
     assert.ok(asOutsider.entries.every((entry) => entry.canManageLineup === false));
     const state = await service.state(f.organizer.id, t, m);
     assert.equal(state.enabled, false);
@@ -635,7 +646,11 @@ test("Winner-changing correction is refused once the next fixture is officiated;
   const teams = await Promise.all(
     managers.map((manager, index) =>
       db.team.create({
-        data: { slug: `ref4-${suffix}-${index}`, name: `Team ${index}`, createdByUserId: manager.id },
+        data: {
+          slug: `ref4-${suffix}-${index}`,
+          name: `Team ${index}`,
+          createdByUserId: manager.id,
+        },
       }),
     ),
   );
@@ -673,7 +688,10 @@ test("Winner-changing correction is refused once the next fixture is officiated;
     const final = started.matches.find((match) => match.round === 2)!;
     assert.ok(semi && final, "a four-team bracket has a semifinal and a final");
 
-    await tournaments.recordResult(organizer.id, tournament.id, semi.id, { homeScore: 2, awayScore: 1 });
+    await tournaments.recordResult(organizer.id, tournament.id, semi.id, {
+      homeScore: 2,
+      awayScore: 1,
+    });
     const board = new RefereeBoardService(
       new PrismaRefereeBoardStore(db),
       tournamentRefereeFixturePort(tournaments),

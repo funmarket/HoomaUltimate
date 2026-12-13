@@ -65,7 +65,8 @@ export function TournamentLineupFreeze({
         ),
       )
       .catch((caught: unknown) => {
-        if (!controller.signal.aborted) setLoadError(messageOf(caught, "The roster could not be loaded."));
+        if (!controller.signal.aborted)
+          setLoadError(messageOf(caught, "The roster could not be loaded."));
       });
     return () => controller.abort();
   }, [api, teamId]);
