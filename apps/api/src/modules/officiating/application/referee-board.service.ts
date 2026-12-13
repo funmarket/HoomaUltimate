@@ -401,10 +401,10 @@ export class RefereeBoardService {
     input: OfficiatingReportReturn,
   ): Promise<OfficiatingState> {
     await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
-    this.requireConfirmationEnabled();
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireConfirmationFor(board);
       const report = await this.reviewedReport(tx, board, input.factsDigest);
       if (report.status !== "SUBMITTED") {
         throw new OfficiatingError(
@@ -443,11 +443,12 @@ export class RefereeBoardService {
     input: OfficiatingReportConfirm,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
-    const results = this.requireConfirmationEnabled();
     const now = this.now();
 
+    let results: OfficialResultWriter | null = null;
     const reserved = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      results = this.requireConfirmationFor(board);
       const report = await this.reviewedReport(tx, board, input.factsDigest);
       if (report.status === "CONFIRMED") return null;
       if (report.status !== "SUBMITTED" && report.status !== "CONFIRMING") {
@@ -480,7 +481,7 @@ export class RefereeBoardService {
     if (!reserved) return this.state(actorUserId, tournamentId, tournamentMatchId);
 
     const { report, events, lineup } = reserved;
-    await results.apply({
+    await results!.apply({
       tournamentId,
       tournamentMatchId: fixture.tournamentMatchId,
       homeScore: report.homeScore,
@@ -511,8 +512,14 @@ export class RefereeBoardService {
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
-  private requireConfirmationEnabled(): OfficialResultWriter {
-    if (!this.confirmation.enabled || !this.confirmation.results) {
+  /**
+   * Review is open when the deployment enables confirmation, or for a fixture already kicked off under it. Turning new
+   * tracked matches off therefore never strands a live fixture: its report can still be returned, resubmitted and
+   * confirmed. Kickoff itself needs the flag (see `period`), so a fixture kicked off without it cannot exist.
+   */
+  private requireConfirmationFor(board: { kickedOffAt: Date | null }): OfficialResultWriter {
+    const open = this.confirmation.enabled || board.kickedOffAt !== null;
+    if (!open || !this.confirmation.results) {
       throw new OfficiatingError(
         "OFFICIATING_CONFIRMATION_NOT_ENABLED",
         "Official report confirmation is not enabled",
@@ -835,7 +842,8 @@ export class RefereeBoardService {
         canControl: role === "OFFICIAL" && enabled,
         canManage: fixture.isOrganizer,
         // Confirmation is off until the server enables it; the board shows its controls only when this is true.
-        canReviewReport: fixture.isOrganizer && this.confirmation.enabled,
+        canReviewReport:
+          fixture.isOrganizer && (this.confirmation.enabled || clock.kickedOffAt !== null),
         canActivate: fixture.isOrganizer && this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.

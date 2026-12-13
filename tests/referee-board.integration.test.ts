@@ -965,39 +965,47 @@ function confirmingBoard(f: Awaited<ReturnType<typeof setup>>, enabled = true) {
   );
 }
 
-test("Report confirmation is off by default: review commands are refused and the viewer is not offered them", async () => {
+test("Disabling new tracked matches keeps a started fixture's report review open to its organizer", async () => {
   const f = await setup();
   try {
     const t = f.tournament.id;
     const m = f.match.id;
     const full = await reachFullTime(f);
-    const service = new RefereeBoardService(
+    // Deployment flag now off: no new tracked fixture can start, but this one was kicked off under confirmation.
+    const off = new RefereeBoardService(
       new PrismaRefereeBoardStore(db),
       tournamentRefereeFixturePort(f.tournaments),
       f.clock.now,
+      { enabled: false, results: tournamentOfficialResultWriter(f.tournaments) },
     );
-    const submitted = await service.submitReport(f.official.id, t, m, {
+    const submitted = await off.submitReport(f.official.id, t, m, {
       expectedRevision: full.revision,
     });
     const digest = submitted.report!.factsDigest;
-
-    assert.equal(submitted.viewer.canReviewReport, false);
-    await assert.rejects(
-      service.returnReport(f.organizer.id, t, m, { factsDigest: digest, reason: "Score mismatch" }),
-      { code: "OFFICIATING_CONFIRMATION_NOT_ENABLED" },
+    const organizerView = await off.state(f.organizer.id, t, m);
+    assert.equal(organizerView.viewer.canReviewReport, true);
+    assert.equal(
+      organizerView.viewer.canActivate,
+      false,
+      "no new tracked fixture can be turned on",
     );
-    await assert.rejects(service.confirmReport(f.organizer.id, t, m, { factsDigest: digest }), {
-      code: "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+    await off.returnReport(f.organizer.id, t, m, {
+      factsDigest: digest,
+      reason: "Recheck the first goal",
     });
-    // Nothing was confirmed: the report stays submitted and Tournament keeps no official result.
+    const resubmitted = await off.submitReport(f.official.id, t, m, {
+      expectedRevision: full.revision,
+    });
+    const redigest = resubmitted.report!.factsDigest;
+    await off.confirmReport(f.organizer.id, t, m, { factsDigest: redigest });
     const stored = await db.officiatingReport.findFirst({
       where: { officiatingMatch: { tournamentMatchId: m } },
       select: { status: true },
     });
-    assert.equal(stored?.status, "SUBMITTED");
+    assert.equal(stored?.status, "CONFIRMED");
     assert.equal(
       await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
-      0,
+      1,
     );
   } finally {
     await f.cleanup();
