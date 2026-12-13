@@ -176,6 +176,14 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     await assert.rejects(f.tournaments.cancel(f.organizer.id, t), {
       code: "TOURNAMENT_FIXTURE_OFFICIATED",
     });
+    await assert.rejects(
+      f.tournaments.correctResult(f.organizer.id, t, m, {
+        homeScore: 3,
+        awayScore: 0,
+        reason: "manual correction attempt",
+      }),
+      { code: "TOURNAMENT_FIXTURE_OFFICIATED" },
+    );
     assert.equal((await db.tournament.findUnique({ where: { id: t } }))?.status, "IN_PROGRESS");
 
     // A stale expected revision is refused, not silently applied.
@@ -546,6 +554,13 @@ test("Referee Board off keeps the manual result path; appointments stay refused"
       awayScore: 1,
     });
     assert.equal(recorded.homeScore, 2);
+    // The same guard lets an un-officiated fixture correct its result normally.
+    const corrected = await f.tournaments.correctResult(f.organizer.id, t, m, {
+      homeScore: 3,
+      awayScore: 1,
+      reason: "score typo fix",
+    });
+    assert.equal(corrected.homeScore, 3);
     const state = await service.state(f.organizer.id, t, m);
     assert.equal(state.enabled, false);
     assert.equal(state.phase, "READY");

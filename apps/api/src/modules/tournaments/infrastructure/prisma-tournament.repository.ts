@@ -553,6 +553,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         );
       }
       const match = await findMatch(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, tournamentId, matchId);
       if (!match.completedAt || !match.winnerEntryId) {
         throw new TournamentError(
           "TOURNAMENT_MATCH_NOT_COMPLETED",
