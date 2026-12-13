@@ -865,7 +865,7 @@
 
 .request-detail p,
 .request-response p {
-  color: #f7f7f7;
+  color: var(--hooma-ui-text-description);
   font-size: var(--hooma-ui-body);
   line-height: 1.55;
 }
@@ -890,7 +890,7 @@
 
 .request-detail__facts dd {
   overflow-wrap: anywhere;
-  color: #f7f7f7;
+  color: var(--hooma-ui-text);
   font-size: var(--hooma-ui-body);
   font-weight: 650;
   line-height: 1.45;
@@ -987,7 +987,7 @@
   border: 1px solid var(--hooma-ui-outline);
   border-radius: var(--hooma-ui-radius-control);
   padding: 14px 16px;
-  background: #090a08;
+  background: var(--hooma-ui-surface-raised);
 }
 
 .request-create-context strong {
@@ -1262,16 +1262,6 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-}
-.requests-page .request-create-context {
-  background: var(--hooma-ui-surface-raised);
-}
-.request-detail p,
-.request-response p {
-  color: var(--hooma-ui-text-description);
-}
-.request-detail__facts dd {
-  color: var(--hooma-ui-text);
 }
 .request-detail__image {
   aspect-ratio: 16 / 9;
