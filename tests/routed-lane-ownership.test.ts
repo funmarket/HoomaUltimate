@@ -225,5 +225,5 @@ test("lane ownership preserves constrained hero layout and centered pagination",
   assert.match(page, /className="hooma-lane--content teams-load-more-lane"/);
   assert.match(css, /\.teams-load-more-lane\s*\{\s*display:\s*grid;/);
   assert.equal(css.includes(".page-banner__body--teams"), false);
-  assert.match(css, /\.teams-tabs\s*\{/);
+  assert.match(css, /\.teams-menu\s*\{/);
 });
