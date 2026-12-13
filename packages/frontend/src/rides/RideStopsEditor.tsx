@@ -5,6 +5,7 @@ import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 /** One declared stop while the driver edits it. A Place stop keeps its Place; a custom stop carries its own point. */
 export interface RideStopDraft {
   readonly key: string;
+  readonly sequence: number;
   readonly placeId: string | null;
   readonly areaLabel: string;
   readonly location: RidePrivateLocation | null;
@@ -13,14 +14,15 @@ export interface RideStopDraft {
 let draftCounter = 0;
 const nextKey = () => `stop-${++draftCounter}`;
 
-export function emptyStopDraft(): RideStopDraft {
-  return { key: nextKey(), placeId: null, areaLabel: "", location: null };
+export function emptyStopDraft(sequence = 0): RideStopDraft {
+  return { key: nextKey(), sequence, placeId: null, areaLabel: "", location: null };
 }
 
 /** Owner stops come back with their exact points, so an edit resubmits them unchanged. */
 export function stopDraftsFromStops(stops: readonly RideStop[]): RideStopDraft[] {
   return stops.map((stop) => ({
     key: nextKey(),
+    sequence: stop.sequence,
     placeId: stop.placeId,
     areaLabel: stop.areaLabel,
     location:
@@ -32,8 +34,8 @@ export function stopDraftsFromStops(stops: readonly RideStop[]): RideStopDraft[]
 
 /** Order is the journey order; coordinates are only sent for a custom stop that has a point. */
 export function waypointInputsFromDrafts(drafts: readonly RideStopDraft[]) {
-  return drafts.map((stop, index) => ({
-    sequence: index,
+  return drafts.map((stop) => ({
+    sequence: stop.sequence,
     placeId: stop.placeId,
     areaLabel: stop.areaLabel.trim(),
     ...(stop.placeId === null && stop.location
@@ -56,7 +58,7 @@ export function RideStopsEditor({
     if (target < 0 || target >= stops.length) return;
     const next = [...stops];
     [next[index], next[target]] = [next[target]!, next[index]!];
-    onChange(next);
+    onChange(next.map((stop, sequence) => ({ ...stop, sequence })));
   };
   return (
     <section className="ride-form-section ride-stops">
@@ -120,7 +122,12 @@ export function RideStopsEditor({
         <button
           type="button"
           className="ride-button"
-          onClick={() => onChange([...stops, emptyStopDraft()])}
+          onClick={() =>
+            onChange([
+              ...stops,
+              emptyStopDraft(Math.max(-1, ...stops.map((stop) => stop.sequence)) + 1),
+            ])
+          }
         >
           Add a stop
         </button>

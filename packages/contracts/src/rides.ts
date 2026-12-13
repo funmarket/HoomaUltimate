@@ -368,7 +368,8 @@ export const rideRequestUpdateSchema = rideRequestCreateSchema
 export const rideParticipationRequestSchema = z.object({
   seatCount: z.number().int().positive(),
   /** The `termsVersion` of the Offer the passenger was shown; the request is refused if the terms have changed. */
-  termsVersion: z.number().int().positive(),
+  // Optional only so clients predating M4 receive a domain conflict; the server never adopts a missing version.
+  termsVersion: z.number().int().positive().optional(),
   /** A declared stop to be dropped at (its `sequence`); omitted means the Offer destination. */
   dropoffSequence: z.number().int().min(0).max(100).optional(),
 });
@@ -454,8 +455,17 @@ export const publicRideOfferSchema = z.object({
 });
 
 /** The drop-off agreed at booking, visible to that seat's driver and passenger only. */
-// Participation payloads carry the agreed drop-off by name only; exact points are served by /stops.
-export const rideAgreedDropoffSchema = z.object({ label: z.string().min(1) });
+export const rideAgreedDropoffSchema = z
+  .object({
+    label: z.string().min(1),
+    latitude: z.number().finite().min(-90).max(90).nullable(),
+    longitude: z.number().finite().min(-180).max(180).nullable(),
+  })
+  .superRefine((value, context) => {
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      context.addIssue({ code: "custom", message: "Agreed drop-off coordinates must be paired" });
+    }
+  });
 
 export const rideParticipationSchema = z.object({
   id: idSchema,
@@ -470,6 +480,8 @@ export const rideParticipationSchema = z.object({
   completedAt: z.string().datetime().nullable(),
   driverConfirmedPickupAt: z.string().datetime().nullable(),
   passengerConfirmedPickupAt: z.string().datetime().nullable(),
+  /** Null for pre-M4 bookings whose reviewed terms version is unknown. */
+  agreedTermsVersion: z.number().int().positive().nullable(),
   /** Null: the seat was booked before drop-offs were recorded, so the agreed drop-off is unknown. */
   dropoff: rideAgreedDropoffSchema.nullable(),
 });

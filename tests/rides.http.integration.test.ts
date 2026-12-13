@@ -226,6 +226,22 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       "RIDE_OFFER_MANAGE_FORBIDDEN",
     );
 
+    const legacyJoin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
+      method: "POST",
+      headers: headers(passenger.cookie),
+      body: JSON.stringify({ seatCount: 1 }),
+    });
+    assert.equal(legacyJoin.status, 409);
+    assert.equal(
+      ((await legacyJoin.json()) as { error: { code: string } }).error.code,
+      "RIDE_OFFER_TERMS_CHANGED",
+    );
+    const missingVersionReadback = await fetch(
+      `${base}/api/v1/rides/offers/${offer.id}/participations/me`,
+      { headers: headers(passenger.cookie) },
+    );
+    assert.equal(missingVersionReadback.status, 404);
+
     const join = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
       method: "POST",
       headers: headers(passenger.cookie),

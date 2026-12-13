@@ -1,5 +1,6 @@
 import type {
   GearUpListQueryInput,
+  GearUpLocationOptions,
   GearUpProduct,
   GearUpProductCreateInput,
   GearUpProductUpdateInput,
@@ -143,10 +144,23 @@ export function createGearUpApi(transport: HoomaTransport) {
       }),
     listSubmittedShops: () =>
       request<ManagedGearUpShop[]>(transport, "/api/v1/gear-up/shops/submitted"),
-    listShops: (input: GearUpPublicListFilters = {}) =>
-      request<PublicGearUpShop[]>(transport, `/api/public/v1/gear-up${queryString(input)}`),
-    nearbyShops: (input: GearUpPublicListFilters, point: GeographicCoordinates) =>
+    locationOptions: (city: string, signal?: AbortSignal) =>
+      request<GearUpLocationOptions>(
+        transport,
+        `/api/public/v1/gear-up/locations${city ? `?city=${encodeURIComponent(city)}` : ""}`,
+        { ...(signal ? { signal } : {}) },
+      ),
+    listShops: (input: GearUpPublicListFilters = {}, signal?: AbortSignal) =>
+      request<PublicGearUpShop[]>(transport, `/api/public/v1/gear-up${queryString(input)}`, {
+        ...(signal ? { signal } : {}),
+      }),
+    nearbyShops: (
+      input: GearUpPublicListFilters,
+      point: GeographicCoordinates,
+      signal?: AbortSignal,
+    ) =>
       request<PublicGearUpShop[]>(transport, "/api/public/v1/gear-up/nearby", {
+        ...(signal ? { signal } : {}),
         method: "POST",
         body: JSON.stringify({ ...input, lat: point.latitude, lng: point.longitude }),
         cache: "no-store",
@@ -162,13 +176,19 @@ export function createGearUpApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/gear-up/shops/${encodeURIComponent(placeId)}/products`,
       ),
-    listProducts: (input: GearUpPublicProductFilters = {}) =>
+    listProducts: (input: GearUpPublicProductFilters = {}, signal?: AbortSignal) =>
       request<GearUpProductDiscoveryPage>(
         transport,
         `/api/public/v1/gear-up/products${productQueryString(input)}`,
+        { ...(signal ? { signal } : {}) },
       ),
-    nearbyProducts: (input: GearUpPublicProductFilters, point: GeographicCoordinates) =>
+    nearbyProducts: (
+      input: GearUpPublicProductFilters,
+      point: GeographicCoordinates,
+      signal?: AbortSignal,
+    ) =>
       request<GearUpProductDiscoveryPage>(transport, "/api/public/v1/gear-up/products/nearby", {
+        ...(signal ? { signal } : {}),
         method: "POST",
         body: JSON.stringify({
           ...input,
@@ -189,10 +209,11 @@ export function createGearUpApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/gear-up/products/${encodeURIComponent(productId)}/images`,
       ),
-    productImageDelivery: (productId: string, imageId: string) =>
+    productImageDelivery: (productId: string, imageId: string, signal?: AbortSignal) =>
       request<GearUpProductImageDelivery>(
         transport,
         `/api/public/v1/gear-up/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}/delivery`,
+        { ...(signal ? { signal } : {}) },
       ),
   };
 }

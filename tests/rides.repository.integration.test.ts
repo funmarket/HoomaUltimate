@@ -1741,6 +1741,15 @@ test("booked seats protect agreed terms; harmless edits and appended stops stay 
         { code: "RIDE_OFFER_TERMS_LOCKED" },
       );
     }
+    await assert.rejects(
+      () =>
+        offerRepository.update(fixture.offer.id, fixture.driver.id, {
+          departureAt: futureDate(180).toISOString(),
+          waypoints: [...stops, { sequence: 2, areaLabel: "Bardo", placeId: null }],
+        }),
+      { code: "RIDE_OFFER_TERMS_LOCKED" },
+      "appending a stop cannot mask a simultaneous protected terms change",
+    );
     // Appending a stop after the existing ones does not alter any agreed stop, but moves the version.
     const appended = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
       waypoints: [...stops, { sequence: 2, areaLabel: "Bardo", placeId: null }],
@@ -1774,6 +1783,18 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
         { sequence: 1, areaLabel: "Charguia", placeId: null },
       ],
     });
+    await assert.rejects(
+      () =>
+        offerRepository.requestParticipation(fixture.offer.id, first!.id, {
+          seatCount: 1,
+        }),
+      { code: "RIDE_OFFER_TERMS_CHANGED" },
+    );
+    assert.equal(
+      await db.rideParticipation.count({ where: { rideOfferId: fixture.offer.id } }),
+      0,
+      "a missing terms version must not create a participation",
+    );
     // A view from before the edit cannot agree to the edited terms.
     await assert.rejects(
       () =>
@@ -1797,7 +1818,8 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
       termsVersion: version + 1,
       dropoffSequence: 0,
     });
-    assert.deepEqual(stop?.dropoff, { label: "Aouina" });
+    assert.deepEqual(stop?.dropoff, { label: "Aouina", latitude: 36.85, longitude: 10.27 });
+    assert.equal(stop?.agreedTermsVersion, version + 1);
     // No stop chosen: the Offer destination is recorded as the agreed drop-off, not left to be inferred later.
     const destination = await offerRepository.requestParticipation(fixture.offer.id, second!.id, {
       seatCount: 1,
@@ -1805,7 +1827,10 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
     });
     assert.deepEqual(destination?.dropoff, {
       label: "Stade Olympique de Rades",
+      latitude: null,
+      longitude: null,
     });
+    assert.equal(destination?.agreedTermsVersion, version + 1);
 
     // Cancel and book again with a different stop: the earlier attempt keeps its label only.
     await offerRepository.updateParticipationStatus({
@@ -1819,7 +1844,12 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
       termsVersion: version + 1,
       dropoffSequence: 1,
     });
-    assert.deepEqual(rebooked?.dropoff, { label: "Charguia" });
+    assert.deepEqual(rebooked?.dropoff, {
+      label: "Charguia",
+      latitude: null,
+      longitude: null,
+    });
+    assert.equal(rebooked?.agreedTermsVersion, version + 1);
     const row = await db.rideParticipation.findUniqueOrThrow({
       where: { id: stop!.id },
       include: { attempts: true },

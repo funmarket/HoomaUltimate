@@ -169,6 +169,9 @@ const ownerRideOfferSelect = Prisma.validator<Prisma.RideOfferSelect>()({
       driverConfirmedPickupAt: true,
       passengerConfirmedPickupAt: true,
       dropoffLabel: true,
+      dropoffLatitude: true,
+      dropoffLongitude: true,
+      agreedTermsVersion: true,
     },
   },
 });
@@ -239,6 +242,9 @@ const rideParticipationSelect = Prisma.validator<Prisma.RideParticipationSelect>
   driverConfirmedPickupAt: true,
   passengerConfirmedPickupAt: true,
   dropoffLabel: true,
+  dropoffLatitude: true,
+  dropoffLongitude: true,
+  agreedTermsVersion: true,
 });
 
 const rideParticipationWithOfferSelect = Prisma.validator<Prisma.RideParticipationSelect>()({
@@ -539,7 +545,10 @@ export class PrismaRideOfferRepository
         }
       }
 
-      if (input.waypoints !== undefined) {
+      const appendFrom = termsChanged && !termsChanged.locked ? termsChanged.appendFrom : null;
+      const replaceWaypoints =
+        input.waypoints !== undefined && termsChanged !== null && appendFrom === null;
+      if (replaceWaypoints) {
         await tx.rideOfferWaypoint.deleteMany({ where: { rideOfferId } });
       }
 
@@ -571,8 +580,14 @@ export class PrismaRideOfferRepository
           ...(input.vehicleColor !== undefined ? { vehicleColor: input.vehicleColor } : {}),
           ...(input.vehicleYear !== undefined ? { vehicleYear: input.vehicleYear } : {}),
           ...(input.note !== undefined ? { note: input.note } : {}),
-          ...(input.waypoints !== undefined
-            ? { waypoints: { create: waypointCreateData(input.waypoints) } }
+          ...(replaceWaypoints || appendFrom !== null
+            ? {
+                waypoints: {
+                  create: waypointCreateData(
+                    appendFrom === null ? input.waypoints! : input.waypoints!.slice(appendFrom),
+                  ),
+                },
+              }
             : {}),
         },
         select: ownerRideOfferSelect,
@@ -743,6 +758,7 @@ export class PrismaRideOfferRepository
             passengerUserId: existing.passengerUserId,
             attemptNumber: existing.attemptNumber,
             dropoffLabel: existing.dropoffLabel,
+            agreedTermsVersion: existing.agreedTermsVersion,
             seatCount: existing.seatCount,
             requestedAt: existing.requestedAt,
             respondedAt: existing.respondedAt,
@@ -758,6 +774,7 @@ export class PrismaRideOfferRepository
             status: "REQUESTED",
             seatCount: input.seatCount,
             attemptNumber: { increment: 1 },
+            agreedTermsVersion: dropoff?.termsVersion ?? null,
             ...dropoffWriteData(dropoff),
             requestedAt: new Date(),
             respondedAt: null,
@@ -777,6 +794,7 @@ export class PrismaRideOfferRepository
           rideOfferId,
           passengerUserId,
           seatCount: input.seatCount,
+          agreedTermsVersion: dropoff?.termsVersion ?? null,
           ...dropoffWriteData(dropoff),
         },
         select: rideParticipationSelect,
@@ -1664,7 +1682,14 @@ function serializeRideParticipation(row: RideParticipationRow): RideParticipatio
     completedAt: row.completedAt?.toISOString() ?? null,
     driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
     passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
-    dropoff: row.dropoffLabel ? { label: row.dropoffLabel } : null,
+    agreedTermsVersion: row.agreedTermsVersion,
+    dropoff: row.dropoffLabel
+      ? {
+          label: row.dropoffLabel,
+          latitude: row.dropoffLatitude === null ? null : Number(row.dropoffLatitude),
+          longitude: row.dropoffLongitude === null ? null : Number(row.dropoffLongitude),
+        }
+      : null,
   };
 }
 
@@ -1835,7 +1860,9 @@ async function offerTermsChange(
   tx: Prisma.TransactionClient,
   rideOfferId: string,
   input: OfferTermsInput,
-): Promise<{ readonly locked: boolean } | null> {
+): Promise<
+  { readonly locked: true } | { readonly locked: false; readonly appendFrom: number } | null
+> {
   const current = await tx.rideOffer.findUniqueOrThrow({
     where: { id: rideOfferId },
     select: {
@@ -1944,7 +1971,9 @@ async function offerTermsChange(
     if (onlyAppended) appended = true;
     else differs(!unchanged);
   }
-  return locked || appended ? { locked } : null;
+  if (locked) return { locked: true };
+  if (appended) return { locked: false, appendFrom: current.waypoints.length };
+  return null;
 }
 
 /** The agreed drop-off for a new seat, validated against the version the passenger saw. Runs inside the Offer lock. */
@@ -1952,7 +1981,7 @@ async function agreeDropoff(
   tx: Prisma.TransactionClient,
   rideOfferId: string,
   input: RideParticipationRequestInput,
-): Promise<AgreedDropoff> {
+): Promise<AgreedDropoff & { readonly termsVersion: number }> {
   const offer = await tx.rideOffer.findUniqueOrThrow({
     where: { id: rideOfferId },
     select: { termsVersion: true },
@@ -1968,7 +1997,7 @@ async function agreeDropoff(
     if (!destination) {
       throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
     }
-    return destination;
+    return { ...destination, termsVersion: offer.termsVersion };
   }
   const stop = (await readOfferStops(tx, rideOfferId)).find(
     (candidate) => candidate.sequence === input.dropoffSequence,
@@ -1981,6 +2010,7 @@ async function agreeDropoff(
     latitude: stop.latitude,
     longitude: stop.longitude,
     placeId: stop.placeId,
+    termsVersion: offer.termsVersion,
   };
 }
 

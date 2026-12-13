@@ -171,21 +171,31 @@ test("Graphite's decorative dividers stay distinct from accessible control outli
   assert.match(graphite[1], /--hooma-palette-outline: #7d7d7d;/);
 });
 
-test("Teams keeps grouped tabs and uses the page canvas for its original filter fields", () => {
+test("Teams menu uses its responsive approved artwork while filter fields keep their palette", () => {
   const css = readFileSync(
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
+  assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 1970 \/ 376;/);
+  assert.doesNotMatch(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
+  assert.match(css, /\.teams-menu__hit:focus-visible/);
+  assert.match(css, /\.teams-page \.teams-search input \{[^}]*var\(--hooma-palette-canvas\)/);
+  assert.match(css, /\.teams-filter-toggle[^}]*color: var\(--teams-text\)/);
+  assert.doesNotMatch(css, /\.teams-filter-bar/);
+});
+
+test("Teams removes the superseded markup and preserves the shared Tournament styles", () => {
+  const css = readFileSync(
+    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    "utf8",
+  );
+  const page = readFileSync(
+    new URL("../packages/frontend/src/teams/TeamsPage.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(css, /\.teams-tabs \{[^}]*padding: 7px;[^}]*border-radius: 16px;/);
   assert.match(css, /\.teams-tab \{[^}]*border: 0;[^}]*border-radius: 11px;/);
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar\.panel \{[^}]*background: var\(--hooma-palette-sport\);/,
-  );
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar input \{[^}]*background: var\(--hooma-palette-canvas\);/,
-  );
+  assert.doesNotMatch(page, /teams-tabs|teams-tab\b/);
 });
 
 test("Gear Up uses the shared white-on-green role for selected labels", () => {

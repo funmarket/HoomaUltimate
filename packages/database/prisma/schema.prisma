@@ -1549,6 +1549,8 @@ model RideParticipation {
   // Which booking attempt this row currently holds: 1 for the first, +1 each time a cancelled seat is requested
   // again. A later safety share is scoped to (participation, attemptNumber), so an old link never reads a new attempt.
   attemptNumber   Int                     @default(1)
+  // Null on pre-M4 records whose reviewed terms version cannot be reconstructed.
+  agreedTermsVersion Int?
   // The drop-off agreed when the seat was requested: the chosen declared stop, or the Offer destination when none
   // was chosen. A snapshot, never recomputed. Null on seats booked before this existed (agreed drop-off unknown).
   dropoffLabel     String?
@@ -1577,6 +1579,7 @@ model RideParticipationAttempt {
   participationId            String
   passengerUserId            String
   attemptNumber              Int
+  agreedTermsVersion         Int?
   // Label only: the attempt's private coordinates are not archived.
   dropoffLabel               String?
   seatCount                  Int
@@ -1591,6 +1594,7 @@ model RideParticipationAttempt {
 
   @@index([participationId, requestedAt])
   @@index([passengerUserId, requestedAt])
+  @@unique([participationId, attemptNumber])
 }
 
 model RideMeetingPoint {

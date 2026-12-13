@@ -1,13 +1,35 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
 import { useManagedTeamImages } from "./use-managed-team-images";
+import { PlusIcon, SearchIcon } from "../help/HelpIcons";
 import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
+import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
 
-type TeamsTab = "discover" | "mine" | "requests" | "games";
+// SVG dividers define the five columns. Only the trophy extends above the side rails.
+const TEAMS_MENU_VIEWBOX = { width: 1970, height: 376 } as const;
+const TEAMS_MENU_HOTSPOTS = {
+  discover: { x: 0, y: 105, width: 414, height: 271 },
+  mine: { x: 414, y: 105, width: 356, height: 271 },
+  tournaments: { x: 770, y: 0, width: 430, height: 376 },
+  games: { x: 1200, y: 105, width: 356, height: 271 },
+  requests: { x: 1556, y: 105, width: 414, height: 271 },
+} as const;
+
+function teamsMenuHotspotStyle(name: keyof typeof TEAMS_MENU_HOTSPOTS): CSSProperties {
+  const { x, y, width, height } = TEAMS_MENU_HOTSPOTS[name];
+  return {
+    left: `${(x / TEAMS_MENU_VIEWBOX.width) * 100}%`,
+    top: `${(y / TEAMS_MENU_VIEWBOX.height) * 100}%`,
+    width: `${(width / TEAMS_MENU_VIEWBOX.width) * 100}%`,
+    height: `${(height / TEAMS_MENU_VIEWBOX.height) * 100}%`,
+  };
+}
 
 function fixtureStatusLabel(status: string): string {
   if (status === "SCHEDULING") return "Time to agree";
@@ -37,17 +59,25 @@ export function TeamsPage() {
   const [tab, setTab] = useState<TeamsTab>("discover");
   const [teams, setTeams] = useState<PublicTeamSummary[]>([]);
   const [myTeams, setMyTeams] = useState<PublicTeamSummary[]>([]);
+  const discoveryGeneration = useRef(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
   const [incoming, setIncoming] = useState<TeamChallengeSummary[]>([]);
   const [outgoing, setOutgoing] = useState<TeamChallengeSummary[]>([]);
   const [games, setGames] = useState<TeamGameSummary[]>([]);
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const [resolvedSession, setResolvedSession] = useState<{
+    api: typeof api;
+    user: MeResponse | null;
+    isCurrent: () => boolean;
+  } | null>(null);
+  const session = resolvedSession?.api === api ? resolvedSession : null;
+  const me = session?.user ?? null;
+  const [memberStateSession, setMemberStateSession] = useState<typeof resolvedSession>(null);
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [houma, setHouma] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilters = [search, city, houma].filter((value) => value.trim()).length;
+  const activeFilters = [city, houma].filter((value) => value.trim()).length;
   const [loading, setLoading] = useState(true);
   const [memberLoading, setMemberLoading] = useState(false);
   const [actingChallengeId, setActingChallengeId] = useState("");
@@ -63,8 +93,11 @@ export function TeamsPage() {
     return [...byId.values()];
   }, [incoming, outgoing]);
   const pendingIncomingCount = useMemo(
-    () => incoming.filter((challenge) => challenge.status === "PENDING").length,
-    [incoming],
+    () =>
+      me && memberStateSession === session
+        ? incoming.filter((challenge) => challenge.status === "PENDING").length
+        : 0,
+    [incoming, me, memberStateSession, session],
   );
 
   useEffect(() => {
@@ -72,7 +105,7 @@ export function TeamsPage() {
     void api.identity
       .meOptional()
       .then((response) => {
-        if (active) setMe(response);
+        if (active) setResolvedSession({ api, user: response, isCurrent: () => active });
       })
       .catch((reason) => {
         if (active) setMemberError(report(reason));
@@ -83,24 +116,26 @@ export function TeamsPage() {
   }, [api]);
 
   useEffect(() => {
-    let active = true;
+    // A cursor and all its pending pages belong to this query, even if filters later repeat.
+    const generation = discoveryGeneration.current;
+    setNextCursor(null);
     setLoading(true);
     setError("");
     void api.teams
       .publicList({ search, city, houma, limit: 30 })
       .then((response) => {
-        if (!active) return;
+        if (generation !== discoveryGeneration.current) return;
         setTeams(response.items);
         setNextCursor(response.nextCursor);
       })
       .catch((reason) => {
-        if (active) setError(report(reason));
+        if (generation === discoveryGeneration.current) setError(report(reason));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (generation === discoveryGeneration.current) setLoading(false);
       });
     return () => {
-      active = false;
+      discoveryGeneration.current += 1;
     };
   }, [api, search, city, houma]);
 
@@ -111,12 +146,15 @@ export function TeamsPage() {
       setIncoming([]);
       setOutgoing([]);
       setGames([]);
+      setMemberStateSession(null);
+      setMemberLoading(false);
       return;
     }
     void reloadMemberState();
-  }, [me]);
+  }, [session]);
 
   async function reloadMemberState() {
+    if (!session?.user || !session.isCurrent()) return;
     setMemberLoading(true);
     setMemberError("");
     try {
@@ -127,20 +165,24 @@ export function TeamsPage() {
         api.teams.outgoingChallenges(),
         api.teams.games(),
       ]);
+      // A previous account may finish reading after the current one.
+      if (!session.isCurrent()) return;
       setMyTeams(mine);
       setManagedTeams(managed);
       setIncoming(incomingRows);
       setOutgoing(outgoingRows);
       setGames(gameRows);
+      setMemberStateSession(session);
     } catch (reason) {
-      setMemberError(report(reason));
+      if (session.isCurrent()) setMemberError(report(reason));
     } finally {
-      setMemberLoading(false);
+      if (session.isCurrent()) setMemberLoading(false);
     }
   }
 
   async function loadMore() {
     if (!nextCursor || loading) return;
+    const generation = discoveryGeneration.current;
     setLoading(true);
     setError("");
     try {
@@ -151,12 +193,13 @@ export function TeamsPage() {
         cursor: nextCursor,
         limit: 30,
       });
+      if (generation !== discoveryGeneration.current) return;
       setTeams((current) => [...current, ...response.items]);
       setNextCursor(response.nextCursor);
     } catch (reason) {
-      setError(report(reason));
+      if (generation === discoveryGeneration.current) setError(report(reason));
     } finally {
-      setLoading(false);
+      if (generation === discoveryGeneration.current) setLoading(false);
     }
   }
 
@@ -200,49 +243,57 @@ export function TeamsPage() {
 
   return (
     <div className="page teams-page">
-      <PageBanner placementId="TEAMS_TOP" className="page-banner--teams" />
-      <div className="hooma-lane--nav">
-        <nav className="teams-tabs" aria-label="Teams sections">
-          <button
-            className={tab === "discover" ? "teams-tab active" : "teams-tab"}
-            aria-pressed={tab === "discover"}
-            data-light-tab="positive"
-            type="button"
-            onClick={() => setTab("discover")}
-          >
-            Discover
-          </button>
-          <button
-            className={tab === "mine" ? "teams-tab active" : "teams-tab"}
-            aria-pressed={tab === "mine"}
-            data-light-tab="people"
-            type="button"
-            onClick={() => setTab("mine")}
-          >
-            My Teams
-          </button>
-          <button
-            className={tab === "requests" ? "teams-tab active" : "teams-tab"}
-            aria-pressed={tab === "requests"}
-            data-light-tab="management"
-            type="button"
-            onClick={() => setTab("requests")}
-          >
-            Requests {pendingIncomingCount ? <b>{pendingIncomingCount}</b> : null}
-          </button>
-          <button
-            className={tab === "games" ? "teams-tab active" : "teams-tab"}
-            aria-pressed={tab === "games"}
-            data-light-tab="sport"
-            type="button"
-            onClick={() => setTab("games")}
-          >
-            Games
-          </button>
-          <a className="teams-tab" href="/tournaments">
-            Tournaments
-          </a>
-        </nav>
+      <div className="teams-navigation">
+        <PageBanner placementId="TEAMS_TOP" className="page-banner--teams" />
+        <div className="hooma-lane--nav">
+          <nav className="teams-menu" aria-label="Teams sections">
+            <TeamsMenuArtwork selected={tab} />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("discover")}
+              aria-label="Discover"
+              aria-pressed={tab === "discover"}
+              type="button"
+              onClick={() => setTab("discover")}
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("mine")}
+              aria-label="My Teams"
+              aria-pressed={tab === "mine"}
+              type="button"
+              onClick={() => setTab("mine")}
+            />
+            <Link
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("tournaments")}
+              aria-label="Tournaments"
+              to="/tournaments"
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("games")}
+              aria-label="Games"
+              aria-pressed={tab === "games"}
+              type="button"
+              onClick={() => setTab("games")}
+            />
+            <button
+              className="teams-menu__hit"
+              style={teamsMenuHotspotStyle("requests")}
+              aria-label={pendingIncomingCount ? `Requests ${pendingIncomingCount}` : "Requests"}
+              aria-pressed={tab === "requests"}
+              type="button"
+              onClick={() => setTab("requests")}
+            >
+              {pendingIncomingCount ? (
+                <span className="teams-menu__badge" aria-hidden="true">
+                  {pendingIncomingCount}
+                </span>
+              ) : null}
+            </button>
+          </nav>
+        </div>
       </div>
 
       {notice ? (
@@ -259,31 +310,45 @@ export function TeamsPage() {
       {tab === "discover" ? (
         <>
           <div className="hooma-lane--content">
-            <section
-              className={filtersOpen ? "teams-filter-bar panel is-open" : "teams-filter-bar panel"}
-            >
-              <button
-                type="button"
-                className="teams-filter-toggle"
-                aria-expanded={filtersOpen}
-                aria-controls="teams-filter-fields"
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                <span>Search &amp; filters</span>
-                {activeFilters ? (
-                  <b aria-label={`${activeFilters} active`}>{activeFilters}</b>
-                ) : null}
-                <i aria-hidden="true" />
-              </button>
-              <div className="teams-filter-fields" id="teams-filter-fields">
-                <label className="field">
-                  <span>Search</span>
+            <div className="teams-discover-tools">
+              <div className="teams-search-row">
+                <label className="teams-search">
+                  <SearchIcon width="20" height="20" />
                   <input
+                    type="search"
+                    aria-label="Search teams"
+                    enterKeyHint="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Team, city or houma"
+                    placeholder="Find your next team..."
                   />
                 </label>
+                <button
+                  type="button"
+                  className="teams-filter-toggle"
+                  aria-label={
+                    activeFilters ? `Team filters, ${activeFilters} active` : "Team filters"
+                  }
+                  aria-expanded={filtersOpen}
+                  aria-controls="teams-filter-fields"
+                  data-active={activeFilters > 0 || undefined}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <path d="M2 5h6m4 0h10M8 2v6M2 12h12m4 0h4m-8-3v6M2 19h4m4 0h12M6 16v6" />
+                  </svg>
+                </button>
+              </div>
+              <div className="teams-filter-fields" id="teams-filter-fields" hidden={!filtersOpen}>
                 <label className="field">
                   <span>City</span>
                   <input
@@ -300,19 +365,25 @@ export function TeamsPage() {
                     placeholder="Any houma"
                   />
                 </label>
-              </div>
-            </section>
-          </div>
 
-          <div className="hooma-lane--content">
-            <div className="teams-section-heading">
-              <div>
-                <span className="eyebrow">BUILD YOUR SIDE</span>
-                <p className="muted">Team creation now has its own page.</p>
+                <button
+                  type="button"
+                  disabled={!city && !houma}
+                  onClick={() => {
+                    setCity("");
+                    setHouma("");
+                  }}
+                >
+                  Clear filters
+                </button>
               </div>
-              <a className="button" data-light-action="positive" href="/teams/new">
-                Create A Team
-              </a>
+              <div className="teams-section-heading">
+                <h2>Discover Teams</h2>
+                <a href="/teams/new">
+                  <PlusIcon width="18" height="18" />
+                  Create team
+                </a>
+              </div>
             </div>
           </div>
 

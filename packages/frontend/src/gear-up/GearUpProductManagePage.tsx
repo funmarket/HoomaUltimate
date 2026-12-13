@@ -226,7 +226,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                   <div className="gear-up-manage__actions">
                     <button
                       type="button"
-                      className="gear-up-chip"
+                      className="gear-up-text-action"
                       disabled={busy}
                       onClick={() => setEditing({ product, generation: generation.current })}
                     >
@@ -235,7 +235,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                     {!archived ? (
                       <button
                         type="button"
-                        className="gear-up-chip"
+                        className="gear-up-text-action"
                         disabled={busy}
                         onClick={() =>
                           void act(product, () =>
@@ -250,7 +250,7 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                     ) : null}
                     <button
                       type="button"
-                      className="gear-up-chip"
+                      className="gear-up-text-action"
                       disabled={busy}
                       onClick={() =>
                         void act(product, () =>
@@ -263,7 +263,10 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
                       {archived ? "Restore" : "Archive"}
                     </button>
                     {!archived ? (
-                      <a className="gear-up-chip" href={`/athletes/gear-up/products/${product.id}`}>
+                      <a
+                        className="gear-up-text-action"
+                        href={`/athletes/gear-up/products/${product.id}`}
+                      >
                         View
                       </a>
                     ) : null}

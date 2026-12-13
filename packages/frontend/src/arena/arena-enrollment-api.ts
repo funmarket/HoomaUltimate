@@ -5,7 +5,8 @@ const path = "/api/v1/arena/enrollment";
 
 export function createArenaEnrollmentApi(transport: HoomaTransport) {
   return {
-    mine: () => request<ArenaEnrollment>(transport, path),
+    mine: (signal: AbortSignal) =>
+      request<ArenaEnrollment>(transport, path, { signal, cache: "no-store" }),
     save: (input: ArenaEnrollmentUpdate) =>
       request<ArenaEnrollment>(transport, path, {
         method: "PUT",
