@@ -51,3 +51,14 @@
   margin: 0;
   font-size: 14px;
 }
+
+.referee-board-panel__appointment,
+.referee-board-panel__row {
+  display: grid;
+  gap: 8px;
+}
+
+.referee-board-panel__row {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: center;
+}
