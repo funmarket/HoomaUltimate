@@ -393,9 +393,8 @@ export function TournamentFixture({
             );
           })
         : null}
-      {/* Unfinished Board: organizer-only until the complete match lifecycle (kickoff, events, report) is operational. */}
+      {/* The Board decides its own visibility from server roles; this mounts it for running fixtures only. */}
       {referee &&
-      tournament.isOrganizer &&
       tournament.status === "IN_PROGRESS" &&
       match.homeEntryId &&
       match.awayEntryId ? (

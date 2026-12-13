@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import type {
   OfficiatingEvent,
   OfficiatingPhase,
@@ -51,7 +51,17 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const [addedMinutes, setAddedMinutes] = useState("1");
   const [periodOpen, setPeriodOpen] = useState(false);
 
-  const model = useMemo(() => (state ? toCardModel(state) : null), [state]);
+  // The clock is the server's reading plus the time since that reading was received: no API call per second.
+  const receivedAt = useMemo(() => Date.now(), [state]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const running = state?.clockRunning ?? false;
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+  const liveExtra = Math.max(0, Math.floor((nowMs - receivedAt) / 1000));
+  const model = useMemo(() => (state ? toCardModel(state, liveExtra) : null), [state, liveExtra]);
 
   if (!state || !model) {
     return (
@@ -119,6 +129,8 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
     );
   };
 
+  // Ordinary viewers get no Board surface; the server decides who may see the Board (organizer, active or pending official).
+  if (!canControl && !isOrganizer && !isPending) return null;
   return (
     <section className="referee-board-panel" aria-label="Referee Board">
       <RefereeActivationCard
@@ -465,9 +477,10 @@ function eventPayload(
   return { kind: input.kind, side, playerUserId: input.playerUserId };
 }
 
-function toCardModel(state: OfficiatingState) {
-  const clockMinutes = Math.floor(state.clockSeconds / 60);
-  const clockSeconds = String(state.clockSeconds % 60).padStart(2, "0");
+function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
+  const clockTotal = state.clockSeconds + (state.clockRunning ? liveExtraSeconds : 0);
+  const clockMinutes = Math.floor(clockTotal / 60);
+  const clockSeconds = String(clockTotal % 60).padStart(2, "0");
   const scheduled = state.fixture.scheduledAt ? new Date(state.fixture.scheduledAt) : null;
   const kickoffLabel = [scheduled?.toLocaleString(), state.fixture.venueLabel]
     .filter(Boolean)
