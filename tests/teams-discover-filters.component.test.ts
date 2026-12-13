@@ -29,6 +29,7 @@ test("Discover filters collapse into one compact toggle that keeps the Search, C
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const rtl = await import("@testing-library/react");
+  const { MemoryRouter } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
   const { TeamsPage } = await import("../packages/frontend/src/teams/TeamsPage.js");
 
@@ -46,7 +47,11 @@ test("Discover filters collapse into one compact toggle that keeps the Search, C
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(TeamsPage),
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/teams"] },
+        React.createElement(TeamsPage),
+      ),
     ),
   );
   const toggle = await view.findByRole("button", { name: /Search & filters/ });
