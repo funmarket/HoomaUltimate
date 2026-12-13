@@ -13,13 +13,15 @@ import {
 } from "../referee/RefereeRoomCard";
 import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
-import { useRefereeBoard } from "./use-referee-board";
+import { useRefereeBoard, type BoardCommandOutcome } from "./use-referee-board";
 import "./referee-board-panel.css";
 
 export interface RefereeBoardPanelProps {
   readonly api: RefereeBoardApi;
   readonly tournamentId: string;
   readonly matchId: string;
+  /** Identifies the signed-in viewer; a change discards every pending selection and command key. */
+  readonly scopeKey?: string;
 }
 
 const MATCH_STATE: Record<OfficiatingPhase, RefereeMatchState> = {
@@ -41,8 +43,14 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
-export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPanelProps) {
-  const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId);
+export function RefereeBoardPanel({
+  api,
+  tournamentId,
+  matchId,
+  scopeKey = "",
+}: RefereeBoardPanelProps) {
+  const contextKey = `${scopeKey}|${tournamentId}|${matchId}`;
+  const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId, scopeKey);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [outgoing, setOutgoing] = useState<string | null>(null);
@@ -50,8 +58,19 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const [addedOpen, setAddedOpen] = useState(false);
   const [addedMinutes, setAddedMinutes] = useState("1");
   const [periodOpen, setPeriodOpen] = useState(false);
-  // The pending event whose command key is reused until the server confirms it.
-  const pendingEvent = useRef<{ key: string; signature: string } | null>(null);
+  // The pending event whose command key is reused until the server confirms or refuses it. It belongs to one context.
+  const pendingEvent = useRef<{ context: string; key: string; signature: string } | null>(null);
+
+  // A different fixture or viewer discards every selection, sheet and pending command key from the previous context.
+  useEffect(() => {
+    pendingEvent.current = null;
+    setSheet(null);
+    setSheetSide("HOME");
+    setOutgoing(null);
+    setCardKind("YELLOW");
+    setAddedOpen(false);
+    setPeriodOpen(false);
+  }, [contextKey]);
 
   // The clock is the server's reading plus the time since that reading was received: no API call per second.
   const receivedAt = useMemo(() => Date.now(), [state]);
@@ -90,10 +109,13 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const isOrganizer = state.viewer.canManage;
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
 
-  const commandRevision = state.revision;
-  const run = (command: (revision: number) => Promise<OfficiatingState>, done?: () => void) =>
-    act(async () => {
-      const next = await command(commandRevision);
+  // Every command is based on the revision of the state it is applied to, not on the render that created it.
+  const run = (
+    command: (revision: number) => Promise<OfficiatingState>,
+    done?: () => void,
+  ): Promise<BoardCommandOutcome> =>
+    act(async (current) => {
+      const next = await command(current.revision);
       done?.();
       return next;
     });
@@ -118,9 +140,9 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
       input.incomingUserId ?? null,
     ]);
     const pending = pendingEvent.current;
-    const commandKey =
-      pending && pending.signature === signature ? pending.key : `ref-${crypto.randomUUID()}`;
-    pendingEvent.current = { key: commandKey, signature };
+    const reusable = pending && pending.context === contextKey && pending.signature === signature;
+    const commandKey = reusable ? pending.key : `ref-${crypto.randomUUID()}`;
+    pendingEvent.current = { context: contextKey, key: commandKey, signature };
     return run(
       (expectedRevision) =>
         api.recordEvent(tournamentId, matchId, {
@@ -133,7 +155,11 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
         setSheet(null);
         setOutgoing(null);
       },
-    );
+    ).then((outcome) => {
+      // A refusal releases the key, so the next action is a new event. An unknown outcome keeps the key for the retry.
+      if (outcome === "refused") pendingEvent.current = null;
+      return outcome;
+    });
   };
 
   // Ordinary viewers get no Board surface; the server decides who may see the Board (organizer, active or pending official).

@@ -4,41 +4,76 @@ import { HoomaApiError } from "../http";
 import type { RefereeBoardApi } from "./api";
 
 /**
- * The Board's server state for one fixture. Each command sends the revision it was based on; a revision conflict or
- * any other refusal is shown as the server's own message, and the state is re-read so the screen never guesses.
+ * How a command ended. `refused` means the server answered and recorded nothing, so the caller may release its
+ * command key. `ambiguous` means no answer was received (network loss, timeout): the outcome is unknown, so the caller
+ * must keep its command key and retry with it; the server returns the stored event for an identical retry.
  */
-export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matchId: string) {
+export type BoardCommandOutcome = "applied" | "refused" | "ambiguous" | "stale";
+
+/**
+ * The Board's server state for one fixture and one viewer scope. Responses are applied only while they still belong
+ * to the current fixture and scope, and never replace a newer revision with an older one.
+ */
+export function useRefereeBoard(
+  api: RefereeBoardApi,
+  tournamentId: string,
+  matchId: string,
+  scopeKey: string,
+) {
+  const contextKey = `${scopeKey}|${tournamentId}|${matchId}`;
   const [state, setState] = useState<OfficiatingState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // The context the hook currently serves. Late responses from another context are dropped by comparing this.
+  const contextRef = useRef(contextKey);
+  const stateRef = useRef<OfficiatingState | null>(null);
   const requestId = useRef(0);
-  // A synchronous guard: two clicks before a re-render must not start two commands.
   const inFlight = useRef(false);
+
+  // Applies a server state only to the current context and never over a newer revision.
+  const apply = useCallback((next: OfficiatingState, forContext: string) => {
+    if (contextRef.current !== forContext) return false;
+    const current = stateRef.current;
+    if (current && current.revision > next.revision) return false;
+    stateRef.current = next;
+    setState(next);
+    return true;
+  }, []);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const forContext = contextRef.current;
       const id = ++requestId.current;
       try {
         const next = await api.state(tournamentId, matchId, signal);
-        if (id === requestId.current) setState(next);
+        if (id !== requestId.current) return;
+        if (apply(next, forContext)) setError("");
       } catch (cause) {
-        if (signal?.aborted) return;
+        if (signal?.aborted || contextRef.current !== forContext) return;
         if (id === requestId.current) setError(messageOf(cause));
       }
     },
-    [api, tournamentId, matchId],
+    [api, tournamentId, matchId, apply],
   );
 
   useEffect(() => {
-    // A new fixture or account must never show the previous Board's state while its own state loads.
+    // A new fixture or viewer scope never shows the previous state, error or in-flight lock.
+    contextRef.current = contextKey;
+    stateRef.current = null;
+    inFlight.current = false;
     setState(null);
     setError("");
+    setBusy(false);
     const controller = new AbortController();
     void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+    return () => {
+      controller.abort();
+      requestId.current++;
+    };
+  }, [contextKey, load]);
 
-  // Resume and reconnection re-read the persisted state once. Nothing polls per second.
+  // Resume and reconnection re-read the persisted state once. A successful read clears an earlier connection error.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") void load();
@@ -52,24 +87,37 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     };
   }, [load]);
 
-  /** Runs one command at a time; a refused command keeps the last good state and shows the refusal. */
+  /** Runs one command at a time against the state it was based on. */
   const act = useCallback(
-    async (command: (current: OfficiatingState) => Promise<OfficiatingState>) => {
-      if (!state || inFlight.current) return;
+    async (
+      command: (current: OfficiatingState) => Promise<OfficiatingState>,
+    ): Promise<BoardCommandOutcome> => {
+      const current = stateRef.current;
+      if (!current || inFlight.current) return "stale";
+      const forContext = contextRef.current;
       inFlight.current = true;
       setBusy(true);
       setError("");
       try {
-        setState(await command(state));
+        const next = await command(current);
+        if (contextRef.current !== forContext) return "stale";
+        apply(next, forContext);
+        return "applied";
       } catch (cause) {
+        if (contextRef.current !== forContext) return "stale";
+        const refused = cause instanceof HoomaApiError;
         setError(messageOf(cause));
+        // Re-read the persisted state so the screen shows what the server actually holds.
         await load();
+        return refused ? "refused" : "ambiguous";
       } finally {
-        inFlight.current = false;
-        setBusy(false);
+        if (contextRef.current === forContext) {
+          inFlight.current = false;
+          setBusy(false);
+        }
       }
     },
-    [state, load],
+    [apply, load],
   );
 
   return { state, error, busy, act, reload: () => load() };
