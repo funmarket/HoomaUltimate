@@ -121,7 +121,8 @@
 
 .referee-room__name {
   font-family: var(--referee-display);
-  font-size: var(--hooma-ui-readable-min);
+  font-size: 1.125rem; /* Plan B role: Team name 18-22px, weight 700 */
+  line-height: 1.25;
   font-weight: 700;
   overflow-wrap: anywhere;
   color: var(--hooma-palette-text);
@@ -133,8 +134,9 @@
 
 .referee-room__clock {
   font-family: var(--referee-display);
-  font-size: var(--hooma-ui-card-title);
-  font-weight: 800;
+  font-size: 1.25rem; /* Plan B role: match clock 20-24px, weight 700 */
+  line-height: 1.3;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--hooma-palette-accent);
 }
@@ -282,8 +284,9 @@
 }
 
 .referee-room__row {
-  border-color: var(--referee-line);
-  background: var(--hooma-ui-surface);
+  border-color: transparent; /* lightweight secondary row: no outline, 48px target kept */
+  background: transparent;
+  box-shadow: none;
   font-family: var(--referee-display);
   font-size: var(--hooma-ui-card-title);
   gap: 10px;
