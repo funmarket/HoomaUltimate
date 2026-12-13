@@ -255,6 +255,14 @@ export class RefereeBoardService {
     input: OfficiatingPeriod,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    // A fixture cannot kick off unless the official result path is open: kickoff would refuse manual results with
+    // no route to an official one. Refused before any write, so the Board stays READY and can still be turned off.
+    if (input.command === "KICKOFF" && !this.confirmation.enabled) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Tracked officiating cannot kick off until official result confirmation is enabled",
+      );
+    }
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);

@@ -846,6 +846,63 @@ test("With official confirmation off, tracked activation is refused and the manu
   }
 });
 
+test("Flag off after tracked activation: kickoff is refused, the Board stays READY, and turning it off reopens the result path", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    // Tracked mode is set up while confirmation is on, then the flag is off for the same deployment.
+    const on = f.board();
+    let state = await on.setActivation(f.organizer.id, t, m, {
+      enabled: true,
+      expectedRevision: 0,
+    });
+    state = await on.appoint(f.organizer.id, t, m, {
+      mode: "APPOINT",
+      officialUserId: f.official.id,
+      expectedRevision: state.revision,
+    });
+    state = await on.respond(f.official.id, t, m, {
+      decision: "ACCEPT",
+      expectedRevision: state.revision,
+    });
+    await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
+      starterUserIds: [f.players.home1.id],
+      benchUserIds: [],
+    });
+    await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
+      starterUserIds: [f.players.away1.id],
+      benchUserIds: [],
+    });
+    const off = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    await assert.rejects(
+      off.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
+      { code: "OFFICIATING_CONFIRMATION_NOT_ENABLED" },
+    );
+    const unchanged = await off.state(f.organizer.id, t, m);
+    assert.equal(unchanged.phase, "READY");
+    assert.equal(unchanged.enabled, true);
+    assert.equal(unchanged.revision, state.revision);
+    // The organizer can still turn tracked mode off; the result path is then open again.
+    const released = await off.setActivation(f.organizer.id, t, m, {
+      enabled: false,
+      expectedRevision: state.revision,
+    });
+    assert.equal(released.enabled, false);
+    const recorded = await f.tournaments.recordResult(f.organizer.id, t, m, {
+      homeScore: 2,
+      awayScore: 1,
+    });
+    assert.equal(recorded.homeScore, 2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
 async function reachFullTime(f: Awaited<ReturnType<typeof setup>>) {
   const t = f.tournament.id;
   const m = f.match.id;
