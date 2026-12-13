@@ -68,6 +68,8 @@ import {
   TeamGamePage,
   TeamLineupPage,
   TeamsPage,
+  TournamentDetailPage,
+  TournamentsPage,
   useHoomaFrontend,
   WatchPage,
 } from "@hooma/frontend";
@@ -173,6 +175,11 @@ function DonationDetailRoute() {
 function TeamDetailRoute() {
   const { teamId } = useParams();
   return <TeamDetailPage teamId={requiredParam("teamId", teamId)} />;
+}
+
+function TournamentDetailRoute() {
+  const { tournamentId } = useParams();
+  return <TournamentDetailPage tournamentId={requiredParam("tournamentId", tournamentId)} />;
 }
 
 function TeamEditRoute() {
@@ -450,6 +457,8 @@ function HoomaRoutes() {
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />
+              <Route path="/tournaments" element={<TournamentsPage />} />
+              <Route path="/tournaments/:tournamentId" element={<TournamentDetailRoute />} />
               <Route path="/gamers" element={<GamersPage />} />
               <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
               <Route path="*" element={<NotFoundPage />} />

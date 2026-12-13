@@ -19,8 +19,13 @@ export interface TeamMatchCardProps {
   readonly eyebrow?: string;
   readonly statusLabel: string;
   readonly statusTone?: "accent" | "gold" | "neutral";
-  readonly home: TeamMatchCardSide;
-  readonly away: TeamMatchCardSide;
+  /** A side that is not decided yet (a later bracket slot, a bye) is `null`: no crest or name is invented. */
+  readonly home: TeamMatchCardSide | null;
+  readonly away: TeamMatchCardSide | null;
+  /** Text for a `null` side, e.g. "To be decided" or "Bye". */
+  readonly openLabel?: string;
+  /** Replaces "VS" between the crests, e.g. the score of a played match. */
+  readonly centerLabel?: string;
   readonly dateLabel: string;
   readonly formatLabel?: string | null;
   readonly venue?: string | null;
@@ -31,7 +36,23 @@ export interface TeamMatchCardProps {
   readonly children?: ReactNode;
 }
 
-function Side({ team }: { readonly team: TeamMatchCardSide }) {
+function Side({
+  team,
+  openLabel,
+}: {
+  readonly team: TeamMatchCardSide | null;
+  readonly openLabel: string;
+}) {
+  if (!team) {
+    return (
+      <div className="team-match-card__side team-match-card__side--open">
+        <span className="team-media-badge team-match-card__open-crest" aria-hidden="true">
+          ?
+        </span>
+        <strong>{openLabel}</strong>
+      </div>
+    );
+  }
   // Game cards (gamesPlayed given) keep every row present on both sides so the rows line up.
   const detailed = team.gamesPlayed !== undefined;
   return (
@@ -70,6 +91,8 @@ export function TeamMatchCard({
   statusTone = "neutral",
   home,
   away,
+  openLabel = "To be decided",
+  centerLabel = "VS",
   dateLabel,
   formatLabel,
   venue,
@@ -83,7 +106,7 @@ export function TeamMatchCard({
         <a
           className="team-match-card__link"
           href={href}
-          aria-label={`${home.name} vs ${away.name}`}
+          aria-label={`${home?.name ?? openLabel} vs ${away?.name ?? openLabel}`}
         />
       ) : null}
       <div className="team-match-card__top">
@@ -93,9 +116,9 @@ export function TeamMatchCard({
         </span>
       </div>
       <div className="team-match-card__teams">
-        <Side team={home} />
-        <span className="team-match-card__vs">VS</span>
-        <Side team={away} />
+        <Side team={home} openLabel={openLabel} />
+        <span className="team-match-card__vs">{centerLabel}</span>
+        <Side team={away} openLabel={openLabel} />
       </div>
       <ul className="team-match-card__meta">
         <li>
