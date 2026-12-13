@@ -48,9 +48,22 @@ export interface NewEvent {
   readonly recordedAt: Date;
 }
 
+/** One frozen lineup row, written by Tournament. Officiating reads it and never writes it. */
+export interface LineupRow {
+  readonly userId: string;
+  readonly entryId: string;
+  readonly role: "STARTER" | "BENCH";
+}
+
+export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";
+
 export interface FixtureTx {
-  /** Returns the board row for the fixture, creating it on first use, and holds a row lock until the transaction ends. */
-  lockBoard(tournamentMatchId: string): Promise<BoardRow>;
+  /**
+   * Serialises every command on the fixture: locks the owning Tournament row first (the same lock Tournament's own
+   * result and participant writes take), then the board row, then returns the board read after those locks.
+   */
+  lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
+  frozenLineup(tournamentMatchId: string): Promise<LineupRow[]>;
   saveBoard(
     boardId: string,
     patch: Partial<Omit<BoardRow, "id" | "tournamentMatchId">>,
@@ -75,16 +88,19 @@ export interface FixtureTx {
   findEvent(boardId: string, eventId: string): Promise<EventRow | null>;
   insertEvent(boardId: string, event: NewEvent): Promise<EventRow>;
   listEvents(boardId: string): Promise<EventRow[]>;
-  userExists(userId: string): Promise<boolean>;
+  officialEligibility(userId: string): Promise<OfficialEligibility>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
 
 export interface RefereeBoardStore {
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T>;
   /** Read without locking, for state reads. */
-  readBoard(
-    tournamentMatchId: string,
-  ): Promise<{ board: BoardRow | null; open: AssignmentRow | null; events: EventRow[] }>;
+  readBoard(tournamentMatchId: string): Promise<{
+    board: BoardRow | null;
+    open: AssignmentRow | null;
+    events: EventRow[];
+    lineup: LineupRow[];
+  }>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
 
@@ -99,6 +115,8 @@ export interface RefereeFixture {
   readonly awayName: string | null;
   readonly homeTeamId: string | null;
   readonly awayTeamId: string | null;
+  readonly homeBadgeUrl: string | null;
+  readonly awayBadgeUrl: string | null;
   readonly scheduledAt: Date | null;
   readonly venueLabel: string | null;
   readonly completed: boolean;
@@ -111,9 +129,4 @@ export interface RefereeFixturePort {
     tournamentId: string,
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;
-}
-
-export interface RefereeRosterPort {
-  /** The Team's current active players. Teams owns membership; this is a read-only projection. */
-  activePlayerIds(teamId: string): Promise<ReadonlySet<string>>;
 }

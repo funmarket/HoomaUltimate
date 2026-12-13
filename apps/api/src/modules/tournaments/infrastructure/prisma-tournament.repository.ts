@@ -501,6 +501,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         "TOURNAMENT_NOT_IN_PROGRESS",
       );
       const match = await findMatch(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }
@@ -633,7 +634,69 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "A completed tournament cannot be cancelled",
         );
       }
+      await assertNotOfficiated(tx, tournamentId);
       await tx.tournament.update({ where: { id: tournamentId }, data: { status: "CANCELLED" } });
     });
+  }
+
+  freezeLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
+    frozenByUserId: string,
+  ): Promise<void> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "IN_PROGRESS",
+        "TOURNAMENT_NOT_IN_PROGRESS",
+      );
+      const match = await findMatch(tx, tournamentId, matchId);
+      if (match.homeEntryId !== entryId && match.awayEntryId !== entryId) {
+        throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "That team is not in this match");
+      }
+      if (match.completedAt) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_LOCKED",
+          "A completed match has no lineup to freeze",
+        );
+      }
+      if ((await tx.tournamentMatchLineup.count({ where: { matchId, entryId } })) > 0) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_FROZEN",
+          "This side's lineup is already frozen",
+        );
+      }
+      await tx.tournamentMatchLineup.createMany({
+        data: players.map((player) => ({
+          matchId,
+          entryId,
+          userId: player.userId,
+          role: player.role,
+          frozenByUserId,
+        })),
+      });
+    });
+  }
+}
+
+/** Manual result writes and cancellation stop at a fixture the Referee Board is officiating. The check runs under the tournament lock. */
+async function assertNotOfficiated(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  matchId?: string,
+): Promise<void> {
+  const officiated = await tx.officiatingMatch.count({
+    where: {
+      enabled: true,
+      match: { tournamentId, ...(matchId ? { id: matchId } : {}) },
+    },
+  });
+  if (officiated > 0) {
+    throw new TournamentError(
+      "TOURNAMENT_FIXTURE_OFFICIATED",
+      "This fixture is officiated on the Referee Board; its result is not recorded manually",
+    );
   }
 }

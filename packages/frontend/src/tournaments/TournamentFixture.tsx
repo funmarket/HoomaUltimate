@@ -7,6 +7,8 @@ import type {
 } from "@hooma/contracts/tournaments";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { formatKickoff, roundLabel } from "./tournament-format";
+import { RefereeBoardPanel } from "../officiating/RefereeBoardPanel";
+import type { RefereeBoardApi } from "../officiating/api";
 
 type Tool = "fixture" | "result" | "history" | null;
 type Scores = [number, number, number | null, number | null];
@@ -233,6 +235,7 @@ export function TournamentFixture({
   loadHistory,
   onSchedule,
   onResult,
+  referee,
 }: {
   match: TournamentMatch;
   tournament: TournamentDetail;
@@ -246,6 +249,8 @@ export function TournamentFixture({
   onSchedule: (localTime: string, venue: string) => Promise<boolean>;
   /** A null reason records a first result; a reason corrects the recorded one. */
   onResult: (scores: Scores, reason: string | null) => Promise<boolean>;
+  /** The Referee Board client; the Board shows for a running fixture whose two sides are decided. */
+  referee?: RefereeBoardApi | undefined;
 }) {
   const [tool, setTool] = useState<Tool>(null);
   const side = (entryId: string | null): Side => {
@@ -371,6 +376,9 @@ export function TournamentFixture({
           timeZone={tournament.timezone}
           load={loadHistory}
         />
+      ) : null}
+      {referee && tournament.status === "IN_PROGRESS" && match.homeEntryId && match.awayEntryId ? (
+        <RefereeBoardPanel api={referee} tournamentId={tournament.id} matchId={match.id} />
       ) : null}
     </TeamMatchCard>
   );

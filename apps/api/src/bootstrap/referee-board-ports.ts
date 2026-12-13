@@ -34,6 +34,8 @@ export function tournamentRefereeFixturePort(tournaments: TournamentService): Re
         awayName: away?.team?.name ?? null,
         homeTeamId: home?.team?.id ?? null,
         awayTeamId: away?.team?.id ?? null,
+        homeBadgeUrl: home?.team?.badgeUrl ?? null,
+        awayBadgeUrl: away?.team?.badgeUrl ?? null,
         scheduledAt: match.scheduledAt ? new Date(match.scheduledAt) : null,
         venueLabel: match.venueLabel,
         completed: match.completedAt !== null,

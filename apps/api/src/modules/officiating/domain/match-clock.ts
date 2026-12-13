@@ -13,7 +13,8 @@ export interface ClockState {
   readonly elapsedBeforePeriodSeconds: number;
   readonly kickedOffAt: Date | null;
   readonly stoppageStartedAt: Date | null;
-  readonly stoppageSeconds: number;
+  readonly firstHalfStoppageSeconds: number;
+  readonly secondHalfStoppageSeconds: number;
   readonly announcedAddedMinutes: number;
   readonly revision: number;
 }
@@ -24,7 +25,8 @@ export const EMPTY_CLOCK: ClockState = {
   elapsedBeforePeriodSeconds: 0,
   kickedOffAt: null,
   stoppageStartedAt: null,
-  stoppageSeconds: 0,
+  firstHalfStoppageSeconds: 0,
+  secondHalfStoppageSeconds: 0,
   announcedAddedMinutes: 0,
   revision: 0,
 };
@@ -144,10 +146,13 @@ export function endStoppage(state: ClockState, now: Date): ClockState {
   if (elapsed === null) {
     throw new OfficiatingError("OFFICIATING_STOPPAGE_CONFLICT", "No stoppage is running");
   }
+  // A stoppage ends inside the period it started in, so its time is booked to that half only.
+  const firstHalf = state.phase === "FIRST_HALF";
   return {
     ...state,
     stoppageStartedAt: null,
-    stoppageSeconds: state.stoppageSeconds + elapsed,
+    firstHalfStoppageSeconds: state.firstHalfStoppageSeconds + (firstHalf ? elapsed : 0),
+    secondHalfStoppageSeconds: state.secondHalfStoppageSeconds + (firstHalf ? 0 : elapsed),
     revision: state.revision + 1,
   };
 }

@@ -128,13 +128,33 @@ export const officiatingViewerRoleSchema = z.enum([
   "VIEWER",
 ]);
 
+export const officiatingLineupPlayerSchema = z.object({
+  userId: z.string(),
+  name: z.string().nullable(),
+  role: z.enum(["STARTER", "BENCH"]),
+  onField: z.boolean(),
+});
+
+export const officiatingSideLineupSchema = z.object({
+  frozen: z.boolean(),
+  players: z.array(officiatingLineupPlayerSchema),
+});
+
 export const officiatingStateSchema = z.object({
   tournamentId: z.string(),
   tournamentMatchId: z.string(),
   tournamentStatus: z.enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
   fixture: z.object({
-    home: z.object({ name: z.string().nullable(), entryId: z.string().nullable() }),
-    away: z.object({ name: z.string().nullable(), entryId: z.string().nullable() }),
+    home: z.object({
+      name: z.string().nullable(),
+      entryId: z.string().nullable(),
+      badgeUrl: z.string().nullable(),
+    }),
+    away: z.object({
+      name: z.string().nullable(),
+      entryId: z.string().nullable(),
+      badgeUrl: z.string().nullable(),
+    }),
     scheduledAt: z.string().datetime().nullable(),
     venueLabel: z.string().nullable(),
     completed: z.boolean(),
@@ -147,11 +167,19 @@ export const officiatingStateSchema = z.object({
   clockRunning: z.boolean(),
   clockAnchorAt: z.string().datetime().nullable(),
   kickedOffAt: z.string().datetime().nullable(),
+  /** The running stoppage stopwatch, or null. It never pauses the match clock. */
   stoppage: z
-    .object({ startedAt: z.string().datetime(), accumulatedSeconds: z.number().int().min(0) })
+    .object({ startedAt: z.string().datetime(), elapsedSeconds: z.number().int().min(0) })
     .nullable(),
+  /** Closed stoppage time per half. The running stoppage is not included until it ends. */
+  stoppageTotals: z.object({
+    firstHalfSeconds: z.number().int().min(0),
+    secondHalfSeconds: z.number().int().min(0),
+  }),
   announcedAddedMinutes: z.number().int().min(0),
   score: z.object({ home: z.number().int().min(0), away: z.number().int().min(0) }),
+  /** Frozen lineup per side, with each player's role and current field state. Empty until Tournament freezes it. */
+  lineup: z.object({ home: officiatingSideLineupSchema, away: officiatingSideLineupSchema }),
   revision: revision,
   assignment: z
     .object({
@@ -178,5 +206,6 @@ export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
 export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
 export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;
 export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
+export type OfficiatingSideLineup = z.infer<typeof officiatingSideLineupSchema>;
 export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
 export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;

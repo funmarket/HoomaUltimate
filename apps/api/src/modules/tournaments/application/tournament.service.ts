@@ -12,6 +12,7 @@ import type {
   TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
+  TournamentLineupFreeze,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import type {
@@ -23,6 +24,8 @@ import type {
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
 export interface TournamentTeams {
   canManageTeamEvents(teamId: string, userId: string): Promise<boolean>;
+  /** The Team's current active player user IDs: the pool a frozen lineup is drawn from. */
+  activeMemberIds(teamId: string): Promise<ReadonlySet<string>>;
   publicIdentities(
     teamIds: readonly string[],
   ): Promise<ReadonlyArray<{ id: string; name: string; badgeUrl: string | null }>>;
@@ -206,6 +209,43 @@ export class TournamentService {
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
     await this.requireTournament(tournamentId);
     return this.repository.resultHistory(tournamentId, matchId);
+  }
+
+  /** A Team manager freezes their side's lineup for one fixture before kickoff. */
+  async freezeLineup(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    input: TournamentLineupFreeze,
+  ): Promise<void> {
+    await this.requireTournament(tournamentId);
+    const entry = await this.repository.findEntry(tournamentId, entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a manager of this Team can freeze its lineup",
+      );
+    }
+    const members = await this.teams.activeMemberIds(entry.teamId);
+    const everyone = [...input.starterUserIds, ...input.benchUserIds];
+    if (everyone.some((id) => !members.has(id))) {
+      throw new TournamentError(
+        "TOURNAMENT_LINEUP_INVALID",
+        "Every lineup player must be an active member of this Team",
+      );
+    }
+    await this.repository.freezeLineup(
+      tournamentId,
+      matchId,
+      entryId,
+      [
+        ...input.starterUserIds.map((userId) => ({ userId, role: "STARTER" as const })),
+        ...input.benchUserIds.map((userId) => ({ userId, role: "BENCH" as const })),
+      ],
+      userId,
+    );
   }
 
   async cancel(userId: string, tournamentId: string): Promise<void> {

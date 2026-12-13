@@ -445,6 +445,8 @@ model User {
   teamCapabilityGrants          TeamCapabilityGrant[]          @relation("CapabilityRecipient")
   teamCapabilityGrantsGiven     TeamCapabilityGrant[]          @relation("CapabilityGrantor")
   teamLineupsCreated            TeamLineup[]                   @relation("LineupCreator")
+  tournamentLineupPlayers             TournamentMatchLineup[]        @relation("TournamentLineupPlayer")
+  tournamentLineupFrozen              TournamentMatchLineup[]        @relation("TournamentLineupFreezer")
   teamGameParticipations        TeamGameParticipant[]          @relation("TeamGameParticipantUser")
   teamGameCheckIns              TeamGameCheckIn[]              @relation("TeamGameCheckInUser")
   teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")

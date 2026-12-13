@@ -3,8 +3,8 @@ import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
-import { PrismaRefereeRosterReader } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-roster.reader.js";
 import { tournamentRefereeFixturePort } from "../apps/api/src/bootstrap/referee-board-ports.js";
+import { tournamentTeamsPort } from "../apps/api/src/bootstrap/tournament-teams.js";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
 import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
 
@@ -62,13 +62,19 @@ async function setup() {
     [home!.id, homeManager.id],
     [away!.id, awayManager.id],
   ]);
-  const tournaments = new TournamentService(new PrismaTournamentRepository(db), {
-    canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
-    publicIdentities: async (teamIds) =>
-      [teams.home, teams.away]
-        .filter((team) => teamIds.includes(team.id))
-        .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
-  });
+  const tournaments = new TournamentService(
+    new PrismaTournamentRepository(db),
+    tournamentTeamsPort(
+      {
+        canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
+        publicIdentities: async (teamIds) =>
+          [teams.home, teams.away]
+            .filter((team) => teamIds.includes(team.id))
+            .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
+      },
+      db,
+    ),
+  );
   const tournament = await tournaments.create(organizer.id, {
     name: `Referee cup ${suffix}`,
     format: "FIVE_V_FIVE",
@@ -90,7 +96,6 @@ async function setup() {
     new RefereeBoardService(
       new PrismaRefereeBoardStore(db),
       tournamentRefereeFixturePort(tournaments),
-      new PrismaRefereeRosterReader(db),
       now,
     );
   return {
@@ -100,11 +105,15 @@ async function setup() {
     organizer,
     official,
     outsider,
+    homeManager,
+    awayManager,
     players,
     teams,
     clock,
     board,
     async cleanup() {
+      // Lineup rows reference entries with RESTRICT, so they are removed before the tournament.
+      await db.tournamentMatchLineup.deleteMany({ where: { matchId: match.id } });
       await db.tournament.delete({ where: { id: tournament.id } }).catch(() => undefined);
       await db.teamPlayer.deleteMany({ where: { teamId: { in: [teams.home.id, teams.away.id] } } });
       await db.team.deleteMany({ where: { id: { in: [teams.home.id, teams.away.id] } } });
@@ -126,11 +135,13 @@ async function setup() {
   };
 }
 
-test("Referee Board journey: appointment, kickoff, clock, stoppage, events, periods, no Tournament write", async () => {
+test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, events, periods, no Tournament write", async () => {
   const f = await setup();
   try {
     const t = f.tournament.id;
     const m = f.match.id;
+    const homeEntry = f.match.homeEntryId!;
+    const awayEntry = f.match.awayEntryId!;
     const service = f.board();
 
     // Optional referee mode is off until the organizer turns it on; appointments are refused while off.
@@ -148,9 +159,7 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
     // Only the organizer may switch it on.
     await assert.rejects(
       service.setActivation(f.outsider.id, t, m, { enabled: true, expectedRevision: 0 }),
-      {
-        code: "OFFICIATING_FORBIDDEN",
-      },
+      { code: "OFFICIATING_FORBIDDEN" },
     );
     state = await service.setActivation(f.organizer.id, t, m, {
       enabled: true,
@@ -158,6 +167,16 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
     });
     assert.equal(state.enabled, true);
     assert.equal(state.revision, 1);
+
+    // Once officiated, the manual result and cancellation paths refuse the fixture (one authority at a time).
+    await assert.rejects(
+      f.tournaments.recordResult(f.organizer.id, t, m, { homeScore: 3, awayScore: 0 }),
+      { code: "TOURNAMENT_FIXTURE_OFFICIATED" },
+    );
+    await assert.rejects(f.tournaments.cancel(f.organizer.id, t), {
+      code: "TOURNAMENT_FIXTURE_OFFICIATED",
+    });
+    assert.equal((await db.tournament.findUnique({ where: { id: t } }))?.status, "IN_PROGRESS");
 
     // A stale expected revision is refused, not silently applied.
     await assert.rejects(
@@ -176,19 +195,13 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       expectedRevision: 1,
     });
     assert.equal(state.assignment?.status, "PENDING");
-    assert.equal(
-      state.assignment?.officialName,
-      "Amine B.",
-      "the canonical presentation name, nothing private",
-    );
+    assert.equal(state.assignment?.officialName, "Amine B.", "the canonical presentation name");
     const pendingView = await service.state(f.official.id, t, m);
     assert.equal(pendingView.viewer.role, "PENDING_OFFICIAL");
     assert.equal(pendingView.viewer.canControl, false);
     await assert.rejects(
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 2 }),
-      {
-        code: "OFFICIATING_FORBIDDEN",
-      },
+      { code: "OFFICIATING_FORBIDDEN" },
       "a pending appointment never grants control",
     );
 
@@ -208,10 +221,55 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       { code: "OFFICIATING_ASSIGNMENT_CONFLICT" },
     );
 
+    // Kickoff needs a frozen lineup for each side. Without one it is refused, and the board does not move.
+    await assert.rejects(
+      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 }),
+      { code: "OFFICIATING_NOT_READY" },
+    );
+    assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
+
+    // Lineups are frozen by Tournament, per side, by that Team's manager, from active members only.
+    await assert.rejects(
+      f.tournaments.freezeLineup(f.outsider.id, t, m, homeEntry, {
+        starterUserIds: [f.players.home1.id],
+        benchUserIds: [],
+      }),
+      { code: "TOURNAMENT_TEAM_MANAGER_REQUIRED" },
+    );
+    await assert.rejects(
+      f.tournaments.freezeLineup(f.homeManager.id, t, m, homeEntry, {
+        starterUserIds: [f.players.home1.id],
+        benchUserIds: [f.players.benchOutsider.id],
+      }),
+      { code: "TOURNAMENT_LINEUP_INVALID" },
+      "a player outside the Team cannot be frozen into its lineup",
+    );
+    await f.tournaments.freezeLineup(f.homeManager.id, t, m, homeEntry, {
+      starterUserIds: [f.players.home1.id],
+      benchUserIds: [f.players.home2.id],
+    });
+    await f.tournaments.freezeLineup(f.awayManager.id, t, m, awayEntry, {
+      starterUserIds: [f.players.away1.id],
+      benchUserIds: [],
+    });
+    await assert.rejects(
+      f.tournaments.freezeLineup(f.homeManager.id, t, m, homeEntry, {
+        starterUserIds: [f.players.home1.id],
+        benchUserIds: [],
+      }),
+      { code: "TOURNAMENT_LINEUP_FROZEN" },
+      "a frozen lineup is never rewritten",
+    );
+
     // Kickoff is an explicit command. Nothing starts on its own.
     state = await service.state(f.official.id, t, m);
     assert.equal(state.phase, "READY");
     assert.equal(state.clockSeconds, 0);
+    assert.equal(state.lineup.home.frozen, true);
+    assert.equal(
+      state.lineup.home.players.find((p) => p.userId === f.players.home1.id)?.onField,
+      true,
+    );
     f.clock.advance(3600);
     assert.equal(
       (await service.state(f.official.id, t, m)).phase,
@@ -224,9 +282,7 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
     assert.equal(state.clockRunning, true);
     await assert.rejects(
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
-      {
-        code: "OFFICIATING_INVALID_TRANSITION",
-      },
+      { code: "OFFICIATING_INVALID_TRANSITION" },
     );
 
     // The authoritative anchor: 90 seconds later the clock reads 90, and a fresh service (a reload) agrees.
@@ -238,7 +294,7 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       "reload recovers the same clock",
     );
 
-    // Stoppage stopwatch: the match clock keeps running during the stoppage.
+    // Stoppage stopwatch: the match clock keeps running; the closed stoppage is booked to the first half.
     state = await service.stoppage(f.official.id, t, m, {
       command: "START",
       expectedRevision: state.revision,
@@ -247,20 +303,19 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
     f.clock.advance(40);
     state = await service.state(f.official.id, t, m);
     assert.equal(state.clockSeconds, 130, "the running clock is not paused by the stoppage");
-    assert.equal(state.stoppage?.accumulatedSeconds, 40);
+    assert.equal(state.stoppage?.elapsedSeconds, 40);
     await assert.rejects(
       service.stoppage(f.official.id, t, m, { command: "START", expectedRevision: state.revision }),
-      {
-        code: "OFFICIATING_STOPPAGE_CONFLICT",
-      },
+      { code: "OFFICIATING_STOPPAGE_CONFLICT" },
     );
     state = await service.stoppage(f.official.id, t, m, {
       command: "END",
       expectedRevision: state.revision,
     });
     assert.equal(state.stoppage, null);
+    assert.deepEqual(state.stoppageTotals, { firstHalfSeconds: 40, secondHalfSeconds: 0 });
 
-    // Goal: persisted once; a retry with the same command key returns the stored event, not a duplicate.
+    // Goal: recorded once. A retry of the same command returns the stored event, not a duplicate.
     const goal = {
       kind: "GOAL" as const,
       commandKey: "goal-home-000001",
@@ -282,7 +337,21 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       "no player name without a presentation row",
     );
 
-    // A player outside the side's active roster is refused.
+    // Command identity: a reused key with different content is a conflict; a retry from anyone else is refused.
+    await assert.rejects(
+      service.recordEvent(f.official.id, t, m, {
+        ...goal,
+        side: "AWAY",
+        playerUserId: f.players.away1.id,
+      }),
+      { code: "OFFICIATING_COMMAND_CONFLICT" },
+    );
+    await assert.rejects(
+      service.recordEvent(f.outsider.id, t, m, { ...goal, expectedRevision: 0 }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+
+    // Eligibility is the frozen lineup: a player not frozen for that side is refused.
     await assert.rejects(
       service.recordEvent(f.official.id, t, m, {
         kind: "FOUL",
@@ -294,7 +363,7 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       { code: "OFFICIATING_PARTICIPANT_INVALID" },
     );
 
-    // A foul, then one card linked to it: the foul counts once.
+    // A foul, then one card linked to it: the card must name the same side and player as the foul.
     state = await service.recordEvent(f.official.id, t, m, {
       kind: "FOUL",
       commandKey: "foul-away-000001",
@@ -303,6 +372,19 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       expectedRevision: retried.revision,
     });
     const foul = state.timeline.find((event) => event.kind === "FOUL")!;
+    await assert.rejects(
+      service.recordEvent(f.official.id, t, m, {
+        kind: "CARD",
+        commandKey: "card-away-000009",
+        side: "AWAY",
+        cardKind: "YELLOW",
+        playerUserId: null,
+        foulEventId: foul.id,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_CARD_LINK_INVALID" },
+      "a card cannot link to a foul against a different player",
+    );
     state = await service.recordEvent(f.official.id, t, m, {
       kind: "CARD",
       commandKey: "card-away-000001",
@@ -327,7 +409,7 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       "one foul carries one card",
     );
 
-    // Substitution: both players must be on the side's active roster; the outgoing and incoming must differ.
+    // Substitution: the player coming off must be on the pitch and the one coming on a frozen substitute.
     state = await service.recordEvent(f.official.id, t, m, {
       kind: "SUB",
       commandKey: "sub-home-000001",
@@ -336,11 +418,25 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       incomingUserId: f.players.home2.id,
       expectedRevision: state.revision,
     });
-    assert.equal(state.timeline.find((event) => event.kind === "SUB")?.incomingName, null);
+    const homePlayers = state.lineup.home.players;
+    assert.equal(homePlayers.find((p) => p.userId === f.players.home1.id)?.onField, false);
+    assert.equal(homePlayers.find((p) => p.userId === f.players.home2.id)?.onField, true);
     await assert.rejects(
       service.recordEvent(f.official.id, t, m, {
         kind: "SUB",
         commandKey: "sub-home-000002",
+        side: "HOME",
+        playerUserId: f.players.home1.id,
+        incomingUserId: f.players.home2.id,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_SUBSTITUTION_INVALID" },
+      "the player already substituted off is not on the pitch",
+    );
+    await assert.rejects(
+      service.recordEvent(f.official.id, t, m, {
+        kind: "SUB",
+        commandKey: "sub-home-000003",
         side: "HOME",
         playerUserId: f.players.home2.id,
         incomingUserId: f.players.benchOutsider.id,
@@ -349,7 +445,16 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
       { code: "OFFICIATING_PARTICIPANT_INVALID" },
     );
 
-    // Provisional score comes from goals only: 1-0 here, and nothing has been written to the fixture yet.
+    // Read-back by role: a plain viewer sees the score, goals and substitutions, never the assignment or
+    // disciplinary facts (fouls and cards).
+    const viewer = await service.state(f.outsider.id, t, m);
+    assert.equal(viewer.viewer.role, "VIEWER");
+    assert.equal(viewer.assignment, null, "no assignment identity for a viewer");
+    assert.deepEqual(viewer.score, { home: 1, away: 0 });
+    assert.ok(viewer.timeline.every((event) => event.kind === "GOAL" || event.kind === "SUB"));
+    assert.ok(viewer.timeline.every((event) => event.foulEventId === null));
+
+    // Provisional score comes from goals only; nothing has been written to the fixture row.
     assert.deepEqual(state.score, { home: 1, away: 0 });
     const fixtureRow = await db.tournamentMatch.findUnique({ where: { id: m } });
     assert.equal(
@@ -391,6 +496,19 @@ test("Referee Board journey: appointment, kickoff, clock, stoppage, events, peri
     f.clock.advance(600);
     state = await service.state(f.official.id, t, m);
     assert.equal(state.phase, "SECOND_HALF", "time passing does not finish the match");
+
+    // A second-half stoppage is booked to the second half; the first-half total is unchanged.
+    state = await service.stoppage(f.official.id, t, m, {
+      command: "START",
+      expectedRevision: state.revision,
+    });
+    f.clock.advance(30);
+    state = await service.stoppage(f.official.id, t, m, {
+      command: "END",
+      expectedRevision: state.revision,
+    });
+    assert.deepEqual(state.stoppageTotals, { firstHalfSeconds: 40, secondHalfSeconds: 30 });
+
     state = await service.period(f.official.id, t, m, {
       command: "FULL_TIME",
       expectedRevision: state.revision,
@@ -432,6 +550,51 @@ test("Referee Board off keeps the manual result path; appointments stay refused"
     assert.equal(state.enabled, false);
     assert.equal(state.phase, "READY");
     assert.equal(state.score.home, 0, "no provisional score is invented when the Board is off");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Concurrent commands on one revision: exactly one is recorded, the other is a revision conflict", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = f.board();
+    await service.setActivation(f.organizer.id, t, m, { enabled: true, expectedRevision: 0 });
+    // The organizer officiates their own game: SELF is active at once, with no acceptance step.
+    await service.appoint(f.organizer.id, t, m, { mode: "SELF", expectedRevision: 1 });
+    await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
+      starterUserIds: [f.players.home1.id],
+      benchUserIds: [],
+    });
+    await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
+      starterUserIds: [f.players.away1.id],
+      benchUserIds: [],
+    });
+    const kicked = await service.period(f.organizer.id, t, m, {
+      command: "KICKOFF",
+      expectedRevision: 2,
+    });
+
+    const race = (key: string) =>
+      service.recordEvent(f.organizer.id, t, m, {
+        kind: "GOAL",
+        commandKey: key,
+        side: "HOME",
+        playerUserId: f.players.home1.id,
+        expectedRevision: kicked.revision,
+      });
+    const results = await Promise.allSettled([race("race-goal-000001"), race("race-goal-000002")]);
+    const won = results.filter((r) => r.status === "fulfilled");
+    const lost = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    assert.equal(won.length, 1, "exactly one command wins the revision");
+    assert.equal((lost[0]!.reason as { code?: string }).code, "OFFICIATING_REVISION_CONFLICT");
+
+    const stored = await db.officiatingEvent.count({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+    });
+    assert.equal(stored, 1, "the losing command left no event behind");
   } finally {
     await f.cleanup();
   }

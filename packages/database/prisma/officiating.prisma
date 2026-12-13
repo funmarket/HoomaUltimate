@@ -46,7 +46,9 @@ model OfficiatingMatch {
   kickedOffAt         DateTime?
   // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
   stoppageStartedAt   DateTime?
-  stoppageSeconds     Int                @default(0)
+  // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.
+  firstHalfStoppageSeconds  Int           @default(0)
+  secondHalfStoppageSeconds Int           @default(0)
   // Minimum added time the official announced for the current half, in whole minutes.
   announcedAddedMinutes Int              @default(0)
   // Incremented by every accepted command; commands carry the revision they were based on.

@@ -21,7 +21,8 @@ type BoardRecord = {
   elapsedBeforePeriodSeconds: number;
   kickedOffAt: Date | null;
   stoppageStartedAt: Date | null;
-  stoppageSeconds: number;
+  firstHalfStoppageSeconds: number;
+  secondHalfStoppageSeconds: number;
   announcedAddedMinutes: number;
   revision: number;
 };
@@ -60,7 +61,8 @@ function toBoard(record: BoardRecord): BoardRow {
     elapsedBeforePeriodSeconds: record.elapsedBeforePeriodSeconds,
     kickedOffAt: record.kickedOffAt,
     stoppageStartedAt: record.stoppageStartedAt,
-    stoppageSeconds: record.stoppageSeconds,
+    firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
+    secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     announcedAddedMinutes: record.announcedAddedMinutes,
     revision: record.revision,
   };
@@ -116,7 +118,11 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
 
   async readBoard(tournamentMatchId: string) {
     const record = await this.db.officiatingMatch.findUnique({ where: { tournamentMatchId } });
-    if (!record) return { board: null, open: null, events: [] };
+    const lineup = await this.db.tournamentMatchLineup.findMany({
+      where: { matchId: tournamentMatchId },
+      select: { userId: true, entryId: true, role: true },
+    });
+    if (!record) return { board: null, open: null, events: [], lineup };
     const [assignment, events] = await Promise.all([
       this.db.officiatingAssignment.findFirst({
         where: { officiatingMatchId: record.id, status: { in: OPEN_STATUSES } },
@@ -132,6 +138,7 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       board: toBoard(record),
       open: assignment ? toAssignment(assignment) : null,
       events: events.map(toEvent),
+      lineup,
     };
   }
 
@@ -155,15 +162,25 @@ async function displayNamesWith(
 
 function fixtureTx(tx: Tx): FixtureTx {
   return {
-    async lockBoard(tournamentMatchId) {
-      const record = await tx.officiatingMatch.upsert({
+    async lockBoard(tournamentId, tournamentMatchId) {
+      // Tournament row first, the same order Tournament's writes use, so the two domains never deadlock.
+      await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+      const created = await tx.officiatingMatch.upsert({
         where: { tournamentMatchId },
         create: { tournamentMatchId },
         update: {},
+        select: { id: true },
       });
-      // Serialises every command on this fixture until the transaction ends.
-      await tx.$queryRaw`SELECT id FROM "OfficiatingMatch" WHERE id = ${record.id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "OfficiatingMatch" WHERE id = ${created.id} FOR UPDATE`;
+      // Read after the locks: the row is current, so the revision check uses the committed state.
+      const record = await tx.officiatingMatch.findUniqueOrThrow({ where: { id: created.id } });
       return toBoard(record);
+    },
+    async frozenLineup(tournamentMatchId) {
+      return tx.tournamentMatchLineup.findMany({
+        where: { matchId: tournamentMatchId },
+        select: { userId: true, entryId: true, role: true },
+      });
     },
     async saveBoard(boardId, patch) {
       const record = await tx.officiatingMatch.update({ where: { id: boardId }, data: patch });
@@ -243,8 +260,16 @@ function fixtureTx(tx: Tx): FixtureTx {
       });
       return records.map(toEvent);
     },
-    async userExists(userId) {
-      return (await tx.user.count({ where: { id: userId } })) > 0;
+    async officialEligibility(userId) {
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+      if (!user) return "MISSING";
+      // An official needs a canonical display identity to be shown on the board. Sanctions and conflict-of-interest
+      // rules are not yet decided, so they are not enforced here.
+      const presentation = await tx.userPresentation.findUnique({
+        where: { userId },
+        select: { userId: true },
+      });
+      return presentation ? "ELIGIBLE" : "INELIGIBLE";
     },
     async displayNames(userIds) {
       return displayNamesWith(tx, userIds);

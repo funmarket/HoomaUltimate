@@ -60,7 +60,8 @@ test("a stoppage never pauses the running match clock", () => {
   );
   assert.equal(activeStoppageSeconds(stopped, at(100)), 40);
   const ended = endStoppage(stopped, at(100));
-  assert.equal(ended.stoppageSeconds, 40);
+  assert.equal(ended.firstHalfStoppageSeconds, 40);
+  assert.equal(ended.secondHalfStoppageSeconds, 0);
   assert.equal(clockSecondsAt(ended, at(100)), 100);
 });
 

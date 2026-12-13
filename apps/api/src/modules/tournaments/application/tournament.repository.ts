@@ -68,4 +68,12 @@ export interface TournamentRepository {
   ): Promise<TournamentMatch>;
   resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
+  /** Writes a side's frozen lineup once, before the match completes. Rows are never edited afterwards. */
+  freezeLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
+    frozenByUserId: string,
+  ): Promise<void>;
 }

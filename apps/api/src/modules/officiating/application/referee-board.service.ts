@@ -24,31 +24,39 @@ import {
   startStoppage,
   type ClockState,
 } from "../domain/match-clock.js";
+import {
+  assertFrozenParticipant,
+  assertSubstitution,
+  replayField,
+  type FrozenPlayer,
+  type LineupSide,
+} from "../domain/fixture-lineup.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import type {
   AssignmentRow,
   BoardRow,
   EventRow,
   FixtureTx,
+  LineupRow,
   RefereeBoardStore,
   RefereeFixture,
   RefereeFixturePort,
-  RefereeRosterPort,
 } from "./referee-board.store.js";
 
 type Clock = () => Date;
 
 /**
- * The Referee Board. The fixture owner (Tournament) keeps identity and result authority; this service owns only
- * officiating state: the assignment, the authoritative clock anchor, the stoppage stopwatch and the event log.
- * Every mutation locks the fixture's board row, checks the caller's current authority and the expected revision,
- * and returns the authoritative state after commit. Nothing is written to TournamentMatch here.
+ * The Referee Board. Tournament keeps fixture identity, the frozen lineup and result authority; this service owns only
+ * officiating state: the assignment, the clock anchor, the stoppage stopwatch and the event log.
+ *
+ * Every command locks the fixture (Tournament row, then board row), reads the board under that lock, checks the
+ * caller's current authority and the expected revision, and returns the authoritative state after commit.
+ * Nothing is written to TournamentMatch here.
  */
 export class RefereeBoardService {
   constructor(
     private readonly store: RefereeBoardStore,
     private readonly fixtures: RefereeFixturePort,
-    private readonly roster: RefereeRosterPort,
     private readonly now: Clock = () => new Date(),
   ) {}
 
@@ -58,8 +66,8 @@ export class RefereeBoardService {
     tournamentMatchId: string,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireFixture(viewerUserId, tournamentId, tournamentMatchId);
-    const { board, open, events } = await this.store.readBoard(tournamentMatchId);
-    return this.build(viewerUserId, fixture, board, open, events, this.now());
+    const snapshot = await this.store.readBoard(tournamentMatchId);
+    return this.build(viewerUserId, fixture, snapshot, this.now());
   }
 
   // ----- organizer: optional referee mode -------------------------------------------------------------------------
@@ -73,7 +81,7 @@ export class RefereeBoardService {
     const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       if (input.enabled === board.enabled) {
         throw new OfficiatingError(
@@ -113,17 +121,26 @@ export class RefereeBoardService {
     await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
-      if (input.mode === "APPOINT" && !(await tx.userExists(input.officialUserId))) {
-        throw new OfficiatingError(
-          "OFFICIATING_OFFICIAL_NOT_FOUND",
-          "That HOOMA user does not exist",
-        );
+      if (input.mode === "APPOINT") {
+        const eligibility = await tx.officialEligibility(input.officialUserId);
+        if (eligibility === "MISSING") {
+          throw new OfficiatingError(
+            "OFFICIATING_OFFICIAL_NOT_FOUND",
+            "That HOOMA user does not exist",
+          );
+        }
+        if (eligibility === "INELIGIBLE") {
+          throw new OfficiatingError(
+            "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
+            "That HOOMA user has no canonical profile to appoint",
+          );
+        }
       }
       if (board.phase !== "READY") {
-        // Live replacement needs a policy decision (Plan A §E). It is isolated here and not improvised.
+        // Live replacement needs a policy decision. It is isolated here and not improvised.
         throw new OfficiatingError(
           "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
           "An official cannot be replaced after kickoff yet",
@@ -136,9 +153,8 @@ export class RefereeBoardService {
         );
       }
       const self = input.mode === "SELF";
-      const officialUserId = self ? actorUserId : input.officialUserId;
       await tx.createAssignment(board.id, {
-        officialUserId,
+        officialUserId: self ? actorUserId : input.officialUserId,
         appointedByUserId: actorUserId,
         // The organizer officiates their own game without a separate acceptance; an external appointee must accept.
         status: self ? "ACTIVE" : "PENDING",
@@ -158,7 +174,7 @@ export class RefereeBoardService {
     await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       if (board.phase !== "READY") {
         throw new OfficiatingError(
@@ -167,8 +183,9 @@ export class RefereeBoardService {
         );
       }
       const open = await tx.openAssignment(board.id);
-      if (!open)
+      if (!open) {
         throw new OfficiatingError("OFFICIATING_ASSIGNMENT_CONFLICT", "No appointment to revoke");
+      }
       await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
       await tx.saveBoard(board.id, { revision: board.revision + 1 });
     });
@@ -186,7 +203,7 @@ export class RefereeBoardService {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
       const open = await tx.openAssignment(board.id);
@@ -217,13 +234,19 @@ export class RefereeBoardService {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       await this.requireActiveOfficial(tx, board, actorUserId);
       let next: ClockState;
       if (input.command === "KICKOFF") {
+        // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
+        const lineup = await tx.frozenLineup(tournamentMatchId);
+        const startersFor = (entryId: string | null) =>
+          entryId !== null &&
+          lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
-          Boolean(fixture.homeEntryId && fixture.awayEntryId) &&
+          startersFor(fixture.homeEntryId) &&
+          startersFor(fixture.awayEntryId) &&
           fixture.tournamentStatus === "IN_PROGRESS" &&
           !fixture.completed;
         next = kickoff(board, now, ready);
@@ -248,7 +271,7 @@ export class RefereeBoardService {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       await this.requireActiveOfficial(tx, board, actorUserId);
       const next = input.command === "START" ? startStoppage(board, now) : endStoppage(board, now);
@@ -265,7 +288,7 @@ export class RefereeBoardService {
   ): Promise<OfficiatingState> {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       await this.requireActiveOfficial(tx, board, actorUserId);
       await tx.saveBoard(board.id, toPatch(announceAddedTime(board, input.minutes)));
@@ -282,31 +305,38 @@ export class RefereeBoardService {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentMatchId);
-      // A retried command returns the stored event; it is never recorded twice.
-      const existing = await tx.findEventByKey(board.id, input.commandKey);
-      if (existing) return;
-      this.requireRevision(board, input.expectedRevision);
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       await this.requireActiveOfficial(tx, board, actorUserId);
+
+      // A retry of a recorded command returns that record. It must come from the current official and repeat the
+      // same command; a reused key with different content is a conflict, never a silent overwrite.
+      const existing = await tx.findEventByKey(board.id, input.commandKey);
+      if (existing) {
+        if (!sameCommand(existing, input)) {
+          throw new OfficiatingError(
+            "OFFICIATING_COMMAND_CONFLICT",
+            "That command key was already used for a different event",
+          );
+        }
+        return;
+      }
+
+      this.requireRevision(board, input.expectedRevision);
       assertEventsAllowed(board);
 
       const side = input.side;
-      const teamId = side === "HOME" ? fixture.homeTeamId : fixture.awayTeamId;
-      if (!teamId) {
+      const sideEntryId = side === "HOME" ? fixture.homeEntryId : fixture.awayEntryId;
+      if (!sideEntryId) {
         throw new OfficiatingError(
           "OFFICIATING_PARTICIPANT_INVALID",
           "That side is not decided yet",
         );
       }
-      const eligible = await this.roster.activePlayerIds(teamId);
-      const requirePlayer = async (userId: string | null) => {
-        if (userId && !eligible.has(userId)) {
-          throw new OfficiatingError(
-            "OFFICIATING_PARTICIPANT_INVALID",
-            "That player is not an active member of this side",
-          );
-        }
-      };
+
+      // Eligibility is the frozen lineup, read under the lock. The events so far give the current field state.
+      const frozen = toFrozen(await tx.frozenLineup(tournamentMatchId), fixture);
+      const events = await tx.listEvents(board.id);
+      const field = replayField(frozen, events);
 
       let playerUserId: string | null = null;
       let incomingUserId: string | null = null;
@@ -314,13 +344,14 @@ export class RefereeBoardService {
       let foulEventId: string | null = null;
 
       if (input.kind === "SUB") {
-        await requirePlayer(input.playerUserId);
-        await requirePlayer(input.incomingUserId);
+        assertFrozenParticipant(field, side, input.playerUserId);
+        assertFrozenParticipant(field, side, input.incomingUserId);
+        assertSubstitution(field, side, input.playerUserId, input.incomingUserId);
         playerUserId = input.playerUserId;
         incomingUserId = input.incomingUserId;
       } else {
         playerUserId = input.playerUserId ?? null;
-        await requirePlayer(playerUserId);
+        assertFrozenParticipant(field, side, playerUserId);
       }
 
       if (input.kind === "CARD") {
@@ -329,11 +360,17 @@ export class RefereeBoardService {
           const foul = await tx.findEvent(board.id, input.foulEventId);
           if (!foul || foul.kind !== "FOUL") {
             throw new OfficiatingError(
-              "OFFICIATING_EVENT_NOT_ALLOWED",
+              "OFFICIATING_CARD_LINK_INVALID",
               "The linked foul was not found",
             );
           }
-          const events = await tx.listEvents(board.id);
+          // A card belongs to a foul on the same side against the same player; otherwise the link is wrong.
+          if (foul.side !== side || foul.playerUserId !== playerUserId) {
+            throw new OfficiatingError(
+              "OFFICIATING_CARD_LINK_INVALID",
+              "The card must name the same side and player as the linked foul",
+            );
+          }
           if (events.some((event) => event.kind === "CARD" && event.foulEventId === foul.id)) {
             // One foul carries at most one card, so the foul is counted once.
             throw new OfficiatingError(
@@ -345,7 +382,7 @@ export class RefereeBoardService {
         }
       }
 
-      const next = { ...board, revision: board.revision + 1 };
+      const revision = board.revision + 1;
       await tx.insertEvent(board.id, {
         commandKey: input.commandKey,
         kind: input.kind,
@@ -356,11 +393,11 @@ export class RefereeBoardService {
         foulEventId,
         periodNumber: periodNumberFor(board),
         clockSeconds: clockSecondsAt(board, now),
-        revision: next.revision,
+        revision,
         recordedByUserId: actorUserId,
         recordedAt: now,
       });
-      await tx.saveBoard(board.id, { revision: next.revision });
+      await tx.saveBoard(board.id, { revision });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
@@ -434,19 +471,14 @@ export class RefereeBoardService {
   private async build(
     viewerUserId: string,
     fixture: RefereeFixture,
-    board: BoardRow | null,
-    open: AssignmentRow | null,
-    events: readonly EventRow[],
+    snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
   ): Promise<OfficiatingState> {
+    const { board, open, events, lineup } = snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
     const enabled = board?.enabled ?? false;
-    const names = await this.store.displayNames(
-      [
-        ...(open ? [open.officialUserId] : []),
-        ...events.flatMap((event) => [event.playerUserId, event.incomingUserId]),
-      ].filter((value): value is string => Boolean(value)),
-    );
+    const frozen = toFrozen(lineup, fixture);
+    const field = replayField(frozen, events);
 
     const isActiveOfficial = open?.status === "ACTIVE" && open.officialUserId === viewerUserId;
     const isPendingOfficial = open?.status === "PENDING" && open.officialUserId === viewerUserId;
@@ -457,10 +489,23 @@ export class RefereeBoardService {
         : fixture.isOrganizer
           ? "ORGANIZER"
           : "VIEWER";
+    // Assignment identities and disciplinary facts are for the people running the board, not every viewer.
+    const privileged = role !== "VIEWER";
+
+    const names = await this.store.displayNames(
+      [
+        ...(privileged && open ? [open.officialUserId] : []),
+        ...events.flatMap((event) => [event.playerUserId, event.incomingUserId]),
+        ...lineup.map((row) => row.userId),
+      ].filter((value): value is string => Boolean(value)),
+    );
 
     const stoppageElapsed = activeStoppageSeconds(clock, now);
     const score = goalsFor(events);
-    const timeline = [...events]
+    const visibleEvents = privileged
+      ? events
+      : events.filter((event) => event.kind === "GOAL" || event.kind === "SUB");
+    const timeline = [...visibleEvents]
       .sort((a, b) => b.revision - a.revision)
       .map((event) => ({
         id: event.id,
@@ -472,7 +517,7 @@ export class RefereeBoardService {
         revision: event.revision,
         playerName: event.playerUserId ? (names.get(event.playerUserId) ?? null) : null,
         incomingName: event.incomingUserId ? (names.get(event.incomingUserId) ?? null) : null,
-        foulEventId: event.foulEventId,
+        foulEventId: privileged ? event.foulEventId : null,
         recordedAt: event.recordedAt.toISOString(),
       }));
 
@@ -481,8 +526,16 @@ export class RefereeBoardService {
       tournamentMatchId: fixture.tournamentMatchId,
       tournamentStatus: fixture.tournamentStatus,
       fixture: {
-        home: { name: fixture.homeName, entryId: fixture.homeEntryId },
-        away: { name: fixture.awayName, entryId: fixture.awayEntryId },
+        home: {
+          name: fixture.homeName,
+          entryId: fixture.homeEntryId,
+          badgeUrl: fixture.homeBadgeUrl,
+        },
+        away: {
+          name: fixture.awayName,
+          entryId: fixture.awayEntryId,
+          badgeUrl: fixture.awayBadgeUrl,
+        },
         scheduledAt: fixture.scheduledAt?.toISOString() ?? null,
         venueLabel: fixture.venueLabel,
         completed: fixture.completed,
@@ -497,21 +550,27 @@ export class RefereeBoardService {
       stoppage:
         stoppageElapsed === null || !clock.stoppageStartedAt
           ? null
-          : {
-              startedAt: clock.stoppageStartedAt.toISOString(),
-              accumulatedSeconds: clock.stoppageSeconds + stoppageElapsed,
-            },
+          : { startedAt: clock.stoppageStartedAt.toISOString(), elapsedSeconds: stoppageElapsed },
+      stoppageTotals: {
+        firstHalfSeconds: clock.firstHalfStoppageSeconds,
+        secondHalfSeconds: clock.secondHalfStoppageSeconds,
+      },
       announcedAddedMinutes: clock.announcedAddedMinutes,
       score,
+      lineup: {
+        home: sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
+        away: sideLineup("AWAY", fixture.awayEntryId, lineup, field, names),
+      },
       revision: board?.revision ?? 0,
-      assignment: open
-        ? {
-            id: open.id,
-            status: open.status,
-            officialUserId: open.officialUserId,
-            officialName: names.get(open.officialUserId) ?? null,
-          }
-        : null,
+      assignment:
+        open && privileged
+          ? {
+              id: open.id,
+              status: open.status,
+              officialUserId: open.officialUserId,
+              officialName: names.get(open.officialUserId) ?? null,
+            }
+          : null,
       viewer: {
         role,
         canControl: role === "OFFICIAL" && enabled,
@@ -522,6 +581,8 @@ export class RefereeBoardService {
   }
 }
 
+// ----- helpers ----------------------------------------------------------------------------------------------------
+
 function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMatchId">> {
   return {
     phase: state.phase,
@@ -529,7 +590,8 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMa
     elapsedBeforePeriodSeconds: state.elapsedBeforePeriodSeconds,
     kickedOffAt: state.kickedOffAt,
     stoppageStartedAt: state.stoppageStartedAt,
-    stoppageSeconds: state.stoppageSeconds,
+    firstHalfStoppageSeconds: state.firstHalfStoppageSeconds,
+    secondHalfStoppageSeconds: state.secondHalfStoppageSeconds,
     announcedAddedMinutes: state.announcedAddedMinutes,
     revision: state.revision,
   };
@@ -537,4 +599,51 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMa
 
 function periodNumberFor(board: ClockState): number {
   return board.phase === "SECOND_HALF" || board.phase === "FULL_TIME" ? 2 : 1;
+}
+
+/** Maps Tournament's lineup rows to sides by entry. A lineup row for neither side of the fixture is ignored. */
+function toFrozen(rows: readonly LineupRow[], fixture: RefereeFixture): FrozenPlayer[] {
+  const frozen: FrozenPlayer[] = [];
+  for (const row of rows) {
+    const side: LineupSide | null =
+      row.entryId === fixture.homeEntryId
+        ? "HOME"
+        : row.entryId === fixture.awayEntryId
+          ? "AWAY"
+          : null;
+    if (side) frozen.push({ userId: row.userId, side, role: row.role });
+  }
+  return frozen;
+}
+
+function sideLineup(
+  side: LineupSide,
+  entryId: string | null,
+  rows: readonly LineupRow[],
+  field: ReturnType<typeof replayField>,
+  names: ReadonlyMap<string, string>,
+) {
+  const players = rows
+    .filter((row) => entryId !== null && row.entryId === entryId)
+    .map((row) => ({
+      userId: row.userId,
+      name: names.get(row.userId) ?? null,
+      role: row.role,
+      onField: field.onField[side].has(row.userId),
+    }));
+  return { frozen: players.length > 0, players };
+}
+
+/** Whether a stored event is the same command as a retried request. */
+function sameCommand(stored: EventRow, input: OfficiatingEvent): boolean {
+  if (stored.kind !== input.kind || stored.side !== input.side) return false;
+  const incoming = input.kind === "SUB" ? input.incomingUserId : null;
+  const card = input.kind === "CARD" ? input.cardKind : null;
+  const foul = input.kind === "CARD" ? (input.foulEventId ?? null) : null;
+  return (
+    stored.playerUserId === (input.playerUserId ?? null) &&
+    stored.incomingUserId === incoming &&
+    stored.cardKind === card &&
+    stored.foulEventId === foul
+  );
 }

@@ -4,6 +4,7 @@ import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { createTournamentsApi } from "./api";
+import { createRefereeBoardApi } from "../officiating/api";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentFixture } from "./TournamentFixture";
 import {
@@ -27,6 +28,7 @@ export function TournamentDetailPage({ tournamentId }: { tournamentId: string })
 function TournamentDetail({ tournamentId }: { tournamentId: string }) {
   const { api, transport, authenticationHref } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
+  const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
   const {
     detail,
@@ -174,6 +176,7 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
                   <li key={match.id}>
                     <TournamentFixture
                       match={match}
+                      referee={referee}
                       tournament={detail}
                       totalRounds={rounds.length}
                       entries={entriesById}

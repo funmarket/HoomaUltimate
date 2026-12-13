@@ -8,6 +8,7 @@ import {
   tournamentResultCorrectionSchema,
   tournamentMatchScheduleSchema,
   tournamentStartSchema,
+  tournamentLineupFreezeSchema,
 } from "@hooma/contracts/tournaments";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -104,6 +105,19 @@ export function createTournamentMemberRouter(service: TournamentService): Router
         ),
       ),
     ),
+  );
+  router.put(
+    "/:tournamentId/matches/:matchId/lineup/:entryId",
+    asyncHandler(async (req, res) => {
+      await service.freezeLineup(
+        getAuth(req).userId,
+        param(req.params.tournamentId),
+        param(req.params.matchId),
+        param(req.params.entryId),
+        tournamentLineupFreezeSchema.parse(req.body),
+      );
+      res.status(204).end();
+    }),
   );
   router.post(
     "/:tournamentId/matches/:matchId/result",

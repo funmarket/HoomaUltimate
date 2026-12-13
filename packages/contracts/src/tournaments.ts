@@ -159,3 +159,25 @@ export type TournamentEntryView = z.infer<typeof tournamentEntryViewSchema>;
 export type TournamentMatch = z.infer<typeof tournamentMatchSchema>;
 export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
 export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;
+
+/**
+ * A Team's frozen lineup for one fixture: starters and substitutes, drawn only from the Team's active members.
+ * Written once before kickoff; Team roster changes afterwards cannot change it.
+ */
+export const tournamentLineupFreezeSchema = z
+  .object({
+    starterUserIds: z.array(z.string().min(1).max(64)).min(1).max(40),
+    benchUserIds: z.array(z.string().min(1).max(64)).max(40),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const all = [...value.starterUserIds, ...value.benchUserIds];
+    if (new Set(all).size !== all.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A player can appear only once in the lineup",
+      });
+    }
+  });
+
+export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;

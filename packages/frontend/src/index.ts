@@ -44,6 +44,8 @@ export * from "./teams/TeamsPage";
 export * from "./teams/CreateTeamPage";
 export * from "./referee/RefereeActivationCard";
 export * from "./referee/RefereeRoomCard";
+export * from "./officiating/RefereeBoardPanel";
+export { createRefereeBoardApi } from "./officiating/api";
 export * from "./teams/TeamDetailPage";
 export * from "./teams/CoachControlRoomPage";
 export * from "./teams/TeamEditPage";
