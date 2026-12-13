@@ -475,10 +475,14 @@ export function UserNotificationControl({
               <button
                 className="hooma-inbox-action hooma-inbox-read-all"
                 type="button"
+                aria-label={readingAll ? "Marking as read…" : "Read All"}
                 disabled={!unreadCount || readingAll}
                 onClick={() => void readAll()}
               >
-                {readingAll ? "Marking as read…" : "Read All"}
+                <span aria-hidden="true">{readingAll ? "Marking as read…" : "Read All"}</span>
+                <span className="hooma-inbox-read-all-reserve" aria-hidden="true">
+                  Marking as read…
+                </span>
               </button>
               <button
                 className="hooma-inbox-action hooma-inbox-icon-action"
@@ -509,24 +513,29 @@ export function UserNotificationControl({
                 {label}
               </button>
             ))}
-            <select
-              className="hooma-inbox-category"
-              aria-label="Notification category"
-              value={filter === "unread" ? "all" : filter}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                const category = inboxCategories.find(({ key }) => key === value);
-                if (category) selectFilter(category.key);
-                else if (value === "all") selectFilter("all");
-              }}
-            >
-              <option value="all">All categories</option>
-              {inboxCategories.map(({ key, label }) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <label className="hooma-inbox-category-control">
+              <select
+                className="hooma-inbox-category"
+                aria-label="Notification category"
+                value={filter === "unread" || filter === "all" ? "" : filter}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const category = inboxCategories.find(({ key }) => key === value);
+                  if (category) selectFilter(category.key);
+                  else selectFilter("all");
+                }}
+              >
+                <option value="">Categories</option>
+                {inboxCategories.map(({ key, label }) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </label>
           </div>
           <div className="hooma-notification-list" aria-busy={loadState === "loading"}>
             {actionError ? (
@@ -537,7 +546,7 @@ export function UserNotificationControl({
             {loadError ? (
               <p className="error" role="alert">
                 Notifications could not be refreshed. {loadError}{" "}
-                <button type="button" onClick={() => void load()}>
+                <button className="hooma-inbox-action" type="button" onClick={() => void load()}>
                   Retry
                 </button>
               </p>

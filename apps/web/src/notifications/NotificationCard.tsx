@@ -166,35 +166,47 @@ export function NotificationCard({
     : notificationDetail(item, recovery, telegramRuntime, recoveryResolved);
   const title = notificationTitle(item);
   const descriptionId = useId();
+  const content = (
+    <>
+      <span className="hooma-notification-card-icon" aria-hidden="true">
+        {whistle ? (
+          <AccountMenuWhistleIcon />
+        ) : pitch ? (
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="4" y="6" width="16" height="15" rx="2" />
+            <path d="M8 3v6m8-6v6M4 11h16" />
+          </svg>
+        ) : (
+          <AccountMenuShieldIcon />
+        )}
+      </span>
+      <span className="hooma-notification-copy">
+        <strong>{title}</strong>
+        <span className="hooma-notification-meta" id={descriptionId}>
+          {details ? <span>{details}</span> : null}
+          <ActivityTime dateTime={item.createdAt} />
+        </span>
+      </span>
+    </>
+  );
+  const rowIsOnlyAction = !whistle && !item.actionHref;
   return (
     <article className="hooma-notification-card" data-unread={unread ? "true" : "false"}>
-      <button
-        className="hooma-notification-item"
-        type="button"
-        onClick={whistle ? onOpen : onSelect}
-        aria-label={unread ? `${title}, unread` : title}
-        aria-describedby={descriptionId}
-      >
-        <span className="hooma-notification-card-icon" aria-hidden="true">
-          {whistle ? (
-            <AccountMenuWhistleIcon />
-          ) : pitch ? (
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <rect x="4" y="6" width="16" height="15" rx="2" />
-              <path d="M8 3v6m8-6v6M4 11h16" />
-            </svg>
-          ) : (
-            <AccountMenuShieldIcon />
-          )}
-        </span>
-        <span className="hooma-notification-copy">
-          <strong>{title}</strong>
-          <span className="hooma-notification-meta" id={descriptionId}>
-            {details ? <span>{details}</span> : null}
-            <ActivityTime dateTime={item.createdAt} />
-          </span>
-        </span>
-      </button>
+      {rowIsOnlyAction ? (
+        <button
+          className="hooma-notification-item"
+          type="button"
+          onClick={onSelect}
+          aria-label={unread ? `${title}, unread` : title}
+          aria-describedby={descriptionId}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="hooma-notification-item" aria-describedby={descriptionId}>
+          {content}
+        </div>
+      )}
       {whistle || item.actionHref ? (
         <div className="hooma-notification-card-actions">
           {whistle ? (

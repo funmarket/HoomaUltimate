@@ -492,8 +492,8 @@ test("booking notification marks read before following its server supplied deep 
 
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
-    const notice = view.getByRole("button", { name: /New Pitch booking/i });
-    fireEvent.click(notice);
+    assert.equal(view.queryByRole("button", { name: /New Pitch booking/i }), null);
+    fireEvent.click(view.getByRole("button", { name: "View booking", exact: true }));
     await waitFor(() => assert.deepEqual(sequence, ["read", "navigate"]));
     assert.deepEqual(navigations, ["/pitch/bookings/booking_1"]);
     assert.equal(bellPopover(), null, "destination navigation dismisses the notification menu");
@@ -922,7 +922,7 @@ test("a pending mark-read cannot navigate or change the next account after switc
     const { view, act, fireEvent, waitFor } = testUi;
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
-    const notice = view.getByRole("button", { name: /New Pitch booking/i });
+    const notice = view.getByRole("button", { name: "View booking", exact: true });
     fireEvent.click(notice);
     fireEvent.click(notice);
     await waitFor(() => assert.equal(readCalls, 1));
@@ -1150,12 +1150,12 @@ for (const type of ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE", "PASSWORD_RECOVERY", 
       const { view, fireEvent, waitFor } = ui;
       fireEvent.click(await view.findByRole("button", { name: /Notifications, 2 unread/i }));
       fireEvent.click(await view.findByRole("button", { name: "Load more", exact: true }));
-      await waitFor(() => assert.ok(view.getByRole("button", { name: new RegExp(title, "i") })));
+      await waitFor(() => assert.ok(view.getByText(new RegExp(title, "i"))));
       now = expiry + 1;
       fireEvent.click(view.getByRole("button", { name: "Refresh notifications" }));
       await waitFor(() => {
         assert.ok(view.getByRole("button", { name: new RegExp(`Notifications, ${temporary ? 1 : 2} unread`, "i") }));
-        assert.equal(Boolean(view.queryByRole("button", { name: new RegExp(title, "i") })), !temporary);
+        assert.equal(Boolean(view.queryByText(new RegExp(title, "i"))), !temporary);
       });
     } finally {
       globalThis.fetch = ui.originalFetch;

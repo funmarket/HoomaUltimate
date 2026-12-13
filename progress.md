@@ -636,7 +636,24 @@ local Chromium launcher points to a missing `/usr/lib/chromium/chromium` executa
 install a browser or change the hosted staging deployment. Phone-width, theme, long-label and
 Telegram rendered acceptance at 320 px and 390 px therefore remain unverified; source-level sizing
 uses the shared popover's `viewportWidth - 16px` geometry, a `clamp(144px, 30dvh, 320px)` list
-viewport and a fixed 124 px Read All action.
+viewport, and an in-flow hidden loading label that reserves only the actual loading text width for
+Read All.
+
+**Final presentation reconciliation.** Replaced the remaining outlined conversation action styling
+with the existing text-action treatment, changed status filters to accent text plus a restrained
+underline, made the native category selector visually transparent with a chevron, and aligned My
+Whistle Board as a compact footer shortcut. Read All now reserves its longer loading label through
+an invisible in-flow text span instead of a 124 px minimum width. Destination notifications use one
+text action rather than duplicating the same navigation on both the row and action; rows without a
+destination keep their existing mark-read or recovery action. No authorization, routing, message,
+delivery or polling behavior changed.
+
+Localization ownership remains the shared `packages/ui/src/i18n` mechanism. It currently exposes
+`common` and `home` namespaces and lists Home plus the account menu as translated surfaces;
+notification copy remains English and is not represented in catalogs. Record Notifications as a
+future surface in that same localization roadmap, with notification-specific UI strings translated
+there and server-provided notification payloads left untouched. No parallel translation layer was
+added. The root layout remains LTR; Arabic text is handled by the existing language direction policy.
 
 **Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
 current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant
