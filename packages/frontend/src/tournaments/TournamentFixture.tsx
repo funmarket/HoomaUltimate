@@ -7,6 +7,7 @@ import type {
 } from "@hooma/contracts/tournaments";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { formatKickoff, roundLabel } from "./tournament-format";
+import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
 type Scores = [number, number, number | null, number | null];
@@ -273,13 +274,7 @@ export function TournamentFixture({
     match.resultRevisions,
   ].join("|");
 
-  const status = bye
-    ? { label: "Bye", tone: "neutral" as const }
-    : played
-      ? { label: "Full time", tone: "accent" as const }
-      : ready
-        ? { label: match.scheduledAt ? "Scheduled" : "To schedule", tone: "gold" as const }
-        : { label: "Awaiting teams", tone: "neutral" as const };
+  const status = matchStatus(match, matchKind(match));
   const pens =
     match.homePenalties !== null && match.awayPenalties !== null
       ? `Penalties ${match.homePenalties}-${match.awayPenalties}`

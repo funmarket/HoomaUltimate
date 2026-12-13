@@ -48,7 +48,11 @@ export interface TournamentRepository {
     decision: TournamentEntryDecision["decision"],
   ): Promise<TournamentEntryRecord>;
   withdraw(tournamentId: string, entryId: string): Promise<TournamentEntryRecord>;
-  start(tournamentId: string, seedOrder: readonly string[] | undefined): Promise<void>;
+  start(
+    tournamentId: string,
+    seedOrder: readonly string[] | undefined,
+    fieldFingerprint?: string,
+  ): Promise<void>;
   schedule(
     tournamentId: string,
     matchId: string,

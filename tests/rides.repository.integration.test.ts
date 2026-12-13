@@ -1705,7 +1705,7 @@ interface RideFixture {
 }
 
 test("booked seats protect agreed terms; harmless edits and appended stops stay allowed", async () => {
-  const fixture = await createRideFixture({ totalSeats: 3, passengerCount: 1 });
+  const fixture = await createRideFixture({ totalSeats: 3, passengerCount: 2 });
   try {
     const passenger = fixture.passengers[0]!;
     const requested = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
@@ -1756,11 +1756,36 @@ test("booked seats protect agreed terms; harmless edits and appended stops stay 
     });
     assert.equal(appended?.termsVersion, fixture.offer.termsVersion + 1);
     assert.equal(appended?.waypoints.length, 3);
+    await assert.rejects(
+      () =>
+        offerRepository.requestParticipation(fixture.offer.id, fixture.passengers[1]!.id, {
+          seatCount: 1,
+          termsVersion: fixture.offer.termsVersion,
+        }),
+      { code: "RIDE_OFFER_TERMS_CHANGED" },
+      "a booking prepared before a waypoint-only version change cannot be accepted",
+    );
+    const currentVersionBooking = await offerRepository.requestParticipation(
+      fixture.offer.id,
+      fixture.passengers[1]!.id,
+      { seatCount: 1, termsVersion: appended!.termsVersion },
+    );
+    const storedAgreement = await db.rideParticipation.findUniqueOrThrow({
+      where: { id: currentVersionBooking!.id },
+      select: { agreedTermsVersion: true },
+    });
+    assert.equal(storedAgreement.agreedTermsVersion, appended!.termsVersion);
     // Without live seats, the terms may change.
     await offerRepository.updateParticipationStatus({
       rideOfferId: fixture.offer.id,
       participationId: requested.id,
       actorUserId: passenger.id,
+      status: "CANCELLED",
+    });
+    await offerRepository.updateParticipationStatus({
+      rideOfferId: fixture.offer.id,
+      participationId: currentVersionBooking!.id,
+      actorUserId: fixture.passengers[1]!.id,
       status: "CANCELLED",
     });
     const moved = await offerRepository.update(fixture.offer.id, fixture.driver.id, {
@@ -1880,17 +1905,10 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
   }
 });
 
-test("new seats require reviewed terms and continue validating the agreed drop-off label", async () => {
+test("agreed drop-off labels and points continue to satisfy Ride-owned database constraints", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
   try {
     const passenger = fixture.passengers[0]!;
-    await assert.rejects(
-      () =>
-        db.rideParticipation.create({
-          data: { rideOfferId: fixture.offer.id, passengerUserId: passenger.id, seatCount: 1 },
-        }),
-      /Ride booking requires explicit review of current terms and drop-off/,
-    );
     const seat = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
       seatCount: 1,
       termsVersion: fixture.offer.termsVersion,
@@ -1910,6 +1928,27 @@ test("new seats require reviewed terms and continue validating the agreed drop-o
         }),
       /dropoff_range_check/,
     );
+  } finally {
+    await cleanupRideFixture(fixture);
+  }
+});
+
+test("driver account cascade removes a live Ride Offer, its participants and its waypoints", async () => {
+  const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 1 });
+  try {
+    const passenger = fixture.passengers[0]!;
+    const seat = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
+      seatCount: 1,
+      termsVersion: fixture.offer.termsVersion,
+    });
+    assert.ok(seat);
+    assert.ok((await db.rideOfferWaypoint.count({ where: { rideOfferId: fixture.offer.id } })) > 0);
+
+    await db.user.delete({ where: { id: fixture.driver.id } });
+
+    assert.equal(await db.rideOffer.count({ where: { id: fixture.offer.id } }), 0);
+    assert.equal(await db.rideParticipation.count({ where: { rideOfferId: fixture.offer.id } }), 0);
+    assert.equal(await db.rideOfferWaypoint.count({ where: { rideOfferId: fixture.offer.id } }), 0);
   } finally {
     await cleanupRideFixture(fixture);
   }

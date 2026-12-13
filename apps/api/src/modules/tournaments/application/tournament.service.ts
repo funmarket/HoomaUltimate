@@ -1,6 +1,8 @@
 import type {
   TournamentCreate,
   TournamentDetail,
+  TournamentDrawPreview,
+  TournamentDrawPreviewInput,
   TournamentEntry,
   TournamentEntryView,
   TournamentEntryDecision,
@@ -14,6 +16,8 @@ import type {
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
+import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
+import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
 import type {
   TournamentEntryRecord,
   TournamentRecord,
@@ -167,9 +171,69 @@ export class TournamentService {
     return this.entryWithTeam(await this.repository.withdraw(tournamentId, entryId));
   }
 
+  /**
+   * The draw as start would create it, computed from the accepted field. Read-only: nothing is written, and the
+   * returned fingerprint is what the organizer sends back to start.
+   */
+  async drawPreview(
+    userId: string,
+    tournamentId: string,
+    input: TournamentDrawPreviewInput,
+  ): Promise<TournamentDrawPreview> {
+    await this.requireOrganizer(userId, tournamentId);
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    if (record.status !== "REGISTRATION_OPEN") {
+      throw new TournamentError(
+        "TOURNAMENT_NOT_OPEN",
+        "A draw can be previewed only before the tournament starts",
+      );
+    }
+    const entries = record.entries;
+    const accepted = acceptedField(entries);
+    if (accepted.length < 2) {
+      throw new TournamentError("TOURNAMENT_NOT_ENOUGH_TEAMS", "At least two teams are required");
+    }
+    const order = input.seedOrder ?? accepted;
+    validateSeedOrder(accepted, order);
+    const teamOf = new Map(entries.map((entry) => [entry.id, entry.teamId]));
+    const identities = new Map(
+      (await this.teams.publicIdentities(order.map((id) => teamOf.get(id) as string))).map(
+        (team) => [team.id, team],
+      ),
+    );
+    const matches = buildKnockoutBracket(order);
+    const byes = matches.filter((match) => match.winnerEntryId !== null).length;
+    const pendingEntries = entries.filter((entry) => entry.status === "PENDING").length;
+    return {
+      fieldFingerprint: drawFingerprint(tournamentId, accepted, order),
+      seeds: order.map((entryId, index) => {
+        const teamId = teamOf.get(entryId) as string;
+        const team = identities.get(teamId);
+        return {
+          entryId,
+          seed: index + 1,
+          team: team ? { id: team.id, name: team.name, badgeUrl: team.badgeUrl } : null,
+        };
+      }),
+      rounds: bracketRounds(order.length),
+      matches: matches.map((match) => ({
+        round: match.round,
+        position: match.position,
+        homeEntryId: match.homeEntryId,
+        awayEntryId: match.awayEntryId,
+        winnerEntryId: match.winnerEntryId,
+      })),
+      playedMatches: matches.length - byes,
+      byes,
+      pendingEntries,
+      canStart: pendingEntries === 0 && accepted.length >= 2,
+    };
+  }
+
   async start(userId: string, tournamentId: string, input: TournamentStart) {
     await this.requireOrganizer(userId, tournamentId);
-    await this.repository.start(tournamentId, input.seedOrder);
+    await this.repository.start(tournamentId, input.seedOrder, input.fieldFingerprint);
     return this.detail(userId, tournamentId);
   }
 

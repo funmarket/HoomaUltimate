@@ -8,7 +8,7 @@ if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride migration i
 
 const db = getDatabaseClient();
 
-test("Ride M4 migrates populated legacy attempt histories and fails closed for old writers", async () => {
+test("Ride M4 preserves populated legacy history and deterministic attempt identities", async () => {
   const migration = await readFile(
     new URL(
       "../packages/database/prisma/migrations/20261213010000_ride_agreed_dropoff/migration.sql",
@@ -138,18 +138,15 @@ test("Ride M4 migrates populated legacy attempt histories and fails closed for o
       );
       await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT duplicate_attempt");
 
-      // A pre-M4 writer omits the new sequence field. The migration derives one, but its attempt to reopen
-      // the booking without fresh explicit agreement is rejected and leaves no partial history behind.
-      await tx.$executeRawUnsafe("SAVEPOINT legacy_rebook");
-      await tx.$executeRawUnsafe(`
-      INSERT INTO "RideParticipationAttempt" ("id", "participationId", "passengerUserId", "seatCount", "requestedAt", "supersededAt")
-      VALUES ('legacy-attempt', 'rebookable', 'u4', 1, '2026-01-05T00:00:00Z', NOW())`);
+      // An old history writer cannot create a partial attempt without the new durable identity. Ride API
+      // agreement and rebooking policy remains in the canonical repository and is covered by its integration tests.
+      await tx.$executeRawUnsafe("SAVEPOINT old_attempt_writer");
       await assert.rejects(
-        tx.$executeRawUnsafe(
-          `UPDATE "RideParticipation" SET "status" = 'REQUESTED' WHERE "id" = 'rebookable'`,
-        ),
+        tx.$executeRawUnsafe(`
+      INSERT INTO "RideParticipationAttempt" ("id", "participationId", "passengerUserId", "seatCount", "requestedAt", "supersededAt")
+      VALUES ('legacy-attempt', 'rebookable', 'u4', 1, '2026-01-05T00:00:00Z', NOW())`),
       );
-      await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT legacy_rebook");
+      await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT old_attempt_writer");
       const afterLegacy = await tx.$queryRawUnsafe<{ count: bigint; attemptNumber: number }[]>(
         `SELECT (SELECT COUNT(*) FROM "RideParticipationAttempt" WHERE "participationId" = 'rebookable') AS count,
         (SELECT "attemptNumber" FROM "RideParticipation" WHERE "id" = 'rebookable') AS "attemptNumber"`,
