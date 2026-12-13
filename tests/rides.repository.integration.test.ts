@@ -1818,19 +1818,20 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
       termsVersion: version + 1,
       dropoffSequence: 0,
     });
-    assert.deepEqual(stop?.dropoff, { label: "Aouina", latitude: 36.85, longitude: 10.27 });
-    assert.equal(stop?.agreedTermsVersion, version + 1);
+    assert.deepEqual(stop?.dropoff, { label: "Aouina" });
+    const storedStopSnapshot = await db.rideParticipation.findUniqueOrThrow({
+      where: { id: stop!.id },
+      select: { agreedTermsVersion: true, dropoffLatitude: true, dropoffLongitude: true },
+    });
+    assert.equal(storedStopSnapshot.agreedTermsVersion, version + 1);
+    assert.equal(Number(storedStopSnapshot.dropoffLatitude), 36.85);
+    assert.equal(Number(storedStopSnapshot.dropoffLongitude), 10.27);
     // No stop chosen: the Offer destination is recorded as the agreed drop-off, not left to be inferred later.
     const destination = await offerRepository.requestParticipation(fixture.offer.id, second!.id, {
       seatCount: 1,
       termsVersion: version + 1,
     });
-    assert.deepEqual(destination?.dropoff, {
-      label: "Stade Olympique de Rades",
-      latitude: null,
-      longitude: null,
-    });
-    assert.equal(destination?.agreedTermsVersion, version + 1);
+    assert.deepEqual(destination?.dropoff, { label: "Stade Olympique de Rades" });
 
     // Cancel and book again with a different stop: the earlier attempt keeps its label only.
     await offerRepository.updateParticipationStatus({
@@ -1844,12 +1845,7 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
       termsVersion: version + 1,
       dropoffSequence: 1,
     });
-    assert.deepEqual(rebooked?.dropoff, {
-      label: "Charguia",
-      latitude: null,
-      longitude: null,
-    });
-    assert.equal(rebooked?.agreedTermsVersion, version + 1);
+    assert.deepEqual(rebooked?.dropoff, { label: "Charguia" });
     const row = await db.rideParticipation.findUniqueOrThrow({
       where: { id: stop!.id },
       include: { attempts: true },

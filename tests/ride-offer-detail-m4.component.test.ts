@@ -60,8 +60,7 @@ function participation(id: string, dropoff: string) {
     completedAt: null,
     driverConfirmedPickupAt: null,
     passengerConfirmedPickupAt: null,
-    agreedTermsVersion: 1,
-    dropoff: { label: dropoff, latitude: null, longitude: null },
+    dropoff: { label: dropoff },
   };
 }
 

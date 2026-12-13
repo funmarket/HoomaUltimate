@@ -1682,14 +1682,7 @@ function serializeRideParticipation(row: RideParticipationRow): RideParticipatio
     completedAt: row.completedAt?.toISOString() ?? null,
     driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
     passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
-    agreedTermsVersion: row.agreedTermsVersion,
-    dropoff: row.dropoffLabel
-      ? {
-          label: row.dropoffLabel,
-          latitude: row.dropoffLatitude === null ? null : Number(row.dropoffLatitude),
-          longitude: row.dropoffLongitude === null ? null : Number(row.dropoffLongitude),
-        }
-      : null,
+    dropoff: row.dropoffLabel ? { label: row.dropoffLabel } : null,
   };
 }
 

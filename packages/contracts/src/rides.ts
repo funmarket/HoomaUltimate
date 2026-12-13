@@ -454,18 +454,8 @@ export const publicRideOfferSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
-/** The drop-off agreed at booking, visible to that seat's driver and passenger only. */
-export const rideAgreedDropoffSchema = z
-  .object({
-    label: z.string().min(1),
-    latitude: z.number().finite().min(-90).max(90).nullable(),
-    longitude: z.number().finite().min(-180).max(180).nullable(),
-  })
-  .superRefine((value, context) => {
-    if ((value.latitude === null) !== (value.longitude === null)) {
-      context.addIssue({ code: "custom", message: "Agreed drop-off coordinates must be paired" });
-    }
-  });
+/** The agreed label is a booking snapshot; exact stop points remain on the authorized /stops read. */
+export const rideAgreedDropoffSchema = z.object({ label: z.string().min(1) });
 
 export const rideParticipationSchema = z.object({
   id: idSchema,
@@ -480,8 +470,6 @@ export const rideParticipationSchema = z.object({
   completedAt: z.string().datetime().nullable(),
   driverConfirmedPickupAt: z.string().datetime().nullable(),
   passengerConfirmedPickupAt: z.string().datetime().nullable(),
-  /** Null for pre-M4 bookings whose reviewed terms version is unknown. */
-  agreedTermsVersion: z.number().int().positive().nullable(),
   /** Null: the seat was booked before drop-offs were recorded, so the agreed drop-off is unknown. */
   dropoff: rideAgreedDropoffSchema.nullable(),
 });
