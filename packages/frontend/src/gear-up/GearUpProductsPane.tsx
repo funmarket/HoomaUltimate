@@ -21,7 +21,9 @@ export function GearUpProductsPane({
   readonly filters: GearUpDiscoveryFilters;
   /** When set, products are ordered by their shop's distance from this device position. */
   readonly origin: GeographicCoordinates | null;
-  readonly onFiltersChange: (next: GearUpDiscoveryFilters) => void;
+  readonly onFiltersChange: (
+    update: (current: GearUpDiscoveryFilters) => GearUpDiscoveryFilters,
+  ) => void;
   readonly onClearFilters: () => void;
 }) {
   const { transport } = useHoomaFrontend();
@@ -159,9 +161,11 @@ export function GearUpProductsPane({
                 shop={product.shop}
                 productHref={`/athletes/gear-up/products/${product.id}`}
                 from={origin}
-                onSelectSport={(sport) => onFiltersChange(filterBySport(filters, sport))}
+                onSelectSport={(sport) =>
+                  onFiltersChange((current) => filterBySport(current, sport))
+                }
                 onSelectCategory={(category) =>
-                  onFiltersChange(filterByCategory(filters, category))
+                  onFiltersChange((current) => filterByCategory(current, category))
                 }
                 shopHref={`/athletes/gear-up/shops/${product.shop.placeId}`}
               />

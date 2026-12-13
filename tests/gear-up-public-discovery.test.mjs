@@ -198,8 +198,8 @@ test("Gear Up filter changes keep the previous results mounted while the next on
   // Sport and category text on cards applies the page's own discovery filter; no second filter state.
   const card = source("packages/frontend/src/gear-up/GearUpProductPreviewCard.tsx");
   assert.match(card, /onSelectSport/);
-  assert.match(pane, /filterByCategory\(filters, category\)/);
-  assert.match(page, /filterBySport\(filters, sport\)/);
+  assert.match(pane, /filterByCategory\(current, category\)/);
+  assert.match(page, /filterBySport\(current, sport\)/);
   assert.doesNotMatch(card, /useState/);
 
   // City/Houma choices come from the dedicated locations read, not from a result page.

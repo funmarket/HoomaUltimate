@@ -205,9 +205,11 @@ export function GearUpPage() {
                       key={shop.place.id}
                       shop={shop}
                       from={nearbyPoint}
-                      onSelectSport={(sport) => setFilters(filterBySport(filters, sport))}
+                      onSelectSport={(sport) =>
+                        setFilters((current) => filterBySport(current, sport))
+                      }
                       onSelectCategory={(category) =>
-                        setFilters(filterByCategory(filters, category))
+                        setFilters((current) => filterByCategory(current, category))
                       }
                     />
                   ))}
