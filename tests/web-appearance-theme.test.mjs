@@ -189,7 +189,7 @@ test("Teams menu uses its responsive approved artwork while filter fields keep t
   );
 });
 
-test("Teams removes the superseded menu selectors", () => {
+test("Teams removes the superseded markup and preserves the shared Tournament styles", () => {
   const css = readFileSync(
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
@@ -198,7 +198,8 @@ test("Teams removes the superseded menu selectors", () => {
     new URL("../packages/frontend/src/teams/TeamsPage.tsx", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(css, /\.teams-tabs|\.teams-tab\b/);
+  assert.match(css, /\.teams-tabs \{[^}]*padding: 7px;[^}]*border-radius: 16px;/);
+  assert.match(css, /\.teams-tab \{[^}]*border: 0;[^}]*border-radius: 11px;/);
   assert.doesNotMatch(page, /teams-tabs|teams-tab\b/);
 });
 

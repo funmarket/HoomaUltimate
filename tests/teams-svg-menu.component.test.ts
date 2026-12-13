@@ -160,6 +160,12 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
   assert.equal(artwork?.getAttribute("alt"), "");
   assert.equal(menu.querySelectorAll("button").length, 4);
   assert.equal(menu.querySelectorAll("a").length, 1);
+  assert.deepEqual(
+    Array.from(menu.querySelectorAll("a, button"), (control) => control.getAttribute("aria-label")),
+    ["Discover", "My Teams", "Tournaments", "Games", "Requests 12"],
+  );
+  const requestsButton = view.getByRole("button", { name: "Requests 12" });
+  assert.equal(requestsButton.querySelector(".teams-menu__badge")?.textContent, "12");
   const svg = readFileSync(
     new URL("../apps/web/public/teams/hooma-teams-menu.svg", import.meta.url),
     "utf8",
@@ -206,7 +212,10 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
   );
 
   view.rerender(makeTree("account-b"));
-  await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Requests" })));
+  assert.ok(view.getByRole("button", { name: "Requests" }));
+  await testing.waitFor(() =>
+    assert.ok(requests.includes("account-b GET /api/v1/teams/challenges/incoming")),
+  );
   assert.equal(view.container.querySelector(".teams-menu__badge"), null);
 
   testing.fireEvent.click(view.getByRole("link", { name: "Tournaments" }));

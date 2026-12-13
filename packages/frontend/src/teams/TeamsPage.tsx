@@ -65,8 +65,13 @@ export function TeamsPage() {
   const [incoming, setIncoming] = useState<TeamChallengeSummary[]>([]);
   const [outgoing, setOutgoing] = useState<TeamChallengeSummary[]>([]);
   const [games, setGames] = useState<TeamGameSummary[]>([]);
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [memberStateUserId, setMemberStateUserId] = useState<string | null>(null);
+  const [resolvedSession, setResolvedSession] = useState<{
+    api: typeof api;
+    user: MeResponse | null;
+  } | null>(null);
+  const session = resolvedSession?.api === api ? resolvedSession : null;
+  const me = session?.user ?? null;
+  const [memberStateSession, setMemberStateSession] = useState<typeof resolvedSession>(null);
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [houma, setHouma] = useState("");
@@ -88,10 +93,10 @@ export function TeamsPage() {
   }, [incoming, outgoing]);
   const pendingIncomingCount = useMemo(
     () =>
-      me && memberStateUserId === me.id
+      me && memberStateSession === session
         ? incoming.filter((challenge) => challenge.status === "PENDING").length
         : 0,
-    [incoming, me, memberStateUserId],
+    [incoming, me, memberStateSession, session],
   );
 
   useEffect(() => {
@@ -99,7 +104,7 @@ export function TeamsPage() {
     void api.identity
       .meOptional()
       .then((response) => {
-        if (active) setMe(response);
+        if (active) setResolvedSession({ api, user: response });
       })
       .catch((reason) => {
         if (active) setMemberError(report(reason));
@@ -138,15 +143,14 @@ export function TeamsPage() {
       setIncoming([]);
       setOutgoing([]);
       setGames([]);
-      setMemberStateUserId(null);
+      setMemberStateSession(null);
       return;
     }
     void reloadMemberState();
-  }, [me]);
+  }, [session]);
 
   async function reloadMemberState() {
-    const userId = me?.id;
-    if (!userId) return;
+    if (!session?.user) return;
     setMemberLoading(true);
     setMemberError("");
     try {
@@ -162,7 +166,7 @@ export function TeamsPage() {
       setIncoming(incomingRows);
       setOutgoing(outgoingRows);
       setGames(gameRows);
-      setMemberStateUserId(userId);
+      setMemberStateSession(session);
     } catch (reason) {
       setMemberError(report(reason));
     } finally {
@@ -251,13 +255,11 @@ export function TeamsPage() {
             type="button"
             onClick={() => setTab("mine")}
           />
-          <button
+          <Link
             className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("requests")}
-            aria-label={pendingIncomingCount ? `Requests ${pendingIncomingCount}` : "Requests"}
-            aria-pressed={tab === "requests"}
-            type="button"
-            onClick={() => setTab("requests")}
+            style={teamsMenuHotspotStyle("tournaments")}
+            aria-label="Tournaments"
+            to="/tournaments"
           />
           <button
             className="teams-menu__hit"
@@ -267,17 +269,20 @@ export function TeamsPage() {
             type="button"
             onClick={() => setTab("games")}
           />
-          <Link
+          <button
             className="teams-menu__hit"
-            style={teamsMenuHotspotStyle("tournaments")}
-            aria-label="Tournaments"
-            to="/tournaments"
-          />
-          {pendingIncomingCount ? (
-            <span className="teams-menu__badge" aria-live="polite" aria-atomic="true">
-              {pendingIncomingCount}
-            </span>
-          ) : null}
+            style={teamsMenuHotspotStyle("requests")}
+            aria-label={pendingIncomingCount ? `Requests ${pendingIncomingCount}` : "Requests"}
+            aria-pressed={tab === "requests"}
+            type="button"
+            onClick={() => setTab("requests")}
+          >
+            {pendingIncomingCount ? (
+              <span className="teams-menu__badge" aria-hidden="true">
+                {pendingIncomingCount}
+              </span>
+            ) : null}
+          </button>
         </nav>
       </div>
 
