@@ -33,17 +33,6 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-.tournament-card__capacity {
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-.tournament-card__capacity span {
-  display: block;
-  height: 100%;
-  background: var(--teams-accent);
-}
 .tournament-card__champion {
   display: flex;
   align-items: center;
@@ -704,4 +693,9 @@
 .tournament-round-nav__arrow:focus-visible {
   outline: 2px solid var(--teams-accent);
   outline-offset: 2px;
+}
+.tournament-head .tournaments-eyebrow a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
 }
