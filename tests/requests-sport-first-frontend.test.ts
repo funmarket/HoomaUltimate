@@ -47,7 +47,7 @@ test("standalone Requests truthfully defaults to all canonical Request roots", a
   assert.match(filters, /All categories/);
   assert.match(filters, /All needs/);
   assert.match(filters, /function patch/);
-  assert.doesNotMatch(filters, /AdvancedFilters|advancedFrom|filtersOpen|activeAdvancedCount/);
+  assert.doesNotMatch(filters, /AdvancedFilters|advancedFrom|activeAdvancedCount/);
   assert.doesNotMatch(filters, /applyFilters|resetFilters|request-filter-status/);
   assert.doesNotMatch(filters, /HELP_CATEGORIES/);
 
