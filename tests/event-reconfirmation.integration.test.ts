@@ -21,6 +21,7 @@ test("a confirmed player reconfirms once; cancelling clears it; others cannot", 
       type: "PLAY",
       title: "Reconfirm fixture",
       startsAt: new Date(Date.now() + 12 * 60 * 60_000),
+      timezone: "Africa/Tunis",
       playDetails: {
         create: {
           pitchType: "FIVE_A_SIDE",

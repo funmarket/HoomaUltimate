@@ -27,6 +27,7 @@ async function fixture() {
       title: "Play notices",
       capacity: 1,
       startsAt: new Date(Date.now() + 48 * HOUR),
+      timezone: "Africa/Tunis",
       playDetails: {
         create: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
       },
