@@ -602,6 +602,79 @@ stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
 `aria-expanded=true`: its on-demand node missed the toggle listener and its flex style applied
 outside the top layer. The shared overlay now positions the current element before opening and
 observes its native dismissal. The bell only uses flex layout while natively open.
+
+### Mobile Notifications inbox presentation
+
+The bell now uses a wider phone tray through the existing anchored popover options, a compact
+All/Unread filter with a native category picker, and a flat notification list with an unread marker,
+relative timestamp, quiet actions, and a persistent My Whistle Board shortcut. The hosted baseline
+reserved 15 px for the list scrollbar in a 360 px tray. The list now requests a thin themed native
+scrollbar and remains the single scroll area. The inbox client still uses the same read, filter,
+cursor, navigation, recovery, and authorized Whistle room paths.
+
+Design references include [X's notification timeline](https://help.x.com/en/managing-your-account/understanding-the-notifications-timeline),
+[Meta's mobile inbox reference](https://about.fb.com/news/2015/10/a-more-useful-notifications-tab-on-mobile/),
+[Google AI Studio's persistent action bar](https://developers.googleblog.com/en/making-it-easier-to-build-with-the-gemini-api-in-google-ai-studio/),
+and [Material 3 list anatomy](https://m3.material.io/components/lists/overview).
+
+**Focused self-review and correction.** On current foundation `896feccf` (#740, merged after #745's
+original base), filter changes cleared the rows before a slow replacement query returned. The
+popover's list height was content-driven, so this collapsed the tray during filtering. The existing
+single list now has a bounded viewport-based block size, so row replacement does not change its
+geometry and the shared popover remains the only owner of anchored positioning. Previous-category
+rows stay hidden during the request. Read All reserves enough inline width for its loading label so
+the header actions do not resize while that request is pending. Component coverage checks busy
+state, a rapid Moderation-to-Security switch, discarding the stale result, latest-query completion,
+and Read All's loading state. A focused responsive-shell assertion protects the bounded list viewport.
+The 34 notification component tests pass.
+
+The existing list lifecycle remains intact: visible-tab polling is every 30 seconds, visibility and
+window-focus refreshes coalesce with an in-flight list request, account changes remount the control
+with the canonical User key, and stale read/recovery/conversation responses are rejected. Existing
+tests cover refresh retry, cursor pagination, server unread totals, mark-read before deep-link
+navigation, and authorized Whistle conversation/reply. No new request, subscription, polling job,
+delivery path, or persistence was added.
+
+**Runtime verification limit.** The exact branch is not deployed as a candidate and the available
+local Chromium launcher points to a missing `/usr/lib/chromium/chromium` executable. I did not
+install a browser or change the hosted staging deployment. Phone-width, theme, long-label and
+Telegram rendered acceptance at 320 px and 390 px therefore remain unverified; source-level sizing
+uses the shared popover's `viewportWidth - 16px` geometry, a `clamp(144px, 30dvh, 320px)` list
+viewport, and an in-flow hidden loading label that reserves only the actual loading text width for
+Read All.
+
+**Final presentation reconciliation.** Replaced the remaining outlined conversation action styling
+with the existing text-action treatment, changed status filters to accent text plus a restrained
+underline, made the native category selector visually transparent with a chevron, and aligned My
+Whistle Board as a compact footer shortcut. Read All now reserves its longer loading label through
+an invisible in-flow text span instead of a 124 px minimum width. Destination notifications use one
+text action rather than duplicating the same navigation on both the row and action; rows without a
+destination keep their existing mark-read or recovery action. No authorization, routing, message,
+delivery or polling behavior changed.
+
+Localization ownership remains the shared `packages/ui/src/i18n` mechanism. It currently exposes
+`common` and `home` namespaces and lists Home plus the account menu as translated surfaces;
+notification copy remains English and is not represented in catalogs. Record Notifications as a
+future surface in that same localization roadmap, with notification-specific UI strings translated
+there and server-provided notification payloads left untouched. No parallel translation layer was
+added. The root layout remains LTR; Arabic text is handled by the existing language direction policy.
+
+**Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
+current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant
+changes in `prisma-team.repository.ts`, squad and starter changes in
+`prisma-team-game-squad.repository.ts` and `prisma-team-game-tactics.repository.ts`, and accepted
+schedule changes in `prisma-team-game-schedule.repository.ts`. The canonical Team activity and Team
+game workers resolve the eligible audience. No second producer is needed for these events.
+
+**Observation for Teams.** In `apps/worker/src/notifications/team-game-notification.ts:96-107`, the
+confirmed-schedule worker accepts any accepted proposal while the game is confirmed. The current
+`prisma-team-game-schedule.repository.ts:70-84, 105-134` supersedes pending proposals when a new
+one is proposed, but a later accepted reschedule leaves the earlier accepted proposal unchanged.
+An older queued confirmation intent can therefore still resolve to the current match audience and
+produce a redundant generic confirmation. The notice carries no schedule details, and the link
+opens the canonical current match, so I made no delivery change. No Teams owner session is available
+for direct coordination in this workspace; confirm expected historic-versus-current confirmation
+semantics with the Teams owner before changing event eligibility.
 Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Not done: the frontend action to correct a result and show history, notifications, and a hosted migration; none is published. Status: implemented locally on `local/tournament-correction`, stacked on `local/tournaments`.
 Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Frontend: organizers get a compact "Correct result" action on a played fixture (scores, penalties for a level score and a required reason; disabled until something changed), and a corrected fixture shows "Corrected n×"; the history endpoint exists but no history viewer is built yet. Not done: that viewer, notifications and a hosted migration; none is published and the correction UI is typechecked and linted but not browser-rendered. Status: implemented locally on `local/tournament-correction` (backend, stacked on `local/tournaments`) and `local/tournaments-ui` (frontend, rebased onto it).
 Organizer-only `POST /tournaments/:id/matches/:matchId/result/correction` (scores, optional penalties and a required reason) and member-readable `GET .../result/history` (additive migration `20261212210000_tournament_result_revisions`; ADR-087 addendum). The original result is revision 1 and is never overwritten; a changed winner moves into the next slot or becomes champion of the final, and is refused while the next match already has a result (correct that one first). Matches now report `resultRevisions`. Evidence: typecheck, eslint, architecture check, and the tournament integration suite (9 pass) against a scratch PostgreSQL with the migration applied. Frontend: organizers get a compact "Correct result" action on a played fixture (scores, penalties for a level score and a required reason; disabled until something changed), and a corrected fixture shows "Corrected n×"; a "Result history" toggle on a corrected fixture lists the revisions (score, penalties, reason, time in the tournament zone) from the history endpoint, inside the same card. Not done: notifications and a hosted migration; none is published and the correction UI is typechecked and linted but not browser-rendered. Status: implemented locally on `local/tournament-correction` (backend, stacked on `local/tournaments`) and `local/tournaments-ui` (frontend, rebased onto it).
