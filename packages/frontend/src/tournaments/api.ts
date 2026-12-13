@@ -9,6 +9,8 @@ import type {
   TournamentMatchResult,
   TournamentMatchSchedule,
   TournamentResultCorrection,
+  TournamentCoachingBoard,
+  TournamentTeamHistory,
   TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
@@ -80,6 +82,18 @@ export function createTournamentsApi(transport: HoomaTransport) {
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
+      ),
+    teamHistory: (teamId: string, signal?: AbortSignal) =>
+      request<TournamentTeamHistory>(
+        transport,
+        `${base}/teams/${encodeURIComponent(teamId)}/history`,
+        signal ? { signal } : undefined,
+      ),
+    coachingBoard: (tournamentId: string, entryId: string, signal?: AbortSignal) =>
+      request<TournamentCoachingBoard>(
+        transport,
+        `${path(tournamentId)}/entries/${encodeURIComponent(entryId)}/coaching`,
+        signal ? { signal } : undefined,
       ),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<{ items: TournamentResultRevision[] }>(

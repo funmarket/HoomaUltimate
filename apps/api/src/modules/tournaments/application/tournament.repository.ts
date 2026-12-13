@@ -24,6 +24,15 @@ export interface TournamentEntryRecord {
   readonly createdAt: string;
 }
 
+/** An accepted entry of one Team, with the played and won counts of that entry's official results. */
+export interface TeamEntryHistoryRecord {
+  readonly tournament: TournamentRecord;
+  readonly entryId: string;
+  readonly played: number;
+  readonly wins: number;
+  readonly createdAt: string;
+}
+
 export interface TournamentDetailRecord extends TournamentRecord {
   readonly entries: readonly TournamentEntryRecord[];
   readonly matches: readonly TournamentMatch[];
@@ -41,6 +50,8 @@ export interface TournamentRepository {
   find(tournamentId: string): Promise<TournamentRecord | null>;
   getDetail(tournamentId: string): Promise<TournamentDetailRecord | null>;
   findEntry(tournamentId: string, entryId: string): Promise<TournamentEntryRecord | null>;
+  /** A Team's accepted entries, most recent first and bounded; official counts only. */
+  listTeamEntries(teamId: string): Promise<TeamEntryHistoryRecord[]>;
   register(tournamentId: string, teamId: string, userId: string): Promise<TournamentEntryRecord>;
   decide(
     tournamentId: string,
