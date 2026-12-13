@@ -167,6 +167,8 @@ export const officiatingStateSchema = z.object({
   clockRunning: z.boolean(),
   clockAnchorAt: z.string().datetime().nullable(),
   kickedOffAt: z.string().datetime().nullable(),
+  /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
+  rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),
   /** The running stoppage stopwatch, or null. It never pauses the match clock. */
   stoppage: z
     .object({ startedAt: z.string().datetime(), elapsedSeconds: z.number().int().min(0) })

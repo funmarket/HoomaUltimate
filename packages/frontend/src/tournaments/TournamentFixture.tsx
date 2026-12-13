@@ -372,7 +372,12 @@ export function TournamentFixture({
           load={loadHistory}
         />
       ) : null}
-      {referee && tournament.status === "IN_PROGRESS" && match.homeEntryId && match.awayEntryId ? (
+      {/* Unfinished Board: organizer-only until the complete match lifecycle (kickoff, events, report) is operational. */}
+      {referee &&
+      tournament.isOrganizer &&
+      tournament.status === "IN_PROGRESS" &&
+      match.homeEntryId &&
+      match.awayEntryId ? (
         <RefereeBoardPanel api={referee} tournamentId={tournament.id} matchId={match.id} />
       ) : null}
     </TeamMatchCard>

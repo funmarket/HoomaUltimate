@@ -16,6 +16,8 @@ type BoardRecord = {
   id: string;
   tournamentMatchId: string;
   enabled: boolean;
+  rulesRevision: number | null;
+  periodSeconds: number | null;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
@@ -56,6 +58,10 @@ function toBoard(record: BoardRecord): BoardRow {
     id: record.id,
     tournamentMatchId: record.tournamentMatchId,
     enabled: record.enabled,
+    rules:
+      record.rulesRevision !== null && record.periodSeconds !== null
+        ? { revision: record.rulesRevision, periodSeconds: record.periodSeconds }
+        : null,
     phase: record.phase,
     periodStartedAt: record.periodStartedAt,
     elapsedBeforePeriodSeconds: record.elapsedBeforePeriodSeconds,
@@ -183,7 +189,15 @@ function fixtureTx(tx: Tx): FixtureTx {
       });
     },
     async saveBoard(boardId, patch) {
-      const record = await tx.officiatingMatch.update({ where: { id: boardId }, data: patch });
+      // The rules snapshot is stored as two columns; the rest of the patch maps one-to-one onto the row.
+      const { rules, ...rest } = patch;
+      const data = {
+        ...rest,
+        ...(rules !== undefined
+          ? { rulesRevision: rules?.revision ?? null, periodSeconds: rules?.periodSeconds ?? null }
+          : {}),
+      };
+      const record = await tx.officiatingMatch.update({ where: { id: boardId }, data });
       return toBoard(record);
     },
     async openAssignment(boardId) {

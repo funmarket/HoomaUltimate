@@ -547,6 +547,7 @@ export class RefereeBoardService {
       clockRunning: clock.periodStartedAt !== null,
       clockAnchorAt: clock.periodStartedAt?.toISOString() ?? null,
       kickedOffAt: clock.kickedOffAt?.toISOString() ?? null,
+      rules: clock.rules,
       stoppage:
         stoppageElapsed === null || !clock.stoppageStartedAt
           ? null
@@ -585,6 +586,7 @@ export class RefereeBoardService {
 
 function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMatchId">> {
   return {
+    rules: state.rules,
     phase: state.phase,
     periodStartedAt: state.periodStartedAt,
     elapsedBeforePeriodSeconds: state.elapsedBeforePeriodSeconds,

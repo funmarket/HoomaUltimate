@@ -44,6 +44,9 @@ model OfficiatingMatch {
   periodStartedAt     DateTime?
   elapsedBeforePeriodSeconds Int         @default(0)
   kickedOffAt         DateTime?
+  // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
+  rulesRevision       Int?
+  periodSeconds       Int?
   // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
   stoppageStartedAt   DateTime?
   // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.

@@ -7,7 +7,19 @@ import { OfficiatingError } from "./officiating-error.js";
 
 export type ClockPhase = "READY" | "FIRST_HALF" | "HALF_TIME" | "SECOND_HALF" | "FULL_TIME";
 
+/**
+ * The rule set frozen at kickoff. The only supported set today is 2 x 45 minutes; the organizer's rule selection is
+ * an open policy (V6 p.26), so no other revision is accepted by this implementation.
+ */
+export interface RulesSnapshot {
+  readonly revision: number;
+  readonly periodSeconds: number;
+}
+
+export const SUPPORTED_RULES: RulesSnapshot = { revision: 1, periodSeconds: 2700 };
+
 export interface ClockState {
+  readonly rules: RulesSnapshot | null;
   readonly phase: ClockPhase;
   readonly periodStartedAt: Date | null;
   readonly elapsedBeforePeriodSeconds: number;
@@ -20,6 +32,7 @@ export interface ClockState {
 }
 
 export const EMPTY_CLOCK: ClockState = {
+  rules: null,
   phase: "READY",
   periodStartedAt: null,
   elapsedBeforePeriodSeconds: 0,
@@ -67,6 +80,7 @@ export function kickoff(state: ClockState, now: Date, ready: boolean): ClockStat
   }
   return {
     ...state,
+    rules: SUPPORTED_RULES,
     phase: "FIRST_HALF",
     periodStartedAt: now,
     elapsedBeforePeriodSeconds: 0,

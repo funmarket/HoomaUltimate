@@ -222,15 +222,16 @@ export class TournamentService {
     await this.requireTournament(tournamentId);
     const entry = await this.repository.findEntry(tournamentId, entryId);
     if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
-    // Authority and membership are checked by the repository after it takes the tournament lock, so the frozen
-    // rows are inserted in the same serialized section as the check (Teams membership itself stays Teams-owned).
+    // Authority first: a caller who may not manage this Team is refused before any match state is revealed.
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a manager of this Team can freeze its lineup",
+      );
+    }
+    // Membership is checked by the repository after it takes the tournament lock, in the same transaction as the
+    // insert. Teams owns membership; the Tournament side only reads it through the Teams port.
     const verifySide = async () => {
-      if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
-        throw new TournamentError(
-          "TOURNAMENT_TEAM_MANAGER_REQUIRED",
-          "Only a manager of this Team can freeze its lineup",
-        );
-      }
       const members = await this.teams.activeMemberIds(entry.teamId);
       const everyone = [...input.starterUserIds, ...input.benchUserIds];
       if (everyone.some((id) => !members.has(id))) {

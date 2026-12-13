@@ -235,6 +235,7 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
       { code: "OFFICIATING_NOT_READY" },
     );
     assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
+    assert.equal((await service.state(f.official.id, t, m)).rules, null, "no rule snapshot before kickoff");
 
     // Lineups are frozen by Tournament, per side, by that Team's manager, from active members only.
     await assert.rejects(
@@ -288,6 +289,12 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     state = await service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 });
     assert.equal(state.phase, "FIRST_HALF");
     assert.equal(state.clockRunning, true);
+    // The rule set is frozen with the kickoff anchor, in the same transaction and under the same lock.
+    assert.deepEqual(state.rules, { revision: 1, periodSeconds: 2700 });
+    assert.deepEqual(
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } })).rulesRevision,
+      1,
+    );
     await assert.rejects(
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
       { code: "OFFICIATING_INVALID_TRANSITION" },
