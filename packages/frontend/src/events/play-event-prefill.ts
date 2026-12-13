@@ -92,3 +92,15 @@ export function playAgainHref(game: PlayAgainSource): string {
     if (value !== null && value !== undefined && value !== "") params.set(key, String(value));
   return `/events/new?${params.toString()}`;
 }
+
+export function resolvePlayRecurrenceZone(
+  deviceZone: string,
+  sourceZone: string | null,
+  repeatWeeks: number,
+  startWasPreserved: boolean,
+): string {
+  // An unchanged replay keeps its source clock for weekly repeats, not for the form display.
+  return repeatWeeks > 0 && startWasPreserved
+    ? validEventTimeZone(sourceZone, deviceZone)
+    : deviceZone;
+}

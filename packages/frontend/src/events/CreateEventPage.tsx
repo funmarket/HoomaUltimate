@@ -18,7 +18,11 @@ import { createPitchApi } from "../pitch/api";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
-import { playEventPrefillFromSearch, resolvePlayScheduleTime } from "./play-event-prefill";
+import {
+  playEventPrefillFromSearch,
+  resolvePlayRecurrenceZone,
+  resolvePlayScheduleTime,
+} from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -221,8 +225,9 @@ export function CreateEventPage() {
       setError("Could not read your device’s local time. Try reopening HOOMA.");
       return;
     }
+    const startsValue = String(data.get("startsAt") ?? "");
     const startsAt = resolvePlayScheduleTime(
-      String(data.get("startsAt") ?? ""),
+      startsValue,
       device.timezone,
       playPrefill.startsAt,
       searchParams.get("startsAt"),
@@ -240,6 +245,15 @@ export function CreateEventPage() {
       setError("Choose a different start or end time. That local time is invalid or occurs twice.");
       return;
     }
+    const repeatWeeks = playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0);
+    const timezone = playPrefill.pitchBookingId
+      ? playPrefill.timeZone
+      : resolvePlayRecurrenceZone(
+          device.timezone,
+          searchParams.get("timezone"),
+          repeatWeeks,
+          startsValue === playPrefill.startsAt,
+        );
     const placeId = String(data.get("placeId") || "").trim() || null;
     const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
     const address = placeId ? null : String(data.get("address") || "").trim() || null;
@@ -252,7 +266,7 @@ export function CreateEventPage() {
         description: String(data.get("description")) || null,
         startsAt: startsAt.iso,
         endsAt: endsAt?.iso ?? null,
-        timezone: playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone,
+        timezone,
         capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
         waitlistEnabled: true,
         entryFeeMinor: 0,
@@ -260,7 +274,7 @@ export function CreateEventPage() {
         communityId: String(data.get("communityId") || "") || null,
         placeId,
         pitchBookingId: playPrefill.pitchBookingId || null,
-        repeatWeeks: playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0),
+        repeatWeeks,
         type: "PLAY",
         venueName,
         address,

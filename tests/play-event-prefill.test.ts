@@ -4,7 +4,10 @@ import {
   playAgainHref,
   playEventPrefillFromSearch,
   resolvePlayScheduleTime,
+  resolvePlayRecurrenceZone,
 } from "../packages/frontend/src/events/play-event-prefill.js";
+
+import { weeklyOccurrences } from "../apps/api/src/modules/events/domain/event-recurrence.js";
 
 function localValue(instant: string): string {
   const date = new Date(instant);
@@ -113,4 +116,36 @@ test("Play input rejects shifted or repeated device-local times but preserves a 
     kind: "OK",
     iso: "2027-10-31T03:00:00.000Z",
   });
+});
+
+test("an unchanged Play Again with repeats keeps the original local kickoff across DST", () => {
+  const href = playAgainHref({
+    communityId: null,
+    placeId: null,
+    title: "Pickup football",
+    description: null,
+    startsAt: "2027-03-20T17:00:00.000Z",
+    endsAt: "2027-03-20T18:00:00.000Z",
+    timezone: "Europe/Paris",
+    capacity: 10,
+    playDetails: null,
+  });
+  const params = new URLSearchParams(href.split("?")[1]);
+  const first = new Date(params.get("startsAt")!);
+  const end = new Date(params.get("endsAt")!);
+  const zone = resolvePlayRecurrenceZone("Africa/Tunis", params.get("timezone"), 1, true);
+  const [next] = weeklyOccurrences(first, end, zone, 1);
+  assert.equal(first.toISOString(), "2027-03-27T17:00:00.000Z");
+  assert.equal(next?.startsAt.toISOString(), "2027-04-03T16:00:00.000Z");
+  assert.equal(next?.endsAt?.toISOString(), "2027-04-03T17:00:00.000Z");
+
+  assert.equal(
+    resolvePlayRecurrenceZone("Africa/Tunis", params.get("timezone"), 1, false),
+    "Africa/Tunis",
+  );
+  assert.equal(
+    resolvePlayRecurrenceZone("Africa/Tunis", params.get("timezone"), 0, true),
+    "Africa/Tunis",
+  );
+  assert.equal(resolvePlayRecurrenceZone("Africa/Tunis", "Invalid/Zone", 1, true), "Africa/Tunis");
 });
