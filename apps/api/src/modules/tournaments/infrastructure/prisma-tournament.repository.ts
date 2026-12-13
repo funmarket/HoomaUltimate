@@ -694,7 +694,10 @@ async function assertDownstreamUnprotected(
   downstreamMatchId: string,
 ): Promise<void> {
   const officiated = await tx.officiatingMatch.count({
-    where: { tournamentMatchId: downstreamMatchId, OR: [{ enabled: true }, { kickedOffAt: { not: null } }] },
+    where: {
+      tournamentMatchId: downstreamMatchId,
+      OR: [{ enabled: true }, { kickedOffAt: { not: null } }],
+    },
   });
   const frozen = await tx.tournamentMatchLineup.count({ where: { matchId: downstreamMatchId } });
   if (officiated > 0 || frozen > 0) {
