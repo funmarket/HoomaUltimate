@@ -1880,24 +1880,32 @@ test("a seat request agrees to the terms it was shown, snapshots the drop-off an
   }
 });
 
-test("seats booked before drop-offs were recorded stay unknown, and recorded attempts are numbered from the old rows", async () => {
+test("new seats require reviewed terms and continue validating the agreed drop-off label", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 1 });
   try {
     const passenger = fixture.passengers[0]!;
-    const seat = await db.rideParticipation.create({
-      data: { rideOfferId: fixture.offer.id, passengerUserId: passenger.id, seatCount: 1 },
-    });
-    assert.equal(seat.dropoffLabel, null);
-    const view = await offerRepository.getForPassenger(fixture.offer.id, passenger.id);
-    assert.equal(view?.dropoff, null);
     await assert.rejects(
-      () => db.rideParticipation.update({ where: { id: seat.id }, data: { dropoffLabel: "  " } }),
+      () =>
+        db.rideParticipation.create({
+          data: { rideOfferId: fixture.offer.id, passengerUserId: passenger.id, seatCount: 1 },
+        }),
+      /Ride booking requires explicit review of current terms and drop-off/,
+    );
+    const seat = await offerRepository.requestParticipation(fixture.offer.id, passenger.id, {
+      seatCount: 1,
+      termsVersion: fixture.offer.termsVersion,
+    });
+    assert.deepEqual(seat?.dropoff, { label: "Stade Olympique de Rades" });
+    const view = await offerRepository.getForPassenger(fixture.offer.id, passenger.id);
+    assert.deepEqual(view?.dropoff, { label: "Stade Olympique de Rades" });
+    await assert.rejects(
+      () => db.rideParticipation.update({ where: { id: seat!.id }, data: { dropoffLabel: "  " } }),
       /dropoff_label_check/,
     );
     await assert.rejects(
       () =>
         db.rideParticipation.update({
-          where: { id: seat.id },
+          where: { id: seat!.id },
           data: { dropoffLabel: "X", dropoffLatitude: 91, dropoffLongitude: 10 },
         }),
       /dropoff_range_check/,
