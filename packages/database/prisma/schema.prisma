@@ -1180,7 +1180,7 @@ model Event {
   description     String?
   startsAt        DateTime
   endsAt          DateTime?
-  timezone        String             @default("Africa/Tunis")
+  timezone        String
   venueName       String?
   address         String?
   capacity        Int?

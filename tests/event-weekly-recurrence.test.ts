@@ -23,6 +23,7 @@ test("only a Play game outside a pitch reservation may repeat, up to twelve game
     communityId: "c1",
     title: "Thursday five-a-side",
     startsAt: "2026-12-17T18:00:00.000Z",
+    timezone: "Africa/Tunis",
     play: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE" },
   };
   assert.equal(eventCreateSchema.safeParse({ ...base, repeatWeeks: 11 }).success, true);

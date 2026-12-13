@@ -23,6 +23,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
   });
   const event = await db.event.create({
     data: {
+      timezone: "Africa/Tunis",
       createdByUserId: user.id,
       type: "WATCH",
       title: "Canonical event",
@@ -68,6 +69,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     // A private Play event's venue is not public for Offers either; opening it restores the map.
     const privateEvent = await db.event.create({
       data: {
+        timezone: "Africa/Tunis",
         createdByUserId: user.id,
         type: "PLAY",
         title: "Private game",
@@ -140,6 +142,7 @@ test("Request reads project only the authorized public destination point and nev
   });
   const event = await db.event.create({
     data: {
+      timezone: "Africa/Tunis",
       createdByUserId: owner.id,
       type: "WATCH",
       title: "Request event",
@@ -222,6 +225,7 @@ test("Request reads project only the authorized public destination point and nev
     // A private Play event's venue is not public, so a Request never projects it.
     const privateEvent = await db.event.create({
       data: {
+        timezone: "Africa/Tunis",
         createdByUserId: owner.id,
         type: "PLAY",
         title: "Private game",
