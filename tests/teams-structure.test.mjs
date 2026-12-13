@@ -59,7 +59,7 @@ test("Team creation uses a dedicated page instead of an inline discovery form", 
   ]);
 
   assert.ok(teamsPage.includes('href="/teams/new"'));
-  assert.ok(teamsPage.includes("Create A Team"));
+  assert.ok(teamsPage.includes("Create team"));
   assert.ok(!teamsPage.includes("team-create-panel"));
   assert.ok(!teamsPage.includes("async function createTeam"));
   assert.ok(createTeamPage.includes("api.teams.create"));

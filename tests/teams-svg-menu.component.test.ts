@@ -201,7 +201,7 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     if (name === "My Teams") assert.ok(view.getByRole("region", { name: "Your Teams" }));
     if (name === "Games") assert.ok(view.getByRole("region", { name: "Team games" }));
     if (name === "Requests 12") assert.ok(view.getByRole("region", { name: "Team requests" }));
-    if (name === "Discover") assert.ok(view.getByText("Search & filters"));
+    if (name === "Discover") assert.ok(view.getByRole("searchbox", { name: "Search teams" }));
   }
 
   testing.fireEvent.click(view.getByRole("button", { name: "Requests 12" }));
