@@ -10,6 +10,7 @@ import {
   matchKind,
   matchStatus,
   nextRoundOf,
+  shootoutOf,
   sideText,
   totalRoundsOf,
   type Entries,
@@ -212,7 +213,7 @@ function opponentAhead(
     : `Winner advances to ${roundLabel(match.round + 1, totalRounds)}`;
 }
 
-function RoundCard({
+export function RoundCard({
   match,
   detail,
   entries,
@@ -241,10 +242,7 @@ function RoundCard({
   const winner = match.winnerEntryId ? entries.get(match.winnerEntryId) : undefined;
   const winnerName = winner?.team?.name ?? "Unavailable team";
   const next = nextRoundOf(match.round, totalRounds);
-  const pens =
-    match.homePenalties !== null && match.awayPenalties !== null
-      ? `Penalties ${match.homePenalties}-${match.awayPenalties}`
-      : null;
+  const pens = shootoutOf(match, entries)?.statement ?? null;
 
   // Only a recorded winner is named as advancing; an open match says where its winner goes.
   let advance: string | null = null;

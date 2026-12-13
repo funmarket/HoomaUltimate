@@ -211,10 +211,6 @@
 .tournaments-registration {
   display: grid;
   gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--teams-line);
-  border-radius: 16px;
-  background: var(--hooma-palette-surface);
 }
 .tournaments-registration p {
   margin: 0;
@@ -260,7 +256,12 @@
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--teams-line);
   border-radius: 18px;
-  background: var(--hooma-palette-surface);
+  background-color: var(--hooma-palette-surface);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--teams-text) 12%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
   padding: 12px;
 }
 .tournament-full__viewport:focus-visible {
@@ -278,7 +279,9 @@
 }
 .tournament-full__round {
   position: absolute;
-  color: var(--teams-muted);
+  padding-bottom: 3px;
+  border-bottom: 2px solid color-mix(in srgb, var(--teams-text) 30%, transparent);
+  color: var(--teams-text);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -301,10 +304,10 @@
 }
 .tournament-full__links .is-confirmed {
   stroke: var(--teams-accent);
+  stroke-width: 3;
 }
 .tournament-full__links .is-open {
   stroke: var(--teams-muted);
-  stroke-dasharray: 4 4;
   opacity: 0.7;
 }
 .tournament-full__controls {
@@ -574,7 +577,7 @@
   border-top: 2px solid var(--teams-accent);
 }
 .tournament-full__swatch.is-open {
-  border-top: 2px dashed var(--teams-muted);
+  border-top: 2px solid var(--teams-muted);
 }
 .tournament-round-nav strong {
   font-size: 1.05rem;
@@ -584,9 +587,15 @@
 .tournament-node {
   gap: 3px;
   padding: 6px 8px;
-  border-color: color-mix(in srgb, var(--teams-line) 70%, transparent);
-  border-radius: 10px;
-  background: transparent;
+  border-color: var(--teams-line);
+  border-radius: 14px;
+  background: var(--hooma-palette-raised);
+}
+.tournament-node__title {
+  color: var(--teams-text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.1;
 }
 .tournament-node--accent {
   border-color: var(--teams-accent);
@@ -600,7 +609,8 @@
   min-width: 18px;
   height: 18px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
   box-shadow: none;
   background: color-mix(in srgb, var(--teams-text) 14%, transparent);
   color: var(--teams-text);
@@ -614,6 +624,20 @@
 .tournament-node__side {
   min-height: 18px;
   line-height: 1.1;
+}
+.tournament-node .tournament-node__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tournament-node .tournament-node__status {
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tournament-next__match {
   display: flex;
@@ -699,12 +723,12 @@
   align-items: center;
   min-height: 48px;
 }
-.tournament-node__pens {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--teams-muted);
-}
 .tournament-node__side.is-winner .tournament-node__name,
-.tournament-node__side.is-winner .tournament-node__score {
+.tournament-node__side.is-winner .tournament-node__score,
+.tournament-node__won {
   color: var(--teams-accent);
+}
+.tournament-node__won {
+  flex: none;
+  font-weight: 800;
 }

@@ -729,3 +729,11 @@ T02 final control pass: round navigation, expand/close icons and the zoom contro
 T02 styling guard and sweep: dead capacity-bar CSS removed; source tests pin token-only colours (no hex/rgba) and the 12px text floor; a real-render sweep at 320–430 px in Graphite and Light found no overflow, no target under 48px and no text under 12px in the Tournament pages. Light appearance renders on the light canvas (the Light override in `palettes.css` applies), so no shared canvas defect was reproduced for this page.
 
 T02 functional corrections: a full-bracket link before the draw exists shows the registration status and accepted count (no empty diagram); connected nodes show the regulation score with the shootout score in brackets and mark the canonical winner, matching the round view's "Penalties x-y" message. Verified at 320 px in Graphite and Light against a seeded 1-1 shootout corrected from 4-3 to 3-4: both views show the corrected winner. Observation: the connected node shows the shootout as a bare bracketed number; if the owner wants a word ("pens"), that is a copy decision, not a logic change.
+
+### T02 design fidelity and regression closure
+
+- Bracket nodes follow the DOT B4 hierarchy: fixture title ("Semifinal 1"), status line, shield crests, full team names (wrapping, no ellipsis), a raised card surface on a surface board, bold underlined round headers and solid connectors (mint when confirmed, muted when unresolved).
+- A penalty shootout is stated in words ("Pens 3–4" in home–away order; "X won 4-3 on penalties" in the node label and the round card) and the official winner carries a ✓ mark in addition to colour. One shared `shootoutOf` helper serves both bracket views.
+- The registration fallback no longer repeats a Close control or container chrome; the header × and the accepted count remain. `drawnLayout` is the single decision for "no draw yet".
+- Regression: `tests/tournament-bracket-presentation.test.ts` covers the empty draw, fixture titles, shootout notation and winner mark in the full-bracket node and the round card.
+- Observation: sporting typography (Saira) remains with UX01/Global Theme; no private font was added.

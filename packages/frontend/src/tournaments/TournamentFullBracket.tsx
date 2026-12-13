@@ -9,11 +9,13 @@ import {
   BRACKET_SCALE,
   CARD_HEIGHT,
   CARD_WIDTH,
-  bracketLayout,
+  drawnLayout,
   clampScale,
   fitScale,
   matchKind,
   matchStatus,
+  matchTitle,
+  shootoutOf,
   sideText,
   totalRoundsOf,
   type Entries,
@@ -107,10 +109,7 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
   const [overview, setOverview] = useState<number>(BRACKET_SCALE.min);
   const restored = useRef(false);
   // No fixtures yet (registration): there is no diagram to draw, so the page shows the registration status.
-  const layout = useMemo(
-    () => (detail && detail.matches.length > 0 ? bracketLayout(detail.matches) : null),
-    [detail],
-  );
+  const layout = useMemo(() => (detail ? drawnLayout(detail.matches) : null), [detail]);
 
   // The round the viewer had open: from the navigation that opened this view, else from memory, else the
   // round that needs attention, as on the tournament page.
@@ -343,9 +342,6 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
               {detail.acceptedTeams} of {detail.maxTeams} teams accepted.
             </p>
             <p className="muted">The bracket appears when the organizer starts the tournament.</p>
-            <button type="button" className="hooma-outline-control hooma-action" onClick={close}>
-              Close
-            </button>
           </div>
         )}
       </div>
@@ -354,7 +350,7 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
 }
 
 /** One matchup as a node of the diagram. It opens the same fixture route as the round-by-round view. */
-function BracketNode({
+export function BracketNode({
   match,
   tournamentId,
   entries,
@@ -384,17 +380,14 @@ function BracketNode({
         : kind === "bye"
           ? ""
           : "–";
-    // Shootout score (the regulation score stays separate), and the canonical winner of this match.
-    const pens =
-      kind === "played" && match.homePenalties !== null && match.awayPenalties !== null
-        ? side === "home"
-          ? match.homePenalties
-          : match.awayPenalties
-        : null;
     const won = entryId !== null && match.winnerEntryId === entryId;
-    return { side, entry, name, placeholder: text.placeholder, score, pens, won };
+    return { side, entry, name, placeholder: text.placeholder, score, won };
   });
-  const label = rows.map((row) => row.name ?? row.placeholder).join(" vs ");
+  const shootout = shootoutOf(match, entries);
+  const title = matchTitle(match, totalRounds);
+  const teams = rows.map((row) => row.name ?? row.placeholder).join(" vs ");
+  const score = kind === "played" ? ` ${match.homeScore}-${match.awayScore}.` : "";
+  const label = `${title}: ${teams}.${score} ${shootout ? `${shootout.statement}.` : `${status.label}.`}`;
   return (
     <Link
       to={`/tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(match.id)}`}
@@ -405,10 +398,13 @@ function BracketNode({
       onClick={onOpen}
       className={`tournament-node tournament-node--${kind} tournament-node--${status.tone}`}
       style={{ ...style, width: CARD_WIDTH, height: CARD_HEIGHT }}
-      aria-label={`${roundLabel(match.round, totalRounds)} ${match.position}: ${label}. ${status.label}.`}
+      aria-label={label}
       data-match-id={match.id}
     >
-      <span className="tournament-node__status">{status.label}</span>
+      <span className="tournament-node__title">{title}</span>
+      <span className="tournament-node__status">
+        {shootout ? `${status.label} · ${shootout.score}` : status.label}
+      </span>
       {rows.map((row) => (
         <span
           key={row.side}
@@ -431,12 +427,12 @@ function BracketNode({
           <span className={row.name ? "tournament-node__name" : "tournament-node__name is-open"}>
             {row.name ?? row.placeholder}
           </span>
-          <b className="tournament-node__score">
-            {row.score}
-            {row.pens !== null ? (
-              <small className="tournament-node__pens"> ({row.pens})</small>
-            ) : null}
-          </b>
+          {row.won ? (
+            <span className="tournament-node__won" role="img" aria-label="Winner">
+              ✓
+            </span>
+          ) : null}
+          <b className="tournament-node__score">{row.score}</b>
         </span>
       ))}
     </Link>

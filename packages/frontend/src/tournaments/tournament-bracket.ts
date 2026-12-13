@@ -12,8 +12,8 @@ export type Entries = ReadonlyMap<string, TournamentDetail["entries"][number]>;
 export type Side = "home" | "away";
 export type MatchKind = "bye" | "played" | "ready" | "awaiting";
 
-export const CARD_WIDTH = 136;
-export const CARD_HEIGHT = 78;
+export const CARD_WIDTH = 184;
+export const CARD_HEIGHT = 116;
 const COLUMN_GAP = 36;
 const SLOT_GAP = 18;
 const SLOT_HEIGHT = CARD_HEIGHT + SLOT_GAP;
@@ -46,6 +46,43 @@ export function matchStatus(
       : { label: "To schedule", tone: "gold" };
   }
   return { label: "Awaiting teams", tone: "neutral" };
+}
+
+/** The diagram to draw, or null while no draw exists (registration), when the page shows the registration status. */
+export function drawnLayout(matches: readonly TournamentMatch[]): BracketLayout | null {
+  return matches.length > 0 ? bracketLayout(matches) : null;
+}
+
+/** Fixture title for a node: "Semifinal 1", "Quarterfinal 3", "Final". */
+export function matchTitle(match: TournamentMatch, totalRounds: number): string {
+  const fromEnd = totalRounds - match.round;
+  if (fromEnd === 0) return "Final";
+  if (fromEnd === 1) return `Semifinal ${match.position}`;
+  if (fromEnd === 2) return `Quarterfinal ${match.position}`;
+  return `Round ${match.round} · ${match.position}`;
+}
+
+/**
+ * The official penalty shootout of a played match, stated unambiguously: the regulation score is
+ * separate, the shootout is shown home–away, and the canonical winner is named in words.
+ */
+export function shootoutOf(
+  match: TournamentMatch,
+  entries: Entries,
+): { score: string; statement: string } | null {
+  if (matchKind(match) !== "played") return null;
+  const { homePenalties: home, awayPenalties: away } = match;
+  if (home === null || away === null) return null;
+  const winnerEntry = match.winnerEntryId ? entries.get(match.winnerEntryId) : undefined;
+  const winnerName = winnerEntry ? (winnerEntry.team?.name ?? "Unavailable team") : null;
+  const winnerFirst =
+    match.winnerEntryId === match.homeEntryId ? `${home}-${away}` : `${away}-${home}`;
+  return {
+    score: `Pens ${home}–${away}`,
+    statement: winnerName
+      ? `${winnerName} won ${winnerFirst} on penalties`
+      : `Penalties ${home}-${away}`,
+  };
 }
 
 /** The match feeding a side of this match, or null for a first-round match. */
