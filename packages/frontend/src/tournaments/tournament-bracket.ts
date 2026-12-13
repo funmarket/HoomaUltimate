@@ -13,7 +13,7 @@ export type Side = "home" | "away";
 export type MatchKind = "bye" | "played" | "ready" | "awaiting";
 
 export const CARD_WIDTH = 136;
-export const CARD_HEIGHT = 66;
+export const CARD_HEIGHT = 78;
 const COLUMN_GAP = 36;
 const SLOT_GAP = 18;
 const SLOT_HEIGHT = CARD_HEIGHT + SLOT_GAP;
