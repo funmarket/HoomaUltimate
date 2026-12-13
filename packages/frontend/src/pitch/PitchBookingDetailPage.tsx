@@ -10,10 +10,11 @@ import {
   createPitchPlayContextUrl,
   createPitchRebookSearchUrl,
 } from "./pitch-booking-actions";
-import { openStreetMapHref } from "../places/place-map-location";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { PitchBookingActions } from "./PitchBookingActions";
 import { PitchGroupSharePanel } from "./PitchGroupSharePanel";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
+import { PitchVenueDirections } from "./PitchVenueDirections";
 import {
   pitchBookingPrice,
   pitchReservationTimeLabel,
@@ -166,6 +167,13 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   const when = booking
     ? pitchReservationTimeLabel(booking.startsAt, booking.endsAt, booking.place.timeZone)
     : null;
+  // The reserved venue is public, so its in-app driving directions are offered to the customer while the
+  // reservation is live and the venue has stored coordinates; otherwise the plain map link remains.
+  const showVenueDirections =
+    booking !== null &&
+    booking.viewerRole === "CUSTOMER" &&
+    booking.status === "ACTIVE" &&
+    hasMapCoordinates(booking.place);
   const price = booking ? pitchBookingPrice(booking) : "";
   const bookingStatusClass = booking ? pitchBookingStateClass(booking) : "";
 
@@ -255,18 +263,25 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                 <dt>Venue</dt>
                 <dd>
                   {booking.place.address}
-                  {booking.place.city ? `, ${booking.place.city}` : ""}{" "}
-                  <a
-                    href={openStreetMapHref(booking.place)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Directions to ${booking.place.name}`}
-                  >
-                    Directions
-                  </a>
+                  {booking.place.city ? `, ${booking.place.city}` : ""}
+                  {showVenueDirections ? null : (
+                    <>
+                      {" "}
+                      <a
+                        href={openStreetMapHref(booking.place)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Directions to ${booking.place.name}`}
+                      >
+                        Directions
+                      </a>
+                    </>
+                  )}
                 </dd>
               </div>
             </dl>
+
+            {showVenueDirections ? <PitchVenueDirections placeId={booking.place.id} /> : null}
 
             {booking.viewerRole === "OWNER" && booking.customer ? (
               <div className="pitch-booking-detail-card__customer">
