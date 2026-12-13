@@ -605,3 +605,8 @@ observes its native dismissal. The bell only uses flex layout while natively ope
 - Products no longer clear resolved cover URLs on each refresh (images vanished and were re-requested); each cover is requested once, late responses after unmount or after a newer query are discarded, and "Load more" results of an older query are dropped.
 - The stores page no longer issues a second 100-shop request just to build the City/Houma options; they come from the first unfiltered load.
 - Regression: `tests/gear-up-public-discovery.test.mjs`.
+- Product covers are keyed by cover image identity (not product id), kept in a bounded cache, and re-resolved only after expiry or a failed load; stale pagination cursors and superseded requests are discarded.
+- Failed refreshes keep the previous results beside a Retry control.
+- City/Houma filter options come from `GET /api/public/v1/gear-up/locations` (approved shops only, distinct, case-insensitive), not from the first result page, so discovery coverage no longer depends on a 100-shop window.
+- Public shop reads no longer select moderation or applicant data; managed, submitted and review reads keep theirs.
+- Obsolete light-theme override and an unused status rule were removed; duplicate selectors merged; the cover area reserves its space with an aspect ratio and images are lazy-loaded.
