@@ -8,6 +8,7 @@ import { createTournamentsApi } from "./api";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";
+import { TournamentDrawPreview } from "./TournamentDrawPreview";
 import {
   currentRound,
   formatLabel,
@@ -318,16 +319,13 @@ function TournamentDetail({
                 ? `Decide ${pending.length} pending ${pending.length === 1 ? "entry" : "entries"} before starting.`
                 : "Teams are seeded in the order they entered; top seeds get byes when the field is not a power of two."}
             </p>
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action hooma-outline-control--primary"
-              disabled={busy || pending.length > 0 || detail.acceptedTeams < 2}
-              onClick={() =>
-                void run(() => tournaments.start(detail.id), "The tournament has started.")
-              }
-            >
-              Start tournament
-            </button>
+            <TournamentDrawPreview
+              detail={detail}
+              tournaments={tournaments}
+              busy={busy}
+              run={run}
+              fail={(message) => fail(message)}
+            />
           </section>
         ) : null}
         {!focused && detail.isOrganizer && (open || detail.status === "IN_PROGRESS") ? (
