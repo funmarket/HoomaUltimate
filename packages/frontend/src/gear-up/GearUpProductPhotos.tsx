@@ -111,7 +111,7 @@ export function GearUpProductPhotos(props: {
               <div className="gear-up-manage-photos__actions">
                 <button
                   type="button"
-                  className="gear-up-chip"
+                  className="gear-up-text-action"
                   disabled={busy || index === 0}
                   aria-label={`Move photo ${index + 1} earlier`}
                   onClick={() => move(index, -1)}
@@ -120,7 +120,7 @@ export function GearUpProductPhotos(props: {
                 </button>
                 <button
                   type="button"
-                  className="gear-up-chip"
+                  className="gear-up-text-action"
                   disabled={busy || index === images.length - 1}
                   aria-label={`Move photo ${index + 1} later`}
                   onClick={() => move(index, 1)}
@@ -129,7 +129,7 @@ export function GearUpProductPhotos(props: {
                 </button>
                 <button
                   type="button"
-                  className="gear-up-chip"
+                  className="gear-up-text-action"
                   disabled={busy}
                   aria-label={`Remove photo ${index + 1}`}
                   onClick={() => void run(() => api.deleteImage(placeId, productId, image.id))}

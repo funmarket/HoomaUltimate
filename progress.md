@@ -607,6 +607,25 @@ stayed put. Chrome also showed an Escape-dismissed bell panel still visible with
 outside the top layer. The shared overlay now positions the current element before opening and
 observes its native dismissal. The bell only uses flex layout while natively open.
 
+## Gear Up: stable results while filters change
+
+- Root cause of the reported flicker: `GearUpPage` and `GearUpProductsPane` unmounted the whole result list for a one-line "Loading…" status on every filter change, so the document height collapsed (measured 6907 → 851 px at 390 px width), the browser clamped the scroll position to the top and the shell's scroll-driven chrome toggled, then everything re-expanded. Previous results now stay mounted (`aria-busy`, dimmed) and only the first load shows a status.
+- Products no longer clear resolved cover URLs on each refresh (images vanished and were re-requested); each cover is requested once, late responses after unmount or after a newer query are discarded, and "Load more" results of an older query are dropped.
+- The stores page no longer issues a second 100-shop request just to build the City/Houma options; they come from the first unfiltered load.
+- Regression: `tests/gear-up-public-discovery.test.mjs`.
+- Product covers are keyed by cover image identity (not product id), kept in a bounded cache, and re-resolved only after expiry or a failed load; stale pagination cursors and superseded requests are discarded.
+- Failed refreshes keep the previous results beside a Retry control.
+- City/Houma filter options come from `GET /api/public/v1/gear-up/locations` (approved shops only, distinct, case-insensitive), not from the first result page, so discovery coverage no longer depends on a 100-shop window.
+- Public shop reads no longer select moderation or applicant data; managed, submitted and review reads keep theirs.
+- Obsolete light-theme override and an unused status rule were removed; duplicate selectors merged; the cover area reserves its space with an aspect ratio and images are lazy-loaded.
+- Gear Up listing cards are compact and image-first: the whole product tile and store card open through one stretched link on their name; the store name inside a product tile stays its own link. Sports, categories, brand and payment methods are plain text separated by middots, not outlined pills. Product covers are square and store covers 5:2. Prices stay on one line. Plain-text actions replace outlined "See all" and "Load more" controls, and the redundant "View Product" and "View Shop" buttons were removed.
+- Shared finding, not changed here: in light Global Theme, `--hooma-field-fill` resolves to the dark canvas (`packages/ui/src/appearance/palettes.css`), so every shared search and select field renders black with low-contrast labels. The owner of the palette should define light field tokens.
+- Cover delivery is lazy: a tile resolves its cover only when it nears the viewport (as `RequestCard` does), pending and cached covers follow the products still listed, an expired or failed image is refetched once then falls back to the placeholder, and the list is capped at 240 products with a "narrow your search" notice.
+- Nearby product and store pages are bound to the accepted device position (about 110 m resolution), so a different position starts a new query and a cursor continues only the position that produced it; no watching or extra location reads.
+- City/Houma options use bounded distinct reads (500 each, city-scoped Houma list, `truncated` flag) with a Retry note when the read fails.
+- Product management and photo row actions are compact text actions; selection chips and primary buttons remain controls.
+- Sports and categories on product and store cards are compact accent-coloured text that applies the existing discovery filter through card callbacks (`filterBySport` / `filterByCategory` in `GearUpFilters.tsx`); the shop-detail rail has no filter owner so its cards keep plain text. Product meta wraps so no tag is clipped or untappable. Marketplace reference research was not reachable (no first-hand access); established compact marketplace principles were applied instead.
+
 ### Mobile Notifications inbox presentation
 
 The bell now uses a wider phone tray through the existing anchored popover options, a compact

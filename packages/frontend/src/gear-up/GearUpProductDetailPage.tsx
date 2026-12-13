@@ -132,12 +132,12 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
               <strong className="gear-up-product-detail__price">{priceLabel(product)}</strong>
             </div>
 
-            <div className="gear-up-product-detail__tags">
-              {product.sports.map((sport) => (
-                <span key={sport}>{GEAR_UP_SPORT_LABELS[sport]}</span>
-              ))}
-              <span>{GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category]}</span>
-            </div>
+            <p className="gear-up-product-detail__inline-list">
+              {[
+                ...product.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]),
+                GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
+              ].join(" · ")}
+            </p>
 
             <p className="gear-up-product-detail__description">{product.description}</p>
 

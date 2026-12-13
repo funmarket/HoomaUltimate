@@ -1,5 +1,6 @@
 import type {
   GearUpListQueryInput,
+  GearUpLocationQueryInput,
   GearUpNearbyQueryInput,
   GearUpShopSuggestionInput,
   GearUpShopUpdateInput,
@@ -23,6 +24,11 @@ export class GearUpService {
 
   listPublic(input: GearUpListQueryInput) {
     return this.repository.listPublic(input);
+  }
+
+  /** Bounded city and Houma names of approved shops, independent of any result page size. */
+  locationOptions(input: GearUpLocationQueryInput) {
+    return this.repository.locationOptions(input);
   }
 
   /** Approved shops ordered by distance from an explicit device position, across the whole set. */

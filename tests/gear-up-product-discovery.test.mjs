@@ -70,8 +70,10 @@ test("cross-store product cards retain originating shop identity and both naviga
   assert.match(pane, /listProducts/);
   assert.match(pane, /No products match these filters yet\./);
   assert.match(card, /shop/);
-  assert.match(card, /View Product/);
-  assert.match(card, /View Shop/);
+  // The product tile opens the product through one stretched link; the store is its own link.
+  assert.match(card, /productHref/);
+  assert.match(card, /shopHref/);
+  assert.doesNotMatch(card, /View Product|View Shop/);
   assert.match(pane, /\/athletes\/gear-up\/products\//);
   assert.match(pane, /\/athletes\/gear-up\/shops\//);
   assert.match(card, /priceLabel\(product\)/);
