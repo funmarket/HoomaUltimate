@@ -176,7 +176,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     createGamerMemberRouter(container.gamerService, container.gamerMatchService),
   );
   router.use("/tournaments", createTournamentMemberRouter(container.tournamentService));
-  router.use("/arena", createArenaEnrollmentRouter(container.arenaEnrollmentService));
+  router.use(
+    "/arena",
+    createArenaEnrollmentRouter(container.arenaEnrollmentService, container.arenaChallengeService),
+  );
   router.use("/play", createPlayMemberRouter(container.playService));
   router.use(
     "/requests",
