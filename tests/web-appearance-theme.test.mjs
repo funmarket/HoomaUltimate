@@ -179,14 +179,9 @@ test("Teams menu uses its responsive approved artwork while filter fields keep t
   assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 1970 \/ 376;/);
   assert.doesNotMatch(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
   assert.match(css, /\.teams-menu__hit:focus-visible/);
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar\.panel \{[^}]*background: var\(--hooma-palette-sport\);/,
-  );
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar input \{[^}]*background: var\(--hooma-palette-canvas\);/,
-  );
+  assert.match(css, /\.teams-page \.teams-search input \{[^}]*var\(--hooma-palette-canvas\)/);
+  assert.match(css, /\.teams-filter-toggle[^}]*color: var\(--teams-text\)/);
+  assert.doesNotMatch(css, /\.teams-filter-bar/);
 });
 
 test("Teams removes the superseded markup and preserves the shared Tournament styles", () => {

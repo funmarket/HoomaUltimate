@@ -16,10 +16,7 @@ test("Teams and Coach controls use one palette without theme-specific selectors"
     assert.doesNotMatch(style(file), /\[data-(?:theme|appearance)|--hooma-paper-/);
   }
   assert.match(style("teams"), /\.teams-page,*\s*[\s\S]*--teams-text: var\(--hooma-palette-text\)/);
-  assert.match(
-    style("teams"),
-    /\.teams-filter-bar\.panel\s*\{[^}]*background: var\(--hooma-palette-sport\)/,
-  );
+  assert.match(style("teams"), /\.teams-discover-tools\s*\{[^}]*var\(--teams-accent\)/);
   assert.match(
     style("teams"),
     /\.team-discovery-actions a\.primary,\s*\.team-match-card__actions \.primary,\s*\.team-offer-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,

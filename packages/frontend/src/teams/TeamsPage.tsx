@@ -6,6 +6,7 @@ import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
 import { useManagedTeamImages } from "./use-managed-team-images";
+import { PlusIcon, SearchIcon } from "../help/HelpIcons";
 import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
 import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
@@ -75,7 +76,7 @@ export function TeamsPage() {
   const [city, setCity] = useState("");
   const [houma, setHouma] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilters = [search, city, houma].filter((value) => value.trim()).length;
+  const activeFilters = [city, houma].filter((value) => value.trim()).length;
   const [loading, setLoading] = useState(true);
   const [memberLoading, setMemberLoading] = useState(false);
   const [actingChallengeId, setActingChallengeId] = useState("");
@@ -304,31 +305,45 @@ export function TeamsPage() {
       {tab === "discover" ? (
         <>
           <div className="hooma-lane--content">
-            <section
-              className={filtersOpen ? "teams-filter-bar panel is-open" : "teams-filter-bar panel"}
-            >
-              <button
-                type="button"
-                className="teams-filter-toggle"
-                aria-expanded={filtersOpen}
-                aria-controls="teams-filter-fields"
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                <span>Search &amp; filters</span>
-                {activeFilters ? (
-                  <b aria-label={`${activeFilters} active`}>{activeFilters}</b>
-                ) : null}
-                <i aria-hidden="true" />
-              </button>
-              <div className="teams-filter-fields" id="teams-filter-fields">
-                <label className="field">
-                  <span>Search</span>
+            <div className="teams-discover-tools">
+              <div className="teams-search-row">
+                <label className="teams-search">
+                  <SearchIcon width="20" height="20" />
                   <input
+                    type="search"
+                    aria-label="Search teams"
+                    enterKeyHint="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Team, city or houma"
+                    placeholder="Find your next team..."
                   />
                 </label>
+                <button
+                  type="button"
+                  className="teams-filter-toggle"
+                  aria-label={
+                    activeFilters ? `Team filters, ${activeFilters} active` : "Team filters"
+                  }
+                  aria-expanded={filtersOpen}
+                  aria-controls="teams-filter-fields"
+                  data-active={activeFilters > 0 || undefined}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <path d="M2 5h6m4 0h10M8 2v6M2 12h12m4 0h4m-8-3v6M2 19h4m4 0h12M6 16v6" />
+                  </svg>
+                </button>
+              </div>
+              <div className="teams-filter-fields" id="teams-filter-fields" hidden={!filtersOpen}>
                 <label className="field">
                   <span>City</span>
                   <input
@@ -345,19 +360,25 @@ export function TeamsPage() {
                     placeholder="Any houma"
                   />
                 </label>
-              </div>
-            </section>
-          </div>
 
-          <div className="hooma-lane--content">
-            <div className="teams-section-heading">
-              <div>
-                <span className="eyebrow">BUILD YOUR SIDE</span>
-                <p className="muted">Team creation now has its own page.</p>
+                <button
+                  type="button"
+                  disabled={!city && !houma}
+                  onClick={() => {
+                    setCity("");
+                    setHouma("");
+                  }}
+                >
+                  Clear filters
+                </button>
               </div>
-              <a className="button" data-light-action="positive" href="/teams/new">
-                Create A Team
-              </a>
+              <div className="teams-section-heading">
+                <h2>Discover Teams</h2>
+                <a href="/teams/new">
+                  <PlusIcon width="18" height="18" />
+                  Create team
+                </a>
+              </div>
             </div>
           </div>
 

@@ -14,7 +14,7 @@ registerHooks({
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
-test("Discover filters collapse into one compact toggle that keeps the Search, City and Houma state", async () => {
+test("Discover keeps search visible and preserves secondary filters until cleared", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -33,11 +33,11 @@ test("Discover filters collapse into one compact toggle that keeps the Search, C
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
   const { TeamsPage } = await import("../packages/frontend/src/teams/TeamsPage.js");
 
-  const searches: string[] = [];
+  const searches: URLSearchParams[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/teams")) {
-      searches.push(url.searchParams.get("search") ?? "");
+      searches.push(url.searchParams);
       return json({ items: [], nextCursor: null });
     }
     return json({ error: { message: "unauthenticated" } }, 401);
@@ -54,20 +54,33 @@ test("Discover filters collapse into one compact toggle that keeps the Search, C
       ),
     ),
   );
-  const toggle = await view.findByRole("button", { name: /Search & filters/ });
+  const search = view.getByRole("searchbox", { name: "Search teams" }) as HTMLInputElement;
+  assert.equal(search.placeholder, "Find your next team...");
+  const toggle = view.getByRole("button", { name: "Team filters" });
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(view.queryByRole("textbox", { name: "City" }), null);
+  rtl.fireEvent.change(search, { target: { value: "raiders" } });
+  assert.equal(toggle.hasAttribute("data-active"), false);
   rtl.fireEvent.click(toggle);
-  assert.equal(toggle.getAttribute("aria-expanded"), "true");
-  rtl.fireEvent.change(view.getByLabelText("Search"), { target: { value: "raiders" } });
-  rtl.fireEvent.change(view.getByLabelText("City"), { target: { value: "Ulaanbaatar" } });
-  assert.ok(view.getByLabelText("2 active"));
-  await rtl.waitFor(() => {
-    if (!searches.includes("raiders")) throw new Error("search not applied");
-  });
-  // Collapsing keeps the entered values and the filtered result.
+  const city = view.getByRole("textbox", { name: "City" }) as HTMLInputElement;
+  const houma = view.getByRole("textbox", { name: "Houma" }) as HTMLInputElement;
+  rtl.fireEvent.change(city, { target: { value: "Tunis" } });
+  rtl.fireEvent.change(houma, { target: { value: "La Marsa" } });
+  await rtl.waitFor(() =>
+    assert.equal(searches.at(-1)?.toString(), "search=raiders&city=Tunis&houma=La+Marsa&limit=30"),
+  );
   rtl.fireEvent.click(toggle);
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
-  assert.equal((view.getByLabelText("Search") as HTMLInputElement).value, "raiders");
-  assert.ok(view.getByLabelText("Houma"));
+  assert.equal(toggle.getAttribute("aria-label"), "Team filters, 2 active");
+  rtl.fireEvent.click(toggle);
+  assert.equal(city.value, "Tunis");
+  assert.equal(houma.value, "La Marsa");
+  rtl.fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+  assert.equal(search.value, "raiders");
+  assert.equal(toggle.hasAttribute("data-active"), false);
+  await rtl.waitFor(() => assert.equal(searches.at(-1)?.toString(), "search=raiders&limit=30"));
+  rtl.fireEvent.change(search, { target: { value: "" } });
+  await rtl.waitFor(() => assert.equal(searches.at(-1)?.toString(), "limit=30"));
+  assert.equal(view.getByRole("link", { name: "Create team" }).getAttribute("href"), "/teams/new");
   rtl.cleanup();
 });
