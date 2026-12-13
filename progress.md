@@ -615,13 +615,14 @@ and [Material 3 list anatomy](https://m3.material.io/components/lists/overview).
 
 **Focused self-review and correction.** On current foundation `896feccf` (#740, merged after #745's
 original base), filter changes cleared the rows before a slow replacement query returned. The
-popover's list height is content-driven, so this collapsed the tray during filtering. It now holds
-the currently rendered list viewport height while the selected filter is loading, then releases it
-on the current response, a final error, or dismissal. Previous-category rows remain hidden during
-the request. Read All reserves enough inline width for its loading label so the header actions do
-not resize while that request is pending. One component test covers the retained height, a rapid
-Moderation-to-Security switch, discarding the stale result, latest-query completion, and Read All's
-loading state. The 34 notification component tests pass.
+popover's list height was content-driven, so this collapsed the tray during filtering. The existing
+single list now has a bounded viewport-based block size, so row replacement does not change its
+geometry and the shared popover remains the only owner of anchored positioning. Previous-category
+rows stay hidden during the request. Read All reserves enough inline width for its loading label so
+the header actions do not resize while that request is pending. Component coverage checks busy
+state, a rapid Moderation-to-Security switch, discarding the stale result, latest-query completion,
+and Read All's loading state. A focused responsive-shell assertion protects the bounded list viewport.
+The 34 notification component tests pass.
 
 The existing list lifecycle remains intact: visible-tab polling is every 30 seconds, visibility and
 window-focus refreshes coalesce with an in-flight list request, account changes remount the control
@@ -634,7 +635,8 @@ delivery path, or persistence was added.
 local Chromium launcher points to a missing `/usr/lib/chromium/chromium` executable. I did not
 install a browser or change the hosted staging deployment. Phone-width, theme, long-label and
 Telegram rendered acceptance at 320 px and 390 px therefore remain unverified; source-level sizing
-uses the shared popover's `viewportWidth - 16px` geometry and a fixed 124 px Read All action.
+uses the shared popover's `viewportWidth - 16px` geometry, a `clamp(144px, 30dvh, 320px)` list
+viewport and a fixed 124 px Read All action.
 
 **Roadmap reconciliation.** The 11 December successor's unverified Teams checklist is covered in
 current source: join requests and decisions in `prisma-team-join-request.repository.ts`, Assistant

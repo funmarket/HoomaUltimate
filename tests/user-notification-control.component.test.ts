@@ -415,10 +415,9 @@ test("bell reports the server unread total and the panel is a viewport-placed to
     const category = view.getByRole("combobox", { name: "Notification category" });
     const list = document.querySelector<HTMLElement>(".hooma-notification-list");
     assert.ok(list);
-    list.getBoundingClientRect = () => new dom.window.DOMRect(0, 0, 374, 208);
     fireEvent.change(category, { target: { value: "moderation" } });
     await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("category"), "moderation"));
-    assert.equal(list.style.minHeight, "208px", "filter loading retains the current tray height");
+    assert.equal(list.getAttribute("aria-busy"), "true");
     fireEvent.change(category, { target: { value: "security" } });
     await act(async () => {
       resolveModeration(
@@ -432,7 +431,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
       );
     });
     await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("category"), "security"));
-    await waitFor(() => assert.equal(list.style.minHeight, ""));
+    await waitFor(() => assert.equal(list.getAttribute("aria-busy"), "false"));
     fireEvent.click(view.getByRole("button", { name: "Unread", exact: true }));
     await waitFor(() => assert.equal(inboxQueries.at(-1)?.get("unread"), "true"));
     assert.equal(inboxQueries.at(-1)?.has("category"), false);

@@ -550,6 +550,7 @@
 .hooma-notification-list {
   flex: 1 1 auto;
   min-height: 0;
+  block-size: clamp(144px, 30dvh, 320px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
