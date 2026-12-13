@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import type {
   OfficiatingEvent,
   OfficiatingPhase,
@@ -78,6 +78,8 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
 
   const commandRevision = state.revision;
+  // The pending event whose command key is reused until the server confirms it.
+  const pendingEvent = useRef<{ key: string; signature: string } | null>(null);
   const run = (command: (revision: number) => Promise<OfficiatingState>, done?: () => void) =>
     act(async () => {
       const next = await command(commandRevision);
@@ -95,7 +97,13 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
     playerUserId: string | null;
     incomingUserId?: string | null;
   }) => {
-    const commandKey = `ref-${crypto.randomUUID()}`;
+    // A retry of the same event (same content) reuses its command key, so an ambiguous network failure cannot record
+    // it twice. The key is released only when the server confirms the event, so the next identical action is new.
+    const signature = JSON.stringify([input.kind, sheetSide, cardKind, input.playerUserId, input.incomingUserId ?? null]);
+    const pending = pendingEvent.current;
+    const commandKey =
+      pending && pending.signature === signature ? pending.key : `ref-${crypto.randomUUID()}`;
+    pendingEvent.current = { key: commandKey, signature };
     return run(
       (expectedRevision) =>
         api.recordEvent(tournamentId, matchId, {
@@ -104,6 +112,7 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
           expectedRevision,
         } as OfficiatingEvent),
       () => {
+        pendingEvent.current = null;
         setSheet(null);
         setOutgoing(null);
       },
