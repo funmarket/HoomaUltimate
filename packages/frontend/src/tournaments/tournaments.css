@@ -83,8 +83,8 @@
   gap: 10px 12px;
 }
 .tournaments-entry-crest {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   font-size: 15px;
 }
 .tournaments-entry-name {
@@ -124,7 +124,7 @@
 }
 
 /* Bracket: round-by-round view and the full connected overview. Tokens are the Teams/Tournament palette;
-   touch targets stay at 44px. The full view scrolls inside its own viewport, never the page. */
+   touch targets stay at 48px. The full view scrolls inside its own viewport, never the page. */
 .tournament-bracket {
   display: grid;
   gap: 14px;
@@ -147,8 +147,8 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 1px solid var(--teams-line);
   border-radius: 14px;
@@ -160,7 +160,7 @@
 }
 .tournament-round-nav {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 48px 1fr 48px;
   align-items: center;
   gap: 8px;
   padding: 6px;
@@ -173,8 +173,8 @@
   overflow-wrap: anywhere;
 }
 .tournament-round-nav__arrow {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -211,7 +211,7 @@
   gap: 8px;
 }
 .tournament-next__view {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 10px;
   border: 0;
   background: transparent;
@@ -233,7 +233,7 @@
 .tournament-back {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   color: var(--teams-accent);
   font-weight: 800;
   text-decoration: none;
@@ -290,7 +290,7 @@
 .tournament-full__round {
   position: absolute;
   color: var(--teams-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -324,8 +324,8 @@
   gap: 8px;
 }
 .tournament-full__controls button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--teams-line);
   border-radius: 14px;
@@ -363,7 +363,7 @@
 }
 .tournament-node__status {
   color: var(--teams-muted);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -384,7 +384,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  font-size: 9px;
+  font-size: 12px;
 }
 .tournament-node__crest--open {
   display: inline-grid;

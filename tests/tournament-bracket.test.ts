@@ -101,11 +101,11 @@ test("an unresolved slot names where its team will come from, never an invented 
   const final = fourMatches[2]!;
   assert.deepEqual(sideText(final, "home", names, 2), {
     name: null,
-    placeholder: "Winner of Semi-finals 1",
+    placeholder: "Winner of Semifinals 1",
   });
   assert.deepEqual(sideText(final, "away", names, 2), {
     name: null,
-    placeholder: "Winner of Semi-finals 2",
+    placeholder: "Winner of Semifinals 2",
   });
 });
 
@@ -149,12 +149,12 @@ test("the connecting lines of a larger draw follow the same topology in every ro
 });
 
 test("zoom and fit stay within the readable range", () => {
-  assert.equal(clampScale(0.2), 0.7);
+  assert.equal(clampScale(0.2), 0.85);
   assert.equal(clampScale(3), 1.6);
   assert.equal(fitScale(160, 320), 1);
   assert.equal(fitScale(352, 320), 320 / 352);
   // A large draw does not shrink below the readable minimum; it scrolls inside the viewport instead.
-  assert.equal(fitScale(900, 320), 0.7);
+  assert.equal(fitScale(900, 320), 0.85);
   assert.equal(fitScale(0, 320), 1);
 });
 

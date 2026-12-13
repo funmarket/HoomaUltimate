@@ -141,7 +141,7 @@ export function TournamentBracket({
   );
 }
 
-/** "Carthage FC vs Winner of Semi-finals 2", naming only what the server has recorded. */
+/** "Carthage FC vs Winner of Semifinals 2", naming only what the server has recorded. */
 function fixtureLine(match: TournamentMatch, entries: Entries, totalRounds: number) {
   const parts = (["home", "away"] as const).map((side: Side) => {
     const text = sideText(match, side, entries, totalRounds);

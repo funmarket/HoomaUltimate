@@ -152,7 +152,7 @@ export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayou
   return { width, height, cards, links };
 }
 
-export const BRACKET_SCALE = { min: 0.7, max: 1.6, step: 0.15 } as const;
+export const BRACKET_SCALE = { min: 0.85, max: 1.6, step: 0.15 } as const;
 
 /** Fit the full width when that stays readable; never below the readable minimum. */
 export function fitScale(layoutWidth: number, viewportWidth: number): number {
