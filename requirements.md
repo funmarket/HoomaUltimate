@@ -266,7 +266,7 @@ The product-owner-approved app-wide visual foundation is canonical here. New or 
 - background `#050605`, normal surface `#0b0c0a`, raised surface `#0e0f0d`;
 - structural outline `rgba(190, 180, 145, 0.22)`;
 - primary readable text uses the approved near-white role `#F5F4EF` / `#F7F7F7`; descriptive/body text uses `#F7F7F7`; metadata `#B8B5AD`; placeholder `#858780`; ordinary UI icons use Brilliant Silver `#A9B0B4` unless explicitly assigned another product/semantic color;
-- interactive accent `#AEF02F`;
+- interactive accent `#AEF02F` by default; System (black) uses the Graphite mint accent `#65CBA5`;
 - semantic state colors remain shared: positive/active green, people identity blue, warning orange, destructive/error red, and restrained gold for brand/title emphasis rather than status;
 - normal mobile baselines use 24px page titles, 20px section titles, 17px card titles, 16px body text, 14px metadata, 12px eyebrows/readability floor, 48px controls/touch targets, 18px card radius, and 14px control radius;
 - pages may scroll vertically and repeatable rails may scroll horizontally; meaningful copy, controls, and cards must not be shrunk merely to fit one viewport.

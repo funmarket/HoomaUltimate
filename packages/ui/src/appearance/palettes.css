@@ -23,6 +23,11 @@
   --hooma-ui-text-on-accent-surface: var(--hooma-ui-accent);
 }
 
+:root[data-theme="dark"][data-appearance="system"] {
+  --hooma-palette-accent: #65cba5;
+  --hooma-ui-accent: var(--hooma-palette-accent);
+}
+
 :root[data-theme="light"] {
   --hooma-palette-surface: #ffffff;
   --hooma-palette-raised: #f5f6f8;
