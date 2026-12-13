@@ -198,7 +198,7 @@ test("Teams removes the superseded markup and preserves the shared Tournament st
   assert.doesNotMatch(page, /teams-tabs|teams-tab\b/);
 });
 
-test("Gear Up uses the shared white-on-green role for selected labels", () => {
+test("Gear Up selection roles match their surfaces", () => {
   const palette = readFileSync(
     new URL("../packages/ui/src/appearance/palettes.css", import.meta.url),
     "utf8",
@@ -211,12 +211,11 @@ test("Gear Up uses the shared white-on-green role for selected labels", () => {
     palette,
     /data-appearance="evolve-green"\] \{[^}]*--hooma-ui-text-on-accent-surface: #ffffff;/,
   );
-  for (const selector of [".gear-up-discovery-mode__option.is-active", ".gear-up-chip.is-active"]) {
-    assert.match(
-      gear.split(`${selector} {`)[1].split("}")[0],
-      /color: var\(--hooma-ui-text-on-accent-surface\);/,
-    );
-  }
+  const mode = gear.split(".gear-up-discovery-mode__option.is-active {")[1].split("}")[0];
+  assert.match(mode, /color: var\(--hooma-ui-accent\);/);
+  assert.match(mode, /background: transparent;/);
+  const chip = gear.split(".gear-up-chip.is-active {")[1].split("}")[0];
+  assert.match(chip, /color: var\(--hooma-ui-text-on-accent-surface\);/);
 });
 
 test("Ride form actions and selectors pair foregrounds and surfaces from the same appearance", () => {
