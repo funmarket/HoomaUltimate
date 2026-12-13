@@ -9,6 +9,7 @@ import {
   type GearUpProductCategory,
 } from "@hooma/contracts/gear-up";
 import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
+import { SearchIcon, FilterIcon } from "../help/HelpIcons";
 import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
 /** One discovery state shared by Stores and Products. */
@@ -93,6 +94,7 @@ export function GearUpFilters({
       <div className="gear-up-filters__search-row">
         <label className="gear-up-search">
           <span className="gear-up-visually-hidden">Search Gear Up</span>
+          <SearchIcon className="gear-up-search__icon" />
           <input
             type="search"
             value={value.query}
@@ -107,6 +109,7 @@ export function GearUpFilters({
           aria-controls={panelId}
           onClick={() => setOpen((current) => !current)}
         >
+          <FilterIcon />
           Filters{advancedCount ? ` (${advancedCount})` : ""}
         </button>
       </div>

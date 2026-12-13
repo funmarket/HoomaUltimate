@@ -15,7 +15,7 @@ type Filter = "OPEN" | "RUNNING" | "DONE";
 const FILTERS: ReadonlyArray<{ key: Filter; label: string; status: TournamentSummary["status"] }> =
   [
     { key: "OPEN", label: "Open", status: "REGISTRATION_OPEN" },
-    { key: "RUNNING", label: "Live", status: "IN_PROGRESS" },
+    { key: "RUNNING", label: "In progress", status: "IN_PROGRESS" },
     { key: "DONE", label: "Finished", status: "COMPLETED" },
   ];
 
@@ -40,6 +40,7 @@ export function TournamentsPage() {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [maxTeams, setMaxTeams] = useState("8");
   const [timezone, setTimezone] = useState(deviceTimezone);
@@ -110,8 +111,10 @@ export function TournamentsPage() {
     setSaving(true);
     setError("");
     try {
+      const trimmed = description.trim();
       const created = await tournaments.create({
         name: name.trim(),
+        ...(trimmed ? { description: trimmed } : {}),
         format,
         maxTeams: Number(maxTeams),
         timezone,
@@ -129,6 +132,21 @@ export function TournamentsPage() {
 
   return (
     <div className="page tournaments-page">
+      <div className="hooma-lane--content tournaments-stack tournaments-intro">
+        <header>
+          <p className="tournaments-eyebrow">Football</p>
+          <h1>Tournaments</h1>
+          <p className="muted">Find a competition or run your own.</p>
+        </header>
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action hooma-outline-control--primary"
+          aria-expanded={creating}
+          onClick={() => setCreating((open) => !open)}
+        >
+          {creating ? "Close" : "+ Create tournament"}
+        </button>
+      </div>
       <div className="hooma-lane--nav">
         <nav className="teams-tabs" aria-label="Tournament status">
           {FILTERS.map((item) => (
@@ -155,14 +173,6 @@ export function TournamentsPage() {
             ) : null}
           </div>
         ) : null}
-        <button
-          type="button"
-          className="hooma-outline-control hooma-action hooma-outline-control--primary"
-          aria-expanded={creating}
-          onClick={() => setCreating((open) => !open)}
-        >
-          {creating ? "Close" : "Organize a tournament"}
-        </button>
         {creating ? (
           <form className="panel tournaments-form" onSubmit={create}>
             <label className="hooma-field">
@@ -173,6 +183,15 @@ export function TournamentsPage() {
                 maxLength={100}
                 required
                 onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="hooma-field">
+              <span>Description (optional)</span>
+              <textarea
+                value={description}
+                maxLength={1000}
+                rows={3}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </label>
             <label className="hooma-field">
