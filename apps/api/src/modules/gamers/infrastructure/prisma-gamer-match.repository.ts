@@ -1,6 +1,13 @@
-import type { PrismaClient } from "@hooma/database";
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@hooma/database";
+import { lockGamerMatchForUpdate, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
-import type { GamerDisputeResolutionInput, GamerMatchSide } from "@hooma/contracts/gamers";
+import {
+  GAMER_MATCH_PROOF_CLEANUP_TOPIC,
+  type GamerDisputeResolutionInput,
+  type GamerMatchSessionStatus,
+  type GamerMatchSide,
+} from "@hooma/contracts/gamers";
 import type {
   GamerMatchDisputeRecord,
   GamerMatchRepository,
@@ -63,6 +70,26 @@ function winnerSide(challengerScore: number, challengedScore: number): GamerMatc
   return challengerScore > challengedScore ? "CHALLENGER" : "CHALLENGED";
 }
 
+/** Statuses in which a participant may still submit a scorecard. */
+const OPEN_SUBMISSION_STATUSES: GamerMatchSessionStatus[] = ["IN_PROGRESS", "PENDING_VERIFICATION"];
+
+/** Writes a proof cleanup intent. The worker deletes the object only if no submission references it. */
+async function enqueueProofCleanup(
+  client: Pick<Prisma.TransactionClient, "outboxEvent">,
+  input: { matchId: string; objectKey: string; availableAt: Date },
+): Promise<void> {
+  await client.outboxEvent.create({
+    data: {
+      id: randomUUID(),
+      topic: GAMER_MATCH_PROOF_CLEANUP_TOPIC,
+      aggregateType: "GamerMatchSession",
+      aggregateId: input.matchId,
+      payload: { matchId: input.matchId, objectKey: input.objectKey },
+      availableAt: input.availableAt,
+    },
+  });
+}
+
 export class PrismaGamerMatchRepository implements GamerMatchRepository {
   constructor(
     private readonly database: PrismaClient,
@@ -88,16 +115,19 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
   }
 
   async setRoomCode(matchId: string, roomCode: string): Promise<GamerMatchSessionRecord | null> {
-    const updated = await this.database.gamerMatchSession.updateMany({
-      where: { id: matchId, status: { in: ["WAITING_FOR_CODE", "IN_PROGRESS"] } },
-      data: { roomCode, status: "IN_PROGRESS" },
+    return this.database.$transaction(async (tx) => {
+      if (!(await lockGamerMatchForUpdate(tx, matchId))) return null;
+      const updated = await tx.gamerMatchSession.updateMany({
+        where: { id: matchId, status: { in: ["WAITING_FOR_CODE", "IN_PROGRESS"] } },
+        data: { roomCode, status: "IN_PROGRESS" },
+      });
+      if (!updated.count) return null;
+      const row = await tx.gamerMatchSession.findUnique({
+        where: { id: matchId },
+        include: sessionInclude,
+      });
+      return row ? mapSession(row) : null;
     });
-    if (!updated.count) return null;
-    const row = await this.database.gamerMatchSession.findUnique({
-      where: { id: matchId },
-      include: sessionInclude,
-    });
-    return row ? mapSession(row) : null;
   }
 
   async saveSubmission(input: {
@@ -111,9 +141,24 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
     deadline: Date;
   }): Promise<GamerMatchSessionRecord | null> {
     return this.database.$transaction(async (tx) => {
+      if (!(await lockGamerMatchForUpdate(tx, input.matchId))) return null;
       const match = await tx.gamerMatchSession.findUnique({ where: { id: input.matchId } });
-      if (!match || !["IN_PROGRESS", "PENDING_VERIFICATION"].includes(match.status)) return null;
+      if (!match || !OPEN_SUBMISSION_STATUSES.includes(match.status)) return null;
 
+      // Transition first: if the guarded write does not apply, nothing else in this transaction runs.
+      const transitioned = await tx.gamerMatchSession.updateMany({
+        where: { id: input.matchId, status: { in: OPEN_SUBMISSION_STATUSES } },
+        data: {
+          status: "PENDING_VERIFICATION",
+          submissionDeadline: match.submissionDeadline ?? input.deadline,
+        },
+      });
+      if (transitioned.count !== 1) return null;
+
+      const previous = await tx.gamerMatchSubmission.findUnique({
+        where: { matchSessionId_side: { matchSessionId: input.matchId, side: input.side } },
+        select: { proofObjectKey: true },
+      });
       await tx.gamerMatchSubmission.upsert({
         where: { matchSessionId_side: { matchSessionId: input.matchId, side: input.side } },
         create: {
@@ -134,14 +179,15 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
           submittedAt: new Date(),
         },
       });
+      // The replaced proof is unreferenced once this commits; the cleanup handler re-checks that.
+      if (previous && previous.proofObjectKey !== input.proofObjectKey) {
+        await enqueueProofCleanup(tx, {
+          matchId: input.matchId,
+          objectKey: previous.proofObjectKey,
+          availableAt: new Date(),
+        });
+      }
 
-      await tx.gamerMatchSession.update({
-        where: { id: input.matchId },
-        data: {
-          status: "PENDING_VERIFICATION",
-          submissionDeadline: match.submissionDeadline ?? input.deadline,
-        },
-      });
       const row = await tx.gamerMatchSession.findUnique({
         where: { id: input.matchId },
         include: sessionInclude,
@@ -150,43 +196,12 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
     });
   }
 
-  async listPendingVerification(limit: number): Promise<GamerMatchSessionRecord[]> {
-    const rows = await this.database.gamerMatchSession.findMany({
-      where: { status: "PENDING_VERIFICATION" },
-      orderBy: [{ submissionDeadline: "asc" }, { updatedAt: "asc" }],
-      take: limit,
-      include: sessionInclude,
-    });
-    return rows.map(mapSession);
-  }
-
-  async verifyIfPending(input: {
+  async scheduleProofCleanup(input: {
     matchId: string;
-    challengerScore: number;
-    challengedScore: number;
-    winnerSide: GamerMatchSide | null;
-    resolution: "MATCHED_SUBMISSIONS" | "SINGLE_SUBMISSION_TIMEOUT";
-  }): Promise<boolean> {
-    const result = await this.database.gamerMatchSession.updateMany({
-      where: { id: input.matchId, status: "PENDING_VERIFICATION" },
-      data: {
-        status: "VERIFIED",
-        finalChallengerScore: input.challengerScore,
-        finalChallengedScore: input.challengedScore,
-        winnerSide: input.winnerSide,
-        resolution: input.resolution,
-        resolvedAt: new Date(),
-      },
-    });
-    return result.count === 1;
-  }
-
-  async disputeIfPending(matchId: string): Promise<boolean> {
-    const result = await this.database.gamerMatchSession.updateMany({
-      where: { id: matchId, status: "PENDING_VERIFICATION" },
-      data: { status: "DISPUTED" },
-    });
-    return result.count === 1;
+    objectKey: string;
+    availableAt: Date;
+  }): Promise<void> {
+    await enqueueProofCleanup(this.database, input);
   }
 
   async listDisputes(): Promise<GamerMatchDisputeRecord[]> {
@@ -248,11 +263,12 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
     resolution: GamerDisputeResolutionInput;
   }): Promise<GamerMatchSessionRecord | null> {
     return this.database.$transaction(async (tx) => {
+      if (!(await lockGamerMatchForUpdate(tx, input.matchId))) return null;
       const match = await tx.gamerMatchSession.findUnique({ where: { id: input.matchId } });
       if (!match || match.status !== "DISPUTED") return null;
       const score = input.resolution.decision === "SCORE" ? input.resolution : null;
-      await tx.gamerMatchSession.update({
-        where: { id: input.matchId },
+      const decided = await tx.gamerMatchSession.updateMany({
+        where: { id: input.matchId, status: "DISPUTED" },
         data: score
           ? {
               status: "VERIFIED",
@@ -273,6 +289,7 @@ export class PrismaGamerMatchRepository implements GamerMatchRepository {
               moderatorNotes: input.resolution.moderatorNotes,
             },
       });
+      if (decided.count !== 1) return null;
       await this.auditWriter.writeInTransaction(
         {
           actorUserId: input.actorUserId,

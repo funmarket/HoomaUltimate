@@ -7,6 +7,7 @@ export {
   OutboxStatus,
   PlaceDiscoveryKind,
 } from "@prisma/client";
+export { lockGamerMatchForUpdate } from "./gamer-match-lock.js";
 export { lockPitchResourceRow } from "./pitch-resource-lock.js";
 export type { LockedPitchResourceRow } from "./pitch-resource-lock.js";
 export { pitchRentalQuoteFactsSelect } from "./pitch-rental-quote-projection.js";

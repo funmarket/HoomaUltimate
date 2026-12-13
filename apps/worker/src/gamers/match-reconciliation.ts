@@ -1,11 +1,7 @@
-import type { PrismaClient } from "@hooma/database";
+import { lockGamerMatchForUpdate, type PrismaClient } from "@hooma/database";
+import { decideGamerMatchOutcome } from "@hooma/domain/gamers";
 
 const BATCH_SIZE = 50;
-
-function winnerSide(challengerScore: number, challengedScore: number) {
-  if (challengerScore === challengedScore) return null;
-  return challengerScore > challengedScore ? ("CHALLENGER" as const) : ("CHALLENGED" as const);
-}
 
 export type GamerMatchReconciliationResult = {
   scanned: number;
@@ -14,77 +10,92 @@ export type GamerMatchReconciliationResult = {
   failed: number;
 };
 
+type MatchOutcome = "VERIFIED" | "DISPUTED" | "WAITING" | "SKIPPED";
+
+/**
+ * Resolves pending matches by the EA FC policy. The candidate list is only a hint: each match is
+ * decided inside its own transaction, after the match row lock, from submissions read under that lock.
+ */
 export async function reconcileGamerMatches(
   database: PrismaClient,
   now = new Date(),
 ): Promise<GamerMatchReconciliationResult> {
-  const matches = await database.gamerMatchSession.findMany({
+  const candidates = await database.gamerMatchSession.findMany({
     where: { status: "PENDING_VERIFICATION" },
     orderBy: [{ submissionDeadline: "asc" }, { updatedAt: "asc" }],
     take: BATCH_SIZE,
-    include: { submissions: { orderBy: { submittedAt: "asc" } } },
+    select: { id: true },
   });
   const result: GamerMatchReconciliationResult = {
-    scanned: matches.length,
+    scanned: candidates.length,
     verified: 0,
     disputed: 0,
     failed: 0,
   };
 
-  for (const match of matches) {
+  for (const candidate of candidates) {
     try {
-      if (match.submissions.length >= 2) {
-        const challenger = match.submissions.find((item) => item.side === "CHALLENGER");
-        const challenged = match.submissions.find((item) => item.side === "CHALLENGED");
-        if (!challenger || !challenged) continue;
-        const aligned =
-          challenger.challengerScore === challenged.challengerScore &&
-          challenger.challengedScore === challenged.challengedScore;
-        if (aligned) {
-          const updated = await database.gamerMatchSession.updateMany({
-            where: { id: match.id, status: "PENDING_VERIFICATION" },
-            data: {
-              status: "VERIFIED",
-              finalChallengerScore: challenger.challengerScore,
-              finalChallengedScore: challenger.challengedScore,
-              winnerSide: winnerSide(challenger.challengerScore, challenger.challengedScore),
-              resolution: "MATCHED_SUBMISSIONS",
-              resolvedAt: now,
-            },
-          });
-          result.verified += updated.count;
-        } else {
-          const updated = await database.gamerMatchSession.updateMany({
-            where: { id: match.id, status: "PENDING_VERIFICATION" },
-            data: { status: "DISPUTED" },
-          });
-          result.disputed += updated.count;
-        }
-        continue;
-      }
-
-      const submission = match.submissions[0];
-      if (!submission || !match.submissionDeadline || match.submissionDeadline > now) continue;
-      const updated = await database.gamerMatchSession.updateMany({
-        where: { id: match.id, status: "PENDING_VERIFICATION" },
-        data: {
-          status: "VERIFIED",
-          finalChallengerScore: submission.challengerScore,
-          finalChallengedScore: submission.challengedScore,
-          winnerSide: winnerSide(submission.challengerScore, submission.challengedScore),
-          resolution: "SINGLE_SUBMISSION_TIMEOUT",
-          resolvedAt: now,
-        },
-      });
-      result.verified += updated.count;
+      const outcome = await reconcileMatch(database, candidate.id, now);
+      if (outcome === "VERIFIED") result.verified += 1;
+      if (outcome === "DISPUTED") result.disputed += 1;
     } catch (error) {
       result.failed += 1;
       console.error("Gamer match reconciliation failed for one match", {
-        matchId: match.id,
+        matchId: candidate.id,
         error,
       });
     }
   }
 
   return result;
+}
+
+async function reconcileMatch(
+  database: PrismaClient,
+  matchId: string,
+  now: Date,
+): Promise<MatchOutcome> {
+  return database.$transaction(async (tx) => {
+    if (!(await lockGamerMatchForUpdate(tx, matchId))) return "SKIPPED";
+    const match = await tx.gamerMatchSession.findUnique({
+      where: { id: matchId },
+      select: {
+        status: true,
+        submissionDeadline: true,
+        submissions: {
+          select: { side: true, challengerScore: true, challengedScore: true },
+          orderBy: { submittedAt: "asc" },
+        },
+      },
+    });
+    if (!match || match.status !== "PENDING_VERIFICATION") return "SKIPPED";
+
+    const decision = decideGamerMatchOutcome({
+      submissions: match.submissions,
+      submissionDeadline: match.submissionDeadline,
+      now,
+    });
+    if (decision.kind === "WAIT") return "WAITING";
+
+    if (decision.kind === "DISPUTE") {
+      const disputed = await tx.gamerMatchSession.updateMany({
+        where: { id: matchId, status: "PENDING_VERIFICATION" },
+        data: { status: "DISPUTED" },
+      });
+      return disputed.count === 1 ? "DISPUTED" : "SKIPPED";
+    }
+
+    const verified = await tx.gamerMatchSession.updateMany({
+      where: { id: matchId, status: "PENDING_VERIFICATION" },
+      data: {
+        status: "VERIFIED",
+        finalChallengerScore: decision.challengerScore,
+        finalChallengedScore: decision.challengedScore,
+        winnerSide: decision.winnerSide,
+        resolution: decision.resolution,
+        resolvedAt: now,
+      },
+    });
+    return verified.count === 1 ? "VERIFIED" : "SKIPPED";
+  });
 }

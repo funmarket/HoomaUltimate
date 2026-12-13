@@ -33,6 +33,7 @@ import "./watch/watch-section-actions.css";
 
 export * from "./api";
 export * from "./auth-login-methods";
+export * from "./auth-return-path";
 export * from "./context";
 export * from "./identity-scope";
 export * from "./interaction-feedback";

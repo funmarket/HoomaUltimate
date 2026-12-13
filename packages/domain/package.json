@@ -20,6 +20,10 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./gamers": {
+      "types": "./src/gamers/index.ts",
+      "default": "./dist/gamers/index.js"
+    },
     "./pitch": {
       "types": "./src/pitch/index.ts",
       "default": "./dist/pitch/index.js"

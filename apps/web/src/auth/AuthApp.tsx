@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { DeviceLocationPermissionControl, useHoomaFrontend } from "@hooma/frontend";
+import {
+  DeviceLocationPermissionControl,
+  safeInternalReturnPath,
+  useHoomaFrontend,
+} from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 import {
   completeGamerSignupOnboarding,
@@ -10,9 +14,7 @@ import {
 } from "./GamerSignupOnboarding";
 
 function safeReturnTo(): string {
-  const value = new URLSearchParams(window.location.search).get("returnTo");
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  return safeInternalReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
 }
 
 function initialMode(): "login" | "register" | "recover" {

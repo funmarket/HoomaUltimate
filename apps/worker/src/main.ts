@@ -67,6 +67,8 @@ import { createWatchCulturalPosterCleanupHandler } from "./events/watch-cultural
 import { createWatchMatchLogoCleanupHandler } from "./events/watch-match-logo-cleanup.js";
 import { createGearUpProductImageCleanupHandler } from "./gear-up/gear-up-product-image-cleanup.js";
 import { reconcileGamerMatches } from "./gamers/match-reconciliation.js";
+import { createGamerMatchProofCleanupHandler } from "./gamers/match-proof-cleanup.js";
+import { GAMER_MATCH_PROOF_CLEANUP_TOPIC } from "@hooma/contracts/gamers";
 import { createWorkerHealthServer } from "./health/worker-health.js";
 import { createPlaceImageCleanupHandler } from "./places/place-image-cleanup.js";
 import { OutboxRepository } from "./outbox/outbox.repository.js";
@@ -239,6 +241,10 @@ if (storage) {
   outboxHandlers.set(
     REQUEST_IMAGE_RECONCILE_TOPIC,
     createRequestImageCleanupHandler(database, storage, mediaStorageScope),
+  );
+  outboxHandlers.set(
+    GAMER_MATCH_PROOF_CLEANUP_TOPIC,
+    createGamerMatchProofCleanupHandler(database, storage),
   );
   outboxHandlers.set(
     DONATION_IMAGE_CLEANUP_TOPIC,

@@ -196,3 +196,13 @@ export type GamerMatchSession = z.infer<typeof gamerMatchSessionSchema>;
 export type GamerDispute = z.infer<typeof gamerDisputeSchema>;
 export type GamerDisputeList = z.infer<typeof gamerDisputeListSchema>;
 export type GamerDisputeResolutionInput = z.infer<typeof gamerDisputeResolutionInputSchema>;
+
+/** Outbox topic for removing a superseded or rejected proof object (see the worker's proof cleanup). */
+export const GAMER_MATCH_PROOF_CLEANUP_TOPIC = "gamers.match-proof.cleanup";
+
+export const gamerMatchProofCleanupPayloadSchema = z.object({
+  matchId: z.string().min(1),
+  objectKey: z.string().min(1).max(512),
+});
+
+export type GamerMatchProofCleanupPayload = z.infer<typeof gamerMatchProofCleanupPayloadSchema>;

@@ -51,15 +51,12 @@ export interface GamerMatchRepository {
     proofSizeBytes: number;
     deadline: Date;
   }): Promise<GamerMatchSessionRecord | null>;
-  listPendingVerification(limit: number): Promise<GamerMatchSessionRecord[]>;
-  verifyIfPending(input: {
+  /** Queues removal of a proof object that is no longer accepted evidence. */
+  scheduleProofCleanup(input: {
     matchId: string;
-    challengerScore: number;
-    challengedScore: number;
-    winnerSide: GamerMatchSide | null;
-    resolution: "MATCHED_SUBMISSIONS" | "SINGLE_SUBMISSION_TIMEOUT";
-  }): Promise<boolean>;
-  disputeIfPending(matchId: string): Promise<boolean>;
+    objectKey: string;
+    availableAt: Date;
+  }): Promise<void>;
   listDisputes(): Promise<GamerMatchDisputeRecord[]>;
   resolveDispute(input: {
     matchId: string;

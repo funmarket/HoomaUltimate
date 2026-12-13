@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { ObjectStorage } from "@hooma/storage";
+import { gamerMatchProofObjectKey } from "@hooma/domain/gamers";
 import type { GamerDisputeResolutionInput, GamerMatchSide } from "@hooma/contracts/gamers";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { PlatformAdminAuthorizer } from "../../platform-admin/application/platform-admin.authorizer.js";
@@ -9,6 +11,7 @@ import type { GamerMatchRepository } from "./gamer-match.repository.js";
 const EA_FC_MOBILE_SLUG = "ea-sports-fc-mobile";
 const RESULT_PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const SINGLE_SUBMISSION_TIMEOUT_MS = 30 * 60 * 1000;
+const UNCERTAIN_OUTCOME_GRACE_MS = 60 * 60 * 1000;
 const ALLOWED_PROOF_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export class GamerMatchService {
@@ -63,7 +66,8 @@ export class GamerMatchService {
         "Match proof must be between 1 byte and 5 MB",
       );
     }
-    if (!this.storage) {
+    const storage = this.storage;
+    if (!storage) {
       throw new AppError(
         503,
         "OBJECT_STORAGE_NOT_CONFIGURED",
@@ -86,20 +90,36 @@ export class GamerMatchService {
       throw new AppError(409, "GAMER_MATCH_RESULT_LOCKED", "This match result is already locked");
     }
 
-    const proofObjectKey = `gamer-match-proofs/${match.id}/${side.toLowerCase()}`;
-    const stored = await this.storage.put(proofObjectKey, input.proof, input.contentType);
-    const deadline = new Date(Date.now() + SINGLE_SUBMISSION_TIMEOUT_MS);
-    const updated = await this.matches.saveSubmission({
+    // A fresh key per attempt: this write can never replace evidence that is already accepted.
+    const proofObjectKey = gamerMatchProofObjectKey({
       matchId: match.id,
       side,
-      challengerScore,
-      challengedScore,
-      proofObjectKey: stored.key,
-      proofContentType: stored.contentType,
-      proofSizeBytes: stored.sizeBytes,
-      deadline,
+      evidenceId: randomUUID(),
     });
+    const stored = await this.putProof(storage, match.id, proofObjectKey, input);
+    const deadline = new Date(Date.now() + SINGLE_SUBMISSION_TIMEOUT_MS);
+
+    let updated: Awaited<ReturnType<GamerMatchRepository["saveSubmission"]>>;
+    try {
+      updated = await this.matches.saveSubmission({
+        matchId: match.id,
+        side,
+        challengerScore,
+        challengedScore,
+        proofObjectKey: stored.key,
+        proofContentType: stored.contentType,
+        proofSizeBytes: stored.sizeBytes,
+        deadline,
+      });
+    } catch (error) {
+      // The commit outcome is unknown, so the object may be referenced. The grace window outlasts any
+      // transaction, and the cleanup handler deletes it only if no submission references it by then.
+      await this.scheduleProofCleanup(match.id, proofObjectKey, UNCERTAIN_OUTCOME_GRACE_MS);
+      throw error;
+    }
     if (!updated) {
+      // The transaction completed without writing, so the new object is unreferenced.
+      await this.scheduleProofCleanup(match.id, proofObjectKey, 0);
       throw new AppError(
         409,
         "GAMER_MATCH_STATE_CHANGED",
@@ -145,6 +165,30 @@ export class GamerMatchService {
       throw new AppError(404, "GAMER_MATCH_PROOF_NOT_FOUND", "Match proof not found");
     }
     return this.storage.get(submission.proofObjectKey);
+  }
+
+  private async putProof(
+    storage: ObjectStorage,
+    matchId: string,
+    objectKey: string,
+    input: { proof: Uint8Array; contentType: string },
+  ): Promise<{ key: string; contentType: string; sizeBytes: number }> {
+    try {
+      return await storage.put(objectKey, input.proof, input.contentType);
+    } catch (error) {
+      // A failed put may still have stored bytes; the object is unreferenced, so cleanup may remove it.
+      await this.scheduleProofCleanup(matchId, objectKey, 0);
+      throw error;
+    }
+  }
+
+  /** Best effort: a failure to queue cleanup must not change the submission's answer. */
+  private async scheduleProofCleanup(matchId: string, objectKey: string, delayMs: number) {
+    await this.matches
+      .scheduleProofCleanup({ matchId, objectKey, availableAt: new Date(Date.now() + delayMs) })
+      .catch((error: unknown) => {
+        console.error("Gamer match proof cleanup could not be scheduled", { matchId, error });
+      });
   }
 
   private async requireAcceptedEaFcChallenge(userId: string, gameId: string, challengeId: string) {
