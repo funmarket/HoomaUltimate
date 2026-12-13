@@ -181,3 +181,37 @@ export const tournamentLineupFreezeSchema = z
   });
 
 export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
+
+/**
+ * The single knockout topology, shared by the server (which advances winners) and the client (which draws the
+ * connections). The winner of (round, position) goes to (round + 1, ceil(position / 2)), as the home side when the
+ * position is odd. Nothing here decides a result; it only says where a recorded winner goes.
+ */
+export interface KnockoutSlot {
+  readonly round: number;
+  readonly position: number;
+  readonly side: "home" | "away";
+}
+
+export function knockoutAdvancement(
+  round: number,
+  position: number,
+  totalRounds: number,
+): KnockoutSlot | null {
+  if (round >= totalRounds) return null;
+  return {
+    round: round + 1,
+    position: Math.ceil(position / 2),
+    side: position % 2 === 1 ? "home" : "away",
+  };
+}
+
+/** The match whose winner fills a side of (round, position), or null in the first round. */
+export function knockoutFeeder(
+  round: number,
+  position: number,
+  side: "home" | "away",
+): { readonly round: number; readonly position: number } | null {
+  if (round <= 1) return null;
+  return { round: round - 1, position: side === "home" ? position * 2 - 1 : position * 2 };
+}

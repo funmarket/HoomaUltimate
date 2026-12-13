@@ -20,12 +20,12 @@ export function statusTone(status: TournamentSummary["status"]): "accent" | "gol
   return status === "IN_PROGRESS" ? "gold" : "neutral";
 }
 
-/** "Final", "Semi-finals", "Quarter-finals", then "Round n" counted from the first round. */
+/** "Final", "Semifinals", "Quarterfinals", then "Round n" counted from the first round. */
 export function roundLabel(round: number, totalRounds: number): string {
   const fromEnd = totalRounds - round;
   if (fromEnd === 0) return "Final";
-  if (fromEnd === 1) return "Semi-finals";
-  if (fromEnd === 2) return "Quarter-finals";
+  if (fromEnd === 1) return "Semifinals";
+  if (fromEnd === 2) return "Quarterfinals";
   return `Round ${round}`;
 }
 

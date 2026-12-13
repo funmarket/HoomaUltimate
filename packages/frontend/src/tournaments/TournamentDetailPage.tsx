@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
+import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
 import { createRefereeBoardApi } from "../officiating/api";
 import { TournamentEntries } from "./TournamentEntries";
+import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";
 import {
   currentRound,
@@ -15,18 +17,47 @@ import {
   statusLabel,
   statusTone,
 } from "./tournament-format";
+import {
+  readFixtureReturn,
+  readReturnState,
+  type FixtureNavigation,
+  type TournamentTab,
+} from "./tournament-navigation";
 import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
-type Tab = "fixtures" | "teams";
-
-/** Keyed by tournament, so opening another tournament starts with fresh tabs, rounds, forms and requests. */
-export function TournamentDetailPage({ tournamentId }: { tournamentId: string }) {
-  return <TournamentDetail key={tournamentId} tournamentId={tournamentId} />;
+/**
+ * Keyed by tournament and fixture, so opening another tournament or fixture starts fresh: tabs, rounds, forms and
+ * requests never leak between them. With `matchId` it shows that one fixture, with its own scheduling and result tools.
+ */
+export function TournamentDetailPage({
+  tournamentId,
+  matchId,
+}: {
+  tournamentId: string;
+  matchId?: string | undefined;
+}) {
+  return (
+    <TournamentDetail
+      key={`${tournamentId}:${matchId ?? ""}`}
+      tournamentId={tournamentId}
+      matchId={matchId}
+    />
+  );
 }
 
-function TournamentDetail({ tournamentId }: { tournamentId: string }) {
+function TournamentDetail({
+  tournamentId,
+  matchId,
+}: {
+  tournamentId: string;
+  matchId: string | undefined;
+}) {
   const { api, transport, authenticationHref } = useHoomaFrontend();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const arrival = readReturnState(location.state);
+  const fixtureBack = readFixtureReturn(location.state);
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
@@ -43,8 +74,19 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
     run,
     fail,
   } = useTournamentDetail(tournaments, tournamentId);
-  const [tab, setTab] = useState<Tab | null>(null);
-  const [round, setRound] = useState<number | null>(null);
+  const [tab, setTab] = useState<TournamentTab | null>(arrival.tab ?? null);
+  const [round, setRound] = useState<number | null>(arrival.round ?? null);
+  const restored = useRef(false);
+
+  // Returning from a fixture or the full bracket puts the page back where the viewer left it.
+  useEffect(() => {
+    if (!detail || restored.current) return;
+    restored.current = true;
+    if (arrival.scrollY !== undefined) window.scrollTo({ top: arrival.scrollY });
+    if (arrival.focus === "full-bracket") {
+      document.getElementById("full-bracket-button")?.focus();
+    }
+  });
 
   if (!detail) {
     const signInHref = signInRequired
@@ -83,38 +125,98 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
   const entriesById = new Map(detail.entries.map((entry) => [entry.id, entry]));
   const rounds = groupRounds(detail.matches);
   const open = detail.status === "REGISTRATION_OPEN";
-  const activeTab: Tab = tab ?? (rounds.length > 0 ? "fixtures" : "teams");
+  const activeTab: TournamentTab = tab ?? (rounds.length > 0 ? "bracket" : "teams");
   const activeRound = round ?? currentRound(rounds);
   const pending = detail.entries.filter((entry) => entry.status === "PENDING");
   const champion = detail.championEntryId ? entriesById.get(detail.championEntryId) : undefined;
   const shownMatches = rounds.find(([number]) => number === activeRound)?.[1] ?? [];
+  const focused = matchId ? detail.matches.find((match) => match.id === matchId) : undefined;
+  const detailHref = `/tournaments/${encodeURIComponent(tournamentId)}`;
+  const back = fixtureBack ?? { returnTo: detailHref, returnState: { tab: "bracket" as const } };
+
+  function openFixture(navigation: FixtureNavigation) {
+    navigate(navigation.to, {
+      state: { returnTo: navigation.returnTo, returnState: navigation.returnState },
+    });
+  }
+
+  function openFullBracket() {
+    navigate(`${detailHref}/bracket`, {
+      state: { round: activeRound, scrollY: window.scrollY },
+    });
+  }
+
+  const fixtureCard = (match: TournamentMatch) => (
+    <TournamentFixture
+      match={match}
+      referee={referee}
+      tournament={detail}
+      totalRounds={rounds.length}
+      entries={entriesById}
+      busy={busy}
+      error={errorScope === match.id ? error : ""}
+      loadHistory={(signal) =>
+        tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
+      }
+      onSchedule={(localTime, venue) => {
+        const converted = localTime ? zonedInputToInstant(localTime, detail.timezone) : null;
+        if (converted && converted.kind !== "OK") {
+          fail("Choose a valid kick-off time for the tournament time zone.", match.id);
+          return Promise.resolve(false);
+        }
+        return run(
+          () =>
+            tournaments.schedule(detail.id, match.id, {
+              ...(converted ? { scheduledAt: converted.iso } : {}),
+              ...(venue.trim() ? { venueLabel: venue.trim() } : {}),
+            }),
+          "Fixture saved.",
+          match.id,
+        );
+      }}
+      onResult={(scores, reason) => {
+        const [homeScore, awayScore, homePenalties, awayPenalties] = scores;
+        const result = {
+          homeScore,
+          awayScore,
+          ...(homePenalties !== null && awayPenalties !== null
+            ? { homePenalties, awayPenalties }
+            : {}),
+        };
+        return run(
+          () =>
+            reason === null
+              ? tournaments.recordResult(detail.id, match.id, result)
+              : tournaments.correctResult(detail.id, match.id, {
+                  ...result,
+                  reason,
+                }),
+          reason === null ? "Result recorded." : "Result corrected.",
+          match.id,
+        );
+      }}
+    />
+  );
 
   return (
     <div className="page tournaments-page">
       <div className="hooma-lane--content tournaments-stack">
-        <header className="team-match-card tournament-card">
-          <div className="team-match-card__top">
-            <span className="team-match-card__eyebrow">
-              <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
-            </span>
+        <header className="tournament-head">
+          <p className="tournaments-eyebrow">
+            <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
+          </p>
+          <h1>{detail.name}</h1>
+          <p className="tournament-head__meta">
             <span
-              className={`team-match-card__status team-match-card__status--${statusTone(detail.status)}`}
+              className={`tournament-head__status tournament-head__status--${statusTone(detail.status)}`}
             >
               {statusLabel(detail.status)}
             </span>
-          </div>
-          <h1 className="tournament-card__name">{detail.name}</h1>
-          <ul className="team-match-card__meta">
-            <li>
-              <TeamPeopleIcon />
-              <span>
-                {detail.acceptedTeams} of {detail.maxTeams} teams
-              </span>
-            </li>
-          </ul>
-          {detail.description ? (
-            <p className="team-match-card__message">{detail.description}</p>
-          ) : null}
+            <span>
+              <TeamPeopleIcon /> {detail.acceptedTeams} of {detail.maxTeams} teams
+            </span>
+          </p>
+          {detail.description ? <p className="muted">{detail.description}</p> : null}
           {champion ? (
             <p className="tournament-card__champion">
               <TeamBadge
@@ -127,19 +229,27 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
           ) : null}
         </header>
 
-        <nav className="teams-tabs" aria-label="Tournament sections">
-          {(["fixtures", "teams"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={activeTab === key ? "teams-tab active" : "teams-tab"}
-              aria-pressed={activeTab === key}
-              onClick={() => setTab(key)}
-            >
-              {key === "fixtures" ? "Fixtures" : "Teams"}
-            </button>
-          ))}
-        </nav>
+        {focused ? (
+          <>
+            <Link className="tournament-back" to={back.returnTo} state={back.returnState}>
+              ‹ Back to {back.returnTo.endsWith("/bracket") ? "full bracket" : "bracket"}
+            </Link>
+          </>
+        ) : (
+          <nav className="teams-tabs" aria-label="Tournament sections">
+            {(["bracket", "fixtures", "teams"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={activeTab === key ? "teams-tab active" : "teams-tab"}
+                aria-pressed={activeTab === key}
+                onClick={() => setTab(key)}
+              >
+                {key === "bracket" ? "Bracket" : key === "fixtures" ? "Fixtures" : "Teams"}
+              </button>
+            ))}
+          </nav>
+        )}
 
         <div aria-live="polite">
           {notice ? <div className="success-box">{notice}</div> : null}
@@ -151,7 +261,23 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
           ) : null}
         </div>
 
-        {activeTab === "fixtures" ? (
+        {focused ? (
+          <ul className="tournaments-matches">
+            <li>{fixtureCard(focused)}</li>
+          </ul>
+        ) : matchId ? (
+          <p className="error-box" role="alert">
+            This fixture is not part of this tournament.
+          </p>
+        ) : activeTab === "bracket" ? (
+          <TournamentBracket
+            detail={detail}
+            activeRound={activeRound}
+            onRound={setRound}
+            onOpenFull={openFullBracket}
+            onOpenFixture={openFixture}
+          />
+        ) : activeTab === "fixtures" ? (
           rounds.length === 0 ? (
             <p className="muted">Fixtures are created when the organizer starts the tournament.</p>
           ) : (
@@ -173,62 +299,7 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
               ) : null}
               <ul className="tournaments-matches">
                 {shownMatches.map((match) => (
-                  <li key={match.id}>
-                    <TournamentFixture
-                      match={match}
-                      referee={referee}
-                      tournament={detail}
-                      totalRounds={rounds.length}
-                      entries={entriesById}
-                      busy={busy}
-                      error={errorScope === match.id ? error : ""}
-                      loadHistory={(signal) =>
-                        tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
-                      }
-                      onSchedule={(localTime, venue) => {
-                        const converted = localTime
-                          ? zonedInputToInstant(localTime, detail.timezone)
-                          : null;
-                        if (converted && converted.kind !== "OK") {
-                          fail(
-                            "Choose a valid kick-off time for the tournament time zone.",
-                            match.id,
-                          );
-                          return Promise.resolve(false);
-                        }
-                        return run(
-                          () =>
-                            tournaments.schedule(detail.id, match.id, {
-                              ...(converted ? { scheduledAt: converted.iso } : {}),
-                              ...(venue.trim() ? { venueLabel: venue.trim() } : {}),
-                            }),
-                          "Fixture saved.",
-                          match.id,
-                        );
-                      }}
-                      onResult={(scores, reason) => {
-                        const [homeScore, awayScore, homePenalties, awayPenalties] = scores;
-                        const result = {
-                          homeScore,
-                          awayScore,
-                          ...(homePenalties !== null && awayPenalties !== null
-                            ? { homePenalties, awayPenalties }
-                            : {}),
-                        };
-                        return run(
-                          () =>
-                            reason === null
-                              ? tournaments.recordResult(detail.id, match.id, result)
-                              : tournaments.correctResult(detail.id, match.id, {
-                                  ...result,
-                                  reason,
-                                }),
-                          reason === null ? "Result recorded." : "Result corrected.",
-                          match.id,
-                        );
-                      }}
-                    />
-                  </li>
+                  <li key={match.id}>{fixtureCard(match)}</li>
                 ))}
               </ul>
             </>
@@ -243,7 +314,7 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
           />
         )}
 
-        {detail.isOrganizer && open ? (
+        {!focused && detail.isOrganizer && open ? (
           <section className="panel tournaments-form" aria-label="Organizer">
             <p className="muted">
               {pending.length > 0
@@ -262,7 +333,7 @@ function TournamentDetail({ tournamentId }: { tournamentId: string }) {
             </button>
           </section>
         ) : null}
-        {detail.isOrganizer && (open || detail.status === "IN_PROGRESS") ? (
+        {!focused && detail.isOrganizer && (open || detail.status === "IN_PROGRESS") ? (
           <button
             type="button"
             className="hooma-outline-control hooma-action hooma-outline-control--danger"

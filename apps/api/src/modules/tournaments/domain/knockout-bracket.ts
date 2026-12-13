@@ -1,3 +1,5 @@
+import { knockoutAdvancement } from "@hooma/contracts/tournaments";
+
 /** One slot of a single-elimination bracket. Round 1 is the first round; positions start at 1. */
 export interface BracketMatch {
   readonly round: number;
@@ -28,18 +30,13 @@ export function bracketRounds(teamCount: number): number {
   return Math.ceil(Math.log2(teamCount));
 }
 
-/** Where the winner of a match goes, or null for the final. */
+/** Where the winner of a match goes, or null for the final (the topology is owned by the shared contract). */
 export function advancementSlot(
   round: number,
   position: number,
   totalRounds: number,
 ): BracketSlot | null {
-  if (round >= totalRounds) return null;
-  return {
-    round: round + 1,
-    position: Math.ceil(position / 2),
-    side: position % 2 === 1 ? "home" : "away",
-  };
+  return knockoutAdvancement(round, position, totalRounds);
 }
 
 /**

@@ -73,6 +73,7 @@ export * from "./events/EventChatPage";
 export * from "./events/CheckInPage";
 export * from "./tournaments/TournamentsPage";
 export * from "./tournaments/TournamentDetailPage";
+export * from "./tournaments/TournamentFullBracket";
 export * from "./gamers/api";
 export * from "./gamers/GamersPage";
 export * from "./gamers/GamerGamePage";

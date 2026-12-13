@@ -11,7 +11,7 @@ import {
 test("rounds are named from the final backwards and grouped in order", () => {
   assert.deepEqual(
     [1, 2, 3].map((round) => roundLabel(round, 3)),
-    ["Quarter-finals", "Semi-finals", "Final"],
+    ["Quarterfinals", "Semifinals", "Final"],
   );
   assert.equal(roundLabel(1, 4), "Round 1");
   const match = (round: number, position: number) => ({ round, position }) as never;
