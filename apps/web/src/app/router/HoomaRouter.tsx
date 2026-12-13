@@ -70,6 +70,7 @@ import {
   TeamsPage,
   TournamentDetailPage,
   TournamentFullBracketPage,
+  TournamentCoachingBoardPage,
   TournamentsPage,
   useHoomaFrontend,
   WatchPage,
@@ -194,6 +195,19 @@ function TournamentFixtureRoute() {
     <TournamentDetailPage
       tournamentId={requiredParam("tournamentId", tournamentId)}
       matchId={requiredParam("matchId", matchId)}
+    />
+  );
+}
+
+function TournamentCoachingBoardRoute() {
+  const { tournamentId, entryId } = useParams();
+  const { me } = useAccount();
+  // A new or signed-out account remounts the board, so no earlier viewer's data stays on screen.
+  return (
+    <TournamentCoachingBoardPage
+      key={me?.id ?? "signed-out"}
+      tournamentId={requiredParam("tournamentId", tournamentId)}
+      entryId={requiredParam("entryId", entryId)}
     />
   );
 }
@@ -483,6 +497,10 @@ function HoomaRoutes() {
               <Route
                 path="/tournaments/:tournamentId/bracket"
                 element={<TournamentFullBracketRoute />}
+              />
+              <Route
+                path="/tournaments/:tournamentId/entries/:entryId/coaching"
+                element={<TournamentCoachingBoardRoute />}
               />
               <Route
                 path="/tournaments/:tournamentId/matches/:matchId"

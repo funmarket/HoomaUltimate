@@ -34,6 +34,7 @@ const entry = (id: string, name: string): Entry => ({
   seed: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   canWithdraw: false,
+  canCoach: false,
 });
 const entries: Entries = new Map([
   ["a", entry("a", "Hammam Sousse")],
