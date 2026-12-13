@@ -338,9 +338,16 @@ export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPa
             </div>
           ) : phase === "FULL_TIME" ? (
             <p className="referee-board-panel__status" role="status">
-              {state.report
-                ? `Official report submitted${state.report.submittedByName ? ` by ${state.report.submittedByName}` : ""}. Final score ${state.report.homeScore} : ${state.report.awayScore}, ${state.report.eventCount} events recorded.`
-                : "Full time."}
+              {state.report ? (
+                <>
+                  <span>Official report submitted</span>
+                  <span>
+                    {` · ${state.report.submittedByName ? `by ${state.report.submittedByName} · ` : ""}final score ${state.report.homeScore} : ${state.report.awayScore} · ${state.report.eventCount} events`}
+                  </span>
+                </>
+              ) : (
+                "Full time."
+              )}
             </p>
           ) : null
         }

@@ -21,7 +21,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const [state, setState] = useState<OfficiatingState | null>(null);
-  const [error, setError] = useState("");
+  // Read errors clear on a later successful read. A command's refusal or failure stays visible until the next command,
+  // even though the state is re-read after it.
+  const [readError, setReadError] = useState("");
+  const [commandError, setCommandError] = useState("");
   const [busy, setBusy] = useState(false);
 
   // The context the hook currently serves. Late responses from another context are dropped by comparing this.
@@ -47,10 +50,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       try {
         const next = await api.state(tournamentId, matchId, signal);
         if (id !== requestId.current) return;
-        if (apply(next, forContext)) setError("");
+        if (apply(next, forContext)) setReadError("");
       } catch (cause) {
         if (signal?.aborted || contextRef.current !== forContext) return;
-        if (id === requestId.current) setError(messageOf(cause));
+        if (id === requestId.current) setReadError(messageOf(cause));
       }
     },
     [api, tournamentId, matchId, apply],
@@ -62,7 +65,8 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     stateRef.current = null;
     inFlight.current = false;
     setState(null);
-    setError("");
+    setReadError("");
+    setCommandError("");
     setBusy(false);
     const controller = new AbortController();
     void load(controller.signal);
@@ -96,7 +100,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       const forContext = contextRef.current;
       inFlight.current = true;
       setBusy(true);
-      setError("");
+      setCommandError("");
       try {
         const next = await command(current);
         if (contextRef.current !== forContext) return "stale";
@@ -105,7 +109,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       } catch (cause) {
         if (contextRef.current !== forContext) return "stale";
         const refused = cause instanceof HoomaApiError;
-        setError(messageOf(cause));
+        setCommandError(messageOf(cause));
         // Re-read the persisted state so the screen shows what the server actually holds.
         await load();
         return refused ? "refused" : "ambiguous";
@@ -119,7 +123,13 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     [apply, load],
   );
 
-  return { state, error, busy, act, reload: () => load() };
+  return {
+    state,
+    error: commandError || readError,
+    busy,
+    act,
+    reload: () => load(),
+  };
 }
 
 function messageOf(cause: unknown): string {
