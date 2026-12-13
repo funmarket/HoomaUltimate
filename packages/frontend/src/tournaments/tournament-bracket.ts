@@ -1,4 +1,5 @@
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
+import { knockoutFeeder } from "@hooma/contracts/tournaments";
 import { roundLabel } from "./tournament-format";
 
 /**
@@ -52,11 +53,7 @@ export function feederOf(
   match: TournamentMatch,
   side: Side,
 ): { round: number; position: number } | null {
-  if (match.round <= 1) return null;
-  return {
-    round: match.round - 1,
-    position: side === "home" ? match.position * 2 - 1 : match.position * 2,
-  };
+  return knockoutFeeder(match.round, match.position, side);
 }
 
 /** The team name shown for a side, or the placeholder that says where it will come from. */
@@ -152,13 +149,20 @@ export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayou
   return { width, height, cards, links };
 }
 
-export const BRACKET_SCALE = { min: 0.85, max: 1.6, step: 0.15 } as const;
+/** `min` is the smallest overview; readable detail comes from zooming in, not from shrinking the type. */
+export const BRACKET_SCALE = { min: 0.3, max: 1.6, step: 0.15 } as const;
 
-/** Fit the full width when that stays readable; never below the readable minimum. */
-export function fitScale(layoutWidth: number, viewportWidth: number): number {
+/** The scale at which the whole diagram fits the viewport, never above natural size. */
+export function fitScale(
+  layoutWidth: number,
+  viewportWidth: number,
+  layoutHeight = 0,
+  viewportHeight = Number.POSITIVE_INFINITY,
+): number {
   if (layoutWidth <= 0 || viewportWidth <= 0) return 1;
-  const fit = viewportWidth / layoutWidth;
-  return Math.min(1, Math.max(BRACKET_SCALE.min, fit));
+  const byWidth = viewportWidth / layoutWidth;
+  const byHeight = layoutHeight > 0 ? viewportHeight / layoutHeight : 1;
+  return Math.min(1, Math.max(BRACKET_SCALE.min, Math.min(byWidth, byHeight)));
 }
 
 export function clampScale(scale: number): number {

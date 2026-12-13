@@ -412,3 +412,181 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- T02 visual correction: lightweight selection, compact sporting cards, bracket overview ---- */
+
+/* Selection is an accent title with a discreet underline, not a boxed tab. Scoped to Tournaments only. */
+.tournaments-page .teams-tabs {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--teams-line);
+  border-radius: 0;
+  background: transparent;
+}
+.tournaments-page .teams-tab {
+  min-height: 48px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--teams-muted);
+  font-weight: 800;
+}
+.tournaments-page .teams-tab.active {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--teams-accent);
+  color: var(--teams-accent);
+  text-decoration: none;
+}
+.tournaments-page .teams-tab:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Hub header */
+.tournaments-intro {
+  gap: 12px;
+}
+.tournaments-intro h1 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.tournaments-intro .muted {
+  margin: 4px 0 0;
+}
+.tournaments-eyebrow {
+  margin: 0 0 2px;
+  color: var(--teams-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The same stadium artwork and card frame, with less height, lighter outline and tighter spacing. */
+.tournaments-page .team-match-card {
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+  box-shadow: none;
+}
+.tournaments-page .team-match-card__top {
+  min-height: 24px;
+}
+.tournaments-page .team-match-card__status {
+  padding: 2px 10px;
+  border-width: 1px;
+}
+.tournaments-page .team-match-card__badge,
+.tournaments-page .team-match-card__open-crest {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  font-size: 18px;
+}
+.tournaments-page .team-match-card__side {
+  gap: 4px;
+}
+.tournaments-page .team-match-card__side strong {
+  min-height: 2.3em;
+  font-size: 13px;
+}
+.tournaments-page .team-match-card__vs {
+  margin-top: 6px;
+  min-width: 40px;
+  height: 40px;
+  border-width: 1px;
+  font-size: 1.15rem;
+}
+.tournaments-page .team-match-card__meta {
+  gap: 2px;
+  font-size: 13px;
+}
+.tournaments-page .team-match-card__message {
+  font-size: 13px;
+}
+.tournaments-page .team-match-card__actions {
+  gap: 8px;
+}
+.tournaments-list,
+.tournaments-matches {
+  gap: 10px;
+}
+.tournament-card__name {
+  font-size: 1.15rem;
+}
+.tournament-card--hub .tournament-card__name {
+  text-align: left;
+  font-size: 1.4rem;
+}
+.tournament-card__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+.tournament-card__open {
+  color: var(--teams-accent);
+  font-weight: 800;
+}
+
+/* Round view: lighter controls */
+.tournament-round-nav {
+  padding: 2px 4px;
+  border-radius: 12px;
+}
+.tournament-next {
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.tournament-bracket__expand,
+.tournament-full__x {
+  border-radius: 12px;
+}
+.tournament-bracket__swipe {
+  touch-action: pan-y;
+}
+.tournament-bracket__hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Full bracket: the viewport takes the diagram's own height, up to a phone-friendly cap. */
+.tournament-full {
+  gap: 10px;
+}
+.tournament-full__viewport {
+  max-height: min(60vh, 560px);
+  padding: 12px;
+  border-radius: 14px;
+}
+.tournament-full__controls button {
+  border-radius: 12px;
+}
+.tournament-full__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--teams-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.tournament-full__legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tournament-full__swatch {
+  display: inline-block;
+  width: 24px;
+  height: 0;
+  border-top: 2px solid var(--teams-accent);
+}
+.tournament-full__swatch.is-open {
+  border-top: 2px dashed var(--teams-muted);
+}
+.tournament-round-nav strong {
+  font-size: 1.05rem;
+}

@@ -149,12 +149,14 @@ test("the connecting lines of a larger draw follow the same topology in every ro
 });
 
 test("zoom and fit stay within the readable range", () => {
-  assert.equal(clampScale(0.2), 0.85);
+  assert.equal(clampScale(0.1), 0.3);
   assert.equal(clampScale(3), 1.6);
   assert.equal(fitScale(160, 320), 1);
   assert.equal(fitScale(352, 320), 320 / 352);
   // A large draw does not shrink below the readable minimum; it scrolls inside the viewport instead.
-  assert.equal(fitScale(900, 320), 0.85);
+  assert.equal(fitScale(900, 320), 320 / 900);
+  assert.equal(fitScale(100, 320, 800, 400), 0.5);
+  assert.equal(fitScale(9000, 320), 0.3);
   assert.equal(fitScale(0, 320), 1);
 });
 
@@ -178,4 +180,19 @@ test("router state is untrusted: only valid tournament return fields are read", 
     readFixtureReturn({ returnTo: "/tournaments/t1/bracket", returnState: { round: 1 } }),
     { returnTo: "/tournaments/t1/bracket", returnState: { round: 1 } },
   );
+});
+
+test("client feeder lookups invert the server's advancement rule for every slot", async () => {
+  const { knockoutAdvancement, knockoutFeeder } = await import("@hooma/contracts/tournaments");
+  const { advancementSlot } =
+    await import("../apps/api/src/modules/tournaments/domain/knockout-bracket.js");
+  const total = 4;
+  for (let round = 1; round < total; round += 1) {
+    for (let position = 1; position <= 2 ** (total - round); position += 1) {
+      const next = knockoutAdvancement(round, position, total);
+      assert.deepEqual(next, advancementSlot(round, position, total));
+      assert.ok(next);
+      assert.deepEqual(knockoutFeeder(next.round, next.position, next.side), { round, position });
+    }
+  }
 });

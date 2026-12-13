@@ -1,6 +1,10 @@
-import type { MouseEvent } from "react";
+import { useRef, type MouseEvent, type TouchEvent } from "react";
 import { TeamExpandIcon, TeamMatchCard } from "@hooma/ui";
-import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
+import {
+  knockoutAdvancement,
+  type TournamentDetail,
+  type TournamentMatch,
+} from "@hooma/contracts/tournaments";
 import { formatKickoff, groupRounds, roundLabel } from "./tournament-format";
 import {
   matchKind,
@@ -35,6 +39,25 @@ export function TournamentBracket({
   const shown = rounds.find(([number]) => number === activeRound)?.[1] ?? [];
   const next = nextRoundOf(activeRound, totalRounds);
   const nextMatches = next ? (rounds.find(([number]) => number === next)?.[1] ?? []) : [];
+
+  // Swipe moves between rounds; the arrows stay the accessible alternative. Mostly-vertical drags are scrolling.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  function swipeStart(event: TouchEvent<HTMLElement>) {
+    const point = event.touches[0];
+    touch.current =
+      point && event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+  }
+  function swipeEnd(event: TouchEvent<HTMLElement>) {
+    const start = touch.current;
+    const point = event.changedTouches[0];
+    touch.current = null;
+    if (!start || !point) return;
+    const dx = point.clientX - start.x;
+    const dy = point.clientY - start.y;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const target = roundNumbers[index + (dx < 0 ? 1 : -1)];
+    if (target !== undefined) onRound(target);
+  }
 
   // A click on a card's link opens the fixture inside the app (no full page load), remembering where to return.
   function openCard(event: MouseEvent<HTMLElement>) {
@@ -102,7 +125,12 @@ export function TournamentBracket({
             </button>
           </nav>
 
-          <ul className="tournaments-matches" onClick={openCard}>
+          <ul
+            className="tournaments-matches tournament-bracket__swipe"
+            onClick={openCard}
+            onTouchStart={swipeStart}
+            onTouchEnd={swipeEnd}
+          >
             {shown.map((match) => (
               <li key={match.id}>
                 <RoundCard
@@ -135,6 +163,11 @@ export function TournamentBracket({
               </ul>
             </section>
           ) : null}
+          {roundNumbers.length > 1 ? (
+            <p className="muted tournament-bracket__hint">
+              Swipe between rounds or use the arrows.
+            </p>
+          ) : null}
         </>
       )}
     </section>
@@ -148,6 +181,24 @@ function fixtureLine(match: TournamentMatch, entries: Entries, totalRounds: numb
     return text.name ?? text.placeholder;
   });
   return `${parts[0]} vs ${parts[1]}`;
+}
+
+/** "Winner meets Carthage FC" when the other side of the next match is already decided, else where it goes. */
+function opponentAhead(
+  match: TournamentMatch,
+  detail: TournamentDetail,
+  entries: Entries,
+  totalRounds: number,
+): string {
+  const slot = knockoutAdvancement(match.round, match.position, totalRounds);
+  const target = slot
+    ? detail.matches.find((m) => m.round === slot.round && m.position === slot.position)
+    : undefined;
+  const otherId = target ? (slot?.side === "home" ? target.awayEntryId : target.homeEntryId) : null;
+  const other = otherId ? entries.get(otherId)?.team?.name : undefined;
+  return other
+    ? `Winner meets ${other}`
+    : `Winner advances to ${roundLabel(match.round + 1, totalRounds)}`;
 }
 
 function RoundCard({
@@ -189,7 +240,7 @@ function RoundCard({
   if (next !== null) {
     advance = winner
       ? `${winnerName} advances to ${roundLabel(next, totalRounds)}`
-      : `Winner advances to ${roundLabel(next, totalRounds)}`;
+      : opponentAhead(match, detail, entries, totalRounds);
   } else if (winner) {
     advance = `${winnerName} won the ${roundLabel(match.round, totalRounds).toLowerCase()}`;
   }

@@ -129,6 +129,21 @@ export function TournamentsPage() {
 
   return (
     <div className="page tournaments-page">
+      <div className="hooma-lane--content tournaments-stack tournaments-intro">
+        <header>
+          <p className="tournaments-eyebrow">Football</p>
+          <h1>Tournaments</h1>
+          <p className="muted">Find a competition or run your own.</p>
+        </header>
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action hooma-outline-control--primary"
+          aria-expanded={creating}
+          onClick={() => setCreating((open) => !open)}
+        >
+          {creating ? "Close" : "+ Create tournament"}
+        </button>
+      </div>
       <div className="hooma-lane--nav">
         <nav className="teams-tabs" aria-label="Tournament status">
           {FILTERS.map((item) => (
@@ -155,14 +170,6 @@ export function TournamentsPage() {
             ) : null}
           </div>
         ) : null}
-        <button
-          type="button"
-          className="hooma-outline-control hooma-action hooma-outline-control--primary"
-          aria-expanded={creating}
-          onClick={() => setCreating((open) => !open)}
-        >
-          {creating ? "Close" : "Organize a tournament"}
-        </button>
         {creating ? (
           <form className="panel tournaments-form" onSubmit={create}>
             <label className="hooma-field">
