@@ -164,6 +164,14 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     Array.from(menu.querySelectorAll("a, button"), (control) => control.getAttribute("aria-label")),
     ["Discover", "My Teams", "Tournaments", "Games", "Requests 12"],
   );
+  const selection = () =>
+    menu.querySelector(".teams-menu__selected-icon use")?.getAttribute("href");
+  const selectedIcons = "/teams/hooma-teams-menu-selected-icons.svg";
+  assert.equal(selection(), `${selectedIcons}#teams-selected-discover`);
+  assert.equal(
+    menu.querySelector(".teams-menu__selected-icon")?.getAttribute("aria-hidden"),
+    "true",
+  );
   const requestsButton = view.getByRole("button", { name: "Requests 12" });
   assert.equal(requestsButton.querySelector(".teams-menu__badge")?.textContent, "12");
   const svg = readFileSync(
@@ -179,12 +187,23 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     /\.teams-menu__badge\s*\{[^}]*pointer-events:\s*none;/,
   );
 
-  for (const name of ["My Teams", "Games", "Requests 12", "Discover"]) {
+  const sprite = readFileSync(
+    new URL("../apps/web/public/teams/hooma-teams-menu-selected-icons.svg", import.meta.url),
+    "utf8",
+  );
+  for (const [name, icon] of [
+    ["My Teams", "mine"],
+    ["Games", "games"],
+    ["Requests 12", "requests"],
+    ["Discover", "discover"],
+  ]) {
+    assert.match(sprite, new RegExp(`id="teams-selected-${icon}"`));
     const control = view.getByRole("button", { name });
     control.focus();
     assert.equal(dom.window.document.activeElement, control);
     testing.fireEvent.click(control);
     assert.equal(control.getAttribute("aria-pressed"), "true");
+    assert.equal(selection(), `${selectedIcons}#teams-selected-${icon}`);
     for (const peer of menu.querySelectorAll<HTMLButtonElement>("button")) {
       if (peer !== control) assert.equal(peer.getAttribute("aria-pressed"), "false");
     }

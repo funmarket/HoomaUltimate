@@ -177,7 +177,11 @@ test("Teams menu uses its responsive approved artwork while filter fields keep t
     "utf8",
   );
   assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 2048 \/ 682;/);
-  assert.match(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
+  assert.match(
+    css,
+    /\.teams-menu__selected-icon \{[^}]*color: color-mix\([^;]*--hooma-palette-accent[^;]*--hooma-on-artwork[^;]*\);[^}]*pointer-events: none;/,
+  );
+  assert.doesNotMatch(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
   assert.match(css, /\.teams-menu__hit:focus-visible/);
   assert.match(
     css,

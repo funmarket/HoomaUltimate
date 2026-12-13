@@ -10,6 +10,7 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
 
 const teamsMenuArtwork = "/teams/hooma-teams-menu.svg";
+const teamsMenuSelectedIcons = "/teams/hooma-teams-menu-selected-icons.svg";
 
 type TeamsTab = "discover" | "mine" | "requests" | "games";
 
@@ -239,6 +240,14 @@ export function TeamsPage() {
       <div className="hooma-lane--nav">
         <nav className="teams-menu" aria-label="Teams sections">
           <img className="teams-menu__artwork" src={teamsMenuArtwork} alt="" aria-hidden="true" />
+          <svg
+            className="teams-menu__selected-icon"
+            viewBox={`0 0 ${TEAMS_MENU_VIEWBOX.width} ${TEAMS_MENU_VIEWBOX.height}`}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <use href={`${teamsMenuSelectedIcons}#teams-selected-${tab}`} />
+          </svg>
           <button
             className="teams-menu__hit"
             style={teamsMenuHotspotStyle("discover")}
