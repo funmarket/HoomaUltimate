@@ -3,15 +3,14 @@ import type { MeResponse } from "@hooma/contracts";
 import type { GamerArenaMatch, GamerDiscoveryItem, GamerGame } from "@hooma/contracts/gamers";
 import type { ProfileResponse } from "@hooma/contracts/profile";
 import { useHoomaFrontend } from "../context";
-import { useIdentityScope } from "../identity-scope";
 import { createGamersApi } from "./api";
 import { GamerChallengeSetupModal } from "./GamerChallengeSetupModal";
 import { GamerHudCard } from "./GamerHudCard";
 import { GamerMatchCard } from "./GamerMatchCard";
 import { createGamerOnboardingApi } from "./onboarding";
-import { ArenaEnrollmentPanel } from "../arena/ArenaEnrollmentPanel";
+import { SportingArenaPage } from "../arena/SportingArenaPage";
 
-type GamersHomeTab = "SPORTING_ARENA" | "GAMERS" | "CHALLENGERS" | "GAMING_MATCHES" | "CATALOG";
+type GamersHomeTab = "GAMERS" | "CHALLENGERS" | "GAMING_MATCHES" | "CATALOG";
 
 function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Gamers error";
@@ -24,12 +23,23 @@ function initialChallengeIntent(): { profileId: string; gameSlug: string } | nul
   return profileId && gameSlug ? { profileId, gameSlug } : null;
 }
 
-function initialGamersTab(): GamersHomeTab {
-  return initialChallengeIntent() ? "GAMERS" : "SPORTING_ARENA";
+type GamersAccount = {
+  readonly me: MeResponse | null;
+  readonly accountLoading: boolean;
+  readonly accountError: string;
+};
+
+export function GamersPage(account: GamersAccount) {
+  const legacy = new URLSearchParams(window.location.search).get("view") === "gaming";
+  return legacy || initialChallengeIntent() ? (
+    <LegacyGamersPage key={account.me?.id} {...account} />
+  ) : (
+    <SportingArenaPage {...account} />
+  );
 }
 
-export function GamersPage() {
-  const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
+function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
+  const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const gamersApi = useMemo(() => createGamersApi(transport), [transport]);
   const onboardingApi = useMemo(() => createGamerOnboardingApi(transport), [transport]);
   const [games, setGames] = useState<GamerGame[]>([]);
@@ -37,14 +47,12 @@ export function GamersPage() {
   const [arenaMatches, setArenaMatches] = useState<GamerArenaMatch[]>([]);
   const [arenaNextCursor, setArenaNextCursor] = useState<string | null>(null);
   const [arenaLoadingMore, setArenaLoadingMore] = useState(false);
-  const [me, setMe] = useState<MeResponse | null>(null);
   const [identityProfile, setIdentityProfile] = useState<ProfileResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<GamersHomeTab>(initialGamersTab);
+  const [activeTab, setActiveTab] = useState<GamersHomeTab>("GAMERS");
   const [challengeTarget, setChallengeTarget] = useState<GamerDiscoveryItem | null>(null);
   const [whistleProfileId, setWhistleProfileId] = useState<string | null>(null);
   const [challengeIntent, setChallengeIntent] = useState(initialChallengeIntent);
   const [loading, setLoading] = useState(true);
-  const [accountLoading, setAccountLoading] = useState(true);
   const [identityProfileLoading, setIdentityProfileLoading] = useState(false);
   const [identityProfileLoaded, setIdentityProfileLoaded] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -54,10 +62,8 @@ export function GamersPage() {
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const accountScope = useIdentityScope();
-  const arenaAccountId = accountScope === undefined ? me?.id : accountScope;
   const isGamer = identityProfile?.identities.includes("GAMER") ?? false;
-  const accountHref = authenticationHref("/gamers");
+  const accountHref = authenticationHref("/gamers?view=gaming");
   const challengers = useMemo(() => gamers.filter((gamer) => gamer.openToChallenge), [gamers]);
 
   const loadPublic = useCallback(async () => {
@@ -81,34 +87,11 @@ export function GamersPage() {
   }, [gamersApi]);
 
   useEffect(() => {
-    if (activeTab === "SPORTING_ARENA") return;
     void loadPublic();
-  }, [activeTab, loadPublic]);
+  }, [loadPublic]);
 
   useEffect(() => {
-    let active = true;
-    setAccountLoading(true);
-    setMemberError("");
-    void api.identity
-      .meOptional()
-      .then((response) => {
-        if (!active) return;
-        setMe(response);
-        if (!response) setIdentityProfileLoaded(true);
-      })
-      .catch((reason) => {
-        if (active) setMemberError(errorMessage(reason));
-      })
-      .finally(() => {
-        if (active) setAccountLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
-
-  useEffect(() => {
-    if (accountLoading || !me || activeTab === "SPORTING_ARENA" || identityProfileLoaded) return;
+    if (accountLoading || !me || identityProfileLoaded) return;
     let active = true;
     setIdentityProfileLoading(true);
     setMemberError("");
@@ -129,7 +112,7 @@ export function GamersPage() {
     return () => {
       active = false;
     };
-  }, [accountLoading, activeTab, identityProfileLoaded, me, onboardingApi]);
+  }, [accountLoading, identityProfileLoaded, me, onboardingApi]);
 
   useEffect(() => {
     if (!challengeIntent || !gamers.length) return;
@@ -139,6 +122,7 @@ export function GamersPage() {
     );
     setChallengeIntent(null);
     const url = new URL(window.location.href);
+    url.searchParams.set("view", "gaming");
     url.searchParams.delete("challenge");
     url.searchParams.delete("game");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
@@ -205,7 +189,7 @@ export function GamersPage() {
 
   function toggleWhistle(gamer: GamerDiscoveryItem) {
     if (!me) {
-      const href = authenticationHref("/gamers");
+      const href = authenticationHref("/gamers?view=gaming");
       if (href) window.location.assign(href);
       return;
     }
@@ -264,31 +248,17 @@ export function GamersPage() {
     <div className="page gamers-page gamers-home-page">
       <div className="hooma-lane--media">
         <header className="gamers-hero panel">
-          <span className="eyebrow">
-            {activeTab === "SPORTING_ARENA" ? "HOOMA ARENA" : "HOOMA GAMERS"}
-          </span>
-          <h1>
-            {activeTab === "SPORTING_ARENA"
-              ? "Take part in sport, on your terms."
-              : "Find players. Whistle them. Challenge them."}
-          </h1>
-          <p>
-            {activeTab === "SPORTING_ARENA"
-              ? "Choose your sports and save your sporting identity privately. Your gaming history remains separate."
-              : "Discover HOOMA Gamers across the games they already play. HOOMA connects the people; gameplay stays inside the game."}
-          </p>
+          <span className="eyebrow">HOOMA GAMERS</span>
+          <h1>Find players. Whistle them. Challenge them.</h1>
+          <p>Discover HOOMA Gamers across the games they already play.</p>
+          <a className="gamer-back-link" href="/gamers">
+            Back to sporting Arena
+          </a>
         </header>
       </div>
 
       <div className="hooma-lane--nav">
         <nav className="gamers-home-tabs" aria-label="Gamers sections">
-          <button
-            className={activeTab === "SPORTING_ARENA" ? "active" : ""}
-            type="button"
-            onClick={() => setActiveTab("SPORTING_ARENA")}
-          >
-            ARENA
-          </button>
           <button
             className={activeTab === "GAMERS" ? "active" : ""}
             type="button"
@@ -330,60 +300,58 @@ export function GamersPage() {
           <div className="error-box">{error}</div>
         </div>
       ) : null}
-      {memberError ? (
+      {memberError || (accountError && !me) ? (
         <div className="hooma-lane--content">
-          <div className="error-box">{memberError}</div>
+          <div className="error-box">{memberError || accountError}</div>
         </div>
       ) : null}
 
-      {activeTab !== "SPORTING_ARENA" ? (
-        <div className="hooma-lane--content">
-          <section className="panel gamers-join-panel" aria-labelledby="gamers-join-heading">
-            {accountLoading || identityProfileLoading ? (
-              <p className="muted">Checking your HOOMA account…</p>
-            ) : null}
-            {!accountLoading && !identityProfileLoading && me && !isGamer ? (
-              <div className="member-gate">
-                <strong id="gamers-join-heading">
-                  Join Gamers with your existing HOOMA profile.
-                </strong>
-                <span className="muted">
-                  This enables Gamer participation on your canonical HOOMA identity. It does not
-                  create a second account.
-                </span>
-                <button
-                  className="button"
-                  type="button"
-                  disabled={joining}
-                  onClick={() => void joinGamers()}
-                >
-                  {joining ? "Joining…" : "Join Gamers"}
-                </button>
-              </div>
-            ) : null}
-            {!accountLoading && !identityProfileLoading && me && isGamer ? (
-              <div className="gamers-member-state">
-                <span className="eyebrow">GAMER ENABLED</span>
-                <strong id="gamers-join-heading">{me.presentation.displayName}</strong>
-                <span className="muted">Your Gamer identity belongs to this HOOMA account.</span>
-              </div>
-            ) : null}
-            {!accountLoading && !identityProfileLoading && !me ? (
-              <div className="member-gate">
-                <strong id="gamers-join-heading">Join Gamers with a HOOMA account.</strong>
-                <span className="muted">
-                  Create or sign in to one canonical HOOMA account, then enable Gamer participation.
-                </span>
-                {accountHref ? (
-                  <a className="button secondary" href={accountHref}>
-                    Create or sign in
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-          </section>
-        </div>
-      ) : null}
+      <div className="hooma-lane--content">
+        <section className="panel gamers-join-panel" aria-labelledby="gamers-join-heading">
+          {accountLoading || identityProfileLoading ? (
+            <p className="muted">Checking your HOOMA account…</p>
+          ) : null}
+          {!accountLoading && !identityProfileLoading && me && !isGamer ? (
+            <div className="member-gate">
+              <strong id="gamers-join-heading">
+                Join Gamers with your existing HOOMA profile.
+              </strong>
+              <span className="muted">
+                This enables Gamer participation on your canonical HOOMA identity. It does not
+                create a second account.
+              </span>
+              <button
+                className="button"
+                type="button"
+                disabled={joining}
+                onClick={() => void joinGamers()}
+              >
+                {joining ? "Joining…" : "Join Gamers"}
+              </button>
+            </div>
+          ) : null}
+          {!accountLoading && !identityProfileLoading && me && isGamer ? (
+            <div className="gamers-member-state">
+              <span className="eyebrow">GAMER ENABLED</span>
+              <strong id="gamers-join-heading">{me.presentation.displayName}</strong>
+              <span className="muted">Your Gamer identity belongs to this HOOMA account.</span>
+            </div>
+          ) : null}
+          {!accountLoading && !identityProfileLoading && !me ? (
+            <div className="member-gate">
+              <strong id="gamers-join-heading">Join Gamers with a HOOMA account.</strong>
+              <span className="muted">
+                Create or sign in to one canonical HOOMA account, then enable Gamer participation.
+              </span>
+              {accountHref ? (
+                <a className="button secondary" href={accountHref}>
+                  Create or sign in
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </div>
 
       {activeTab === "GAMERS" ? (
         <div className="hooma-lane--content">
@@ -411,38 +379,6 @@ export function GamersPage() {
               <span className="gamers-count">{challengers.length} open</span>
             </div>
             {renderCards(challengers)}
-          </section>
-        </div>
-      ) : null}
-
-      {activeTab === "SPORTING_ARENA" ? (
-        <div className="hooma-lane--content">
-          <section className="gamers-section" aria-labelledby="sporting-arena-heading">
-            <div className="gamers-section-heading">
-              <div>
-                <span className="eyebrow">SPORTING ARENA</span>
-                <h2 id="sporting-arena-heading">Your sporting participation</h2>
-              </div>
-            </div>
-            {accountScope === undefined && accountLoading ? (
-              <div className="state-card" role="status">
-                <strong>Checking your HOOMA account…</strong>
-              </div>
-            ) : arenaAccountId ? (
-              <ArenaEnrollmentPanel key={arenaAccountId} />
-            ) : (
-              <div className="state-card">
-                <strong>Join Arena with your HOOMA account.</strong>
-                <p className="muted">
-                  Sign in or create an account to save private sporting enrollment.
-                </p>
-                {accountHref ? (
-                  <a className="button secondary" href={accountHref}>
-                    Create or sign in
-                  </a>
-                ) : null}
-              </div>
-            )}
           </section>
         </div>
       ) : null}
@@ -594,7 +530,7 @@ export function GamersPage() {
             game={challengeTarget.game}
             challengedProfileId={challengeTarget.id}
             challengedName={challengeTarget.presentation.displayName}
-            returnTo={`/gamers?challenge=${encodeURIComponent(challengeTarget.id)}&game=${encodeURIComponent(
+            returnTo={`/gamers?view=gaming&challenge=${encodeURIComponent(challengeTarget.id)}&game=${encodeURIComponent(
               challengeTarget.game.slug,
             )}`}
             onClose={() => setChallengeTarget(null)}
