@@ -672,3 +672,36 @@
 .tournament-head__status--gold {
   color: var(--teams-gold);
 }
+
+/* Rev47 section 03: lightweight controls. Visible ink is quiet; the 48px hit area is unchanged. */
+.tournament-bracket__expand,
+.tournament-full__x {
+  border: 0;
+  background: transparent;
+}
+.tournament-round-nav {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--teams-line);
+  border-radius: 0;
+  background: transparent;
+}
+.tournament-full__controls {
+  align-items: center;
+  justify-content: space-between;
+}
+.tournament-full__controls button {
+  border: 0;
+  background: transparent;
+  color: var(--teams-accent);
+}
+.tournament-full__controls button:not(:first-child):not(:nth-child(3)) {
+  color: var(--teams-text);
+}
+.tournament-full__controls button:focus-visible,
+.tournament-bracket__expand:focus-visible,
+.tournament-full__x:focus-visible,
+.tournament-round-nav__arrow:focus-visible {
+  outline: 2px solid var(--teams-accent);
+  outline-offset: 2px;
+}
