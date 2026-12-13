@@ -102,6 +102,7 @@ test("an unrelated Offer edit keeps a canonical Place or Event origin, and an ex
   });
   const event = await db.event.create({
     data: {
+      timezone: "Africa/Tunis",
       createdByUserId: driver.userId,
       type: "WATCH",
       title: `Origin event ${suffix}`,

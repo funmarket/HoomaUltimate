@@ -22,6 +22,7 @@ async function fixture() {
   });
   const event = await db.event.create({
     data: {
+      timezone: "Africa/Tunis",
       placeId: place.id,
       createdByUserId: user.id,
       type: "WATCH",

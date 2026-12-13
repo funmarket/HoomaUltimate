@@ -124,6 +124,7 @@ test("a share link previews the reservation safely, tracks its live state and ca
 
     const game = await db.event.create({
       data: {
+        timezone: "Africa/Tunis",
         createdByUserId: f.booker.id,
         type: "PLAY",
         title: "Share game",

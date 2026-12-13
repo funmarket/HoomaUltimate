@@ -16,6 +16,7 @@ test("reconfirmation reminders flow through the Outbox once, to players still ow
   const make = (title: string, startsInHours: number, enabled: boolean) =>
     db.event.create({
       data: {
+        timezone: "Africa/Tunis",
         createdByUserId: creator!.id,
         type: "PLAY",
         title,
@@ -125,6 +126,7 @@ test("a rescheduled game is reminded once it is back in the window, through the 
   ]);
   const game = await db.event.create({
     data: {
+      timezone: "Africa/Tunis",
       createdByUserId: creator.id,
       type: "PLAY",
       title: "Reminder rescheduled",
