@@ -67,8 +67,8 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
     rideGatewayPage,
     /const query = \{ limit: 3, \.\.\.\(context \? \{ context \} : \{\}\) \}/,
   );
-  assert.match(rideGatewayPage, /api\.listOffers\(query\)/);
-  assert.match(rideGatewayPage, /api\.listRequests\(query\)/);
+  assert.match(rideGatewayPage, /api\.listOffers\(query, signal\)/);
+  assert.match(rideGatewayPage, /api\.listRequests\(query, signal\)/);
   assert.match(rideGatewayPage, /RIDE OFFERS/);
   assert.match(rideGatewayPage, /RIDE REQUESTS/);
   assert.match(rideOfferDetailPage, /readOfferDetail/);
