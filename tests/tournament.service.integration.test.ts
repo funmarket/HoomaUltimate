@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
+import { PrismaFixtureOfficiationGuard } from "../apps/api/src/modules/officiating/infrastructure/prisma-fixture-officiation-guard.js";
 import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Tournament tests");
@@ -33,13 +34,16 @@ async function fixture(
   );
   const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]?.id as string]));
   const hidden = new Set<string>();
-  const service = new TournamentService(new PrismaTournamentRepository(db), {
-    canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
-    publicIdentities: async (teamIds) =>
-      teams
-        .filter((team) => teamIds.includes(team.id) && !hidden.has(team.id))
-        .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
-  });
+  const service = new TournamentService(
+    new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+    {
+      canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
+      publicIdentities: async (teamIds) =>
+        teams
+          .filter((team) => teamIds.includes(team.id) && !hidden.has(team.id))
+          .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
+    },
+  );
   const tournament = await service.create(organizer.id, {
     name: `Cup ${suffix}`,
     format: "FIVE_V_FIVE",

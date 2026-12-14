@@ -6,6 +6,7 @@ import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournament-format";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
+import { createRefereeBoardApi } from "../officiating/api";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";
@@ -61,6 +62,7 @@ function TournamentDetail({
   const arrival = readReturnState(location.state);
   const fixtureBack = readFixtureReturn(location.state);
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
+  const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
   const {
     detail,
@@ -169,6 +171,8 @@ function TournamentDetail({
   const fixtureCard = (match: TournamentMatch) => (
     <TournamentFixture
       match={match}
+      referee={referee}
+      lineup={tournaments}
       tournament={detail}
       totalRounds={rounds.length}
       entries={entriesById}

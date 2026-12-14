@@ -1,0 +1,173 @@
+// Referee Board: officiating state for a fixture. The owning match keeps the fixture identity and result
+// authority (TournamentMatch); this file stores only officiating facts: the assignment, the authoritative
+// clock anchor, the stoppage stopwatch and the append-only sporting event log.
+
+enum OfficiatingPhase {
+  READY
+  FIRST_HALF
+  HALF_TIME
+  SECOND_HALF
+  FULL_TIME
+}
+
+enum OfficiatingAssignmentStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  REVOKED
+}
+
+enum OfficiatingSide {
+  HOME
+  AWAY
+}
+
+enum OfficiatingEventKind {
+  GOAL
+  FOUL
+  CARD
+  SUB
+}
+
+enum OfficiatingCardKind {
+  WARNING
+  YELLOW
+  RED
+}
+
+model OfficiatingMatch {
+  id                  String             @id @default(cuid())
+  tournamentMatchId   String             @unique
+  enabled             Boolean            @default(false)
+  phase               OfficiatingPhase   @default(READY)
+  // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
+  periodStartedAt     DateTime?
+  elapsedBeforePeriodSeconds Int         @default(0)
+  kickedOffAt         DateTime?
+  // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
+  rulesRevision       Int?
+  periodSeconds       Int?
+  // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
+  stoppageStartedAt   DateTime?
+  // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.
+  firstHalfStoppageSeconds  Int           @default(0)
+  secondHalfStoppageSeconds Int           @default(0)
+  // Minimum added time the official announced for the current half, in whole minutes.
+  announcedAddedMinutes Int              @default(0)
+  // Incremented by every accepted command; commands carry the revision they were based on.
+  revision            Int                @default(0)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  match               TournamentMatch    @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
+  assignments         OfficiatingAssignment[]
+  events              OfficiatingEvent[]
+  report              OfficiatingReport?
+}
+
+// The official report: one submitted record per fixture, taken at full time from the Board's own event log. It stores
+// the facts it was taken from (the board revision, the scores, the per-half stoppage totals, the event count) and a
+// digest of the event log, so readback can prove the log was not changed. It never writes the Tournament result; result
+// application waits for the confirmation policy.
+enum OfficiatingReportStatus {
+  SUBMITTED
+  RETURNED
+  CONFIRMING
+  CONFIRMED
+}
+
+enum OfficiatingReportActionKind {
+  SUBMITTED
+  RETURNED
+  RESUBMITTED
+  CONFIRMING
+  CONFIRMED
+}
+
+model OfficiatingReport {
+  id                        String           @id @default(cuid())
+  officiatingMatchId        String           @unique
+  status                    OfficiatingReportStatus @default(SUBMITTED)
+  submittedByUserId         String
+  submittedAt               DateTime         @default(now())
+  boardRevision             Int
+  homeScore                 Int
+  awayScore                 Int
+  firstHalfStoppageSeconds  Int
+  secondHalfStoppageSeconds Int
+  eventCount                Int
+  factsDigest               String
+  // The latest return reason (set while RETURNED) and the organizer confirmation. Null until those steps happen.
+  returnReason              String?
+  returnedByUserId          String?
+  returnedAt                DateTime?
+  confirmedByUserId         String?
+  confirmedAt               DateTime?
+  officiatingMatch          OfficiatingMatch @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  submittedBy               User             @relation("OfficiatingReportSubmitter", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  returnedBy                User?            @relation("OfficiatingReportReturner", fields: [returnedByUserId], references: [id], onDelete: Restrict)
+  confirmedBy               User?            @relation("OfficiatingReportConfirmer", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  actions                   OfficiatingReportAction[]
+}
+
+// Append-only history of the report: every submission, return, resubmission and confirmation step, with its actor.
+model OfficiatingReportAction {
+  id                 String                  @id @default(cuid())
+  reportId           String
+  action             OfficiatingReportActionKind
+  actorUserId        String
+  reason             String?
+  boardRevision      Int
+  factsDigest        String
+  createdAt          DateTime                @default(now())
+  report             OfficiatingReport       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor              User                    @relation("OfficiatingReportActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+}
+
+// Only one assignment per fixture may be PENDING or ACTIVE (enforced by a partial unique index in the migration).
+model OfficiatingAssignment {
+  id                   String                      @id @default(cuid())
+  officiatingMatchId   String
+  officialUserId       String
+  appointedByUserId    String
+  status               OfficiatingAssignmentStatus @default(PENDING)
+  respondedAt          DateTime?
+  endedAt              DateTime?
+  createdAt            DateTime                    @default(now())
+  officiatingMatch     OfficiatingMatch            @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  official             User                        @relation("OfficiatingOfficial", fields: [officialUserId], references: [id], onDelete: Restrict)
+  appointedBy          User                        @relation("OfficiatingAppointer", fields: [appointedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([officiatingMatchId, status])
+  @@index([officialUserId])
+}
+
+// Append-only sporting event log. commandKey makes a retried command return the stored event instead of a duplicate.
+model OfficiatingEvent {
+  id                   String                @id @default(cuid())
+  officiatingMatchId   String
+  commandKey           String
+  kind                 OfficiatingEventKind
+  side                 OfficiatingSide?
+  playerUserId         String?
+  // SUB only: the incoming player.
+  incomingUserId       String?
+  cardKind             OfficiatingCardKind?
+  // CARD only: the FOUL this card belongs to, so one foul is counted once.
+  foulEventId          String?
+  periodNumber         Int
+  clockSeconds         Int
+  revision             Int
+  recordedByUserId     String
+  recordedAt           DateTime              @default(now())
+  officiatingMatch     OfficiatingMatch      @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  recordedBy           User                  @relation("OfficiatingRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  player               User?                 @relation("OfficiatingEventPlayer", fields: [playerUserId], references: [id], onDelete: SetNull)
+  incoming             User?                 @relation("OfficiatingEventIncoming", fields: [incomingUserId], references: [id], onDelete: SetNull)
+  foul                 OfficiatingEvent?     @relation("OfficiatingCardFoul", fields: [foulEventId], references: [id], onDelete: Restrict)
+  cardsForFoul         OfficiatingEvent[]    @relation("OfficiatingCardFoul")
+
+  @@unique([officiatingMatchId, commandKey])
+  @@index([officiatingMatchId, revision])
+}

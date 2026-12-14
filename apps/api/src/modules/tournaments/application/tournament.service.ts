@@ -17,12 +17,15 @@ import type {
   TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
+  TournamentLineupFreeze,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
 import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
 import { leagueStandings, roundRobin } from "../domain/league.js";
 import type {
+  ConfirmedFactView,
+  OfficialResultRecord,
   TournamentEntryRecord,
   TournamentRecord,
   TournamentRepository,
@@ -31,6 +34,8 @@ import type {
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
 export interface TournamentTeams {
   canManageTeamEvents(teamId: string, userId: string): Promise<boolean>;
+  /** The Team's current active player user IDs: the pool a frozen lineup is drawn from. */
+  activeMemberIds(teamId: string): Promise<ReadonlySet<string>>;
   publicIdentities(
     teamIds: readonly string[],
   ): Promise<ReadonlyArray<{ id: string; name: string; badgeUrl: string | null }>>;
@@ -117,6 +122,7 @@ export class TournamentService {
       entries.push({
         ...entryView(entry, identities.get(entry.teamId) ?? null),
         // The same authority the withdraw command applies: the organizer or a current Team manager.
+        canManageLineup: await canManage(entry.teamId),
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
@@ -404,9 +410,72 @@ export class TournamentService {
     return this.repository.correctResult(tournamentId, matchId, input, userId);
   }
 
+  /**
+   * Internal, not an HTTP entry point: the officiating confirmation saga calls this through a bootstrap port.
+   * Tournament authorizes nothing here; the officiating organizer check happens before the call.
+   * Replaying the same reportRef applies nothing new.
+   */
+  async applyOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
+    return this.repository.recordOfficialResult(record);
+  }
+
+  /** Self-only: a person reads the confirmed facts about their own canonical User ID. */
+  async confirmedFactsForUser(userId: string, requesterId: string): Promise<ConfirmedFactView[]> {
+    if (userId !== requesterId) {
+      throw new TournamentError(
+        "TOURNAMENT_FORBIDDEN",
+        "Confirmed facts are visible to their owner only",
+      );
+    }
+    return this.repository.confirmedFactsForUser(userId);
+  }
+
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
     await this.requireTournament(tournamentId);
     return this.repository.resultHistory(tournamentId, matchId);
+  }
+
+  /** A Team manager freezes their side's lineup for one fixture before kickoff. */
+  async freezeLineup(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    input: TournamentLineupFreeze,
+  ): Promise<void> {
+    await this.requireTournament(tournamentId);
+    const entry = await this.repository.findEntry(tournamentId, entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    // Authority first: a caller who may not manage this Team is refused before any match state is revealed.
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a manager of this Team can freeze its lineup",
+      );
+    }
+    // Membership is checked by the repository after it takes the tournament lock, in the same transaction as the
+    // insert. Teams owns membership; the Tournament side only reads it through the Teams port.
+    const verifySide = async () => {
+      const members = await this.teams.activeMemberIds(entry.teamId);
+      const everyone = [...input.starterUserIds, ...input.benchUserIds];
+      if (everyone.some((id) => !members.has(id))) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_INVALID",
+          "Every lineup player must be an active member of this Team",
+        );
+      }
+    };
+    await this.repository.freezeLineup(
+      tournamentId,
+      matchId,
+      entryId,
+      [
+        ...input.starterUserIds.map((userId) => ({ userId, role: "STARTER" as const })),
+        ...input.benchUserIds.map((userId) => ({ userId, role: "BENCH" as const })),
+      ],
+      userId,
+      verifySide,
+    );
   }
 
   async cancel(userId: string, tournamentId: string): Promise<void> {
