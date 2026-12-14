@@ -886,3 +886,10 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - Not done: the Coaching Board Stats and Player Card consumer of this projection (UI, protected sporting presentation, next milestone); Player Records integration (depends on the consumer's design); hosted migrations (none in this work); merging #768 or the team-facts branch (Bashir's decision).
 
 - Team-statistics consumer (branch `claude/tournament-team-facts`, head recorded in the commit): a completed fixture shows team totals (appearances, goals, yellow and red cards, fouls) from the team-facts route. An untracked fixture reads "Statistics are not tracked for this fixture."; a viewer the server does not authorize sees nothing. Totals sum only confirmed player rows. Verified: pure totals tests 3/3, frontend typecheck, builds, Prettier, eslint. Not verified: browser rendering at phone widths (the lab seed no longer starts because its level knockout result is refused by the knockout rule; the seed needs repair before a browser check). Per-player statistics wait for a public-name capability for users, which is an ownership decision.
+
+
+## Arena G04/G07/G08 integration checkpoint (2026-12-14)
+
+- PR #766 merged at `d7cf090d4554a0e52ffe8ed0edef981a6c647574` from approved head `53b66b0b51643b4e7cbe4a75f05893f01d06d020`; exact-head CI `49188615649` passed. Its additive Arena challenge migration and release checks passed CI. Existing canonical User/Identity, Notifications/Outbox, Gamers compatibility, and other foundation work were retained.
+- PR #771 was retargeted from #766's feature branch to `phase-0-foundation`, remained incremental (13 G08 files), and merged at `023364235429743f79ef6b36b3ae117e67153531` from approved head `67f184b8fd2ca658c4303e7174c6a2a2c96ee3a0`; exact-head CI `49194060250` passed. The integration included the corrected per-historical-challenge score orientation and reversed-direction regression.
+- Final integration base before this register update: `023364235429743f79ef6b36b3ae117e67153531`. Browser/phone rendering and staging acceptance remain outstanding; no visual acceptance is claimed.
