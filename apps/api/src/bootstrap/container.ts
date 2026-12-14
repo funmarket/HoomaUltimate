@@ -171,6 +171,8 @@ import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastruc
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
 import { PrismaRideDriverProfileRepository } from "../modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+import { RideDriverCardService } from "../modules/rides/application/ride-driver-card.service.js";
+import { PrismaRideDriverCardRepository } from "../modules/rides/infrastructure/prisma-ride-driver-card.repository.js";
 import { PrismaPublicDriverVehicleVisibilityReader } from "../modules/identity/infrastructure/prisma-public-driver-vehicle-visibility.reader.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
@@ -704,6 +706,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
         });
       },
     },
+    platformAdminService,
+  );
+  const rideDriverCardService = new RideDriverCardService(
+    new PrismaRideDriverCardRepository(database, new PrismaAuditWriter(database)),
+    rideDriverProfileService,
+    userPresentationReader,
+    platformAdminService,
   );
   const rideRequestResponseRepository = new PrismaRideRequestResponseRepository(database);
   const ridePickupDirectionsService = new RidePickupDirectionsService(
@@ -857,6 +866,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideService,
     rideDriverProfileService,
+    rideDriverCardService,
     rideRequestResponseService,
     rideCommunityInteractionService,
     userNotificationService,

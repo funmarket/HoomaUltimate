@@ -19,6 +19,7 @@ import { ActiveRideRow } from "./ActiveRideRow";
 import { RideMineTabs, rideMineCountLabel } from "./RideMineTabs";
 import { useIdentityScope } from "../identity-scope";
 import { useActiveRides } from "./useActiveRides";
+import { RideDriverCardButton } from "./RideDriverCardButton";
 import {
   loadRideDiscoveryPages,
   nextRideDiscoveryRefreshDelay,
@@ -669,12 +670,14 @@ function PassengerTripCard({
   readonly participation: RideParticipationForPassenger;
 }) {
   return (
-    <a className="ride-recent-card" href={`/rides/offers/${participation.offer.id}`}>
+    <div className="ride-recent-card">
       <span className="ride-recent-card__avatar" aria-hidden="true">
         <RideHistoryIcon />
       </span>
       <span className="ride-recent-card__body">
-        <strong>{destinationLabel(participation.offer.destination)}</strong>
+        <a href={`/rides/offers/${participation.offer.id}`}>
+          <strong>{destinationLabel(participation.offer.destination)}</strong>
+        </a>
         <span>
           {rideContextLabel(participation.offer.context)} · {participation.status} ·{" "}
           {formatRideTime(participation.offer.departureAt)}
@@ -685,8 +688,13 @@ function PassengerTripCard({
         <span className="ride-recent-card__meta">
           <RideCompensationBadge terms={participation.offer.compensationTerms} />
         </span>
+        {participation.status === "ACCEPTED" || participation.status === "COMPLETED" ? (
+          <RideDriverCardButton
+            context={{ kind: "OFFER_PARTICIPATION", participationId: participation.id }}
+          />
+        ) : null}
       </span>
-    </a>
+    </div>
   );
 }
 

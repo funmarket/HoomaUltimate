@@ -1,5 +1,6 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { RIDE_DRIVER_DISPLAY_POLICY_VERSION } from "@hooma/contracts/rides";
 import type {
   PublicRideOffer,
   PublicRideMapLocation,
@@ -30,6 +31,11 @@ import type {
   RidePrivateLocation,
   RideLocationSearchResult,
   RidePlannedRouteResult,
+  RideDriverCard,
+  RideDriverCardContext,
+  RideDriverReportInput,
+  RideDriverReportAdminPage,
+  RideDriverDisplayReviewPage,
 } from "@hooma/contracts/rides";
 import type {
   RideMineResponseList,
@@ -151,7 +157,7 @@ export function createRideApi(transport: HoomaTransport) {
       request<DirectionsVenue | null>(
         transport,
         publicRidePath(`/${target.kind}s/${encodeURIComponent(target.id)}/directions-venue`),
-        { signal },
+        signal ? { signal } : {},
       ),
     drivingDirections: (
       target: RideDirectionsTarget,
@@ -168,7 +174,7 @@ export function createRideApi(transport: HoomaTransport) {
       request<DirectionsVenue>(
         transport,
         ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
-        { signal },
+        signal ? { signal } : {},
       ),
     sharedPickupDrivingDirections: (
       rideRequestId: string,
@@ -205,8 +211,28 @@ export function createRideApi(transport: HoomaTransport) {
         { method: "POST", signal },
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
-    getDriverRegistration: () =>
-      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration")),
+    getDriverRegistration: (signal?: AbortSignal) =>
+      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration"), {
+        ...(signal ? { signal } : {}),
+      }),
+    getDriverCard: (context: RideDriverCardContext, signal?: AbortSignal) => {
+      const id =
+        context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+      return request<RideDriverCard>(
+        transport,
+        ridePath(`/driver-card/${context.kind}/${encodeURIComponent(id)}`),
+        signal ? { signal } : {},
+      );
+    },
+    reportDriver: (context: RideDriverCardContext, input: RideDriverReportInput) => {
+      const id =
+        context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+      return request<{ status: "SUBMITTED" | "ALREADY_SUBMITTED" }>(
+        transport,
+        ridePath(`/driver-card/${context.kind}/${encodeURIComponent(id)}/reports`),
+        { method: "POST", body: JSON.stringify(input) },
+      );
+    },
     saveDriverRegistrationDraft: (input: RideDriverRegistrationDraft) =>
       request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration/draft"), {
         method: "PUT",
@@ -220,6 +246,17 @@ export function createRideApi(transport: HoomaTransport) {
           method: "POST",
           body: JSON.stringify(input),
         },
+      ),
+    setDriverDisplayConsent: (accepted: boolean) =>
+      request<RideDriverRegistration>(
+        transport,
+        ridePath("/driver-profile/registration/display-policy"),
+        accepted
+          ? {
+              method: "PUT",
+              body: JSON.stringify({ version: RIDE_DRIVER_DISPLAY_POLICY_VERSION }),
+            }
+          : { method: "DELETE" },
       ),
     uploadDriverRegistrationPhoto: (slot: RideDriverRegistrationSlot, file: File) =>
       request<RideDriverRegistration>(
@@ -565,5 +602,39 @@ export function createRideApi(transport: HoomaTransport) {
         ridePath(`/mine/responses?${params.toString()}`),
       );
     },
+  };
+}
+
+export function createRideDriverCardAdminApi(transport: HoomaTransport) {
+  const base = "/api/v1/admin/rides/driver-card";
+  return {
+    reports: (cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "25" });
+      if (cursor) query.set("cursor", cursor);
+      return request<RideDriverReportAdminPage>(transport, `${base}/reports?${query}`);
+    },
+    reviewReport: (reportId: string) =>
+      request<{ status: "REVIEWED" }>(
+        transport,
+        `${base}/reports/${encodeURIComponent(reportId)}/review`,
+        { method: "POST" },
+      ),
+    displayReview: (cursor?: string | null) => {
+      const query = new URLSearchParams({ limit: "25" });
+      if (cursor) query.set("cursor", cursor);
+      return request<RideDriverDisplayReviewPage>(transport, `${base}/display-review?${query}`);
+    },
+    evidenceUrl: (userId: string, slot: RideDriverRegistrationSlot) =>
+      `${base}/display-review/${encodeURIComponent(userId)}/evidence/${slot}`,
+    approveDisplay: (
+      userId: string,
+      slot: Exclude<RideDriverRegistrationSlot, "PLATE">,
+      file: File,
+    ) =>
+      request(transport, `${base}/display-review/${encodeURIComponent(userId)}/${slot}/approve`, {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      }),
   };
 }
