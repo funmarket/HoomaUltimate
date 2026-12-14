@@ -2,6 +2,7 @@ import type {
   ArenaChallenge,
   ArenaChallengeCreate,
   ArenaChallengePage,
+  ArenaRivalrySummary,
   ArenaResultProposalCreate,
   ArenaResultProposalRespond,
 } from "@hooma/contracts/arena";
@@ -19,6 +20,11 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
       ),
     get: (id: string, signal: AbortSignal) =>
       request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}`, {
+        signal,
+        cache: "no-store",
+      }),
+    rivalry: (id: string, signal: AbortSignal) =>
+      request<ArenaRivalrySummary>(transport, `${path}/${encodeURIComponent(id)}/rivalry`, {
         signal,
         cache: "no-store",
       }),

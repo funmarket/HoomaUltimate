@@ -1,6 +1,7 @@
 import {
   arenaChallengePageSchema,
   arenaChallengeSchema,
+  arenaRivalrySummarySchema,
   type ArenaChallenge,
   type ArenaChallengePage,
   type ArenaChallengeStatus,
@@ -98,6 +99,29 @@ export class ArenaChallengeService {
     if (!record)
       throw new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
     return this.serialize(record, viewerId);
+  }
+
+  async getRivalry(viewerId: string, challengeId: string) {
+    const challenge = await this.repository.getForUser(challengeId, viewerId, this.now());
+    if (!challenge) {
+      throw new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
+    }
+    if (challenge.status !== "COMPLETED") {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_RIVALRY_NOT_AVAILABLE",
+        "Rivalry records are available after a confirmed result",
+      );
+    }
+    const summary = await this.repository.getRivalrySummary(challengeId, viewerId);
+    if (!summary || summary.meetings === 0) {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_RIVALRY_NOT_AVAILABLE",
+        "Confirmed result unavailable",
+      );
+    }
+    return arenaRivalrySummarySchema.parse(summary);
   }
 
   async challenge(viewerId: string, username: string): Promise<ArenaChallenge> {

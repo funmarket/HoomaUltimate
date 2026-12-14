@@ -3,6 +3,7 @@ import type {
   ArenaChallengeRuleSet,
   ArenaChallengeStatus,
   ArenaResultProposalStatus,
+  ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
 
 export type ArenaChallengeProposalRecord = {
@@ -54,6 +55,7 @@ export interface ArenaChallengeRepository {
     now: Date,
   ): Promise<ArenaChallengePageRecord>;
   getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
+  getRivalrySummary(challengeId: string, userId: string): Promise<ArenaRivalrySummary | null>;
   transitionPending(input: {
     challengeId: string;
     actorUserId: string;

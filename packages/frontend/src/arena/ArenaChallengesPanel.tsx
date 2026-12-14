@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { ArenaChallenge, ArenaChallengeStatus } from "@hooma/contracts/arena";
+import { ChevronDown, Swords } from "lucide-react";
+import type {
+  ArenaChallenge,
+  ArenaChallengeStatus,
+  ArenaRivalrySummary,
+} from "@hooma/contracts/arena";
 import { SportingChallengeCard } from "../gamers/GamerMatchCard";
 import { useHoomaFrontend } from "../context";
 import { createArenaChallengeApi } from "./arena-challenge-api";
+import "./arena-challenges.css";
 
 function statusLabel(status: ArenaChallengeStatus): string {
   return {
@@ -40,6 +46,13 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [rivalryRecord, setRivalryRecord] = useState<{
+    challengeId: string;
+    userId: string;
+    summary: ArenaRivalrySummary;
+  } | null>(null);
+  const [rivalryError, setRivalryError] = useState("");
+  const [rivalryLoading, setRivalryLoading] = useState(false);
   const requestScope = useRef(0);
 
   async function reload(signal?: AbortSignal, pin?: ArenaChallenge) {
@@ -105,12 +118,49 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   const opponent =
     selected?.viewerRole === "CHALLENGER" ? selected.challenged : selected?.challenger;
   const latestProposal = selected?.resultProposals.at(-1) ?? null;
+  const rivalry =
+    selected &&
+    rivalryRecord &&
+    rivalryRecord.challengeId === selected.id &&
+    rivalryRecord.userId === userId
+      ? rivalryRecord.summary
+      : null;
 
-  function selectChallenge(challenge: ArenaChallenge) {
-    setSelectedId(challenge.id);
+  useEffect(() => {
+    if (!selected || selected.status !== "COMPLETED") {
+      setRivalryRecord(null);
+      setRivalryError("");
+      setRivalryLoading(false);
+      return;
+    }
+    const abort = new AbortController();
+    setRivalryRecord(null);
+    setRivalryError("");
+    setRivalryLoading(true);
+    void api
+      .rivalry(selected.id, abort.signal)
+      .then((summary) => {
+        if (!abort.signal.aborted) {
+          setRivalryRecord({ challengeId: selected.id, userId, summary });
+        }
+      })
+      .catch((reason) => {
+        if (!abort.signal.aborted) {
+          setRivalryError(protectedError(reason, "Unable to load private rivalry records"));
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setRivalryLoading(false);
+      });
+    return () => abort.abort();
+  }, [api, protectedError, selected?.id, selected?.status, userId]);
+
+  function selectChallenge(challenge: ArenaChallenge | null) {
+    setSelectedId(challenge?.id ?? null);
     const url = new URL(location.href);
     url.searchParams.set("section", "challengers");
-    url.searchParams.set("challenge", challenge.id);
+    if (challenge) url.searchParams.set("challenge", challenge.id);
+    else url.searchParams.delete("challenge");
     history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
@@ -166,6 +216,30 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
     }
   }
 
+  async function rematch() {
+    if (
+      !selected ||
+      !opponent ||
+      busy ||
+      !selected.challenger.enrolled ||
+      !selected.challenged.enrolled
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const freshChallenge = await api.create({ username: opponent.username });
+      await reload(undefined, freshChallenge);
+      selectChallenge(freshChallenge);
+      setNotice(`New challenge sent to @${opponent.username}.`);
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to start a rematch"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitResult(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || busy) return;
@@ -196,7 +270,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
             ties draw.
           </p>
         </header>
-        <form className="state-card" onSubmit={challenge}>
+        <form className="arena-challenge-create" onSubmit={challenge}>
           <label htmlFor="arena-opponent-username">
             Challenge an enrolled Gladiator by exact username
           </label>
@@ -211,7 +285,11 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
               placeholder="Username"
               required
             />
-            <button type="submit" className="button primary" disabled={busy || loading}>
+            <button
+              type="submit"
+              className="arena-action arena-action--challenge"
+              disabled={busy || loading}
+            >
               {busy ? "Sending…" : "Challenge"}
             </button>
           </div>
@@ -225,7 +303,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
         {loading ? (
           <p role="status">Loading private challenges…</p>
         ) : items.length === 0 ? (
-          <p className="state-card">No challenges yet.</p>
+          <p className="arena-challenges-empty">No challenges yet.</p>
         ) : (
           <div className="arena-challenge-list">
             {items.map((challengeItem) => {
@@ -239,7 +317,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                     <>
                       <button
                         type="button"
-                        className="button primary"
+                        className="arena-action arena-action--accept"
                         disabled={busy || !challengeCanAct}
                         onClick={() =>
                           void perform(
@@ -252,7 +330,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       </button>
                       <button
                         type="button"
-                        className="button secondary"
+                        className="arena-action"
                         disabled={busy}
                         onClick={() =>
                           void perform(
@@ -268,7 +346,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                   {challengeItem.status === "PENDING" && isViewerChallenger ? (
                     <button
                       type="button"
-                      className="button secondary"
+                      className="arena-action"
                       disabled={busy}
                       onClick={() =>
                         void perform(
@@ -282,11 +360,14 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                   ) : null}
                   <button
                     type="button"
-                    className="button secondary"
+                    className="arena-action arena-action--disclosure"
                     aria-expanded={selectedId === challengeItem.id}
-                    onClick={() => selectChallenge(challengeItem)}
+                    onClick={() =>
+                      selectChallenge(selectedId === challengeItem.id ? null : challengeItem)
+                    }
                   >
-                    Details
+                    {selectedId === challengeItem.id ? "Hide details" : "Details"}
+                    <ChevronDown aria-hidden="true" size={16} />
                   </button>
                 </div>
               );
@@ -345,7 +426,11 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                               required
                             />
                           </label>
-                          <button className="button primary" disabled={busy} type="submit">
+                          <button
+                            className="arena-action arena-action--challenge"
+                            disabled={busy}
+                            type="submit"
+                          >
                             Submit result proposal
                           </button>
                         </form>
@@ -363,7 +448,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                           </p>
                           <button
                             type="button"
-                            className="button primary"
+                            className="arena-action arena-action--confirm"
                             disabled={busy}
                             onClick={() =>
                               void perform(
@@ -380,7 +465,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                           </button>
                           <button
                             type="button"
-                            className="button secondary"
+                            className="arena-action arena-action--dispute"
                             disabled={busy}
                             onClick={() =>
                               void perform(
@@ -436,7 +521,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                               required
                             />
                           </label>
-                          <button className="button secondary" disabled={busy} type="submit">
+                          <button className="arena-action" disabled={busy} type="submit">
                             Revise proposal
                           </button>
                         </form>
@@ -452,6 +537,62 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                         <p role="status">
                           This disagreement remains unresolved. No winner is recorded.
                         </p>
+                      ) : null}
+                      {challengeItem.status === "COMPLETED" ? (
+                        <section className="arena-rivalry" aria-label="Private rivalry record">
+                          <h3>Head-to-head</h3>
+                          {rivalryLoading ? <p role="status">Loading confirmed record…</p> : null}
+                          {rivalryError ? <p role="alert">{rivalryError}</p> : null}
+                          {rivalry ? (
+                            <>
+                              <dl className="arena-rivalry-record">
+                                <div>
+                                  <dt>Meetings</dt>
+                                  <dd>{rivalry.meetings}</dd>
+                                </div>
+                                <div>
+                                  <dt>Record</dt>
+                                  <dd>
+                                    {rivalry.wins}W · {rivalry.draws}D · {rivalry.losses}L
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>Your best</dt>
+                                  <dd>{rivalry.viewerBestRepetitions} reps</dd>
+                                </div>
+                                <div>
+                                  <dt>Opponent best</dt>
+                                  <dd>{rivalry.opponentBestRepetitions} reps</dd>
+                                </div>
+                                <div>
+                                  <dt>Last confirmed</dt>
+                                  <dd>
+                                    {rivalry.latestViewerRepetitions}–
+                                    {rivalry.latestOpponentRepetitions} ·{" "}
+                                    {new Date(rivalry.latestConfirmedAt).toLocaleDateString()}
+                                  </dd>
+                                </div>
+                              </dl>
+                              <p className="muted">
+                                Private to the two participants. Confirmed Gym &amp; Fitness results
+                                only.
+                              </p>
+                            </>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="arena-action arena-action--rematch"
+                            disabled={busy || !challengeCanAct}
+                            onClick={() => void rematch()}
+                          >
+                            <Swords aria-hidden="true" size={16} /> Rematch
+                          </button>
+                          {!challengeCanAct ? (
+                            <p className="muted">
+                              Both users must be actively enrolled to start a rematch.
+                            </p>
+                          ) : null}
+                        </section>
                       ) : null}
                       <p>Expires {new Date(challengeItem.expiresAt).toLocaleDateString()}</p>
                       {opponent ? (
@@ -475,7 +616,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
         {!loading && nextCursor ? (
           <button
             type="button"
-            className="button secondary"
+            className="arena-action"
             disabled={busy}
             onClick={() => void loadMore()}
           >
