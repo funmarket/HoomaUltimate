@@ -7,7 +7,11 @@ import type { Prisma } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createArenaChallengeNotificationHandler } from "../apps/worker/src/notifications/arena-challenge-notification.js";
-import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
+import {
+  ARENA_CHALLENGE_NOTIFICATION_TOPIC,
+  arenaChallengeNotificationSchema,
+  type ArenaChallengeNotification,
+} from "@hooma/contracts/notifications";
 
 const config = loadApiConfig({
   ...process.env,
@@ -79,35 +83,89 @@ test("two participants complete, dispute, pause and read private Arena challenge
 
     const outsider = await call(stranger, `/api/v1/arena/challenges/${challenge.id}`);
     assert.equal(outsider.status, 404);
-    const event = await db.outboxEvent.findFirst({
-      where: { topic: ARENA_CHALLENGE_NOTIFICATION_TOPIC, aggregateId: challenge.id },
-      orderBy: { createdAt: "desc" },
-    });
-    assert.ok(event);
-    await createArenaChallengeNotificationHandler(db)({
-      id: event.id,
-      topic: event.topic,
-      payload: event.payload as Prisma.JsonValue,
-    });
-    assert.equal(
-      await db.userNotification.count({
+    async function assertNotice(
+      challengeId: string,
+      type: ArenaChallengeNotification["type"],
+      actorUserId: string,
+      recipientUserId: string,
+    ) {
+      const events = await db.outboxEvent.findMany({
         where: {
-          contextType: "ARENA",
-          contextId: challenge.id,
-          recipientUserId: (
-            await db.userPresentation.findUniqueOrThrow({
-              where: { username: usernames[1] },
-              select: { userId: true },
-            })
-          ).userId,
+          topic: ARENA_CHALLENGE_NOTIFICATION_TOPIC,
+          aggregateId: challengeId,
+          payload: { path: ["type"], equals: type },
         },
-      }),
-      1,
+      });
+      assert.equal(events.length, 1, type);
+      const [event] = events;
+      assert.ok(event);
+      const payload = arenaChallengeNotificationSchema.parse(event.payload);
+      assert.equal(payload.recipientUserId, recipientUserId, type);
+      assert.equal(payload.actorUserId, actorUserId, type);
+
+      await createArenaChallengeNotificationHandler(db)({
+        id: event.id,
+        topic: event.topic,
+        payload: event.payload as Prisma.JsonValue,
+      });
+      assert.deepEqual(
+        await db.userNotification.findMany({
+          where: { contextType: "ARENA", contextId: challengeId, type },
+          select: { actorUserId: true, recipientUserId: true },
+        }),
+        [{ actorUserId, recipientUserId }],
+        type,
+      );
+    }
+
+    const [alicePresentation, bobPresentation] = await Promise.all(
+      usernames.slice(0, 2).map((username) =>
+        db.userPresentation.findUniqueOrThrow({
+          where: { username },
+          select: { userId: true },
+        }),
+      ),
     );
+    assert.ok(alicePresentation && bobPresentation);
+    const aliceId = alicePresentation.userId;
+    const bobId = bobPresentation.userId;
+    await assertNotice(challenge.id, "ARENA_CHALLENGE_RECEIVED", aliceId, bobId);
 
     const accept = await call(bob, `/api/v1/arena/challenges/${challenge.id}/accept`, "POST");
     assert.equal(accept.status, 200, await accept.clone().text());
     assert.equal(((await accept.json()) as { status: string }).status, "ACCEPTED");
+    await assertNotice(challenge.id, "ARENA_CHALLENGE_ACCEPTED", bobId, aliceId);
+
+    const pendingTransitions = [
+      {
+        action: "decline",
+        cookie: bob,
+        actorId: bobId,
+        recipientId: aliceId,
+        type: "ARENA_CHALLENGE_DECLINED",
+      },
+      {
+        action: "cancel",
+        cookie: alice,
+        actorId: aliceId,
+        recipientId: bobId,
+        type: "ARENA_CHALLENGE_CANCELLED",
+      },
+    ] as const;
+    for (const { action, cookie, actorId, recipientId, type } of pendingTransitions) {
+      const newChallenge = await call(alice, "/api/v1/arena/challenges", "POST", {
+        username: usernames[1],
+      });
+      assert.equal(newChallenge.status, 201, await newChallenge.clone().text());
+      const { id } = (await newChallenge.json()) as { id: string };
+      const path = `/api/v1/arena/challenges/${id}/${action}`;
+      assert.equal((await call(stranger, path, "POST")).status, 409);
+      const transition = await call(cookie, path, "POST");
+      assert.equal(transition.status, 200, await transition.clone().text());
+      assert.equal((await call(cookie, path, "POST")).status, 409);
+      await assertNotice(id, type, actorId, recipientId);
+    }
+
     const proposed = await call(alice, `/api/v1/arena/challenges/${challenge.id}/results`, "POST", {
       challengerRepetitions: 24,
       challengedRepetitions: 24,
@@ -181,14 +239,6 @@ test("two participants complete, dispute, pause and read private Arena challenge
       "CANCELLED",
     );
 
-    const alicePresentation = await db.userPresentation.findUniqueOrThrow({
-      where: { username: usernames[0] },
-      select: { userId: true },
-    });
-    const bobPresentation = await db.userPresentation.findUniqueOrThrow({
-      where: { username: usernames[1] },
-      select: { userId: true },
-    });
     const aliceHistory = await call(alice, "/api/v1/arena/challenges");
     const bobHistory = await call(bob, "/api/v1/arena/challenges");
     assert.equal(aliceHistory.status, 200);

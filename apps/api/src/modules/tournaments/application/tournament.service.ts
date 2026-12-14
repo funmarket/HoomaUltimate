@@ -1,4 +1,7 @@
 import type {
+  TournamentCoachingBoard,
+  TournamentTeamHistory,
+  TournamentCoachingFixture,
   TournamentCreate,
   TournamentDetail,
   TournamentDrawPreview,
@@ -108,13 +111,16 @@ export class TournamentService {
     );
     const entries: TournamentEntryView[] = [];
     for (const entry of visible) {
+      const manager = await canManage(entry.teamId);
       entries.push({
         ...entryView(entry, identities.get(entry.teamId) ?? null),
         // The same authority the withdraw command applies: the organizer or a current Team manager.
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
-          (isOrganizer || (await canManage(entry.teamId))),
+          (isOrganizer || manager),
+        // Only an accepted entry has a coaching board, and only its Team's coach may open it.
+        canCoach: entry.status === "ACCEPTED" && manager,
       });
     }
     return {
@@ -122,6 +128,110 @@ export class TournamentService {
       isOrganizer,
       entries,
       matches: [...record.matches],
+    };
+  }
+
+  /**
+   * A Team's competition archive, for its coach only: the accepted entries of the Team with official counts. It is
+   * private by default (V6 decision 9) and never shows another Team's entries.
+   */
+  async teamHistory(userId: string, teamId: string): Promise<TournamentTeamHistory> {
+    if (!(await this.teams.canManageTeamEvents(teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a coach of this team can open its competition archive",
+      );
+    }
+    const items = await this.repository.listTeamEntries(teamId);
+    return {
+      items: items.map((item) => ({
+        tournamentId: item.tournament.id,
+        name: item.tournament.name,
+        format: item.tournament.format,
+        status: item.tournament.status,
+        createdAt: item.createdAt,
+        entryId: item.entryId,
+        played: item.played,
+        wins: item.wins,
+      })),
+    };
+  }
+
+  /**
+   * The coaching board of one accepted entry. Authority is the Teams capability a coach holds (the same one that
+   * governs the entry itself), never the organizer role or public visibility. Every fact is an official Tournament
+   * fact; nothing is estimated and no other side's private data is returned.
+   */
+  async coachingBoard(
+    userId: string,
+    tournamentId: string,
+    entryId: string,
+  ): Promise<TournamentCoachingBoard> {
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    const entry = record.entries.find((candidate) => candidate.id === entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a coach of this team can open its coaching board",
+      );
+    }
+    // A pending, rejected or withdrawn entry has no board; the coach gets the same answer as for a missing entry.
+    if (entry.status !== "ACCEPTED") {
+      throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    }
+    const teamOf = new Map(record.entries.map((candidate) => [candidate.id, candidate.teamId]));
+    const mine = record.matches.filter(
+      (match) => match.homeEntryId === entry.id || match.awayEntryId === entry.id,
+    );
+    const teamIds = [
+      ...new Set([
+        entry.teamId,
+        ...mine.flatMap((match) =>
+          [match.homeEntryId, match.awayEntryId]
+            .map((id) => (id ? teamOf.get(id) : undefined))
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ]),
+    ];
+    const identities = new Map(
+      (await this.teams.publicIdentities(teamIds)).map((team) => [team.id, team]),
+    );
+    const toFixture = (match: TournamentMatch): TournamentCoachingFixture => {
+      const mineIsHome = match.homeEntryId === entry.id;
+      const opponentEntryId = mineIsHome ? match.awayEntryId : match.homeEntryId;
+      const opponentTeamId = opponentEntryId ? teamOf.get(opponentEntryId) : undefined;
+      const played = match.homeScore !== null && match.awayScore !== null;
+      return {
+        matchId: match.id,
+        round: match.round,
+        position: match.position,
+        scheduledAt: match.scheduledAt,
+        venueLabel: match.venueLabel,
+        opponent: opponentTeamId ? (identities.get(opponentTeamId) ?? null) : null,
+        scoreFor: played ? (mineIsHome ? match.homeScore : match.awayScore) : null,
+        scoreAgainst: played ? (mineIsHome ? match.awayScore : match.homeScore) : null,
+        penaltiesFor: played ? (mineIsHome ? match.homePenalties : match.awayPenalties) : null,
+        penaltiesAgainst: played ? (mineIsHome ? match.awayPenalties : match.homePenalties) : null,
+        outcome: played ? (match.winnerEntryId === entry.id ? "WON" : "LOST") : null,
+      };
+    };
+    // A bye advances without a played score; it is neither an upcoming fixture nor a result.
+    const isBye = (match: TournamentMatch) =>
+      match.winnerEntryId !== null && match.homeScore === null;
+    const played = mine
+      .filter((match) => match.homeScore !== null && match.awayScore !== null)
+      .sort((a, b) => b.round - a.round || b.position - a.position);
+    const upcoming = mine
+      .filter((match) => match.homeScore === null && !isBye(match))
+      .sort((a, b) => a.round - b.round || a.position - b.position)[0];
+    return {
+      tournament: toSummary(record),
+      totalRounds: Math.max(1, ...record.matches.map((match) => match.round)),
+      entry: entryView(entry, identities.get(entry.teamId) ?? null),
+      nextFixture: upcoming ? toFixture(upcoming) : null,
+      results: played.map(toFixture),
     };
   }
 

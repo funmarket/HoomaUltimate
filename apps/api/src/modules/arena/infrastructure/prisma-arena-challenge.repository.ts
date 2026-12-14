@@ -390,9 +390,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       });
       if (changed.count !== 1) return null;
       const recipientUserId =
-        input.action === "CANCEL" || input.action === "DECLINE"
-          ? current.challengerUserId
-          : current.challengedUserId;
+        role === "CHALLENGER" ? current.challengedUserId : current.challengerUserId;
       await notify(tx, {
         type:
           input.action === "ACCEPT"
