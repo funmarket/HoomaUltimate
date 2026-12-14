@@ -1,3 +1,4 @@
+import "../teams/teams.css";
 import "../communities/community-media.css";
 import "../communities/community-membership.css";
 import "../communities/hooma-domain-links.css";
@@ -6,6 +7,7 @@ import "../teams/team-media.css";
 import "../teams/coach-control-room.css";
 import "../teams/team-offers.css";
 import "../forms/hooma-form.css";
+import "../whistle/whistle.css";
 export * from "../teams/TeamsPage";
 export * from "../teams/CreateTeamPage";
 export * from "../teams/TeamDetailPage";

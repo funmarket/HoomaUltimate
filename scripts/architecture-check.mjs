@@ -476,6 +476,44 @@ try {
         );
       }
     }
+
+    // A deferred route must receive its styles on a cold visit, including styles in shared chunks.
+    const requiredRouteCss = {
+      communities: [".hooma-community-row", ".hooma-discovery-card", ".whistle-room-shell"],
+      teams: [".team-discovery-grid", ".team-discovery-card-pro", ".whistle-room-shell"],
+      athletes: [".whistle-room-shell"],
+      events: [".whistle-room-shell"],
+      gamers: [".whistle-room-shell"],
+      rides: [".whistle-room-shell"],
+      whistle: [".whistle-room-shell", ".whistle-action.whistle-action"],
+    };
+    const emittedCss = new Map();
+    for (const [world, selectors] of Object.entries(requiredRouteCss)) {
+      const route = entry.dynamicImports?.find((source) => source.endsWith(`/entries/${world}.js`));
+      const pending = [route];
+      const visited = new Set();
+      const styles = new Set();
+      for (const source of pending) {
+        if (!source || visited.has(source)) continue;
+        visited.add(source);
+        const chunk = manifest[source];
+        pending.push(...(chunk?.imports ?? []));
+        for (const asset of chunk?.css ?? []) {
+          if (!cssAssets.has(asset)) styles.add(asset);
+        }
+      }
+      for (const asset of styles) {
+        if (!emittedCss.has(asset)) {
+          emittedCss.set(asset, await readFile(path.join(webDist, asset), "utf8"));
+        }
+      }
+      for (const selector of selectors) {
+        const rule = new RegExp(`${escapeRegex(selector)}(?![\\w-])`);
+        if (![...styles].some((asset) => rule.test(emittedCss.get(asset)))) {
+          violations.push(`apps/web/dist: ${world} is missing deferred CSS for ${selector}`);
+        }
+      }
+    }
     for (const domain of ["communities", "teams", "athletes"]) {
       if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/${domain}/api.js`))) {
         violations.push(

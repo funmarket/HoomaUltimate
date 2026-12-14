@@ -206,3 +206,55 @@ test("a pending account read that resolves after unmount applies nothing", async
     globalThis.fetch = original;
   }
 });
+
+test("reopening the menu retries failed authority reads and reflects same-account role changes", async () => {
+  const t = await setup();
+  const original = globalThis.fetch;
+  let teamsStatus = 503;
+  let isPlatformOwner = false;
+  let reads = 0;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/banners/")) return json({}, 404);
+    if (url.endsWith("/api/public/v1/auth/session")) return json(member("account-a"));
+    if (url.includes("/admin/access")) return json({ isPlatformOwner, managerCapabilities: [] });
+    if (url.includes("/teams/managed")) {
+      reads++;
+      return json(isPlatformOwner ? [{ id: "team-a" }] : [], teamsStatus);
+    }
+    throw new Error(`Unexpected ${url}`);
+  };
+  let account: ReturnType<typeof t.useAccount> | null = null;
+  function Probe() {
+    account = t.useAccount();
+    return null;
+  }
+  try {
+    t.render(
+      t.React.createElement(
+        t.HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        t.React.createElement(t.AccountProvider, null, t.React.createElement(Probe)),
+      ),
+    );
+    await t.waitFor(() => assert.equal(account?.me?.id, "account-a"));
+    assert.equal(reads, 0);
+    await t.act(async () => account!.loadAccountAuthority());
+    assert.equal(account!.hasPlatformControlAccess, false);
+
+    teamsStatus = 200;
+    isPlatformOwner = true;
+    await t.act(async () => account!.loadAccountAuthority());
+    assert.equal(account!.managedTeams.length, 1);
+    assert.equal(account!.hasPlatformControlAccess, true);
+
+    isPlatformOwner = false;
+    await t.act(async () => account!.loadAccountAuthority());
+    assert.equal(account!.managedTeams.length, 0);
+    assert.equal(account!.hasPlatformControlAccess, false);
+    assert.equal(reads, 3);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});

@@ -4,6 +4,7 @@ import "../watch/watch.css";
 import "../watch/watch-section-actions.css";
 import "../game-location/game-location.css";
 import "../forms/hooma-form.css";
+import "../whistle/whistle.css";
 export * from "../events/PlayPage";
 export * from "../events/CreateEventPage";
 export * from "../events/EditEventPage";
