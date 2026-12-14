@@ -16,7 +16,8 @@ type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
 type BoardRecord = {
   id: string;
-  tournamentMatchId: string;
+  /** The owning Tournament fixture; null for a TeamGame board, which this store does not read yet. */
+  tournamentMatchId: string | null;
   enabled: boolean;
   rulesRevision: number | null;
   periodSeconds: number | null;
@@ -55,7 +56,16 @@ type EventRecord = {
 
 const OPEN_STATUSES: AssignmentStatus[] = ["PENDING", "ACTIVE"];
 
+/**
+ * The Tournament-fixture store reads only boards whose owning context is a Tournament fixture. A TeamGame board is
+ * valid in the database but has no store path yet, so reaching one here is an invariant failure, not a fallback.
+ */
 function toBoard(record: BoardRecord): BoardRow {
+  if (record.tournamentMatchId === null) {
+    throw new Error(
+      "Referee Board row has no Tournament match context; TeamGame boards are not wired yet",
+    );
+  }
   return {
     id: record.id,
     tournamentMatchId: record.tournamentMatchId,
