@@ -396,6 +396,7 @@ export function RideDriverVehicleEditor({
         ) : null}
         <button
           className="driver-registration__submit"
+          data-light-action="positive"
           type="button"
           disabled={!record || loading || busy}
           onClick={() => void finish()}
