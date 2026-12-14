@@ -1,0 +1,991 @@
+import { createHash } from "node:crypto";
+import type {
+  OfficiatingActivation,
+  OfficiatingAddedTime,
+  OfficiatingAppointment,
+  OfficiatingEvent,
+  OfficiatingPeriod,
+  OfficiatingReportConfirm,
+  OfficiatingReportReturn,
+  OfficiatingReportSubmit,
+  OfficiatingResponse,
+  OfficiatingRevoke,
+  OfficiatingState,
+  OfficiatingStoppage,
+} from "@hooma/contracts/officiating";
+import {
+  EMPTY_CLOCK,
+  activeStoppageSeconds,
+  announceAddedTime,
+  assertEventsAllowed,
+  clockSecondsAt,
+  endFirstPeriod,
+  endStoppage,
+  fullTime,
+  goalsFor,
+  kickoff,
+  startSecondHalf,
+  startStoppage,
+  type ClockState,
+} from "../domain/match-clock.js";
+import {
+  assertFrozenParticipant,
+  assertSubstitution,
+  replayField,
+  type FrozenPlayer,
+  type LineupSide,
+} from "../domain/fixture-lineup.js";
+import { OfficiatingError } from "../domain/officiating-error.js";
+import type {
+  AssignmentRow,
+  BoardRow,
+  EventRow,
+  FixtureTx,
+  LineupRow,
+  NewReport,
+  RefereeBoardStore,
+  RefereeFixture,
+  RefereeFixturePort,
+  ReportRow,
+} from "./referee-board.store.js";
+import type { OfficialResultWriter } from "./official-result-writer.js";
+import { officialFacts } from "../domain/official-facts.js";
+
+type Clock = () => Date;
+
+/** Report confirmation is off unless the bootstrap enables it; `results` is Tournament's writer for confirmed results. */
+export interface ReportConfirmation {
+  readonly enabled: boolean;
+  readonly results: OfficialResultWriter | null;
+}
+
+/**
+ * The Referee Board. Tournament keeps fixture identity, the frozen lineup and result authority; this service owns only
+ * officiating state: the assignment, the clock anchor, the stoppage stopwatch and the event log.
+ *
+ * Every command locks the fixture (Tournament row, then board row), reads the board under that lock, checks the
+ * caller's current authority and the expected revision, and returns the authoritative state after commit.
+ * Nothing is written to TournamentMatch here.
+ */
+export class RefereeBoardService {
+  constructor(
+    private readonly store: RefereeBoardStore,
+    private readonly fixtures: RefereeFixturePort,
+    private readonly now: Clock = () => new Date(),
+    private readonly confirmation: ReportConfirmation = { enabled: false, results: null },
+  ) {}
+
+  async state(
+    viewerUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireFixture(viewerUserId, tournamentId, tournamentMatchId);
+    const snapshot = await this.store.readBoard(tournamentMatchId);
+    return this.build(viewerUserId, fixture, snapshot, this.now());
+  }
+
+  // ----- organizer: optional referee mode -------------------------------------------------------------------------
+
+  async setActivation(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingActivation,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    // Tracked mode needs the official result path. Without it an officiated fixture would refuse manual results and
+    // never reach an official result, so activation stays refused while confirmation is off.
+    if (input.enabled && !this.confirmation.enabled) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Tracked officiating is unavailable until official result confirmation is enabled",
+      );
+    }
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      if (input.enabled === board.enabled) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Referee Board is already in that state",
+        );
+      }
+      if (input.enabled && fixture.completed) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "A completed fixture cannot start officiating",
+        );
+      }
+      if (!input.enabled) {
+        if (board.phase !== "READY") {
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "Referee Board cannot be turned off after kickoff",
+          );
+        }
+        const open = await tx.openAssignment(board.id);
+        if (open) await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
+      }
+      await tx.saveBoard(board.id, { enabled: input.enabled, revision: board.revision + 1 });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  // ----- organizer: appointment -----------------------------------------------------------------------------------
+
+  async appoint(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingAppointment,
+  ): Promise<OfficiatingState> {
+    await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      this.requireEnabled(board);
+      if (input.mode === "APPOINT") {
+        const eligibility = await tx.officialEligibility(input.officialUserId);
+        if (eligibility === "MISSING") {
+          throw new OfficiatingError(
+            "OFFICIATING_OFFICIAL_NOT_FOUND",
+            "That HOOMA user does not exist",
+          );
+        }
+        if (eligibility === "INELIGIBLE") {
+          throw new OfficiatingError(
+            "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
+            "That HOOMA user has no canonical profile to appoint",
+          );
+        }
+      }
+      if (board.phase !== "READY") {
+        // Live replacement needs a policy decision. It is isolated here and not improvised.
+        throw new OfficiatingError(
+          "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
+          "An official cannot be replaced after kickoff yet",
+        );
+      }
+      if (await tx.openAssignment(board.id)) {
+        throw new OfficiatingError(
+          "OFFICIATING_ASSIGNMENT_CONFLICT",
+          "Revoke the current appointment before appointing another official",
+        );
+      }
+      const self = input.mode === "SELF";
+      await tx.createAssignment(board.id, {
+        officialUserId: self ? actorUserId : input.officialUserId,
+        appointedByUserId: actorUserId,
+        // The organizer officiates their own game without a separate acceptance; an external appointee must accept.
+        status: self ? "ACTIVE" : "PENDING",
+        respondedAt: self ? now : null,
+      });
+      await tx.saveBoard(board.id, { revision: board.revision + 1 });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  async revoke(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingRevoke,
+  ): Promise<OfficiatingState> {
+    await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      if (board.phase !== "READY") {
+        throw new OfficiatingError(
+          "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
+          "An official cannot be removed after kickoff yet",
+        );
+      }
+      const open = await tx.openAssignment(board.id);
+      if (!open) {
+        throw new OfficiatingError("OFFICIATING_ASSIGNMENT_CONFLICT", "No appointment to revoke");
+      }
+      await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
+      await tx.saveBoard(board.id, { revision: board.revision + 1 });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  // ----- appointed official: accept or decline ----------------------------------------------------------------------
+
+  async respond(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingResponse,
+  ): Promise<OfficiatingState> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      this.requireEnabled(board);
+      const open = await tx.openAssignment(board.id);
+      if (!open || open.status !== "PENDING" || open.officialUserId !== actorUserId) {
+        throw new OfficiatingError(
+          "OFFICIATING_FORBIDDEN",
+          "Only the appointed official can respond",
+        );
+      }
+      if (input.decision === "ACCEPT") {
+        await tx.setAssignmentStatus(open.id, "ACTIVE", now, now);
+      } else {
+        await tx.setAssignmentStatus(open.id, "DECLINED", now, now);
+      }
+      await tx.saveBoard(board.id, { revision: board.revision + 1 });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  // ----- active official: clock, stoppage, added time, events -----------------------------------------------------
+
+  async period(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingPeriod,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    // A fixture cannot kick off unless the official result path is open: kickoff would refuse manual results with
+    // no route to an official one. Refused before any write, so the Board stays READY and can still be turned off.
+    if (input.command === "KICKOFF" && !this.confirmation.enabled) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Tracked officiating cannot kick off until official result confirmation is enabled",
+      );
+    }
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+      let next: ClockState;
+      if (input.command === "KICKOFF") {
+        // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
+        const lineup = await tx.frozenLineup(tournamentMatchId);
+        const startersFor = (entryId: string | null) =>
+          entryId !== null &&
+          lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
+        const ready =
+          startersFor(fixture.homeEntryId) &&
+          startersFor(fixture.awayEntryId) &&
+          fixture.tournamentStatus === "IN_PROGRESS" &&
+          !fixture.completed;
+        next = kickoff(board, now, ready);
+      } else if (input.command === "END_FIRST_PERIOD") {
+        next = endFirstPeriod(board, now);
+      } else if (input.command === "START_SECOND_HALF") {
+        next = startSecondHalf(board, now);
+      } else {
+        next = fullTime(board, now);
+      }
+      await tx.saveBoard(board.id, toPatch(next));
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  async stoppage(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingStoppage,
+  ): Promise<OfficiatingState> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+      const next = input.command === "START" ? startStoppage(board, now) : endStoppage(board, now);
+      await tx.saveBoard(board.id, toPatch(next));
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  async addedTime(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingAddedTime,
+  ): Promise<OfficiatingState> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireRevision(board, input.expectedRevision);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+      await tx.saveBoard(board.id, toPatch(announceAddedTime(board, input.minutes)));
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /**
+   * The active official submits the report at full time, once. The facts are taken from the board's own event log and
+   * stored with a digest of that log. A retry after an unknown outcome finds the stored report and writes nothing more.
+   * Result application is not part of this command: it waits for the confirmation policy.
+   */
+  async submitReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportSubmit,
+  ): Promise<OfficiatingState> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+      const existing = await tx.findReport(board.id);
+      // Only a returned report can change. Submitted, confirming and confirmed reports are returned as they are.
+      if (existing && existing.status !== "RETURNED") return;
+      if (board.phase !== "FULL_TIME") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "The official report opens at full time",
+        );
+      }
+      this.requireRevision(board, input.expectedRevision);
+      const events = await tx.listEvents(board.id);
+      const score = goalsFor(events);
+      const facts: NewReport = {
+        submittedByUserId: actorUserId,
+        submittedAt: now,
+        boardRevision: board.revision,
+        homeScore: score.home,
+        awayScore: score.away,
+        firstHalfStoppageSeconds: board.firstHalfStoppageSeconds,
+        secondHalfStoppageSeconds: board.secondHalfStoppageSeconds,
+        eventCount: events.length,
+        factsDigest: eventLogDigest(events),
+      };
+      const action = {
+        boardRevision: board.revision,
+        factsDigest: facts.factsDigest,
+        createdAt: now,
+      };
+      if (existing) {
+        // The return reason is cleared on resubmission; the return's actor and time stay as the last return record.
+        await tx.updateReport(existing.id, { ...facts, status: "SUBMITTED", returnReason: null });
+        await tx.insertReportAction(existing.id, {
+          ...action,
+          action: "RESUBMITTED",
+          actorUserId,
+          reason: null,
+        });
+        return;
+      }
+      const report = await tx.insertReport(board.id, facts);
+      await tx.insertReportAction(report.id, {
+        ...action,
+        action: "SUBMITTED",
+        actorUserId,
+        reason: null,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /** The organizer returns a submitted report with a reason. The official may then resubmit it. */
+  async returnReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportReturn,
+  ): Promise<OfficiatingState> {
+    await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      this.requireConfirmationFor(board);
+      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      if (report.status !== "SUBMITTED") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only a submitted report can be returned",
+        );
+      }
+      await tx.updateReport(report.id, {
+        status: "RETURNED",
+        returnReason: input.reason,
+        returnedByUserId: actorUserId,
+        returnedAt: now,
+      });
+      await tx.insertReportAction(report.id, {
+        action: "RETURNED",
+        actorUserId,
+        reason: input.reason,
+        boardRevision: report.boardRevision,
+        factsDigest: report.factsDigest,
+        createdAt: now,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /**
+   * The organizer confirms the report they reviewed (matched by its facts digest). Three steps, so a failure never
+   * leaves a half-written result: reserve CONFIRMING under the locks; Tournament applies the result and projects the
+   * facts in its own transaction (idempotent by report reference); then mark CONFIRMED. A retry from CONFIRMING
+   * re-applies harmlessly.
+   */
+  async confirmReport(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingReportConfirm,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+
+    let results: OfficialResultWriter | null = null;
+    const reserved = await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      results = this.requireConfirmationFor(board);
+      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      if (report.status === "CONFIRMED") return null;
+      if (report.status !== "SUBMITTED" && report.status !== "CONFIRMING") {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only a submitted report can be confirmed",
+        );
+      }
+      const events = await tx.listEvents(board.id);
+      if (eventLogDigest(events) !== report.factsDigest) {
+        throw new OfficiatingError(
+          "OFFICIATING_REVISION_CONFLICT",
+          "The board changed after the report was submitted",
+        );
+      }
+      if (report.status === "SUBMITTED") {
+        await tx.updateReport(report.id, { status: "CONFIRMING" });
+        await tx.insertReportAction(report.id, {
+          action: "CONFIRMING",
+          actorUserId,
+          reason: null,
+          boardRevision: report.boardRevision,
+          factsDigest: report.factsDigest,
+          createdAt: now,
+        });
+      }
+      const lineup = await tx.frozenLineup(tournamentMatchId);
+      return { report, events, lineup };
+    });
+    if (!reserved) return this.state(actorUserId, tournamentId, tournamentMatchId);
+
+    const { report, events, lineup } = reserved;
+    try {
+      await results!.apply({
+        tournamentId,
+        tournamentMatchId: fixture.tournamentMatchId,
+        homeScore: report.homeScore,
+        awayScore: report.awayScore,
+        reportRef: report.id,
+        recordedByUserId: actorUserId,
+        facts: officialFacts({ lineup, events, refereeUserId: report.submittedByUserId }),
+      });
+    } catch (error) {
+      // Tournament refused the result and rolled its transaction back, so nothing was applied. Return the report to
+      // SUBMITTED so the review stays open with the refusal visible; a CONFIRMING report with no route forward would
+      // otherwise be stranded. Infrastructure failures keep CONFIRMING, which a retry completes.
+      if (isTournamentRefusal(error)) {
+        await this.store.transaction(async (tx) => {
+          const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+          const current = await tx.findReport(board.id);
+          if (current?.status === "CONFIRMING")
+            await tx.updateReport(current.id, { status: "SUBMITTED" });
+        });
+      }
+      throw error;
+    }
+
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const current = await tx.findReport(board.id);
+      if (!current || current.status !== "CONFIRMING") return;
+      await tx.updateReport(current.id, {
+        status: "CONFIRMED",
+        confirmedByUserId: actorUserId,
+        confirmedAt: now,
+      });
+      await tx.insertReportAction(current.id, {
+        action: "CONFIRMED",
+        actorUserId,
+        reason: null,
+        boardRevision: current.boardRevision,
+        factsDigest: current.factsDigest,
+        createdAt: now,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  /**
+   * Review is open when the deployment enables confirmation, or for a fixture already kicked off under it. Turning new
+   * tracked matches off therefore never strands a live fixture: its report can still be returned, resubmitted and
+   * confirmed. Kickoff itself needs the flag (see `period`), so a fixture kicked off without it cannot exist.
+   */
+  private requireConfirmationFor(board: { kickedOffAt: Date | null }): OfficialResultWriter {
+    const open = this.confirmation.enabled || board.kickedOffAt !== null;
+    if (!open || !this.confirmation.results) {
+      throw new OfficiatingError(
+        "OFFICIATING_CONFIRMATION_NOT_ENABLED",
+        "Official report confirmation is not enabled",
+      );
+    }
+    return this.confirmation.results;
+  }
+
+  /** The report the reviewer saw: it must still exist and carry the same facts digest. */
+  private async reviewedReport(
+    tx: FixtureTx,
+    board: BoardRow,
+    factsDigest: string,
+  ): Promise<ReportRow> {
+    const report = await tx.findReport(board.id);
+    if (!report) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        "There is no official report to review",
+      );
+    }
+    if (report.factsDigest !== factsDigest) {
+      throw new OfficiatingError(
+        "OFFICIATING_REVISION_CONFLICT",
+        "The report changed since it was reviewed",
+      );
+    }
+    return report;
+  }
+
+  async recordEvent(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingEvent,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await this.requireActiveOfficial(tx, board, actorUserId);
+
+      // A retry of a recorded command returns that record. It must come from the current official and repeat the
+      // same command; a reused key with different content is a conflict, never a silent overwrite.
+      const existing = await tx.findEventByKey(board.id, input.commandKey);
+      if (existing) {
+        if (!sameCommand(existing, input)) {
+          throw new OfficiatingError(
+            "OFFICIATING_COMMAND_CONFLICT",
+            "That command key was already used for a different event",
+          );
+        }
+        return;
+      }
+
+      this.requireRevision(board, input.expectedRevision);
+      assertEventsAllowed(board);
+
+      const side = input.side;
+      const sideEntryId = side === "HOME" ? fixture.homeEntryId : fixture.awayEntryId;
+      if (!sideEntryId) {
+        throw new OfficiatingError(
+          "OFFICIATING_PARTICIPANT_INVALID",
+          "That side is not decided yet",
+        );
+      }
+
+      // Eligibility is the frozen lineup, read under the lock. The events so far give the current field state.
+      const frozen = toFrozen(await tx.frozenLineup(tournamentMatchId), fixture);
+      const events = await tx.listEvents(board.id);
+      const field = replayField(frozen, events);
+
+      let playerUserId: string | null = null;
+      let incomingUserId: string | null = null;
+      let cardKind: EventRow["cardKind"] = null;
+      let foulEventId: string | null = null;
+
+      if (input.kind === "SUB") {
+        assertFrozenParticipant(field, side, input.playerUserId);
+        assertFrozenParticipant(field, side, input.incomingUserId);
+        assertSubstitution(field, side, input.playerUserId, input.incomingUserId);
+        playerUserId = input.playerUserId;
+        incomingUserId = input.incomingUserId;
+      } else {
+        playerUserId = input.playerUserId ?? null;
+        assertFrozenParticipant(field, side, playerUserId);
+      }
+
+      if (input.kind === "CARD") {
+        cardKind = input.cardKind;
+        if (input.foulEventId) {
+          const foul = await tx.findEvent(board.id, input.foulEventId);
+          if (!foul || foul.kind !== "FOUL") {
+            throw new OfficiatingError(
+              "OFFICIATING_CARD_LINK_INVALID",
+              "The linked foul was not found",
+            );
+          }
+          // A card belongs to a foul on the same side against the same player; otherwise the link is wrong.
+          if (foul.side !== side || foul.playerUserId !== playerUserId) {
+            throw new OfficiatingError(
+              "OFFICIATING_CARD_LINK_INVALID",
+              "The card must name the same side and player as the linked foul",
+            );
+          }
+          if (events.some((event) => event.kind === "CARD" && event.foulEventId === foul.id)) {
+            // One foul carries at most one card, so the foul is counted once.
+            throw new OfficiatingError(
+              "OFFICIATING_EVENT_NOT_ALLOWED",
+              "That foul already has a card",
+            );
+          }
+          foulEventId = foul.id;
+        }
+      }
+
+      const revision = board.revision + 1;
+      await tx.insertEvent(board.id, {
+        commandKey: input.commandKey,
+        kind: input.kind,
+        side,
+        playerUserId,
+        incomingUserId,
+        cardKind,
+        foulEventId,
+        periodNumber: periodNumberFor(board),
+        clockSeconds: clockSecondsAt(board, now),
+        revision,
+        recordedByUserId: actorUserId,
+        recordedAt: now,
+      });
+      await tx.saveBoard(board.id, { revision });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  // ----- authorization helpers --------------------------------------------------------------------------------------
+
+  private async requireFixture(
+    viewerUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+  ): Promise<RefereeFixture> {
+    const fixture = await this.fixtures.load(viewerUserId, tournamentId, tournamentMatchId);
+    if (!fixture) {
+      throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
+    }
+    return fixture;
+  }
+
+  private async requireOrganizer(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+  ): Promise<RefereeFixture> {
+    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    if (!fixture.isOrganizer) {
+      throw new OfficiatingError(
+        "OFFICIATING_FORBIDDEN",
+        "Only the organizer can manage officiating",
+      );
+    }
+    return fixture;
+  }
+
+  private requireEnabled(board: BoardRow): void {
+    if (!board.enabled) {
+      throw new OfficiatingError(
+        "OFFICIATING_NOT_ENABLED",
+        "Referee Board is not enabled for this fixture",
+      );
+    }
+  }
+
+  private requireRevision(board: BoardRow, expected: number): void {
+    if (board.revision !== expected) {
+      throw new OfficiatingError(
+        "OFFICIATING_REVISION_CONFLICT",
+        "The fixture changed since you loaded it; reload before acting",
+      );
+    }
+  }
+
+  /** Only the current ACTIVE official may control the fixture. A pending appointment never grants control. */
+  private async requireActiveOfficial(
+    tx: FixtureTx,
+    board: BoardRow,
+    actorUserId: string,
+  ): Promise<AssignmentRow> {
+    this.requireEnabled(board);
+    const open = await tx.openAssignment(board.id);
+    if (!open || open.status !== "ACTIVE" || open.officialUserId !== actorUserId) {
+      throw new OfficiatingError(
+        "OFFICIATING_FORBIDDEN",
+        "Only the active official can control this fixture",
+      );
+    }
+    return open;
+  }
+
+  // ----- read model ----------------------------------------------------------------------------------------------
+
+  private async build(
+    viewerUserId: string,
+    fixture: RefereeFixture,
+    snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
+    now: Date,
+  ): Promise<OfficiatingState> {
+    const { board, open, events, lineup, report, reportActions } = snapshot;
+    const clock: ClockState = board ?? EMPTY_CLOCK;
+    const enabled = board?.enabled ?? false;
+    const frozen = toFrozen(lineup, fixture);
+    const field = replayField(frozen, events);
+
+    const isActiveOfficial = open?.status === "ACTIVE" && open.officialUserId === viewerUserId;
+    const isPendingOfficial = open?.status === "PENDING" && open.officialUserId === viewerUserId;
+    const role = isActiveOfficial
+      ? "OFFICIAL"
+      : isPendingOfficial
+        ? "PENDING_OFFICIAL"
+        : fixture.isOrganizer
+          ? "ORGANIZER"
+          : "VIEWER";
+    // Assignment identities and disciplinary facts are for the people running the board, not every viewer.
+    const privileged = role !== "VIEWER";
+
+    const names = await this.store.displayNames(
+      [
+        ...(privileged && open ? [open.officialUserId] : []),
+        ...events.flatMap((event) => [event.playerUserId, event.incomingUserId]),
+        ...lineup.map((row) => row.userId),
+        ...(privileged && report
+          ? [
+              report.submittedByUserId,
+              report.returnedByUserId,
+              report.confirmedByUserId,
+              ...reportActions.map((action) => action.actorUserId),
+            ]
+          : []),
+      ].filter((value): value is string => Boolean(value)),
+    );
+
+    const stoppageElapsed = activeStoppageSeconds(clock, now);
+    const score = goalsFor(events);
+    const visibleEvents = privileged
+      ? events
+      : events.filter((event) => event.kind === "GOAL" || event.kind === "SUB");
+    const timeline = [...visibleEvents]
+      .sort((a, b) => b.revision - a.revision)
+      .map((event) => ({
+        id: event.id,
+        kind: event.kind,
+        side: event.side,
+        cardKind: event.cardKind,
+        periodNumber: event.periodNumber,
+        clockSeconds: event.clockSeconds,
+        revision: event.revision,
+        playerName: event.playerUserId ? (names.get(event.playerUserId) ?? null) : null,
+        incomingName: event.incomingUserId ? (names.get(event.incomingUserId) ?? null) : null,
+        playerUserId: privileged ? event.playerUserId : null,
+        incomingUserId: privileged ? event.incomingUserId : null,
+        commandKey: privileged ? event.commandKey : null,
+        foulEventId: privileged ? event.foulEventId : null,
+        recordedAt: event.recordedAt.toISOString(),
+      }));
+
+    return {
+      tournamentId: fixture.tournamentId,
+      tournamentMatchId: fixture.tournamentMatchId,
+      tournamentStatus: fixture.tournamentStatus,
+      fixture: {
+        home: {
+          name: fixture.homeName,
+          entryId: fixture.homeEntryId,
+          badgeUrl: fixture.homeBadgeUrl,
+        },
+        away: {
+          name: fixture.awayName,
+          entryId: fixture.awayEntryId,
+          badgeUrl: fixture.awayBadgeUrl,
+        },
+        scheduledAt: fixture.scheduledAt?.toISOString() ?? null,
+        venueLabel: fixture.venueLabel,
+        completed: fixture.completed,
+      },
+      enabled,
+      phase: clock.phase,
+      periodNumber: clock.phase === "SECOND_HALF" || clock.phase === "FULL_TIME" ? 2 : 1,
+      clockSeconds: clockSecondsAt(clock, now),
+      clockRunning: clock.periodStartedAt !== null,
+      clockAnchorAt: clock.periodStartedAt?.toISOString() ?? null,
+      kickedOffAt: clock.kickedOffAt?.toISOString() ?? null,
+      rules: clock.rules,
+      stoppage:
+        stoppageElapsed === null || !clock.stoppageStartedAt
+          ? null
+          : { startedAt: clock.stoppageStartedAt.toISOString(), elapsedSeconds: stoppageElapsed },
+      stoppageTotals: {
+        firstHalfSeconds: clock.firstHalfStoppageSeconds,
+        secondHalfSeconds: clock.secondHalfStoppageSeconds,
+      },
+      announcedAddedMinutes: clock.announcedAddedMinutes,
+      score,
+      lineup: {
+        home: sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
+        away: sideLineup("AWAY", fixture.awayEntryId, lineup, field, names),
+      },
+      revision: board?.revision ?? 0,
+      assignment:
+        open && privileged
+          ? {
+              id: open.id,
+              status: open.status,
+              officialUserId: open.officialUserId,
+              officialName: names.get(open.officialUserId) ?? null,
+            }
+          : null,
+      viewer: {
+        role,
+        canControl: role === "OFFICIAL" && enabled,
+        canManage: fixture.isOrganizer,
+        // Confirmation is off until the server enables it; the board shows its controls only when this is true.
+        canReviewReport:
+          fixture.isOrganizer && (this.confirmation.enabled || clock.kickedOffAt !== null),
+        canActivate: fixture.isOrganizer && this.confirmation.enabled,
+      },
+      // The report is an official record: only the people running the board see it.
+      report:
+        privileged && report
+          ? {
+              submittedAt: report.submittedAt.toISOString(),
+              submittedByName: names.get(report.submittedByUserId) ?? null,
+              boardRevision: report.boardRevision,
+              homeScore: report.homeScore,
+              awayScore: report.awayScore,
+              firstHalfStoppageSeconds: report.firstHalfStoppageSeconds,
+              secondHalfStoppageSeconds: report.secondHalfStoppageSeconds,
+              eventCount: report.eventCount,
+              factsDigest: report.factsDigest,
+              status: report.status,
+              returnReason: report.returnReason,
+              confirmedByName: report.confirmedByUserId
+                ? (names.get(report.confirmedByUserId) ?? null)
+                : null,
+              confirmedAt: report.confirmedAt?.toISOString() ?? null,
+              history: reportActions.map((action) => ({
+                action: action.action,
+                actorName: names.get(action.actorUserId) ?? null,
+                reason: action.reason,
+                boardRevision: action.boardRevision,
+                createdAt: action.createdAt.toISOString(),
+              })),
+            }
+          : null,
+      timeline,
+    };
+  }
+}
+
+// ----- helpers ----------------------------------------------------------------------------------------------------
+
+/** A digest of the event log as stored: any later change to a recorded event changes it. */
+function eventLogDigest(events: ReadonlyArray<EventRow>): string {
+  const canonical = events.map((event) => [
+    event.revision,
+    event.commandKey,
+    event.kind,
+    event.side,
+    event.playerUserId,
+    event.incomingUserId,
+    event.cardKind,
+    event.foulEventId,
+    event.periodNumber,
+    event.clockSeconds,
+  ]);
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+}
+
+function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMatchId">> {
+  return {
+    rules: state.rules,
+    phase: state.phase,
+    periodStartedAt: state.periodStartedAt,
+    elapsedBeforePeriodSeconds: state.elapsedBeforePeriodSeconds,
+    kickedOffAt: state.kickedOffAt,
+    stoppageStartedAt: state.stoppageStartedAt,
+    firstHalfStoppageSeconds: state.firstHalfStoppageSeconds,
+    secondHalfStoppageSeconds: state.secondHalfStoppageSeconds,
+    announcedAddedMinutes: state.announcedAddedMinutes,
+    revision: state.revision,
+  };
+}
+
+function periodNumberFor(board: ClockState): number {
+  return board.phase === "SECOND_HALF" || board.phase === "FULL_TIME" ? 2 : 1;
+}
+
+/** Maps Tournament's lineup rows to sides by entry. A lineup row for neither side of the fixture is ignored. */
+function toFrozen(rows: readonly LineupRow[], fixture: RefereeFixture): FrozenPlayer[] {
+  const frozen: FrozenPlayer[] = [];
+  for (const row of rows) {
+    const side: LineupSide | null =
+      row.entryId === fixture.homeEntryId
+        ? "HOME"
+        : row.entryId === fixture.awayEntryId
+          ? "AWAY"
+          : null;
+    if (side) frozen.push({ userId: row.userId, side, role: row.role });
+  }
+  return frozen;
+}
+
+function sideLineup(
+  side: LineupSide,
+  entryId: string | null,
+  rows: readonly LineupRow[],
+  field: ReturnType<typeof replayField>,
+  names: ReadonlyMap<string, string>,
+) {
+  const players = rows
+    .filter((row) => entryId !== null && row.entryId === entryId)
+    .map((row) => ({
+      userId: row.userId,
+      name: names.get(row.userId) ?? null,
+      role: row.role,
+      onField: field.onField[side].has(row.userId),
+    }));
+  return { frozen: players.length > 0, players };
+}
+
+/** Whether a stored event is the same command as a retried request. */
+function sameCommand(stored: EventRow, input: OfficiatingEvent): boolean {
+  if (stored.kind !== input.kind || stored.side !== input.side) return false;
+  const incoming = input.kind === "SUB" ? input.incomingUserId : null;
+  const card = input.kind === "CARD" ? input.cardKind : null;
+  const foul = input.kind === "CARD" ? (input.foulEventId ?? null) : null;
+  return (
+    stored.playerUserId === (input.playerUserId ?? null) &&
+    stored.incomingUserId === incoming &&
+    stored.cardKind === card &&
+    stored.foulEventId === foul
+  );
+}
+
+/** A domain refusal from Tournament (its codes are TOURNAMENT_*). Checked by code so Officiating does not import Tournament's error type. */
+function isTournamentRefusal(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string" &&
+    (error as { code: string }).code.startsWith("TOURNAMENT_")
+  );
+}

@@ -1,0 +1,86 @@
+.referee-board-panel {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.referee-board-panel__action {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.referee-board-panel__action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.referee-board-panel__action[aria-selected="true"],
+.referee-board-panel__action[aria-checked="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.referee-board-panel__accept,
+.referee-board-panel__sheet,
+.referee-board-panel__sides,
+.referee-board-panel__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.referee-board-panel__players {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.referee-board-panel__status {
+  margin: 0;
+  font-size: 14px;
+}
+
+.referee-board-panel__appointment,
+.referee-board-panel__row {
+  display: grid;
+  gap: 8px;
+}
+
+.referee-board-panel__row {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: center;
+}
+
+.referee-board-panel__review {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.referee-board-panel__field {
+  display: grid;
+  gap: 4px;
+}
+
+.referee-board-panel__field textarea {
+  min-height: 72px;
+  font: inherit;
+}
+
+.referee-board-panel__history {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
