@@ -21,8 +21,8 @@ const labels: Record<RideDriverRegistrationSlot, [string, string?]> = {
   REAR: ["Rear"],
   LEFT: ["Left side"],
   RIGHT: ["Right side"],
-  PLATE: ["Vehicle plate", "Show the entire plate clearly and make sure it is readable."],
-  FACE: ["Face", "Use a clear, recent photo of your face."],
+  PLATE: ["Vehicle plate", "Clear and readable"],
+  FACE: ["Face photo", "Clear and recent"],
 };
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const countries = RIDE_REGISTRATION_COUNTRY_CODES.map((code) => ({
@@ -201,18 +201,11 @@ export function RideDriverVehicleEditor({
   return (
     <section className="driver-registration" aria-labelledby="driver-registration-title">
       <header className="driver-registration__hero">
-        <img src="/brand/hooma-wordmark.webp" alt="HOOMA" width="104" />
-        <h2 id="driver-registration-title">Create your Driver Card</h2>
-        <p>
-          Add your vehicle details and six private photos. Registration is not identity or licence
-          verification.
-        </p>
-        {record ? (
-          <span className="driver-registration__status">
-            {record.complete ? "Registration complete" : "Registration incomplete"} ·{" "}
-            {record.photos.length}/6 photos
-          </span>
-        ) : null}
+        <div className="driver-registration__intro">
+          <h1 id="driver-registration-title">Create your Driver Card</h1>
+          <p>Add your vehicle details and six private photos.</p>
+        </div>
+        <img src="/brand/driver-registration-car.webp" alt="" width="141" height="94" />
       </header>
       {loading ? <p role="status">Loading Ride details…</p> : null}
       {loadError ? (
@@ -221,6 +214,28 @@ export function RideDriverVehicleEditor({
           <button type="button" disabled={loading} onClick={() => void load()}>
             Retry Ride details
           </button>
+        </p>
+      ) : null}
+      <section aria-labelledby="driver-card-sides">
+        <h3 id="driver-card-sides">
+          Vehicle photos <small>(4 sides)</small>
+        </h3>
+        <div className="driver-registration__grid">
+          {RIDE_DRIVER_REGISTRATION_SLOTS.slice(0, 4).map(tile)}
+        </div>
+      </section>
+      <section aria-labelledby="driver-card-plate">
+        <h3 id="driver-card-plate">Plate photo</h3>
+        {tile("PLATE")}
+      </section>
+      <section aria-labelledby="driver-card-face">
+        <h3 id="driver-card-face">Your face photo</h3>
+        {tile("FACE")}
+      </section>
+      {record?.photos.length || record?.complete ? (
+        <p className="driver-registration__status" role="status">
+          {record.complete ? "Registration complete" : "Registration incomplete"} ·{" "}
+          {record.photos.length}/6 photos
         </p>
       ) : null}
       <fieldset className="driver-registration__fields" disabled={busy}>
@@ -264,22 +279,6 @@ export function RideDriverVehicleEditor({
           Save draft
         </button>
       </fieldset>
-      <section aria-labelledby="driver-card-sides">
-        <h3 id="driver-card-sides">
-          Vehicle photos <small>(4 sides)</small>
-        </h3>
-        <div className="driver-registration__grid">
-          {RIDE_DRIVER_REGISTRATION_SLOTS.slice(0, 4).map(tile)}
-        </div>
-      </section>
-      <section aria-labelledby="driver-card-plate">
-        <h3 id="driver-card-plate">Plate photo</h3>
-        {tile("PLATE")}
-      </section>
-      <section aria-labelledby="driver-card-face">
-        <h3 id="driver-card-face">Your face photo</h3>
-        {tile("FACE")}
-      </section>
       <fieldset className="driver-registration__commitment" disabled={busy}>
         <legend>Driver Safety Commitment</legend>
         <ul>
@@ -303,19 +302,6 @@ export function RideDriverVehicleEditor({
           I accept the Driver Safety Commitment
         </label>
       </fieldset>
-      {error ? (
-        <p role="alert" className="driver-registration__error">
-          {error}
-        </p>
-      ) : null}
-      <button
-        className="driver-registration__submit"
-        type="button"
-        disabled={!record || loading || busy}
-        onClick={() => void finish()}
-      >
-        {busy ? "Saving…" : record?.complete ? "Update Driver Card" : "Create Driver Card"}
-      </button>
       {status ? <p role="status">{status}</p> : null}
       <DriverRegistrationVisibility api={profileApi} />
       {record?.profile ? (
@@ -378,6 +364,34 @@ export function RideDriverVehicleEditor({
           )}
         </details>
       ) : null}
+      <p className="driver-registration__disclaimer">
+        Registration does not verify identity or a driving licence.
+      </p>
+      <footer className="driver-registration__footer">
+        {error ? (
+          <p role="alert" className="driver-registration__error">
+            {error}
+          </p>
+        ) : null}
+        <button
+          className="driver-registration__submit"
+          type="button"
+          disabled={!record || loading || busy}
+          onClick={() => void finish()}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="m12 22 5-3a8 8 0 0 0 4-7V5l-9-3-9 3v7a8 8 0 0 0 4 7z" />
+            <path d="m8 12 3 3 5-6" />
+          </svg>
+          {busy ? "Saving…" : record?.complete ? "Update Driver Card" : "Create Driver Card"}
+        </button>
+      </footer>
     </section>
   );
 }

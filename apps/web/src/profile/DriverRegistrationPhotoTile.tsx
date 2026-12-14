@@ -1,6 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend";
+
+const iconPaths: Record<RideDriverRegistrationSlot, ReactNode> = {
+  FRONT: <path d="m4 10 2-5h12l2 5m-17 0h18v8H3zm3 5h2m8 0h2m-13 3v2m14-2v2" />,
+  REAR: <path d="m4 9 2-4h12l2 4m-17 0h18v9H3zm0 3h5m8 0h5m-11 3h4m-9 3v2m14-2v2" />,
+  LEFT: (
+    <path d="m2 15 1-4 5-1 4-4h5l3 4 2 1v5h-2m-5 0H8m-5 0H2m6 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 10h12" />
+  ),
+  RIGHT: (
+    <path
+      transform="translate(24) scale(-1 1)"
+      d="m2 15 1-4 5-1 4-4h5l3 4 2 1v5h-2m-5 0H8m-5 0H2m6 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 10h12"
+    />
+  ),
+  PLATE: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <path d="M6 10v4m4-4h3m-3 4h3m3-4h3m-3 4h3" />
+    </>
+  ),
+  FACE: (
+    <>
+      <circle cx="12" cy="7" r="4" />
+      <path d="M4 22v-2a8 8 0 0 1 16 0v2Z" />
+    </>
+  ),
+};
 
 export function DriverRegistrationPhotoTile({
   api,
@@ -19,6 +45,8 @@ export function DriverRegistrationPhotoTile({
   disabled: boolean;
   upload: (slot: RideDriverRegistrationSlot, file: File) => Promise<void>;
 }) {
+  const choicesId = useId();
+  const [open, setOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<File | null>(null);
@@ -60,6 +88,7 @@ export function DriverRegistrationPhotoTile({
   }, [api, mediaId, previewAttempt, slot]);
 
   async function send(file: File) {
+    setOpen(false);
     setSelected(file);
     setError("");
     setUploading(true);
@@ -73,11 +102,21 @@ export function DriverRegistrationPhotoTile({
     }
   }
 
+  const preview = (error ? "" : pendingUrl) || savedUrl;
+
   return (
     <div className={`driver-card-photo${hint ? " driver-card-photo--wide" : ""}`}>
-      <div className="driver-card-photo__main">
-        {pendingUrl || savedUrl ? (
-          <img src={pendingUrl || savedUrl} alt={`${label} preview`} />
+      <button
+        className="driver-card-photo__main"
+        type="button"
+        aria-label={`${mediaId ? "Replace" : "Add"} ${label}${slot === "FACE" ? "" : " photo"}`}
+        aria-expanded={open}
+        aria-controls={choicesId}
+        disabled={disabled || uploading}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {preview ? (
+          <img src={preview} alt={`${label} preview`} />
         ) : (
           <svg
             aria-hidden="true"
@@ -85,42 +124,32 @@ export function DriverRegistrationPhotoTile({
             fill="none"
             stroke="currentColor"
             strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            {slot === "FACE" ? (
-              <>
-                <circle cx="12" cy="7" r="4" />
-                <path d="M4 22v-2a8 8 0 0 1 16 0v2Z" />
-              </>
-            ) : slot === "PLATE" ? (
-              <>
-                <rect x="2" y="6" width="20" height="12" rx="2" />
-                <path d="M6 10v4m4-4h3m-3 4h3m3-4h3m-3 4h3" />
-              </>
-            ) : (
-              <path d="m4 10 2-5h12l2 5m-17 0h18v8H3zm3 5h2m8 0h2m-13 3v2m14-2v2" />
-            )}
+            {iconPaths[slot]}
           </svg>
         )}
-        <div>
+        <span>
           <strong>{label}</strong>
-          {hint ? <small>{hint}</small> : null}
-        </div>
-        <span className="driver-card-photo__mark" aria-hidden="true">
-          {mediaId ? "✓" : "+"}
+          {hint ? <small>({hint})</small> : null}
         </span>
-      </div>
-      <div className="driver-card-photo__actions">
+        <span className="driver-card-photo__mark" aria-hidden="true">
+          {mediaId && (!pendingUrl || error) ? "✓" : "+"}
+        </span>
+      </button>
+      <div className="driver-card-photo__actions" id={choicesId} hidden={!open}>
         <button
           type="button"
-          aria-label={`${mediaId ? "Replace" : "Choose"} ${label} photo`}
+          aria-label={`Choose ${label} from your photos`}
           disabled={disabled || uploading}
           onClick={() => picker.current?.click()}
         >
-          {mediaId ? "Replace" : "Choose"}
+          Choose photo
         </button>
         <button
           type="button"
-          aria-label={`Take ${label} photo`}
+          aria-label={`Take ${label} with camera`}
           disabled={disabled || uploading}
           onClick={() => camera.current?.click()}
         >
@@ -165,7 +194,9 @@ export function DriverRegistrationPhotoTile({
           ) : null}
         </div>
       ) : mediaId && !uploading ? (
-        <span className="driver-card-photo__message">Photo saved</span>
+        <span className="driver-card-photo__saved" role="status">
+          Photo saved
+        </span>
       ) : null}
       {previewError ? (
         <button type="button" onClick={() => setPreviewAttempt((value) => value + 1)}>

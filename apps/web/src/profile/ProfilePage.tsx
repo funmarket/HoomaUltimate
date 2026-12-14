@@ -1,5 +1,5 @@
 import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ProfileResponse } from "@hooma/contracts/profile";
@@ -7,42 +7,20 @@ import {
   PitchStandingNotice,
   TeamOffersPanel,
   createProfileApi,
-  createRideApi,
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { ProfileEditor } from "./ProfileEditor";
-const RideDriverVehicleEditor = lazy(() =>
-  import("./RideDriverVehicleEditor").then((module) => ({
-    default: module.RideDriverVehicleEditor,
-  })),
-);
+import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 
-function DriverRegistrationEntry({
-  rideApi,
-  profileApi,
-}: {
-  rideApi: ReturnType<typeof createRideApi>;
-  profileApi: ReturnType<typeof createProfileApi>;
-}) {
-  const [open, setOpen] = useState(false);
+function DriverRegistrationEntry() {
   return (
     <section className="profile-driver-entry" aria-label="Drive With HOOMA">
       <h2>Drive With HOOMA</h2>
-      <button
-        type="button"
-        className="profile-driver-entry__action"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? "Close Driver Card" : "Create or manage Driver Card"}
-      </button>
-      {open ? (
-        <Suspense fallback={<p role="status">Opening Driver Card…</p>}>
-          <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
-        </Suspense>
-      ) : null}
+      <Link className="profile-driver-entry__action" to={DRIVER_REGISTRATION_PATH}>
+        Create or manage Driver Card
+      </Link>
     </section>
   );
 }
@@ -89,7 +67,6 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   const { transport } = useHoomaFrontend();
   const { refresh } = useAccount();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const location = useLocation();
   const navigate = useNavigate();
   const editing = new URLSearchParams(location.search).get("edit") === "1";
@@ -180,7 +157,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 onCancel={closeEditor}
                 onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
               />
-              <DriverRegistrationEntry rideApi={rideApi} profileApi={profileApi} />
+              <DriverRegistrationEntry />
               <PitchOwnerProfileSection />
             </>
           ) : (
@@ -217,7 +194,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             </div>
             {profileStatus}
             <ProfileContent me={me} profile={profile} />
-            <DriverRegistrationEntry rideApi={rideApi} profileApi={profileApi} />
+            <DriverRegistrationEntry />
             <PitchStandingNotice />
             <TeamOffersPanel
               onAccepted={async () => {

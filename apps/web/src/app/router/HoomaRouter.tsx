@@ -1,3 +1,4 @@
+import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
 import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
 import { Suspense, useMemo } from "react";
 import { lazyWithReload } from "@hooma/ui";
@@ -94,6 +95,11 @@ const AdminApp = lazyWithReload(() =>
 );
 const ProfilePage = lazyWithReload(() =>
   import("../../profile/ProfilePage").then((module) => ({ default: module.ProfilePage })),
+);
+const DriverRegistrationPage = lazyWithReload(() =>
+  import("../../profile/DriverRegistrationPage").then((module) => ({
+    default: module.DriverRegistrationPage,
+  })),
 );
 const PublicProfilePage = lazyWithReload(() =>
   import("../../profile/PublicProfilePage").then((module) => ({
@@ -418,6 +424,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path={DRIVER_REGISTRATION_PATH} element={<DriverRegistrationPage />} />
               <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
