@@ -1,1 +1,882 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×¸å:-jZ.¶›­–)Þ³V–×÷'B²&—6ÖfW&–f–VD÷væVEÆ6W5&VFW"Òg&öÒ"ââöÖöGVÆW2÷Æ6W2ö–æg&7G'V7GW&R÷&—6Ö×fW&–f–VBÖ÷væVB×Æ6W2ç&VFW"æ§2#°¦–×÷'B²&—6ÖV&Æ–5—F6…f—6–&–Æ—G•&VFW"Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6Ö×V&Æ–2×—F6‚×f—6–&–Æ—G’ç&VFW"æ§2#°¦–×÷'B²—F6„÷væW%&öf–ÆU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö÷væW"×&öf–ÆRç6W'f–6Ræ§2#°¦–×÷'B²7&VFU&–FTVÆ–v–&–Æ—G’Òg&öÒ$†ööÖöFF&6R#°¦–×÷'B²7&VFUFVÕ&ööÕv†—7FÆT66W72Òg&öÒ"ââöÖöGVÆW2÷FV×2ö‡GG÷FVÒ×&ööÒ×v†—7FÆRæ66W72æ§2#°¦–×÷'B²&WVW7DFWf–6UF–ÖU¦öæRÒg&öÒ"ââö‡GG÷F–ÖRöFWf–6R×F–ÖW¦öæRæ§2#°¦–×÷'B²ÖVF–&ö6W76–ætF†ÆWFW5†÷Fô÷F–Ö—¦W"Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&RöÖVF–×&ö6W76–ærÖF†ÆWFW2×†÷FòÖ÷F–Ö—¦W"æ§2#°¦–×÷'B²ÖVF–&ö6W76–ætF†ÆWFW46ÆVæF$ÖVF–&ö6W76÷"Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&RöÖVF–×&ö6W76–ærÖF†ÆWFW2Ö6ÆVæF"ÖÖVF–×&ö6W76÷"æ§2#°¦–×÷'BG—R²”6öæf–rÒg&öÒ$†ööÖö6öæf–r#°¦–×÷'B²vWDFF&6T6Æ–VçBÒg&öÒ$†ööÖöFF&6R#°¦–×÷'B°¢34ö&¦V7E7F÷&vRÀ¢G—Rö&¦V7E7F÷&vRÀ¢G—Rö&¦V7E7F÷&vU&VF–æW75&ö&RÀ§Òg&öÒ$†ööÖ÷7F÷&vR#°¦–×÷'B²&VF—46Æ–VçBÒg&öÒ"ââö–æg&7G'V7GW&R÷&VF—2÷&VF—2Ö6Æ–VçBæ§2#°¦–×÷'B²&VF—4•&FTÆ–Ö—FW"Òg&öÒ"ââö‡GG÷&FRÖÆ–Ö—B÷&VF—2Ö’×&FRÖÆ–Ö—FW"æ§2#°¦–×÷'B²–FVçF—G”FÖ–å6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö–FVçF—G’öÆ–6F–öâö–FVçF—G’ÖFÖ–âç6W'f–6Ræ§2#°¦–×÷'B²–FVçF—G•6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö–FVçF—G’öÆ–6F–öâö–FVçF—G’ç6W'f–6Ræ§2#°¦–×÷'B²fF%6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö–FVçF—G’öÆ–6F–öâöfF"ç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖfF%&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6ÖÖfF"ç&W÷6—F÷'’æ§2#°¦–×÷'B²77v÷&E&V6÷fW'•6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö–FVçF—G’öÆ–6F–öâ÷77v÷&B×&V6÷fW'’ç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö–FVçF—G”FÖ–å&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6ÖÖ–FVçF—G’ÖFÖ–âç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6Ö–FVçF—G•&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6ÖÖ–FVçF—G’ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6Ö77v÷&E&V6÷fW'•&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6Ö×77v÷&B×&V6÷fW'’ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6Ö6æöæ–6ÅW6W%&VFW"Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6ÖÖ6æöæ–6Â×W6W"ç&VFW"æ§2#°¦–×÷'B²&—6ÖW6W%&W6VçFF–öå&VFW"Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6Ö×W6W"×&W6VçFF–öâç&VFW"æ§2#°¦–×÷'B²&—6ÖW6W$Æ7E6VVå&VFW"Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6Ö×W6W"ÖÆ7B×6VVâç&VFW"æ§2#°¦–×÷'B²&—6ÖvV%6W76–öä7F—f—G’Òg&öÒ"ââöÖöGVÆW2ö–FVçF—G’ö–æg&7G'V7GW&R÷&—6Ö×vV"×6W76–öâÖ7F—f—G’æ§2#°¦–×÷'B²&—6ÖÆFf÷&ÔFÖ–å&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷ÆFf÷&ÒÖFÖ–âö–æg&7G'V7GW&R÷&—6Ö×ÆFf÷&ÒÖFÖ–âç&W÷6—F÷'’æ§2#°¦–×÷'B²ÆFf÷&ÔFÖ–å6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷ÆFf÷&ÒÖFÖ–âöÆ–6F–öâ÷ÆFf÷&ÒÖFÖ–âç6W'f–6Ræ§2#°¦–×÷'B²vT&ææW%6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷vRÖ&ææW"öÆ–6F–öâ÷vRÖ&ææW"ç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖvT&ææW%&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷vRÖ&ææW"ö–æg&7G'V7GW&R÷&—6Ö×vRÖ&ææW"ç&W÷6—F÷'’æ§2#°¦–×÷'B²Æ6TÖVF–6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷Æ6W2öÆ–6F–öâ÷Æ6RÖÖVF–ç6W'f–6Ræ§2#°¦–×÷'B²Æ6U6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷Æ6W2öÆ–6F–öâ÷Æ6Rç6W'f–6Ræ§2#°¦–×÷'B²‡GGW‡FW&æÅÆ6T–ÖvU&W6öÇfW"Òg&öÒ"ââöÖöGVÆW2÷Æ6W2ö–æg&7G'V7GW&Rö‡GGÖW‡FW&æÂ×Æ6RÖ–ÖvR×&W6öÇfW"æ§2#°¦–×÷'B²—F6…Æ6U&W6W'fF–öäwV&BÒg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷—F6‚×Æ6R×&W6W'fF–öâÖwV&BçW'6—7FVæ6Ræ§2#°¦–×÷'B²&—6ÖÆ6U&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷Æ6W2ö–æg&7G'V7GW&R÷&—6Ö×Æ6Rç&W÷6—F÷'’æ§2#°¦–×÷'B²ÖVF–&ö6W76–æuÆ6T–ÖvU&ö6W76÷"Òg&öÒ"ââöÖöGVÆW2÷Æ6W2ö–æg&7G'V7GW&RöÖVF–×&ö6W76–ær×Æ6RÖ–ÖvR×&ö6W76÷"æ§2#°¦–×÷'B²&÷fVE—F6…&VFW"Òg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâö&÷fVB×—F6‚ç&VFW"æ§2#°¦–×÷'B²—F6„÷væW%6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö÷væW"ç6W'f–6Ræ§2#°¦–×÷'B²—F6…&W6÷W&6U6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×&W6÷W&6Rç6W'f–6Ræ§2#°¦–×÷'B²—F6„ÖöFW&F–öå6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚ÖÖöFW&F–öâç6W'f–6Ræ§2#°¦–×÷'B²—F6…7VvvW7F–öå6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×7VvvW7F–öâç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6…&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6Ö—F6…&W6÷W&6U&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚×&W6÷W&6Rç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6…66†VGVÆU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×66†VGVÆRç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6…66†VGVÆU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚×66†VGVÆRç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6…&FU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×&FRç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6…&FU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚×&FRç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖWfVçE—F6„Æ–æµ&VFW"Òg&öÒ"ââöÖöGVÆW2öWfVçG2ö–æg&7G'V7GW&R÷&—6ÖÖWfVçB×—F6‚ÖÆ–æ²ç&VFW"æ§2#°¦–×÷'B²&—6Ö—F6„&öö¶–æu&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚Ö&öö¶–ærç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6…6V&6…6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×6V&6‚ç6W'f–6Ræ§2#°¦–×÷'B²vV%WF—&V7F–öç56W'f–6RÒg&öÒ"ââöÖöGVÆW2övV"×WöÆ–6F–öâövV"×WÖF—&V7F–öç2ç6W'f–6Ræ§2#°¦–×÷'B²Æ6TF—&V7F–öç56W'f–6RÒg&öÒ"ââöÖöGVÆW2÷Æ6W2öÆ–6F–öâ÷Æ6RÖF—&V7F–öç2ç6W'f–6Ræ§2#°¦–×÷'B²—F6„F—&V7F–öç56W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚ÖF—&V7F–öç2ç6W'f–6Ræ§2#°¦–×÷'B²7&VFT÷7&ÔvFWv”6Æ–VçBÒg&öÒ"ââöÖöGVÆW2÷&÷WF–ærö–æg&7G'V7GW&Rö÷7&Òö÷7&ÒÖvFWv’Ö6Æ–VçBæ§2#°¦–×÷'B²—F6„&öö¶–æu6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö&öö¶–ærç6W'f–6Ræ§2#°¦–×÷'B²—F6„&öö¶–æu6†&U6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö&öö¶–ær×6†&Rç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6„&öö¶–æu6†&U&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚Ö&öö¶–ær×6†&Rç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6„6ÆVæF%6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö6ÆVæF"ç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6„6ÆVæF%&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚Ö6ÆVæF"ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6Ö—F6…6V&6…&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚×6V&6‚ç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6„f–Æ&–Æ—G•vF6…6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Öf–Æ&–Æ—G’×vF6‚ç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6„f–Æ&–Æ—G•vF6…&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚Öf–Æ&–Æ—G’×vF6‚ç&W÷6—F÷'’æ§2#°¦–×÷'B²6öÖ×Væ—G”–FVçF—G”ÖVF–6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö6öÖ×Væ—F–W2öÆ–6F–öâö6öÖ×Væ—G’Ö–FVçF—G’ÖÖVF–ç6W'f–6Ræ§2#°¦–×÷'B²6öÖ×Væ—G”–FVçF—G”–ÖvU&ö6W76÷"Òg&öÒ"ââöÖöGVÆW2ö6öÖ×Væ—F–W2ö–æg&7G'V7GW&Rö6öÖ×Væ—G’Ö–FVçF—G’Ö–ÖvR×&ö6W76÷"æ§2#°¦–×÷'B²6öÖ×Væ—G•6W'f–6RÒg&öÒ"ââöÖöGVÆW2ö6öÖ×Væ—F–W2öÆ–6F–öâö6öÖ×Væ—G’ç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö6öÖ×Væ—G•&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2ö6öÖ×Væ—F–W2ö–æg&7G'V7GW&R÷&—6ÖÖ6öÖ×Væ—G’ç&W÷6—F÷'’æ§2#°¦–×÷'B²F†ÆWFW46ÆVæF%6W'f–6RÒg&öÒ"ââöÖöGVÆW2öF†ÆWFW2öÆ–6F–öâöF†ÆWFW2Ö6ÆVæF"ç6W'f–6Ræ§2#°¦–×÷'B²F†ÆWFW4†W&õ6W'f–6RÒg&öÒ"ââöÖöGVÆW2öF†ÆWFW2öÆ–6F–öâöF†ÆWFW2Ö†W&òç6W'f–6Ræ§2#°¦–×÷'B²F†ÆWFW5†÷Fõ6W'f–6RÒg&öÒ"ââöÖöGVÆW2öF†ÆWFW2öÆ–6F–öâöF†ÆWFW2×†÷Fòç6W'f–6Ræ§2#°¦–×÷'B²F†ÆWFW4–FVçF—G”ÖVF–6W'f–6RÒg&öÒ"ââöÖöGVÆW2öF†ÆWFW2öÆ–6F–öâöF†ÆWFW2Ö–FVçF—G’ÖÖVF–ç6W'f–6Ræ§2#°¦–×÷'B²F†ÆWFW4–FVçF—G”–ÖvU&ö6W76÷"Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&RöF†ÆWFW2Ö–FVçF—G’Ö–ÖvR×&ö6W76÷"æ§2#°¦–×÷'B²&—6ÖF†ÆWFW4–FVçF—G”ÖVF–&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&R÷&—6ÖÖF†ÆWFW2Ö–FVçF—G’ÖÖVF–ç&W÷6—F÷'’æ§2#°¦–×÷'B²F†ÆWFW56W'f–6RÒg&öÒ"ââöÖöGVÆW2öF†ÆWFW2öÆ–6F–öâöF†ÆWFW2ç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖF†ÆWFW46ÆVæF%&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&R÷&—6ÖÖF†ÆWFW2Ö6ÆVæF"ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖF†ÆWFW5†÷Fõ&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&R÷&—6ÖÖF†ÆWFW2×†÷Fòç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖF†ÆWFW5&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öF†ÆWFW2ö–æg&7G'V7GW&R÷&—6ÖÖF†ÆWFW2ç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖUF7F–756W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖR×F7F–72ç6W'f–6Ræ§2#°¦–×÷'B²FVÔvÖTÆ—7E6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖRÖÆ—7Bç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖTÆ—7E&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖRÖÆ—7Bç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖT6†V6´–å6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖRÖ6†V6²Ö–âç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖT6†V6´–å&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖRÖ6†V6²Ö–âç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖU7VE6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖR×7VBç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖU7VE&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖR×7VBç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖTÆ–fV7–6ÆU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖRÖÆ–fV7–6ÆRç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖTÆ–fV7–6ÆU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖRÖÆ–fV7–6ÆRç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖTwVW7E6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖRÖwVW7Bç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖTwVW7E&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖRÖwVW7Bç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔ¦ö–å&WVW7E6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖ¦ö–â×&WVW7Bç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔ¦ö–å&WVW7E&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖ¦ö–â×&WVW7Bç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔF—66—Æ–æU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖF—66—Æ–æRç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔF—66—Æ–æU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖF—66—Æ–æRç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖU66†VGVÆU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖR×66†VGVÆRç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖU66†VGVÆU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖR×66†VGVÆRç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔvÖTÖF6…v†—7FÆU6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖvÖRÖÖF6‚×v†—7FÆRç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔvÖTÖF6…v†—7FÆU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖRÖÖF6‚×v†—7FÆRç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖFVÔvÖUF7F–75&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖvÖR×F7F–72ç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÕ6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒç6W'f–6Ræ§2#°¦–×÷'B²FVÔ–FVçF—G”ÖVF–6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖ–FVçF—G’ÖÖVF–ç6W'f–6Ræ§2#°¦–×÷'B²FVÔ–FVçF—G”–ÖvU&ö6W76÷"Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷FVÒÖ–FVçF—G’Ö–ÖvR×&ö6W76÷"æ§2#°¦–×÷'B²&—6ÖFVÔ–FVçF—G”ÖVF–&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖ–FVçF—G’ÖÖVF–ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖFVÔÆ–fV7–6ÆU&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖÆ–fV7–6ÆRç&W÷6—F÷'’æ§2#°¦–×÷'B²FVÔ6†ÆÆVævU&VF–æW756W'f–6RÒg&öÒ"ââöÖöGVÆW2÷FV×2öÆ–6F–öâ÷FVÒÖ6†ÆÆVævR×&VF–æW72ç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖFVÔ6†ÆÆVævT66WFæ6U&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖ6†ÆÆVævRÖ66WFæ6Rç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖFVÔ6†ÆÆVævU&VF–æW75&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒÖ6†ÆÆVævR×&VF–æW72ç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖFVÕ&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷&—6Ö×FVÒç&W÷6—F÷'’æ§2#°¦–×÷'B²V&Æ–5FVÕv†W&RÒg&öÒ"ââöÖöGVÆW2÷FV×2ö–æg&7G'V7GW&R÷V&Æ–2×FVÒ×f—6–&–Æ—G’æ§2#°¦–×÷'B²—F6„&öö¶–æuÆ•&VFW"Òg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚Ö&öö¶–ær×Æ’ç&VFW"æ§2#°¦–×÷'B²&—6Ö—F6„&öö¶–æuÆ•&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚Ö&öö¶–ær×Æ’ç&W÷6—F÷'’æ§2#°¦–×÷'B²—F6…6†&UF&vWE6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷—F6‚öÆ–6F–öâ÷—F6‚×6†&R×F&vWBç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö—F6…6†&UF&vWE&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2÷—F6‚ö–æg&7G'V7GW&R÷&—6Ö×—F6‚×6†&R×F&vWBç&W÷6—F÷'’æ§2#°¦–×÷'B²7&VFU—F6„F†ÆWFW46ÆVæF"Òg&öÒ"â÷—F6‚ÖF†ÆWFW2Ö6ÆVæF"æ§2#°¦–×÷'B²7&VFU—F6…6†&UF&vWDÖVÖ&W'6†—Òg&öÒ"â÷—F6‚×6†&R×F&vWBÖÖVÖ&W'6†—æ§2#°¦–×÷'B²WfVçE6†&U6W'f–6RÒg&öÒ"ââöÖöGVÆW2öWfVçG2öÆ–6F–öâöWfVçB×6†&Rç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖWfVçE6†&U&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öWfVçG2ö–æg&7G'V7GW&R÷&—6ÖÖWfVçB×6†&Rç&W÷6—F÷'’æ§2#°¦–×÷'B²WfVçE6W'f–6RÒg&öÒ"ââöÖöGVÆW2öWfVçG2öÆ–6F–öâöWfVçBç6W'f–6Ræ§2#°¦–×÷'B²vF6„7VÇGW&Å÷7FW%6W'f–6RÒg&öÒ"ââöÖöGVÆW2öWfVçG2öÆ–6F–öâ÷vF6‚Ö7VÇGW&Â×÷7FW"ç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖWfVçE&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öWfVçG2ö–æg&7G'V7GW&R÷&—6ÖÖWfVçBç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖvF6„7VÇGW&Å÷7FW%&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öWfVçG2ö–æg&7G'V7GW&R÷&—6Ö×vF6‚Ö7VÇGW&Â×÷7FW"ç&W÷6—F÷'’æ§2#°¦–×÷'B²vF6„ÖF6„Æövõ6W'f–6RÒg&öÒ"ââöÖöGVÆW2öWfVçG2öÆ–6F–öâ÷vF6‚ÖÖF6‚ÖÆövòç6W'f–6Ræ§2#°¦–×÷'B²&—6ÖvF6„ÖF6„Æövõ&W÷6—F÷'’Òg&öÒ"ââöÖöGVÆW2öWfVçG2ö–æg&7G'V7GW&R÷&—6Ö×vF6‚ÖÖF6‚ÖÆövòç&W÷6—F÷'’æ§2#°¦–×÷'B²&—6ÖVF—Ew&—FW"Òg&öÒ"ââöÖöGVÆW2öVF—Bö–æg&7G'V7GW&R÷&—6ÖÖVF—B×w&—FW"æ§2#°¦–×÷'B²&—6ÖVF—E&VFW"Òg&öÒ"ââöÖöGVÆW2öVF—Bö–æg&7G'V7GW&R÷&—6ÖÖVF—B×&VFW"æ§2#°¦–×÷'B²vÖW$ÖF6…6W'f–6RÒg&öÒ"ââöÖöGVÆW2övÖW'2öÆ–6F–öâövÖW"ÖÖF6‚ç6W'f–6Ræ§2#°¦–×÷'B²vÖW%6W'f–6RÒg&öÒ"ââöÖöGVÆW2övÖW'2öÆ–6F–öâövÖW"ç6W'f–6Ræ§2#°¦–×÷'B²F÷W&æÖVçE6W'f–6RÒg&öÒ"ââöÖöGVÆW2÷F÷W&æÖVçG2öÆ–6F–öâ÷F÷W&æÖVçBç6W'f–6Ræ§2#°¦–×÷'B²&VfW&VT&ö&E6W'f–6RÒg&öÒ"ââöÖöGVÆW2ööff–6–F–æröÆ–6F–öâ÷&VfW&VRÖ&ö&Bç6W'f–6Ræ§2#°¦–×÷'B²&—6Ö&VfW&VT&ö&E7F÷&RÒg&öÒ"ââöÖöGVÆW2ööff–6–F–ærö–æg&7G'V7GW&R÷&—6Ö×&VfW&VRÖ&ö&Bç7F÷&Ræ§2#°¦–×÷'B°¢F÷W&æÖVçDöff–6–Å&W7VÇEw&—FW"À¢F÷W&æÖVçE&VfW&VTf—‡GW&U÷'BÀ¢f—‡GW&Töff–6–F–öäwV&BÀ§Òg&öÒ"â÷&VfW&VRÖ&ö&B×÷'G2æ§2#°¦–×÷'B²F÷W&æ¶ã›h‘éì¶»§q«^u¹œ°Ñ•…µ%èÍÑÉ¥¹œ¤€ôøÑ•…µM•ÉÙ¥”¹…¹Y¥•ÝQ•…´¡ÕÍ•É%°Ñ•…µ%¤°(€€€É•ÅÕ¥É•5…¹…•1¥¹•ÕÀè€¡ÕÍ•É%èÍÑÉ¥¹œ°Ñ•…µ%èÍÑÉ¥¹œ¤€ôø(€€€€€Ñ•…µM•ÉÙ¥”¹É•ÅÕ¥É•…Á…‰¥±¥Ñä¡ÕÍ•É%°Ñ•…µ%°€‰59}1%9U@ˆ¤°(€ôì(€½¹ÍÐÑ•…µ¥Í¥Á±¥¹•M•ÉÙ¥”€ô¹•ÜQ•…µ¥Í¥Á±¥¹•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ¥Í¥Á±¥¹•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ì(€€€€€…¹Y¥•ÝQ•…´è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹…¹Y¥•ÝQ•…´¡ÕÍ•É%°Ñ•…µ%¤°(€€€€€É•ÅÕ¥É•½… è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹É•ÅÕ¥É•¥É•Ñ½… ¡ÕÍ•É%°Ñ•…µ%¤°(€€€ô°(€€¤ì(€½¹ÍÐÁ¥Ñ¡M¡…É•Q…É•ÑM•ÉÙ¥”€ô¹•ÜA¥Ñ¡M¡…É•Q…É•ÑM•ÉÙ¥” (€€€Á¥Ñ¡M¡…É•Q…É•ÑI•Á½Í¥Ñ½Éä°(€€€É•…Ñ•A¥Ñ¡M¡…É•Q…É•Ñ5•µ‰•ÉÍ¡¥À¡ì(€€€€€½µµÕ¹¥Ñ¥•Ìè½µµÕ¹¥ÑåM•ÉÙ¥”°(€€€€€…Ñ¡±•Ñ•Ìè…Ñ¡±•Ñ•ÍM•ÉÙ¥”°(€€€€€Ñ•…µÌèÑ•…µM•ÉÙ¥”°(€€€ô¤°(€€€É•…Ñ•A¥Ñ¡Ñ¡±•Ñ•Í…±•¹‘…È¡…Ñ¡±•Ñ•Í…±•¹‘…ÉM•ÉÙ¥”¤°(€€¤ì(€½¹ÍÐÑ•…µ…µ•Q…Ñ¥ÍM•ÉÙ¥”€ô¹•ÜQ•…µ…µ•Q…Ñ¥ÍM•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•Q…Ñ¥ÍI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€Ñ•…µ…µ•1¥¹•ÕÁ•ÍÌ°(€€¤ì(€½¹ÍÐÑ•…µ…µ•MÅÕ…‘M•ÉÙ¥”€ô¹•ÜQ•…µ…µ•MÅÕ…‘M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•MÅÕ…‘I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€Ñ•…µ…µ•1¥¹•ÕÁ•ÍÌ°(€€¤ì(€½¹ÍÐÑ•…µ…µ•Õ•ÍÑM•ÉÙ¥”€ô¹•ÜQ•…µ…µ•Õ•ÍÑM•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•Õ•ÍÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€Ñ•…µ…µ•1¥¹•ÕÁ•ÍÌ°(€€¤ì(€½¹ÍÐÑ•…µ)½¥¹I•ÅÕ•ÍÑM•ÉÙ¥”€ô¹•ÜQ•…µ)½¥¹I•ÅÕ•ÍÑM•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ)½¥¹I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ì(€€€€€…¹Y¥•ÝQ•…´è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹…¹Y¥•ÝQ•…´¡ÕÍ•É%°Ñ•…µ%¤°(€€€€€É•ÅÕ¥É•5…¹…•I½ÍÑ•Èè€¡ÕÍ•É%°Ñ•…µ%¤€ôø(€€€€€€€Ñ•…µM•ÉÙ¥”¹É•ÅÕ¥É•…Á…‰¥±¥Ñä¡ÕÍ•É%°Ñ•…µ%°€‰59}I=MQHˆ¤°(€€€ô°(€€¤ì(€½¹ÍÐÑ•…µ…µ•1¥™•å±•M•ÉÙ¥”€ô¹•ÜQ•…µ…µ•1¥™•å±•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•1¥™•å±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ì(€€€€€…¹Y¥•ÝQ•…´è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹…¹Y¥•ÝQ•…´¡ÕÍ•É%°Ñ•…µ%¤°(€€€€€É•ÅÕ¥É•½… è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹É•ÅÕ¥É•¥É•Ñ½… ¡ÕÍ•É%°Ñ•…µ%¤°(€€€ô°(€€¤ì(€½¹ÍÐÑ•…µ%‘•¹Ñ¥Ñå5•‘¥…M•ÉÙ¥”€ô¹•ÜQ•…µ%‘•¹Ñ¥Ñå5•‘¥…M•ÉÙ¥” (€€€Ñ•…µM•ÉÙ¥”°(€€€¹•ÜAÉ¥Íµ…Q•…µ%‘•¹Ñ¥Ñå5•‘¥…I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ÍÑ½É…”°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€€¹•ÜQ•…µ%‘•¹Ñ¥Ñå%µ…•AÉ½•ÍÍ½È ¤°(€€¤ì(€½¹ÍÐ•Ù•¹ÑI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…Ù•¹ÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ•Ù•¹ÑM•ÉÙ¥”€ô¹•ÜÙ•¹ÑM•ÉÙ¥” (€€€•Ù•¹ÑI•Á½Í¥Ñ½Éä°(€€€½µµÕ¹¥ÑåM•ÉÙ¥”°(€€€Á±…•M•ÉÙ¥”°(€€€…ÁÁÉ½Ù•‘A¥Ñ¡I•…‘•È°(€€€‘É¥Ù¥¹I½ÕÑ¥¹AÉ½Ù¥‘•È°(€€€¹•ÜA¥Ñ¡	½½­¥¹A±…åI•…‘•È¡¹•ÜAÉ¥Íµ…A¥Ñ¡	½½­¥¹A±…åI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤¤°(€€¤ì(€½¹ÍÐ•Ù•¹ÑM¡…É•M•ÉÙ¥”€ô¹•ÜÙ•¹ÑM¡…É•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Ù•¹ÑM¡…É•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€€¡ÕÍ•É%°…•ÍÌ¤€ôø•Ù•¹ÑM•ÉÙ¥”¹…¹5…¹…•…µ”¡ÕÍ•É%°…•ÍÌ¤°(€€¤ì(€½¹ÍÐÝ…Ñ¡Õ±ÑÕÉ…±A½ÍÑ•ÉM•ÉÙ¥”€ô¹•Ü]…Ñ¡Õ±ÑÕÉ…±A½ÍÑ•ÉM•ÉÙ¥” (€€€•Ù•¹ÑM•ÉÙ¥”°(€€€¹•ÜAÉ¥Íµ…]…Ñ¡Õ±ÑÕÉ…±A½ÍÑ•ÉI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ÍÑ½É…”°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€¤ì(€½¹ÍÐÝ…Ñ¡5…Ñ¡1½½M•ÉÙ¥”€ô¹•Ü]…Ñ¡5…Ñ¡1½½M•ÉÙ¥” (€€€•Ù•¹ÑM•ÉÙ¥”°(€€€¹•ÜAÉ¥Íµ…]…Ñ¡5…Ñ¡1½½I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ÍÑ½É…”°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€¤ì(€½¹ÍÐ…µ•É…µ•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ……µ•É…µ•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ…µ•ÉAÉ½™¥±•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ……µ•ÉAÉ½™¥±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ…µ•É¡…±±•¹•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ……µ•É¡…±±•¹•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ…µ•É±¥¥‰¥±¥ÑåI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ……µ•É±¥¥‰¥±¥ÑåI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ…µ•É5…Ñ¡I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ……µ•É5…Ñ¡I•Á½Í¥Ñ½Éä (€€€‘…Ñ…‰…Í”°(€€€¹•ÜAÉ¥Íµ…Õ‘¥Ñ]É¥Ñ•È¡‘…Ñ…‰…Í”¤°(€€¤ì(€½¹ÍÐ…µ•ÉM•ÉÙ¥”€ô¹•Ü…µ•ÉM•ÉÙ¥” (€€€…µ•É…µ•I•Á½Í¥Ñ½Éä°(€€€…µ•ÉAÉ½™¥±•I•Á½Í¥Ñ½Éä°(€€€…µ•É¡…±±•¹•I•Á½Í¥Ñ½Éä°(€€€…µ•É±¥¥‰¥±¥ÑåI•Á½Í¥Ñ½Éä°(€€¤ì(€½¹ÍÐ…É•¹…¹É½±±µ•¹ÑM•ÉÙ¥”€ô¹•ÜÉ•¹…¹É½±±µ•¹ÑM•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…É•¹…¹É½±±µ•¹ÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€¤ì(€½¹ÍÐ…É•¹…¡…±±•¹•M•ÉÙ¥”€ô¹•ÜÉ•¹…¡…±±•¹•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…É•¹…¡…±±•¹•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€¹•ÜAÉ¥Íµ…É•¹…¡…±±•¹•%‘•¹Ñ¥ÑåI•…‘•È¡‘…Ñ…‰…Í”¤°(€€¤ì(€½¹ÍÐ…µ•É5…Ñ¡M•ÉÙ¥”€ô¹•Ü…µ•É5…Ñ¡M•ÉÙ¥” (€€€…µ•É…µ•I•Á½Í¥Ñ½Éä°(€€€…µ•É¡…±±•¹•I•Á½Í¥Ñ½Éä°(€€€…µ•É5…Ñ¡I•Á½Í¥Ñ½Éä°(€€€ÍÑ½É…”°(€€€Á±…Ñ™½Éµ‘µ¥¹M•ÉÙ¥”°(€€¤ì(€½¹ÍÐÑ½ÕÉ¹…µ•¹ÑM•ÉÙ¥”€ô¹•ÜQ½ÕÉ¹…µ•¹ÑM•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q½ÕÉ¹…µ•¹ÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”°™¥áÑÕÉ•=™™¥¥…Ñ¥½¹Õ…É ¤¤°(€€€Ñ½ÕÉ¹…µ•¹ÑQ•…µÍA½ÉÐ¡Ñ•…µM•ÉÙ¥”°‘…Ñ…‰…Í”¤°(€€¤ì(€€¼¼=™™¥¥…°É•Á½ÉÐ½¹™¥Éµ…Ñ¥½¸¥Ì½™˜Õ¹Ñ¥°Ñ¡”AÉ½‘ÕÐ=Ý¹•È•¹…‰±•Ì¥Ð™½È…¸•¹Ù¥É½¹µ•¹Ð¸(€½¹ÍÐÉ•™•É••	½…É‘M•ÉÙ¥”€ô¹•ÜI•™•É••	½…É‘M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…I•™•É••	½…É‘MÑ½É”¡‘…Ñ…‰…Í”¤°(€€€Ñ½ÕÉ¹…µ•¹ÑI•™•É••¥áÑÕÉ•A½ÉÐ¡Ñ½ÕÉ¹…µ•¹ÑM•ÉÙ¥”¤°(€€€Õ¹‘•™¥¹•°(€€€ì(€€€€€•¹…‰±•èÁÉ½•ÍÌ¹•¹Ø¹=%%Q%9}=9%I5Q%=9}9	1€ôôô€‰ÑÉÕ”ˆ°(€€€€€É•ÍÕ±ÑÌèÑ½ÕÉ¹…µ•¹Ñ=™™¥¥…±I•ÍÕ±Ñ]É¥Ñ•È¡Ñ½ÕÉ¹…µ•¹ÑM•ÉÙ¥”¤°(€€€ô°(€€¤ì(€½¹ÍÐÁ±…åI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…A±…åA±…å•É1¥ÍÑ¥¹I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÁ±…åM•ÉÙ¥”€ô¹•ÜA±…åM•ÉÙ¥” (€€€Á±…åI•Á½Í¥Ñ½Éä°(€€€Ñ•…µM•ÉÙ¥”°(€€€•Ù•¹ÑM•ÉÙ¥”°(€€€Á¥Ñ¡	½½­¥¹M•ÉÙ¥”°(€€¤ì(€½¹ÍÐÉ•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÉ•ÅÕ•ÍÑ%µ…•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I•ÅÕ•ÍÑ%µ…•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ¡•±ÁQ…á½¹½µåI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…!•±ÁQ…á½¹½µåI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ‘½¹…Ñ¥½¹M•ÉÙ¥”€ô¹•Ü½¹…Ñ¥½¹M•ÉÙ¥” (€€€‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€¡•±ÁQ…á½¹½µåI•Á½Í¥Ñ½Éä°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€¤ì(€½¹ÍÐ‘½¹…Ñ¥½¹5•‘¥…M•ÉÙ¥”€ô¹•Ü½¹…Ñ¥½¹5•‘¥…M•ÉÙ¥” (€€€‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€‘½¹…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€ÍÑ½É…”°(€€€¹•Ü5•‘¥…AÉ½•ÍÍ¥¹½¹…Ñ¥½¹%µ…•AÉ½•ÍÍ½È ¤°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€¤ì(€½¹ÍÐ™Õ¹‘É…¥Í¥¹I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…Õ¹‘É…¥Í•ÉI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ™Õ¹‘É…¥Í¥¹M•ÉÙ¥”€ô¹•ÜÕ¹‘É…¥Í¥¹M•ÉÙ¥” (€€€™Õ¹‘É…¥Í¥¹I•Á½Í¥Ñ½Éä°(€€€™Õ¹‘É…¥Í¥¹I•Á½Í¥Ñ½Éä°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€¤ì(€½¹ÍÐ™Õ¹‘É…¥Í¥¹5•‘¥…M•ÉÙ¥”€ô¹•ÜÕ¹‘É…¥Í¥¹5•‘¥…M•ÉÙ¥” (€€€™Õ¹‘É…¥Í¥¹I•Á½Í¥Ñ½Éä°(€€€™Õ¹‘É…¥Í¥¹I•Á½Í¥Ñ½Éä°(€€€ÍÑ½É…”°(€€€¹•Ü5•‘¥…AÉ½•ÍÍ¥¹Õ¹‘É…¥Í•É½Ù•ÉAÉ½•ÍÍ½È ¤°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€¤ì(€½¹ÍÐÉ•ÅÕ•ÍÑM•ÉÙ¥”€ô¹•ÜI•ÅÕ•ÍÑM•ÉÙ¥” (€€€É•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€É•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€¡•±ÁQ…á½¹½µåI•Á½Í¥Ñ½Éä°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€¤ì(€½¹ÍÐÉ•ÅÕ•ÍÑ5•‘¥…M•ÉÙ¥”€ô¹•ÜI•ÅÕ•ÍÑ5•‘¥…M•ÉÙ¥” (€€€É•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€É•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€É•ÅÕ•ÍÑ%µ…•I•Á½Í¥Ñ½Éä°(€€€ÍÑ½É…”°(€€€¹•Ü5•‘¥…AÉ½•ÍÍ¥¹I•ÅÕ•ÍÑ%µ…•AÉ½•ÍÍ½È ¤°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€¤ì(€½¹ÍÐ¡•±ÁQ…á½¹½µåM•ÉÙ¥”€ô¹•Ü!•±ÁQ…á½¹½µåM•ÉÙ¥”¡¡•±ÁQ…á½¹½µåI•Á½Í¥Ñ½Éä¤ì(€½¹ÍÐÉ¥‘•=™™•ÉI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I¥‘•=™™•ÉI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÉ¥‘•I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I¥‘•I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÉ¥‘•I•™•É•¹•I•…‘•È€ô¹•ÜAÉ¥Íµ…I¥‘•I•™•É•¹•I•…‘•È¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÉ¥‘•Y•¡¥±•A¡½Ñ½I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I¥‘•Y•¡¥±•A¡½Ñ½I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÁÕ‰±¥É¥Ù•ÉY•¡¥±•Y¥Í¥‰¥±¥ÑåI•…‘•È€ô¹•ÜAÉ¥Íµ…AÕ‰±¥É¥Ù•ÉY•¡¥±•Y¥Í¥‰¥±¥ÑåI•…‘•È (€€€‘…Ñ…‰…Í”°(€€¤ì(€½¹ÍÐÉ¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ±½…Ñ¥½¹AÉ½Ù¥‘•È€ô¹•Ü=Á•¹MÑÉ••Ñ5…Á1½…Ñ¥½¹AÉ½Ù¥‘•È¡ì(€€€‰…Í•UÉ°è½¹™¥œ¹I%}9=5%9Q%5}	M}UI0°(€€€ÕÍ•É•¹Ðè!==5I¥‘”€ ‘í½¹™¥œ¹]	}=I%%9ô¥€°(€€€É•‘¥Ì°(€ô¤ì(€½¹ÍÐÉ¥‘•M•ÉÙ¥”€ô¹•ÜI¥‘•M•ÉÙ¥” (€€€É¥‘•=™™•ÉI•Á½Í¥Ñ½Éä°(€€€É¥‘•I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€É¥‘•=™™•ÉI•Á½Í¥Ñ½Éä°(€€€É¥‘•=™™•ÉI•Á½Í¥Ñ½Éä°(€€€É¥‘•I•™•É•¹•I•…‘•È°(€€€É¥‘•I•™•É•¹•I•…‘•È°(€€€É¥‘•I•™•É•¹•I•…‘•È°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€€É¥‘•Y•¡¥±•A¡½Ñ½I•Á½Í¥Ñ½Éä°(€€€ÍÑ½É…”°(€€€…ÁÁÉ½Ù•‘A¥Ñ¡I•…‘•È°(€€€±½…Ñ¥½¹AÉ½Ù¥‘•È°(€€€É¥‘•I•™•É•¹•I•…‘•È°(€€¤ì(€½¹ÍÐÉ¥‘•¥É•Ñ¥½¹ÍM•ÉÙ¥”€ô¹•ÜI¥‘•¥É•Ñ¥½¹ÍM•ÉÙ¥”¡É¥‘•M•ÉÙ¥”°‘É¥Ù¥¹I½ÕÑ¥¹AÉ½Ù¥‘•È¤ì(€½¹ÍÐÉ¥‘•5••Ñ¥¹A½¥¹Ñ¥É•Ñ¥½¹ÍM•ÉÙ¥”€ô¹•ÜI¥‘•5••Ñ¥¹A½¥¹Ñ¥É•Ñ¥½¹ÍM•ÉÙ¥” (€€€É¥‘•M•ÉÙ¥”°(€€€‘É¥Ù¥¹I½ÕÑ¥¹AÉ½Ù¥‘•È°(€€¤ì(€½¹ÍÐÉ¥‘•A±…¹¹•‘I½ÕÑ•M•ÉÙ¥”€ô¹•ÜI¥‘•A±…¹¹•‘I½ÕÑ•M•ÉÙ¥”¡É¥‘•M•ÉÙ¥”°‘É¥Ù¥¹I½ÕÑ¥¹AÉ½Ù¥‘•È¤ì(€½¹ÍÐÉ¥‘•É¥Ù•ÉAÉ½™¥±•M•ÉÙ¥”€ô¹•ÜI¥‘•É¥Ù•ÉAÉ½™¥±•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…I¥‘•É¥Ù•ÉAÉ½™¥±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”°¹•ÜAÉ¥Íµ…Õ‘¥Ñ]É¥Ñ•È¡‘…Ñ…‰…Í”¤¤°(€€€ÍÑ½É…”°(€€€µ•‘¥…MÑ½É…•M½Á”€üü¹Õ±°°(€€€ì(€€€€€™½ÉAÕ‰±¥UÍ•É¹…µ”è€¡ÕÍ•É¹…µ”¤€ôøÁÕ‰±¥É¥Ù•ÉY•¡¥±•Y¥Í¥‰¥±¥ÑåI•…‘•È¹™½ÉUÍ•É¹…µ”¡ÕÍ•É¹…µ”¤°(€€€ô°(€€€ì(€€€€€½Áäè…Íå¹Œ€¡‘É¥Ù•ÉUÍ•É%°½™™•É%°Á¡½Ñ¼¤€ôøì(€€€€€€€…Ý…¥ÐÉ¥‘•M•ÉÙ¥”¹É•Á±…•=™™•ÉY•¡¥±•A¡½Ñ¼¡‘É¥Ù•ÉUÍ•É%°½™™•É%°ì(€€€€€€€€€½¹Ñ•¹ÑQåÁ”èÁ¡½Ñ¼¹½¹Ñ•¹ÑQåÁ”°(€€€€€€€€€‰½‘äèÁ¡½Ñ¼¹‰½‘ä°(€€€€€€€ô¤ì(€€€€€ô°(€€€ô°(€€€Á±…Ñ™½Éµ‘µ¥¹M•ÉÙ¥”°(€€¤ì(€½¹ÍÐÉ¥‘•É¥Ù•É…É‘M•ÉÙ¥”€ô¹•ÜI¥‘•É¥Ù•É…É‘M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…I¥‘•É¥Ù•É…É‘I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”°¹•ÜAÉ¥Íµ…Õ‘¥Ñ]É¥Ñ•È¡‘…Ñ…‰…Í”¤¤°(€€€É¥‘•É¥Ù•ÉAÉ½™¥±•M•ÉÙ¥”°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€€Á±…Ñ™½Éµ‘µ¥¹M•ÉÙ¥”°(€€¤ì(€½¹ÍÐÉ¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…I¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÉ¥‘•A¥­ÕÁ¥É•Ñ¥½¹ÍM•ÉÙ¥”€ô¹•ÜI¥‘•A¥­ÕÁ¥É•Ñ¥½¹ÍM•ÉÙ¥” (€€€É¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•I•Á½Í¥Ñ½Éä°(€€€‘É¥Ù¥¹I½ÕÑ¥¹AÉ½Ù¥‘•È°(€€¤ì(€½¹ÍÐÉ¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•M•ÉÙ¥”€ô¹•ÜI¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•M•ÉÙ¥” (€€€É¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•I•Á½Í¥Ñ½Éä°(€€€É¥‘•I•ÅÕ•ÍÑI•Á½Í¥Ñ½Éä°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€¤ì(€½¹ÍÐÉ¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹M•ÉÙ¥”€ô¹•ÜI¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹M•ÉÙ¥” (€€€É¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€É¥‘•I•™•É•¹•I•…‘•È°(€€€ÕÍ•ÉAÉ•Í•¹Ñ…Ñ¥½¹I•…‘•È°(€€¤ì(€½¹ÍÐÝ¡¥ÍÑ±•I•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…]¡¥ÍÑ±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐÝ¡¥ÍÑ±•MÑ½É”€ô¹•ÜI•‘¥Í]¡¥ÍÑ±•MÑ½É”¡É•‘¥Ì¤ì(€½¹ÍÐÝ¡¥ÍÑ±•	½…É€ô¹•Ü]¡¥ÍÑ±•	½…É‘M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…]¡¥ÍÑ±•	½…É‘I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”°ì(€€€€€½µµÕ¹¥Ñ¥•Ìè½µµÕ¹¥ÑåI•Á½Í¥Ñ½Éä°(€€€€€…Ñ¡±•Ñ•Ìè…Ñ¡±•Ñ•ÍI•Á½Í¥Ñ½Éä°(€€€€€•Ù•¹ÑÌè•Ù•¹ÑI•Á½Í¥Ñ½Éä°(€€€€€ÕÍ•ÉÌè…¹½¹¥…±UÍ•ÉI•…‘•È°(€€€€€¹½Ñ¥™¥…Ñ¥½¹ÌèÕÍ•É9½Ñ¥™¥…Ñ¥½¹I•Á½Í¥Ñ½Éä°(€€€€€…µ•ÉÌè¹•ÜAÉ¥Íµ……µ•É]¡¥ÍÑ±•	½…É‘I•…‘•È¡‘…Ñ…‰…Í”¤°(€€€€€É¥‘•Ìè¹•ÜAÉ¥Íµ…I¥‘•]¡¥ÍÑ±•	½…É‘I•…‘•È¡‘…Ñ…‰…Í”¤°(€€€ô¤°(€€€Ý¡¥ÍÑ±•MÑ½É”°(€€€É•…Ñ•]¡¥ÍÑ±•	½…É‘ÕÉÍ½È¡½¹™¥œ¹Q1I5}	=Q}Q=-8¤°(€€¤ì(€½¹ÍÐÝ¡¥ÍÑ±•M•ÉÙ¥”€ô¹•Ü]¡¥ÍÑ±•M•ÉÙ¥” (€€€Ý¡¥ÍÑ±•I•Á½Í¥Ñ½Éä°(€€€Ý¡¥ÍÑ±•MÑ½É”°(€€€½µµÕ¹¥ÑåM•ÉÙ¥”°(€€€•Ù•¹ÑM•ÉÙ¥”°(€€€…µ•ÉM•ÉÙ¥”°(€€€…¹½¹¥…±UÍ•ÉI•…‘•È°(€€€…Ñ¡±•Ñ•ÍM•ÉÙ¥”°(€€€É¥‘•M•ÉÙ¥”°(€€€Ý¡¥ÍÑ±•	½…É°(€€€É•…Ñ•I¥‘•±¥¥‰¥±¥Ñä¡‘…Ñ…‰…Í”¤°(€€€É•ÅÕ•ÍÑ•Ù¥•Q¥µ•i½¹”°(€€€É•…Ñ•Q•…µI½½µ]¡¥ÍÑ±••ÍÌ¡Ñ•…µ¥Í¥Á±¥¹•M•ÉÙ¥”¤°(€€¤ì(€½¹ÍÐÑ•…µ…µ•5…Ñ¡]¡¥ÍÑ±•M•ÉÙ¥”€ô¹•ÜQ•…µ…µ•5…Ñ¡]¡¥ÍÑ±•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•5…Ñ¡]¡¥ÍÑ±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ì(€€€€€¥ÍM¥‘•5…¹…•Èè€¡ÕÍ•É%°Ñ•…µ%¤€ôø(€€€€€€€Ñ•…µM•ÉÙ¥”¹É•ÅÕ¥É•…Á…‰¥±¥Ñä¡ÕÍ•É%°Ñ•…µ%°€‰59}1%9U@ˆ¤¹Ñ¡•¸ (€€€€€€€€€€ ¤€ôøÑÉÕ”°(€€€€€€€€€€ ¤€ôø™…±Í”°(€€€€€€€€¤°(€€€ô°(€€€Ý¡¥ÍÑ±•M•ÉÙ¥”°(€€¤ì(€½¹ÍÐÑ•…µ…µ•M¡•‘Õ±•M•ÉÙ¥”€ô¹•ÜQ•…µ…µ•M¡•‘Õ±•M•ÉÙ¥” (€€€¹•ÜAÉ¥Íµ…Q•…µ…µ•M¡•‘Õ±•I•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤°(€€€ì(€€€€€…¹Y¥•ÝQ•…´è€¡ÕÍ•É%°Ñ•…µ%¤€ôøÑ•…µM•ÉÙ¥”¹…¹Y¥•ÝQ•…´¡ÕÍ•É%°Ñ•…µ%¤°(€€€€€É•ÅÕ¥É•5…¹…•M¡•‘Õ±”è€¡ÕÍ•É%°Ñ•…µ%¤€ôø(€€€€€€€Ñ•…µM•ÉÙ¥”¹É•ÅÕ¥É•…Á…‰¥±¥Ñä¡ÕÍ•É%°Ñ•…µ%°€‰59}Q5}Y9QLˆ¤°(€€€ô°(€€€€ ¤€ôø¹•Ü…Ñ” ¤°(€€€€¡…µ•%¤€ôø(€€€€€Ñ•…µ…µ•5…Ñ¡]¡¥ÍÑ±•M•ÉÙ¥”¹É•Ñ…¥¹™Ñ•ÉM¡•‘Õ±•¡…¹”¡…µ•%¤¹…Ñ  ¡•ÉÉ½ÈèÕ¹­¹½Ý¸¤€ôøì(€€€€€€€½¹Í½±”¹•ÉÉ½È (€€€€€€€€€€‰5…Ñ ]¡¥ÍÑ±”É•Ñ•¹Ñ¥½¸•áÑ•¹Í¥½¸™…¥±•ˆ°(€€€€€€€€€•ÉÉ½È¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÉ½È¹¹…µ”€è€‰•ÉÉ½Èˆ°(€€€€€€€€¤ì(€€€€€ô¤°(€€¤ì(€½¹ÍÐ‘¥Í½Ù•ÉåI•Á½Í¥Ñ½Éä€ô¹•ÜAÉ¥Íµ…¥Í½Ù•ÉåI•Á½Í¥Ñ½Éä¡‘…Ñ…‰…Í”¤ì(€½¹ÍÐ‘¥Í½Ù•ÉåM•ÉÙ¥”€ô¹•Ü¥Í½Ù•ÉåM•ÉÙ¥”¡‘¥Í½Ù•ÉåI•Á½Í¥Ñ½Éä¤ì((€É•ÑÕÉ¸ì(€€€•Ù•¹ÑM¡…É•M•ÉÙ¥”°(€€€‘…Ñ…‰…Í”°(€€€É•‘¥Ì°(€€€…Á¥I…Ñ•1¥µ¥Ñ•È°(€€€É•…‘¥¹•ÍÍM•ÉÙ¥”°(€€€¥‘•¹Ñ¥ÑåM•ÉÙ¥”°(€€€…Ù…Ñ…ÉM•ÉÙ¥”°(€€€Á…ÍÍÝ½É‘I•½Ù•ÉåM•ÉÙ¥”°(€€€¥‘•¹Ñ¥Ñå‘µ¥¹M•ÉÙ¥”°(€€€Á±…Ñ™½Éµ‘µ¥¹M•ÉÙ¥”°(€€€Á…•	…¹¹•ÉM•ÉÙ¥”°(€€€Á±…•M•ÉÙ¥”°(€€€Á±…•5•‘¥…M•ÉÙ¥”°(€€€…ÁÁÉ½Ù•‘A¥Ñ¡I•…‘•È°(€€€Á¥Ñ¡MÕ•ÍÑ¥½¹M•ÉÙ¥”°(€€€Á¥Ñ¡=Ý¹•ÉM•ÉÙ¥”°(€€€Á¥Ñ¡=Ý¹•ÉAÉ½™¥±•M•ÉÙ¥”°(€€€Á¥Ñ¡I•Í½ÕÉ•M•ÉÙ¥”°(€€€Á¥Ñ¡M¡•‘Õ±•M•ÉÙ¥”°(€€€Á¥Ñ¡I…Ñ•M•ÉÙ¥”°(€€€Á¥Ñ¡M•…É¡M•ÉÙ¥”°(€€€Á±…•¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€•…ÉUÁ¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€Á¥Ñ¡¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€É¥‘•¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€É¥‘•A¥­ÕÁ¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€É¥‘•5••Ñ¥¹A½¥¹Ñ¥É•Ñ¥½¹ÍM•ÉÙ¥”°(€€€É¥‘•A±…¹¹•‘I½ÕÑ•M•ÉÙ¥”°(€€€Á¥Ñ¡	½½­¥¹M•ÉÙ¥”°(€€€Á¥Ñ¡	½½­¥¹M¡…É•M•ÉÙ¥”°(€€€Á¥Ñ¡M¡…É•Q…É•ÑM•ÉÙ¥”°(€€€Á¥Ñ¡…±•¹‘…ÉM•ÉÙ¥”°(€€€Á¥Ñ¡Ù…¥±…‰¥±¥Ñå]…Ñ¡M•ÉÙ¥”°(€€€Á¥Ñ¡5½‘•É…Ñ¥½¹M•ÉÙ¥”°(€€€•…ÉUÁM•ÉÙ¥”°(€€€•…ÉUÁAÉ½‘ÕÑM•ÉÙ¥”°(€€€•…ÉUÁAÉ½‘ÕÑ5•‘¥…M•ÉÙ¥”°(€€€•…ÉUÁM•ÑÑ¥¹ÍM•ÉÙ¥”°(€€€½µµÕ¹¥ÑåM•ÉÙ¥”°(€€€½µµÕ¹¥Ñå%‘•¹Ñ¥Ñå5•‘¥…M•ÉÙ¥”°(€€€…Ñ¡±•Ñ•ÍM•ÉÙ¥”°(€€€…Ñ¡±•Ñ•Í!•É½M•ÉÙ¥”°(€€€…Ñ¡±•Ñ•Í%‘•¹Ñ¥Ñå5•‘¥…M•ÉÙ¥”°(€€€…Ñ¡±•Ñ•Í…±•¹‘…ÉM•ÉÙ¥”°(€€€…Ñ¡±•Ñ•ÍA¡½Ñ½M•ÉÙ¥”°(€€€Ñ•…µM•ÉÙ¥”°(€€€Ñ•…µ%‘•¹Ñ¥Ñå5•‘¥…M•ÉÙ¥”°(€€€Ñ•…µ…µ•Q…Ñ¥ÍM•ÉÙ¥”°(€€€Ñ•…µ…µ•5…Ñ¡]¡¥ÍÑ±•M•ÉÙ¥”°(€€€Ñ•…µ…µ•M¡•‘Õ±•M•ÉÙ¥”°(€€€Ñ•…µ¥Í¥Á±¥¹•M•ÉÙ¥”°(€€€Ñ•…µ…µ•MÅÕ…‘M•ÉÙ¥”°(€€€Ñ•…µ…µ•Õ•ÍÑM•ÉÙ¥”°(€€€Ñ•…µ)½¥¹I•ÅÕ•ÍÑM•ÉÙ¥”°(€€€Ñ•…µ…µ•1¥™•å±•M•ÉÙ¥”°(€€€Ñ•…µ…µ•¡•­%¹M•ÉÙ¥”°(€€€Ñ•…µ…µ•1¥ÍÑM•ÉÙ¥”°(€€€•Ù•¹ÑM•ÉÙ¥”°(€€€Ý…Ñ¡Õ±ÑÕÉ…±A½ÍÑ•ÉM•ÉÙ¥”°(€€€Ý…Ñ¡5…Ñ¡1½½M•ÉÙ¥”°(€€€…µ•ÉM•ÉÙ¥”°(€€€…µ•É5…Ñ¡M•ÉÙ¥”°(€€€Ñ½ÕÉ¹…µ•¹ÑM•ÉÙ¥”°(€€€É•™•É••	½…É‘M•ÉÙ¥”°(€€€…É•¹…¹É½±±µ•¹ÑM•ÉÙ¥”°(€€€…É•¹…¡…±±•¹•M•ÉÙ¥”°(€€€Á±…åM•ÉÙ¥”°(€€€É•ÅÕ•ÍÑM•ÉÙ¥”°(€€€É•ÅÕ•ÍÑ5•‘¥…M•ÉÙ¥”°(€€€‘½¹…Ñ¥½¹M•ÉÙ¥”°(€€€‘½¹…Ñ¥½¹5•‘¥…M•ÉÙ¥”°(€€€™Õ¹‘É…¥Í¥¹M•ÉÙ¥”°(€€€™Õ¹‘É…¥Í¥¹5•‘¥…M•ÉÙ¥”°(€€€¡•±ÁQ…á½¹½µåM•ÉÙ¥”°(€€€±½…Ñ¥½¹AÉ½Ù¥‘•È°(€€€É¥‘•M•ÉÙ¥”°(€€€É¥‘•É¥Ù•ÉAÉ½™¥±•M•ÉÙ¥”°(€€€É¥‘•É¥Ù•É…É‘M•ÉÙ¥”°(€€€É¥‘•I•ÅÕ•ÍÑI•ÍÁ½¹Í•M•ÉÙ¥”°(€€€É¥‘•½µµÕ¹¥Ñå%¹Ñ•É…Ñ¥½¹M•ÉÙ¥”°(€€€ÕÍ•É9½Ñ¥™¥…Ñ¥½¹M•ÉÙ¥”°(€€€¹½Ñ¥™¥…Ñ¥½¹•±¥Ù•ÉåI•Á½Í¥Ñ½Éäè¹•ÜAÉ¥Íµ…9½Ñ¥™¥…Ñ¥½¹•±¥Ù•ÉåI•Á½Í¥Ñ½Éä (€€€€€‘…Ñ…‰…Í”°(€€€€€¹•ÜAÉ¥Íµ…Õ‘¥Ñ]É¥Ñ•È¡‘…Ñ…‰…Í”¤°(€€€€¤°(€€€Ý¡¥ÍÑ±•M•ÉÙ¥”°(€€€‘¥Í½Ù•ÉåM•ÉÙ¥”°(€ôì)ô()•áÁ½ÉÐÑåÁ”ÁÁ½¹Ñ…¥¹•È€ôI•ÑÕÉ¹QåÁ”ñÑåÁ•½˜É•…Ñ•½¹Ñ…¥¹•Èøì
+import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
+import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
+import { PitchOwnerProfileService } from "../modules/pitch/application/pitch-owner-profile.service.js";
+import { createRideEligibility } from "@hooma/database";
+import { createTeamRoomWhistleAccess } from "../modules/teams/http/team-room-whistle.access.js";
+import { requestDeviceTimeZone } from "../http/time/device-timezone.js";
+import { MediaProcessingAthletesPhotoOptimizer } from "../modules/athletes/infrastructure/media-processing-athletes-photo-optimizer.js";
+import { MediaProcessingAthletesCalendarMediaProcessor } from "../modules/athletes/infrastructure/media-processing-athletes-calendar-media-processor.js";
+import type { ApiConfig } from "@hooma/config";
+import { getDatabaseClient } from "@hooma/database";
+import {
+  S3ObjectStorage,
+  type ObjectStorage,
+  type ObjectStorageReadinessProbe,
+} from "@hooma/storage";
+import { RedisClient } from "../infrastructure/redis/redis-client.js";
+import { RedisApiRateLimiter } from "../http/rate-limit/redis-api-rate-limiter.js";
+import { IdentityAdminService } from "../modules/identity/application/identity-admin.service.js";
+import { IdentityService } from "../modules/identity/application/identity.service.js";
+import { AvatarService } from "../modules/identity/application/avatar.service.js";
+import { PrismaAvatarRepository } from "../modules/identity/infrastructure/prisma-avatar.repository.js";
+import { PasswordRecoveryService } from "../modules/identity/application/password-recovery.service.js";
+import { PrismaIdentityAdminRepository } from "../modules/identity/infrastructure/prisma-identity-admin.repository.js";
+import { PrismaIdentityRepository } from "../modules/identity/infrastructure/prisma-identity.repository.js";
+import { PrismaPasswordRecoveryRepository } from "../modules/identity/infrastructure/prisma-password-recovery.repository.js";
+import { PrismaCanonicalUserReader } from "../modules/identity/infrastructure/prisma-canonical-user.reader.js";
+import { PrismaUserPresentationReader } from "../modules/identity/infrastructure/prisma-user-presentation.reader.js";
+import { PrismaUserLastSeenReader } from "../modules/identity/infrastructure/prisma-user-last-seen.reader.js";
+import { PrismaWebSessionActivity } from "../modules/identity/infrastructure/prisma-web-session-activity.js";
+import { PrismaPlatformAdminRepository } from "../modules/platform-admin/infrastructure/prisma-platform-admin.repository.js";
+import { PlatformAdminService } from "../modules/platform-admin/application/platform-admin.service.js";
+import { PageBannerService } from "../modules/page-banner/application/page-banner.service.js";
+import { PrismaPageBannerRepository } from "../modules/page-banner/infrastructure/prisma-page-banner.repository.js";
+import { PlaceMediaService } from "../modules/places/application/place-media.service.js";
+import { PlaceService } from "../modules/places/application/place.service.js";
+import { HttpExternalPlaceImageResolver } from "../modules/places/infrastructure/http-external-place-image-resolver.js";
+import { pitchPlaceReservationGuard } from "../modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
+import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-place.repository.js";
+import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
+import { ApprovedPitchReader } from "../modules/pitch/application/approved-pitch.reader.js";
+import { PitchOwnerService } from "../modules/pitch/application/pitch-owner.service.js";
+import { PitchResourceService } from "../modules/pitch/application/pitch-resource.service.js";
+import { PitchModerationService } from "../modules/pitch/application/pitch-moderation.service.js";
+import { PitchSuggestionService } from "../modules/pitch/application/pitch-suggestion.service.js";
+import { PrismaPitchRepository } from "../modules/pitch/infrastructure/prisma-pitch.repository.js";
+import { PrismaPitchResourceRepository } from "../modules/pitch/infrastructure/prisma-pitch-resource.repository.js";
+import { PitchScheduleService } from "../modules/pitch/application/pitch-schedule.service.js";
+import { PrismaPitchScheduleRepository } from "../modules/pitch/infrastructure/prisma-pitch-schedule.repository.js";
+import { PitchRateService } from "../modules/pitch/application/pitch-rate.service.js";
+import { PrismaPitchRateRepository } from "../modules/pitch/infrastructure/prisma-pitch-rate.repository.js";
+import { PrismaEventPitchLinkReader } from "../modules/events/infrastructure/prisma-event-pitch-link.reader.js";
+import { PrismaPitchBookingRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PitchSearchService } from "../modules/pitch/application/pitch-search.service.js";
+import { GearUpDirectionsService } from "../modules/gear-up/application/gear-up-directions.service.js";
+import { PlaceDirectionsService } from "../modules/places/application/place-directions.service.js";
+import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
+import { createOsrmGatewayClient } from "../modules/routing/infrastructure/osrm/osrm-gateway-client.js";
+import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
+import { PitchBookingShareService } from "../modules/pitch/application/pitch-booking-share.service.js";
+import { PrismaPitchBookingShareRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-share.repository.js";
+import { PitchCalendarService } from "../modules/pitch/application/pitch-calendar.service.js";
+import { PrismaPitchCalendarRepository } from "../modules/pitch/infrastructure/prisma-pitch-calendar.repository.js";
+import { PrismaPitchSearchRepository } from "../modules/pitch/infrastructure/prisma-pitch-search.repository.js";
+import { PitchAvailabilityWatchService } from "../modules/pitch/application/pitch-availability-watch.service.js";
+import { PrismaPitchAvailabilityWatchRepository } from "../modules/pitch/infrastructure/prisma-pitch-availability-watch.repository.js";
+import { CommunityIdentityMediaService } from "../modules/communities/application/community-identity-media.service.js";
+import { CommunityIdentityImageProcessor } from "../modules/communities/infrastructure/community-identity-image-processor.js";
+import { CommunityService } from "../modules/communities/application/community.service.js";
+import { PrismaCommunityRepository } from "../modules/communities/infrastructure/prisma-community.repository.js";
+import { AthletesCalendarService } from "../modules/athletes/application/athletes-calendar.service.js";
+import { AthletesHeroService } from "../modules/athletes/application/athletes-hero.service.js";
+import { AthletesPhotoService } from "../modules/athletes/application/athletes-photo.service.js";
+import { AthletesIdentityMediaService } from "../modules/athletes/application/athletes-identity-media.service.js";
+import { AthletesIdentityImageProcessor } from "../modules/athletes/infrastructure/athletes-identity-image-processor.js";
+import { PrismaAthletesIdentityMediaRepository } from "../modules/athletes/infrastructure/prisma-athletes-identity-media.repository.js";
+import { AthletesService } from "../modules/athletes/application/athletes.service.js";
+import { PrismaAthletesCalendarRepository } from "../modules/athletes/infrastructure/prisma-athletes-calendar.repository.js";
+import { PrismaAthletesPhotoRepository } from "../modules/athletes/infrastructure/prisma-athletes-photo.repository.js";
+import { PrismaAthletesRepository } from "../modules/athletes/infrastructure/prisma-athletes.repository.js";
+import { TeamGameTacticsService } from "../modules/teams/application/team-game-tactics.service.js";
+import { TeamGameListService } from "../modules/teams/application/team-game-list.service.js";
+import { PrismaTeamGameListRepository } from "../modules/teams/infrastructure/prisma-team-game-list.repository.js";
+import { TeamGameCheckInService } from "../modules/teams/application/team-game-check-in.service.js";
+import { PrismaTeamGameCheckInRepository } from "../modules/teams/infrastructure/prisma-team-game-check-in.repository.js";
+import { TeamGameSquadService } from "../modules/teams/application/team-game-squad.service.js";
+import { PrismaTeamGameSquadRepository } from "../modules/teams/infrastructure/prisma-team-game-squad.repository.js";
+import { TeamGameLifecycleService } from "../modules/teams/application/team-game-lifecycle.service.js";
+import { PrismaTeamGameLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
+import { TeamGameGuestService } from "../modules/teams/application/team-game-guest.service.js";
+import { PrismaTeamGameGuestRepository } from "../modules/teams/infrastructure/prisma-team-game-guest.repository.js";
+import { TeamJoinRequestService } from "../modules/teams/application/team-join-request.service.js";
+import { PrismaTeamJoinRequestRepository } from "../modules/teams/infrastructure/prisma-team-join-request.repository.js";
+import { TeamDisciplineService } from "../modules/teams/application/team-discipline.service.js";
+import { PrismaTeamDisciplineRepository } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
+import { TeamGameScheduleService } from "../modules/teams/application/team-game-schedule.service.js";
+import { PrismaTeamGameScheduleRepository } from "../modules/teams/infrastructure/prisma-team-game-schedule.repository.js";
+import { TeamGameMatchWhistleService } from "../modules/teams/application/team-game-match-whistle.service.js";
+import { PrismaTeamGameMatchWhistleRepository } from "../modules/teams/infrastructure/prisma-team-game-match-whistle.repository.js";
+import { PrismaTeamGameTacticsRepository } from "../modules/teams/infrastructure/prisma-team-game-tactics.repository.js";
+import { TeamService } from "../modules/teams/application/team.service.js";
+import { TeamIdentityMediaService } from "../modules/teams/application/team-identity-media.service.js";
+import { TeamIdentityImageProcessor } from "../modules/teams/infrastructure/team-identity-image-processor.js";
+import { PrismaTeamIdentityMediaRepository } from "../modules/teams/infrastructure/prisma-team-identity-media.repository.js";
+import { PrismaTeamLifecycleRepository } from "../modules/teams/infrastructure/prisma-team-lifecycle.repository.js";
+import { TeamChallengeReadinessService } from "../modules/teams/application/team-challenge-readiness.service.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { PrismaTeamChallengeReadinessRepository } from "../modules/teams/infrastructure/prisma-team-challenge-readiness.repository.js";
+import { PrismaTeamRepository } from "../modules/teams/infrastructure/prisma-team.repository.js";
+import { publicTeamWhere } from "../modules/teams/infrastructure/public-team-visibility.js";
+import { PitchBookingPlayReader } from "../modules/pitch/application/pitch-booking-play.reader.js";
+import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructure/prisma-pitch-booking-play.repository.js";
+import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
+import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
+import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
+import { EventShareService } from "../modules/events/application/event-share.service.js";
+import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
+import { EventService } from "../modules/events/application/event.service.js";
+import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
+import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
+import { PrismaWatchCulturalPosterRepository } from "../modules/events/infrastructure/prisma-watch-cultural-poster.repository.js";
+import { WatchMatchLogoService } from "../modules/events/application/watch-match-logo.service.js";
+import { PrismaWatchMatchLogoRepository } from "../modules/events/infrastructure/prisma-watch-match-logo.repository.js";
+import { PrismaAuditWriter } from "../modules/audit/infrastructure/prisma-audit-writer.js";
+import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-reader.js";
+import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
+import { GamerService } from "../modules/gamers/application/gamer.service.js";
+import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
+import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
+import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
+import {
+  tournamentOfficialResultWriter,
+  tournamentRefereeFixturePort,
+  fixtureOfficiationGuard,
+} from "./referee-board-ports.js";
+import { tournamentTeamsPort } from "./tournament-teams.js";
+import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
+import { PrismaGamerChallengeRepository } from "../modules/gamers/infrastructure/prisma-gamer-challenge.repository.js";
+import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructure/prisma-gamer-eligibility.repository.js";
+import { PrismaGamerGameRepository } from "../modules/gamers/infrastructure/prisma-gamer-game.repository.js";
+import { PrismaGamerMatchRepository } from "../modules/gamers/infrastructure/prisma-gamer-match.repository.js";
+import { PrismaGamerProfileRepository } from "../modules/gamers/infrastructure/prisma-gamer-profile.repository.js";
+import { ArenaEnrollmentService } from "../modules/arena/application/arena-enrollment.service.js";
+import { PrismaArenaEnrollmentRepository } from "../modules/arena/infrastructure/prisma-arena-enrollment.repository.js";
+import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
+import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
+import { PrismaArenaChallengeIdentityReader } from "../modules/identity/infrastructure/prisma-arena-challenge-identity.reader.js";
+import { PlayService } from "../modules/play/application/play.service.js";
+import { PrismaPlayPlayerListingRepository } from "../modules/play/infrastructure/prisma-play.repository.js";
+import { RequestMediaService } from "../modules/requests/application/request-media.service.js";
+import { RequestService } from "../modules/requests/application/request.service.js";
+import { PrismaRequestImageRepository } from "../modules/requests/infrastructure/prisma-request-image.repository.js";
+import { PrismaRequestRepository } from "../modules/requests/infrastructure/prisma-request.repository.js";
+import { MediaProcessingRequestImageProcessor } from "../modules/requests/infrastructure/media-processing-request-image-processor.js";
+import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-taxonomy.service.js";
+import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
+import { RideCommunityInteractionService } from "../modules/rides/application/ride-community-interaction.service.js";
+import { RideRequestResponseService } from "../modules/rides/application/ride-request-response.service.js";
+import { RideDirectionsService } from "../modules/rides/application/ride-directions.service.js";
+import { RideMeetingPointDirectionsService } from "../modules/rides/application/ride-meeting-point-directions.service.js";
+import { RidePlannedRouteService } from "../modules/rides/application/ride-planned-route.service.js";
+import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
+import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
+import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
+import {
+  PrismaRideOfferRepository,
+  PrismaRideRequestRepository,
+} from "../modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
+import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
+import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
+import { PrismaRideDriverProfileRepository } from "../modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+import { RideDriverCardService } from "../modules/rides/application/ride-driver-card.service.js";
+import { PrismaRideDriverCardRepository } from "../modules/rides/infrastructure/prisma-ride-driver-card.repository.js";
+import { PrismaPublicDriverVehicleVisibilityReader } from "../modules/identity/infrastructure/prisma-public-driver-vehicle-visibility.reader.js";
+import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
+import { WhistleService } from "../modules/whistle/application/whistle.service.js";
+import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
+import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
+import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
+import { PrismaGamerWhistleBoardReader } from "../modules/gamers/infrastructure/prisma-gamer-whistle-board.reader.js";
+import { PrismaRideWhistleBoardReader } from "../modules/rides/infrastructure/prisma-ride-whistle-board.reader.js";
+import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
+import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
+import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
+import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
+import { PrismaUserNotificationRepository } from "../modules/notifications/infrastructure/prisma-user-notification.repository.js";
+import { DiscoveryService } from "../modules/discovery/application/discovery.service.js";
+import { PrismaDiscoveryRepository } from "../modules/discovery/infrastructure/prisma-discovery.repository.js";
+import { ReadinessService } from "../modules/system/application/readiness.service.js";
+import { PrismaReadinessProbe } from "../modules/system/infrastructure/prisma-readiness.probe.js";
+import { RedisReadinessProbe } from "../modules/system/infrastructure/redis-readiness.probe.js";
+import { GearUpService } from "../modules/gear-up/application/gear-up.service.js";
+import { GearUpProductService } from "../modules/gear-up/application/gear-up-product.service.js";
+import { GearUpProductMediaService } from "../modules/gear-up/application/gear-up-product-media.service.js";
+import { GearUpSettingsService } from "../modules/gear-up/application/gear-up-settings.service.js";
+import { PrismaGearUpRepository } from "../modules/gear-up/infrastructure/prisma-gear-up.repository.js";
+import { PrismaGearUpProductRepository } from "../modules/gear-up/infrastructure/prisma-gear-up-product.repository.js";
+import { PrismaGearUpProductMediaRepository } from "../modules/gear-up/infrastructure/prisma-gear-up-product-media.repository.js";
+import { MediaProcessingGearUpProductImageProcessor } from "../modules/gear-up/infrastructure/media-processing-gear-up-product-image-processor.js";
+import { DonationService } from "../modules/donations/application/donation.service.js";
+import { PrismaDonationRepository } from "../modules/donations/infrastructure/prisma-donation.repository.js";
+import { DonationMediaService } from "../modules/donations/application/donation-media.service.js";
+import { MediaProcessingDonationImageProcessor } from "../modules/donations/infrastructure/media-processing-donation-image-processor.js";
+import { FundraisingService } from "../modules/fundraising/application/fundraising.service.js";
+import { FundraisingMediaService } from "../modules/fundraising/application/fundraising-media.service.js";
+import { PrismaFundraiserRepository } from "../modules/fundraising/infrastructure/prisma-fundraising.repository.js";
+import { MediaProcessingFundraiserCoverProcessor } from "../modules/fundraising/infrastructure/media-processing-fundraiser-cover-processor.js";
+
+interface ContainerOverrides {
+  readonly objectStorage?: ObjectStorage | null;
+}
+
+function objectStorage(
+  config: ApiConfig,
+  overrides: ContainerOverrides = {},
+): ObjectStorage | null {
+  if ("objectStorage" in overrides) return overrides.objectStorage ?? null;
+  if (
+    !config.OBJECT_STORAGE_ENDPOINT ||
+    !config.OBJECT_STORAGE_REGION ||
+    !config.OBJECT_STORAGE_BUCKET ||
+    !config.OBJECT_STORAGE_ACCESS_KEY_ID ||
+    !config.OBJECT_STORAGE_SECRET_ACCESS_KEY
+  ) {
+    return null;
+  }
+  return new S3ObjectStorage({
+    endpoint: config.OBJECT_STORAGE_ENDPOINT,
+    region: config.OBJECT_STORAGE_REGION,
+    bucket: config.OBJECT_STORAGE_BUCKET,
+    accessKeyId: config.OBJECT_STORAGE_ACCESS_KEY_ID,
+    secretAccessKey: config.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+    urlStyle: config.OBJECT_STORAGE_URL_STYLE,
+  });
+}
+
+function objectStorageReadinessProbe(
+  storage: ObjectStorage | null,
+): ObjectStorageReadinessProbe | undefined {
+  if (storage && "check" in storage && typeof storage.check === "function") {
+    return storage as ObjectStorageReadinessProbe;
+  }
+  return undefined;
+}
+
+export function createContainer(config: ApiConfig, overrides: ContainerOverrides = {}) {
+  const database = getDatabaseClient();
+  const redis = new RedisClient(config.REDIS_URL ?? "redis://localhost:6379");
+  const apiRateLimiter = new RedisApiRateLimiter(redis, {
+    keyPrefix: "hooma:api-rate-limit:v1",
+    limit: config.API_RATE_LIMIT_MAX_REQUESTS,
+    windowSeconds: config.API_RATE_LIMIT_WINDOW_SECONDS,
+  });
+  const storage = objectStorage(config, overrides);
+  const mediaStorageScope = storage ? config.MEDIA_STORAGE_SCOPE : undefined;
+  if (storage && !mediaStorageScope) {
+    throw new Error("MEDIA_STORAGE_SCOPE is required when object storage is configured");
+  }
+  const readinessService = new ReadinessService(
+    new PrismaReadinessProbe(database),
+    new RedisReadinessProbe(redis),
+    objectStorageReadinessProbe(storage),
+  );
+  const platformAdminRepository = new PrismaPlatformAdminRepository(
+    database,
+    new PrismaAuditWriter(database),
+    new PrismaAuditReader(database),
+  );
+  const platformAdminService = new PlatformAdminService(platformAdminRepository);
+  const pageBannerService = new PageBannerService(
+    new PrismaPageBannerRepository(database, new PrismaAuditWriter(database)),
+    platformAdminService,
+    storage,
+    mediaStorageScope ?? null,
+  );
+  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere());
+  const webSessionActivity = new PrismaWebSessionActivity(database);
+  const identityService = new IdentityService(
+    identityRepository,
+    config,
+    platformAdminService,
+    webSessionActivity,
+  );
+  const avatarService = new AvatarService(
+    new PrismaAvatarRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+  );
+  const canonicalUserReader = new PrismaCanonicalUserReader(database);
+  const userPresentationReader = new PrismaUserPresentationReader(database);
+  const userLastSeenReader = new PrismaUserLastSeenReader(database);
+  const userNotificationRepository = new PrismaUserNotificationRepository(database);
+  const userNotificationService = new UserNotificationService(userNotificationRepository);
+  const passwordRecoveryRepository = new PrismaPasswordRecoveryRepository(database);
+  const passwordRecoveryService = new PasswordRecoveryService(passwordRecoveryRepository, {
+    notify: ({ userId, createdAt, expiresAt }) =>
+      userNotificationService.notifyPasswordRecovery({
+        recipientUserId: userId,
+        createdAt,
+        expiresAt,
+      }),
+    requireActive: ({ userId, notificationId, now }) =>
+      userNotificationService.requireActivePasswordRecoveryNotification(
+        userId,
+        notificationId,
+        now,
+      ),
+    markRead: async (userId, notificationId) => {
+      await userNotificationService.markRead(userId, notificationId);
+    },
+  });
+  const identityAdminService = new IdentityAdminService(
+    new PrismaIdentityAdminRepository(database, new PrismaAuditWriter(database)),
+    platformAdminService,
+  );
+
+  const placeRepository = new PrismaPlaceRepository(
+    database,
+    new PrismaAuditWriter(database),
+    pitchPlaceReservationGuard,
+  );
+  const placeImageResolver = new HttpExternalPlaceImageResolver();
+  const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
+  const placeMediaService = new PlaceMediaService(
+    placeRepository,
+    platformAdminService,
+    placeImageResolver,
+    storage,
+    new MediaProcessingPlaceImageProcessor(),
+    mediaStorageScope ?? null,
+  );
+  const pitchRepository = new PrismaPitchRepository(database, new PrismaAuditWriter(database));
+  const approvedPitchReader = new ApprovedPitchReader(pitchRepository);
+  const pitchSuggestionService = new PitchSuggestionService(pitchRepository, placeImageResolver);
+  const pitchOwnerProfileService = new PitchOwnerProfileService(
+    new PrismaVerifiedOwnedPlacesReader(database),
+    new PrismaPublicPitchVisibilityReader(database),
+  );
+  const pitchOwnerService = new PitchOwnerService(
+    pitchRepository,
+    placeService,
+    platformAdminService,
+  );
+  const pitchResourceService = new PitchResourceService(
+    new PrismaPitchResourceRepository(database, new PrismaAuditWriter(database)),
+    placeService,
+    platformAdminService,
+  );
+  const pitchScheduleService = new PitchScheduleService(
+    new PrismaPitchScheduleRepository(database, new PrismaAuditWriter(database)),
+    placeService,
+    platformAdminService,
+  );
+  const pitchRateService = new PitchRateService(
+    new PrismaPitchRateRepository(database, new PrismaAuditWriter(database)),
+    placeService,
+    platformAdminService,
+  );
+  const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
+  // One local authenticated GM52 adapter is shared by the existing eligible directions
+  // consumers. Hosted routing remains disabled until separately approved.
+  const drivingRoutingProvider =
+    config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
+      ? createOsrmGatewayClient(config.HOOMA_OSRM_GATEWAY_URL, config.HOOMA_OSRM_TOKEN)
+      : undefined;
+  const placeDirectionsService = new PlaceDirectionsService(placeService, drivingRoutingProvider);
+  const pitchDirectionsService = new PitchDirectionsService(
+    approvedPitchReader,
+    drivingRoutingProvider,
+  );
+  // Events owns the Event.pitchBookingId link; Pitch reads it only through this narrow port.
+  const pitchPlayLinks = new PrismaEventPitchLinkReader(database);
+  const pitchBookingService = new PitchBookingService(
+    new PrismaPitchBookingRepository(database, new PrismaAuditWriter(database), pitchPlayLinks),
+  );
+  const pitchBookingShareService = new PitchBookingShareService(
+    new PrismaPitchBookingShareRepository(
+      database,
+      new PrismaAuditWriter(database),
+      pitchPlayLinks,
+    ),
+  );
+  const pitchCalendarService = new PitchCalendarService(
+    new PrismaPitchCalendarRepository(database),
+  );
+  const pitchAvailabilityWatchService = new PitchAvailabilityWatchService(
+    new PrismaPitchAvailabilityWatchRepository(database),
+  );
+  const pitchModerationService = new PitchModerationService(pitchRepository, platformAdminService);
+
+  const gearUpRepository = new PrismaGearUpRepository(database, new PrismaAuditWriter(database));
+  const gearUpProductRepository = new PrismaGearUpProductRepository(database);
+  const gearUpProductMediaRepository = new PrismaGearUpProductMediaRepository(database);
+  const gearUpService = new GearUpService(
+    gearUpRepository,
+    placeService,
+    platformAdminService,
+    placeImageResolver,
+  );
+  const gearUpDirectionsService = new GearUpDirectionsService(
+    gearUpService,
+    drivingRoutingProvider,
+  );
+  const gearUpProductService = new GearUpProductService(
+    gearUpProductRepository,
+    placeService,
+    platformAdminService,
+  );
+  const gearUpProductMediaService = new GearUpProductMediaService(
+    gearUpProductMediaRepository,
+    gearUpProductRepository,
+    placeService,
+    platformAdminService,
+    storage,
+    new MediaProcessingGearUpProductImageProcessor(),
+    mediaStorageScope ?? null,
+  );
+  const gearUpSettingsService = new GearUpSettingsService(
+    gearUpProductMediaRepository,
+    platformAdminService,
+  );
+
+  const communityRepository = new PrismaCommunityRepository(database);
+  const communityService = new CommunityService(communityRepository, platformAdminService);
+  const communityIdentityMediaService = new CommunityIdentityMediaService(
+    communityService,
+    communityRepository,
+    storage,
+    mediaStorageScope ?? null,
+    new CommunityIdentityImageProcessor(),
+  );
+  const athletesRepository = new PrismaAthletesRepository(database);
+  const athletesService = new AthletesService(athletesRepository, userLastSeenReader);
+  const athletesIdentityMediaService = new AthletesIdentityMediaService(
+    athletesService,
+    new PrismaAthletesIdentityMediaRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+    new AthletesIdentityImageProcessor(),
+  );
+  const athletesHeroService = new AthletesHeroService(storage);
+  const athletesCalendarRepository = new PrismaAthletesCalendarRepository(database);
+  const pitchShareTargetRepository = new PrismaPitchShareTargetRepository(database, pitchPlayLinks);
+  const athletesCalendarService = new AthletesCalendarService(
+    athletesService,
+    athletesCalendarRepository,
+    athletesCalendarRepository,
+    storage,
+    mediaStorageScope ?? null,
+    new MediaProcessingAthletesCalendarMediaProcessor(),
+    drivingRoutingProvider,
+    {
+      isReservationEntry: (entryId) => pitchShareTargetRepository.isPromotedEntry(entryId),
+    },
+  );
+  const athletesPhotoRepository = new PrismaAthletesPhotoRepository(database);
+  const athletesPhotoService = new AthletesPhotoService(
+    athletesService,
+    athletesPhotoRepository,
+    athletesPhotoRepository,
+    storage,
+    mediaStorageScope ?? null,
+    new MediaProcessingAthletesPhotoOptimizer(),
+  );
+  const teamRepository = new PrismaTeamRepository(database);
+  const teamLifecycleRepository = new PrismaTeamLifecycleRepository(database);
+  const teamService = new TeamService(
+    teamRepository,
+    communityService,
+    teamLifecycleRepository,
+    platformAdminService,
+    new PrismaTeamChallengeAcceptanceRepository(database),
+    new TeamChallengeReadinessService(new PrismaTeamChallengeReadinessRepository(database)),
+    approvedPitchReader,
+  );
+  const teamGameListService = new TeamGameListService(new PrismaTeamGameListRepository(database), {
+    canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+  });
+  const teamGameCheckInService = new TeamGameCheckInService(
+    new PrismaTeamGameCheckInRepository(database),
+    teamService,
+  );
+  const teamGameLineupAccess = {
+    canViewTeam: (userId: string, teamId: string) => teamService.canViewTeam(userId, teamId),
+    requireManageLineup: (userId: string, teamId: string) =>
+      teamService.requireCapability(userId, teamId, "MANAGE_LINEUP"),
+  };
+  const teamDisciplineService = new TeamDisciplineService(
+    new PrismaTeamDisciplineRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
+  );
+  const pitchShareTargetService = new PitchShareTargetService(
+    pitchShareTargetRepository,
+    createPitchShareTargetMembership({
+      communities: communityService,
+      athletes: athletesService,
+      teams: teamService,
+    }),
+    createPitchAthletesCalendar(athletesCalendarService),
+  );
+  const teamGameTacticsService = new TeamGameTacticsService(
+    new PrismaTeamGameTacticsRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamGameSquadService = new TeamGameSquadService(
+    new PrismaTeamGameSquadRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamGameGuestService = new TeamGameGuestService(
+    new PrismaTeamGameGuestRepository(database),
+    teamGameLineupAccess,
+  );
+  const teamJoinRequestService = new TeamJoinRequestService(
+    new PrismaTeamJoinRequestRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageRoster: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_ROSTER"),
+    },
+  );
+  const teamGameLifecycleService = new TeamGameLifecycleService(
+    new PrismaTeamGameLifecycleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
+    },
+  );
+  const teamIdentityMediaService = new TeamIdentityMediaService(
+    teamService,
+    new PrismaTeamIdentityMediaRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+    new TeamIdentityImageProcessor(),
+  );
+  const eventRepository = new PrismaEventRepository(database);
+  const eventService = new EventService(
+    eventRepository,
+    communityService,
+    placeService,
+    approvedPitchReader,
+    drivingRoutingProvider,
+    new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
+  );
+  const eventShareService = new EventShareService(
+    new PrismaEventShareRepository(database),
+    (userId, access) => eventService.canManageGame(userId, access),
+  );
+  const watchCulturalPosterService = new WatchCulturalPosterService(
+    eventService,
+    new PrismaWatchCulturalPosterRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+  );
+  const watchMatchLogoService = new WatchMatchLogoService(
+    eventService,
+    new PrismaWatchMatchLogoRepository(database),
+    storage,
+    mediaStorageScope ?? null,
+  );
+  const gamerGameRepository = new PrismaGamerGameRepository(database);
+  const gamerProfileRepository = new PrismaGamerProfileRepository(database);
+  const gamerChallengeRepository = new PrismaGamerChallengeRepository(database);
+  const gamerEligibilityRepository = new PrismaGamerEligibilityRepository(database);
+  const gamerMatchRepository = new PrismaGamerMatchRepository(
+    database,
+    new PrismaAuditWriter(database),
+  );
+  const gamerService = new GamerService(
+    gamerGameRepository,
+    gamerProfileRepository,
+    gamerChallengeRepository,
+    gamerEligibilityRepository,
+  );
+  const arenaEnrollmentService = new ArenaEnrollmentService(
+    new PrismaArenaEnrollmentRepository(database),
+  );
+  const arenaChallengeService = new ArenaChallengeService(
+    new PrismaArenaChallengeRepository(database),
+    new PrismaArenaChallengeIdentityReader(database),
+  );
+  const gamerMatchService = new GamerMatchService(
+    gamerGameRepository,
+    gamerChallengeRepository,
+    gamerMatchRepository,
+    storage,
+    platformAdminService,
+  );
+  const tournamentService = new TournamentService(
+    new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
+    tournamentTeamsPort(teamService, database),
+  );
+  // Official report confirmation is off until the Product Owner enables it for an environment.
+  const refereeBoardService = new RefereeBoardService(
+    new PrismaRefereeBoardStore(database),
+    tournamentRefereeFixturePort(tournamentService),
+    undefined,
+    {
+      enabled: process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+      results: tournamentOfficialResultWriter(tournamentService),
+    },
+  );
+  const playRepository = new PrismaPlayPlayerListingRepository(database);
+  const playService = new PlayService(
+    playRepository,
+    teamService,
+    eventService,
+    pitchBookingService,
+  );
+  const requestRepository = new PrismaRequestRepository(database);
+  const donationRepository = new PrismaDonationRepository(database);
+  const requestImageRepository = new PrismaRequestImageRepository(database);
+  const helpTaxonomyRepository = new PrismaHelpTaxonomyRepository(database);
+  const donationService = new DonationService(
+    donationRepository,
+    donationRepository,
+    helpTaxonomyRepository,
+    userPresentationReader,
+  );
+  const donationMediaService = new DonationMediaService(
+    donationRepository,
+    donationRepository,
+    donationRepository,
+    storage,
+    new MediaProcessingDonationImageProcessor(),
+    mediaStorageScope ?? null,
+  );
+  const fundraisingRepository = new PrismaFundraiserRepository(database);
+  const fundraisingService = new FundraisingService(
+    fundraisingRepository,
+    fundraisingRepository,
+    userPresentationReader,
+  );
+  const fundraisingMediaService = new FundraisingMediaService(
+    fundraisingRepository,
+    fundraisingRepository,
+    storage,
+    new MediaProcessingFundraiserCoverProcessor(),
+    mediaStorageScope ?? null,
+  );
+  const requestService = new RequestService(
+    requestRepository,
+    requestRepository,
+    helpTaxonomyRepository,
+    userPresentationReader,
+  );
+  const requestMediaService = new RequestMediaService(
+    requestRepository,
+    requestRepository,
+    requestImageRepository,
+    storage,
+    new MediaProcessingRequestImageProcessor(),
+    mediaStorageScope ?? null,
+  );
+  const helpTaxonomyService = new HelpTaxonomyService(helpTaxonomyRepository);
+  const rideOfferRepository = new PrismaRideOfferRepository(database);
+  const rideRequestRepository = new PrismaRideRequestRepository(database);
+  const rideReferenceReader = new PrismaRideReferenceReader(database);
+  const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
+  const publicDriverVehicleVisibilityReader = new PrismaPublicDriverVehicleVisibilityReader(
+    database,
+  );
+  const rideCommunityInteractionRepository = new PrismaRideCommunityInteractionRepository(database);
+  const locationProvider = new OpenStreetMapLocationProvider({
+    baseUrl: config.RIDE_NOMINATIM_BASE_URL,
+    userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
+    redis,
+  });
+  const rideService = new RideService(
+    rideOfferRepository,
+    rideRequestRepository,
+    rideOfferRepository,
+    rideOfferRepository,
+    rideReferenceReader,
+    rideReferenceReader,
+    rideReferenceReader,
+    userPresentationReader,
+    rideVehiclePhotoRepository,
+    storage,
+    approvedPitchReader,
+    locationProvider,
+    rideReferenceReader,
+  );
+  const rideDirectionsService = new RideDirectionsService(rideService, drivingRoutingProvider);
+  const rideMeetingPointDirectionsService = new RideMeetingPointDirectionsService(
+    rideService,
+    drivingRoutingProvider,
+  );
+  const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
+  const rideDriverProfileService = new RideDriverProfileService(
+    new PrismaRideDriverProfileRepository(database, new PrismaAuditWriter(database)),
+    storage,
+    mediaStorageScope ?? null,
+    {
+      forPublicUsername: (username) => publicDriverVehicleVisibilityReader.forUsername(username),
+    },
+    {
+      copy: async (driverUserId, offerId, photo) => {
+        await rideService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+          contentType: photo.contentType,
+          body: photo.body,
+        });
+      },
+    },
+    platformAdminService,
+  );
+  const rideDriverCardService = new RideDriverCardService(
+    new PrismaRideDriverCardRepository(database, new PrismaAuditWriter(database)),
+    rideDriverProfileService,
+    userPresentationReader,
+    platformAdminService,
+  );
+  const rideRequestResponseRepository = new PrismaRideRequestResponseRepository(database);
+  const ridePickupDirectionsService = new RidePickupDirectionsService(
+    rideRequestResponseRepository,
+    drivingRoutingProvider,
+  );
+  const rideRequestResponseService = new RideRequestResponseService(
+    rideRequestResponseRepository,
+    rideRequestRepository,
+    userPresentationReader,
+  );
+  const rideCommunityInteractionService = new RideCommunityInteractionService(
+    rideCommunityInteractionRepository,
+    rideReferenceReader,
+    userPresentationReader,
+  );
+  const whistleRepository = new PrismaWhistleRepository(database);
+  const whistleStore = new RedisWhistleStore(redis);
+  const whistleBoard = new WhistleBoardService(
+    new PrismaWhistleBoardRepository(database, {
+      communities: communityRepository,
+      athletes: athletesRepository,
+      events: eventRepository,
+      users: canonicalUserReader,
+      notifications: userNotificationRepository,
+      gamers: new PrismaGamerWhistleBoardReader(database),
+      rides: new PrismaRideWhistleBoardReader(database),
+    }),
+    whistleStore,
+    createWhistleBoardCursor(config.TELEGRAM_BOT_TOKEN),
+  );
+  const whistleService = new WhistleService(
+    whistleRepository,
+    whistleStore,
+    communityService,
+    eventService,
+    gamerService,
+    canonicalUserReader,
+    athletesService,
+    rideService,
+    whistleBoard,
+    createRideEligibility(database),
+    requestDeviceTimeZone,
+    createTeamRoomWhistleAccess(teamDisciplineService),
+  );
+  const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
+    new PrismaTeamGameMatchWhistleRepository(database),
+    {
+      isSideManager: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_LINEUP").then(
+          () => true,
+          () => false,
+        ),
+    },
+    whistleService,
+  );
+  const teamGameScheduleService = new TeamGameScheduleService(
+    new PrismaTeamGameScheduleRepository(database),
+    {
+      canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
+      requireManageSchedule: (userId, teamId) =>
+        teamService.requireCapability(userId, teamId, "MANAGE_TEAM_EVENTS"),
+    },
+    () => new Date(),
+    (gameId) =>
+      teamGameMatchWhistleService.retainAfterScheduleChange(gameId).catch((error: unknown) => {
+        console.error(
+          "Match Whistle retention extension failed",
+          error instanceof Error ? error.name : "error",
+        );
+      }),
+  );
+  const discoveryRepository = new PrismaDiscoveryRepository(database);
+  const discoveryService = new DiscoveryService(discoveryRepository);
+
+  return {
+    eventShareService,
+    database,
+    redis,
+    apiRateLimiter,
+    readinessService,
+    identityService,
+    avatarService,
+    passwordRecoveryService,
+    identityAdminService,
+    platformAdminService,
+    pageBannerService,
+    placeService,
+    placeMediaService,
+    approvedPitchReader,
+    pitchSuggestionService,
+    pitchOwnerService,
+    pitchOwnerProfileService,
+    pitchResourceService,
+    pitchScheduleService,
+    pitchRateService,
+    pitchSearchService,
+    placeDirectionsService,
+    gearUpDirectionsService,
+    pitchDirectionsService,
+    rideDirectionsService,
+    ridePickupDirectionsService,
+    rideMeetingPointDirectionsService,
+    ridePlannedRouteService,
+    pitchBookingService,
+    pitchBookingShareService,
+    pitchShareTargetService,
+    pitchCalendarService,
+    pitchAvailabilityWatchService,
+    pitchModerationService,
+    gearUpService,
+    gearUpProductService,
+    gearUpProductMediaService,
+    gearUpSettingsService,
+    communityService,
+    communityIdentityMediaService,
+    athletesService,
+    athletesHeroService,
+    athletesIdentityMediaService,
+    athletesCalendarService,
+    athletesPhotoService,
+    teamService,
+    teamIdentityMediaService,
+    teamGameTacticsService,
+    teamGameMatchWhistleService,
+    teamGameScheduleService,
+    teamDisciplineService,
+    teamGameSquadService,
+    teamGameGuestService,
+    teamJoinRequestService,
+    teamGameLifecycleService,
+    teamGameCheckInService,
+    teamGameListService,
+    eventService,
+    watchCulturalPosterService,
+    watchMatchLogoService,
+    gamerService,
+    gamerMatchService,
+    tournamentService,
+    refereeBoardService,
+    arenaEnrollmentService,
+    arenaChallengeService,
+    playService,
+    requestService,
+    requestMediaService,
+    donationService,
+    donationMediaService,
+    fundraisingService,
+    fundraisingMediaService,
+    helpTaxonomyService,
+    locationProvider,
+    rideService,
+    rideDriverProfileService,
+    rideDriverCardService,
+    rideRequestResponseService,
+    rideCommunityInteractionService,
+    userNotificationService,
+    notificationDeliveryRepository: new PrismaNotificationDeliveryRepository(
+      database,
+      new PrismaAuditWriter(database),
+    ),
+    whistleService,
+    discoveryService,
+  };
+}
+
+export type AppContainer = ReturnType<typeof createContainer>;
