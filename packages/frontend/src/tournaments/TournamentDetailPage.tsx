@@ -173,6 +173,7 @@ function TournamentDetail({
       loadHistory={(signal) =>
         tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
       }
+      loadTeamFacts={(signal) => tournaments.teamFacts(detail.id, match.id, signal)}
       onSchedule={(localTime, venue) => {
         // Entered in the scheduling user's device zone; the stored instant is UTC and is the only thing saved.
         const viewer = viewerTimeZone();
