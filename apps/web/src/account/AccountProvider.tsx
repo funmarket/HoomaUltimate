@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -8,12 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import {
-  createPlatformAdminApi,
-  HoomaIdentityScope,
-  useHoomaFrontend,
-  type ManagedTeam,
-} from "@hooma/frontend";
+import { HoomaIdentityScope, useHoomaFrontend, type ManagedTeam } from "@hooma/frontend/shell";
 
 type AccountState = {
   readonly me: MeResponse | null;
@@ -22,6 +18,7 @@ type AccountState = {
   readonly loading: boolean;
   readonly error: string;
   readonly refresh: () => Promise<boolean>;
+  readonly loadAccountAuthority: () => Promise<void>;
   /** The server ended the session: drop the account at once instead of waiting for the next read. */
   readonly endSession: () => void;
 };
@@ -30,7 +27,6 @@ const AccountContext = createContext<AccountState | null>(null);
 
 export function AccountProvider({ children }: { readonly children: ReactNode }) {
   const { api, transport } = useHoomaFrontend();
-  const platformAdmin = useMemo(() => createPlatformAdminApi(transport), [transport]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
   const [hasPlatformControlAccess, setHasPlatformControlAccess] = useState(false);
@@ -42,6 +38,8 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   const readSequence = useRef(0);
   // Whose authority (managed teams, platform access) the state currently holds.
   const authorityOwner = useRef<string | null>(null);
+  const authorityLoadedOwner = useRef<string | null>(null);
+  const authorityInFlight = useRef<{ owner: string; promise: Promise<void> } | null>(null);
 
   async function refresh(): Promise<boolean> {
     const read = ++readSequence.current;
@@ -55,6 +53,8 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
       // teams or platform access until its own reads settle.
       if (authorityOwner.current !== (currentUser?.id ?? null)) {
         authorityOwner.current = currentUser?.id ?? null;
+        authorityLoadedOwner.current = null;
+        authorityInFlight.current = null;
         setManagedTeams([]);
         setHasPlatformControlAccess(false);
       }
@@ -63,22 +63,6 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
         setManagedTeams([]);
         setHasPlatformControlAccess(false);
         return true;
-      }
-      try {
-        const [teams, platformAccess] = await Promise.all([
-          api.teams.managed(),
-          platformAdmin.access(),
-        ]);
-        if (!isCurrent()) return true;
-        setManagedTeams(teams);
-        setHasPlatformControlAccess(
-          platformAccess.isPlatformOwner || platformAccess.managerCapabilities.length > 0,
-        );
-      } catch (reason) {
-        if (!isCurrent()) return true;
-        setManagedTeams([]);
-        setHasPlatformControlAccess(currentUser.platformRoles.includes("PLATFORM_ADMIN"));
-        setError(reason instanceof Error ? reason.message : "Unable to load account authority");
       }
       return true;
     } catch (reason) {
@@ -93,9 +77,45 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     }
   }
 
+  const loadAccountAuthority = useCallback(async (): Promise<void> => {
+    const user = me;
+    if (!user || authorityOwner.current !== user.id) return;
+    if (authorityLoadedOwner.current === user.id) return;
+    if (authorityInFlight.current?.owner === user.id) return authorityInFlight.current.promise;
+    const read = readSequence.current;
+    const promise = (async () => {
+      try {
+        const [teams, platformAccess] = await Promise.all([
+          api.teams.managed(),
+          import("@hooma/frontend/platform-admin").then((module) =>
+            module.createPlatformAdminApi(transport).access(),
+          ),
+        ]);
+        if (read !== readSequence.current || authorityOwner.current !== user.id) return;
+        setManagedTeams(teams);
+        setHasPlatformControlAccess(
+          platformAccess.isPlatformOwner || platformAccess.managerCapabilities.length > 0,
+        );
+        authorityLoadedOwner.current = user.id;
+      } catch (reason) {
+        if (read !== readSequence.current || authorityOwner.current !== user.id) return;
+        setManagedTeams([]);
+        setHasPlatformControlAccess(user.platformRoles.includes("PLATFORM_ADMIN"));
+        setError(reason instanceof Error ? reason.message : "Unable to load account authority");
+        authorityLoadedOwner.current = user.id;
+      } finally {
+        if (authorityInFlight.current?.owner === user.id) authorityInFlight.current = null;
+      }
+    })();
+    authorityInFlight.current = { owner: user.id, promise };
+    return promise;
+  }, [api, me, transport]);
+
   function endSession() {
     readSequence.current++;
     authorityOwner.current = null;
+    authorityLoadedOwner.current = null;
+    authorityInFlight.current = null;
     setLoading(false);
     setMe(null);
     setManagedTeams([]);
@@ -107,11 +127,20 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     return () => {
       readSequence.current++;
     };
-  }, [api, platformAdmin]);
+  }, [api]);
 
   const value = useMemo<AccountState>(
-    () => ({ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession }),
-    [me, managedTeams, hasPlatformControlAccess, loading, error],
+    () => ({
+      me,
+      managedTeams,
+      hasPlatformControlAccess,
+      loading,
+      error,
+      refresh,
+      loadAccountAuthority,
+      endSession,
+    }),
+    [me, managedTeams, hasPlatformControlAccess, loading, error, loadAccountAuthority],
   );
 
   return (

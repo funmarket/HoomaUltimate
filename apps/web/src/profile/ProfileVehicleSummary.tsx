@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RideDriverProfileMine } from "@hooma/contracts/rides";
-import { createRideApi, useHoomaFrontend } from "@hooma/frontend";
+import { createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
 
 export function ProfileVehicleSummary() {
   const { transport } = useHoomaFrontend();

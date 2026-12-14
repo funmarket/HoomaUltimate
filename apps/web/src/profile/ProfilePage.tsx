@@ -2,7 +2,7 @@ import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
-import { UserAvatar } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
 import type { ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
@@ -15,11 +15,12 @@ import {
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { formatPassportLabel, PassportBadges, PassportHeader } from "./PassportHeader";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";
 import { ProfileEditor } from "./ProfileEditor";
+import "./profile.css";
 import { ProfileVehicleSummary } from "./ProfileVehicleSummary";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";

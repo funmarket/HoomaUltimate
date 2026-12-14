@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { createPlatformAdminApi } from "@hooma/frontend";
+import type { createPlatformAdminApi } from "@hooma/frontend/admin";
 
 /** The Gear Up product-photo limit; the server owns the value and validates every change. */
 export function GearUpSettingsPanel({

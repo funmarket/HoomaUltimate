@@ -1,7 +1,6 @@
 import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
-import { MyWhistleBoardPage } from "../../whistle/MyWhistleBoardPage";
 import { Suspense, useMemo } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import {
   BrowserRouter,
   Navigate,
@@ -11,75 +10,209 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import {
-  AddGearUpShopPage,
-  AddPlacePage,
-  AthletesDetailPage,
-  AthletesPage,
-  CreateAthletesPage,
-  CheckInPage,
-  CoachControlRoomPage,
-  CreateEventPage,
-  CreateHoomaPage,
-  CreateTeamPage,
-  EditEventPage,
-  EventChatPage,
-  EventDetailPage,
-  EventSharedGamePage,
-  FundraiserDetailPage,
-  FundraisingPage,
-  FormationBuilderPage,
-  GamerGamePage,
-  GamersPage,
-  GearUpPage,
-  GearUpProductDetailPage,
-  GearUpProductManagePage,
-  GearUpShopDetailPage,
-  HoomaDetailPage,
-  HoomaEditPage,
-  HoomaFrontendProvider,
-  HoomaPage,
-  PitchDetailPage,
-  PitchListingEditPage,
-  PitchBookingDetailPage,
-  PitchSharedBookingPage,
-  PitchMyBookingsPage,
-  PitchAddPage,
-  PitchManagePage,
-  PitchPage,
-  PlaceDetailPage,
-  PlaceEditPage,
-  PlacesPage,
-  RequestCreatePage,
-  RequestDetailPage,
-  DonationsPage,
-  DonationDetailPage,
-  RequestsPage,
-  RideMinePage,
-  RideOfferCreatePage,
-  RideOfferDetailPage,
-  RideOffersPage,
-  RideRequestCreatePage,
-  RideRequestDetailPage,
-  RideRequestsPage,
-  RidesPage,
-  TeamDetailPage,
-  TeamChallengePage,
-  TeamEditPage,
-  TeamGamePage,
-  TeamLineupPage,
-  TeamsPage,
-  TournamentDetailPage,
-  TournamentFullBracketPage,
-  TournamentCoachingBoardPage,
-  TournamentsPage,
-  useHoomaFrontend,
-} from "@hooma/frontend";
+import { HoomaFrontendProvider, useHoomaFrontend } from "@hooma/frontend/shell";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
-import { PlayRoute } from "../../pages/PlayRoute";
 import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
+
+const MyWhistleBoardPage = lazyWithReload(() =>
+  Promise.all([
+    import("@hooma/frontend/entries/whistle"),
+    import("../../whistle/MyWhistleBoardPage"),
+  ]).then(([, module]) => ({ default: module.MyWhistleBoardPage })),
+);
+const PlayRoute = lazyWithReload(() =>
+  import("../../pages/PlayRoute").then((module) => ({ default: module.PlayRoute })),
+);
+
+const HoomaPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaPage })),
+);
+const HoomaDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaDetailPage })),
+);
+const HoomaEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaEditPage })),
+);
+const CreateHoomaPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.CreateHoomaPage })),
+);
+const TeamsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamsPage })),
+);
+const CreateTeamPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.CreateTeamPage })),
+);
+const TeamDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamDetailPage })),
+);
+const CoachControlRoomPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.CoachControlRoomPage })),
+);
+const TeamEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamEditPage })),
+);
+const TeamLineupPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamLineupPage })),
+);
+const TeamGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamGamePage })),
+);
+const TeamChallengePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamChallengePage })),
+);
+const TournamentsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({ default: m.TournamentsPage })),
+);
+const TournamentDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({ default: m.TournamentDetailPage })),
+);
+const TournamentFullBracketPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentFullBracketPage,
+  })),
+);
+const TournamentCoachingBoardPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentCoachingBoardPage,
+  })),
+);
+const RidesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RidesPage })),
+);
+const RideMinePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideMinePage })),
+);
+const RideOfferCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOfferCreatePage })),
+);
+const RideOfferDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOfferDetailPage })),
+);
+const RideOffersPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOffersPage })),
+);
+const RideRequestCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestCreatePage })),
+);
+const RideRequestDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestDetailPage })),
+);
+const RideRequestsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestsPage })),
+);
+const PitchPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchPage })),
+);
+const PitchDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchDetailPage })),
+);
+const PitchListingEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchListingEditPage })),
+);
+const PitchBookingDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchBookingDetailPage })),
+);
+const PitchSharedBookingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchSharedBookingPage })),
+);
+const PitchMyBookingsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchMyBookingsPage })),
+);
+const PitchAddPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchAddPage })),
+);
+const PitchManagePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchManagePage })),
+);
+const RequestCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestCreatePage })),
+);
+const RequestDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestDetailPage })),
+);
+const RequestsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestsPage })),
+);
+const DonationsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.DonationsPage })),
+);
+const DonationDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.DonationDetailPage })),
+);
+const FundraisingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.FundraisingPage })),
+);
+const FundraiserDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.FundraiserDetailPage })),
+);
+const PlacesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlacesPage })),
+);
+const PlaceDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlaceDetailPage })),
+);
+const AddPlacePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({ default: m.AddPlacePage })),
+);
+const PlaceEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlaceEditPage })),
+);
+const AthletesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.AthletesPage })),
+);
+const AthletesDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.AthletesDetailPage })),
+);
+const CreateAthletesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.CreateAthletesPage })),
+);
+const GearUpPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpPage })),
+);
+const AddGearUpShopPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.AddGearUpShopPage })),
+);
+const GearUpShopDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpShopDetailPage })),
+);
+const GearUpProductDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpProductDetailPage })),
+);
+const GearUpProductManagePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpProductManagePage })),
+);
+const CreateEventPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.CreateEventPage })),
+);
+const EditEventPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EditEventPage })),
+);
+const EventDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventDetailPage })),
+);
+const EventSharedGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventSharedGamePage })),
+);
+const FormationBuilderPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.FormationBuilderPage })),
+);
+const EventChatPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventChatPage })),
+);
+const CheckInPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.CheckInPage })),
+);
+const WatchPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.WatchPage })),
+);
+const GamersPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gamers").then((m) => ({ default: m.GamersPage })),
+);
+const GamerGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gamers").then((m) => ({ default: m.GamerGamePage })),
+);
 
 const AuthApp = lazyWithReload(() =>
   import("../../auth/AuthApp").then((module) => ({ default: module.AuthApp })),
@@ -107,9 +240,6 @@ const PublicProfilePage = lazyWithReload(() =>
 );
 const SettingsPage = lazyWithReload(() =>
   import("../../settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
-);
-const WatchPage = lazyWithReload(() =>
-  import("@hooma/frontend/watch").then((module) => ({ default: module.WatchPage })),
 );
 const NotFoundPage = lazyWithReload(() =>
   import("../../pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),

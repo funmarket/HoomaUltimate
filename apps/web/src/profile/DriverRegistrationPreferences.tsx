@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ProfileVisibility } from "@hooma/contracts/profile";
-import type { createProfileApi, createRideApi } from "@hooma/frontend";
+import type { createProfileApi, createRideApi } from "@hooma/frontend/profile";
 
 type RideApi = ReturnType<typeof createRideApi>;
 type ProfileApi = ReturnType<typeof createProfileApi>;

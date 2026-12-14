@@ -7,13 +7,14 @@ import {
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
-import type { createProfileApi, createRideApi } from "@hooma/frontend";
+import type { createProfileApi, createRideApi } from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
 import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
 import "@fontsource/saira-semi-condensed/latin-600.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
+import "./profile.css";
 import "./driver-registration.css";
 
 type RideApi = ReturnType<typeof createRideApi>;

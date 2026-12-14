@@ -13,6 +13,7 @@ const program = ts.createProgram([routerPath], {
   baseUrl: process.cwd(),
   paths: {
     "@hooma/frontend": ["packages/frontend/src/index.ts"],
+    "@hooma/frontend/*": ["packages/frontend/src/*"],
     "@hooma/ui": ["packages/ui/src/index.tsx"],
   },
 });
@@ -87,6 +88,8 @@ function inspectDeclaration(declaration: ts.Declaration): void {
           `Missing lazy implementation ${specifier.text}`,
         );
       }
+      // Resolve the actual selected re-export, not the first matching name in a
+      // companion module that may only be loaded for its styles.
       // Resolve the actual selected re-export, not the first matching name in
       // a companion module that may only be loaded for its styles.
       assert.equal(renderedExports.length, 1, "Lazy entry must identify one rendered export");

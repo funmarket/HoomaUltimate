@@ -8,7 +8,7 @@ import {
   SportingHudRail,
   SportingHudPortrait,
   useHoomaFrontend,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import { formatPassportLabel } from "./PassportHeader";
 
 export function AthleteIdentityCard({
