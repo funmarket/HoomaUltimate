@@ -183,14 +183,36 @@ test("two participants complete, dispute, pause and read private Arena challenge
       { action: "CONFIRM" },
     );
     assert.equal(confirmed.status, 200, await confirmed.clone().text());
-    assert.equal(((await confirmed.json()) as { status: string }).status, "COMPLETED");
+    const confirmedBody = (await confirmed.json()) as {
+      status: string;
+      resultProposals: Array<{ respondedAt: string | null }>;
+    };
+    assert.equal(confirmedBody.status, "COMPLETED");
     assert.equal((await call(alice, `/api/v1/arena/challenges/${challenge.id}`)).status, 200);
+    assert.equal(
+      (await call(stranger, `/api/v1/arena/challenges/${challenge.id}/rivalry`)).status,
+      404,
+    );
+    const firstRivalry = await call(alice, `/api/v1/arena/challenges/${challenge.id}/rivalry`);
+    assert.equal(firstRivalry.status, 200, await firstRivalry.clone().text());
+    assert.deepEqual(await firstRivalry.json(), {
+      meetings: 1,
+      wins: 0,
+      draws: 1,
+      losses: 0,
+      viewerBestRepetitions: 24,
+      opponentBestRepetitions: 24,
+      latestViewerRepetitions: 24,
+      latestOpponentRepetitions: 24,
+      latestConfirmedAt: confirmedBody.resultProposals.at(-1)?.respondedAt,
+    });
 
     const second = await call(alice, "/api/v1/arena/challenges", "POST", {
       username: usernames[1],
     });
     assert.equal(second.status, 201);
     const secondId = ((await second.json()) as { id: string }).id;
+    assert.equal((await call(alice, `/api/v1/arena/challenges/${secondId}/rivalry`)).status, 409);
     assert.equal(
       (await call(bob, `/api/v1/arena/challenges/${secondId}/accept`, "POST")).status,
       200,
@@ -238,6 +260,119 @@ test("two participants complete, dispute, pause and read private Arena challenge
       ).status,
       "CANCELLED",
     );
+    assert.equal((await enroll(bob)).status, 200);
+
+    const rematch = await call(alice, "/api/v1/arena/challenges", "POST", {
+      username: usernames[1],
+    });
+    assert.equal(rematch.status, 201, await rematch.clone().text());
+    const rematchId = ((await rematch.json()) as { id: string }).id;
+    await assertNotice(rematchId, "ARENA_CHALLENGE_RECEIVED", aliceId, bobId);
+    assert.equal(
+      (await call(bob, `/api/v1/arena/challenges/${rematchId}/accept`, "POST")).status,
+      200,
+    );
+    await assertNotice(rematchId, "ARENA_CHALLENGE_ACCEPTED", bobId, aliceId);
+    assert.equal(
+      (
+        await call(alice, `/api/v1/arena/challenges/${rematchId}/results`, "POST", {
+          challengerRepetitions: 31,
+          challengedRepetitions: 29,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await call(bob, `/api/v1/arena/challenges/${rematchId}/results/1/respond`, "POST", {
+          action: "CONFIRM",
+        })
+      ).status,
+      200,
+    );
+    const aliceRivalry = await call(alice, `/api/v1/arena/challenges/${challenge.id}/rivalry`);
+    assert.equal(aliceRivalry.status, 200);
+    const aliceRecord = (await aliceRivalry.json()) as {
+      meetings: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      viewerBestRepetitions: number;
+      opponentBestRepetitions: number;
+      latestViewerRepetitions: number;
+      latestOpponentRepetitions: number;
+      latestConfirmedAt: string;
+    };
+    assert.deepEqual(aliceRecord, {
+      meetings: 2,
+      wins: 1,
+      draws: 1,
+      losses: 0,
+      viewerBestRepetitions: 31,
+      opponentBestRepetitions: 29,
+      latestViewerRepetitions: 31,
+      latestOpponentRepetitions: 29,
+      latestConfirmedAt: aliceRecord.latestConfirmedAt,
+    });
+    const bobRivalry = await call(bob, `/api/v1/arena/challenges/${rematchId}/rivalry`);
+    assert.equal(bobRivalry.status, 200);
+    assert.deepEqual(await bobRivalry.json(), {
+      ...aliceRecord,
+      wins: 0,
+      losses: 1,
+      viewerBestRepetitions: 29,
+      opponentBestRepetitions: 31,
+      latestViewerRepetitions: 29,
+      latestOpponentRepetitions: 31,
+    });
+
+    const reverseChallenge = await call(bob, "/api/v1/arena/challenges", "POST", {
+      username: usernames[0],
+    });
+    assert.equal(reverseChallenge.status, 201);
+    const reverseId = ((await reverseChallenge.json()) as { id: string }).id;
+    assert.equal(
+      (await call(alice, `/api/v1/arena/challenges/${reverseId}/accept`, "POST")).status,
+      200,
+    );
+    assert.equal(
+      (
+        await call(bob, `/api/v1/arena/challenges/${reverseId}/results`, "POST", {
+          challengerRepetitions: 35,
+          challengedRepetitions: 40,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await call(alice, `/api/v1/arena/challenges/${reverseId}/results/1/respond`, "POST", {
+          action: "CONFIRM",
+        })
+      ).status,
+      200,
+    );
+    const aliceReverseRecord = await call(
+      alice,
+      `/api/v1/arena/challenges/${challenge.id}/rivalry`,
+    );
+    assert.equal(aliceReverseRecord.status, 200);
+    assert.deepEqual(await aliceReverseRecord.json(), {
+      meetings: 3,
+      wins: 2,
+      draws: 1,
+      losses: 0,
+      viewerBestRepetitions: 40,
+      opponentBestRepetitions: 35,
+      latestViewerRepetitions: 40,
+      latestOpponentRepetitions: 35,
+      latestConfirmedAt: (
+        await db.arenaChallengeResultProposal.findFirstOrThrow({
+          where: { challengeId: reverseId, status: "CONFIRMED" },
+          select: { respondedAt: true },
+        })
+      ).respondedAt?.toISOString(),
+    });
 
     const aliceHistory = await call(alice, "/api/v1/arena/challenges");
     const bobHistory = await call(bob, "/api/v1/arena/challenges");

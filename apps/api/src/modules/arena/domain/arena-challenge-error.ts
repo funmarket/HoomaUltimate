@@ -2,7 +2,8 @@ export type ArenaChallengeErrorCode =
   | "ARENA_CHALLENGE_NOT_FOUND"
   | "ARENA_OPPONENT_UNAVAILABLE"
   | "ARENA_CHALLENGE_STATE_CONFLICT"
-  | "ARENA_RESULT_ACTION_UNAVAILABLE";
+  | "ARENA_RESULT_ACTION_UNAVAILABLE"
+  | "ARENA_RIVALRY_NOT_AVAILABLE";
 
 export class ArenaChallengeError extends Error {
   override readonly name = "ArenaChallengeError";

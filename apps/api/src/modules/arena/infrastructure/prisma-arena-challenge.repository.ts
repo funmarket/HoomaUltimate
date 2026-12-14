@@ -1,4 +1,5 @@
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
+import type { ArenaRivalrySummary } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -313,6 +314,87 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       });
       return row ? mapChallenge(row) : null;
     });
+  }
+
+  async getRivalrySummary(
+    challengeId: string,
+    userId: string,
+  ): Promise<ArenaRivalrySummary | null> {
+    type SummaryRow = {
+      meetings: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      viewerBestRepetitions: number | null;
+      opponentBestRepetitions: number | null;
+      latestViewerRepetitions: number | null;
+      latestOpponentRepetitions: number | null;
+      latestConfirmedAt: Date | null;
+    };
+    const rows = await this.database.$queryRaw<SummaryRow[]>(Prisma.sql`
+      WITH anchor AS (
+        SELECT "pairKey", "sport", "ruleSet", "challengerUserId", "challengedUserId"
+        FROM "ArenaChallenge"
+        WHERE "id" = ${challengeId}
+          AND "status" = 'COMPLETED'
+          AND (${userId} = "challengerUserId" OR ${userId} = "challengedUserId")
+      ), confirmed AS (
+        SELECT challenge."id", proposal."respondedAt",
+          CASE WHEN challenge."challengerUserId" = ${userId}
+            THEN proposal."challengerRepetitions" ELSE proposal."challengedRepetitions" END
+            AS "viewerRepetitions",
+          CASE WHEN challenge."challengerUserId" = ${userId}
+            THEN proposal."challengedRepetitions" ELSE proposal."challengerRepetitions" END
+            AS "opponentRepetitions"
+        FROM anchor
+        JOIN "ArenaChallenge" challenge
+          ON challenge."pairKey" = anchor."pairKey"
+          AND challenge."sport" = anchor."sport"
+          AND challenge."ruleSet" = anchor."ruleSet"
+          AND challenge."status" = 'COMPLETED'
+        JOIN "ArenaChallengeResultProposal" proposal
+          ON proposal."challengeId" = challenge."id"
+          AND proposal."status" = 'CONFIRMED'
+      )
+      SELECT
+        COUNT(*)::int AS meetings,
+        COUNT(*) FILTER (WHERE "viewerRepetitions" > "opponentRepetitions")::int AS wins,
+        COUNT(*) FILTER (WHERE "viewerRepetitions" = "opponentRepetitions")::int AS draws,
+        COUNT(*) FILTER (WHERE "viewerRepetitions" < "opponentRepetitions")::int AS losses,
+        MAX("viewerRepetitions")::int AS "viewerBestRepetitions",
+        MAX("opponentRepetitions")::int AS "opponentBestRepetitions",
+        (SELECT "viewerRepetitions" FROM confirmed
+          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
+          AS "latestViewerRepetitions",
+        (SELECT "opponentRepetitions" FROM confirmed
+          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
+          AS "latestOpponentRepetitions",
+        (SELECT "respondedAt" FROM confirmed
+          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)
+          AS "latestConfirmedAt"
+      FROM confirmed
+    `);
+    const row = rows[0];
+    if (
+      !row ||
+      row.meetings === 0 ||
+      row.latestViewerRepetitions === null ||
+      row.latestOpponentRepetitions === null ||
+      !row.latestConfirmedAt
+    ) {
+      return null;
+    }
+    return {
+      meetings: row.meetings,
+      wins: row.wins,
+      draws: row.draws,
+      losses: row.losses,
+      viewerBestRepetitions: row.viewerBestRepetitions,
+      opponentBestRepetitions: row.opponentBestRepetitions,
+      latestViewerRepetitions: row.latestViewerRepetitions,
+      latestOpponentRepetitions: row.latestOpponentRepetitions,
+      latestConfirmedAt: row.latestConfirmedAt.toISOString(),
+    };
   }
 
   async transitionPending(input: {

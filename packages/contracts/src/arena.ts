@@ -74,6 +74,17 @@ export const arenaChallengePageSchema = z.object({
   items: z.array(arenaChallengeSchema),
   nextCursor: z.string().min(1).max(512).nullable(),
 });
+export const arenaRivalrySummarySchema = z.object({
+  meetings: z.number().int().nonnegative(),
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  viewerBestRepetitions: z.number().int().nonnegative().nullable(),
+  opponentBestRepetitions: z.number().int().nonnegative().nullable(),
+  latestViewerRepetitions: z.number().int().nonnegative(),
+  latestOpponentRepetitions: z.number().int().nonnegative(),
+  latestConfirmedAt: z.string().datetime(),
+});
 export const arenaChallengeCreateSchema = z.object({
   username: z.string().trim().min(1).max(32),
 });
@@ -93,6 +104,7 @@ export type ArenaChallengeParticipant = z.infer<typeof arenaChallengeParticipant
 export type ArenaResultProposal = z.infer<typeof arenaResultProposalSchema>;
 export type ArenaChallenge = z.infer<typeof arenaChallengeSchema>;
 export type ArenaChallengePage = z.infer<typeof arenaChallengePageSchema>;
+export type ArenaRivalrySummary = z.infer<typeof arenaRivalrySummarySchema>;
 export type ArenaChallengeCreate = z.infer<typeof arenaChallengeCreateSchema>;
 export type ArenaResultProposalCreate = z.infer<typeof arenaResultProposalCreateSchema>;
 export type ArenaResultProposalRespond = z.infer<typeof arenaResultProposalRespondSchema>;

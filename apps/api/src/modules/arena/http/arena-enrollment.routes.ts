@@ -42,6 +42,17 @@ export function createArenaEnrollmentRouter(
     }),
   );
   router.get(
+    "/challenges/:challengeId/rivalry",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await challengeService.getRivalry(
+          getAuth(request).userId,
+          String(request.params.challengeId),
+        ),
+      );
+    }),
+  );
+  router.get(
     "/challenges/:challengeId",
     asyncHandler(async (request, response) => {
       response.json(
