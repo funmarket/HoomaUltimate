@@ -126,6 +126,14 @@ import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-
 import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
 import { GamerService } from "../modules/gamers/application/gamer.service.js";
 import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
+import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
+import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
+import {
+  tournamentOfficialResultWriter,
+  tournamentRefereeFixturePort,
+  fixtureOfficiationGuard,
+} from "./referee-board-ports.js";
+import { tournamentTeamsPort } from "./tournament-teams.js";
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { PrismaGamerChallengeRepository } from "../modules/gamers/infrastructure/prisma-gamer-challenge.repository.js";
 import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructure/prisma-gamer-eligibility.repository.js";
@@ -581,8 +589,18 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const tournamentService = new TournamentService(
-    new PrismaTournamentRepository(database),
-    teamService,
+    new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
+    tournamentTeamsPort(teamService, database),
+  );
+  // Official report confirmation is off until the Product Owner enables it for an environment.
+  const refereeBoardService = new RefereeBoardService(
+    new PrismaRefereeBoardStore(database),
+    tournamentRefereeFixturePort(tournamentService),
+    undefined,
+    {
+      enabled: process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+      results: tournamentOfficialResultWriter(tournamentService),
+    },
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(
@@ -825,6 +843,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerService,
     gamerMatchService,
     tournamentService,
+    refereeBoardService,
     arenaEnrollmentService,
     arenaChallengeService,
     playService,

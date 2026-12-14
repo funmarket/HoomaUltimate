@@ -83,6 +83,23 @@ export function createTournamentsApi(transport: HoomaTransport) {
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
       ),
+    /** A Team manager freezes one side's lineup before kickoff; the server checks authority and membership. */
+    freezeLineup: (
+      tournamentId: string,
+      matchId: string,
+      entryId: string,
+      input: { starterUserIds: string[]; benchUserIds: string[] },
+    ) =>
+      request<void>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/lineup/${encodeURIComponent(entryId)}`,
+        { method: "PUT", body: JSON.stringify(input) },
+      ),
+    /** The Team's own roster, the canonical source for lineup choices (read from the Team owner). */
+    teamRoster: (teamId: string, signal?: AbortSignal) =>
+      request<{
+        players: { userId: string; user: { presentation: { displayName: string } | null } }[];
+      }>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, signal ? { signal } : undefined),
     teamHistory: (teamId: string, signal?: AbortSignal) =>
       request<TournamentTeamHistory>(
         transport,

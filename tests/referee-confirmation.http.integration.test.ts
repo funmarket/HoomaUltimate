@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import type { Server } from "node:http";
+import test from "node:test";
+import { loadApiConfig } from "@hooma/config";
+import { getDatabaseClient } from "@hooma/database";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required for the official report HTTP journey");
+
+const config = loadApiConfig({
+  ...process.env,
+  NODE_ENV: "test",
+  DATABASE_URL: databaseUrl,
+  WEB_ORIGIN: "http://localhost:5173",
+  TELEGRAM_ORIGIN: "http://localhost:5174",
+  TELEGRAM_BOT_TOKEN: "referee-confirmation-http-token",
+});
+const db = getDatabaseClient();
+const PASSWORD = "correct horse battery staple";
+
+/**
+ * The full journey over real HTTP: real registration and session cookies, the real tournament and Referee Board
+ * routes, the composed container (with confirmation enabled through its environment switch) and the database.
+ * Nothing is stubbed; every write is read back through the API or the database.
+ */
+test("official report journey over HTTP: submit, return, resubmit, confirm, projection", async () => {
+  const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
+  process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
+  const container = createContainer(config);
+  const server: Server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("server did not bind");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  const session = async (name: string) => {
+    const response = await fetch(`${origin}/api/public/v1/auth/register`, {
+      method: "POST",
+      headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        loginUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
+        displayUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
+        displayName: `${name} member`,
+        password: PASSWORD,
+      }),
+    });
+    assert.equal(response.status, 201, `${name} registers`);
+    const cookie = response.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie, `${name} receives a session`);
+    const credential = await db.webCredential.findFirst({
+      where: { loginUsername: { startsWith: name, mode: "insensitive" } },
+      orderBy: { createdAt: "desc" },
+      select: { userId: true },
+    });
+    return { cookie, userId: credential!.userId };
+  };
+
+  const call = async (
+    method: string,
+    path: string,
+    as: string | null,
+    body?: unknown,
+  ): Promise<{ status: number; json: any; text: string }> => {
+    const response = await fetch(`${origin}${path}`, {
+      method,
+      headers: {
+        origin: config.WEB_ORIGIN,
+        ...(as ? { cookie: as } : {}),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    const isJson = text.startsWith("{") || text.startsWith("[");
+    return { status: response.status, json: isJson ? JSON.parse(text) : null, text };
+  };
+
+  const organizer = await session("orgz");
+  const official = await session("offc");
+  const outsider = await session("outs");
+  const homeManager = await session("homem");
+  const awayManager = await session("awaym");
+  const home1 = await session("home1");
+  const away1 = await session("away1");
+
+  const teams = await Promise.all(
+    [homeManager, awayManager].map((manager, index) =>
+      db.team.create({
+        data: {
+          slug: `hc-${suffix}-${index}`,
+          name: index === 0 ? "Carthage HC" : "Sfax HC",
+          createdByUserId: manager.userId,
+        },
+      }),
+    ),
+  );
+  await db.teamPlayer.createMany({
+    data: [
+      { teamId: teams[0]!.id, userId: home1.userId, positions: [] },
+      { teamId: teams[1]!.id, userId: away1.userId, positions: [] },
+    ],
+  });
+
+  // Team authority is the Teams responsibility: each manager is the team's coach, who may manage team events.
+  await db.teamResponsibilityAssignment.createMany({
+    data: [homeManager, awayManager].map((manager, index) => ({
+      teamId: teams[index]!.id,
+      userId: manager.userId,
+      role: "COACH" as const,
+    })),
+  });
+
+  let tournamentId: string | null = null;
+  try {
+    // Tournament: create, register both teams, accept, start. All through the API.
+    const created = await call("POST", "/api/v1/tournaments", organizer.cookie, {
+      name: `Confirm cup ${suffix}`,
+      format: "FIVE_V_FIVE",
+      maxTeams: 2,
+      timezone: "Africa/Tunis",
+    });
+    assert.equal(created.status, 201);
+    tournamentId = created.json.id as string;
+    for (const [manager, team] of [
+      [homeManager, teams[0]!],
+      [awayManager, teams[1]!],
+    ] as const) {
+      const entry = await call(
+        "POST",
+        `/api/v1/tournaments/${tournamentId}/entries`,
+        manager.cookie,
+        {
+          teamId: team.id,
+        },
+      );
+      assert.equal(entry.status, 201, JSON.stringify(entry.json));
+    }
+    let detail = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
+    for (const entry of detail.entries) {
+      const decided = await call(
+        "POST",
+        `/api/v1/tournaments/${tournamentId}/entries/${entry.id}/decision`,
+        organizer.cookie,
+        { decision: "ACCEPTED" },
+      );
+      assert.equal(decided.status, 200);
+    }
+    const started = await call(
+      "POST",
+      `/api/v1/tournaments/${tournamentId}/start`,
+      organizer.cookie,
+      {},
+    );
+    assert.equal(started.status, 200, JSON.stringify(started.json));
+    detail = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
+    const match = detail.matches[0];
+    const m = match.id as string;
+    const board = `/api/v1/tournaments/${tournamentId}/matches/${m}/referee`;
+
+    // Board: enable, appoint the official, the official accepts, lineups are frozen by each team's manager.
+    let state = (
+      await call("PUT", `${board}/activation`, organizer.cookie, {
+        enabled: true,
+        expectedRevision: 0,
+      })
+    ).json;
+    state = (
+      await call("POST", `${board}/appointment`, organizer.cookie, {
+        mode: "APPOINT",
+        officialUserId: official.userId,
+        expectedRevision: state.revision,
+      })
+    ).json;
+    state = (
+      await call("POST", `${board}/appointment/response`, official.cookie, {
+        decision: "ACCEPT",
+        expectedRevision: state.revision,
+      })
+    ).json;
+    const freezeHome = await call(
+      "PUT",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
+      homeManager.cookie,
+      {
+        starterUserIds: [home1.userId],
+        benchUserIds: [],
+      },
+    );
+    assert.equal(freezeHome.status, 204, freezeHome.text.slice(0, 200));
+    const freezeAway = await call(
+      "PUT",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.awayEntryId}`,
+      awayManager.cookie,
+      {
+        starterUserIds: [away1.userId],
+        benchUserIds: [],
+      },
+    );
+    assert.equal(freezeAway.status, 204);
+
+    // Play: kickoff, one home goal, both periods, full time.
+    const period = (command: string) => async (expectedRevision: number) =>
+      call("POST", `${board}/period`, official.cookie, { command, expectedRevision });
+    state = (await period("KICKOFF")(state.revision)).json;
+    state = (
+      await call("POST", `${board}/events`, official.cookie, {
+        kind: "GOAL",
+        commandKey: `http-goal-${suffix}`,
+        side: "HOME",
+        playerUserId: home1.userId,
+        expectedRevision: state.revision,
+      })
+    ).json;
+    assert.equal(state.score.home, 1);
+    state = (await period("END_FIRST_PERIOD")(state.revision)).json;
+    state = (await period("START_SECOND_HALF")(state.revision)).json;
+    state = (await period("FULL_TIME")(state.revision)).json;
+    assert.equal(state.phase, "FULL_TIME");
+
+    // The official submits; an outsider sees no report and cannot review it.
+    const submitted = await call("POST", `${board}/report`, official.cookie, {
+      expectedRevision: state.revision,
+    });
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.json.report.status, "SUBMITTED");
+    const digest = submitted.json.report.factsDigest as string;
+    const viewed = await call("GET", board, outsider.cookie);
+    assert.equal(viewed.json.report, null);
+    assert.equal(viewed.json.viewer.canReviewReport, false);
+    const refused = await call("POST", `${board}/report/confirm`, outsider.cookie, {
+      factsDigest: digest,
+    });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.json.error?.code ?? refused.json.code, "OFFICIATING_FORBIDDEN");
+
+    // The organizer sees the review controls, returns the report with a reason, and the official resubmits.
+    const reviewer = (await call("GET", board, organizer.cookie)).json;
+    assert.equal(reviewer.viewer.canReviewReport, true);
+    const returned = await call("POST", `${board}/report/return`, organizer.cookie, {
+      factsDigest: digest,
+      reason: "Recheck the goal",
+    });
+    assert.equal(returned.status, 200);
+    assert.equal(returned.json.report.status, "RETURNED");
+    const resubmitted = await call("POST", `${board}/report`, official.cookie, {
+      expectedRevision: returned.json.revision,
+    });
+    assert.equal(resubmitted.json.report.status, "SUBMITTED");
+    assert.deepEqual(
+      resubmitted.json.report.history.map((step: { action: string }) => step.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED"],
+    );
+
+    // Confirmation applies the official result to Tournament and projects the facts.
+    const confirmed = await call("POST", `${board}/report/confirm`, organizer.cookie, {
+      factsDigest: resubmitted.json.report.factsDigest,
+    });
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.json.report.status, "CONFIRMED");
+
+    const after = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
+    const played = after.matches.find((candidate: { id: string }) => candidate.id === m);
+    assert.equal(played.homeScore, 1);
+    assert.equal(played.awayScore, 0);
+    assert.equal(played.winnerEntryId, match.homeEntryId);
+
+    // Projection: each person reads only their own facts. The scorer sees one goal.
+    const mine = await call("GET", "/api/v1/tournaments/confirmed-facts/me", home1.cookie);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.json.items.length, 1);
+    assert.equal(mine.json.items[0].goals, 1);
+    assert.equal(mine.json.items[0].role, "PLAYER");
+    const officialFacts = await call(
+      "GET",
+      "/api/v1/tournaments/confirmed-facts/me",
+      official.cookie,
+    );
+    assert.equal(officialFacts.json.items[0].role, "REFEREE");
+    assert.equal(officialFacts.json.items[0].appearance, false);
+
+    // Replaying the confirmation over HTTP changes nothing.
+    const replay = await call("POST", `${board}/report/confirm`, organizer.cookie, {
+      factsDigest: resubmitted.json.report.factsDigest,
+    });
+    assert.equal(replay.json.report.status, "CONFIRMED");
+    assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 3);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (previous === undefined) delete process.env.OFFICIATING_CONFIRMATION_ENABLED;
+    else process.env.OFFICIATING_CONFIRMATION_ENABLED = previous;
+    if (tournamentId) {
+      await db.tournamentMatchLineup.deleteMany({ where: { match: { tournamentId } } });
+      await db.tournament.delete({ where: { id: tournamentId } }).catch(() => undefined);
+    }
+    await db.teamPlayer.deleteMany({ where: { teamId: { in: teams.map((team) => team.id) } } });
+    await db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } });
+    await db.user.deleteMany({
+      where: {
+        id: {
+          in: [organizer, official, outsider, homeManager, awayManager, home1, away1].map(
+            (person) => person.userId,
+          ),
+        },
+      },
+    });
+  }
+});

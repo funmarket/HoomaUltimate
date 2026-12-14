@@ -1,0 +1,185 @@
+import type { ClockState } from "../domain/match-clock.js";
+
+// Ports the Referee Board needs. Officiating owns its own state; fixture identity and result authority stay with
+// Tournament (read through RefereeFixturePort) and participant eligibility with Teams (RefereeRosterPort).
+
+export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
+
+export interface BoardRow extends ClockState {
+  readonly id: string;
+  readonly tournamentMatchId: string;
+  readonly enabled: boolean;
+}
+
+export interface AssignmentRow {
+  readonly id: string;
+  readonly officialUserId: string;
+  readonly appointedByUserId: string;
+  readonly status: AssignmentStatus;
+}
+
+export interface EventRow {
+  readonly id: string;
+  readonly commandKey: string;
+  readonly kind: "GOAL" | "FOUL" | "CARD" | "SUB";
+  readonly side: "HOME" | "AWAY" | null;
+  readonly playerUserId: string | null;
+  readonly incomingUserId: string | null;
+  readonly cardKind: "WARNING" | "YELLOW" | "RED" | null;
+  readonly foulEventId: string | null;
+  readonly periodNumber: number;
+  readonly clockSeconds: number;
+  readonly revision: number;
+  readonly recordedAt: Date;
+}
+
+export type ReportStatus = "SUBMITTED" | "RETURNED" | "CONFIRMING" | "CONFIRMED";
+
+/** The official report for a fixture, as stored. Its facts are fixed at submission; status moves through confirmation. */
+export interface ReportRow {
+  readonly id: string;
+  readonly status: ReportStatus;
+  readonly submittedByUserId: string;
+  readonly submittedAt: Date;
+  readonly boardRevision: number;
+  readonly homeScore: number;
+  readonly awayScore: number;
+  readonly firstHalfStoppageSeconds: number;
+  readonly secondHalfStoppageSeconds: number;
+  readonly eventCount: number;
+  readonly factsDigest: string;
+  /** The latest return reason; set while the report is RETURNED. */
+  readonly returnReason: string | null;
+  readonly returnedByUserId: string | null;
+  readonly returnedAt: Date | null;
+  readonly confirmedByUserId: string | null;
+  readonly confirmedAt: Date | null;
+}
+
+/** The facts an official submits; status and confirmation fields are set by the report workflow. */
+export type NewReport = Omit<
+  ReportRow,
+  | "id"
+  | "status"
+  | "returnReason"
+  | "returnedByUserId"
+  | "returnedAt"
+  | "confirmedByUserId"
+  | "confirmedAt"
+>;
+
+export type ReportAction = "SUBMITTED" | "RETURNED" | "RESUBMITTED" | "CONFIRMING" | "CONFIRMED";
+
+/** One append-only step of the report workflow, with its actor. */
+export interface ReportActionRow {
+  readonly action: ReportAction;
+  readonly actorUserId: string;
+  readonly reason: string | null;
+  readonly boardRevision: number;
+  readonly factsDigest: string;
+  readonly createdAt: Date;
+}
+
+export interface NewEvent {
+  readonly commandKey: string;
+  readonly kind: EventRow["kind"];
+  readonly side: EventRow["side"];
+  readonly playerUserId: string | null;
+  readonly incomingUserId: string | null;
+  readonly cardKind: EventRow["cardKind"];
+  readonly foulEventId: string | null;
+  readonly periodNumber: number;
+  readonly clockSeconds: number;
+  readonly revision: number;
+  readonly recordedByUserId: string;
+  readonly recordedAt: Date;
+}
+
+/** One frozen lineup row, written by Tournament. Officiating reads it and never writes it. */
+export interface LineupRow {
+  readonly userId: string;
+  readonly entryId: string;
+  readonly role: "STARTER" | "BENCH";
+}
+
+export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";
+
+export interface FixtureTx {
+  /**
+   * Serialises every command on the fixture: locks the owning Tournament row first (the same lock Tournament's own
+   * result and participant writes take), then the board row, then returns the board read after those locks.
+   */
+  lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
+  frozenLineup(tournamentMatchId: string): Promise<LineupRow[]>;
+  saveBoard(
+    boardId: string,
+    patch: Partial<Omit<BoardRow, "id" | "tournamentMatchId">>,
+  ): Promise<BoardRow>;
+  openAssignment(boardId: string): Promise<AssignmentRow | null>;
+  createAssignment(
+    boardId: string,
+    input: {
+      officialUserId: string;
+      appointedByUserId: string;
+      status: AssignmentStatus;
+      respondedAt: Date | null;
+    },
+  ): Promise<AssignmentRow>;
+  setAssignmentStatus(
+    assignmentId: string,
+    status: AssignmentStatus,
+    now: Date,
+    respondedAt: Date | null,
+  ): Promise<void>;
+  findEventByKey(boardId: string, commandKey: string): Promise<EventRow | null>;
+  findEvent(boardId: string, eventId: string): Promise<EventRow | null>;
+  insertEvent(boardId: string, event: NewEvent): Promise<EventRow>;
+  listEvents(boardId: string): Promise<EventRow[]>;
+  findReport(boardId: string): Promise<ReportRow | null>;
+  insertReport(boardId: string, report: NewReport): Promise<ReportRow>;
+  updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
+  insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
+  officialEligibility(userId: string): Promise<OfficialEligibility>;
+  displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
+}
+
+export interface RefereeBoardStore {
+  transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T>;
+  /** Read without locking, for state reads. */
+  readBoard(tournamentMatchId: string): Promise<{
+    board: BoardRow | null;
+    open: AssignmentRow | null;
+    events: EventRow[];
+    lineup: LineupRow[];
+    report: ReportRow | null;
+    reportActions: ReportActionRow[];
+  }>;
+  displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
+}
+
+export interface RefereeFixture {
+  readonly tournamentId: string;
+  readonly tournamentMatchId: string;
+  readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  readonly isOrganizer: boolean;
+  readonly homeEntryId: string | null;
+  readonly awayEntryId: string | null;
+  readonly homeName: string | null;
+  readonly awayName: string | null;
+  readonly homeTeamId: string | null;
+  readonly awayTeamId: string | null;
+  readonly homeBadgeUrl: string | null;
+  readonly awayBadgeUrl: string | null;
+  readonly scheduledAt: Date | null;
+  readonly venueLabel: string | null;
+  readonly completed: boolean;
+}
+
+export interface RefereeFixturePort {
+  /** The fixture as the viewer may see it, or null when it does not exist or is not visible. */
+  load(
+    viewerUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+  ): Promise<RefereeFixture | null>;
+}
