@@ -906,13 +906,17 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - The architecture checker runs against the actual production Vite manifest, transitive static
   imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
   product route entries to remain dynamically imported. CI invokes it after build output exists.
-- Historical matched local production builds on the pre-#775 foundation (same tree, lockfile,
-  Node/npm and generated Prisma client) measured the initial entry at 1,453,057 bytes JavaScript /
-  392,949 gzip and 484,140 bytes CSS / 77,830 gzip before; the then-current candidate measured
-  496,499 bytes JavaScript / 150,153 gzip and 72,663 bytes CSS / 12,802 gzip. These measurements
-  demonstrate that checkpoint's bundle change, but are not claimed for the final rebased candidate.
-  No matched H06 baseline is available for the current foundation. Browser request counts and
-  runtime-performance effects are unverified.
+- Matched H06 production builds used the current foundation `aa42a6d0` and the reconciled candidate
+  tree `477fd336`, with the same Node 24.24.0, npm 11.21.3, package lock, generated Prisma client,
+  and Vite production build. The base `index.html` references one app JavaScript asset and one app
+  stylesheet; the candidate manifest identifies the same two startup asset types. Initial JavaScript
+  changed from 1,454,762 bytes / 393,478 gzip to 493,554 bytes / 149,483 gzip (down 961,208 raw /
+  243,995 gzip; 66.1% raw / 62.0% gzip). Initial CSS changed from 484,587 bytes / 77,897 gzip to
+  72,663 bytes / 12,802 gzip (down 411,924 raw / 65,095 gzip; 85.0% raw / 83.6% gzip). Gzip
+  values are the sum of per-asset gzip sizes.
+- Browser request counts, first-entry transfer/timing, repeat-navigation reuse, and idle background
+  activity remain unverified because Chromium is unavailable. Build-size comparison does not
+  establish those runtime effects.
 - Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
   implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
   The shared ProfilePage import boundary was touched to defer its existing page code; coordinate
