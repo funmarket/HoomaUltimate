@@ -80,6 +80,18 @@
   height: auto;
 }
 
+:root[data-theme="light"] .driver-registration__hero {
+  background: var(--hooma-palette-canvas);
+}
+
+:root[data-theme="light"] .driver-registration__hero img {
+  /* Feather the edges of the cropped artwork without changing the car or the Dark treatment. */
+  mask-image:
+    linear-gradient(to right, #000 75%, transparent 99%),
+    linear-gradient(to bottom, #000 62%, transparent 96%);
+  mask-composite: intersect;
+}
+
 .driver-registration__hero h1 {
   max-width: 11ch;
   font-size: clamp(1.55rem, 6.6vw, 2rem);
