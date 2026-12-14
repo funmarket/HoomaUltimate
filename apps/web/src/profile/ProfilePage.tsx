@@ -6,6 +6,11 @@ import { UserAvatar } from "@hooma/ui";
 import type { ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
+  CarIcon,
+  EditIcon,
+  TicketIcon,
+  UsersIcon,
+  ChevronRightIcon,
   TeamOffersPanel,
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
@@ -228,22 +233,31 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                     <p>@{savedPresentation.username}</p>
                   </div>
                 </div>
-                {profile ? <PassportBadges identities={profile.identities} /> : null}
               </header>
             )}
+            {!passport && profile ? (
+              <section className="profile-identities-strip" aria-label="HOOMA identities">
+                <h3>HOOMA identities</h3>
+                <PassportBadges identities={profile.identities} />
+              </section>
+            ) : null}
             <nav className="profile-command-rail" aria-label="Profile shortcuts">
               <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
-                <span aria-hidden="true">✎</span> Edit Profile
+                <EditIcon aria-hidden="true" /> Edit Profile
               </Link>
               <Link to={passport ? "/profile" : "?view=passport"}>
-                <span aria-hidden="true">{passport ? "←" : "▤"}</span>
+                {passport ? (
+                  <ChevronRightIcon className="profile-shortcut-back" aria-hidden="true" />
+                ) : (
+                  <TicketIcon aria-hidden="true" />
+                )}
                 {passport ? "My Profile" : "My Passport"}
               </Link>
               <Link to={DRIVER_REGISTRATION_PATH}>
-                <span aria-hidden="true">▱</span> Driver Card
+                <CarIcon aria-hidden="true" /> Driver Card
               </Link>
               <Link to={`/profile/${encodeURIComponent(savedPresentation.username)}`}>
-                <span aria-hidden="true">◎</span> Public Preview
+                <UsersIcon aria-hidden="true" /> Public Preview
               </Link>
             </nav>
             {profileStatus}

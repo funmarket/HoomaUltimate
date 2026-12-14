@@ -1,6 +1,6 @@
 import { RIDE_DRIVER_REGISTRATION_SLOTS } from "@hooma/contracts/rides";
 
-const steps = ["Add photos", "Vehicle details", "Create card"] as const;
+const steps = ["Vehicle details", "Add photos", "Create card"] as const;
 
 export function DriverRegistrationProgress({
   savedPhotos,
@@ -11,7 +11,7 @@ export function DriverRegistrationProgress({
   readyVehicle: boolean;
   complete: boolean;
 }) {
-  const current = savedPhotos < RIDE_DRIVER_REGISTRATION_SLOTS.length ? 0 : !readyVehicle ? 1 : 2;
+  const current = !readyVehicle ? 0 : savedPhotos < RIDE_DRIVER_REGISTRATION_SLOTS.length ? 1 : 2;
   return (
     <section className="driver-registration__progress" aria-label="Registration progress">
       <p role="status">

@@ -221,7 +221,8 @@ export function ProfileEditor({
         <h1 ref={heading} tabIndex={-1}>
           Edit Profile
         </h1>
-        <p className="muted">Manage your profile and what others can see.</p>
+        <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
+        <p className="muted">Shape your profile and choose what others can see.</p>
       </header>
       <fieldset className="profile-edit-fields" disabled={saving || uploadingAvatar}>
         <details className="profile-edit-section" open>

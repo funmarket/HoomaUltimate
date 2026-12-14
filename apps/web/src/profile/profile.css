@@ -588,17 +588,14 @@
 .profile-masthead {
   padding: 1rem 1rem 0.8rem;
   border-radius: var(--hooma-ui-radius-card);
-  border-bottom: 1px solid var(--app-outline);
+  border: 1px solid var(--app-outline-gold);
   background:
+    url("/brand/profile-credential-mesh.svg") center / 100% 100% no-repeat,
     linear-gradient(
-      121deg,
-      transparent 62%,
-      color-mix(in srgb, var(--hooma-palette-accent), transparent 84%) 62% 64%,
-      transparent 64% 69%,
-      color-mix(in srgb, var(--hooma-palette-accent), transparent 90%) 69% 72%,
-      transparent 72%
-    ),
-    var(--hooma-palette-surface);
+      139deg,
+      color-mix(in srgb, var(--hooma-palette-surface), var(--app-gold) 12%),
+      var(--hooma-palette-surface) 58%
+    );
 }
 
 .profile-masthead h2,
@@ -658,7 +655,7 @@
   font: 700 1rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   text-decoration: none;
 }
-.profile-command-rail a span,
+.profile-command-rail a svg,
 .profile-context-link span,
 .profile-driver-entry__action span {
   color: var(--hooma-palette-accent);
@@ -882,4 +879,45 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.profile-home-identity__member {
+  grid-template-columns: 4.3rem minmax(0, 1fr);
+  padding-block: 0.4rem;
+}
+.profile-home-identity__portrait {
+  width: 4.3rem;
+  height: 4.3rem;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-gold), transparent 82%);
+}
+.profile-shortcut-back {
+  transform: rotate(180deg);
+}
+.profile-command-rail a svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+.profile-identities-strip {
+  display: grid;
+  gap: 0.45rem;
+  border-block-end: 1px solid var(--app-outline);
+  padding-block: 0.25rem 0.75rem;
+}
+.profile-identities-strip h3 {
+  margin: 0;
+  font:
+    700 1.2rem "Saira Semi Condensed",
+    var(--font-ui);
+}
+.profile-edit-heading {
+  border-block-end: 1px solid var(--app-outline-gold);
+  padding-block: 0.4rem 0.65rem;
+}
+.profile-edit-heading .profile-kicker {
+  grid-row: 1;
+}
+.profile-edit-form .profile-edit-section > summary {
+  gap: 0.35rem 0.55rem;
+  padding-block: 0.4rem;
 }

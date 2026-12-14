@@ -219,7 +219,7 @@ export function RideDriverVehicleEditor({
       <header className="driver-registration__hero">
         <div className="driver-registration__intro">
           <h1 id="driver-registration-title">Create your Driver Card</h1>
-          <p>Add your vehicle details and six private photos.</p>
+          <p>Enter your vehicle details, add six private photos, then create your card.</p>
         </div>
       </header>
       <section className="driver-credential" aria-label="Driver Card preview">
@@ -243,7 +243,10 @@ export function RideDriverVehicleEditor({
                 : "Vehicle details appear here when saved."}
             </p>
           </div>
-          <img src="/brand/driver-registration-car.webp" alt="" width="141" height="94" />
+          <figure className="driver-credential__vehicle">
+            <img src="/brand/driver-registration-car.webp" alt="" width="440" height="220" />
+            <figcaption>Vehicle illustration</figcaption>
+          </figure>
         </div>
       </section>
       <p className="driver-registration__trust">
@@ -265,24 +268,8 @@ export function RideDriverVehicleEditor({
           </button>
         </p>
       ) : null}
-      <section className="driver-registration__photos" aria-labelledby="driver-card-photos">
-        <header>
-          <h3 id="driver-card-photos">Required photos</h3>
-          {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
-        </header>
-        {needsVehicleBasics ? (
-          <p className="driver-registration__note" id="driver-photo-instructions">
-            Enter a vehicle make and model below to unlock photo uploads.
-          </p>
-        ) : null}
-        <div className="driver-registration__grid">
-          {(
-            ["FACE", ...RIDE_DRIVER_REGISTRATION_SLOTS.filter((slot) => slot !== "FACE")] as const
-          ).map(tile)}
-        </div>
-      </section>
       <fieldset className="driver-registration__fields" disabled={busy}>
-        <legend>Vehicle information</legend>
+        <legend>Vehicle details</legend>
         {field("make", "Vehicle make", 80)}
         {field("model", "Vehicle model", 80)}
         {field("year", "Manufacturing year", 4)}
@@ -322,6 +309,22 @@ export function RideDriverVehicleEditor({
           Save draft
         </button>
       </fieldset>
+      <section className="driver-registration__photos" aria-labelledby="driver-card-photos">
+        <header>
+          <h3 id="driver-card-photos">Required photos</h3>
+          {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
+        </header>
+        {needsVehicleBasics ? (
+          <p className="driver-registration__note" id="driver-photo-instructions">
+            Enter a vehicle make and model above to unlock photo uploads.
+          </p>
+        ) : null}
+        <div className="driver-registration__grid">
+          {(
+            ["FACE", ...RIDE_DRIVER_REGISTRATION_SLOTS.filter((slot) => slot !== "FACE")] as const
+          ).map(tile)}
+        </div>
+      </section>
       <fieldset className="driver-registration__commitment" disabled={busy}>
         <legend>Driver Safety Commitment</legend>
         <ul>
