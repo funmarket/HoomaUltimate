@@ -9,11 +9,22 @@ import {
   type MediaInputContentType,
   type MediaStorageScope,
 } from "@hooma/media-processing";
+import {
+  RIDE_DRIVER_REGISTRATION_SLOTS,
+  RIDE_DRIVER_SAFETY_VERSION,
+  rideDriverRegistrationDraftSchema,
+  rideDriverRegistrationCompleteSchema,
+  type RideDriverRegistration,
+  type RideDriverRegistrationDraft,
+  type RideDriverRegistrationComplete,
+  type RideDriverRegistrationSlot,
+} from "@hooma/contracts/rides";
 import type { ObjectStorage, StoredObject } from "@hooma/storage";
 import type {
   RideDriverProfileAccessReader,
   RideDriverProfileRecord,
   RideDriverProfileRepository,
+  RideDriverRegistrationRecord,
 } from "./ride-driver-profile.repository.js";
 import { RideError } from "../domain/ride-error.js";
 
@@ -25,6 +36,7 @@ export interface RideOfferPhotoSnapshotWriter {
 }
 
 export class RideDriverProfileService {
+  private readonly registrationUploads = new Set<string>();
   constructor(
     private readonly repository: RideDriverProfileRepository,
     private readonly storage: ObjectStorage | null,
@@ -67,9 +79,62 @@ export class RideDriverProfileService {
     return serializeProfile(profile, "/api/v1/rides/driver-profile/photo");
   }
 
+  async getRegistration(userId: string): Promise<RideDriverRegistration> {
+    return serializeRegistration(await this.repository.getRegistration(userId));
+  }
+
+  async saveRegistrationDraft(userId: string, input: RideDriverRegistrationDraft) {
+    return serializeRegistration(
+      await this.repository.saveRegistration(
+        userId,
+        rideDriverRegistrationDraftSchema.parse(input),
+      ),
+    );
+  }
+
+  async completeRegistration(userId: string, input: RideDriverRegistrationComplete) {
+    const { safetyVersion, ...draft } = rideDriverRegistrationCompleteSchema.parse(input);
+    return serializeRegistration(
+      await this.repository.saveRegistration(userId, draft, safetyVersion),
+    );
+  }
+
+  async uploadRegistrationPhoto(
+    userId: string,
+    slot: RideDriverRegistrationSlot,
+    input: { readonly contentType: string; readonly body: Uint8Array },
+  ) {
+    if (this.registrationUploads.size >= 4 || this.registrationUploads.has(userId)) {
+      throw new RideError(
+        "RIDE_DRIVER_REGISTRATION_UPLOAD_BUSY",
+        "Another photo is being processed. Try again shortly.",
+      );
+    }
+    this.registrationUploads.add(userId);
+    try {
+      await this.uploadPhoto(userId, input, slot);
+      return this.getRegistration(userId);
+    } finally {
+      this.registrationUploads.delete(userId);
+    }
+  }
+
+  async privateRegistrationPhoto(
+    userId: string,
+    slot: RideDriverRegistrationSlot,
+  ): Promise<StoredObject> {
+    const photo = (await this.repository.getRegistration(userId))?.photos.find(
+      (value) => value.slot === slot,
+    );
+    if (!photo)
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Registration photo not found");
+    return this.readStoredPhoto({ userId, photo });
+  }
+
   async uploadPhoto(
     userId: string,
     input: { readonly contentType: string; readonly body: Uint8Array },
+    slot?: RideDriverRegistrationSlot,
   ) {
     if (!(await this.repository.get(userId))) {
       throw new RideError(
@@ -132,7 +197,7 @@ export class RideDriverProfileService {
       mediaId,
     };
     const objectKey = buildMediaObjectKey({ ...identity, variant: "master" });
-    await this.repository.preparePhotoUpload(userId, mediaId, objectKey);
+    await this.repository.preparePhotoUpload(userId, mediaId, objectKey, slot);
     let uploadedKey: string | null = null;
     try {
       const written = await writeMediaVariants({ storage: this.storage, identity, processed });
@@ -151,6 +216,7 @@ export class RideDriverProfileService {
         mediaId,
         objectKey,
         sizeBytes: stored.sizeBytes,
+        ...(slot ? { slot } : {}),
       });
       if (!current)
         throw new RideError("RIDE_DRIVER_PROFILE_NOT_FOUND", "Vehicle profile was removed");
@@ -234,7 +300,9 @@ export class RideDriverProfileService {
     return { copied: true };
   }
 
-  private async readStoredPhoto(profile: RideDriverProfileRecord): Promise<StoredObject> {
+  private async readStoredPhoto(
+    profile: Pick<RideDriverProfileRecord, "userId" | "photo">,
+  ): Promise<StoredObject> {
     if (!this.storage || !this.scope || !profile.photo) {
       throw new RideError(
         "RIDE_DRIVER_PROFILE_PHOTO_STORAGE_UNAVAILABLE",
@@ -277,5 +345,29 @@ function serializeProfile(profile: RideDriverProfileRecord, photoPath: string) {
     photoUrl: profile.photo ? photoPath : null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
+  };
+}
+
+function serializeRegistration(
+  record: RideDriverRegistrationRecord | null,
+): RideDriverRegistration {
+  return {
+    profile: record ? serializeProfile(record.profile, "/api/v1/rides/driver-profile/photo") : null,
+    registrationCountry: record?.registrationCountry ?? null,
+    registrationPlate: record?.registrationPlate ?? null,
+    safetyVersion: record?.safetyAgreementVersion ?? null,
+    safetyAcceptedAt: record?.safetyAcceptedAt?.toISOString() ?? null,
+    complete: !!(
+      record?.safetyAcceptedAt &&
+      record.safetyAgreementVersion === RIDE_DRIVER_SAFETY_VERSION &&
+      record.registrationCountry &&
+      record.registrationPlate &&
+      record.profile.vehicleYear !== null &&
+      record.profile.vehicleColor &&
+      RIDE_DRIVER_REGISTRATION_SLOTS.every((slot) =>
+        record.photos.some((photo) => photo.slot === slot),
+      )
+    ),
+    photos: record?.photos.map(({ slot, mediaId }) => ({ slot, mediaId })) ?? [],
   };
 }

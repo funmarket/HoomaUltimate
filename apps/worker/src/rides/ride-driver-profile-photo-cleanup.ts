@@ -38,6 +38,11 @@ export function createRideDriverProfilePhotoCleanupHandler(
       where: { OR: [{ photoMediaId: payload.mediaId }, { photoObjectKey: exactKey }] },
       select: { userId: true },
     });
-    if (!reference) await storage.remove(exactKey);
+    if (reference) return;
+    const privateReference = await database.rideDriverRegistrationPhoto.findFirst({
+      where: { OR: [{ mediaId: payload.mediaId }, { objectKey: exactKey }] },
+      select: { userId: true },
+    });
+    if (!privateReference) await storage.remove(exactKey);
   };
 }

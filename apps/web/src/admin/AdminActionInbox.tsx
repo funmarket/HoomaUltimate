@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { createPlatformAdminApi, useHoomaFrontend, type AdminIssueSummary } from "@hooma/frontend";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
+import { createPlatformAdminApi, type AdminIssueSummary } from "@hooma/frontend/admin";
 import { AdminIcon } from "./AdminIcons";
 
 type InboxLoadState = "loading" | "ready" | "error";

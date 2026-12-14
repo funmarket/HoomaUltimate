@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
+import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { viewerTimeZone } from "./tournament-format";

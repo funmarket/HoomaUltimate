@@ -23,7 +23,12 @@ const common = {
   language: {
     title: "Language",
     choose: "Choose your language",
-    coverage: "Translated so far: Home and this menu. Other screens stay in English for now.",
+    coverage:
+      "Translated: Home, Play, Watch discovery and this menu. Other screens and some shared tools remain in English.",
+    screenLoading: "Loading this screen…",
+    screenUnavailable: "This screen could not be loaded.",
+    reloadScreen: "Reload",
+    switchFailed: "That language couldn’t load. Your current language is unchanged. Try again.",
     saveFailed: "We couldn't save your language to your account. It's still set on this device.",
   },
 } as const;
