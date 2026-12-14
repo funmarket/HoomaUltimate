@@ -846,3 +846,10 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - Verification (fresh local database `hooma_referee_fresh`, all migrations deployed): TeamGame lifecycle 2/2, Teams official result 4/4, Referee Board 14/14; API and worker typechecks and the architecture check pass.
 - Local database note: `prisma migrate reset` was refused without explicit consent, as it should be; the fresh database was created instead, and the old local database was not dropped.
 - Not done: the Teams fixture reader, the Officiating TeamGame context adapter and store path, the TeamGame HTTP routes and the frontend.
+
+## Checkpoint and outstanding Teams-Officiating work (MERIDIAN, end of session)
+
+- Head `2b5dab5c` on claude/admiring-wright-aux6fr; PR #770 draft; nothing merged, migrated or deployed.
+- Saga gap (must close before any TeamGame confirmation is wired): `isTournamentRefusal` returns a report to SUBMITTED only for `TOURNAMENT_` error codes. A Teams refusal (`TEAM_`) would leave the report in CONFIRMING. Generalize the check to the domain-refusal set by code prefix, without importing another domain's error type.
+- Roster freeze for TeamGame: not defined. Reference: Tournament's frozen-lineup principle (a player is eligible only when frozen for that side at kickoff; later roster changes do not affect that fixture). No late-change or eligibility policy is invented here; Teams must decide the freeze owner and moment.
+- Remaining in order: Teams fixture reader, TeamGame context adapter and store path, saga refusal generalization, TeamGame HTTP routes, frontend (phone-first, governed tokens, protected Teams SVG menu unchanged).
