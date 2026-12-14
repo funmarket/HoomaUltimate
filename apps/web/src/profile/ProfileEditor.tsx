@@ -11,7 +11,7 @@ import {
   useHoomaFrontend,
   type createProfileApi,
 } from "@hooma/frontend/profile";
-import { formatPassportLabel, PassportBadges, passportIdentityLabel } from "./PassportHeader";
+import { formatPassportLabel, passportIdentityLabel } from "./PassportHeader";
 
 const SKILL_LEVELS = skillLevelSchema.options;
 type SkillLevel = NonNullable<ProfileResponse["player"]>["skillLevel"];
