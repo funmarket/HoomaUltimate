@@ -7,13 +7,23 @@ import {
   PitchStandingNotice,
   TeamOffersPanel,
   createProfileApi,
-  createRideApi,
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { ProfileEditor } from "./ProfileEditor";
-import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
+import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
+
+function DriverRegistrationEntry() {
+  return (
+    <section className="profile-driver-entry" aria-label="Drive With HOOMA">
+      <h2>Drive With HOOMA</h2>
+      <Link className="profile-driver-entry__action" to={DRIVER_REGISTRATION_PATH}>
+        Create or manage Driver Card
+      </Link>
+    </section>
+  );
+}
 
 export function ProfilePage() {
   const { authenticationHref } = useHoomaFrontend();
@@ -57,7 +67,6 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   const { transport } = useHoomaFrontend();
   const { refresh } = useAccount();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const location = useLocation();
   const navigate = useNavigate();
   const editing = new URLSearchParams(location.search).get("edit") === "1";
@@ -148,7 +157,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 onCancel={closeEditor}
                 onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
               />
-              <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
+              <DriverRegistrationEntry />
               <PitchOwnerProfileSection />
             </>
           ) : (
@@ -185,6 +194,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             </div>
             {profileStatus}
             <ProfileContent me={me} profile={profile} />
+            <DriverRegistrationEntry />
             <PitchStandingNotice />
             <TeamOffersPanel
               onAccepted={async () => {

@@ -579,3 +579,30 @@
 :root[data-theme="light"] :is(.public-profile-page, .profile-page) {
   color: var(--app-text);
 }
+
+.profile-driver-entry {
+  min-width: 0;
+}
+
+.profile-driver-entry > h2 {
+  margin: 0;
+  font-size: var(--hooma-ui-section-title);
+}
+
+.profile-driver-entry .profile-driver-entry__action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-ui-accent);
+  font: inherit;
+  font-weight: 650;
+}
+
+.profile-driver-entry__action:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}

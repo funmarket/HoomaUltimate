@@ -2,6 +2,8 @@ import { z } from "zod";
 import { locationSearchInputSchema, type DrivingRoute } from "./geolocation.js";
 import type { GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
+import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+export { ISO_3166_ALPHA_2_CODES as RIDE_REGISTRATION_COUNTRY_CODES } from "./iso-3166-alpha-2.js";
 
 const idSchema = z.string().trim().min(1);
 const areaLabelSchema = z.string().trim().min(1).max(160);
@@ -41,12 +43,24 @@ export const rideLocationReverseInputSchema = z
   .strict();
 
 export const RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC = "ride.vehicle-photo.delete-object";
+export const RIDE_DRIVER_REGISTRATION_SLOTS = [
+  "FRONT",
+  "REAR",
+  "LEFT",
+  "RIGHT",
+  "PLATE",
+  "FACE",
+] as const;
+export const rideDriverRegistrationSlotSchema = z.enum(RIDE_DRIVER_REGISTRATION_SLOTS);
+export type RideDriverRegistrationSlot = z.infer<typeof rideDriverRegistrationSlotSchema>;
+
 export const RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC = "ride.driver-profile-photo.reconcile";
 export const rideDriverProfilePhotoCleanupPayloadSchema = z
   .object({
     userId: idSchema,
     mediaId: z.string().uuid(),
     objectKey: z.string().trim().min(1),
+    slot: rideDriverRegistrationSlotSchema.optional(),
   })
   .strict();
 
@@ -67,6 +81,30 @@ export const rideDriverVehicleInputSchema = z
   })
   .strict();
 
+export const RIDE_DRIVER_SAFETY_VERSION = "driver-safety-v1";
+
+export const rideDriverRegistrationDraftSchema = rideDriverVehicleInputSchema.extend({
+  registrationCountry: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isIso3166Alpha2, "Use an assigned country code")
+    .nullable(),
+  registrationPlate: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .regex(/^[\p{L}\p{N}\p{M} .-]+$/u, "Use letters, numbers, spaces, dots or dashes")
+    .refine((value) => /[\p{L}\p{N}]/u.test(value), "Enter a registration plate")
+    .nullable(),
+});
+export const rideDriverRegistrationCompleteSchema = rideDriverRegistrationDraftSchema.extend({
+  safetyVersion: z.literal(RIDE_DRIVER_SAFETY_VERSION),
+});
+export type RideDriverRegistrationDraft = z.infer<typeof rideDriverRegistrationDraftSchema>;
+export type RideDriverRegistrationComplete = z.infer<typeof rideDriverRegistrationCompleteSchema>;
+
 export const rideDriverProfileResponseSchema = z.object({
   make: z.string().min(1).max(80),
   model: z.string().min(1).max(80),
@@ -81,6 +119,17 @@ export const rideDriverProfileMineSchema = z.object({
   profile: rideDriverProfileResponseSchema.nullable(),
   driverStatus: z.boolean(),
 });
+export const rideDriverRegistrationSchema = z.object({
+  profile: rideDriverProfileResponseSchema.nullable(),
+  registrationCountry: z.string().nullable(),
+  registrationPlate: z.string().nullable(),
+  safetyVersion: z.string().nullable(),
+  safetyAcceptedAt: z.string().datetime().nullable(),
+  complete: z.boolean(),
+  photos: z.array(z.object({ slot: rideDriverRegistrationSlotSchema, mediaId: z.string().uuid() })),
+});
+export type RideDriverRegistration = z.infer<typeof rideDriverRegistrationSchema>;
+
 export const rideDriverPublicProfileSchema = z.object({
   driverStatus: z.literal("DRIVER").nullable(),
   vehicle: z

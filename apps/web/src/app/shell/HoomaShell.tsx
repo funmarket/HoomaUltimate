@@ -13,8 +13,9 @@ import {
   useHoomaFrontend,
   useInterfaceLanguageControl,
 } from "@hooma/frontend";
-import { useLocation, useNavigate } from "react-router-dom";
+import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../../account/AccountProvider";
+import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
 import { UserNotificationControl } from "../../notifications/UserNotificationControl";
 import type { TelegramRuntime } from "../../telegram/runtime";
 import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
@@ -131,6 +132,7 @@ export function HoomaShell({
     const placementId = pageBannerPlacementForPath(navPathname, PRIMARY_NAV_ITEMS);
     if (placementId) void api.pageBanners.prefetch(placementId).catch(() => undefined);
   }, [api, navPathname]);
+  const driverRegistration = Boolean(matchPath(DRIVER_REGISTRATION_PATH, location.pathname));
   const shellPresentation = shellPresentationForPath(location.pathname);
   const shellError = error && !location.pathname.startsWith("/rides") ? error : null;
   const accountSections = buildAccountMenuSections({
@@ -147,37 +149,39 @@ export function HoomaShell({
       className={`foundation-shell foundation-shell--${shellPresentation}`}
       data-chrome-hidden={chromeHidden || undefined}
     >
-      <HoomaAccountHeader
-        user={user}
-        loading={loading}
-        sections={accountSections}
-        identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
-        language={languageControl}
-        notificationControl={
-          <UserNotificationControl
-            key={me?.id ?? "anonymous"}
-            enabled={Boolean(me)}
-            telegramRuntime={hasTelegramIdentity}
-            onNavigate={navigate}
-          />
-        }
-        onHome={() =>
-          navigateWithPageBannerPrefetch(
-            "/",
-            PRIMARY_NAV_ITEMS,
-            (placementId) => api.pageBanners.prefetch(placementId),
-            navigate,
-          )
-        }
-        onGuestProfile={() =>
-          navigate(
-            hasTelegramIdentity
-              ? "/profile"
-              : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
-          )
-        }
-        {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
-      />
+      {!driverRegistration ? (
+        <HoomaAccountHeader
+          user={user}
+          loading={loading}
+          sections={accountSections}
+          identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
+          language={languageControl}
+          notificationControl={
+            <UserNotificationControl
+              key={me?.id ?? "anonymous"}
+              enabled={Boolean(me)}
+              telegramRuntime={hasTelegramIdentity}
+              onNavigate={navigate}
+            />
+          }
+          onHome={() =>
+            navigateWithPageBannerPrefetch(
+              "/",
+              PRIMARY_NAV_ITEMS,
+              (placementId) => api.pageBanners.prefetch(placementId),
+              navigate,
+            )
+          }
+          onGuestProfile={() =>
+            navigate(
+              hasTelegramIdentity
+                ? "/profile"
+                : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
+            )
+          }
+          {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
+        />
+      ) : null}
       {interactionNotice ? (
         <div className="hooma-lane--content">
           <p className="status success" role="status" aria-live="polite">
@@ -198,18 +202,20 @@ export function HoomaShell({
         </div>
       ) : null}
       <section className="shell-content">{children}</section>
-      <HoomaBottomNav
-        hidden={chromeHidden}
-        pathname={navPathname}
-        onNavigate={(href) =>
-          navigateWithPageBannerPrefetch(
-            href,
-            PRIMARY_NAV_ITEMS,
-            (placementId) => api.pageBanners.prefetch(placementId),
-            navigate,
-          )
-        }
-      />
+      {!driverRegistration ? (
+        <HoomaBottomNav
+          hidden={chromeHidden}
+          pathname={navPathname}
+          onNavigate={(href) =>
+            navigateWithPageBannerPrefetch(
+              href,
+              PRIMARY_NAV_ITEMS,
+              (placementId) => api.pageBanners.prefetch(placementId),
+              navigate,
+            )
+          }
+        />
+      ) : null}
     </main>
   );
 }

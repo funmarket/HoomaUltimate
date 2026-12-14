@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/pridi": "^5.3.0",
+    "@fontsource/saira-semi-condensed": "5.3.1",
     "@hooma/contracts": "0.1.0",
     "@hooma/frontend": "0.1.0",
     "@hooma/ui": "0.1.0",
