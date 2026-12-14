@@ -340,10 +340,10 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           AND (${userId} = "challengerUserId" OR ${userId} = "challengedUserId")
       ), confirmed AS (
         SELECT challenge."id", proposal."respondedAt",
-          CASE WHEN anchor."challengerUserId" = ${userId}
+          CASE WHEN challenge."challengerUserId" = ${userId}
             THEN proposal."challengerRepetitions" ELSE proposal."challengedRepetitions" END
             AS "viewerRepetitions",
-          CASE WHEN anchor."challengerUserId" = ${userId}
+          CASE WHEN challenge."challengerUserId" = ${userId}
             THEN proposal."challengedRepetitions" ELSE proposal."challengerRepetitions" END
             AS "opponentRepetitions"
         FROM anchor
