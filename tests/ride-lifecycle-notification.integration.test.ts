@@ -48,7 +48,7 @@ test("Ride lifecycle delivery revalidates Request membership, deduplicates and p
   try {
     await deliver(event);
     const first = userNotificationPageSchema.parse(
-      await notifications.listForRecipient(owner.id, {
+      await notifications.listForRecipient(owner.id, 50, {
         view: notificationInboxClientView,
         category: "rides",
       }),
