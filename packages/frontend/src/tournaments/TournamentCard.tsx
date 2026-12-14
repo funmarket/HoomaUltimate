@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { TournamentSummary } from "@hooma/contracts/tournaments";
-import { formatLabel, statusLabel, statusTone } from "./tournament-format";
+import { formatLabel, statusLabel, statusTone, competitionLabel } from "./tournament-format";
 
 /** A tournament on the shared football artwork, in the same card frame as the Teams match card. */
 export function TournamentCard({
@@ -14,7 +14,7 @@ export function TournamentCard({
     <article className="team-match-card tournament-card tournament-card--hub">
       <Link className="team-match-card__link" to={to} aria-label={tournament.name} />
       <div className="team-match-card__top">
-        <span className="team-match-card__eyebrow">Knockout</span>
+        <span className="team-match-card__eyebrow">{competitionLabel(tournament.competition)}</span>
         <span
           className={`team-match-card__status team-match-card__status--${statusTone(tournament.status)}`}
         >

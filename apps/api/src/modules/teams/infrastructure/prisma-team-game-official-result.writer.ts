@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
+import { frozenTeamGameRoster } from "./team-game-officiating-roster.js";
 import { TeamError } from "../domain/team-error.js";
 import type {
   TeamGameOfficialFactInput,
@@ -97,10 +98,16 @@ export class PrismaTeamGameOfficialResultWriter implements TeamGameOfficialResul
       const playerIds = input.facts
         .filter((fact) => fact.role === "PLAYER")
         .map((fact) => fact.userId);
-      const participants = await tx.teamGameParticipant.findMany({
-        where: { gameId: input.gameId, removedAt: null, userId: { in: playerIds } },
-        select: { userId: true, side: true },
+      const agreement = await tx.teamGameOfficiatingAgreement.findUnique({
+        where: { gameId: input.gameId },
+        select: { frozenRoster: true },
       });
+      const participants = agreement?.frozenRoster
+        ? frozenTeamGameRoster(agreement.frozenRoster)
+        : await tx.teamGameParticipant.findMany({
+            where: { gameId: input.gameId, removedAt: null, userId: { in: playerIds } },
+            select: { userId: true, side: true },
+          });
       const sideOf = new Map(participants.map((row) => [row.userId, row.side]));
       for (const fact of input.facts) {
         if (fact.role !== "PLAYER") continue;

@@ -1,0 +1,118 @@
+import { createHash } from "node:crypto";
+import { FOOTBALL_FORMAT_PLAYER_COUNTS, type FootballFormatInput } from "@hooma/contracts";
+import type { Prisma } from "@hooma/database";
+import type { TeamGameSide } from "@hooma/contracts/team-games";
+import { TeamError } from "../domain/team-error.js";
+
+export type FrozenTeamGamePlayer = {
+  userId: string;
+  side: TeamGameSide;
+  role: "STARTER" | "BENCH";
+};
+
+export function frozenTeamGameRoster(value: Prisma.JsonValue | null): FrozenTeamGamePlayer[] {
+  if (value === null) return [];
+  if (!Array.isArray(value)) throw new Error("Invalid frozen TeamGame roster");
+  return value.map((row) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      Array.isArray(row) ||
+      typeof row.userId !== "string" ||
+      (row.side !== "HOME" && row.side !== "AWAY") ||
+      (row.role !== "STARTER" && row.role !== "BENCH")
+    ) {
+      throw new Error("Invalid frozen TeamGame player");
+    }
+    return { userId: row.userId, side: row.side, role: row.role };
+  });
+}
+
+const participant = {
+  select: {
+    gameId: true,
+    teamId: true,
+    side: true,
+    userId: true,
+    removedAt: true,
+    selectedAt: true,
+    source: true,
+    teamPlayer: { select: { active: true, leftAt: true } },
+  },
+} as const;
+
+/** Reads the current publication, including the live eligibility used to validate the freeze. */
+export async function readOfficiatingLineups(
+  tx: Prisma.TransactionClient,
+  game: { id: string; format: FootballFormatInput; homeTeamId: string; awayTeamId: string },
+) {
+  const formations = await tx.teamGameFormation.findMany({
+    where: { gameId: game.id, isCurrent: true, published: true },
+    select: {
+      id: true,
+      side: true,
+      teamId: true,
+      matchFormat: true,
+      updatedAt: true,
+      slots: { where: { isStarter: true }, orderBy: { sortOrder: "asc" }, select: { participant } },
+      bench: { orderBy: { sortOrder: "asc" }, select: { participant } },
+    },
+  });
+  const choices: Partial<
+    Record<TeamGameSide, { digest: string; players: FrozenTeamGamePlayer[] }>
+  > = {};
+  for (const formation of formations) {
+    const side = formation.side;
+    const teamId = side === "HOME" ? game.homeTeamId : game.awayTeamId;
+    if (
+      formation.teamId !== teamId ||
+      formation.matchFormat !== game.format ||
+      formation.slots.length !== FOOTBALL_FORMAT_PLAYER_COUNTS[game.format]
+    )
+      continue;
+    const rows = [
+      ...formation.slots.map(({ participant }) => ({ participant, role: "STARTER" as const })),
+      ...formation.bench.map(({ participant }) => ({ participant, role: "BENCH" as const })),
+    ];
+    const valid = rows.flatMap(({ participant, role }) =>
+      participant &&
+      !participant.removedAt &&
+      participant.gameId === game.id &&
+      participant.teamId === teamId &&
+      participant.side === side &&
+      (participant.source === "GUEST" ||
+        (participant.teamPlayer?.active && !participant.teamPlayer.leftAt))
+        ? [
+            {
+              player: { userId: participant.userId, side, role },
+              selectedAt: participant.selectedAt,
+            },
+          ]
+        : [],
+    );
+    if (
+      valid.length !== rows.length ||
+      new Set(valid.map(({ player }) => player.userId)).size !== rows.length
+    )
+      continue;
+    choices[side] = {
+      digest: createHash("sha256")
+        .update(JSON.stringify([formation.id, formation.updatedAt, valid]))
+        .digest("hex"),
+      players: valid.map(({ player }) => player),
+    };
+  }
+  return choices;
+}
+
+export async function lockTeamGame(tx: Prisma.TransactionClient, gameId: string) {
+  const [game] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT "status"::text AS "status" FROM "TeamGame" WHERE "id" = ${gameId} FOR UPDATE`;
+  return game?.status;
+}
+
+export async function requireOpenTeamGame(tx: Prisma.TransactionClient, gameId: string) {
+  const status = await lockTeamGame(tx, gameId);
+  if (status !== "SCHEDULING" && status !== "CONFIRMED")
+    throw new TeamError(409, "TEAM_GAME_CLOSED", "This game is closed");
+}

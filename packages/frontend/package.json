@@ -121,6 +121,10 @@
     "./whistle.css": "./src/whistle/whistle.css",
     "./gamers.css": "./src/gamers/gamers.css",
     "./gamers-home.css": "./src/gamers/gamers-home.css",
-    "./hooma-now.css": "./src/discovery/hooma-now.css"
+    "./hooma-now.css": "./src/discovery/hooma-now.css",
+    "./team-game-referee": {
+      "types": "./src/officiating/TeamGameRefereePage.tsx",
+      "default": "./dist/officiating/TeamGameRefereePage.js"
+    }
   }
 }

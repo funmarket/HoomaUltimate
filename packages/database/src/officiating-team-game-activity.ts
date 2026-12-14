@@ -1,35 +1,24 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 /**
- * Officiating-owned capability: TeamGames tracked by a Referee Board whose official outcome is not yet complete. A
- * tracked game is one whose board is enabled or has kicked off. Its outcome is complete only when BOTH hold: the
- * official report is CONFIRMED, and Teams has stored the official result for that game. FULL_TIME is not confirmation,
- * and a confirmed report with no stored result is a partial state that must not complete the game.
+ * Officiating's report state for a tracked TeamGame. No row means untracked. A tracked game
+ * without a confirmed report has a null reference. Teams decides whether its result exists.
  *
- * Teams' completion Worker consumes this and does not read Officiating's table itself. Callers that act on the answer
- * take the TeamGame row lock first and call this inside the same transaction.
+ * Call within the transaction holding the owning TeamGame row lock.
  */
-export async function officiatedTeamGameIdsAwaitingConfirmation(
-  db: PrismaClient | Prisma.TransactionClient,
-  gameIds: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (gameIds.length === 0) return new Set();
-  const rows = await db.officiatingMatch.findMany({
+export async function trackedTeamGameReport(
+  tx: Prisma.TransactionClient,
+  gameId: string,
+): Promise<{ confirmedReportRef: string | null } | null> {
+  const board = await tx.officiatingMatch.findUnique({
     where: {
-      teamGameId: { in: [...gameIds] },
+      teamGameId: gameId,
       OR: [{ enabled: true }, { kickedOffAt: { not: null } }],
     },
-    select: {
-      teamGameId: true,
-      report: { select: { status: true } },
-      teamGame: { select: { officialResults: { select: { id: true }, take: 1 } } },
-    },
+    select: { report: { select: { id: true, status: true } } },
   });
-  const awaiting = rows.flatMap((row) => {
-    if (!row.teamGameId) return [];
-    const confirmed = row.report?.status === "CONFIRMED";
-    const stored = (row.teamGame?.officialResults.length ?? 0) > 0;
-    return confirmed && stored ? [] : [row.teamGameId];
-  });
-  return new Set(awaiting);
+  if (!board) return null;
+  return {
+    confirmedReportRef: board.report?.status === "CONFIRMED" ? board.report.id : null,
+  };
 }

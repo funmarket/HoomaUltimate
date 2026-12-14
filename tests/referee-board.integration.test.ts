@@ -1133,7 +1133,7 @@ test("Return, resubmit and confirm: the organizer applies the official result on
   }
 });
 
-test("A replayed official apply adds no second result or fact set", async () => {
+test("A lost result acknowledgement leaves the report retryable and replay adds no result or facts", async () => {
   const f = await setup();
   try {
     const t = f.tournament.id;
@@ -1142,9 +1142,36 @@ test("A replayed official apply adds no second result or fact set", async () => 
     const submitted = await f
       .board()
       .submitReport(f.official.id, t, m, { expectedRevision: full.revision });
-    await confirmingBoard(f).confirmReport(f.organizer.id, t, m, {
-      factsDigest: submitted.report!.factsDigest,
+    const results = tournamentOfficialResultWriter(f.tournaments);
+    const acknowledgementLost = Object.assign(new Error("Result acknowledgement lost"), {
+      code: "TOURNAMENT_CONNECTION_LOST",
     });
+    const board = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+      {
+        enabled: true,
+        results: {
+          ...results,
+          async apply(input) {
+            await results.apply(input);
+            throw acknowledgementLost;
+          },
+        },
+      },
+    );
+    const confirmation = { factsDigest: submitted.report!.factsDigest };
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, confirmation), {
+      code: acknowledgementLost.code,
+    });
+    assert.equal((await board.state(f.organizer.id, t, m)).report?.status, "CONFIRMING");
+    const confirmed = await confirmingBoard(f).confirmReport(f.organizer.id, t, m, confirmation);
+    assert.equal(confirmed.report?.status, "CONFIRMED");
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      1,
+    );
     const reportRef = (await db.officiatingReport.findFirst({
       where: { officiatingMatch: { tournamentMatchId: m } },
       select: { id: true },

@@ -1,0 +1,376 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { loadApiConfig } from "@hooma/config";
+import {
+  officiatingStateSchema,
+  type TeamGameOfficiatingSetupState,
+} from "@hooma/contracts/officiating";
+import { getDatabaseClient } from "@hooma/database";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { completeFinishedTeamGames } from "../apps/worker/src/teams/team-game-completion.js";
+import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
+
+const db = getDatabaseClient();
+const config = loadApiConfig({
+  ...process.env,
+  NODE_ENV: "test",
+  WEB_ORIGIN: "http://localhost:5173",
+  TELEGRAM_ORIGIN: "http://localhost:5174",
+  TELEGRAM_BOT_TOKEN: "team-game-officiating-test",
+});
+
+test("TeamGame officiating over HTTP: dual consent, frozen lineup, official result and abandoned closure", async (t) => {
+  const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
+  process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  t.after(async () => {
+    if (previous === undefined) delete process.env.OFFICIATING_CONFIRMATION_ENABLED;
+    else process.env.OFFICIATING_CONFIRMATION_ENABLED = previous;
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  });
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const suffix = randomUUID().slice(0, 8);
+  const session = async (role: string) => {
+    const username = `tg_${role}_${suffix}`;
+    const response = await fetch(`${origin}/api/public/v1/auth/register`, {
+      method: "POST",
+      headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        loginUsername: username,
+        displayUsername: username,
+        displayName: role,
+        password: "correct horse battery staple",
+      }),
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const cookie = response.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    const { userId } = await db.webCredential.findUniqueOrThrow({
+      where: { loginUsername: username },
+    });
+    return { cookie, userId };
+  };
+  const homeCoach = await session("home");
+  const awayCoach = await session("away");
+  const referee = await session("referee");
+  const reviewer = await session("reviewer");
+  const replacement = await session("replacement");
+  const outsider = await session("outsider");
+
+  const teams = await Promise.all(
+    [homeCoach, awayCoach].map(async (coach, side) => {
+      const team = await db.team.create({
+        data: {
+          slug: `board-${suffix}-${side}`,
+          name: `Board Team ${side}`,
+          createdByUserId: coach.userId,
+        },
+      });
+      await db.teamResponsibilityAssignment.create({
+        data: { teamId: team.id, userId: coach.userId, role: "COACH" },
+      });
+      await makeTeamMatchReady(db, team.id, coach.userId);
+      return team;
+    }),
+  );
+  const [home, away] = teams;
+  assert.ok(home && away);
+  const gameIds: string[] = [];
+  t.after(async () => {
+    await db.$transaction([
+      db.teamGameOfficialResult.deleteMany({ where: { gameId: { in: gameIds } } }),
+      db.officiatingMatch.deleteMany({ where: { teamGameId: { in: gameIds } } }),
+      db.teamGameOfficiatingAgreement.deleteMany({ where: { gameId: { in: gameIds } } }),
+      db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } }),
+    ]);
+  });
+
+  async function fixture() {
+    const challenge = await db.teamChallenge.create({
+      data: {
+        challengerTeamId: home!.id,
+        challengedTeamId: away!.id,
+        createdByUserId: homeCoach.userId,
+        format: "FIVE_V_FIVE",
+      },
+    });
+    await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id, homeCoach.userId);
+    const initial = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
+    gameIds.push(initial.id);
+    return db.teamGame.update({
+      where: { id: initial.id },
+      data: {
+        status: "CONFIRMED",
+        scheduledAt: new Date(Date.now() - 10 * 3_600_000),
+        endsAt: new Date(Date.now() - 9 * 3_600_000),
+      },
+    });
+  }
+
+  async function call(
+    user: { cookie: string } | null,
+    path: string,
+    body?: object,
+    status = 200,
+    method = "POST",
+  ) {
+    const res = await fetch(`${origin}/api/v1/teams${path}`, {
+      method: body === undefined ? "GET" : method,
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+        ...(user ? { cookie: user.cookie } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const raw = await res.text();
+    assert.equal(res.status, status, `${path}: ${raw}`);
+    return JSON.parse(raw) as unknown;
+  }
+
+  async function start(gameId: string, testLateEdit: boolean) {
+    const path = `/games/${gameId}/referee`;
+    const setup = async (actor: typeof homeCoach, input: object, status = 200) =>
+      (await call(actor, `${path}/setup`, input, status)) as TeamGameOfficiatingSetupState;
+    const command = async (actor: typeof homeCoach, endpoint: string, input: object) =>
+      officiatingStateSchema.parse(await call(actor, `${path}/${endpoint}`, input));
+    const readBoard = async (actor: typeof homeCoach) =>
+      officiatingStateSchema.parse(await call(actor, path));
+
+    await call(null, path, undefined, 401);
+    await call(outsider, `${path}/setup`, undefined, 404);
+    await setup(
+      homeCoach,
+      {
+        command: "PROPOSE",
+        expectedRevision: 0,
+        refereeUserId: referee.userId,
+        reviewerUserId: awayCoach.userId,
+      },
+      409,
+    );
+    let state = await setup(homeCoach, {
+      command: "PROPOSE",
+      expectedRevision: 0,
+      refereeUserId: referee.userId,
+      reviewerUserId: reviewer.userId,
+    });
+    assert.deepEqual(state.agreed, { HOME: true, AWAY: false });
+    assert.equal((await readBoard(referee)).assignment, null);
+    await setup(homeCoach, { command: "APPROVE", expectedRevision: state.revision }, 409);
+    state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+    let board = await readBoard(referee);
+    assert.equal(board.assignment?.status, "PENDING");
+    if (testLateEdit) {
+      board = await command(referee, "appointment/response", {
+        decision: "DECLINE",
+        expectedRevision: board.revision,
+      });
+      assert.equal(board.enabled, false);
+      state = (await call(homeCoach, `${path}/setup`)) as TeamGameOfficiatingSetupState;
+      assert.deepEqual(state.agreed, { HOME: false, AWAY: false });
+      state = await setup(homeCoach, {
+        command: "PROPOSE",
+        expectedRevision: state.revision,
+        refereeUserId: referee.userId,
+        reviewerUserId: reviewer.userId,
+      });
+      state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+      board = await readBoard(referee);
+    }
+    board = await command(referee, "appointment/response", {
+      decision: "ACCEPT",
+      expectedRevision: board.revision,
+    });
+    await call(
+      referee,
+      `${path}/period`,
+      { command: "KICKOFF", expectedRevision: board.revision },
+      409,
+    );
+    state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
+    state = await setup(awayCoach, { command: "READY", expectedRevision: state.revision });
+    assert.deepEqual(state.ready, { HOME: true, AWAY: true });
+    if (testLateEdit) {
+      const formation = await db.teamGameFormation.findFirstOrThrow({
+        where: { gameId, side: "HOME", isCurrent: true },
+        include: { slots: { orderBy: { sortOrder: "asc" } } },
+      });
+      await call(
+        homeCoach,
+        `/games/${gameId}/sides/HOME/formation`,
+        {
+          name: "Updated starters",
+          formation: "2-2",
+          matchFormat: formation.matchFormat,
+          published: true,
+          bench: [],
+          slots: formation.slots.map(({ participantId, x, y }, index) => ({
+            participantId,
+            position: index === 0 ? "GK" : "ANY",
+            x,
+            y,
+          })),
+        },
+        200,
+        "PUT",
+      );
+      await call(
+        referee,
+        `${path}/period`,
+        { command: "KICKOFF", expectedRevision: board.revision },
+        409,
+      );
+      state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
+    }
+    board = await command(referee, "period", {
+      command: "KICKOFF",
+      expectedRevision: board.revision,
+    });
+    assert.equal(board.lineup.home.players.length, 5);
+    assert.equal(board.lineup.away.players.length, 5);
+    assert.equal(board.teamGameId, gameId);
+    assert.equal(board.tournamentId, null);
+    return { path, setup, command, board };
+  }
+
+  const played = await fixture();
+  const journey = await start(played.id, true);
+  let playedBoard = journey.board;
+  const scorer = playedBoard.lineup.home.players[0]!.userId;
+  // A late roster edit does not rewrite the officiated roster or Teams' eventual appearance facts.
+  await db.teamGameParticipant.update({
+    where: { gameId_userId: { gameId: played.id, userId: scorer } },
+    data: { removedAt: new Date() },
+  });
+  await call(
+    referee,
+    `${journey.path}/events`,
+    {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: outsider.userId,
+      commandKey: randomUUID(),
+      expectedRevision: playedBoard.revision,
+    },
+    422,
+  );
+  playedBoard = await journey.command(referee, "events", {
+    kind: "GOAL",
+    side: "HOME",
+    playerUserId: scorer,
+    commandKey: randomUUID(),
+    expectedRevision: playedBoard.revision,
+  });
+  for (const command of ["END_FIRST_PERIOD", "START_SECOND_HALF", "FULL_TIME"] as const) {
+    playedBoard = await journey.command(referee, "period", {
+      command,
+      expectedRevision: playedBoard.revision,
+    });
+  }
+  playedBoard = await journey.command(referee, "report", {
+    expectedRevision: playedBoard.revision,
+  });
+  const stale = {
+    factsDigest: playedBoard.report!.factsDigest,
+    expectedReportRevision: playedBoard.report!.boardRevision,
+  };
+  await journey.command(reviewer, "report/return", { ...stale, reason: "Review the scorer" });
+  playedBoard = await journey.command(referee, "report", {
+    expectedRevision: playedBoard.revision,
+  });
+  await call(reviewer, `${journey.path}/report/confirm`, stale, 409);
+  const confirmation = {
+    factsDigest: playedBoard.report!.factsDigest,
+    expectedReportRevision: playedBoard.report!.boardRevision,
+  };
+  await call(homeCoach, `${journey.path}/report/confirm`, confirmation, 403);
+  await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: played.id } })).status,
+    "CONFIRMED",
+  );
+  assert.equal(
+    (await journey.command(reviewer, "report/confirm", confirmation)).report?.status,
+    "CONFIRMED",
+  );
+  await journey.command(reviewer, "report/confirm", confirmation);
+  await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: played.id } })).status,
+    "COMPLETED",
+  );
+  const result = await db.teamGameOfficialResult.findFirstOrThrow({
+    where: { gameId: played.id },
+    include: { facts: true },
+  });
+  assert.equal(result.homeScore, 1);
+  assert.ok(result.facts.some((fact) => fact.userId === scorer && fact.goals === 1));
+  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 1);
+
+  const stopped = await fixture();
+  const abandoned = await start(stopped.id, false);
+  const readSetup = async () =>
+    (await call(homeCoach, `${abandoned.path}/setup`)) as TeamGameOfficiatingSetupState;
+  let state = await readSetup();
+  state = await abandoned.setup(referee, {
+    command: "REQUEST_ABANDON",
+    expectedRevision: state.revision,
+    reason: "Venue became unplayable",
+  });
+  state = await abandoned.setup(homeCoach, {
+    command: "PROPOSE_REVIEWER",
+    expectedRevision: state.revision,
+    reviewerUserId: replacement.userId,
+  });
+  await abandoned.setup(
+    homeCoach,
+    { command: "APPROVE_REVIEWER", expectedRevision: state.revision },
+    409,
+  );
+  state = await abandoned.setup(awayCoach, {
+    command: "APPROVE_REVIEWER",
+    expectedRevision: state.revision,
+  });
+  await abandoned.setup(
+    reviewer,
+    {
+      command: "CLOSE_ABANDON",
+      expectedRevision: state.revision,
+      reason: "Pitch flooded",
+    },
+    404,
+  );
+  await abandoned.setup(replacement, {
+    command: "CLOSE_ABANDON",
+    expectedRevision: state.revision,
+    reason: "Pitch flooded",
+  });
+  await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: stopped.id } })).status,
+    "ABANDONED",
+  );
+  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: stopped.id } }), 0);
+  const retained = officiatingStateSchema.parse(await call(referee, abandoned.path));
+  assert.equal(retained.abandoned, true);
+  assert.equal(retained.phase, "FIRST_HALF");
+  assert.equal(retained.clockRunning, false);
+  await call(
+    referee,
+    `${abandoned.path}/period`,
+    {
+      command: "END_FIRST_PERIOD",
+      expectedRevision: retained.revision,
+    },
+    409,
+  );
+});

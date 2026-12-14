@@ -1,3 +1,4 @@
+import { requireOpenTeamGame } from "./team-game-officiating-roster.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
@@ -106,6 +107,7 @@ export class PrismaTeamGameTacticsRepository implements TeamGameTacticsRepositor
       published: formation.published,
     };
     return this.db.$transaction(async (tx) => {
+      await requireOpenTeamGame(tx, gameId);
       const current = await tx.teamGameFormation.findFirst({
         where: { gameId, side, isCurrent: true },
         select: { id: true, published: true },

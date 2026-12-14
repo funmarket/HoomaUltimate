@@ -23,6 +23,7 @@ import type {
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
 import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
+import { leagueStandings, roundRobin } from "../domain/league.js";
 import type {
   ConfirmedFactView,
   OfficialResultRecord,
@@ -61,6 +62,7 @@ function toSummary(record: TournamentRecord): TournamentSummary {
     name: record.name,
     description: record.description,
     format: record.format,
+    competition: record.competition,
     maxTeams: record.maxTeams,
     timezone: record.timezone,
     status: record.status,
@@ -130,11 +132,22 @@ export class TournamentService {
         canCoach: entry.status === "ACCEPTED" && manager,
       });
     }
+    // The table reads official results only; a knockout has no table.
+    const standings =
+      record.competition === "LEAGUE"
+        ? leagueStandings(
+            [
+              ...new Set(record.matches.flatMap((match) => [match.homeEntryId, match.awayEntryId])),
+            ].filter((id): id is string => id !== null),
+            record.matches,
+          )
+        : [];
     return {
       ...toSummary(record),
       isOrganizer,
       entries,
       matches: [...record.matches],
+      standings,
     };
   }
 
@@ -319,8 +332,22 @@ export class TournamentService {
         (team) => [team.id, team],
       ),
     );
-    const matches = buildKnockoutBracket(order);
+    // A league's preview is its round robin: matchdays are the rounds, and no fixture is a bye.
+    const matches =
+      record.competition === "LEAGUE"
+        ? roundRobin(order).map((fixture) => ({
+            round: fixture.matchday,
+            position: fixture.position,
+            homeEntryId: fixture.homeEntryId,
+            awayEntryId: fixture.awayEntryId,
+            winnerEntryId: null,
+          }))
+        : buildKnockoutBracket(order);
     const byes = matches.filter((match) => match.winnerEntryId !== null).length;
+    const rounds =
+      record.competition === "LEAGUE"
+        ? Math.max(1, ...matches.map((match) => match.round))
+        : bracketRounds(order.length);
     const pendingEntries = entries.filter((entry) => entry.status === "PENDING").length;
     return {
       fieldFingerprint: drawFingerprint(tournamentId, accepted, order),
@@ -333,7 +360,7 @@ export class TournamentService {
           team: team ? { id: team.id, name: team.name, badgeUrl: team.badgeUrl } : null,
         };
       }),
-      rounds: bracketRounds(order.length),
+      rounds,
       matches: matches.map((match) => ({
         round: match.round,
         position: match.position,

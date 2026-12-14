@@ -4,6 +4,7 @@ import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
 import { TeamGameLifecycleService } from "../apps/api/src/modules/teams/application/team-game-lifecycle.service.js";
 import { completeFinishedTeamGames } from "../apps/worker/src/teams/team-game-completion.js";
+import { PrismaTeamGameOfficialResultWriter } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-official-result.writer.js";
 import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
 
 const db = getDatabaseClient();
@@ -227,14 +228,26 @@ test("A tracked TeamGame waits for both its confirmed report and stored official
   // A confirmed report without the Teams official result is a partial state: the game still waits.
   await completeFinishedTeamGames(db);
   assert.equal(await statusOf(), "CONFIRMED");
-  await db.teamGameOfficialResult.create({
+  const unrelatedResult = await db.teamGameOfficialResult.create({
     data: {
       gameId: game.id,
-      reportRef: `worker-${suffix}`,
+      reportRef: `other-report-${suffix}`,
       homeScore: 1,
       awayScore: 0,
       recordedByUserId: homeCoach.id,
     },
+  });
+  assert.ok((await completeFinishedTeamGames(db)).deferred >= 1);
+  assert.equal(await statusOf(), "CONFIRMED");
+  await db.teamGameOfficialResult.delete({ where: { id: unrelatedResult.id } });
+
+  await new PrismaTeamGameOfficialResultWriter(db).record({
+    gameId: game.id,
+    reportRef: report.id,
+    homeScore: report.homeScore,
+    awayScore: report.awayScore,
+    recordedByUserId: awayCoach.id,
+    facts: [],
   });
   await completeFinishedTeamGames(db);
   assert.equal(await statusOf(), "COMPLETED");
