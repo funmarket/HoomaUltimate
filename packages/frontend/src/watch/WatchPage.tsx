@@ -1,4 +1,5 @@
 import { useHoomaTranslation } from "@hooma/ui";
+import english from "@hooma/ui/watch-english";
 import { useEffect, useMemo, useState } from "react";
 import { PageBanner } from "../page-banner/PageBanner";
 import type { WatchEventKind } from "@hooma/contracts";
@@ -38,8 +39,10 @@ const timeGroupOrder: readonly TimeGroup[] = ["today", "tomorrow", "thisWeek", "
 
 export function WatchPage() {
   const eventApi = useEventApi();
-  const { t, ready, unavailable } = useHoomaTranslation("watch");
-  const { t: common } = useHoomaTranslation("common");
+  const { t: translate } = useHoomaTranslation("watch");
+  // The route owns this synchronous English fallback. Catalog loading must never
+  // unmount the banner, controls or event content, even when a request fails.
+  const t = (key: keyof typeof english) => translate(key, { defaultValue: english[key] });
   const initialKind: WatchEventKind =
     new URLSearchParams(window.location.search).get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -171,21 +174,6 @@ export function WatchPage() {
     } finally {
       setLoadingMore(false);
     }
-  }
-
-  if (!ready) {
-    return (
-      <div className="hooma-lane--content">
-        <p className="status" role="status">
-          {common(unavailable ? "language.screenUnavailable" : "language.screenLoading")}
-        </p>
-        {unavailable ? (
-          <button type="button" onClick={() => window.location.reload()}>
-            {common("language.reloadScreen")}
-          </button>
-        ) : null}
-      </div>
-    );
   }
 
   return (

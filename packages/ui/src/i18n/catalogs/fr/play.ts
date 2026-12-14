@@ -19,7 +19,7 @@ const play = {
   firstGame: "Lance le premier match de ta communauté HOOMA.",
   loginPublish: "Connecte-toi pour publier",
   availability: "Tes dispos",
-  wantToPlay: "Envie de jouer ?",
+  wantToPlay: "On joue ?",
   cardPublished: "En ligne · Fiche joueur publiée",
   chooseSearch: "Indique ce que tu cherches sur ta fiche ci-dessous.",
   publishForDiscovery: "Publie ta fiche pour que les autres joueurs HOOMA te trouvent.",

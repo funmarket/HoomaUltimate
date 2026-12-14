@@ -25,6 +25,10 @@
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
     "./controls.css": "./src/appearance/controls.css",
+    "./watch-english": {
+      "types": "./src/i18n/catalogs/en/watch.ts",
+      "default": "./dist/i18n/catalogs/en/watch.js"
+    },
     "./text-direction.css": "./src/i18n/text-direction.css"
   }
 }
