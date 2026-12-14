@@ -3,7 +3,7 @@ import {
   currentInterfaceLanguage,
   startInterfaceLanguage,
   subscribeInterfaceLanguage,
-} from "@hooma/ui";
+} from "@hooma/ui/i18n";
 import { createHoomaApi, HoomaApiError, request, type HoomaApi, type HoomaTransport } from "./api";
 
 type FrontendContextValue = {

@@ -6,7 +6,7 @@ import {
   subscribeInterfaceLanguage,
   useHoomaTranslation,
   type InterfaceLanguage,
-} from "@hooma/ui";
+} from "@hooma/ui/i18n";
 import type { HoomaApi } from "./api";
 import { useHoomaFrontend } from "./context";
 

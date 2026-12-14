@@ -1,3 +1,5 @@
+// Compatibility styling for consumers of the historical package-root barrel. The Web app uses
+// owner-scoped route entries, which import only the CSS for the product being entered.
 import "./communities/community-media.css";
 import "./communities/community-membership.css";
 import "./communities/hooma-domain-links.css";

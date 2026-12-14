@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GamerGame } from "@hooma/contracts/gamers";
-import { useHoomaFrontend, type HoomaTransport } from "@hooma/frontend";
+import { useHoomaFrontend, type HoomaTransport } from "@hooma/frontend/shell";
 import { createGamerOnboardingApi } from "@hooma/frontend/gamer-onboarding";
 
 export type GamerSignupSelection = {

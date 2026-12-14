@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
-import type { createRideApi } from "@hooma/frontend";
+import type { createRideApi } from "@hooma/frontend/profile";
 
 const guideBySlot = {
   FACE: "D05-FACE",

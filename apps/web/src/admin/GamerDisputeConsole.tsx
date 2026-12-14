@@ -5,7 +5,8 @@ import type {
   GamerMatchSide,
   GamerMatchSubmission,
 } from "@hooma/contracts/gamers";
-import { createGamersApi, useHoomaFrontend } from "@hooma/frontend";
+import { createGamersApi } from "@hooma/frontend/entries/gamers";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 import "./gamer-disputes.css";
 
 type ProofUrls = Record<string, Partial<Record<GamerMatchSide, string>>>;

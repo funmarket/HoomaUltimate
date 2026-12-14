@@ -6,5 +6,6 @@ export default defineConfig({
   publicDir: "public",
   build: {
     sourcemap: true,
+    manifest: true,
   },
 });

@@ -893,6 +893,33 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - PR #771 was retargeted from #766's feature branch to `phase-0-foundation`, remained incremental (13 G08 files), and merged at `023364235429743f79ef6b36b3ae117e67153531` from approved head `67f184b8fd2ca658c4303e7174c6a2a2c96ee3a0`; exact-head CI `49194060250` passed. The integration included the corrected per-historical-challenge score orientation and reversed-direction regression.
 - Final integration base before this register update: `023364235429743f79ef6b36b3ae117e67153531`. Browser/phone rendering and staging acceptance remain outstanding; no visual acceptance is claimed.
 
+## Global product-loading boundaries and emitted-bundle enforcement
+
+- The Web entry keeps the shared shell and Home eager. Product route components and scoped CSS are
+  exposed through owner-specific frontend/UI package entries and loaded through the existing router
+  lazy-loading mechanism. The package-root barrels remain compatibility exports; the Web app may
+  not use them because they can make unrelated product code eager.
+- Product API clients for Communities, Teams and Athletes are created on first method use. The
+  authenticated account menu now requests managed-Team and Platform Admin access only when opened.
+  Identity/session, locale/banner, Notifications and Whistle remain part of the shared shell where
+  required. Existing route-owned effects and subscription cleanup remain the lifecycle boundary.
+- The architecture checker runs against the actual production Vite manifest, transitive static
+  imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
+  product route entries to remain dynamically imported. CI invokes it after build output exists.
+- Matched H06 production builds used foundation `65ff9b34` and the reconciled candidate, with Node 24.24.0, npm 11.21.3, the same lockfile, generated Prisma client, and production build command. Initial JavaScript changed from 1,452,777 bytes / 393,336 gzip to 495,752 bytes / 150,375 gzip (down 957,025 raw / 242,961 gzip; 65.9% raw / 61.8% gzip). Initial CSS changed from 492,371 bytes / 79,244 gzip to 72,663 bytes / 12,802 gzip (down 419,708 raw / 66,442 gzip; 85.2% raw / 83.8% gzip). These are the entry asset and its production stylesheet from built output; gzip is measured per asset.
+- Browser request counts, first-entry transfer/timing, repeat-navigation reuse, and idle background
+  activity remain unverified because Chromium is unavailable. Build-size comparison does not
+  establish those runtime effects.
+- Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
+  implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
+  The Profile changes from the latest foundation, including driver-registration artwork and vehicle summary, were retained; the Profile route remains a scoped lazy boundary.
+- Verification limit: the available Chromium launcher resolves to a missing `/usr/lib/chromium/chromium`
+  binary, so interactive route-entry, repeated-navigation resource counts and runtime background
+  activity could not be measured in this environment. No battery or production-capacity claim is
+  made. Production source/build checks and route manifest boundaries are verified; live browser
+  acceptance remains outstanding.
+- Integration against foundation `65ff9b34` preserved the new Watch route and Profile additions behind scoped entries. The production build exposed missing scoped re-exports (`setInterfaceProduct`, Profile icon and identity-card APIs); these were corrected at their package owner boundaries. Root package imports in Play/Profile were replaced by scoped shell/media/profile entries. Architecture check and production build pass after those corrections. The local tsx runner could not create its IPC pipe (`EPERM`) in this environment; focused tests remain for exact-head CI.
+
 ### Global Languages: active product catalogs and Play
 
 The shared language authority now prepares only common text and the active product catalog. Play copy uses the same seven language codes and existing banner selection, preserving the lightweight English runtime, Arabic text direction and fixed menu layout. Account readback no longer records another account's saved preference as this device's explicit choice, and queued saves from an ended session are dropped. Signup language, artwork publishing and neighboring products remain separate.

@@ -6,7 +6,7 @@ import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "../pitch/api";
-import { TeamManagementHeader } from "@hooma/ui";
+import { TeamManagementHeader } from "@hooma/ui/team";
 import { TeamChallengeComposer } from "./TeamChallengeComposer";
 import { TeamJoinRequestsPanel } from "./TeamJoinRequestsPanel";
 

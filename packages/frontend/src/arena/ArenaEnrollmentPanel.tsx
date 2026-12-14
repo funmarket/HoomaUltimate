@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { UserAvatar } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
 import type { MeResponse } from "@hooma/contracts";
 import { ATHLETES_SPORTS, type AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
