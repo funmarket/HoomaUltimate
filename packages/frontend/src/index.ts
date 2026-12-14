@@ -119,3 +119,9 @@ export { DeviceLocationPermissionControl } from "./maps/device/DeviceLocationPer
 
 export * from "./pitch/owner-profile-api";
 export * from "./interface-language";
+
+export { createArenaEnrollmentApi } from "./arena/arena-enrollment-api";
+export { SportingHudRail } from "./ui/SportingHudRail";
+export { SportingHudPortrait } from "./ui/SportingHudPortrait";
+
+export { CarIcon, EditIcon, TicketIcon, UsersIcon, ChevronRightIcon } from "./ui/HoomaIcons";

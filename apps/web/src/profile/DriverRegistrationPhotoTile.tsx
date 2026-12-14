@@ -1,32 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend";
 
-const iconPaths: Record<RideDriverRegistrationSlot, ReactNode> = {
-  FRONT: <path d="m4 10 2-5h12l2 5m-17 0h18v8H3zm3 5h2m8 0h2m-13 3v2m14-2v2" />,
-  REAR: <path d="m4 9 2-4h12l2 4m-17 0h18v9H3zm0 3h5m8 0h5m-11 3h4m-9 3v2m14-2v2" />,
-  LEFT: (
-    <path d="m2 15 1-4 5-1 4-4h5l3 4 2 1v5h-2m-5 0H8m-5 0H2m6 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 10h12" />
-  ),
-  RIGHT: (
-    <path
-      transform="translate(24) scale(-1 1)"
-      d="m2 15 1-4 5-1 4-4h5l3 4 2 1v5h-2m-5 0H8m-5 0H2m6 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 10h12"
-    />
-  ),
-  PLATE: (
-    <>
-      <rect x="2" y="6" width="20" height="12" rx="2" />
-      <path d="M6 10v4m4-4h3m-3 4h3m3-4h3m-3 4h3" />
-    </>
-  ),
-  FACE: (
-    <>
-      <circle cx="12" cy="7" r="4" />
-      <path d="M4 22v-2a8 8 0 0 1 16 0v2Z" />
-    </>
-  ),
-};
+const guideBySlot = {
+  FACE: "D05-FACE",
+  FRONT: "D06-FRONT",
+  REAR: "D07-REAR",
+  LEFT: "D08-LEFT",
+  RIGHT: "D09-RIGHT",
+  PLATE: "D10-PLATE",
+} satisfies Record<RideDriverRegistrationSlot, string>;
 
 export function DriverRegistrationPhotoTile({
   api,
@@ -105,7 +88,7 @@ export function DriverRegistrationPhotoTile({
   const preview = (error ? "" : pendingUrl) || savedUrl;
 
   return (
-    <div className={`driver-card-photo${hint ? " driver-card-photo--wide" : ""}`}>
+    <div className="driver-card-photo">
       <button
         className="driver-card-photo__main"
         type="button"
@@ -115,21 +98,21 @@ export function DriverRegistrationPhotoTile({
         disabled={disabled || uploading}
         onClick={() => setOpen((value) => !value)}
       >
-        {preview ? (
-          <img src={preview} alt={`${label} preview`} />
-        ) : (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {iconPaths[slot]}
-          </svg>
-        )}
+        <span className="driver-card-photo__image">
+          {preview ? (
+            <img src={preview} alt={`${label} preview`} />
+          ) : mediaId ? (
+            <span className="driver-card-photo__empty">Preview pending</span>
+          ) : (
+            <img
+              src={`/brand/profile/${guideBySlot[slot]}.webp`}
+              width="480"
+              height="320"
+              loading="lazy"
+              alt=""
+            />
+          )}
+        </span>
         <span>
           <strong>{label}</strong>
           {hint ? <small>({hint})</small> : null}
