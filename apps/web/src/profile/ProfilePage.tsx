@@ -8,10 +8,11 @@ import {
   TeamOffersPanel,
   createProfileApi,
   useHoomaFrontend,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { ProfileEditor } from "./ProfileEditor";
+import "./profile.css";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 
 function DriverRegistrationEntry() {

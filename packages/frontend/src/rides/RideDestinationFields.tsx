@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import type { RideDestinationInput } from "@hooma/contracts/rides";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";

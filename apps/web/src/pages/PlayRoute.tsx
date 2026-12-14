@@ -1,5 +1,5 @@
-import { PlayPage, type PlayPlayerOverlayProps } from "@hooma/frontend";
-import { YellowCardIcon } from "@hooma/ui";
+import { PlayPage, type PlayPlayerOverlayProps } from "@hooma/frontend/entries/events";
+import { YellowCardIcon } from "@hooma/ui/cards";
 import { UserCardSheet } from "../profile/UserCardSheet";
 
 export function PlayRoute() {

@@ -12,7 +12,7 @@ import {
   AccountMenuWhistleIcon,
   translate,
   type HoomaAccountMenuSection,
-} from "@hooma/ui";
+} from "@hooma/ui/shell";
 
 /** Menu copy is translated; destination names (Coach Control Room, …) stay as BOSS named them. */
 const label = (key: string): string => translate("common", key);

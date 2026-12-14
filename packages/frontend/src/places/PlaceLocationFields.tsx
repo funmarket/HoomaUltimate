@@ -1,7 +1,7 @@
 import { locationSearchInputSchema } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
 import { Suspense, useMemo, useRef, useState } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import { useHoomaFrontend } from "../context";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { createPlacesApi } from "./api";

@@ -4,7 +4,7 @@ import {
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
   useHoomaTranslation,
-} from "@hooma/ui";
+} from "@hooma/ui/shell";
 import {
   clearInteractionNoticeState,
   readInteractionNotice,
@@ -12,7 +12,7 @@ import {
   useAccountInterfaceLanguage,
   useHoomaFrontend,
   useInterfaceLanguageControl,
-} from "@hooma/frontend";
+} from "@hooma/frontend/shell";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
@@ -36,8 +36,16 @@ export function HoomaShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { api, transport } = useHoomaFrontend();
-  const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession } =
-    useAccount();
+  const {
+    me,
+    managedTeams,
+    hasPlatformControlAccess,
+    loading,
+    error,
+    refresh,
+    endSession,
+    loadAccountAuthority,
+  } = useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   const [signOutError, setSignOutError] = useState("");
   const [chromeHidden, setChromeHidden] = useState(false);
@@ -179,6 +187,7 @@ export function HoomaShell({
                 : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
             )
           }
+          onMenuOpen={() => void loadAccountAuthority()}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
       ) : null}

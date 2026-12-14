@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
-import type { createRideApi } from "@hooma/frontend";
+import type { createRideApi } from "@hooma/frontend/profile";
 
 const iconPaths: Record<RideDriverRegistrationSlot, ReactNode> = {
   FRONT: <path d="m4 10 2-5h12l2 5m-17 0h18v8H3zm3 5h2m8 0h2m-13 3v2m14-2v2" />,

@@ -10,7 +10,8 @@ import {
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
-import { PickupMatchCard, UserAvatar } from "@hooma/ui";
+import { PickupMatchCard } from "@hooma/ui/play";
+import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type InvalidEvent } from "react";
 import { TEAM_POSITION_ROLES, skillLevelSchema } from "@hooma/contracts";
-import { UserAvatar } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
 import {
   PROFILE_IDENTITIES,
   type ProfileIdentity,
@@ -10,7 +10,7 @@ import {
   resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
   type createProfileApi,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import { formatPassportLabel, PassportBadges, passportIdentityLabel } from "./PassportHeader";
 
 const SKILL_LEVELS = skillLevelSchema.options;

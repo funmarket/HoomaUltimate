@@ -210,6 +210,12 @@ for (const file of await walk(root)) {
     forbid(
       file,
       source,
+      /from\s*["']@hooma\/(?:frontend|ui)["']/,
+      "web application modules must use scoped package entries instead of eager product barrels",
+    );
+    forbid(
+      file,
+      source,
       /["'`]\/api\/(?:public\/v1|v1)\//,
       "product API calls must use the single @hooma/frontend API client",
     );
@@ -339,6 +345,156 @@ for (const file of await walk(root)) {
       "UI package must not import application source",
     );
   }
+}
+
+// Verify the production graph as shipped. Source import checks cannot see transitive exports or
+// CSS pulled through barrels, so CI runs this checker after the Vite production build.
+const webDist = path.join(root, "apps/web/dist");
+const manifestPath = path.join(webDist, ".vite/manifest.json");
+try {
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const entry =
+    manifest["index.html"] ??
+    manifest["src/main.tsx"] ??
+    Object.values(manifest).find(
+      (item) => item.isEntry && /(?:index\.html|src\/main\.tsx)$/.test(item.src ?? ""),
+    );
+  if (!entry) {
+    violations.push(
+      "apps/web/dist/.vite/manifest.json: production manifest has no src/main.tsx entry",
+    );
+  } else {
+    const staticAssets = new Set();
+    const cssAssets = new Set(entry.css ?? []);
+    const manifestByFile = new Map(Object.values(manifest).map((item) => [item.file, item]));
+    const visit = async (asset) => {
+      if (!asset || staticAssets.has(asset)) return;
+      staticAssets.add(asset);
+      const item = manifestByFile.get(asset);
+      for (const css of item?.css ?? []) cssAssets.add(css);
+      if (!asset.endsWith(".js")) return;
+      let emitted;
+      try {
+        emitted = await readFile(path.join(webDist, asset), "utf8");
+      } catch {
+        return;
+      }
+      const importedFiles = [...emitted.matchAll(/\bfrom\s*["']([^"']+\.js)["']/g)].map((match) =>
+        path.posix.normalize(path.posix.join(path.posix.dirname(asset), match[1])),
+      );
+      for (const imported of importedFiles) await visit(imported);
+    };
+    await visit(entry.file);
+
+    const sourceNames = [];
+    for (const asset of staticAssets) {
+      if (!asset.endsWith(".js")) continue;
+      try {
+        const sourceMap = JSON.parse(await readFile(path.join(webDist, `${asset}.map`), "utf8"));
+        sourceNames.push(...(sourceMap.sources ?? []));
+      } catch {
+        violations.push(
+          `apps/web/dist/${asset}: startup JavaScript source map is required for boundary attribution`,
+        );
+      }
+    }
+    const eagerProductPath =
+      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|gear-up|requests|donations|fundraising|events|gamers|athletes|watch|whistle|platform-admin)\//;
+    const eagerProducts = [
+      ...new Set(sourceNames.filter((source) => eagerProductPath.test(source))),
+    ];
+    if (eagerProducts.length) {
+      violations.push(
+        `apps/web/dist startup JavaScript eagerly includes product modules: ${eagerProducts.slice(0, 12).join(", ")}`,
+      );
+    }
+
+    const cssSources = [];
+    const cssOutput = [];
+    for (const asset of cssAssets) {
+      try {
+        const sourceMap = JSON.parse(await readFile(path.join(webDist, `${asset}.map`), "utf8"));
+        cssSources.push(...(sourceMap.sources ?? []));
+      } catch {
+        // Vite does not emit CSS maps from build.sourcemap. The actual emitted startup stylesheet is
+        // still checked below for product-owned selector fingerprints.
+      }
+      cssOutput.push(await readFile(path.join(webDist, asset), "utf8"));
+    }
+    const eagerProductCss = [
+      ...new Set(cssSources.filter((source) => eagerProductPath.test(source))),
+    ];
+    if (eagerProductCss.length) {
+      violations.push(
+        `apps/web/dist startup CSS includes product styles: ${eagerProductCss.slice(0, 12).join(", ")}`,
+      );
+    }
+    const startupCss = cssOutput.join("\n");
+    const productCssFingerprints = [
+      ".hooma-page,",
+      ".teams-page,",
+      ".tournaments-page{",
+      ".ride-page{",
+      ".pitch-page,",
+      ".place-page,",
+      ".requests-page{",
+      ".gear-up-page{",
+      ".play-page{",
+      ".gamers-page{",
+      ".athletes-page{",
+      ".watch-page{",
+      ".panel.hooma-whistle-board{",
+    ];
+    const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const eagerCssFingerprints = productCssFingerprints.filter((selector) =>
+      new RegExp(`(?:^|})${escapeRegex(selector)}`).test(startupCss),
+    );
+    if (eagerCssFingerprints.length) {
+      violations.push(
+        `apps/web/dist startup CSS contains product-owned rules: ${eagerCssFingerprints.join(", ")}`,
+      );
+    }
+
+    const requiredDeferredEntries = [
+      "communities",
+      "teams",
+      "tournaments",
+      "rides",
+      "pitch",
+      "requests",
+      "places",
+      "athletes",
+      "whistle",
+      "gear-up",
+      "events",
+      "gamers",
+    ];
+    for (const world of requiredDeferredEntries) {
+      if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/entries/${world}.js`))) {
+        violations.push(
+          `apps/web/dist/.vite/manifest.json: ${world} product entry is not a deferred production entry`,
+        );
+      }
+    }
+    for (const domain of ["communities", "teams", "athletes"]) {
+      if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/${domain}/api.js`))) {
+        violations.push(
+          `apps/web/dist/.vite/manifest.json: ${domain} API client is not isolated behind a deferred production import`,
+        );
+      }
+    }
+    if (
+      !(entry.dynamicImports ?? []).some((source) => source.endsWith("/platform-admin-entry.js"))
+    ) {
+      violations.push(
+        "apps/web/dist/.vite/manifest.json: Platform Admin client must be isolated behind a deferred production import",
+      );
+    }
+  }
+} catch {
+  violations.push(
+    "apps/web/dist/.vite/manifest.json: build production assets before running architecture:check",
+  );
 }
 
 const canonicalRouterPath = path.join(root, "apps/web/src/app/router/HoomaRouter.tsx");

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { UserAvatar, YellowCardIcon } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
+import { YellowCardIcon } from "@hooma/ui/cards";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { PublicPlayPlayerListing } from "./play-api";

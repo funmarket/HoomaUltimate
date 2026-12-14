@@ -52,6 +52,7 @@ export interface HoomaAccountHeaderProps {
   readonly identityAction: HoomaAccountIdentityAction;
   readonly onHome: () => void;
   readonly onGuestProfile: () => void;
+  readonly onMenuOpen?: () => void;
   readonly onSignOut?: () => void;
   readonly notificationControl?: ReactNode;
   readonly language?: HoomaAccountLanguageControl;
@@ -178,6 +179,7 @@ export function HoomaAccountHeader({
   identityAction,
   onHome,
   onGuestProfile,
+  onMenuOpen,
   onSignOut,
   notificationControl,
   language,
@@ -225,7 +227,12 @@ export function HoomaAccountHeader({
             aria-busy={loading || undefined}
             aria-expanded={!loading && user ? open : undefined}
             disabled={loading}
-            onClick={() => (user ? setOpen((value) => !value) : onGuestProfile())}
+            onClick={() => {
+              if (!user) return onGuestProfile();
+              const next = !open;
+              setOpen(next);
+              if (next) onMenuOpen?.();
+            }}
           >
             {loading ? (
               <span className="hooma-profile-trigger__loading" aria-hidden="true" />

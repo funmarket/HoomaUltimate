@@ -887,9 +887,38 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 
 - Team-statistics consumer (branch `claude/tournament-team-facts`, head recorded in the commit): a completed fixture shows team totals (appearances, goals, yellow and red cards, fouls) from the team-facts route. An untracked fixture reads "Statistics are not tracked for this fixture."; a viewer the server does not authorize sees nothing. Totals sum only confirmed player rows. Verified: pure totals tests 3/3, frontend typecheck, builds, Prettier, eslint. Not verified: browser rendering at phone widths (the lab seed no longer starts because its level knockout result is refused by the knockout rule; the seed needs repair before a browser check). Per-player statistics wait for a public-name capability for users, which is an ownership decision.
 
-
 ## Arena G04/G07/G08 integration checkpoint (2026-12-14)
 
 - PR #766 merged at `d7cf090d4554a0e52ffe8ed0edef981a6c647574` from approved head `53b66b0b51643b4e7cbe4a75f05893f01d06d020`; exact-head CI `49188615649` passed. Its additive Arena challenge migration and release checks passed CI. Existing canonical User/Identity, Notifications/Outbox, Gamers compatibility, and other foundation work were retained.
 - PR #771 was retargeted from #766's feature branch to `phase-0-foundation`, remained incremental (13 G08 files), and merged at `023364235429743f79ef6b36b3ae117e67153531` from approved head `67f184b8fd2ca658c4303e7174c6a2a2c96ee3a0`; exact-head CI `49194060250` passed. The integration included the corrected per-historical-challenge score orientation and reversed-direction regression.
 - Final integration base before this register update: `023364235429743f79ef6b36b3ae117e67153531`. Browser/phone rendering and staging acceptance remain outstanding; no visual acceptance is claimed.
+
+## Global product-loading boundaries and emitted-bundle enforcement
+
+- The Web entry keeps the shared shell and Home eager. Product route components and scoped CSS are
+  exposed through owner-specific frontend/UI package entries and loaded through the existing router
+  lazy-loading mechanism. The package-root barrels remain compatibility exports; the Web app may
+  not use them because they can make unrelated product code eager.
+- Product API clients for Communities, Teams and Athletes are created on first method use. The
+  authenticated account menu now requests managed-Team and Platform Admin access only when opened.
+  Identity/session, locale/banner, Notifications and Whistle remain part of the shared shell where
+  required. Existing route-owned effects and subscription cleanup remain the lifecycle boundary.
+- The architecture checker runs against the actual production Vite manifest, transitive static
+  imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
+  product route entries to remain dynamically imported. CI invokes it after build output exists.
+- Historical matched local production builds on the pre-#775 foundation (same tree, lockfile,
+  Node/npm and generated Prisma client) measured the initial entry at 1,453,057 bytes JavaScript /
+  392,949 gzip and 484,140 bytes CSS / 77,830 gzip before; the then-current candidate measured
+  496,499 bytes JavaScript / 150,153 gzip and 72,663 bytes CSS / 12,802 gzip. These measurements
+  demonstrate that checkpoint's bundle change, but are not claimed for the final rebased candidate.
+  No matched H06 baseline is available for the current foundation. Browser request counts and
+  runtime-performance effects are unverified.
+- Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
+  implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
+  The shared ProfilePage import boundary was touched to defer its existing page code; coordinate
+  that small overlap with the active registration work during integration.
+- Verification limit: the available Chromium launcher resolves to a missing `/usr/lib/chromium/chromium`
+  binary, so interactive route-entry, repeated-navigation resource counts and runtime background
+  activity could not be measured in this environment. No battery or production-capacity claim is
+  made. Production source/build checks and route manifest boundaries are verified; live browser
+  acceptance remains outstanding.
