@@ -10,7 +10,9 @@ export function DriverRegistrationPage() {
   const { me, loading, error, refresh } = useAccount();
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  useLayoutEffect(() => window.scrollTo(0, 0), []);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   const signInHref =
     !me && !loading && !error ? authenticationHref(DRIVER_REGISTRATION_PATH) : null;
 
