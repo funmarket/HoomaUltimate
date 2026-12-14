@@ -182,6 +182,64 @@ test("Ride and visibility sections load and retry independently without replacin
     fireEvent.change(empty.getByLabelText("Vehicle make"), { target: { value: "Dacia" } });
     fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
     assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
+    const required = empty.getByRole("region", { name: "Required photos" });
+    assert.equal(required.querySelectorAll('input[type="file"]').length, 0);
+    fireEvent.click(photoActions[0]!);
+    const camera = empty.getByRole("dialog", { name: "Face photo" });
+    assert.equal(camera.querySelectorAll('input[type="file"]').length, 0);
+    fireEvent.click(empty.getByRole("button", { name: "Open camera" }));
+    await empty.findByText(/Direct camera capture is unavailable/);
+    assert.ok(empty.getByText(/Open HOOMA in your phone’s browser/));
+    fireEvent.click(empty.getByRole("button", { name: "Cancel", exact: true }));
+    assert.equal(empty.queryByRole("dialog"), null);
+    assert.equal((empty.getByLabelText("Vehicle make") as HTMLInputElement).value, "Dacia");
+
+    Object.assign(dom.window.HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      close(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    });
+    let resolveCamera!: (value: MediaStream) => void;
+    let stops = 0;
+    const cameraRequests: MediaStreamConstraints[] = [];
+    Object.defineProperty(dom.window.navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: (options: MediaStreamConstraints) => {
+          cameraRequests.push(options);
+          return new Promise<MediaStream>((resolve) => {
+            resolveCamera = resolve;
+          });
+        },
+      },
+    });
+    for (const [slot, facingMode] of [
+      ["Face photo", "user"],
+      ["Front photo", "environment"],
+    ]) {
+      fireEvent.click(empty.getByRole("button", { name: `Add ${slot}`, exact: true }));
+      fireEvent.click(empty.getByRole("button", { name: "Open camera" }));
+      assert.deepEqual(cameraRequests.at(-1)?.audio, false);
+      assert.deepEqual((cameraRequests.at(-1)?.video as MediaTrackConstraints).facingMode, {
+        ideal: facingMode,
+      });
+      fireEvent.click(empty.getByRole("button", { name: "Cancel", exact: true }));
+      const previousStops = stops;
+      resolveCamera({
+        getTracks: () => [
+          {
+            stop: () => {
+              stops += 1;
+            },
+          },
+        ],
+      } as unknown as MediaStream);
+      await waitFor(() => assert.equal(stops, previousStops + 1));
+      assert.equal(empty.queryByRole("dialog"), null);
+    }
     assert.ok(empty.getByText("Registration preview"));
     assert.equal(empty.queryByText("Verified driver"), null);
   } finally {

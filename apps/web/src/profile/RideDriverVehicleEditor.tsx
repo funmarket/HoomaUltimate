@@ -8,6 +8,7 @@ import {
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
 import type { createProfileApi, createRideApi } from "@hooma/frontend";
+import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
@@ -50,6 +51,7 @@ export function RideDriverVehicleEditor({
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [captureSlot, setCaptureSlot] = useState<RideDriverRegistrationSlot | null>(null);
   const edited = useRef(false);
   const operation = useRef(false);
   const generation = useRef(0);
@@ -133,19 +135,25 @@ export function RideDriverVehicleEditor({
 
   async function upload(slot: RideDriverRegistrationSlot, file: File) {
     if (!record || operation.current) throw new Error("Wait for the current change to finish.");
-    if (!file.size || file.size > 5 * 1024 * 1024) throw new Error("Choose a photo up to 5 MiB.");
+    if (!file.size || file.size > 5 * 1024 * 1024)
+      throw new Error("Photo must be 5 MiB or smaller.");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
       throw new Error("Choose a JPEG, PNG or WebP photo.");
     operation.current = true;
     setBusy(true);
     setError("");
     setStatus("");
+    const attempt = generation.current;
     try {
       if (!record.profile || edited.current) {
-        setRecord(await rideApi.saveDriverRegistrationDraft(details()));
+        const saved = await rideApi.saveDriverRegistrationDraft(details());
+        if (attempt !== generation.current) throw new Error("Registration session changed.");
+        setRecord(saved);
         edited.current = false;
       }
-      setRecord(await rideApi.uploadDriverRegistrationPhoto(slot, file));
+      const saved = await rideApi.uploadDriverRegistrationPhoto(slot, file);
+      if (attempt !== generation.current) throw new Error("Registration session changed.");
+      setRecord(saved);
     } finally {
       operation.current = false;
       setBusy(false);
@@ -200,7 +208,7 @@ export function RideDriverVehicleEditor({
       hint={labels[slot][1]}
       mediaId={record?.photos.find((photo) => photo.slot === slot)?.mediaId}
       disabled={!record || loading || busy || needsVehicleBasics}
-      upload={upload}
+      onCapture={() => setCaptureSlot(slot)}
     />
   );
 
@@ -330,8 +338,18 @@ export function RideDriverVehicleEditor({
         </header>
         {needsVehicleBasics ? (
           <p className="driver-registration__note" id="driver-photo-instructions">
-            Enter a vehicle make and model above to unlock photo uploads.
+            Enter a vehicle make and model above to unlock the camera.
           </p>
+        ) : null}
+        {captureSlot ? (
+          <DriverRegistrationCamera
+            key={captureSlot}
+            slot={captureSlot}
+            label={labels[captureSlot][0]}
+            hasSavedPhoto={Boolean(record?.photos.some((photo) => photo.slot === captureSlot))}
+            onSave={(file) => upload(captureSlot, file)}
+            onClose={() => setCaptureSlot(null)}
+          />
         ) : null}
         <div className="driver-registration__grid">
           {(

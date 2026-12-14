@@ -24,18 +24,33 @@ import { ProfileVehicleSummary } from "./ProfileVehicleSummary";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 
-function DriverRegistrationEntry() {
+function DriverRegistrationEntry({ featured = false }: { featured?: boolean }) {
   return (
-    <section className="profile-driver-entry" aria-label="Drive With HOOMA">
-      <div>
-        <p className="profile-kicker">ON THE MOVE</p>
-        <h2>Drive With HOOMA</h2>
-        <p>Manage your Driver Card, vehicle and what people can see.</p>
+    <section
+      className={`profile-driver-entry${featured ? " profile-driver-entry--featured" : ""}`}
+      aria-label="Drive With HOOMA"
+    >
+      {featured ? (
+        <img
+          className="profile-driver-entry__car"
+          src="/brand/profile/D06-FRONT.webp"
+          width="480"
+          height="320"
+          loading="lazy"
+          alt=""
+        />
+      ) : null}
+      <div className="profile-driver-entry__body">
+        <div>
+          {featured ? null : <p className="profile-kicker">ON THE MOVE</p>}
+          <h2>{featured ? <CarIcon aria-hidden="true" /> : null}Drive With HOOMA</h2>
+          <p>Manage your Driver Card, vehicle and what people can see.</p>
+        </div>
+        <ProfileVehicleSummary />
+        <Link className="profile-driver-entry__action" to={DRIVER_REGISTRATION_PATH}>
+          Create or manage Driver Card <span aria-hidden="true">›</span>
+        </Link>
       </div>
-      <ProfileVehicleSummary />
-      <Link className="profile-driver-entry__action" to={DRIVER_REGISTRATION_PATH}>
-        Create or manage Driver Card <span aria-hidden="true">›</span>
-      </Link>
     </section>
   );
 }
@@ -226,6 +241,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                   <p>Your game, your ride, your community.</p>
                 </div>
                 <div className="profile-home-identity__member">
+                  <div className="profile-home-identity__art" aria-hidden="true" />
                   <div className="profile-home-identity__portrait">
                     <UserAvatar
                       displayName={savedPresentation.displayName}
@@ -238,19 +254,18 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                   <div>
                     <h1>{savedPresentation.displayName}</h1>
                     <p>@{savedPresentation.username}</p>
+                    {profile ? <PassportBadges identities={profile.identities} /> : null}
                   </div>
                 </div>
               </header>
             )}
-            {!passport && profile ? (
-              <section className="profile-identities-strip" aria-label="HOOMA identities">
-                <h3>HOOMA identities</h3>
-                <PassportBadges identities={profile.identities} />
-              </section>
-            ) : null}
-            <nav className="profile-command-rail" aria-label="Profile shortcuts">
+            <nav
+              className={`profile-command-rail${passport ? " profile-command-rail--passport" : ""}`}
+              aria-label="Profile shortcuts"
+            >
               <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
-                <EditIcon aria-hidden="true" /> Edit Profile
+                <EditIcon aria-hidden="true" /> Edit Profile{" "}
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               <Link to={passport ? "/profile" : "?view=passport"}>
                 {passport ? (
@@ -258,21 +273,30 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 ) : (
                   <TicketIcon aria-hidden="true" />
                 )}
-                {passport ? "My Profile" : "My Passport"}
+                {passport ? "My Profile" : "My Passport"}{" "}
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               <Link to={DRIVER_REGISTRATION_PATH}>
-                <CarIcon aria-hidden="true" /> Driver Card
+                <CarIcon aria-hidden="true" /> Driver Card{" "}
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               <Link to={`/profile/${encodeURIComponent(savedPresentation.username)}`}>
-                <UsersIcon aria-hidden="true" /> Public Preview
+                <UsersIcon aria-hidden="true" /> Public Preview{" "}
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
             </nav>
             {profileStatus}
-            {profile?.identities.includes("ATHLETE") ? (
+            {passport && profile?.identities.includes("ATHLETE") ? (
               <AthleteIdentityCard presentation={savedPresentation} />
             ) : null}
-            <ProfileContent me={me} profile={profile} />
-            <DriverRegistrationEntry />
+            <ProfileContent me={me} profile={profile} featured={!passport} />
+            <DriverRegistrationEntry featured={!passport} />
+            {!passport && profile?.identities.includes("ATHLETE") ? (
+              <AthleteIdentityCard presentation={savedPresentation} />
+            ) : null}
+            {!passport && savedPresentation.bio ? (
+              <p className="public-profile-bio">{savedPresentation.bio}</p>
+            ) : null}
             <PitchStandingNotice />
             <TeamOffersPanel
               onAccepted={async () => {
@@ -289,22 +313,31 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
 export function ProfileContent({
   me,
   profile,
+  featured,
 }: {
   me: MeResponse;
   profile?: ProfileResponse | null;
+  featured: boolean;
 }) {
   const presentation = profile?.presentation ?? me.presentation;
   const canEnterPlatformControlRoom =
     me.platformRoles.includes("PLATFORM_ADMIN") || me.managerCapabilities.length > 0;
 
+  const affiliationClass = featured
+    ? "profile-affiliation profile-affiliation--featured"
+    : "profile-affiliation";
+  const memberClass = featured ? "profile-member-list" : "profile-links";
+
   return (
     <>
-      {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
+      {!featured && presentation.bio ? (
+        <p className="public-profile-bio">{presentation.bio}</p>
+      ) : null}
 
-      <section className="profile-affiliation">
-        <h3>My Teams</h3>
+      <section className={affiliationClass}>
+        <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}My Teams</h3>
         {me.teams.length ? (
-          <div className="profile-links">
+          <div className={memberClass}>
             {me.teams.map((team) => (
               <a href={`/teams/${team.id}`} key={team.id}>
                 <strong>{team.name}</strong>
@@ -325,10 +358,10 @@ export function ProfileContent({
           <p>No Team memberships yet.</p>
         )}
       </section>
-      <section className="profile-affiliation">
-        <h3>My HOOMA</h3>
+      <section className={affiliationClass}>
+        <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}My HOOMA</h3>
         {me.communities.length ? (
-          <div className="profile-links">
+          <div className={memberClass}>
             {me.communities.map((community) => (
               <div className="profile-responsibility-row" key={community.id}>
                 <a href={`/hooma/${community.id}`}>
@@ -358,9 +391,9 @@ export function ProfileContent({
         )}
       </section>
       {me.athletesCommunities?.length ? (
-        <section className="profile-affiliation">
-          <h3>Athletes Communities</h3>
-          <div className="profile-links">
+        <section className={affiliationClass}>
+          <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}Athletes Communities</h3>
+          <div className={memberClass}>
             {me.athletesCommunities.map((community) => (
               <div key={community.id} className="profile-responsibility-row">
                 <strong>{community.name}</strong>
@@ -370,16 +403,18 @@ export function ProfileContent({
           </div>
         </section>
       ) : null}
-      {profile?.identities.includes("GAMER") ? (
-        <Link className="hooma-outline-control profile-utility-link" to="/gamers">
-          Manage game profiles
-        </Link>
-      ) : null}
-      {canEnterPlatformControlRoom ? (
-        <a className="admin-link" href="/admin">
-          Open Platform Control Room
-        </a>
-      ) : null}
+      <div className="profile-utility-actions">
+        {profile?.identities.includes("GAMER") ? (
+          <Link className="hooma-outline-control profile-utility-link" to="/gamers">
+            Manage game profiles
+          </Link>
+        ) : null}
+        {canEnterPlatformControlRoom ? (
+          <a className="admin-link" href="/admin">
+            Open Platform Control Room
+          </a>
+        ) : null}
+      </div>
     </>
   );
 }

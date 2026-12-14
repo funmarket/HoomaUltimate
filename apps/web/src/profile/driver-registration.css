@@ -313,13 +313,6 @@
   line-height: 1.14rem;
 }
 
-.driver-card-photo__actions:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.7rem;
-  padding-inline: 0.2rem;
-}
-
 .driver-registration
   :is(.driver-registration__text-action, .driver-card-photo button:not(.driver-card-photo__main)) {
   border: 0;
@@ -334,12 +327,6 @@
   justify-self: start;
 }
 
-.driver-card-photo__message {
-  color: var(--driver-card-muted);
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
 .driver-card-photo__saved {
   position: absolute;
   width: 1px;
@@ -349,11 +336,40 @@
   white-space: nowrap;
 }
 
-.driver-card-photo progress {
-  width: 100%;
-  accent-color: var(--app-positive);
+.driver-camera {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 28rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0.8rem;
+  border: 1px solid var(--app-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  overflow: auto;
 }
-
+.driver-camera::backdrop {
+  background: color-mix(in srgb, var(--hooma-ui-bg) 76%, transparent);
+}
+.driver-camera :is(h3, p) {
+  margin: 0 0 0.45rem;
+}
+.driver-camera :is(video, img) {
+  width: 100%;
+  max-height: 52dvh;
+  object-fit: contain;
+  border-radius: var(--hooma-ui-radius-control);
+}
+.driver-camera__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.5rem;
+}
+.driver-camera__actions button {
+  min-height: var(--hooma-ui-touch-target);
+  min-width: var(--hooma-ui-touch-target);
+}
 .driver-registration__commitment {
   padding: 0.65rem;
   border: 1px solid var(--driver-card-edge);
