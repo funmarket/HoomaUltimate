@@ -124,3 +124,72 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
   assert.equal(await status(started.id), "CONFIRMED");
   assert.equal(await status(unstarted.id), "CANCELLED");
 });
+
+test("An actively officiated TeamGame is not completed by the Worker; it completes once its board reaches full time", async () => {
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const homeCoach = await db.user.create({ data: {} });
+  const awayCoach = await db.user.create({ data: {} });
+  const home = await db.team.create({
+    data: { slug: `off-h-${suffix}`, name: "Officiated Home", createdByUserId: homeCoach.id },
+  });
+  const away = await db.team.create({
+    data: { slug: `off-a-${suffix}`, name: "Officiated Away", createdByUserId: awayCoach.id },
+  });
+  const HOUR = 60 * 60 * 1000;
+  const makeGame = async () => {
+    const challenge = await db.teamChallenge.create({
+      data: {
+        challengerTeamId: home.id,
+        challengedTeamId: away.id,
+        createdByUserId: homeCoach.id,
+        format: "FIVE_V_FIVE",
+        status: "ACCEPTED",
+      },
+    });
+    return db.teamGame.create({
+      data: {
+        challengeId: challenge.id,
+        format: "FIVE_V_FIVE",
+        homeTeamId: home.id,
+        awayTeamId: away.id,
+        status: "CONFIRMED",
+        scheduledAt: new Date(Date.now() - 10 * HOUR),
+      },
+    });
+  };
+  const game = await makeGame();
+  // A Referee Board for this TeamGame, kicked off nine hours ago, still in the first half.
+  const board = await db.officiatingMatch.create({
+    data: {
+      teamGameId: game.id,
+      enabled: true,
+      phase: "FIRST_HALF",
+      kickedOffAt: new Date(Date.now() - 9 * HOUR),
+      rulesRevision: 1,
+      periodSeconds: 1800,
+      periodStartedAt: new Date(Date.now() - 9 * HOUR),
+    },
+  });
+  // The Worker defers an actively officiated game and reports it.
+  const first = await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: game.id } })).status,
+    "CONFIRMED",
+  );
+  assert.ok(first.deferred >= 1);
+  // A board cannot be deleted out from under its TeamGame: the TeamGame cannot be removed while the board exists.
+  await assert.rejects(
+    () => db.teamGame.delete({ where: { id: game.id } }),
+    /OfficiatingMatch_teamGameId_fkey|foreign key/i,
+  );
+  // Once the match reaches full time, the same window completes the game.
+  await db.officiatingMatch.update({
+    where: { id: board.id },
+    data: { phase: "FULL_TIME", periodStartedAt: null, elapsedBeforePeriodSeconds: 1800 },
+  });
+  await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: game.id } })).status,
+    "COMPLETED",
+  );
+});
