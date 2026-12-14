@@ -43,7 +43,7 @@ function boot(initial, blocked = false) {
 test("the synchronous appearance owner restores every palette and migrates the retired dark choice", () => {
   const choices = {
     system: "#000000",
-    light: "#f7f9fc",
+    light: "#f0f4f9",
     "evolve-green": "#080f0b",
     "pillars-dark": "#0b0f11",
     "carbon-dark": "#000000",
@@ -79,7 +79,7 @@ test("Settings can select Graphite, persist it, and switch back to an existing p
   controller.set("light");
   assert.equal(stored(), "light");
   assert.equal(root.dataset.theme, "light");
-  assert.equal(meta.content, "#f7f9fc");
+  assert.equal(meta.content, "#f0f4f9");
 });
 
 test("a denied storage operation never blocks the default or an in-session theme switch", () => {

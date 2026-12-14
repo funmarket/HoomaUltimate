@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 29883)
+Total output lines: 864
+
 # HOOMA — Architectural Decisions
 
 Status: **Active ADR index**
@@ -456,105 +459,7 @@ The current product has no captions, likes/reactions, comments/replies, albums, 
 
 ## ADR-058 — Athletes Calendar RSVP
 
-**Decision:** Athletes Calendar owns `AthletesCalendarRsvp` directly rather than reusing generic Event RSVP. Statuses are `GOING | MAYBE | NOT_GOING`; `(calendarEntryId, userId)` is unique; changing status updates the same response; only an active same-community Athletes member may set/change a response; cancelled entries reject further changes; Calendar reads expose the viewer response plus aggregate counts without attendee identity lists.
-
-ADR-059 supersedes only ADR-058's original exclusive RSVP lifecycle-lock rule and defines how retained RSVP rows behave in current aggregates.
-
-**Reason:** Private Athletes attendance intent has different lifecycle semantics from Play/Event capacity and waitlist RSVP, so it remains Athletes-owned.
-
-## ADR-059 — Athletes Calendar RSVP concurrency and active-member counts
-
-**Decision:** RSVP writes use a shared Athletes community `FOR SHARE` lifecycle guard in the same transaction as active-membership, same-community entry, cancellation, and upsert checks. Independent RSVP writers may therefore proceed concurrently. Existing archive/member-removal/Founder Calendar mutations retain their exclusive `FOR UPDATE` guard and conflict with in-flight shared RSVP guards. RSVP rows remain durable when membership ends, while current aggregate counts include only Users with an active same-community AthletesMembership; cancelled entries use the same current-active-member count semantics and are not treated as cancellation-time snapshots.
-
-**Reason:** Remove unnecessary community-wide RSVP serialization without weakening lifecycle correctness, and keep historical responses from inflating current participation counts after membership ends.
-
-## ADR-060 — HOOMA Help domain ownership: Requests, FundMe and Donations
-
-**Decision:** HOOMA Help is one product family with three independent owning domains presented through `Requests | FundMe | Donations`. Requests, Fundraising and Donations each own their implemented vertical slices. A Help overview may compose visibility-aware read models but never becomes a second business owner.
-
-Requests remains the only owner of `HelpRequest`, private `HelpRequestResponse` coordination and Request media. The Requests UI target uses `Sport | Community`, real server-side search, taxonomy-driven quick/advanced filters, readable `#F7F7F7` descriptive copy, accessible expandable feed cards, canonical detail/response/lifecycle states, and later Play/Athletes projections over the same HelpRequest records. No `PlayRequest` or `AthletesRequest` persistence is created.
-
-FundMe is Fundraising-owned. Its initial support methods are **Cash and Crypto only**. Cash/Crypto are manual/confirmed contribution coordination and accounting records; only confirmed contributions affect campaign progress. Crypto destinations are public network/token/address tuples and never private keys or seed phrases. No credit/debit-card, Stripe-style, Visa/Mastercard/Amex or Telegram-Stars checkout is part of this FundMe program.
-
-Donations is Donations-owned and means free physical-item giving. It mirrors Requests at the discovery/UI level with `Sport | Community`, search, taxonomy filters, readable cards and detail/claim lifecycle, but it does not reuse HelpRequest persistence. Donation offers may have up to four photos. Financial donations belong to FundMe; a generic service marketplace is not created by this decision. Community donation taxonomy remains physical PRODUCT taxonomy and must not copy non-item Request concepts.
-
-Shared Help concerns may be extracted only as narrow reusable boundaries: live publisher/audience authority, canonical taxonomy where semantically shared, Identity presentation, object-storage transport, image-processing primitives, outbox/Worker and visibility-aware overview read ports. Shared infrastructure must never collapse the three business domains.
-
-Canonical Requests, Fundraising and Donations behavior is owned by their respective modules, contracts, persistence and routes. Fundraising stores integer minor-unit goals and contribution amounts, derives raised totals only from confirmed contributions, and writes contribution transitions to immutable audit events. The current schema has no budget-item model. Its managed campaign cover uses master-only `PHOTO_STANDARD` processing, Fundraising-scoped keys and reference-checked Worker cleanup.
-
-**Reason:** The product owner explicitly authorized the full Help program while requiring clean domain ownership, no duplicate schemas/services, no fake payment or donation mechanics, readable mobile-first UI and strict current-source/no-drift execution.
-
-## ADR-061 — Cross-domain ownership through narrow capabilities
-
-**Context:** HOOMA's owning domains sometimes need foreign facts, authorization or coordinated workflows. Broad service/repository dependencies and direct foreign persistence mutations blur ownership and couple otherwise independent domains.
-
-**Decision:** Domains own. Narrow capabilities ask. Orchestrators coordinate.
-
-- Every durable product concept has one canonical owner. That owner retains its business rules, lifecycle, domain authorization, repositories and canonical persistence writes. Foreign keys and references do not transfer ownership.
-- A consumer uses the narrowest sufficient explicit consumer-specific application capability for foreign facts or authority. Readers, authorizers, resolvers, notifiers and narrow access ports are valid shapes; no universal interface shape is required. Complete foreign application services or repositories must not be dependencies when a smaller capability satisfies the requirement.
-- Application/domain code must not import another domain's infrastructure implementation. A domain must not directly mutate another domain's canonical persistence.
-- Transaction or atomicity requirements do not transfer ownership. Multi-domain consistency uses an owner-controlled transaction-capable boundary or explicit orchestration, with canonical writes remaining under their owner's control.
-- Orchestrators coordinate participating domains without absorbing their policy, authorization, repositories, lifecycle or canonical persistence ownership.
-- Bootstrap/composition wiring may connect concrete owner implementations to narrow interfaces. Wiring does not confer business ownership.
-- Shared packages may provide genuinely shared primitives, but must not hide business ownership. EverythingService, universal cross-domain repositories, generic permissions gateways, duplicate canonical services, second persistence owners, parallel business models and competing sources of truth are prohibited.
-
-**Enforcement:** `scripts/architecture-check.mjs` detects specific source patterns; it does not automatically prove arbitrary semantic ownership. It rejects application/domain imports of foreign infrastructure and exact broad import regressions in the protected Teams, Events, Pitch, Gear Up and Whistle consumers. Its Gear Up repository guard rejects direct `tx.place` calls to `create`, `createMany`, `update`, `updateMany`, `upsert`, `delete` and `deleteMany` in `prisma-gear-up.repository.ts`; canonical Place moderation remains delegated to the Places-owned `reviewPendingPlace` transaction boundary. Legitimate narrow application ports, cross-domain readers/authorizers, explicit orchestration, composition-root wiring, Place reads and returned relation fields remain allowed. Existing exact AppError import grandfathering remains separate unresolved transport debt.
-
-**Consequences:** Future cross-domain work must identify the owner, consumer, exact capability, read/authorization/write nature, persistence owner and transaction requirements. Prefer consumer-specific interfaces over universal gateways. Migrate existing broad dependencies incrementally while preserving behavior rather than through a big-bang redesign. Unclear ownership is a stop condition, not permission to invent a shared business owner.
-
-## ADR-062 — Domain-selected PHOTO_STANDARD variants
-
-**Decision:** Shared media-processing mechanics accept an optional `requestedVariants` selection for PHOTO_STANDARD. Omission preserves master/card/thumb. An explicit selection must be a nonempty, duplicate-free subset of master/card/thumb and is normalized to that canonical order; malformed runtime values and PageBanner selections are rejected. Master may be omitted only by explicit trusted business-domain server policy, never by a new client-controlled upload parameter. Only requested variants are encoded, with unchanged validation, dimensions, qualities, orientation, metadata and caller-provided byte-limit semantics.
-
-Explicit processing results carry `selectedVariants`. The existing key planner and writer resolve that same set without changing object-key identity or format. Legacy/default results without selection require the full profile. The writer validates the complete output set before any PUT and rejects missing, duplicate or unexpected outputs. Write failures distinguish all selected planned keys from confirmed written descriptors and cleanup information; a rejected PUT does not prove that no bytes were stored.
-
-Business domains retain authorization, metadata, delivery and lifecycle ownership. A domain adopting the writer must establish durable reconciliation responsibility before object writes and use its existing reference-safe Outbox/Worker path for abandoned or retired objects. The shared writer does not commit business metadata, delete objects or introduce a cleanup owner. Athletes Photo Board explicitly selects master only and retains its existing adapter return shape, one-object persistence, permissions, signed delivery, upload intent and cleanup. Requests explicitly selects master only to preserve its single `HelpRequestImage` object record; new uploads use the typed `REQUEST_PHOTO` namespace and the existing Request preparation/replacement Outbox lifecycle. The Request Worker validates configured scope, Request identity and current references, while legacy Request keys remain supported for compatibility. Existing master-only records and legacy keys remain readable without migration or backfill. PAGE_BANNER_STANDARD is unchanged; other entity-photo adoptions remain separate work.
-
-**Reason:** Avoid encoding outputs that a domain discards while preserving compatible defaults, canonical domain ownership and bounded shared mechanics. This decision does not require a new dependency, schema, MediaAsset owner, storage abstraction, queue or Worker.
-
-## ADR-063 — PageBanner ownership and bounded initial slice
-
-**Decision:** PageBanner is a PageBanner-owned metadata and media lifecycle, exposed through Platform Admin routes and a public read projection. The initial placements are the eleven approved page-name `PAGE_TOP` IDs: HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE and ATHLETES. A placement stores zero to three ordered slides and an Admin-only enabled flag; disabling preserves stored slides. Slides use shared object storage and `PAGE_BANNER_STANDARD`, may be decorative or informational, and may have no destination, an internal HOOMA destination or a validated external HTTP(S) destination. All Admin mutations use the canonical AuditWriter and existing outbox/Worker cleanup pattern. Rotation, pause/play controls and initial artwork remain frontend/content work.
-
-**Reasoned deletion refinement:** The existing Platform Admin slide DELETE route and `deleteSlide` owner transaction require a trimmed, non-empty reason up to 1,000 characters. The existing `PAGE_BANNER_SLIDE_DELETED` audit action records the reason in metadata in the same transaction as slide-reference deletion and the existing cleanup Outbox event. Validation uses one shared contract at HTTP and service boundaries. The Admin control collects the reason before submitting the same route. Authorization, PageBanner persistence ownership, cleanup Worker, and AuditWriter ownership do not change; this is the first bounded ADM0 adapter, not a global media moderation queue or authority.
-
-**Delivery refinement:** Metadata freshness and artwork-resource lifetime are separate concerns. Metadata continues to revalidate after 15 seconds; enabled metadata is not extended to four minutes to retain images. The existing media identity supplies the public opaque artwork version, allowing resource reuse only after current metadata confirms unchanged eligible artwork and while the retained signature is safely valid. Successful local Admin mutations invalidate both metadata and prepared resources. Forced reads bypass reuse, and disabled, removed, replaced or failed artwork cannot be revived by a late completion. Preparation remains optional and bounded; active navigation never waits for background preparation and the mounted image still loads and decodes before reveal. The existing database, bucket, authorization and cleanup owners remain unchanged.
-
-**Active-first scheduling refinement:** Optional session preparation starts only after the current mounted banner is decoded and has had a visible frame, or settles empty, disabled or failed. A fresh active lifecycle closes the gate before new unrelated metadata or queued-image starts; identity-guarded settlement/cleanup prevents stale routes and StrictMode replay from reopening it. Existing in-flight requests may finish. The active image bypasses the background slot and promotes a matching queued/running preparation without duplicate image identity. A stalled active read/decode leaves optional preparation paused rather than introducing a new timeout or blocking regular page controls. Non-banner routes skip unrelated startup preparation. No metadata TTL, immutable delivery, variant, layout-placeholder or Admin lifecycle policy changes.
-
-**Versioned delivery refinement:** Public PageBanner artwork is delivered through a stable PageBanner-owned API route keyed by placement/media identity/variant, using the existing private ObjectStorage port. Active canonical eligibility is checked before serving bytes or a conditional response. Only successful artwork responses receive a one-year immutable policy and content ETag; metadata/errors use no-store so the existing client freshness window is not compounded by HTTP stale serving. Updated clients explicitly negotiate immutable delivery and receive null expiry rather than a fabricated signature lifetime. Requests without this capability retain the existing five-minute signed delivery for already-open clients and independent Web/API rollout; no shared signer policy is changed. New media identity changes the URL; outbox/Worker retirement stays unchanged. Public cached bytes cannot be revoked by Admin mutations, while display eligibility still comes from current metadata. This delivery change addresses repeat downloads, not cold metadata latency or loading layout.
-
-**Initial-entry and SPA reuse refinement:** Home is statically imported so `/` and `/telegram` can mount `HOME_TOP` without waiting for a lazy Home chunk. Exact canonical page roots resolve to their existing placement IDs for shell and Home Gateway prefetch; nested routes do not inherit a parent placement. Standard Home Gateway clicks use the existing router and preserve anchors for modified/middle clicks. Within the stable PageBanner API instance, a synchronous metadata peek is permitted only while its 15-second freshness and signed-artwork safety checks pass. A retained, successfully decoded image may render immediately after a route switch only when that current metadata still confirms the same eligible slide and selected URL. Otherwise the mounted image follows the existing load/decode reveal gate. Retaining image bytes does not extend metadata freshness or override Admin disable/delete/replace state.
-
-**Reason:** Implement the explicitly approved Step 12 decisions without creating a generic Media domain, duplicating Platform Admin authorization, exposing storage keys publicly or coupling unrelated product domains.
-
-## ADR-064 — Places typed master media with legacy compatibility
-
-**Decision:** Places adopts shared `PHOTO_STANDARD` processing for managed gallery uploads and explicitly selects only the WebP `master` variant. New objects use the configured-scope typed `PLACE_PHOTO` namespace. The canonical `PlaceImage` row gains nullable internal `objectKey`; new managed uploads persist the exact planned/written key, while existing rows remain unchanged and use the exact historical `place-images/{placeId}/{imageId}` fallback for delivery and cleanup. Public Place image DTOs and canonical delivery URLs do not expose storage keys.
-
-Places remains the sole business owner of media authorization, gallery limits and ordering, `PlaceImage` persistence, delivery and reconciliation. Its existing preparation OutboxEvent records the exact planned key before storage writes, and publication consumes only the matching unexpired, unclaimed intent in the canonical Place transaction. Replacement and deletion queue the persisted typed key or historical fallback. The Places Worker accepts only the exact historical key or the configured-scope typed master key for the same Place/image identity and preserves current references by persisted key, gallery identity or canonical delivery URL. External URLs never acquire an object key or trigger physical deletion. No data backfill, second media owner, new endpoint, queue, timer, scheduler or frontend contract is introduced.
-
-**Reason:** Reuse the established shared image mechanics and typed-key safety without moving Place policy or persistence into a generic Media domain, while preserving all historical rows and public behavior during incremental adoption.
-
-## ADR-065 — Ride vehicle-photo durable reconciliation
-
-**Decision:** Ride keeps its existing single `RideOfferVehiclePhoto` owner, original submitted bytes, normalized original MIME, EXIF, public read behavior and `ride-offer-vehicles/{rideOfferId}/{photoId}` object-key convention. Before PUT, the Ride repository records a delayed Outbox reconciliation intent for the exact planned key. Successful metadata adoption consumes that pending intent in the same transaction as the one-photo transition and queues any replaced key there. Photo deletion queues cleanup in the same transaction as metadata removal.
-
-The existing Ride cleanup Worker and Outbox retry engine remain the only cleanup path. The shared Ride contract owns the existing topic and payload validation. The Worker accepts only an exact legacy Ride key whose parsed offer/photo identity matches the current payload, supports already-pending historical payloads, and checks `RideOfferVehiclePhoto.objectKey` before physical deletion. No schema, endpoint, queue, timer, storage namespace, generic Media owner, image transform, variant or frontend behavior is introduced.
-
-**Reason:** Close the crash windows around object writes and metadata transitions while preserving current Ride media semantics and ownership without expanding the approved slice.
-
-## ADR-066 — Watch Cultural poster stays with its proven Event subtype owner
-
-**Decision:** The first bounded Watch/Event media packet migrates only the single optional poster
-owned by `WatchCulturalEventDetails`. Existing external HTTP(S) poster URLs remain supported. New
-JPEG, PNG and WebP uploads up to 5 MiB use shared `PHOTO_STANDARD` master-only processing and the
-configured-scope `WATCH_MEDIA` namespace with `eventId` as owner identity. The Cultural details row
-stores the canonical public poster path plus nullable internal media ID, object key, WebP content
-type and size descriptor.
-
-The existing Event creator and verified canonical Place-owner rule authorizes poster mutation.
-Public byte delivery reuses current public Cultural Event eligibility. A delayed exact Outbox intent
+**Decision:** Athletes Calendar owns `AthletesCalendarRsvp` directly rather than reusing generic Event RSVP. Statuses are `GOING | MAYBE | NOT_GOING`; `(calendarEntryId, userId)` is unique; changing status updates the same response…4883 tokens truncated…ral Event eligibility. A delayed exact Outbox intent
 is committed before PUT; adoption locks the Cultural details owner, consumes only an exact
 unclaimed/unexpired intent and queues any retired managed object transactionally. External
 replacement and removal clear the managed descriptor and queue the same exact cleanup. The Worker

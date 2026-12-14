@@ -6,13 +6,14 @@ import { PrismaClient } from "@prisma/client";
 export const WHISTLE_CUTOVER_MIGRATION = "20261209000001_whistle_local_quota";
 export const RIDE_M4_CUTOVER_MIGRATION = "20261213010000_ride_agreed_dropoff";
 
-/** Release acknowledgement only: never a proof that older processes have drained. */
+/** Release acknowledgement only; it never proves that older writers have drained. */
 export function requireCutoverAcknowledgement(
   pending,
   databaseUrl,
   env,
   migration,
   acknowledgement,
+  { label = `${migration} requires a coordinated cutover acknowledgement.`, instructions },
 ) {
   if (!pending) return;
   let loopback = false;
@@ -38,9 +39,7 @@ export function requireCutoverAcknowledgement(
     !railway;
   if (isolatedGithubTest || env[acknowledgement] === migration) return;
   throw new Error(
-    `${migration} requires a coordinated cutover acknowledgement. No migrations started. ` +
-      `After the release operator coordinates the required service transition, set ${acknowledgement}=${migration} ` +
-      `for the migration-owning services. This acknowledgement records authorization only; it does not check or prove that older writers have drained.`,
+    `${label} No migrations started. ${instructions} This acknowledgement does not check or prove that older writers have drained.`,
   );
 }
 
@@ -51,6 +50,11 @@ export function requireWhistleCutoverAcknowledgement(pending, databaseUrl, env) 
     env,
     WHISTLE_CUTOVER_MIGRATION,
     "HOOMA_WHISTLE_CUTOVER_ACK",
+    {
+      label: "Whistle migration requires a coordinated cutover.",
+      instructions:
+        "After authorized writer/Worker draining, set HOOMA_WHISTLE_CUTOVER_ACK=20261209000001_whistle_local_quota for the migration-owning API services. Acknowledgement does not verify draining.",
+    },
   );
 }
 
@@ -61,6 +65,10 @@ export function requireRideM4CutoverAcknowledgement(pending, databaseUrl, env) {
     env,
     RIDE_M4_CUTOVER_MIGRATION,
     "HOOMA_RIDE_M4_CUTOVER_ACK",
+    {
+      instructions:
+        "After the release operator coordinates the required Ride API writer transition, set HOOMA_RIDE_M4_CUTOVER_ACK=20261213010000_ride_agreed_dropoff for the migration-owning services.",
+    },
   );
 }
 
@@ -109,11 +117,16 @@ async function main() {
     console.error(error.message);
     return 1;
   }
-  console.log(
-    whistlePending || rideM4Pending
-      ? "Coordinated migration entries permitted; acknowledgements do not verify service draining."
-      : "Coordinated migrations already recorded; normal migration deploy permitted.",
-  );
+  if (whistlePending)
+    console.log(
+      "Whistle migration entry permitted; operator owns writer/Worker draining and release verification.",
+    );
+  if (rideM4Pending)
+    console.log(
+      "Ride M4 migration entry permitted; operator owns the API writer transition and release verification.",
+    );
+  if (!whistlePending && !rideM4Pending)
+    console.log("Coordinated migrations already recorded; normal migration deploy permitted.");
   if (process.argv.includes("--check")) return 0;
   const require = createRequire(import.meta.url);
   const child = spawn(

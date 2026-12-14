@@ -113,6 +113,8 @@ export const tournamentEntrySchema = z.object({
 export const tournamentEntryViewSchema = tournamentEntrySchema.extend({
   /** Whether the viewer may withdraw this entry (their Team's manager, or the organizer). */
   canWithdraw: z.boolean(),
+  /** The viewer manages this Team and may freeze its lineup for a fixture (server-derived; not a client role). */
+  canManageLineup: z.boolean(),
   /** Whether the viewer may open this accepted entry's coaching board (a Team coach with the capability). */
   canCoach: z.boolean(),
 });
@@ -252,6 +254,46 @@ export const tournamentTeamHistorySchema = z.object({
 });
 export type TournamentTeamHistory = z.infer<typeof tournamentTeamHistorySchema>;
 export type TournamentCoachingFixture = z.infer<typeof tournamentCoachingFixtureSchema>;
+
+/**
+ * A Team's frozen lineup for one fixture: starters and substitutes, drawn only from the Team's active members.
+ * Written once before kickoff; Team roster changes afterwards cannot change it.
+ */
+export const tournamentLineupFreezeSchema = z
+  .object({
+    starterUserIds: z.array(z.string().min(1).max(64)).min(1).max(40),
+    benchUserIds: z.array(z.string().min(1).max(64)).max(40),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const all = [...value.starterUserIds, ...value.benchUserIds];
+    if (new Set(all).size !== all.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A player can appear only once in the lineup",
+      });
+    }
+  });
+
+export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
+
+/** A fact confirmed from an official report, projected to the person it belongs to (T08). */
+export const confirmedFactSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  round: z.number().int().min(1),
+  role: z.enum(["PLAYER", "REFEREE"]),
+  teamEntryId: z.string().nullable(),
+  appearance: z.boolean(),
+  goals: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  /** Confirmed fouls for this person in this fixture. A fact row exists only for a confirmed report, so an absent row is untracked, never zero. */
+  fouls: z.number().int().nonnegative(),
+  confirmedAt: z.coerce.date(),
+});
+export type ConfirmedFact = z.infer<typeof confirmedFactSchema>;
+export const confirmedFactListSchema = z.object({ items: z.array(confirmedFactSchema) });
 
 /**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the

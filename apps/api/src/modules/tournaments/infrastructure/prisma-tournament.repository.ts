@@ -10,6 +10,7 @@ import type {
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
+import type { FixtureOfficiationGuard } from "../application/fixture-officiation-guard.js";
 import { assertDrawCurrent, validateSeedOrder } from "../domain/draw.js";
 import {
   advancementSlot,
@@ -18,6 +19,8 @@ import {
   decideWinner,
 } from "../domain/knockout-bracket.js";
 import type {
+  ConfirmedFactView,
+  OfficialResultRecord,
   TeamEntryHistoryRecord,
   TournamentDetailRecord,
   TournamentEntryRecord,
@@ -157,6 +160,28 @@ function winnerOf(match: MatchRow, input: TournamentMatchResult): string {
   return side === "home" ? match.homeEntryId : match.awayEntryId;
 }
 
+/** The winner moves into the next slot, or becomes the champion when the match was the final. */
+async function advanceBracket(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  match: MatchRow,
+  winnerEntryId: string,
+  now: Date,
+): Promise<void> {
+  const entryCount = await tx.tournamentEntry.count({
+    where: { tournamentId, status: "ACCEPTED" },
+  });
+  const next = advancementSlot(match.round, match.position, bracketRounds(entryCount));
+  if (next) {
+    await placeInSlot(tx, tournamentId, next, winnerEntryId);
+  } else {
+    await tx.tournament.update({
+      where: { id: tournamentId },
+      data: { status: "COMPLETED", completedAt: now, championEntryId: winnerEntryId },
+    });
+  }
+}
+
 function writeResult(
   tx: Prisma.TransactionClient,
   matchId: string,
@@ -185,11 +210,17 @@ function appendRevision(
   winnerEntryId: string,
   recordedByUserId: string,
   reason: string | null,
+  origin: { source: "MANUAL" | "OFFICIAL"; officialReportRef: string | null } = {
+    source: "MANUAL",
+    officialReportRef: null,
+  },
 ) {
   return tx.tournamentMatchResultRevision.create({
     data: {
       matchId,
       revision,
+      source: origin.source,
+      officialReportRef: origin.officialReportRef,
       homeScore: input.homeScore,
       awayScore: input.awayScore,
       homePenalties: input.homePenalties ?? null,
@@ -231,7 +262,14 @@ function requireStatus(
 }
 
 export class PrismaTournamentRepository implements TournamentRepository {
-  constructor(private readonly db: PrismaClient) {}
+  /**
+   * `guard` is Officiating's implementation of the consumer-owned port. Lock order inside every transaction here:
+   * the Tournament row (lockTournament) first, then the guard reads OfficiatingMatch rows without locking them.
+   */
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly guard: FixtureOfficiationGuard,
+  ) {}
 
   async create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord> {
     const row = await this.db.tournament.create({
@@ -541,6 +579,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         "TOURNAMENT_NOT_IN_PROGRESS",
       );
       const match = await findMatch(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }
@@ -556,16 +595,52 @@ export class PrismaTournamentRepository implements TournamentRepository {
       const now = new Date();
       await writeResult(tx, matchId, input, winnerEntryId, now);
       await appendRevision(tx, matchId, 1, input, winnerEntryId, recordedByUserId, null);
-      const entryCount = await tx.tournamentEntry.count({
-        where: { tournamentId, status: "ACCEPTED" },
+      await advanceBracket(tx, tournamentId, match, winnerEntryId, now);
+      return serializeMatch(await findMatch(tx, tournamentId, matchId));
+    });
+  }
+
+  /**
+   * Applies a result confirmed from an official report. Everything a manual record does is done the same way (lock,
+   * validation, winner, revision, bracket advancement), except the officiated-fixture guard: this is the official path.
+   * It is idempotent on the report reference, and the confirmed facts are written in the same transaction, so a fact
+   * exists exactly when its result does.
+   */
+  recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
+    const { tournamentId, matchId, result, reportRef, recordedByUserId, facts } = record;
+    return this.db.$transaction(async (tx) => {
+      // The Tournament lock comes first. The replay check then runs under it, before the status and completion
+      // checks: a concurrent identical replay that waited on the lock must see the stored result, even when the
+      // first application has already completed the tournament.
+      const locked = await lockTournament(tx, tournamentId);
+      const replay = await tx.tournamentMatchResultRevision.findFirst({
+        where: { matchId, officialReportRef: reportRef },
       });
-      const next = advancementSlot(match.round, match.position, bracketRounds(entryCount));
-      if (next) {
-        await placeInSlot(tx, tournamentId, next, winnerEntryId);
-      } else {
-        await tx.tournament.update({
-          where: { id: tournamentId },
-          data: { status: "COMPLETED", completedAt: now, championEntryId: winnerEntryId },
+      if (replay) return serializeMatch(await findMatch(tx, tournamentId, matchId));
+
+      requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
+      const match = await findMatch(tx, tournamentId, matchId);
+      if (!match.homeEntryId || !match.awayEntryId) {
+        throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
+      }
+      if (match.completedAt) {
+        throw new TournamentError(
+          "TOURNAMENT_MATCH_RESULT_RECORDED",
+          "A result is already recorded for this match",
+        );
+      }
+      const winnerEntryId = winnerOf(match, result);
+      const now = new Date();
+      await writeResult(tx, matchId, result, winnerEntryId, now);
+      await appendRevision(tx, matchId, 1, result, winnerEntryId, recordedByUserId, null, {
+        source: "OFFICIAL",
+        officialReportRef: reportRef,
+      });
+      await advanceBracket(tx, tournamentId, match, winnerEntryId, now);
+      if (facts.length > 0) {
+        await tx.tournamentConfirmedFact.createMany({
+          data: facts.map((fact) => ({ tournamentMatchId: matchId, ...fact })),
+          skipDuplicates: true,
         });
       }
       return serializeMatch(await findMatch(tx, tournamentId, matchId));
@@ -592,6 +667,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         );
       }
       const match = await findMatch(tx, tournamentId, matchId);
+      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.completedAt || !match.winnerEntryId) {
         throw new TournamentError(
           "TOURNAMENT_MATCH_NOT_COMPLETED",
@@ -614,7 +690,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
                 position: next.position,
               },
             },
-            select: { completedAt: true },
+            select: { id: true, completedAt: true },
           });
           if (downstream.completedAt) {
             throw new TournamentError(
@@ -622,6 +698,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
               "A later match that depends on this winner has already been played; changing the winner after that is not supported yet",
             );
           }
+          await assertDownstreamUnprotected(tx, this.guard, downstream.id);
           await placeInSlot(tx, tournamentId, next, winnerEntryId);
         } else {
           await tx.tournament.update({
@@ -642,6 +719,27 @@ export class PrismaTournamentRepository implements TournamentRepository {
       );
       return serializeMatch(await findMatch(tx, tournamentId, matchId));
     });
+  }
+
+  async confirmedFactsForUser(userId: string): Promise<ConfirmedFactView[]> {
+    const rows = await this.db.tournamentConfirmedFact.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      include: { match: { select: { tournamentId: true, round: true, completedAt: true } } },
+    });
+    return rows.map((row) => ({
+      tournamentId: row.match.tournamentId,
+      tournamentMatchId: row.tournamentMatchId,
+      round: row.match.round,
+      role: row.role,
+      teamEntryId: row.teamEntryId,
+      appearance: row.appearance,
+      goals: row.goals,
+      yellowCards: row.yellowCards,
+      redCards: row.redCards,
+      fouls: row.fouls,
+      confirmedAt: row.match.completedAt ?? row.createdAt,
+    }));
   }
 
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
@@ -673,7 +771,95 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "A completed tournament cannot be cancelled",
         );
       }
+      await assertNotOfficiated(tx, this.guard, tournamentId);
       await tx.tournament.update({ where: { id: tournamentId }, data: { status: "CANCELLED" } });
     });
+  }
+
+  freezeLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
+    frozenByUserId: string,
+    verifySide: () => Promise<void>,
+  ): Promise<void> {
+    return this.db.$transaction(async (tx) => {
+      requireStatus(
+        await lockTournament(tx, tournamentId),
+        "IN_PROGRESS",
+        "TOURNAMENT_NOT_IN_PROGRESS",
+      );
+      const match = await findMatch(tx, tournamentId, matchId);
+      if (match.homeEntryId !== entryId && match.awayEntryId !== entryId) {
+        throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "That team is not in this match");
+      }
+      if (match.completedAt) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_LOCKED",
+          "A completed match has no lineup to freeze",
+        );
+      }
+      if ((await tx.tournamentMatchLineup.count({ where: { matchId, entryId } })) > 0) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_FROZEN",
+          "This side's lineup is already frozen",
+        );
+      }
+      // Membership is validated after the tournament lock, so it is checked in the same serialized section as the insert.
+      await verifySide();
+      await tx.tournamentMatchLineup.createMany({
+        data: players.map((player) => ({
+          matchId,
+          entryId,
+          userId: player.userId,
+          role: player.role,
+          frozenByUserId,
+        })),
+      });
+    });
+  }
+}
+
+/**
+ * A later fixture that depends on a winner is protected once it is officiated, has kicked off, or has a frozen
+ * lineup: changing its participants would rewrite officiated or prepared history. Completion alone is not enough.
+ */
+async function assertDownstreamUnprotected(
+  tx: Prisma.TransactionClient,
+  guard: FixtureOfficiationGuard,
+  downstreamMatchId: string,
+): Promise<void> {
+  const officiated = await guard.officiatedMatchIds(tx, [downstreamMatchId]);
+  const frozen = await tx.tournamentMatchLineup.count({ where: { matchId: downstreamMatchId } });
+  if (officiated.length > 0 || frozen > 0) {
+    throw new TournamentError(
+      "TOURNAMENT_CORRECTION_BLOCKED",
+      "A later match that depends on this winner is already officiated or has a frozen lineup; changing the winner is not supported",
+    );
+  }
+}
+
+/** Manual result writes and cancellation stop at a fixture the Referee Board is officiating. The check runs under the tournament lock. */
+async function assertNotOfficiated(
+  tx: Prisma.TransactionClient,
+  guard: FixtureOfficiationGuard,
+  tournamentId: string,
+  matchId?: string,
+): Promise<void> {
+  const ids = matchId
+    ? [matchId]
+    : (
+        await tx.tournamentMatch.findMany({
+          where: { tournamentId },
+          select: { id: true },
+        })
+      ).map((match) => match.id);
+  const officiated = await guard.officiatedMatchIds(tx, ids);
+  if (officiated.length > 0) {
+    throw new TournamentError(
+      "TOURNAMENT_FIXTURE_OFFICIATED",
+      "This fixture is officiated on the Referee Board; its result is not recorded manually",
+    );
   }
 }
