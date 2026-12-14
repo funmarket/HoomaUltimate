@@ -7,8 +7,9 @@ import type { ProjectedFact } from "../domain/official-facts.js";
  */
 export interface OfficialResultWriter {
   apply(input: {
-    tournamentId: string;
-    tournamentMatchId: string;
+    context:
+      | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
+      | { type: "TEAM_GAME"; gameId: string };
     homeScore: number;
     awayScore: number;
     reportRef: string;

@@ -7,7 +7,6 @@ export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
   readonly id: string;
-  readonly tournamentMatchId: string;
   readonly enabled: boolean;
 }
 
@@ -110,11 +109,11 @@ export interface FixtureTx {
    * result and participant writes take), then the board row, then returns the board read after those locks.
    */
   lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
-  frozenLineup(tournamentMatchId: string): Promise<LineupRow[]>;
-  saveBoard(
-    boardId: string,
-    patch: Partial<Omit<BoardRow, "id" | "tournamentMatchId">>,
-  ): Promise<BoardRow>;
+  frozenLineup(matchId: string): Promise<LineupRow[]>;
+  prepareKickoff?(matchId: string, officialId: string, now: Date): Promise<LineupRow[]>;
+  assertReviewer?(matchId: string, userId: string): Promise<void>;
+  releaseDeclinedAppointment?(matchId: string): Promise<void>;
+  saveBoard(boardId: string, patch: Partial<Omit<BoardRow, "id">>): Promise<BoardRow>;
   openAssignment(boardId: string): Promise<AssignmentRow | null>;
   createAssignment(
     boardId: string,
@@ -158,9 +157,11 @@ export interface RefereeBoardStore {
 }
 
 export interface RefereeFixture {
-  readonly tournamentId: string;
-  readonly tournamentMatchId: string;
-  readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  readonly tournamentId: string | null;
+  readonly tournamentMatchId: string | null;
+  readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+  readonly teamGameId?: string;
+  readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;
   readonly homeEntryId: string | null;
   readonly awayEntryId: string | null;

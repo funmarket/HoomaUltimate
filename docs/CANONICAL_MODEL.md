@@ -702,7 +702,7 @@ TeamGame
   scheduledAt?
   endsAt?
   venueName?
-  status             SCHEDULING | CONFIRMED | COMPLETED | CANCELLED
+  status             SCHEDULING | CONFIRMED | COMPLETED | CANCELLED | ABANDONED
   createdAt
   updatedAt
 ```
@@ -725,6 +725,7 @@ Rules:
 - schedule negotiation is `TeamGameScheduleProposal` (one PENDING per game); an accepted proposal is the only writer of a game's agreed kickoff after creation;
 - `TeamGame.status` moves `SCHEDULING`/`CONFIRMED` → `CANCELLED` only through the Teams lifecycle service (Coach of either side, before kickoff) and `CONFIRMED` → `COMPLETED` only through the Worker once the shared matchday window has closed; neither transition deletes the game or its records;
 - for a tracked TeamGame, Officiating owns the report status and reference. Teams locks the game, checks for a Teams-owned official result for that exact confirmed report, and completes the game only when that result exists and the shared matchday window has closed. A final whistle alone records no official result;
+- `TeamGameOfficiatingAgreement` is Teams-owned and exists only for two-Team Challenges. It stores each side's consent and readiness, the agreed referee and reviewer, the immutable kickoff roster, and any abandoned outcome with its request, decision, actors and reasons. An authorized reviewer can move a started tracked game to `ABANDONED` under the game lock only when there is no official result and no confirmation in progress. Officiating reads the closure instant to stop the clock display while retaining the last sporting phase and report history.
 - guest invitations are Teams-owned `TeamGameGuestInvite` (one row per game and invited User, side-scoped, `PENDING`/`ACCEPTED`/`DECLINED`/`CANCELLED`); only the invitee's acceptance creates (or restores) the one-match `GUEST` `TeamGameParticipant`, and a guest never counts toward Challenge readiness;
 - Match Whistle has no Teams table: Global Whistle owns `WhistleMetadata` rows with context `TEAM_GAME` (contextId = `TeamGame.id`) and Redis-only bodies. Teams owns eligibility and the live window (`matchdayChatWindow`); `TEAM_GAME` is not exposed through the generic `/whistles` context routes.
 - Team Room has no Teams table: it is the global Whistle `TEAM` context (contextId = `Team.id`, Redis-only bodies, `WhistleMetadata` in PostgreSQL). Teams owns access through `TeamDisciplineService.requireTeamRoomAccess` (Team viewers; an active Team Red suspends only this room), exposed to Whistle as a narrow authorizer port adapted in the Teams HTTP layer.

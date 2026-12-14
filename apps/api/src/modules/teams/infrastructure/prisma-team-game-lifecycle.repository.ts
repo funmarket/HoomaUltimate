@@ -1,3 +1,4 @@
+import { lockTeamGame } from "./team-game-officiating-roster.js";
 import type { PrismaClient } from "@hooma/database";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type {
@@ -17,6 +18,12 @@ export class PrismaTeamGameLifecycleRepository implements TeamGameLifecycleRepos
 
   cancel(gameId: string, actorUserId: string, now: Date): Promise<boolean> {
     return this.db.$transaction(async (tx) => {
+      await lockTeamGame(tx, gameId);
+      const officiating = await tx.teamGameOfficiatingAgreement.findUnique({
+        where: { gameId },
+        select: { frozenRoster: true },
+      });
+      if (officiating?.frozenRoster) return false;
       // Guarded by status and kickoff so a concurrent confirmation or start cannot be overridden.
       const { count } = await tx.teamGame.updateMany({
         where: {

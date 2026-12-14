@@ -21,9 +21,10 @@ export function tournamentOfficialResultWriter(
 ): OfficialResultWriter {
   return {
     async apply(input) {
+      if (input.context.type !== "TOURNAMENT") throw new Error("Invalid Tournament result target");
       await tournaments.applyOfficialResult({
-        tournamentId: input.tournamentId,
-        matchId: input.tournamentMatchId,
+        tournamentId: input.context.tournamentId,
+        matchId: input.context.matchId,
         result: { homeScore: input.homeScore, awayScore: input.awayScore },
         reportRef: input.reportRef,
         recordedByUserId: input.recordedByUserId,

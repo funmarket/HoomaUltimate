@@ -1,3 +1,4 @@
+import { lockTeamGame } from "./team-game-officiating-roster.js";
 import type { PrismaClient } from "@hooma/database";
 import type {
   ProposalDetails,
@@ -56,9 +57,17 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
   }): Promise<ScheduleWriteResult<TeamGameScheduleProposalRecord>> {
     const { gameId, teamId, userId, details } = input;
     return this.db.$transaction(async (tx) => {
-      const game = await this.lockGame(tx, gameId);
-      if (!game) return { status: "GAME_NOT_FOUND" } as const;
-      if (game.status === "COMPLETED" || game.status === "CANCELLED")
+      const gameStatus = await lockTeamGame(tx, gameId);
+      if (!gameStatus) return { status: "GAME_NOT_FOUND" } as const;
+      if (
+        (gameStatus !== "SCHEDULING" && gameStatus !== "CONFIRMED") ||
+        (
+          await tx.teamGameOfficiatingAgreement.findUnique({
+            where: { gameId },
+            select: { frozenRoster: true },
+          })
+        )?.frozenRoster
+      )
         return { status: "GAME_CLOSED" } as const;
       if (details.placeId) {
         const place = await tx.place.findUnique({
@@ -94,8 +103,8 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
   }): Promise<ScheduleWriteResult<TeamGameScheduleProposalRecord>> {
     const { gameId, proposalId, userId, decision, now } = input;
     return this.db.$transaction(async (tx) => {
-      const game = await this.lockGame(tx, gameId);
-      if (!game) return { status: "GAME_NOT_FOUND" } as const;
+      const gameStatus = await lockTeamGame(tx, gameId);
+      if (!gameStatus) return { status: "GAME_NOT_FOUND" } as const;
       const proposal = await tx.teamGameScheduleProposal.findFirst({
         where: { id: proposalId, gameId },
         select: proposalSelect,
@@ -103,7 +112,15 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
       if (!proposal) return { status: "PROPOSAL_NOT_FOUND" } as const;
       if (proposal.status !== "PENDING") return { status: "NOT_PENDING" } as const;
       if (decision === "ACCEPT") {
-        if (game.status === "COMPLETED" || game.status === "CANCELLED")
+        if (
+          (gameStatus !== "SCHEDULING" && gameStatus !== "CONFIRMED") ||
+          (
+            await tx.teamGameOfficiatingAgreement.findUnique({
+              where: { gameId },
+              select: { frozenRoster: true },
+            })
+          )?.frozenRoster
+        )
           return { status: "GAME_CLOSED" } as const;
         await tx.teamGame.update({
           where: { id: gameId },
@@ -134,16 +151,5 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
         });
       return { status: "OK", value } as const;
     });
-  }
-
-  private async lockGame(
-    tx: Pick<PrismaClient, "$queryRaw">,
-    gameId: string,
-  ): Promise<{ status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" } | null> {
-    const rows = await tx.$queryRaw<
-      { status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" }[]
-    >`
-      SELECT "status" FROM "TeamGame" WHERE "id" = ${gameId} FOR UPDATE`;
-    return rows[0] ?? null;
   }
 }

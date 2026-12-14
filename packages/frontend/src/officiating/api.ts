@@ -11,6 +11,8 @@ import type {
   OfficiatingRevoke,
   OfficiatingState,
   OfficiatingStoppage,
+  TeamGameOfficiatingSetup,
+  TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
 import { request, type HoomaTransport } from "../http";
 
@@ -21,9 +23,14 @@ function json(method: string, body?: unknown): RequestInit {
 }
 
 /** The Referee Board for one Tournament fixture. Every call is a real server command; nothing is simulated here. */
-export function createRefereeBoardApi(transport: HoomaTransport) {
+export function createRefereeBoardApi(
+  transport: HoomaTransport,
+  context: "TOURNAMENT" | "TEAM_GAME" = "TOURNAMENT",
+) {
   const board = (tournamentId: string, matchId: string) =>
-    `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
+    context === "TEAM_GAME"
+      ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
+      : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
   return {
     state: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<OfficiatingState>(
@@ -101,3 +108,13 @@ export function createRefereeBoardApi(transport: HoomaTransport) {
 }
 
 export type RefereeBoardApi = ReturnType<typeof createRefereeBoardApi>;
+
+export function createTeamGameOfficiatingApi(transport: HoomaTransport, gameId: string) {
+  const path = `/api/v1/teams/games/${encodeURIComponent(gameId)}/referee/setup`;
+  return {
+    state: (signal?: AbortSignal) =>
+      request<TeamGameOfficiatingSetupState>(transport, path, signal ? { signal } : undefined),
+    apply: (input: TeamGameOfficiatingSetup) =>
+      request<TeamGameOfficiatingSetupState>(transport, path, json("POST", input)),
+  };
+}

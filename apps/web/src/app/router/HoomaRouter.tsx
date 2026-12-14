@@ -81,6 +81,11 @@ import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
+const TeamGameRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/team-game-referee").then((module) => ({
+    default: module.TeamGameRefereePage,
+  })),
+);
 const AuthApp = lazyWithReload(() =>
   import("../../auth/AuthApp").then((module) => ({ default: module.AuthApp })),
 );
@@ -230,6 +235,17 @@ function TeamLineupRoute() {
 function TeamGameRoute() {
   const { gameId } = useParams();
   return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
+}
+
+function TeamGameRefereeRoute() {
+  const { gameId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("gameId", gameId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <TeamGameRefereePage key={`${me?.id ?? "signed-out"}|${id}`} gameId={id} />
+    </Suspense>
+  );
 }
 
 function TeamChallengeRoute() {
@@ -488,6 +504,7 @@ function HoomaRoutes() {
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/control" element={<CoachControlRoomPage />} />
               <Route path="/teams/games/:gameId" element={<TeamGameRoute />} />
+              <Route path="/teams/games/:gameId/referee" element={<TeamGameRefereeRoute />} />
               <Route path="/teams/challenges/:challengeId" element={<TeamChallengeRoute />} />
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />

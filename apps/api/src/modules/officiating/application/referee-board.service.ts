@@ -240,8 +240,12 @@ export class RefereeBoardService {
         await tx.setAssignmentStatus(open.id, "ACTIVE", now, now);
       } else {
         await tx.setAssignmentStatus(open.id, "DECLINED", now, now);
+        await tx.releaseDeclinedAppointment?.(tournamentMatchId);
       }
-      await tx.saveBoard(board.id, { revision: board.revision + 1 });
+      await tx.saveBoard(board.id, {
+        revision: board.revision + 1,
+        ...(input.decision === "DECLINE" && tx.releaseDeclinedAppointment && { enabled: false }),
+      });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
@@ -271,14 +275,16 @@ export class RefereeBoardService {
       let next: ClockState;
       if (input.command === "KICKOFF") {
         // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
-        const lineup = await tx.frozenLineup(tournamentMatchId);
+        const lineup = tx.prepareKickoff
+          ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
+          : await tx.frozenLineup(tournamentMatchId);
         const startersFor = (entryId: string | null) =>
           entryId !== null &&
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
           startersFor(fixture.homeEntryId) &&
           startersFor(fixture.awayEntryId) &&
-          fixture.tournamentStatus === "IN_PROGRESS" &&
+          (tx.prepareKickoff !== undefined || fixture.tournamentStatus === "IN_PROGRESS") &&
           !fixture.completed;
         next = kickoff(board, now, ready);
       } else if (input.command === "END_FIRST_PERIOD") {
@@ -355,10 +361,12 @@ export class RefereeBoardService {
       this.requireRevision(board, input.expectedRevision);
       const events = await tx.listEvents(board.id);
       const score = goalsFor(events);
+      const reportRevision = tx.assertReviewer ? board.revision + 1 : board.revision;
+      if (tx.assertReviewer) await tx.saveBoard(board.id, { revision: reportRevision });
       const facts: NewReport = {
         submittedByUserId: actorUserId,
         submittedAt: now,
-        boardRevision: board.revision,
+        boardRevision: reportRevision,
         homeScore: score.home,
         awayScore: score.away,
         firstHalfStoppageSeconds: board.firstHalfStoppageSeconds,
@@ -367,7 +375,7 @@ export class RefereeBoardService {
         factsDigest: eventLogDigest(events),
       };
       const action = {
-        boardRevision: board.revision,
+        boardRevision: reportRevision,
         factsDigest: facts.factsDigest,
         createdAt: now,
       };
@@ -404,8 +412,14 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await tx.assertReviewer?.(tournamentMatchId, actorUserId);
       this.requireConfirmationFor(board);
-      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      const report = await this.reviewedReport(
+        tx,
+        board,
+        input.factsDigest,
+        input.expectedReportRevision,
+      );
       if (report.status !== "SUBMITTED") {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",
@@ -448,8 +462,14 @@ export class RefereeBoardService {
     let results: OfficialResultWriter | null = null;
     const reserved = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await tx.assertReviewer?.(tournamentMatchId, actorUserId);
       results = this.requireConfirmationFor(board);
-      const report = await this.reviewedReport(tx, board, input.factsDigest);
+      const report = await this.reviewedReport(
+        tx,
+        board,
+        input.factsDigest,
+        input.expectedReportRevision,
+      );
       if (report.status === "CONFIRMED") return null;
       if (report.status !== "SUBMITTED" && report.status !== "CONFIRMING") {
         throw new OfficiatingError(
@@ -483,8 +503,9 @@ export class RefereeBoardService {
     const { report, events, lineup } = reserved;
     try {
       await results!.apply({
-        tournamentId,
-        tournamentMatchId: fixture.tournamentMatchId,
+        context: fixture.teamGameId
+          ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
+          : { type: "TOURNAMENT", tournamentId, matchId: tournamentMatchId },
         homeScore: report.homeScore,
         awayScore: report.awayScore,
         reportRef: report.id,
@@ -548,6 +569,7 @@ export class RefereeBoardService {
     tx: FixtureTx,
     board: BoardRow,
     factsDigest: string,
+    expectedReportRevision?: number,
   ): Promise<ReportRow> {
     const report = await tx.findReport(board.id);
     if (!report) {
@@ -556,7 +578,11 @@ export class RefereeBoardService {
         "There is no official report to review",
       );
     }
-    if (report.factsDigest !== factsDigest) {
+    if (
+      report.factsDigest !== factsDigest ||
+      ((tx.assertReviewer || expectedReportRevision !== undefined) &&
+        expectedReportRevision !== report.boardRevision)
+    ) {
       throw new OfficiatingError(
         "OFFICIATING_REVISION_CONFLICT",
         "The report changed since it was reviewed",
@@ -694,7 +720,7 @@ export class RefereeBoardService {
     if (!fixture.isOrganizer) {
       throw new OfficiatingError(
         "OFFICIATING_FORBIDDEN",
-        "Only the organizer can manage officiating",
+        "Only the authorized reviewer can manage this report",
       );
     }
     return fixture;
@@ -750,7 +776,8 @@ export class RefereeBoardService {
     const field = replayField(frozen, events);
 
     const isActiveOfficial = open?.status === "ACTIVE" && open.officialUserId === viewerUserId;
-    const isPendingOfficial = open?.status === "PENDING" && open.officialUserId === viewerUserId;
+    const isPendingOfficial =
+      open?.status === "PENDING" && open.officialUserId === viewerUserId && !fixture.completed;
     const role = isActiveOfficial
       ? "OFFICIAL"
       : isPendingOfficial
@@ -777,7 +804,8 @@ export class RefereeBoardService {
       ].filter((value): value is string => Boolean(value)),
     );
 
-    const stoppageElapsed = activeStoppageSeconds(clock, now);
+    const asOf = fixture.abandonedAt ?? now;
+    const stoppageElapsed = fixture.abandonedAt ? null : activeStoppageSeconds(clock, asOf);
     const score = goalsFor(events);
     const visibleEvents = privileged
       ? events
@@ -805,6 +833,10 @@ export class RefereeBoardService {
       tournamentId: fixture.tournamentId,
       tournamentMatchId: fixture.tournamentMatchId,
       tournamentStatus: fixture.tournamentStatus,
+      ...(fixture.teamGameId && {
+        teamGameId: fixture.teamGameId,
+        abandoned: Boolean(fixture.abandonedAt),
+      }),
       fixture: {
         home: {
           name: fixture.homeName,
@@ -823,9 +855,9 @@ export class RefereeBoardService {
       enabled,
       phase: clock.phase,
       periodNumber: clock.phase === "SECOND_HALF" || clock.phase === "FULL_TIME" ? 2 : 1,
-      clockSeconds: clockSecondsAt(clock, now),
-      clockRunning: clock.periodStartedAt !== null,
-      clockAnchorAt: clock.periodStartedAt?.toISOString() ?? null,
+      clockSeconds: clockSecondsAt(clock, asOf),
+      clockRunning: clock.periodStartedAt !== null && !fixture.abandonedAt,
+      clockAnchorAt: fixture.abandonedAt ? null : (clock.periodStartedAt?.toISOString() ?? null),
       kickedOffAt: clock.kickedOffAt?.toISOString() ?? null,
       rules: clock.rules,
       stoppage:
@@ -854,12 +886,14 @@ export class RefereeBoardService {
           : null,
       viewer: {
         role,
-        canControl: role === "OFFICIAL" && enabled,
-        canManage: fixture.isOrganizer,
+        canControl: role === "OFFICIAL" && enabled && !fixture.abandonedAt,
+        canManage: fixture.isOrganizer && !fixture.teamGameId,
         // Confirmation is off until the server enables it; the board shows its controls only when this is true.
         canReviewReport:
-          fixture.isOrganizer && (this.confirmation.enabled || clock.kickedOffAt !== null),
-        canActivate: fixture.isOrganizer && this.confirmation.enabled,
+          fixture.isOrganizer &&
+          !fixture.abandonedAt &&
+          (this.confirmation.enabled || clock.kickedOffAt !== null),
+        canActivate: fixture.isOrganizer && !fixture.teamGameId && this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.
       report:
@@ -913,7 +947,7 @@ function eventLogDigest(events: ReadonlyArray<EventRow>): string {
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
-function toPatch(state: ClockState): Partial<Omit<BoardRow, "id" | "tournamentMatchId">> {
+function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
   return {
     rules: state.rules,
     phase: state.phase,
