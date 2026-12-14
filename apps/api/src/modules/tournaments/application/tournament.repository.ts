@@ -123,6 +123,8 @@ export interface TournamentRepository {
   recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch>;
   /** The confirmed facts about one canonical person, newest fixture first. Self-only is enforced by the caller. */
   confirmedFactsForUser(userId: string): Promise<ConfirmedFactView[]>;
+  /** The confirmed facts of one fixture, in one query. Authority is checked by the caller. */
+  confirmedFactsForMatch(tournamentMatchId: string): Promise<ConfirmedFactRecord[]>;
   resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
   /** Writes a side's frozen lineup once, before the match completes. Rows are never edited afterwards. */
