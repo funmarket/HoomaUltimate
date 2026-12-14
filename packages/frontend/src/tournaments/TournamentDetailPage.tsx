@@ -25,6 +25,7 @@ import {
   type FixtureNavigation,
   type TournamentTab,
 } from "./tournament-navigation";
+import { TournamentMatchday } from "./TournamentMatchday";
 import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
@@ -135,6 +136,17 @@ function TournamentDetail({
   const focused = matchId ? detail.matches.find((match) => match.id === matchId) : undefined;
   const detailHref = `/tournaments/${encodeURIComponent(tournamentId)}`;
   const back = fixtureBack ?? { returnTo: detailHref, returnState: { tab: "bracket" as const } };
+  const backLabel = back.returnTo.endsWith("/bracket")
+    ? "full bracket"
+    : back.returnTo.includes("/entries/")
+      ? "coaching board"
+      : back.returnState.tab === "matchday"
+        ? "matchday"
+        : back.returnState.tab === "fixtures"
+          ? "fixtures"
+          : back.returnState.tab === "teams"
+            ? "teams"
+            : "bracket";
 
   function openFixture(navigation: FixtureNavigation) {
     navigate(navigation.to, {
@@ -244,12 +256,12 @@ function TournamentDetail({
         {focused ? (
           <>
             <Link className="tournament-back" to={back.returnTo} state={back.returnState}>
-              ‹ Back to {back.returnTo.endsWith("/bracket") ? "full bracket" : "bracket"}
+              ‹ Back to {backLabel}
             </Link>
           </>
         ) : (
           <nav className="teams-tabs" aria-label="Tournament sections">
-            {(["bracket", "fixtures", "teams"] as const).map((key) => (
+            {(["bracket", "matchday", "fixtures", "teams"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -257,7 +269,13 @@ function TournamentDetail({
                 aria-pressed={activeTab === key}
                 onClick={() => setTab(key)}
               >
-                {key === "bracket" ? "Bracket" : key === "fixtures" ? "Fixtures" : "Teams"}
+                {key === "bracket"
+                  ? "Bracket"
+                  : key === "matchday"
+                    ? "Matchday"
+                    : key === "fixtures"
+                      ? "Fixtures"
+                      : "Teams"}
               </button>
             ))}
           </nav>
@@ -288,6 +306,17 @@ function TournamentDetail({
             onRound={setRound}
             onOpenFull={openFullBracket}
             onOpenFixture={openFixture}
+          />
+        ) : activeTab === "matchday" ? (
+          <TournamentMatchday
+            detail={detail}
+            onOpen={(match) =>
+              openFixture({
+                to: `${detailHref}/matches/${encodeURIComponent(match.id)}`,
+                returnTo: detailHref,
+                returnState: { tab: "matchday", scrollY: window.scrollY },
+              })
+            }
           />
         ) : activeTab === "fixtures" ? (
           rounds.length === 0 ? (

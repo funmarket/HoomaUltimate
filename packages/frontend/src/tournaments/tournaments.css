@@ -795,3 +795,47 @@
   display: grid;
   gap: 16px;
 }
+
+.coaching-board {
+  display: grid;
+  gap: 16px;
+}
+.coaching-board__head {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.coaching-board__head h1 {
+  margin: 0;
+  color: var(--teams-text);
+}
+.coaching-board section {
+  display: grid;
+  gap: 10px;
+}
+.coaching-board h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--teams-accent);
+}
+
+.tournaments-matchday {
+  display: grid;
+  gap: 14px;
+}
+.tournaments-matchday h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--teams-accent);
+}
+.coaching-board__link {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}

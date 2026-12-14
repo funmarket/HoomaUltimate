@@ -50,6 +50,24 @@ export function createTournamentMemberRouter(service: TournamentService): Router
         .json(await service.register(getAuth(req).userId, param(req.params.tournamentId), teamId));
     }),
   );
+  router.get(
+    "/teams/:teamId/history",
+    asyncHandler(async (req, res) =>
+      res.json(await service.teamHistory(getAuth(req).userId, param(req.params.teamId))),
+    ),
+  );
+  router.get(
+    "/:tournamentId/entries/:entryId/coaching",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.coachingBoard(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.entryId),
+        ),
+      ),
+    ),
+  );
   router.post(
     "/:tournamentId/entries/:entryId/decision",
     asyncHandler(async (req, res) =>

@@ -21,6 +21,7 @@ import {
 import type {
   ConfirmedFactView,
   OfficialResultRecord,
+  TeamEntryHistoryRecord,
   TournamentDetailRecord,
   TournamentEntryRecord,
   TournamentRecord,
@@ -335,6 +336,46 @@ export class PrismaTournamentRepository implements TournamentRepository {
       select: entrySelect,
     });
     return row ? serializeEntry(row) : null;
+  }
+
+  async listTeamEntries(teamId: string): Promise<TeamEntryHistoryRecord[]> {
+    const rows = await this.db.tournamentEntry.findMany({
+      where: { teamId, status: "ACCEPTED" },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: 100,
+      select: { ...entrySelect, tournament: { select: tournamentSelect } },
+    });
+    if (rows.length === 0) return [];
+    const entryIds = new Set(rows.map((row) => row.id));
+    // Played fixtures of these entries only; a bye has no score and is never counted.
+    const played = await this.db.tournamentMatch.findMany({
+      where: {
+        homeScore: { not: null },
+        awayScore: { not: null },
+        OR: [{ homeEntryId: { in: [...entryIds] } }, { awayEntryId: { in: [...entryIds] } }],
+      },
+      select: { homeEntryId: true, awayEntryId: true, winnerEntryId: true },
+    });
+    const counts = new Map<string, { played: number; wins: number }>();
+    for (const match of played) {
+      for (const side of [match.homeEntryId, match.awayEntryId]) {
+        if (!side || !entryIds.has(side)) continue;
+        const count = counts.get(side) ?? { played: 0, wins: 0 };
+        count.played += 1;
+        if (match.winnerEntryId === side) count.wins += 1;
+        counts.set(side, count);
+      }
+    }
+    return rows.map(({ tournament, ...entry }) => {
+      const count = counts.get(entry.id) ?? { played: 0, wins: 0 };
+      return {
+        tournament: serializeTournament(tournament),
+        entryId: entry.id,
+        played: count.played,
+        wins: count.wins,
+        createdAt: entry.createdAt.toISOString(),
+      };
+    });
   }
 
   register(tournamentId: string, teamId: string, userId: string): Promise<TournamentEntryRecord> {

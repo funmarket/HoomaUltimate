@@ -25,6 +25,7 @@ function entry(id: string, name: string | null): Entry {
     seed: null,
     createdAt: "2026-12-01T10:00:00.000Z",
     canWithdraw: false,
+    canCoach: false,
   };
 }
 

@@ -81,7 +81,7 @@
 
 :root[data-theme="light"] {
   --hooma-light-neutral: #e2e5ea;
-  --hooma-ui-bg: #f7f9fc;
+  --hooma-ui-bg: #f0f4f9;
   --hooma-ui-surface: #ffffff;
   --hooma-ui-surface-raised: #ffffff;
   --hooma-ui-subtle: #f5f6f8;
@@ -94,7 +94,7 @@
   --hooma-ui-text-secondary: var(--hooma-ui-text-meta);
   --hooma-ui-accent: #2f6f3e;
 
-  --app-bg: #f7f9fc;
+  --app-bg: #f0f4f9;
   --app-bg-raised: #ffffff;
   --app-surface: #ffffff;
   --app-subtle: #f5f6f8;
