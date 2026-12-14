@@ -243,6 +243,7 @@ enum UserNotificationContextType {
   PITCH_BOOKING
   PITCH_AVAILABILITY
   PITCH_APPLICATION
+  ARENA
 }
 
 enum RideOfferStatus {
@@ -371,6 +372,14 @@ enum UserNotificationType {
   PITCH_APPLICATION_APPROVED
   PITCH_APPLICATION_REJECTED
   PITCH_UPDATE_REJECTED
+  ARENA_CHALLENGE_RECEIVED
+  ARENA_CHALLENGE_ACCEPTED
+  ARENA_CHALLENGE_DECLINED
+  ARENA_CHALLENGE_CANCELLED
+  ARENA_CHALLENGE_EXPIRED
+  ARENA_RESULT_PROPOSED
+  ARENA_RESULT_CONFIRMED
+  ARENA_RESULT_DISPUTED
 }
 
 enum GamerGameStatus {
@@ -493,6 +502,10 @@ model User {
   gamerGamesCreated             GamerGame[]                    @relation("GamerGameCreator")
   gamerProfiles                 GamerProfile[]
   arenaEnrollment               ArenaEnrollment?
+  arenaChallengesCreated        ArenaChallenge[]             @relation("ArenaChallengeChallenger")
+  arenaChallengesReceived       ArenaChallenge[]             @relation("ArenaChallengeChallenged")
+  arenaResultsSubmitted         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultSubmitter")
+  arenaResultsResponded         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultResponder")
   playPlayerListings            PlayPlayerListing[]
   placesSuggested               Place[]                        @relation("PlaceSuggester")
   gearUpShopsSubmitted          GearUpShop[]                   @relation("GearUpShopSubmitter")

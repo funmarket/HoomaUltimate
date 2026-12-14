@@ -588,7 +588,71 @@ Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend
 Both API registrations are preserved and Tournament retains authority over its results.
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
-Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive migration `20261212200000_football_tournaments`): signed-in organizer creates, a Team manager requests entry, the organizer decides entries, starts (optional seed order, byes for top seeds), schedules fixtures by hand (time and free-text venue) and records authoritative results; winners advance transactionally and the final names the champion. Teams contributes only `canManageTeamEvents` and the new `publicIdentities` answer. Evidence: bracket unit tests and service integration tests (8 passing locally against PostgreSQL), typecheck, lint and the architecture check. Status at this entry: implemented locally and published in its PR; not merged, not deployed, not runtime-verified, not physically accepted. Deliberately later milestones: result correction preserving the original record and its bracket consequences, canonical Pitch/Place venue linkage (with Global Maps/Pitch owners), group and league formats, other entry mechanisms, notifications, guest reads, the Arena projection and the phone-first frontend.
+
+### Arena G04/G07 — source reconciliation and first navigation increment
+
+- The existing `/gamers` entry now preserves the four Arena section choices in the query string;
+  direct links, refresh, and browser Back/Forward return to the selected section. The legacy
+  `?view=gaming` path and game/challenge URLs remain separate. A focused rendered component test and
+  the route regression test pass (2/2); this proves section navigation only, not the sporting
+  challenge journey or phone acceptance.
+- The Arena-owned database currently contains only `ArenaEnrollment` and
+  `ArenaEnrollmentSport`, each tied to the canonical `User` through a cascading FK. These records
+  store private consent, nickname and sport preferences; they are not a challenge, result or public
+  Gladiator directory.
+- Do not reuse `GamerChallenge` or `GamerMatchSession`: they require game-specific GamerProfiles,
+  have Gamer-only eligibility, and the implemented match flow is an EA FC Mobile room-code/proof
+  process with a Platform Admin resolver. Do not consume Officiating's draft work as an Arena result
+  engine; its reports and official facts attach to Tournament fixtures.
+- `SportingChallengeCard` is an existing presentation primitive with no production caller. It takes
+  username, display name, photo and optional nickname, so Arena must supply it only from a real
+  participant-authorized projection. The shared `UserAvatar` and canonical photo URL resolver are
+  already used by both Arena enrollment and Gamer matchup cards.
+- Identity's public profile reader is username-based and does not enforce a profile-wide visibility
+  preference; the current visibility fields only control specific driver/vehicle/Pitch fields. A
+  sporting opponent lookup must not treat that public endpoint as proof of Arena consent or
+  challenge eligibility.
+- Notification delivery is owned by the existing Notifications contract, UserNotification inbox
+  and Worker Outbox handlers. A sporting notice must extend those authorities rather than add an
+  Arena inbox or direct database side channel.
+- Product decisions now approved: exact username; both users actively enrolled in the same sport;
+  show minimal canonical Identity data only after a valid challenge; 60-second push-ups, higher count
+  wins and equal counts draw; 7-day invitation, creator cancellation, recipient acceptance/rejection
+  and immutable accepted terms; versioned score proposal, counterpart confirmation or unresolved
+  dispute; participant-only history; metadata-only existing Notifications/Outbox; no Whistle; pending
+  challenges cancel on withdrawal, accepted actions pause until both re-enroll, and User deletion
+  follows existing cascading history deletion.
+- The first API increment uses the Arena-owned `ArenaChallenge` and append-only
+  `ArenaChallengeResultProposal` records. Authenticated participant-scoped reads project canonical
+  Identity fields only after Arena access checks. Enrollment-row locks serialize challenge actions
+  with withdrawal; pending cancellation and Outbox intent share one transaction. Account deletion
+  cascades through canonical User foreign keys, as approved. No public roster, rankings, venue or
+  stream feature was added.
+- Outbox notices are delivered through the existing UserNotification inbox and link back to the
+  private challenge deep link. A worker expiry pass handles due invitations, while reads/actions
+  also enforce expiration. Deleted challenges cause stale queued notice intents to be discarded.
+- Pending challenge transitions target the authorized actor's counterpart: acceptance and decline
+  notify the challenger; cancellation notifies the challenged user. Selecting the actor silently
+  suppresses the Outbox intent by design. The HTTP integration regression checks both the persisted
+  Outbox intent and the inbox row produced by the existing Worker handler.
+- Evidence at this implementation point: exact-head GitHub CI run `49182355385` passed on
+  `fa80fb5d28cf5e46ecdf2d5e20f6de6c3a7a997a`. It ran Prisma generation, validation and migration
+  deployment against isolated CI PostgreSQL; architecture, formatting, lint, typecheck, package
+  build, the full unit suite, production build, integration suite, deployment preflight, security
+  checks and migration status. The integration output includes
+  `two participants complete, dispute, pause and read private Arena challenge history`; this is
+  evidence for the connected two-account HTTP journey, not hosted runtime or phone acceptance.
+  Browser/phone rendering and staging acceptance have not been verified.
+- Engineering observations confirmed by the same routed-lane CI test: the route presentation walker
+  must treat React `Suspense` as a transparent boundary and still inspect its children, or lazy
+  presentation is reported as unowned. The Arena challenge section also placed global lane padding
+  on a semantic `<section>`; moving that class to a neutral outer `<div>` keeps the shared lane
+  contract intact while preserving section semantics. Exact-head CI now validates both corrections.
+- Visual verification limitation: local UI rendering was attempted with the installed Playwright
+  runtime. Its cached Chromium binary is absent; `/usr/bin/chromium` is only a wrapper and the target
+  `/usr/lib/chromium/chromium` is missing. No actual screenshot or phone visual acceptance is
+  available from this environment; the mounted DOM navigation test remains the only render evidence.
+  Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive migration `20261212200000_football_tournaments`): signed-in organizer creates, a Team manager requests entry, the organizer decides entries, starts (optional seed order, byes for top seeds), schedules fixtures by hand (time and free-text venue) and records authoritative results; winners advance transactionally and the final names the champion. Teams contributes only `canManageTeamEvents` and the new `publicIdentities` answer. Evidence: bracket unit tests and service integration tests (8 passing locally against PostgreSQL), typecheck, lint and the architecture check. Status at this entry: implemented locally and published in its PR; not merged, not deployed, not runtime-verified, not physically accepted. Deliberately later milestones: result correction preserving the original record and its bracket consequences, canonical Pitch/Place venue linkage (with Global Maps/Pitch owners), group and league formats, other entry mechanisms, notifications, guest reads, the Arena projection and the phone-first frontend.
 
 ## Football Tournaments T3 — result correction (backend)
 
