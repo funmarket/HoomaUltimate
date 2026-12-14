@@ -5,7 +5,7 @@ import test from "node:test";
 const controlRoomPath = "packages/frontend/src/teams/CoachControlRoomPage.tsx";
 const lineupPagePath = "packages/frontend/src/teams/TeamLineupPage.tsx";
 const lineupManagerPath = "packages/frontend/src/teams/TeamLineupManager.tsx";
-const frontendApiPath = "packages/frontend/src/api.ts";
+const frontendApiPath = "packages/frontend/src/teams/api.ts";
 const routerPath = "apps/web/src/app/router/HoomaRouter.tsx";
 
 test("Coach Control Room is Team management, not global Admin", async () => {

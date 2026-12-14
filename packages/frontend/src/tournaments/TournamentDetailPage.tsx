@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
+import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournament-format";
@@ -181,6 +181,7 @@ function TournamentDetail({
       loadHistory={(signal) =>
         tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
       }
+      loadTeamFacts={(signal) => tournaments.teamFacts(detail.id, match.id, signal)}
       onSchedule={(localTime, venue) => {
         // Entered in the scheduling user's device zone; the stored instant is UTC and is the only thing saved.
         const viewer = viewerTimeZone();

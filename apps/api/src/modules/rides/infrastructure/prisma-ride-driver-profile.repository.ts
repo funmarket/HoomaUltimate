@@ -1,12 +1,18 @@
 import {
   RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+  RIDE_DRIVER_REGISTRATION_SLOTS,
+  type RideDriverRegistrationDraft,
+  type RideDriverRegistrationSlot,
   rideDriverProfilePhotoCleanupPayloadSchema,
 } from "@hooma/contracts/rides";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   RideDriverProfileRecord,
   RideDriverProfileRepository,
+  RideDriverRegistrationRecord,
 } from "../application/ride-driver-profile.repository.js";
+
+import { RideError } from "../domain/ride-error.js";
 
 const select = Prisma.validator<Prisma.RideDriverProfileSelect>()({
   userId: true,
@@ -23,6 +29,28 @@ const select = Prisma.validator<Prisma.RideDriverProfileSelect>()({
 });
 
 type Row = Prisma.RideDriverProfileGetPayload<{ select: typeof select }>;
+
+const registrationSelect = {
+  ...select,
+  registrationCountry: true,
+  registrationPlate: true,
+  safetyAgreementVersion: true,
+  safetyAcceptedAt: true,
+  registrationPhotos: { select: { slot: true, mediaId: true, objectKey: true, sizeBytes: true } },
+} satisfies Prisma.RideDriverProfileSelect;
+
+function serializeRegistration(
+  row: Prisma.RideDriverProfileGetPayload<{ select: typeof registrationSelect }>,
+): RideDriverRegistrationRecord {
+  return {
+    profile: serialize(row),
+    registrationCountry: row.registrationCountry,
+    registrationPlate: row.registrationPlate,
+    safetyAgreementVersion: row.safetyAgreementVersion,
+    safetyAcceptedAt: row.safetyAcceptedAt,
+    photos: row.registrationPhotos.map((photo) => ({ ...photo, contentType: "image/webp" })),
+  };
+}
 
 export class PrismaRideDriverProfileRepository implements RideDriverProfileRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -53,14 +81,82 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
     return serialize(row);
   }
 
-  async preparePhotoUpload(userId: string, mediaId: string, objectKey: string): Promise<void> {
+  async getRegistration(userId: string): Promise<RideDriverRegistrationRecord | null> {
+    const row = await this.db.rideDriverProfile.findUnique({
+      where: { userId },
+      select: registrationSelect,
+    });
+    return row ? serializeRegistration(row) : null;
+  }
+
+  async saveRegistration(
+    userId: string,
+    input: RideDriverRegistrationDraft,
+    safetyVersion?: string,
+  ) {
+    const vehicle = {
+      vehicleMake: input.make,
+      vehicleModel: input.model,
+      vehicleYear: input.year ?? null,
+      vehicleColor: input.color ?? null,
+      registrationCountry: input.registrationCountry,
+      registrationPlate: input.registrationPlate,
+    };
+    if (!safetyVersion) {
+      return serializeRegistration(
+        await this.db.rideDriverProfile.upsert({
+          where: { userId },
+          create: { userId, ...vehicle },
+          update: vehicle,
+          select: registrationSelect,
+        }),
+      );
+    }
+    return this.db.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ userId: string }>>(
+        Prisma.sql`SELECT "userId" FROM "RideDriverProfile" WHERE "userId" = ${userId} FOR UPDATE`,
+      );
+      const current = locked.length
+        ? await tx.rideDriverProfile.findUnique({ where: { userId }, select: registrationSelect })
+        : null;
+      if (
+        !current ||
+        vehicle.vehicleYear === null ||
+        !vehicle.vehicleColor ||
+        !vehicle.registrationCountry ||
+        !vehicle.registrationPlate ||
+        !RIDE_DRIVER_REGISTRATION_SLOTS.every((slot) =>
+          current.registrationPhotos.some((photo) => photo.slot === slot),
+        )
+      ) {
+        throw new RideError(
+          "RIDE_DRIVER_REGISTRATION_INCOMPLETE",
+          "Complete the vehicle details and all six photos first",
+        );
+      }
+      return serializeRegistration(
+        await tx.rideDriverProfile.update({
+          where: { userId },
+          data: { ...vehicle, safetyAgreementVersion: safetyVersion, safetyAcceptedAt: new Date() },
+          select: registrationSelect,
+        }),
+      );
+    });
+  }
+
+  async preparePhotoUpload(
+    userId: string,
+    mediaId: string,
+    objectKey: string,
+    slot?: RideDriverRegistrationSlot,
+  ): Promise<void> {
     await this.db.outboxEvent.create({
       data: {
         id: mediaId,
         topic: RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
         aggregateType: "RideDriverProfile",
         aggregateId: userId,
-        payload: { userId, mediaId, objectKey },
+        payload: { userId, mediaId, objectKey, ...(slot ? { slot } : {}) },
         availableAt: new Date(Date.now() + 60 * 60 * 1000),
       },
     });
@@ -71,6 +167,7 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
     readonly mediaId: string;
     readonly objectKey: string;
     readonly sizeBytes: number;
+    readonly slot?: RideDriverRegistrationSlot;
   }): Promise<RideDriverProfileRecord | null> {
     return this.db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ userId: string }>>(
@@ -95,7 +192,8 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       if (
         payload.userId !== input.userId ||
         payload.mediaId !== input.mediaId ||
-        payload.objectKey !== input.objectKey
+        payload.objectKey !== input.objectKey ||
+        payload.slot !== input.slot
       ) {
         throw new Error("Ride driver profile photo upload intent differs");
       }
@@ -110,6 +208,28 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
         },
       });
       if (consumed.count !== 1) throw new Error("Ride driver profile photo intent was claimed");
+
+      if (input.slot) {
+        const slotKey = { userId: input.userId, slot: input.slot };
+        const photo = {
+          mediaId: input.mediaId,
+          objectKey: input.objectKey,
+          sizeBytes: input.sizeBytes,
+        };
+        const replaced = await tx.rideDriverRegistrationPhoto.findUnique({
+          where: { userId_slot: slotKey },
+        });
+        await tx.rideDriverRegistrationPhoto.upsert({
+          where: { userId_slot: slotKey },
+          create: { ...slotKey, ...photo },
+          update: photo,
+        });
+        if (replaced)
+          await schedulePhotoCleanup(tx, input.userId, replaced.mediaId, replaced.objectKey);
+        return serialize(
+          await tx.rideDriverProfile.findUniqueOrThrow({ where: { userId: input.userId }, select }),
+        );
+      }
 
       const existing = await tx.rideDriverProfile.findUnique({
         where: { userId: input.userId },
@@ -173,7 +293,13 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
         select: { photoMediaId: true, photoObjectKey: true },
       });
       if (!current) return false;
+      const privatePhotos = await tx.rideDriverRegistrationPhoto.findMany({
+        where: { userId },
+        select: { mediaId: true, objectKey: true },
+      });
       await tx.rideDriverProfile.delete({ where: { userId } });
+      for (const photo of privatePhotos)
+        await schedulePhotoCleanup(tx, userId, photo.mediaId, photo.objectKey);
       if (current.photoMediaId && current.photoObjectKey) {
         await schedulePhotoCleanup(tx, userId, current.photoMediaId, current.photoObjectKey);
       }

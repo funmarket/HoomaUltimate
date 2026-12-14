@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  createProfileApi,
-  useHoomaFrontend,
   useWhistleConversation,
   WhistleAction,
   WhistleRoom,
   WhistleComposer,
-} from "@hooma/frontend";
+} from "@hooma/frontend/whistle";
+import { createProfileApi } from "@hooma/frontend/profile";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { useAccount } from "../account/AccountProvider";
 
 export function UserWhistlePanel({

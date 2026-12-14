@@ -41,6 +41,7 @@ import { FundraisingError } from "../../modules/fundraising/domain/fundraising-e
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamError } from "../../modules/teams/domain/team-error.js";
+import { ArenaChallengeError } from "../../modules/arena/domain/arena-challenge-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
 import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
@@ -214,6 +215,8 @@ const RIDE_STATUS: Record<RideErrorCode, number> = {
   RIDE_VEHICLE_PHOTO_UNAVAILABLE: 503,
   RIDE_DRIVER_PROFILE_NOT_FOUND: 404,
   RIDE_DRIVER_PROFILE_INVALID: 400,
+  RIDE_DRIVER_REGISTRATION_INCOMPLETE: 409,
+  RIDE_DRIVER_REGISTRATION_UPLOAD_BUSY: 429,
   RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND: 404,
   RIDE_DRIVER_PROFILE_PHOTO_TYPE_INVALID: 415,
   RIDE_DRIVER_PROFILE_PHOTO_TOO_LARGE: 413,
@@ -449,6 +452,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   }
   if (error instanceof TeamError) {
     response.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof ArenaChallengeError) {
+    response.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof AppError) {

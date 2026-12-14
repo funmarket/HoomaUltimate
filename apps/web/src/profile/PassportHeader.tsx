@@ -1,6 +1,6 @@
-import { UserAvatar } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
-import { resolveCanonicalUserPhotoUrl, useHoomaFrontend } from "@hooma/frontend";
+import { resolveCanonicalUserPhotoUrl, useHoomaFrontend } from "@hooma/frontend/profile";
 
 const identityLabels: Record<ProfileIdentity, string> = {
   PLAYER: "Player",

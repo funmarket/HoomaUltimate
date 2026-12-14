@@ -328,6 +328,29 @@ export type ConfirmedFact = z.infer<typeof confirmedFactSchema>;
 export const confirmedFactListSchema = z.object({ items: z.array(confirmedFactSchema) });
 
 /**
+ * The coach- and organizer-facing team statistics of one fixture. `tracked` is fixture-level: a fixture is tracked only
+ * when its official report is confirmed. A player with no row in a tracked fixture did not feature in the confirmed
+ * lineup; a row with fouls 0 is a confirmed zero.
+ */
+export const teamFactsSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  tracked: z.boolean(),
+  players: z.array(
+    z.object({
+      userId: z.string(),
+      teamEntryId: z.string().nullable(),
+      appearance: z.boolean(),
+      goals: z.number().int().nonnegative(),
+      yellowCards: z.number().int().nonnegative(),
+      redCards: z.number().int().nonnegative(),
+      fouls: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type TournamentTeamFacts = z.infer<typeof teamFactsSchema>;
+
+/**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the
  * connections). The winner of (round, position) goes to (round + 1, ceil(position / 2)), as the home side when the
  * position is odd. Nothing here decides a result; it only says where a recorded winner goes.

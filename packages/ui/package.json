@@ -22,9 +22,49 @@
       "types": "./src/index.tsx",
       "default": "./dist/index.js"
     },
+    "./shell": {
+      "types": "./src/shell.tsx",
+      "default": "./dist/shell.js"
+    },
+    "./home": {
+      "types": "./src/home.tsx",
+      "default": "./dist/home.js"
+    },
+    "./settings": {
+      "types": "./src/settings/AppearanceSettings.tsx",
+      "default": "./dist/settings/AppearanceSettings.js"
+    },
+    "./cards": {
+      "types": "./src/cards/YellowCardIcon.tsx",
+      "default": "./dist/cards/YellowCardIcon.js"
+    },
+    "./media": {
+      "types": "./src/media.tsx",
+      "default": "./dist/media.js"
+    },
+    "./team": {
+      "types": "./src/team.tsx",
+      "default": "./dist/team.js"
+    },
+    "./play": {
+      "types": "./src/play.tsx",
+      "default": "./dist/play.js"
+    },
+    "./i18n": {
+      "types": "./src/i18n-entry.ts",
+      "default": "./dist/i18n-entry.js"
+    },
+    "./lazy": {
+      "types": "./src/lazy/lazy-with-reload.ts",
+      "default": "./dist/lazy/lazy-with-reload.js"
+    },
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
     "./controls.css": "./src/appearance/controls.css",
+    "./watch-english": {
+      "types": "./src/i18n/catalogs/en/watch.ts",
+      "default": "./dist/i18n/catalogs/en/watch.js"
+    },
     "./text-direction.css": "./src/i18n/text-direction.css"
   }
 }

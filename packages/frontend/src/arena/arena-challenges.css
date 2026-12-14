@@ -1,0 +1,230 @@
+.arena-challenges {
+  display: grid;
+  gap: 16px;
+}
+
+.arena-challenges > header h2,
+.arena-challenges > header p {
+  margin: 0;
+}
+
+.arena-challenges > header p {
+  margin-top: 4px;
+  color: var(--gamers-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.arena-challenge-create {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--gamers-line-soft);
+}
+
+.arena-challenge-create > label {
+  color: var(--gamers-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.arena-challenge-create-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.arena-challenge-create-row input,
+.arena-challenge-detail input[type="number"] {
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid var(--gamers-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gamers-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.arena-challenge-create-row input:focus-visible,
+.arena-challenge-detail input[type="number"]:focus-visible {
+  outline: 2px solid var(--gamers-lime);
+  outline-offset: 2px;
+}
+
+.arena-challenge-create > small {
+  color: var(--gamers-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.arena-challenge-list {
+  display: grid;
+  gap: 12px;
+}
+
+.arena-challenge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.arena-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gamers-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: left;
+}
+
+.arena-action:hover:not(:disabled),
+.arena-action:focus-visible {
+  border-bottom-color: var(--gamers-lime);
+  color: var(--gamers-lime);
+}
+
+.arena-action:focus-visible {
+  outline: 2px solid var(--gamers-lime);
+  outline-offset: 2px;
+}
+
+.arena-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.arena-action--challenge,
+.arena-action--accept,
+.arena-action--confirm,
+.arena-action--rematch {
+  color: var(--gamers-lime);
+}
+
+.arena-action--dispute {
+  color: var(--gamers-danger);
+}
+
+.arena-action--disclosure[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.arena-action svg {
+  flex: 0 0 auto;
+  transition: transform 140ms ease;
+}
+
+.arena-challenge-detail {
+  display: grid;
+  gap: 12px;
+  margin: 4px 8px 0;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--gamers-line-soft);
+}
+
+.arena-challenge-detail > p,
+.arena-challenge-detail form > p,
+.arena-challenge-detail > div > p {
+  margin: 0;
+  color: var(--gamers-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.arena-challenge-detail form {
+  display: grid;
+  gap: 8px;
+}
+
+.arena-challenge-detail form > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 112px);
+  align-items: center;
+  gap: 10px;
+  color: var(--gamers-text);
+  font-size: 12px;
+}
+
+.arena-challenge-detail input[type="number"] {
+  min-height: 40px;
+  text-align: end;
+}
+
+.arena-rivalry {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gamers-line-soft);
+}
+
+.arena-rivalry h3 {
+  margin: 0;
+  color: var(--gamers-lime);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.arena-rivalry-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.arena-rivalry-record > div {
+  min-width: 0;
+}
+
+.arena-rivalry-record dt {
+  color: var(--gamers-muted);
+  font-size: 12px;
+}
+
+.arena-rivalry-record dd {
+  margin: 2px 0 0;
+  color: var(--gamers-text);
+  font-size: 13px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.arena-rivalry > .muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.arena-challenges-empty {
+  margin: 0;
+  color: var(--gamers-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 380px) {
+  .arena-rivalry-record {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-action svg {
+    transition: none;
+  }
+}

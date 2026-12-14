@@ -6,10 +6,11 @@ import {
   resolveApiPathUrl,
   useHoomaFrontend,
   type CanonicalPublicProfile,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import type { RideDriverPublicProfile } from "@hooma/contracts/rides";
 import { PassportHeader } from "./PassportHeader";
 import { UserWhistlePanel } from "./UserWhistlePanel";
+import "./profile.css";
 import "./ride-driver-profile.css";
 
 export function PublicProfilePage({ username }: { username: string }) {

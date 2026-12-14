@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PitchOwnerProfile } from "@hooma/contracts/pitch";
-import { createPitchOwnerProfileApi, createProfileApi, useHoomaFrontend } from "@hooma/frontend";
+import {
+  createPitchOwnerProfileApi,
+  createProfileApi,
+  useHoomaFrontend,
+} from "@hooma/frontend/profile";
 import "./pitch-owner-profile.css";
 
 /** Profile presents canonical venue records; the existing Pitch editor owns their writes. */

@@ -7,6 +7,12 @@ type PickupMatchCardProps = {
   readonly capacity?: number | null;
   readonly format?: string | null;
   readonly href: string;
+  readonly labels?: {
+    readonly pickup: string;
+    readonly essentials: string;
+    readonly going: string;
+    readonly open: string;
+  };
 };
 
 type IconProps = { readonly color?: string };
@@ -82,14 +88,14 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
       <span className="pickup-match-card-pro__pitch-mark" aria-hidden="true" />
       <div className="pickup-match-card-top">
         <span className="pickup-match-card-format">
-          {props.format?.replaceAll("_", " ") || "Pickup"}
+          {props.format?.replaceAll("_", " ") || props.labels?.pickup || "Pickup"}
         </span>
         <strong>{props.title}</strong>
         {props.communityName ? <small>{props.communityName}</small> : null}
       </div>
       <div
         className="pickup-match-card-meta"
-        aria-label="Match essentials"
+        aria-label={props.labels?.essentials ?? "Match essentials"}
         style={{ fontSize: "16px" }}
       >
         <span className="pickup-match-card-meta__date">
@@ -111,13 +117,13 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
             <strong style={{ color: goingCurrent }}>{props.goingCount}</strong>
             {props.capacity ? (
               <strong style={{ color: goingCapacity }}> / {props.capacity}</strong>
-            ) : null}
-            {" going"}
+            ) : null}{" "}
+            {props.labels?.going ?? "going"}
           </span>
         )}
       </div>
       <div className="pickup-match-card-cta">
-        <span data-light-action="view">Match page</span>
+        <span data-light-action="view">{props.labels?.open ?? "Match page"}</span>
       </div>
     </a>
   );

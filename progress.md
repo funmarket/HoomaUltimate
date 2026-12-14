@@ -588,7 +588,71 @@ Reconciled with foundation `ff40c4b1`, which includes MIZAN's Tournament backend
 Both API registrations are preserved and Tournament retains authority over its results.
 PR #729 includes the three preview deletions and replaces #736's route check with coverage of
 the current Arena and Gamers tabs. The standalone cleanup is superseded.
-Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive migration `20261212200000_football_tournaments`): signed-in organizer creates, a Team manager requests entry, the organizer decides entries, starts (optional seed order, byes for top seeds), schedules fixtures by hand (time and free-text venue) and records authoritative results; winners advance transactionally and the final names the champion. Teams contributes only `canManageTeamEvents` and the new `publicIdentities` answer. Evidence: bracket unit tests and service integration tests (8 passing locally against PostgreSQL), typecheck, lint and the architecture check. Status at this entry: implemented locally and published in its PR; not merged, not deployed, not runtime-verified, not physically accepted. Deliberately later milestones: result correction preserving the original record and its bracket consequences, canonical Pitch/Place venue linkage (with Global Maps/Pitch owners), group and league formats, other entry mechanisms, notifications, guest reads, the Arena projection and the phone-first frontend.
+
+### Arena G04/G07 — source reconciliation and first navigation increment
+
+- The existing `/gamers` entry now preserves the four Arena section choices in the query string;
+  direct links, refresh, and browser Back/Forward return to the selected section. The legacy
+  `?view=gaming` path and game/challenge URLs remain separate. A focused rendered component test and
+  the route regression test pass (2/2); this proves section navigation only, not the sporting
+  challenge journey or phone acceptance.
+- The Arena-owned database currently contains only `ArenaEnrollment` and
+  `ArenaEnrollmentSport`, each tied to the canonical `User` through a cascading FK. These records
+  store private consent, nickname and sport preferences; they are not a challenge, result or public
+  Gladiator directory.
+- Do not reuse `GamerChallenge` or `GamerMatchSession`: they require game-specific GamerProfiles,
+  have Gamer-only eligibility, and the implemented match flow is an EA FC Mobile room-code/proof
+  process with a Platform Admin resolver. Do not consume Officiating's draft work as an Arena result
+  engine; its reports and official facts attach to Tournament fixtures.
+- `SportingChallengeCard` is an existing presentation primitive with no production caller. It takes
+  username, display name, photo and optional nickname, so Arena must supply it only from a real
+  participant-authorized projection. The shared `UserAvatar` and canonical photo URL resolver are
+  already used by both Arena enrollment and Gamer matchup cards.
+- Identity's public profile reader is username-based and does not enforce a profile-wide visibility
+  preference; the current visibility fields only control specific driver/vehicle/Pitch fields. A
+  sporting opponent lookup must not treat that public endpoint as proof of Arena consent or
+  challenge eligibility.
+- Notification delivery is owned by the existing Notifications contract, UserNotification inbox
+  and Worker Outbox handlers. A sporting notice must extend those authorities rather than add an
+  Arena inbox or direct database side channel.
+- Product decisions now approved: exact username; both users actively enrolled in the same sport;
+  show minimal canonical Identity data only after a valid challenge; 60-second push-ups, higher count
+  wins and equal counts draw; 7-day invitation, creator cancellation, recipient acceptance/rejection
+  and immutable accepted terms; versioned score proposal, counterpart confirmation or unresolved
+  dispute; participant-only history; metadata-only existing Notifications/Outbox; no Whistle; pending
+  challenges cancel on withdrawal, accepted actions pause until both re-enroll, and User deletion
+  follows existing cascading history deletion.
+- The first API increment uses the Arena-owned `ArenaChallenge` and append-only
+  `ArenaChallengeResultProposal` records. Authenticated participant-scoped reads project canonical
+  Identity fields only after Arena access checks. Enrollment-row locks serialize challenge actions
+  with withdrawal; pending cancellation and Outbox intent share one transaction. Account deletion
+  cascades through canonical User foreign keys, as approved. No public roster, rankings, venue or
+  stream feature was added.
+- Outbox notices are delivered through the existing UserNotification inbox and link back to the
+  private challenge deep link. A worker expiry pass handles due invitations, while reads/actions
+  also enforce expiration. Deleted challenges cause stale queued notice intents to be discarded.
+- Pending challenge transitions target the authorized actor's counterpart: acceptance and decline
+  notify the challenger; cancellation notifies the challenged user. Selecting the actor silently
+  suppresses the Outbox intent by design. The HTTP integration regression checks both the persisted
+  Outbox intent and the inbox row produced by the existing Worker handler.
+- Evidence at this implementation point: exact-head GitHub CI run `49182355385` passed on
+  `fa80fb5d28cf5e46ecdf2d5e20f6de6c3a7a997a`. It ran Prisma generation, validation and migration
+  deployment against isolated CI PostgreSQL; architecture, formatting, lint, typecheck, package
+  build, the full unit suite, production build, integration suite, deployment preflight, security
+  checks and migration status. The integration output includes
+  `two participants complete, dispute, pause and read private Arena challenge history`; this is
+  evidence for the connected two-account HTTP journey, not hosted runtime or phone acceptance.
+  Browser/phone rendering and staging acceptance have not been verified.
+- Engineering observations confirmed by the same routed-lane CI test: the route presentation walker
+  must treat React `Suspense` as a transparent boundary and still inspect its children, or lazy
+  presentation is reported as unowned. The Arena challenge section also placed global lane padding
+  on a semantic `<section>`; moving that class to a neutral outer `<div>` keeps the shared lane
+  contract intact while preserving section semantics. Exact-head CI now validates both corrections.
+- Visual verification limitation: local UI rendering was attempted with the installed Playwright
+  runtime. Its cached Chromium binary is absent; `/usr/bin/chromium` is only a wrapper and the target
+  `/usr/lib/chromium/chromium` is missing. No actual screenshot or phone visual acceptance is
+  available from this environment; the mounted DOM navigation test remains the only render evidence.
+  Single-elimination tournaments as one Tournament-owned domain (ADR-087; additive migration `20261212200000_football_tournaments`): signed-in organizer creates, a Team manager requests entry, the organizer decides entries, starts (optional seed order, byes for top seeds), schedules fixtures by hand (time and free-text venue) and records authoritative results; winners advance transactionally and the final names the champion. Teams contributes only `canManageTeamEvents` and the new `publicIdentities` answer. Evidence: bracket unit tests and service integration tests (8 passing locally against PostgreSQL), typecheck, lint and the architecture check. Status at this entry: implemented locally and published in its PR; not merged, not deployed, not runtime-verified, not physically accepted. Deliberately later milestones: result correction preserving the original record and its bracket consequences, canonical Pitch/Place venue linkage (with Global Maps/Pitch owners), group and league formats, other entry mechanisms, notifications, guest reads, the Arena projection and the phone-first frontend.
 
 ## Football Tournaments T3 — result correction (backend)
 
@@ -624,6 +688,16 @@ observes its native dismissal. The bell only uses flex layout while natively ope
 - Nearby product and store pages are bound to the accepted device position (about 110 m resolution), so a different position starts a new query and a cursor continues only the position that produced it; no watching or extra location reads.
 - City/Houma options use bounded distinct reads (500 each, city-scoped Houma list, `truncated` flag) with a Retry note when the read fails.
 - Product management and photo row actions are compact text actions; selection chips and primary buttons remain controls.
+
+## Arena G08 — participant-private rivalry and rematch
+
+- Implemented a head-to-head read only for a participant viewing a COMPLETED challenge. The Arena service first calls the existing participant-scoped `getForUser`; the repository query repeats the participant/status gate in its anchor CTE. It aggregates only COMPLETED same-pair/sport/ruleset challenges joined to CONFIRMED proposals. Disputed, pending and superseded scores do not enter the record.
+- The summary is viewer-relative (W/D/L, own/opponent best and latest confirmed score) and pair-scoped. It does not expose either user's results against third parties, create a ranking, or add an Arena history table. Existing `(sport, pairKey, status)` and `(challengeId, status, revision)` indexes support the pair/result access path.
+- Rematch is a contextual action from a completed challenge and calls the canonical challenge-create endpoint using the counterpart's authorized username. It therefore creates a fresh pending challenge, preserves current enrollment/duplicate checks, emits the existing Outbox notice and requires a new acceptance; result revisions are never copied. Both users must currently be enrolled for the action to be offered.
+- MERIDIAN's referee picker remains an Officiating assignment capability, not an Arena challenge-result dependency; Arena disputes are intentionally left unresolved under the approved policy. MIZAN's Coaching Board and official Tournament facts stay Tournament-owned; this projection reads Arena challenge proposals only.
+- UI controls in the affected Arena challenge panel now use compact text/icon actions with accent underlines and touch-safe 44px targets; username and score entry use compact underlined fields. The shared VS card, canonical avatar/photo resolver, four Arena sections, global shell and Gamers route remain in place. Lucide is added as the frontend icon dependency because no Lucide package was present in the current source tree.
+- Added a connected two-account HTTP regression for participant-only rivalry reads, tie and win orientation, pair-best/latest calculations, and exclusion of a disputed result. The mounted UI test path cannot import the source CSS under the repository's Node test runner, so actual browser rendering remains unverified; no hosted database, staging phone render or public ranking has been used.
+- Rivalry orientation correction (NOUR review): aggregate each historical result using that row's `challenge.challengerUserId`, never the anchor challenge's role. Regression coverage now includes an accepted, confirmed rematch with reversed challenger/challenged roles and checks viewer-relative W/D/L, best and latest counts.
 - Sports and categories on product and store cards are compact accent-coloured text that applies the existing discovery filter through card callbacks (`filterBySport` / `filterByCategory` in `GearUpFilters.tsx`); the shop-detail rail has no filter owner so its cards keep plain text. Product meta wraps so no tag is clipped or untappable. Marketplace reference research was not reachable (no first-hand access); established compact marketplace principles were applied instead.
 
 ### Mobile Notifications inbox presentation
@@ -815,3 +889,65 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - Defect (reproduced first, then fixed): identical official-result replays racing for the Tournament lock could fail. The replay check ran before the lock; the first application completed the tournament, and a waiting identical replay then failed the status guard with "This tournament is not in progress". Fix: the Tournament lock is taken first, the replay check runs under it, and only then the status and completion checks run. Revisions, facts and bracket advancement are unchanged, and no lock, schema or infrastructure was added.
 - Regression: "Identical official replays racing under the Tournament lock..." (Referee Board integration suite, real PostgreSQL). Three concurrent identical applications all succeed, one revision exists, the tournament is COMPLETED, and a later replay still succeeds.
 - Account-lifecycle restriction, recorded for future reconciliation (not built here): `TournamentConfirmedFact.user` uses `onDelete: Restrict`, so a User with a confirmed fact cannot be deleted. Any account-deletion or anonymisation flow must treat confirmed facts as historical records and reconcile this restriction with its owner before it runs.
+
+## Integration of League with merged official results (#761) and the team-facts projection
+
+- Foundation: `phase-0-foundation` at `a1d2d0fa` includes #761 (merge of the Officiating candidate `c1dc5f4c`).
+- Reconciliation (PR #768, `claude/tournament-points-league` at `ce60bfab`): `recordOfficialResult` branches by competition. A League official result takes the League winner rule (a draw has no winner), settles the table and champion, and never advances a bracket; knockout keeps the winner rule and bracket advancement. `correctResult` keeps the officiated-fixture guard and the League completion rule together. The replay check and the Tournament lock order from #761 are unchanged.
+- Verification: fresh local database built from all 151 migrations (`prisma migrate deploy`, status up to date); Tournament service integration 11 of 11 (new: official League draw has no winner and writes one fact; replay adds no fact or revision; a decided official result ranks the higher scorer); Referee Board integration 13 of 13; HTTP official-confirmation journey 1 of 1; League pure tests 7 of 7; official facts 3 of 3; architecture check; typecheck; Prettier. CI on `ce60bfab`: verify success.
+- Engineering observation (CI formatting gate): the first PR head failed the changed-file formatting check on the new test file. Fixed by formatting only; no behaviour change.
+- Engineering observation (test environment): the HTTP official-confirmation suite hung for more than twenty minutes when Redis was not running; it passes in under a minute with Redis on `127.0.0.1:6379`. Run Redis before the HTTP suite.
+- Team-facts projection (branch `claude/tournament-team-facts` at `6d161950`, from foundation `a1d2d0fa`, no PR opened): `GET /api/v1/tournaments/:tournamentId/matches/:matchId/team-facts`. Read only, one `TournamentConfirmedFact` query. Authorized to the organizer and current managers of a Team in the fixture (`TournamentTeams.canManageTeamEvents`); others are refused with `TOURNAMENT_FORBIDDEN`. `tracked` is fixture-level (a REFEREE row exists). A player with no row did not feature; fouls 0 is a confirmed zero. Integration 10 of 10 on foundation (new test covers organizer and both fixture coaches, an outsider, and a coach of a team outside the fixture). The HTTP route is thin; the policy is tested at the service boundary.
+- Not done: the Coaching Board Stats and Player Card consumer of this projection (UI, protected sporting presentation, next milestone); Player Records integration (depends on the consumer's design); hosted migrations (none in this work); merging #768 or the team-facts branch (Bashir's decision).
+
+- Team-statistics consumer (branch `claude/tournament-team-facts`, head recorded in the commit): a completed fixture shows team totals (appearances, goals, yellow and red cards, fouls) from the team-facts route. An untracked fixture reads "Statistics are not tracked for this fixture."; a viewer the server does not authorize sees nothing. Totals sum only confirmed player rows. Verified: pure totals tests 3/3, frontend typecheck, builds, Prettier, eslint. Not verified: browser rendering at phone widths (the lab seed no longer starts because its level knockout result is refused by the knockout rule; the seed needs repair before a browser check). Per-player statistics wait for a public-name capability for users, which is an ownership decision.
+
+## Arena G04/G07/G08 integration checkpoint (2026-12-14)
+
+- PR #766 merged at `d7cf090d4554a0e52ffe8ed0edef981a6c647574` from approved head `53b66b0b51643b4e7cbe4a75f05893f01d06d020`; exact-head CI `49188615649` passed. Its additive Arena challenge migration and release checks passed CI. Existing canonical User/Identity, Notifications/Outbox, Gamers compatibility, and other foundation work were retained.
+- PR #771 was retargeted from #766's feature branch to `phase-0-foundation`, remained incremental (13 G08 files), and merged at `023364235429743f79ef6b36b3ae117e67153531` from approved head `67f184b8fd2ca658c4303e7174c6a2a2c96ee3a0`; exact-head CI `49194060250` passed. The integration included the corrected per-historical-challenge score orientation and reversed-direction regression.
+- Final integration base before this register update: `023364235429743f79ef6b36b3ae117e67153531`. Browser/phone rendering and staging acceptance remain outstanding; no visual acceptance is claimed.
+
+## Global product-loading boundaries and emitted-bundle enforcement
+
+- The Web entry keeps the shared shell and Home eager. Product route components and scoped CSS are
+  exposed through owner-specific frontend/UI package entries and loaded through the existing router
+  lazy-loading mechanism. The package-root barrels remain compatibility exports; the Web app may
+  not use them because they can make unrelated product code eager.
+- Product API clients for Communities, Teams and Athletes are created on first method use. The
+  authenticated account menu now requests managed-Team and Platform Admin access only when opened.
+  Identity/session, locale/banner, Notifications and Whistle remain part of the shared shell where
+  required. Existing route-owned effects and subscription cleanup remain the lifecycle boundary.
+- The architecture checker runs against the actual production Vite manifest, transitive static
+  imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
+  product route entries to remain dynamically imported. CI invokes it after build output exists.
+- Matched H06 production builds used foundation `65ff9b34` and the reconciled candidate, with Node 24.24.0, npm 11.21.3, the same lockfile, generated Prisma client, and production build command. Initial JavaScript changed from 1,452,777 bytes / 393,336 gzip to 495,752 bytes / 150,375 gzip (down 957,025 raw / 242,961 gzip; 65.9% raw / 61.8% gzip). Initial CSS changed from 492,371 bytes / 79,244 gzip to 72,663 bytes / 12,802 gzip (down 419,708 raw / 66,442 gzip; 85.2% raw / 83.8% gzip). These are the entry asset and its production stylesheet from built output; gzip is measured per asset.
+- Browser request counts, first-entry transfer/timing, repeat-navigation reuse, and idle background
+  activity remain unverified because Chromium is unavailable. Build-size comparison does not
+  establish those runtime effects.
+- Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
+  implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
+  The Profile changes from the latest foundation, including driver-registration artwork and vehicle summary, were retained; the Profile route remains a scoped lazy boundary.
+- Verification limit: the available Chromium launcher resolves to a missing `/usr/lib/chromium/chromium`
+  binary, so interactive route-entry, repeated-navigation resource counts and runtime background
+  activity could not be measured in this environment. No battery or production-capacity claim is
+  made. Production source/build checks and route manifest boundaries are verified; live browser
+  acceptance remains outstanding.
+- Integration against foundation `65ff9b34` preserved the new Watch route and Profile additions behind scoped entries. The production build exposed missing scoped re-exports (`setInterfaceProduct`, Profile icon and identity-card APIs); these were corrected at their package owner boundaries. Root package imports in Play/Profile were replaced by scoped shell/media/profile entries. Architecture check and production build pass after those corrections. The local tsx runner could not create its IPC pipe (`EPERM`) in this environment; focused tests remain for exact-head CI.
+
+### Global Languages: active product catalogs and Play
+
+The shared language authority now prepares only common text and the active product catalog. Play copy uses the same seven language codes and existing banner selection, preserving the lightweight English runtime, Arabic text direction and fixed menu layout. Account readback no longer records another account's saved preference as this device's explicit choice, and queued saves from an ended session are dropped. Signup language, artwork publishing and neighboring products remain separate.
+
+Engineering observation: registering a feature catalog must not make that catalog mandatory on unrelated routes. Language-only changes must keep status comparisons, scheduling values, authorization and posted names out of the translation layer.
+
+- Acceptance defect: a delayed catalog for the screen just left held a language choice on the new screen. Switching route or language now releases that wait; already-issued imports may finish into their own resource bundle, but cannot apply stale UI or save stale preferences. A failed import leaves the language and form untouched, reports the failure in the picker, and allows a retry. The browser lab held French Home, moved to Play, injected a German Play HTTP 503 and recovered on retry, and switched Spanish to Arabic while Spanish was held. The component suite covers account replacement and queued writes.
+- AEGIS performance observation: the local exact foundation `ac16ce00` build measured 392,289 B initial JavaScript gzip (entry plus modulepreloads) versus 393,158 B for the acceptance build (+869 B); the 360,000 B absolute ceiling is already exceeded on foundation in this environment. No threshold or benchmark changed. Retain the synchronous bundled English Home fallback for cold Home, but keep it out of i18next ownership. The engine requires an explicit list of active namespaces.
+- Copy boundary: approved feature names and navigation labels remain unchanged by design. English in Watch, Teams/Requests/Whistle shared tools, uncataloged server messages, or the current scheduling note owned by #762 is not a protected name or proof of localization. Native date inputs use the host browser/OS formatting and retain their ISO-like local value; the interface language does not set the device timezone or move a kickoff. A disposable test merge with #762 kept its recurrence and booked-time handling; all five timezone tests passed in Europe/Paris.
+
+## Global Languages: Watch discovery and Arabic football voice
+
+- Watch discovery uses its own seven-language catalog for tabs, filters, time groups and empty states. Only the Watch route activates it. Places keeps the existing English defaults for the shared navigation until its own localization slice; tickets, Watch detail and creation are unchanged. Protected labels, routes, banner authority, device/venue time, and event data are unchanged.
+- The Arabic Home and selected high-traffic Play and account strings now favor widely intelligible football Arabic. Critical actions use clear language. Remaining older Play lines still need an editorial pass; there has been no regional native-language sign-off.
+- Focused proof: catalog parity and namespace isolation, existing Home/account/browser terminology tests, and Watch presentation checks (37/37). In a production build with a local fixture and 320px viewport, Italian Watch loaded no Home or Play catalog; late German did not overwrite Arabic or the typed search. Arabic persisted on reload without mirroring or horizontal overflow. Hosted and Telegram acceptance not covered.
+- Prevention: namespace expansion changes the English loader return type. Check the built consumer, not only unit tests that transpile source without typechecking. Keep shared consumer defaults explicit to prevent another product accidentally loading a foreign catalog.

@@ -243,6 +243,7 @@ enum UserNotificationContextType {
   PITCH_BOOKING
   PITCH_AVAILABILITY
   PITCH_APPLICATION
+  ARENA
 }
 
 enum RideOfferStatus {
@@ -371,6 +372,14 @@ enum UserNotificationType {
   PITCH_APPLICATION_APPROVED
   PITCH_APPLICATION_REJECTED
   PITCH_UPDATE_REJECTED
+  ARENA_CHALLENGE_RECEIVED
+  ARENA_CHALLENGE_ACCEPTED
+  ARENA_CHALLENGE_DECLINED
+  ARENA_CHALLENGE_CANCELLED
+  ARENA_CHALLENGE_EXPIRED
+  ARENA_RESULT_PROPOSED
+  ARENA_RESULT_CONFIRMED
+  ARENA_RESULT_DISPUTED
 }
 
 enum GamerGameStatus {
@@ -493,6 +502,10 @@ model User {
   gamerGamesCreated             GamerGame[]                    @relation("GamerGameCreator")
   gamerProfiles                 GamerProfile[]
   arenaEnrollment               ArenaEnrollment?
+  arenaChallengesCreated        ArenaChallenge[]             @relation("ArenaChallengeChallenger")
+  arenaChallengesReceived       ArenaChallenge[]             @relation("ArenaChallengeChallenged")
+  arenaResultsSubmitted         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultSubmitter")
+  arenaResultsResponded         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultResponder")
   playPlayerListings            PlayPlayerListing[]
   placesSuggested               Place[]                        @relation("PlaceSuggester")
   gearUpShopsSubmitted          GearUpShop[]                   @relation("GearUpShopSubmitter")
@@ -1435,18 +1448,43 @@ model RideOffer {
 
 /// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.
 model RideDriverProfile {
-  userId           String   @id
-  vehicleMake      String   @db.VarChar(80)
-  vehicleModel     String   @db.VarChar(80)
-  vehicleYear      Int?
-  vehicleColor     String?  @db.VarChar(40)
-  photoMediaId     String?  @unique
-  photoObjectKey   String?  @unique
-  photoContentType String?
-  photoSizeBytes   Int?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                 String                        @id
+  vehicleMake            String                        @db.VarChar(80)
+  vehicleModel           String                        @db.VarChar(80)
+  vehicleYear            Int?
+  vehicleColor           String?                       @db.VarChar(40)
+  photoMediaId           String?                       @unique
+  photoObjectKey         String?                       @unique
+  photoContentType       String?
+  photoSizeBytes         Int?
+  registrationCountry    String?                       @db.VarChar(2)
+  registrationPlate      String?                       @db.VarChar(32)
+  safetyAgreementVersion String?                       @db.VarChar(40)
+  safetyAcceptedAt       DateTime?
+  registrationPhotos     RideDriverRegistrationPhoto[]
+  createdAt              DateTime                      @default(now())
+  updatedAt              DateTime                      @updatedAt
+  user                   User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum RideDriverRegistrationSlot {
+  FRONT
+  REAR
+  LEFT
+  RIGHT
+  PLATE
+  FACE
+}
+
+model RideDriverRegistrationPhoto {
+  userId    String
+  slot      RideDriverRegistrationSlot
+  mediaId   String                     @unique
+  objectKey String                     @unique
+  sizeBytes Int
+  profile   RideDriverProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, slot])
 }
 
 model RideOfferVehiclePhoto {

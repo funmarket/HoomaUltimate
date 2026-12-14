@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import express, { type Request } from "express";
 import {
   RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
+  RIDE_DRIVER_REGISTRATION_SLOTS,
+  RIDE_DRIVER_SAFETY_VERSION,
   RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC,
 } from "@hooma/contracts/rides";
 import { loadApiConfig } from "@hooma/config";
@@ -192,7 +194,8 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
 
     const app = express();
     app.use((request: Request, _response, next) => {
-      (request as AuthenticatedRequest).auth = { userId: user.id } as AuthenticatedRequest["auth"];
+      const userId = request.header("x-test-user") === "other" ? requester.id : user.id;
+      (request as AuthenticatedRequest).auth = { userId } as AuthenticatedRequest["auth"];
       next();
     });
     app.use("/api/v1/rides", createRideDriverProfileMemberRouter(service));
@@ -228,6 +231,77 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       assert.equal(visiblePublicRead.status, 200);
       assert.match(visiblePublicRead.headers.get("cache-control") ?? "", /private, no-store/);
       await visiblePublicRead.arrayBuffer();
+
+      const location = `${base}/api/v1/rides/driver-profile/registration`;
+      const details = {
+        make: "Toyota",
+        model: "Yaris",
+        year: 2020,
+        color: "White",
+        registrationCountry: "FR",
+        registrationPlate: "AB-123-CD",
+      };
+      const draft = await service.saveRegistrationDraft(user.id, details);
+      assert.equal(draft.profile?.photoMediaId, firstPhoto.photoMediaId);
+      assert.equal(draft.complete, false);
+      await assert.rejects(
+        service.completeRegistration(user.id, {
+          ...details,
+          safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
+        }),
+        /all six photos/,
+      );
+      const firstPrivate = await service.uploadRegistrationPhoto(user.id, "FRONT", {
+        contentType: "image/png",
+        body: png,
+      });
+      const front = firstPrivate.photos.find((photo) => photo.slot === "FRONT");
+      assert.ok(front);
+      await assert.rejects(
+        service.uploadRegistrationPhoto(user.id, "FRONT", {
+          contentType: "image/png",
+          body: new Uint8Array([1, 2, 3]),
+        }),
+      );
+      const reloaded = await fetch(location).then((response) => response.json());
+      assert.equal(reloaded.registrationPlate, details.registrationPlate);
+      assert.deepEqual(reloaded.photos, [front]);
+      for (const slot of RIDE_DRIVER_REGISTRATION_SLOTS.slice(1)) {
+        await service.uploadRegistrationPhoto(user.id, slot, {
+          contentType: "image/png",
+          body: png,
+        });
+      }
+      const face = await fetch(`${location}/photos/FACE`);
+      assert.equal(face.status, 200);
+      assert.equal(face.headers.get("cache-control"), "private, no-store");
+      await face.arrayBuffer();
+      const denied = await fetch(`${location}/photos/FACE`, {
+        headers: { "x-test-user": "other" },
+      });
+      assert.notEqual(denied.status, 200);
+      await denied.arrayBuffer();
+      const outsider = await fetch(location, { headers: { "x-test-user": "other" } }).then(
+        (response) => response.json(),
+      );
+      assert.deepEqual(outsider.photos, []);
+      assert.equal(outsider.registrationPlate, null);
+
+      const done = await service.completeRegistration(user.id, {
+        ...details,
+        safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
+      });
+      assert.equal(done.complete, true);
+      assert.equal(done.safetyVersion, RIDE_DRIVER_SAFETY_VERSION);
+      assert.ok(done.safetyAcceptedAt);
+      assert.equal((await service.publicPhoto(username)).key, firstKey);
+      const publicAfter = await service.publicProfile(username);
+      assert.equal("photos" in publicAfter, false);
+      assert.equal("registrationPlate" in (publicAfter.vehicle ?? {}), false);
+      assert.equal(
+        (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+        offerPhoto.objectKey,
+      );
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

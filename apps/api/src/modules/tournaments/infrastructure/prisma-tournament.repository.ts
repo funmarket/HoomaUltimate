@@ -20,6 +20,7 @@ import {
   decideWinner,
 } from "../domain/knockout-bracket.js";
 import type {
+  ConfirmedFactRecord,
   ConfirmedFactView,
   OfficialResultRecord,
   TeamEntryHistoryRecord,
@@ -841,6 +842,23 @@ export class PrismaTournamentRepository implements TournamentRepository {
       redCards: row.redCards,
       fouls: row.fouls,
       confirmedAt: row.match.completedAt ?? row.createdAt,
+    }));
+  }
+
+  async confirmedFactsForMatch(tournamentMatchId: string): Promise<ConfirmedFactRecord[]> {
+    const rows = await this.db.tournamentConfirmedFact.findMany({
+      where: { tournamentMatchId },
+      orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+    });
+    return rows.map((row) => ({
+      userId: row.userId,
+      role: row.role,
+      teamEntryId: row.teamEntryId,
+      appearance: row.appearance,
+      goals: row.goals,
+      yellowCards: row.yellowCards,
+      redCards: row.redCards,
+      fouls: row.fouls,
     }));
   }
 

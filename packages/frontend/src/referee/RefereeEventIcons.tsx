@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { YellowCardIcon } from "@hooma/ui";
+import { YellowCardIcon } from "@hooma/ui/cards";
 
 export type RefereeEventKind = "GOAL" | "FOUL" | "CARD" | "SUB";
 
