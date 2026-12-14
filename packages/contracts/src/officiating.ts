@@ -47,10 +47,13 @@ const factsDigest = z.string().regex(/^[0-9a-f]{64}$/);
 export const officiatingReportReturnSchema = z
   .object({
     factsDigest,
+    expectedReportRevision: revision.optional(),
     reason: z.string().trim().min(3).max(300),
   })
   .strict();
-export const officiatingReportConfirmSchema = z.object({ factsDigest }).strict();
+export const officiatingReportConfirmSchema = z
+  .object({ factsDigest, expectedReportRevision: revision.optional() })
+  .strict();
 
 export const officiatingReportStatusSchema = z.enum([
   "SUBMITTED",
@@ -190,9 +193,13 @@ export const officiatingSideLineupSchema = z.object({
 });
 
 export const officiatingStateSchema = z.object({
-  tournamentId: z.string(),
-  tournamentMatchId: z.string(),
-  tournamentStatus: z.enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
+  tournamentId: z.string().nullable(),
+  tournamentMatchId: z.string().nullable(),
+  tournamentStatus: z
+    .enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
+    .nullable(),
+  teamGameId: z.string().optional(),
+  abandoned: z.boolean().optional(),
   fixture: z.object({
     home: z.object({
       name: z.string().nullable(),
@@ -267,3 +274,60 @@ export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
 export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;
 export type OfficiatingReportReturn = z.infer<typeof officiatingReportReturnSchema>;
 export type OfficiatingReportConfirm = z.infer<typeof officiatingReportConfirmSchema>;
+
+const teamGameCommand = { expectedRevision: revision };
+const officiatingReason = z.string().trim().min(3).max(300);
+
+export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("PROPOSE"),
+      refereeUserId: id,
+      reviewerUserId: id,
+    })
+    .strict(),
+  z.object({ ...teamGameCommand, command: z.literal("APPROVE") }).strict(),
+  z.object({ ...teamGameCommand, command: z.literal("WITHDRAW") }).strict(),
+  z.object({ ...teamGameCommand, command: z.literal("READY") }).strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("PROPOSE_REVIEWER"),
+      reviewerUserId: id,
+    })
+    .strict(),
+  z.object({ ...teamGameCommand, command: z.literal("APPROVE_REVIEWER") }).strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("REQUEST_ABANDON"),
+      reason: officiatingReason,
+    })
+    .strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("CLOSE_ABANDON"),
+      reason: officiatingReason,
+    })
+    .strict(),
+]);
+
+export type TeamGameOfficiatingSetup = z.infer<typeof teamGameOfficiatingSetupSchema>;
+export interface TeamGameOfficiatingSetupState {
+  readonly revision: number;
+  readonly status: "SETUP" | "LIVE" | "ABANDONED" | "CLOSED";
+  readonly coachSide: "HOME" | "AWAY" | null;
+  readonly refereeUserId: string | null;
+  readonly reviewerUserId: string | null;
+  readonly agreed: { HOME: boolean; AWAY: boolean };
+  readonly ready: { HOME: boolean; AWAY: boolean };
+  readonly replacement: { reviewerUserId: string; side: "HOME" | "AWAY" } | null;
+  readonly abandonment: { requestReason: string; closeReason: string | null } | null;
+  readonly canRequestAbandon: boolean;
+  readonly canCloseAbandoned: boolean;
+  readonly canReplaceReviewer: boolean;
+  readonly canStartSetup: boolean;
+  readonly canReady: boolean;
+}

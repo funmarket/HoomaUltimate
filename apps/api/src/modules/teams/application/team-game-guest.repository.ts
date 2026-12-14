@@ -2,7 +2,7 @@ import type { TeamGameSide } from "@hooma/contracts/team-games";
 
 export interface TeamGameGuestGame {
   readonly id: string;
-  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
   readonly homeTeamId: string;
   readonly awayTeamId: string;
 }

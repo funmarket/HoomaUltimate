@@ -34,7 +34,10 @@ export function TeamGameSchedulePanel({
       : null;
   const teamOf = (side: TeamGameSide) =>
     side === "HOME" ? tactics.game.homeTeamId : tactics.game.awayTeamId;
-  const closed = tactics.game.status === "COMPLETED" || tactics.game.status === "CANCELLED";
+  const closed =
+    tactics.game.status === "COMPLETED" ||
+    tactics.game.status === "CANCELLED" ||
+    tactics.game.status === "ABANDONED";
 
   const load = useCallback(async () => {
     try {
