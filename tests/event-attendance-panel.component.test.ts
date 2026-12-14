@@ -57,6 +57,7 @@ test("organiser attendance panel marks and undoes a no-show, leaves attended pla
     });
     const { cleanup, render, fireEvent } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    await (await import("@hooma/ui")).setInterfaceProduct("play");
     const { EventAttendancePanel } =
       await import("../packages/frontend/src/events/EventAttendancePanel.tsx");
     const view = render(
@@ -121,6 +122,7 @@ test("attendance panel survives an invalid response and hides marking while the 
     });
     const { cleanup, render } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    await (await import("@hooma/ui")).setInterfaceProduct("play");
     const { EventAttendancePanel } =
       await import("../packages/frontend/src/events/EventAttendancePanel.tsx");
     const mount = () =>

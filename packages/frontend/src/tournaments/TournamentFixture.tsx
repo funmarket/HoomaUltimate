@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { TeamMatchCard } from "@hooma/ui";
+import { TeamMatchCard } from "@hooma/ui/team";
 import type {
   TournamentDetail,
   TournamentMatch,

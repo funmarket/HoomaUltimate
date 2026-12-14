@@ -63,18 +63,18 @@ test("fixed navigation consumes canonical NAV spacing while preserving its mecha
 });
 
 test("Home gateway cards expose visible labels and disable unavailable destinations", async () => {
-  const [grid, card, webHome, telegramPackage, uiIndex] = await Promise.all([
+  const [grid, card, webHome, telegramPackage, uiHome] = await Promise.all([
     readFile("packages/ui/src/home/HomeGatewayGrid.tsx", "utf8"),
     readFile("packages/ui/src/home/HomeGatewayCard.tsx", "utf8"),
     readFile("apps/web/src/home/HomePage.tsx", "utf8"),
     readFile("apps/telegram/package.json", "utf8"),
-    readFile("packages/ui/src/index.tsx", "utf8"),
+    readFile("packages/ui/src/home.tsx", "utf8"),
   ]);
   assert.match(grid, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(grid, />\{t\("quickActions"\)\}<\/p>/);
   assert.match(grid, /home-gateway-card__title/);
   assert.match(grid, /home-gateway-card__subtitle/);
-  assert.match(uiIndex, /home-gateway-title/);
+  assert.match(uiHome, /home-gateway-title/);
   assert.match(card, /home-gateway-card__title/);
   assert.match(card, /home-gateway-card__subtitle/);
   assert.match(card, /item\.availability === "coming-soon"/);

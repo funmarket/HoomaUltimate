@@ -8,21 +8,28 @@ function destinationClass(active: boolean): string {
 
 export function WatchSectionNavigation({
   active,
+  translateLabel,
   createEventHref = "/events/new?type=WATCH&kind=MATCH",
 }: {
+  readonly translateLabel?: (
+    key: "destinations" | "actions" | "events" | "spots" | "createEvent" | "addPlace",
+  ) => string;
   readonly active: WatchSectionDestination;
   readonly createEventHref?: string;
 }) {
   return (
     <>
-      <nav className="watch-section-actions" aria-label="Watch destinations">
+      <nav
+        className="watch-section-actions"
+        aria-label={translateLabel?.("destinations") ?? "Watch destinations"}
+      >
         <a
           className={destinationClass(active === "events")}
           href="/watch"
           aria-current={active === "events" ? "page" : undefined}
         >
           <CalendarIcon size={28} className="watch-section-action__icon" />
-          <span>Events</span>
+          <span>{translateLabel?.("events") ?? "Events"}</span>
         </a>
         <a
           className={destinationClass(active === "spots")}
@@ -30,18 +37,22 @@ export function WatchSectionNavigation({
           aria-current={active === "spots" ? "page" : undefined}
         >
           <PinIcon size={28} className="watch-section-action__icon" />
-          <span>Spots</span>
+          <span>{translateLabel?.("spots") ?? "Spots"}</span>
         </a>
       </nav>
 
-      <div className="watch-section-utilities" role="group" aria-label="Watch actions">
+      <div
+        className="watch-section-utilities"
+        role="group"
+        aria-label={translateLabel?.("actions") ?? "Watch actions"}
+      >
         <a className="watch-section-action watch-section-action--utility" href={createEventHref}>
           <CalendarPlusIcon size={22} className="watch-section-action__icon" />
-          <span>Create Event</span>
+          <span>{translateLabel?.("createEvent") ?? "Create Event"}</span>
         </a>
         <a className="watch-section-action watch-section-action--utility" href="/places/new">
           <PinIcon size={22} className="watch-section-action__icon" />
-          <span>Add a Place</span>
+          <span>{translateLabel?.("addPlace") ?? "Add a Place"}</span>
         </a>
       </div>
     </>

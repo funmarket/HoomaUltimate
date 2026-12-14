@@ -1,6 +1,6 @@
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { TeamBadge } from "@hooma/ui";
+import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";

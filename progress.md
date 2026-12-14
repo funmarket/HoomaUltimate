@@ -953,3 +953,48 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - The two fixture producers now clean up only their own records, deleting the Board and official result before the game and then removing the remaining fixture data. The tests still assert that deleting the game while either record exists is refused. The worker test name reflects its actual gate, which requires both the confirmed report and the stored result.
 - Teams/Officiating follow-up: establish the Teams-owned read and approved roster freeze policy, then wire the TeamGame context and typed result-refusal handling under the same owner-first lock order. Confirm a real TeamGame result before exposing the TeamGame Board route and UI. Abandoned tracked games still need an owner decision before public activation.
 - Tournament follow-up for #768: its League migrations change winner-nullability and draw rules on Tournament records only. They are independent of the two #770 migrations. Reconcile League with the merged team-totals work and verify result confirmation, replay and correction on both League and knockout fixtures. The read-only merge trial found conflicts in Tournament CSS and the Tournament service integration tests.
+
+## Global product-loading boundaries and emitted-bundle enforcement
+
+- The Web entry keeps the shared shell and Home eager. Product route components and scoped CSS are
+  exposed through owner-specific frontend/UI package entries and loaded through the existing router
+  lazy-loading mechanism. The package-root barrels remain compatibility exports; the Web app may
+  not use them because they can make unrelated product code eager.
+- Product API clients for Communities, Teams and Athletes are created on first method use. The
+  authenticated account menu now requests managed-Team and Platform Admin access only when opened.
+  Identity/session, locale/banner, Notifications and Whistle remain part of the shared shell where
+  required. Existing route-owned effects and subscription cleanup remain the lifecycle boundary.
+- The architecture checker runs against the actual production Vite manifest, transitive static
+  imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
+  product route entries to remain dynamically imported. CI invokes it after build output exists.
+- Matched H06 production builds used foundation `65ff9b34` and the reconciled candidate, with Node 24.24.0, npm 11.21.3, the same lockfile, generated Prisma client, and production build command. Initial JavaScript changed from 1,452,777 bytes / 393,336 gzip to 495,752 bytes / 150,375 gzip (down 957,025 raw / 242,961 gzip; 65.9% raw / 61.8% gzip). Initial CSS changed from 492,371 bytes / 79,244 gzip to 72,663 bytes / 12,802 gzip (down 419,708 raw / 66,442 gzip; 85.2% raw / 83.8% gzip). These are the entry asset and its production stylesheet from built output; gzip is measured per asset.
+- Browser request counts, first-entry transfer/timing, repeat-navigation reuse, and idle background
+  activity remain unverified because Chromium is unavailable. Build-size comparison does not
+  establish those runtime effects.
+- Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
+  implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
+  The Profile changes from the latest foundation, including driver-registration artwork and vehicle summary, were retained; the Profile route remains a scoped lazy boundary.
+- Verification limit: the available Chromium launcher resolves to a missing `/usr/lib/chromium/chromium`
+  binary, so interactive route-entry, repeated-navigation resource counts and runtime background
+  activity could not be measured in this environment. No battery or production-capacity claim is
+  made. Production source/build checks and route manifest boundaries are verified; live browser
+  acceptance remains outstanding.
+- Integration against foundation `65ff9b34` preserved the new Watch route and Profile additions behind scoped entries. The production build exposed missing scoped re-exports (`setInterfaceProduct`, Profile icon and identity-card APIs); these were corrected at their package owner boundaries. Root package imports in Play/Profile were replaced by scoped shell/media/profile entries. Architecture check and production build pass after those corrections. The local tsx runner could not create its IPC pipe (`EPERM`) in this environment; focused tests remain for exact-head CI.
+
+### Global Languages: active product catalogs and Play
+
+The shared language authority now prepares only common text and the active product catalog. Play copy uses the same seven language codes and existing banner selection, preserving the lightweight English runtime, Arabic text direction and fixed menu layout. Account readback no longer records another account's saved preference as this device's explicit choice, and queued saves from an ended session are dropped. Signup language, artwork publishing and neighboring products remain separate.
+
+Engineering observation: registering a feature catalog must not make that catalog mandatory on unrelated routes. Language-only changes must keep status comparisons, scheduling values, authorization and posted names out of the translation layer.
+
+- Acceptance defect: a delayed catalog for the screen just left held a language choice on the new screen. Switching route or language now releases that wait; already-issued imports may finish into their own resource bundle, but cannot apply stale UI or save stale preferences. A failed import leaves the language and form untouched, reports the failure in the picker, and allows a retry. The browser lab held French Home, moved to Play, injected a German Play HTTP 503 and recovered on retry, and switched Spanish to Arabic while Spanish was held. The component suite covers account replacement and queued writes.
+- AEGIS performance observation: the local exact foundation `ac16ce00` build measured 392,289 B initial JavaScript gzip (entry plus modulepreloads) versus 393,158 B for the acceptance build (+869 B); the 360,000 B absolute ceiling is already exceeded on foundation in this environment. No threshold or benchmark changed. Retain the synchronous bundled English Home fallback for cold Home, but keep it out of i18next ownership. The engine requires an explicit list of active namespaces.
+- Copy boundary: approved feature names and navigation labels remain unchanged by design. English in Watch, Teams/Requests/Whistle shared tools, uncataloged server messages, or the current scheduling note owned by #762 is not a protected name or proof of localization. Native date inputs use the host browser/OS formatting and retain their ISO-like local value; the interface language does not set the device timezone or move a kickoff. A disposable test merge with #762 kept its recurrence and booked-time handling; all five timezone tests passed in Europe/Paris.
+
+## Global Languages: Watch discovery and Arabic football voice
+
+- Watch discovery uses its own seven-language catalog for tabs, filters, time groups and empty states. Only the Watch route activates it. Places keeps the existing English defaults for the shared navigation until its own localization slice; tickets, Watch detail and creation are unchanged. Protected labels, routes, banner authority, device/venue time, and event data are unchanged.
+- The Arabic Home and selected high-traffic Play and account strings now favor widely intelligible football Arabic. Critical actions use clear language. Remaining older Play lines still need an editorial pass; there has been no regional native-language sign-off.
+- Focused proof: catalog parity and namespace isolation, existing Home/account/browser terminology tests, and Watch presentation checks (37/37). In a production build with a local fixture and 320px viewport, Italian Watch loaded no Home or Play catalog; late German did not overwrite Arabic or the typed search. Arabic persisted on reload without mirroring or horizontal overflow. Hosted and Telegram acceptance not covered.
+- Prevention: namespace expansion changes the English loader return type. Check the built consumer, not only unit tests that transpile source without typechecking. Keep shared consumer defaults explicit to prevent another product accidentally loading a foreign catalog.
+- Regression lesson (PR #783): Teams and Communities lost their base styles when the startup imports moved, and products with embedded Whistle rooms could open without the shared Whistle stylesheet. The affected lazy entries now load the existing CSS. The production architecture check verifies that each affected route can load its CSS without a prior visit to another product. The account menu rechecks managed Teams and platform access when opened, so failed requests can retry and same-account role changes are reflected.

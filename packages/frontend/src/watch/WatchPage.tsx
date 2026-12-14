@@ -1,3 +1,5 @@
+import { useHoomaTranslation } from "@hooma/ui";
+import english from "@hooma/ui/watch-english";
 import { useEffect, useMemo, useState } from "react";
 import { PageBanner } from "../page-banner/PageBanner";
 import type { WatchEventKind } from "@hooma/contracts";
@@ -15,7 +17,7 @@ function watchKind(event: PublicEvent): WatchEventKind {
   return event.watchDetails?.kind === "CULTURAL" ? "CULTURAL" : "MATCH";
 }
 
-type TimeGroup = "Today" | "Tomorrow" | "This Week" | "Later";
+type TimeGroup = "today" | "tomorrow" | "thisWeek" | "later";
 
 function groupForEvent(event: PublicEvent): TimeGroup {
   const now = new Date();
@@ -27,23 +29,30 @@ function groupForEvent(event: PublicEvent): TimeGroup {
   const nextWeek = new Date(today);
   nextWeek.setDate(today.getDate() + 7);
   const startsAt = new Date(event.startsAt);
-  if (startsAt < tomorrow) return "Today";
-  if (startsAt < afterTomorrow) return "Tomorrow";
-  if (startsAt < nextWeek) return "This Week";
-  return "Later";
+  if (startsAt < tomorrow) return "today";
+  if (startsAt < afterTomorrow) return "tomorrow";
+  if (startsAt < nextWeek) return "thisWeek";
+  return "later";
 }
 
-const timeGroupOrder: readonly TimeGroup[] = ["Today", "Tomorrow", "This Week", "Later"];
+const timeGroupOrder: readonly TimeGroup[] = ["today", "tomorrow", "thisWeek", "later"];
 
 export function WatchPage() {
   const eventApi = useEventApi();
+  const { t: translate } = useHoomaTranslation("watch");
+  // The route owns this synchronous English fallback. Catalog loading must never
+  // unmount the banner, controls or event content, even when a request fails.
+  const t = (key: keyof typeof english) => translate(key, { defaultValue: english[key] });
   const initialKind: WatchEventKind =
     new URLSearchParams(window.location.search).get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{
+    message: string;
+    fallback: "loadError" | "moreError";
+  } | null>(null);
   const [kind, setKind] = useState<WatchEventKind>(initialKind);
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
@@ -52,7 +61,7 @@ export function WatchPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError("");
+    setError(null);
     void eventApi
       .publicWatch()
       .then((page) => {
@@ -61,7 +70,11 @@ export function WatchPage() {
         setNextCursor(page.nextCursor);
       })
       .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Unable to load Watch");
+        if (active)
+          setError({
+            message: reason instanceof Error ? reason.message : "",
+            fallback: "loadError",
+          });
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -148,13 +161,16 @@ export function WatchPage() {
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
-    setError("");
+    setError(null);
     try {
       const page = await eventApi.publicWatch({ cursor: nextCursor });
       setEvents((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load more Watch events");
+      setError({
+        message: reason instanceof Error ? reason.message : "",
+        fallback: "moreError",
+      });
     } finally {
       setLoadingMore(false);
     }
@@ -167,12 +183,13 @@ export function WatchPage() {
       <div className="hooma-lane--nav">
         <WatchSectionNavigation
           active="events"
+          translateLabel={t}
           createEventHref={`/events/new?type=WATCH&kind=${kind}`}
         />
       </div>
 
       <div className="hooma-lane--nav">
-        <div className="watch-kind-tabs" role="tablist" aria-label="Watch event categories">
+        <div className="watch-kind-tabs" role="tablist" aria-label={t("categories")}>
           <button
             type="button"
             role="tab"
@@ -180,7 +197,7 @@ export function WatchPage() {
             className={kind === "MATCH" ? "watch-kind-tab is-active" : "watch-kind-tab"}
             onClick={() => selectKind("MATCH")}
           >
-            Match
+            {t("match")}
           </button>
           <button
             type="button"
@@ -189,7 +206,7 @@ export function WatchPage() {
             className={kind === "CULTURAL" ? "watch-kind-tab is-active" : "watch-kind-tab"}
             onClick={() => selectKind("CULTURAL")}
           >
-            Cultural
+            {t("cultural")}
           </button>
         </div>
       </div>
@@ -202,25 +219,21 @@ export function WatchPage() {
               <path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
             <input
-              aria-label="Search Watch events or venues"
+              aria-label={t("search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={
-                kind === "MATCH"
-                  ? "Search matches, teams or venues"
-                  : "Search cultural events or venues"
-              }
+              placeholder={kind === "MATCH" ? t("searchMatches") : t("searchCultural")}
             />
           </label>
           <div className="watch-location-filters">
             <label>
-              <span>City</span>
+              <span>{t("city")}</span>
               <select
-                aria-label="City"
+                aria-label={t("city")}
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
               >
-                <option value="">All cities</option>
+                <option value="">{t("allCities")}</option>
                 {cities.map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -229,13 +242,13 @@ export function WatchPage() {
               </select>
             </label>
             <label>
-              <span>Houma</span>
+              <span>{t("houma")}</span>
               <select
-                aria-label="Houma"
+                aria-label={t("houma")}
                 value={houma}
                 onChange={(event) => setHouma(event.target.value)}
               >
-                <option value="">All Houmas</option>
+                <option value="">{t("allHoumas")}</option>
                 {houmas.map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -249,12 +262,12 @@ export function WatchPage() {
 
       {error ? (
         <div className="hooma-lane--content">
-          <p className="error">{error}</p>
+          <p className="error">{error.message || t(error.fallback)}</p>
         </div>
       ) : null}
       {loading ? (
         <div className="hooma-lane--content">
-          <p className="status">Loading Watch events…</p>
+          <p className="status">{t("loading")}</p>
         </div>
       ) : null}
       {!loading && filteredEvents.length
@@ -264,7 +277,7 @@ export function WatchPage() {
             return (
               <div className="hooma-lane--content" key={label}>
                 <section className="watch-time-group" key={label}>
-                  <h2 className="watch-time-group__heading">{label}</h2>
+                  <h2 className="watch-time-group__heading">{t(label)}</h2>
                   <div className="watch-time-group__items">
                     {items.map((event) =>
                       kind === "MATCH" ? (
@@ -287,7 +300,7 @@ export function WatchPage() {
             disabled={loadingMore}
             onClick={() => void loadMore()}
           >
-            {loadingMore ? "Loading…" : "Load more events"}
+            {t(loadingMore ? "loadingMore" : "loadMore")}
           </button>
         </div>
       ) : null}
@@ -297,8 +310,8 @@ export function WatchPage() {
             <div className="watch-empty-state__icon" aria-hidden="true">
               ◫
             </div>
-            <strong>No {kind === "MATCH" ? "match" : "cultural"} events yet.</strong>
-            <p>New Watch events across HOOMA will appear here.</p>
+            <strong>{t(kind === "MATCH" ? "emptyMatch" : "emptyCultural")}</strong>
+            <p>{t("emptyNote")}</p>
           </div>
         </div>
       ) : null}

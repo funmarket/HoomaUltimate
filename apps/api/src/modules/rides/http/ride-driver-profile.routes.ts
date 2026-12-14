@@ -1,6 +1,11 @@
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
-import { rideDriverVehicleInputSchema } from "@hooma/contracts/rides";
+import {
+  rideDriverVehicleInputSchema,
+  rideDriverRegistrationDraftSchema,
+  rideDriverRegistrationCompleteSchema,
+  rideDriverRegistrationSlotSchema,
+} from "@hooma/contracts/rides";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideDriverProfileService } from "../application/ride-driver-profile.service.js";
@@ -67,6 +72,62 @@ export function createRideDriverProfileMemberRouter(service: RideDriverProfileSe
     asyncHandler(async (request, response) => {
       await service.deletePhoto(getAuth(request).userId);
       response.set("cache-control", "private, no-store").status(204).end();
+    }),
+  );
+  router.get(
+    "/driver-profile/registration",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.getRegistration(getAuth(request).userId));
+    }),
+  );
+  router.put(
+    "/driver-profile/registration/draft",
+    asyncHandler(async (request, response) => {
+      const input = rideDriverRegistrationDraftSchema.parse(request.body);
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.saveRegistrationDraft(getAuth(request).userId, input));
+    }),
+  );
+  router.post(
+    "/driver-profile/registration/complete",
+    asyncHandler(async (request, response) => {
+      const input = rideDriverRegistrationCompleteSchema.parse(request.body);
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.completeRegistration(getAuth(request).userId, input));
+    }),
+  );
+  router.get(
+    "/driver-profile/registration/photos/:slot",
+    asyncHandler(async (request, response) => {
+      const slot = rideDriverRegistrationSlotSchema.parse(request.params.slot);
+      const photo = await service.privateRegistrationPhoto(getAuth(request).userId, slot);
+      response
+        .type(photo.contentType)
+        .set("cache-control", "private, no-store")
+        .set("x-content-type-options", "nosniff")
+        .set("content-length", String(photo.sizeBytes))
+        .send(Buffer.from(photo.body));
+    }),
+  );
+  router.post(
+    "/driver-profile/registration/photos/:slot",
+    raw({ type: "*/*", limit: "5mb" }),
+    asyncHandler(async (request, response) => {
+      const slot = rideDriverRegistrationSlotSchema.parse(request.params.slot);
+      const body = Buffer.isBuffer(request.body) ? new Uint8Array(request.body) : new Uint8Array();
+      response
+        .status(201)
+        .set("cache-control", "private, no-store")
+        .json(
+          await service.uploadRegistrationPhoto(getAuth(request).userId, slot, {
+            contentType: request.header("content-type") ?? "",
+            body,
+          }),
+        );
     }),
   );
   router.post(
